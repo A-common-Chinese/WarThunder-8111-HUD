@@ -176,10 +176,10 @@ public sealed class HudConfig
     /// <summary>HUD 自己的导引头快速开关（toggle <see cref="SeekerViewEnabled"/>），默认不绑定。</summary>
     [JsonPropertyName("seekerToggleKey")] public string SeekerToggleKey { get; set; } = "";
 
-    /// <summary>人在回路隐藏·飞机（.blk: <c>ID_CAMERA_SHELL_FPV</c>），按下切换隐藏，默认不绑定。</summary>
+    /// <summary>人在回路隐藏·飞机（.blk: <c>ID_CAMERA_SHELL_FPV</c>），按下切换隐藏，默认不绑定。与 holdHideKey 同键时会自动让位。</summary>
     [JsonPropertyName("manLoopKey")] public string ManLoopKey { get; set; } = "";
 
-    /// <summary>人在回路隐藏·直升机（.blk: <c>ID_CAMERA_SHELL_FPV_HELICOPTER</c>），默认不绑定。</summary>
+    /// <summary>人在回路隐藏·直升机（.blk: <c>ID_CAMERA_SHELL_FPV_HELICOPTER</c>），默认不绑定。与 holdHideKey 同键时会自动让位。</summary>
     [JsonPropertyName("manLoopKeyHeli")] public string ManLoopKeyHeli { get; set; } = "";
 
     /// <summary>Stall warning key: records the current AOA as this vehicle''s stall AOA.</summary>

@@ -7,6 +7,7 @@ using System.Drawing.Drawing2D;
 using System.Reflection;
 using System.Windows.Forms;
 using WtHud.Hud;
+using WtHud.Input;
 
 using WtHud.UI.Mfd.Controls;
 
@@ -1134,6 +1135,15 @@ public sealed class MfdFrameForm : Form
             }
             else if (_keyPage?.Result is { } captured)
             {
+                // 同一组合键不能同时绑两个动作：先查冲突，命中就留在捕获页让用户换键，
+                // 不写配置（以前会静默写进去，两个功能抢一个键）。
+                string? field = item.LabelKey is { } labelKey ? KeyConflicts.FieldOfLabelKey(labelKey) : null;
+                if (field is not null && KeyConflicts.FindConflict(_work, field, captured) is { } conflict)
+                {
+                    _toast = string.Format(L10n.Get(LangScope.Screen, "capture.conflict"),
+                        L10n.Get(LangScope.Screen, conflict.LabelKey));
+                    return;
+                }
                 item.SetText2?.Invoke(_work, captured);
                 _dirty = true;
                 WtHud.Hud.ConfigSnapshots.SaveSession(_work, "edit");

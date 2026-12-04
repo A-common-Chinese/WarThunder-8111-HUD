@@ -1162,6 +1162,14 @@ public static partial class Program
         // 配置与地图先建好：轮询线程的回调里要用 cfg 和「map 里有没有自己」判断是否对局。
         var opt = new HudOptions();
         var cfg = HudConfig.Load();
+        // 键位冲突：旧配置 / .blk 导入可能留下同一按键绑两个动作。启动时先报出来，
+        // 运行期各功能也有自己的防冲突兜底（例如 U 的长按隐藏优先于人在回路）。
+        foreach (var (a, b) in WtHud.Input.KeyConflicts.All(cfg))
+        {
+            Log.Warn("键位冲突：同一按键绑定了两个动作", ("key", a.Value),
+                ("a", WtHud.UI.L10n.Get(WtHud.UI.LangScope.Screen, a.LabelKey)),
+                ("b", WtHud.UI.L10n.Get(WtHud.UI.LangScope.Screen, b.LabelKey)));
+        }
         using var mapData = new WtHud.Telemetry.MapData();
         mapData.Start();
 
@@ -1764,8 +1772,15 @@ public static partial class Program
                 }
 
                 // 人在回路隐藏：飞机/直升机两套键任一按下边沿 → 切换锁存；两键同键时同帧只算一次。
-                bool manLoopEdge = PollEdge(_manLoopKeyBinding, ref prevManLoop);
-                bool manLoopHeliEdge = PollEdge(_manLoopKeyHeliBinding, ref prevManLoopHeli);
+                // ★ U 默认是「长按隐藏 HUD」键；blk 导入常把 U 也映射成人在回路，若同键还去
+                //   锁存，松手后 HideReason.ManLoop 会一直压住 HUD。这里同键直接跳过人在回路，
+                //   让 U 只走长按隐藏（松开即恢复）。
+                bool manLoopRawEdge = PollEdge(_manLoopKeyBinding, ref prevManLoop);
+                bool manLoopHeliRawEdge = PollEdge(_manLoopKeyHeliBinding, ref prevManLoopHeli);
+                bool manLoopSharesHoldKey = _manLoopKeyBinding.SameAs(_holdHideKeyBinding)
+                                           || _manLoopKeyHeliBinding.SameAs(_holdHideKeyBinding);
+                bool manLoopEdge = !manLoopSharesHoldKey && manLoopRawEdge;
+                bool manLoopHeliEdge = !manLoopSharesHoldKey && manLoopHeliRawEdge;
                 if (armed && (manLoopEdge || manLoopHeliEdge))
                 {
                     manLoopLatched = PodViewState.Toggle(manLoopLatched, manLoopEdge, manLoopHeliEdge);

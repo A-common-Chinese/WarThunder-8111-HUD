@@ -83,6 +83,7 @@ public static class WtControlsImport
         var unchanged = new List<string>();
         var noKey = new List<string>();
         var heliVariant = new List<string>();
+        var conflicts = new List<string>();
 
         foreach (var (field, zhLabel, enLabel, actions) in Targets)
         {
@@ -115,6 +116,13 @@ public static class WtControlsImport
             }
             else
             {
+                // ★ 冲突键位：例如 .blk 里 U 同时映射了「长按隐藏」和「人在回路」。
+                //   不能直接写进去 —— 两个动作抢一个键，运行时后一个会压住前一个。
+                if (KeyConflicts.FindConflict(cfg, field, binding) is { } other)
+                {
+                    conflicts.Add(label + "=" + binding + " ↔ " + L10n.Get(LangScope.Screen, other.LabelKey));
+                    continue;
+                }
                 SetField(cfg, field, binding);
                 applied.Add(label + "=" + binding);
                 if (fromHeliVariant) heliVariant.Add(label);
@@ -124,6 +132,9 @@ public static class WtControlsImport
         // 1) 一个都没动、也没有「已经是这个值」—— 那才算真的没有
         if (applied.Count == 0 && unchanged.Count == 0)
         {
+            if (conflicts.Count > 0)
+                return (zh ? "未导入（键位冲突）：" : "NOT IMPORTED (KEY CONFLICT): ")
+                       + string.Join(zh ? "、" : ", ", conflicts);
             if (noKey.Count > 0)
                 return zh
                     ? string.Join("、", noKey) + " 只绑了鼠标/手柄，没有键盘键"
@@ -145,6 +156,8 @@ public static class WtControlsImport
 
         // 3) 真导入了。附带说明：哪些已经是原值、哪些只绑了鼠标/手柄、哪些是备用键/同键
         var notes = new List<string>();
+        if (conflicts.Count > 0)
+            notes.Add((zh ? "冲突未导入：" : "SKIPPED (CONFLICT): ") + string.Join(zh ? "、" : ", ", conflicts));
         if (unchanged.Count > 0)
             notes.Add(string.Join(zh ? "、" : ", ", unchanged) + (zh ? " 未变" : " unchanged"));
         if (noKey.Count > 0)

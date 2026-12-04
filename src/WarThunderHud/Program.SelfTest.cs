@@ -3060,6 +3060,23 @@ public static partial class Program
             && !vKey.SameAs(WtHud.Input.KeyBinding.Parse("CTRL+V", 0x56, "CTRL+V"))
             && !vKey.SameAs(emptyKey2));
 
+        // 键位冲突：同一组合键不能绑两个动作；吊舱/第三人称是同键组合，属白名单
+        var conflictCfg = new HudConfig();                 // 默认 HoldHideKey = U
+        Check("key conflict: U already used by hold-hide",
+            WtHud.Input.KeyConflicts.FindConflict(conflictCfg, "ManLoopKey", "U") is { Field: "HoldHideKey" });
+        Check("key conflict: same key different modifiers is fine",
+            WtHud.Input.KeyConflicts.FindConflict(conflictCfg, "ManLoopKey", "CTRL+U") is null);
+        conflictCfg.PodViewKey = "K";
+        conflictCfg.TpsViewKey = "K";
+        Check("key conflict: pod/tps same-key combo is allowed",
+            WtHud.Input.KeyConflicts.FindConflict(conflictCfg, "TpsViewKey", "K") is null);
+        conflictCfg.HoldHideKey = "H";
+        conflictCfg.ManLoopKey = "H";
+        Check("key conflict: duplicate pair is reported by All",
+            WtHud.Input.KeyConflicts.All(conflictCfg).Any(p =>
+                (p.A.Field == "HoldHideKey" && p.B.Field == "ManLoopKey")
+                || (p.A.Field == "ManLoopKey" && p.B.Field == "HoldHideKey")));
+
         // blk 双套导入：主键 + 直升机键、导引头/吊舱/第三人称、Ctrl+E/U、同键去重
         const string blkPod = """
         ID_AIR_BRAKE { keyboardKey:i=35; }
@@ -3077,10 +3094,11 @@ public static partial class Program
             podCfg.AirbrakeKey == "H" && podCfg.AirbrakeKeyHeli == "J");
         Check("blk import: seeker/pod/tps actions map with modifiers",
             podCfg.SeekerViewKey == "CTRL+E" && podCfg.PodViewKey == "CTRL+U" && podCfg.TpsViewKey == "Q");
-        Check("blk import: man-loop jet and heli keys are separate",
-            podCfg.ManLoopKey == "V" && podCfg.ManLoopKeyHeli == "V");
-        Check("blk import: summary names both key slots and the dedupe",
-            podSum.Contains("主键=H") && podSum.Contains("直升机键=J") && podSum.Contains("已去重"));
+        Check("blk import: man-loop keys colliding with the view key are skipped",
+            podCfg.ManLoopKey == "" && podCfg.ManLoopKeyHeli == "");
+        Check("blk import: conflict is reported instead of silently binding",
+            podSum.Contains("主键=H") && podSum.Contains("直升机键=J")
+            && podSum.Contains("冲突未导入"));
         // 主动作没有、只有 _HELICOPTER 变体时兜底取变体，并在提示里说明
         var heliOnlyCfg = new HudConfig();
         var heliOnlySum = WtHud.Input.WtControlsImport.Apply(heliOnlyCfg,

@@ -463,6 +463,7 @@ public static class L10n
         ["capture.cleared"] = ("已清除", "CLEARED"),
         ["capture.clearHint"] = ("按 确认 保存清除 · 返回 取消", "CONFIRM TO SAVE · BACK TO CANCEL"),
         ["capture.none"] = ("没有录入按键（保持原键位）", "NO KEY CAPTURED - KEPT OLD BINDING"),
+    ["capture.conflict"] = ("该键已被「{0}」占用，请换一个键", "KEY ALREADY USED BY \"{0}\" - PICK ANOTHER"),
         // ---- 配置互传（48018）----
         ["page.cfgMenu"] = ("配置传递", "CONFIG SHARE"),
         ["page.cfgInbox"] = ("收到的配置", "RECEIVED"),
