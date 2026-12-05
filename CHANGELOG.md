@@ -1,3 +1,28 @@
+## v0.6.0 — 界面与数据自定义
+
+### 新增
+- **四层自定义模型**：大模块 `top/middle/bottom` → 区域 `left/center/right` → 叶子模块 → 槽位。
+  默认归属：top.center 滚转梯/航向带；middle.left 速度带(含 accel)；
+  middle.center 俯仰梯/地平线/矢量/机头基准/速度告警；middle.right 高度带(含 climbRate)；
+  bottom.left 数据块；bottom.center 下方告警/返回战区；bottom.right 机场/导航。
+- **独立 JSON**（不再混入 `hud-config.json`）：
+  `hud-layout.json` 结构/表达式/显隐/样式绑定与机型 profiles；
+  `hud-text.json` 文本覆盖；`hud-theme.json` 字体/字号/颜色 token。
+  单文件损坏只回退该文件并保留 `.bad`；旧 `layout` 自动迁移。
+- **安全表达式引擎**：字段目录 + 算术/比较/三元 + `if/clamp/round/fmt` 等白名单函数；
+  编译缓存、节点/长度/嵌套限制，非法表达式回退默认值。
+- **显示/隐藏、改文本、字体/字号/颜色** 接口：模块/区域/槽位级继承与覆盖。
+- **机型配置档**：精确机型 > 前缀/后缀通配 > `*`，可绑定主题，换机自动切换。
+- **自定义编辑器**：MFD 菜单「自定义」或 `WtHud.exe customedit`，树 + PropertyGrid
+  编辑大模块/区域/模块/元素/槽位；另有文本页、主题颜色页；SAVE 原子写回三个 JSON。
+- `WtHud.exe customdump [目录] [机型]` 离线检查结构、归属、表达式与配置档。
+
+### 说明
+- 不做游戏内拖拽；布局通过编辑器数值/结构设置。
+- 动画类只开放数据源 + 增益/偏置，几何模板固定；`smoothTau` 已预留，暂不做时间平滑。
+- 默认配置的布局偏移全 0，不改变 0.5.12 的原有画面；表达式只在和默认不同时候覆盖文本。
+- 自检：**662 PASS / 0 FAIL**。
+
 ## v0.5.12（2026-12-04）— 键位冲突检测
 
 ### 修复

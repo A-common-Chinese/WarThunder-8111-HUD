@@ -8,7 +8,7 @@ A military-style HUD overlay for **War Thunder**, driven entirely by the officia
 `http://127.0.0.1:8111`. Read-only: no injection, no memory reads, no file modification,
 no packet interception, no automation.
 
-**最新版本** [![Latest release](https://img.shields.io/github/v/release/A-common-Chinese/WarThunder-8111-HUD?label=latest)](../../releases) · [版本历史](CHANGELOG.md) · [使用教程](使用教程.md) · [编队速查卡](编队速查卡.md) · [AGPL-3.0](LICENSE)
+**最新版本** [![Latest release](https://img.shields.io/github/v/release/A-common-Chinese/WarThunder-8111-HUD?label=latest)](../../releases) · [版本历史](CHANGELOG.md) · [使用教程](使用教程.md) · [编队速查卡](编队速查卡.md) · [0.6 自定义配置](docs/customization-0.6.md) · [AGPL-3.0](LICENSE)
 
 ---
 

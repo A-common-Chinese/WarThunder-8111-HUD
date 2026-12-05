@@ -533,19 +533,27 @@ public sealed class HudGeometry
             for (int i = start; i < prims.Count; i++) prims[i].ModuleId = moduleId;
         }
 
+        void TagLastText(string moduleId, string slotId, Action draw)
+        {
+            int start = prims.Count;
+            Tag(moduleId, draw);
+            for (int i = start; i < prims.Count; i++)
+                if (prims[i].Kind == HudPrimKind.Text) prims[i].SlotId = slotId;
+        }
+
         if (_opt.OnlyAlerts)
         {
-            Tag("bottomAlerts", () => AddGearFlaps(prims, cx, cy, pxDeg, font));
-            Tag("bottomAlerts", () => AddTerrainAlerts(prims, cx, cy, pxDeg, font));
-            Tag("bottomAlerts", () => AddStallAlert(prims, cx, cy, pxDeg, font));
-            Tag("bottomAlerts", () => AddOverspeedAlert(prims, cx, cy, pxDeg, font));
-            Tag("bottomAlerts", () => AddNotice(prims, cx, cy, pxDeg, font));
+            TagLastText("bottomAlerts", "gearFlaps", () => AddGearFlaps(prims, cx, cy, pxDeg, font));
+            TagLastText("bottomAlerts", "terrain", () => AddTerrainAlerts(prims, cx, cy, pxDeg, font));
+            TagLastText("speedAlerts", "text", () => AddStallAlert(prims, cx, cy, pxDeg, font));
+            TagLastText("speedAlerts", "text", () => AddOverspeedAlert(prims, cx, cy, pxDeg, font));
+            TagLastText("bottomAlerts", "notice", () => AddNotice(prims, cx, cy, pxDeg, font));
             return prims;
         }
 
         if (_opt.OnlyConfigBoxes)
         {
-            Tag("bottomAlerts", () => AddGearFlaps(prims, cx, cy, pxDeg, font));
+            TagLastText("bottomAlerts", "gearFlaps", () => AddGearFlaps(prims, cx, cy, pxDeg, font));
             return prims;
         }
 
@@ -565,10 +573,10 @@ public sealed class HudGeometry
             Tag("bottomAlerts", () => AddFormationAssist(prims, s, cx, fcy, pxDeg, line, ffontSmall));
             Tag("bottomAlerts", () => AddFormationGuidance(prims, s, cx, fcy, pxDeg, ffont, ffontSmall));
             Tag("bottomAlerts", () => AddFormationReadout(prims, s, cx, fcy, pxDeg, line, ffont, ffontSmall));
-            Tag("bottomAlerts", () => AddTerrainAlerts(prims, cx, cy, pxDeg, font));
-            Tag("bottomAlerts", () => AddOverspeedAlert(prims, cx, cy, pxDeg, font));
-            Tag("bottomAlerts", () => AddStallAlert(prims, cx, cy, pxDeg, font));
-            Tag("bottomAlerts", () => AddNotice(prims, cx, cy, pxDeg, font));
+            TagLastText("bottomAlerts", "terrain", () => AddTerrainAlerts(prims, cx, cy, pxDeg, font));
+            TagLastText("speedAlerts", "text", () => AddOverspeedAlert(prims, cx, cy, pxDeg, font));
+            TagLastText("speedAlerts", "text", () => AddStallAlert(prims, cx, cy, pxDeg, font));
+            TagLastText("bottomAlerts", "notice", () => AddNotice(prims, cx, cy, pxDeg, font));
             AddSplash(prims, cx, cy, pxDeg, font, line);
             return prims;
         }
@@ -600,13 +608,13 @@ public sealed class HudGeometry
             Tag("dataBlock", () => AddDataBlock(prims, s, cx, cy, pxDeg, font));
         if (_opt.ShowSourceLabel)
             Tag("sourceLabel", () => AddSourceLabel(prims, att, cx, cy, pxDeg, fontSmall));
-        Tag("bottomAlerts", () => AddGearFlaps(prims, cx, cy, pxDeg, font));
+        TagLastText("bottomAlerts", "gearFlaps", () => AddGearFlaps(prims, cx, cy, pxDeg, font));
         Tag("bottomAlerts", () => AddConfigDebug(prims, cx, cy, pxDeg, fontSmall));
         AddNavigation(prims, cx, cy, pxDeg, font, fontSmall);
-        Tag("bottomAlerts", () => AddTerrainAlerts(prims, cx, cy, pxDeg, font));
-        Tag("bottomAlerts", () => AddOverspeedAlert(prims, cx, cy, pxDeg, font));
-        Tag("bottomAlerts", () => AddStallAlert(prims, cx, cy, pxDeg, font));
-        Tag("bottomAlerts", () => AddNotice(prims, cx, cy, pxDeg, font));
+        TagLastText("bottomAlerts", "terrain", () => AddTerrainAlerts(prims, cx, cy, pxDeg, font));
+        TagLastText("speedAlerts", "text", () => AddOverspeedAlert(prims, cx, cy, pxDeg, font));
+        TagLastText("speedAlerts", "text", () => AddStallAlert(prims, cx, cy, pxDeg, font));
+        TagLastText("bottomAlerts", "notice", () => AddNotice(prims, cx, cy, pxDeg, font));
         AddSplash(prims, cx, cy, pxDeg, font, line);
 
         return prims;

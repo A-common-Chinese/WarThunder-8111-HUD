@@ -86,13 +86,16 @@ public static class HudDefaults
         // ---- bottom.center ----
         layout.Modules["bottomAlerts"] = Module("bottomAlerts", HudModuleKind.StatusAlert, "bottom.center",
             Slots(("condition", "false")));
-        layout.Modules["edgeReturn"] = Module("edgeReturn", HudModuleKind.TextNotice, "bottom.center");
+        layout.Modules["edgeReturn"] = Module("edgeReturn", HudModuleKind.TextNotice, "bottom.center", TextSlots());
         layout.Modules["edgeReturn"].Visibility = new HudVisibilitySpec { Expression = "false" };
 
         // ---- bottom.right ----
-        layout.Modules["navFriendly"] = Module("navFriendly", HudModuleKind.NavReadout, "bottom.right");
-        layout.Modules["navEnemy"] = Module("navEnemy", HudModuleKind.NavReadout, "bottom.right");
-        layout.Modules["navUnits"] = Module("navUnits", HudModuleKind.NavReadout, "bottom.right");
+        layout.Modules["navFriendly"] = Module("navFriendly", HudModuleKind.NavReadout, "bottom.right",
+            TextSlots());
+        layout.Modules["navEnemy"] = Module("navEnemy", HudModuleKind.NavReadout, "bottom.right",
+            TextSlots());
+        layout.Modules["navUnits"] = Module("navUnits", HudModuleKind.NavReadout, "bottom.right",
+            TextSlots());
 
         if (cfg is not null) MigrateOldLayout(layout, cfg);
         return layout;
@@ -195,6 +198,11 @@ public static class HudDefaults
         if (label is not null) element.Text = new HudTextSpec { Literal = label };
         return element;
     }
+
+    private static Dictionary<string, HudSlotDef> TextSlots() => new()
+    {
+        ["value"] = new HudSlotDef { Type = HudSlotType.Text },
+    };
 
     private static Dictionary<string, HudSlotDef> Slots(params (string Key, string Expr)[] slots)
     {

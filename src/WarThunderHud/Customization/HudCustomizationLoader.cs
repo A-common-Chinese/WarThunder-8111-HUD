@@ -190,6 +190,7 @@ public static class HudCustomizationLoader
                                            string? vehicleType = null, bool createIfMissing = true)
     {
         var dir = string.IsNullOrWhiteSpace(baseDirectory) ? AppContext.BaseDirectory : baseDirectory;
+        HudExpression.ClearCache();
         var warnings = new List<string>();
 
         var layoutFallback = HudDefaults.CreateLayout(cfg);
