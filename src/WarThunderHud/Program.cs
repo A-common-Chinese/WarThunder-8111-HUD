@@ -6121,8 +6121,20 @@ public static partial class Program
         if (variant == "nw") snap = WithNy(snap, -2.5);
         if (variant == "nd") snap = WithNy(snap, -4.5);
 
-        var geo = new HudGeometry(opt, new HudCalibration { VerticalFovDeg = 45 });
+        var previewCustom = WtHud.Customization.HudCustomizationLoader.Load(
+            AppContext.BaseDirectory, pcfg, createIfMissing: true);
+        previewCustom.BuildEffectiveLayout(snap.VehicleType);
+        var previewTheme = previewCustom.ResolveTheme();
+        opt.Color = WtHud.Customization.HudStyleResolver.ResolveColor("hud", previewTheme);
+        opt.WarnColor = WtHud.Customization.HudStyleResolver.ResolveColor("warn", previewTheme);
+        opt.DangerColor = WtHud.Customization.HudStyleResolver.ResolveColor("danger", previewTheme);
+        var previewCal = new HudCalibration { VerticalFovDeg = 45 };
+        var geo = new HudGeometry(opt, previewCal) { Customization = previewCustom };
         var prims = geo.Build(snap, att, w, h);
+        prims = WtHud.Customization.HudCustomizationRenderer.Apply(
+            prims, previewCustom,
+            new WtHud.Customization.HudEvalContext { Snapshot = snap },
+            previewCal.EffectivePxPerDeg(h));
 
         using var canvas = new HudCanvas(w, h);
         canvas.RenderFrame(18, 22, 26, 255, prims);
