@@ -36,6 +36,7 @@ internal sealed class CustomizationForm : Form
         MinimumSize = new Size(820, 560);
         ShowInTaskbar = true;
         TopMost = true;
+        KeyPreview = true;
 
         _textGrid = new DataGridView
         {
@@ -88,6 +89,12 @@ internal sealed class CustomizationForm : Form
         };
     }
 
+    private void ShowHelp()
+    {
+        using var dlg = new HelpDialog();
+        dlg.ShowDialog(this);
+    }
+
     private void SaveGlobal()
     {
         SyncTextGrid();
@@ -131,9 +138,13 @@ internal sealed class CustomizationForm : Form
         var globalSave = new Button { Text = "全局保存", AutoSize = true, Font = new Font(DefaultFont, FontStyle.Bold) };
         globalSave.Click += (_, _) => SaveGlobal();
         var close = new Button { Text = "关闭", AutoSize = true, DialogResult = DialogResult.Cancel };
+        var help = new Button { Text = "帮助 / F1", AutoSize = true };
+        help.Click += (_, _) => ShowHelp();
         bar.Controls.Add(globalSave);
         bar.Controls.Add(close);
+        bar.Controls.Add(help);
         bar.Controls.Add(_presetStatus);
+        KeyDown += (_, e) => { if (e.KeyCode == Keys.F1) { e.Handled = true; ShowHelp(); } };
         return bar;
     }
 
@@ -384,6 +395,86 @@ internal sealed class CustomizationForm : Form
         _colorGrid.Rows.Clear();
         foreach (var (name, value) in tokens.Colors.OrderBy(p => p.Key, StringComparer.Ordinal))
             _colorGrid.Rows.Add(name, value);
+    }
+
+    private sealed class HelpDialog : Form
+    {
+        public HelpDialog()
+        {
+            Text = "WtHud 0.6 自定义编辑器 · 帮助";
+            StartPosition = FormStartPosition.CenterParent;
+            Size = new Size(760, 640);
+            MinimizeBox = MaximizeBox = false;
+            var text = new TextBox
+            {
+                Dock = DockStyle.Fill,
+                Multiline = true,
+                ReadOnly = true,
+                ScrollBars = ScrollBars.Vertical,
+                WordWrap = true,
+                Font = new Font("Microsoft YaHei UI", 10f),
+                BackColor = Color.White,
+                Text =
+@"【这是什么】
+0.6 自定义编辑器：改 HUD 的布局、数据表达式、显示隐藏、文本、字体/颜色和按机型配置档。
+
+【布局 / 表达式】
+左侧树：
+  大模块 top / middle / bottom
+    → 区域 left / center / right
+      → 模块（速度带、数据块、俯仰梯…）
+        → 元素 / 槽位
+选中任意节点，右侧 PropertyGrid 直接改：
+  Offset.X / Offset.Y   偏移（HUD 度数，默认 0）
+  Scale                 缩放（1 = 原大小）
+  Visibility.Expression 显隐表达式，例如 inflight、ny > 1
+  Style                 字体/字号/颜色/透明度
+  Slots / Elements      展开后逐个槽位改表达式和文本
+
+【表达式】
+可用字段：ias / tas / mach / alt / vy / aoa / aos / ny / pitch / bank /
+          heading / fuel / fuelFrac / radioAlt / gear / flaps / airbrake /
+          vne / turnRate / flightPathAngle / elapsed
+可用函数：abs / floor / ceil / sqrt / sign / min / max / clamp / pow /
+          round / if / fmt / str / upper / lower / len
+示例：
+  round(ny, 1)
+  fmt(ias, 0) + ' km/h'
+  ny > 6 ? 'HIGH' : 'OK'
+  'IAS ' + fmt(ias, 0)
+
+【显示 / 隐藏】
+Visibility.Expression 为 true 才画；全局隐藏（U 长按、视角、地图等）优先级更高，
+表达式不能把 HUD 强行显示出来。
+
+【文本】
+“文本”页：hud-text.json 的 key/value。
+key 形如 dataBlock.g.label、navFriendly.value，支持全局文本和机型覆盖。
+模块/槽位里的 Text 属性也可以写固定文本或表达式。
+
+【主题】
+“主题”页：选主题后改字体族、字号（16 = 100%，20 = 125%）、字重、斜体；
+下方表格改颜色 token。颜色可写 #RRGGBB 或主题名。
+
+【机型配置档】
+树里的“机型配置档”：match 支持精确机型、f_16c*、*；
+theme 指定主题；换机型自动匹配。新建配置档按钮可添加。
+预设不携带机型分配，只有“全局保存”会连 profiles 一起写回。
+
+【预设 / 全局保存】
+预设（不含机型分配）：保存/载入一份布局+文本+主题，适合分享或快速拉取。
+全局保存：把三个 JSON（含 profiles）完整写回，是当前机器的完整配置。
+
+【快捷键】
+F1：打开本帮助
+",
+            };
+            var close = new Button { Text = "关闭", DialogResult = DialogResult.OK, Dock = DockStyle.Bottom, Height = 36 };
+            Controls.Add(text);
+            Controls.Add(close);
+            AcceptButton = close;
+            CancelButton = close;
+        }
     }
 
     private sealed class NameDialog : Form
