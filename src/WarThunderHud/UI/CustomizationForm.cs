@@ -25,9 +25,8 @@ internal sealed class CustomizationForm : Form
     private readonly ComboBox _presetCombo = new() { Width = 180, DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly Label _presetStatus = new() { AutoSize = true, Padding = new Padding(8, 8, 0, 0) };
     private SplitContainer? _split;
-    private RowStyle? _propertyRow;
-    private RowStyle? _textRow;
-    private RowStyle? _themeRow;
+    private SplitContainer? _outerSplit;
+    private SplitContainer? _innerSplit;
 
     public CustomizationForm(HudCustomizationSet set)
     {
@@ -77,6 +76,7 @@ internal sealed class CustomizationForm : Form
         PopulateThemeCombo();
         BuildTree();
         RefreshPresets();
+        SetSections(property: true, text: true, theme: true);
         Shown += (_, _) =>
         {
             BeginInvoke(new Action(() =>
@@ -84,6 +84,10 @@ internal sealed class CustomizationForm : Form
                 Activate();
                 BringToFront();
                 if (_split is not null && _split.Width > 500) _split.SplitterDistance = 260;
+                if (_outerSplit is not null && _outerSplit.Height > 300)
+                    _outerSplit.SplitterDistance = (int)(_outerSplit.Height * 0.6);
+                if (_innerSplit is not null && _innerSplit.Height > 200)
+                    _innerSplit.SplitterDistance = _innerSplit.Height / 2;
                 if (_tree.Nodes.Count > 0 && _tree.Nodes[0].Nodes.Count > 0)
                     _tree.SelectedNode = _tree.Nodes[0].Nodes[0];
             }));
@@ -238,18 +242,18 @@ internal sealed class CustomizationForm : Form
         _split = split;
         split.Panel1.Controls.Add(_tree);
 
-        var right = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4 };
+        var right = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
         right.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
-        _propertyRow = new RowStyle(SizeType.Percent, 60);
-        _textRow = new RowStyle(SizeType.Percent, 20);
-        _themeRow = new RowStyle(SizeType.Percent, 20);
-        right.RowStyles.Add(_propertyRow);
-        right.RowStyles.Add(_textRow);
-        right.RowStyles.Add(_themeRow);
+        right.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         right.Controls.Add(BuildSectionBar(), 0, 0);
-        right.Controls.Add(_grid, 0, 1);
-        right.Controls.Add(_textGrid, 0, 2);
-        right.Controls.Add(BuildThemeSection(), 0, 3);
+
+        _outerSplit = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal };
+        _outerSplit.Panel1.Controls.Add(_grid);
+        _innerSplit = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal };
+        _innerSplit.Panel1.Controls.Add(_textGrid);
+        _innerSplit.Panel2.Controls.Add(BuildThemeSection());
+        _outerSplit.Panel2.Controls.Add(_innerSplit);
+        right.Controls.Add(_outerSplit, 0, 1);
         split.Panel2.Controls.Add(right);
 
         _tree.AfterSelect += (_, e) =>
@@ -280,17 +284,11 @@ internal sealed class CustomizationForm : Form
 
     private void SetSections(bool property, bool text, bool theme)
     {
-        SetRow(_propertyRow, _grid, property, 60);
-        SetRow(_textRow, _textGrid, text, 20);
-        SetRow(_themeRow, _themeGrid.Parent?.Parent as Control, theme, 20);
-    }
-
-    private static void SetRow(RowStyle? row, Control? control, bool visible, float percent)
-    {
-        if (row is null) return;
-        if (control is not null) control.Visible = visible;
-        row.SizeType = visible ? SizeType.Percent : SizeType.Absolute;
-        row.Height = visible ? percent : 0;
+        if (_outerSplit is null || _innerSplit is null) return;
+        _outerSplit.Panel1Collapsed = !property;
+        _outerSplit.Panel2Collapsed = !(text || theme);
+        _innerSplit.Panel1Collapsed = !text;
+        _innerSplit.Panel2Collapsed = !theme;
     }
 
     private Control BuildThemeSection()
