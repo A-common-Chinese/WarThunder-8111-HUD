@@ -123,6 +123,21 @@ internal sealed class CustomizationForm : Form
         };
         var save = new Button { Text = "保存", DialogResult = DialogResult.None, AutoSize = true };
         var cancel = new Button { Text = "取消", DialogResult = DialogResult.Cancel, AutoSize = true };
+        var addProfile = new Button { Text = "新建配置档", AutoSize = true };
+        addProfile.Click += (_, _) =>
+        {
+            using var dlg = new ProfileDialog(_set.Layout.Profiles.Count + 1);
+            if (dlg.ShowDialog(this) != DialogResult.OK) return;
+            _set.Layout.Profiles.Add(new HudProfileDef
+            {
+                Id = dlg.ProfileId,
+                Match = dlg.Match
+                    .Split(new[] { ',', '，', ' ', ';' }, StringSplitOptions.RemoveEmptyEntries)
+                    .Select(x => x.Trim()).ToList(),
+                Theme = string.IsNullOrWhiteSpace(dlg.Theme) ? null : dlg.Theme.Trim(),
+            });
+            BuildTree();
+        };
         save.Click += (_, _) =>
         {
             SyncTextGrid();
@@ -137,6 +152,7 @@ internal sealed class CustomizationForm : Form
         };
         bar.Controls.Add(save);
         bar.Controls.Add(cancel);
+        bar.Controls.Add(addProfile);
         CancelButton = cancel;
         return bar;
     }
@@ -221,6 +237,49 @@ internal sealed class CustomizationForm : Form
         _colorGrid.Rows.Clear();
         foreach (var (name, value) in tokens.Colors.OrderBy(p => p.Key, StringComparer.Ordinal))
             _colorGrid.Rows.Add(name, value);
+    }
+
+    private sealed class ProfileDialog : Form
+    {
+        private readonly TextBox _id = new() { Dock = DockStyle.Fill };
+        private readonly TextBox _match = new() { Dock = DockStyle.Fill };
+        private readonly TextBox _theme = new() { Dock = DockStyle.Fill };
+
+        public string ProfileId => _id.Text.Trim();
+        public string Match => _match.Text;
+        public string Theme => _theme.Text;
+
+        public ProfileDialog(int number)
+        {
+            Text = "新建机型配置档";
+            StartPosition = FormStartPosition.CenterParent;
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            MinimizeBox = MaximizeBox = false;
+            ClientSize = new Size(460, 190);
+            _id.Text = "profile" + number;
+            var table = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, Padding = new Padding(10) };
+            table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 90));
+            table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            AddRow(table, 0, "配置档 id", _id);
+            AddRow(table, 1, "match（逗号）", _match);
+            AddRow(table, 2, "主题 id（可空）", _theme);
+            var ok = new Button { Text = "确定", DialogResult = DialogResult.OK, AutoSize = true };
+            var no = new Button { Text = "取消", DialogResult = DialogResult.Cancel, AutoSize = true };
+            var bar = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, Height = 40 };
+            bar.Controls.Add(ok);
+            bar.Controls.Add(no);
+            Controls.Add(table);
+            Controls.Add(bar);
+            AcceptButton = ok;
+            CancelButton = no;
+        }
+
+        private static void AddRow(TableLayoutPanel table, int row, string label, Control control)
+        {
+            table.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+            table.Controls.Add(new Label { Text = label, TextAlign = ContentAlignment.MiddleLeft, Dock = DockStyle.Fill }, 0, row);
+            table.Controls.Add(control, 1, row);
+        }
     }
 
     private void SyncColorGrid()
