@@ -28,6 +28,7 @@ internal sealed class CustomizationForm : Form
     private readonly Label _presetStatus = new() { AutoSize = true, Padding = new Padding(8, 8, 0, 0) };
     private SplitContainer? _split;
     private bool _suppressTextDeletePrompt;
+    private bool _suppressColorDeletePrompt;
 
 
     public CustomizationForm(HudCustomizationSet set)
@@ -338,8 +339,26 @@ internal sealed class CustomizationForm : Form
         root.Panel1.Controls.Add(_themeGrid);
         root.Panel1.Controls.Add(_themeCombo);
         var colors = new GroupBox { Dock = DockStyle.Fill, Text = "颜色 token" };
+        var colorBar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 36, Padding = new Padding(4, 2, 0, 0) };
+        var deleteColor = new Button { Text = "删除选中颜色", AutoSize = true };
+        deleteColor.Click += (_, _) => DeleteSelectedColor();
+        colorBar.Controls.Add(deleteColor);
+        colorBar.Controls.Add(new Label
+        {
+            Text = "删除后回退内置颜色", AutoSize = true,
+            Padding = new Padding(8, 6, 0, 0), ForeColor = Color.DimGray,
+        });
         colors.Controls.Add(_colorGrid);
+        colors.Controls.Add(colorBar);
         root.Panel2.Controls.Add(colors);
+        _colorGrid.UserDeletingRow += (_, e) =>
+        {
+            if (_suppressColorDeletePrompt) return;
+            var name = e.Row?.Cells["name"].Value?.ToString() ?? "(空)";
+            if (MessageBox.Show(this, $"删除颜色 token「{name}」？\n\n删除后会回退内置颜色。", "删除确认",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                e.Cancel = true;
+        };
         _themeCombo.SelectedIndexChanged += (_, _) =>
         {
             if (_themeCombo.SelectedItem is string id && _set.Theme.Themes.TryGetValue(id, out var tokens))
@@ -817,13 +836,35 @@ internal sealed class CustomizationForm : Form
 
     private void SyncColorGrid()
     {
+        if (_themeCombo.SelectedItem is not string id || !_set.Theme.Themes.TryGetValue(id, out var tokens)) return;
+        var colors = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (DataGridViewRow row in _colorGrid.Rows)
         {
             if (row.IsNewRow) continue;
             var name = row.Cells["name"].Value?.ToString()?.Trim();
             if (string.IsNullOrEmpty(name)) continue;
-            if (_themeCombo.SelectedItem is not string id || !_set.Theme.Themes.TryGetValue(id, out var tokens)) continue;
-            tokens.Colors[name] = row.Cells["value"].Value?.ToString() ?? "";
+            colors[name] = row.Cells["value"].Value?.ToString() ?? "";
         }
+        tokens.Colors = colors;
+    }
+
+    private void DeleteSelectedColor()
+    {
+        if (_colorGrid.CurrentRow is null)
+        {
+            MessageBox.Show(this, "先在颜色表格里选中一行。", "删除颜色", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+        var row = _colorGrid.CurrentRow;
+        var name = row.Cells["name"].Value?.ToString() ?? "";
+        if (string.IsNullOrWhiteSpace(name)) return;
+        if (MessageBox.Show(this, $"删除颜色 token「{name}」？\n\n删除后会回退内置颜色。", "删除确认",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+        if (_themeCombo.SelectedItem is string id && _set.Theme.Themes.TryGetValue(id, out var tokens))
+            tokens.Colors.Remove(name);
+        _suppressColorDeletePrompt = true;
+        try { _colorGrid.Rows.Remove(row); }
+        finally { _suppressColorDeletePrompt = false; }
+        _presetStatus.Text = $"已删除颜色 token：{name}（全局保存后生效）";
     }
 }
