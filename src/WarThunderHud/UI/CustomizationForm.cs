@@ -17,10 +17,10 @@ internal sealed class CustomizationForm : Form
 {
     private readonly HudCustomizationSet _set;
     private readonly TreeView _tree = new() { Dock = DockStyle.Fill, HideSelection = false };
-    private readonly PropertyGrid _grid = new() { Dock = DockStyle.Fill, ToolbarVisible = false, HelpVisible = false };
+    private readonly PropertyGrid _grid = new() { Dock = DockStyle.Fill, ToolbarVisible = false, HelpVisible = true };
     private readonly DataGridView _textGrid;
     private readonly ComboBox _themeCombo = new() { Dock = DockStyle.Top, DropDownStyle = ComboBoxStyle.DropDownList };
-    private readonly PropertyGrid _themeGrid = new() { Dock = DockStyle.Fill, ToolbarVisible = false, HelpVisible = false };
+    private readonly PropertyGrid _themeGrid = new() { Dock = DockStyle.Fill, ToolbarVisible = false, HelpVisible = true };
     private readonly DataGridView _colorGrid;
     private readonly ComboBox _presetCombo = new() { Width = 180, DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly Label _presetStatus = new() { AutoSize = true, Padding = new Padding(8, 8, 0, 0) };
@@ -317,27 +317,27 @@ internal sealed class CustomizationForm : Form
         var root = new TreeNode("HUD 自定义");
         foreach (var (groupId, group) in _set.Layout.Groups)
         {
-            var groupNode = new TreeNode($"大模块 · {groupId}") { Tag = group };
+            var groupNode = new TreeNode($"大模块 · {GroupName(groupId)}") { Tag = group };
             foreach (var (regionId, region) in group.Regions)
             {
-                var regionNode = new TreeNode($"区域 · {regionId}") { Tag = region };
+                var regionNode = new TreeNode($"区域 · {RegionName(regionId)}") { Tag = region };
                 foreach (var (moduleId, module) in _set.Layout.Modules
                              .Where(p => p.Value.Group == groupId + "." + regionId)
                              .OrderBy(p => p.Key, StringComparer.Ordinal))
                 {
-                    var moduleNode = new TreeNode($"模块 · {moduleId} [{module.Kind}]") { Tag = module };
+                    var moduleNode = new TreeNode($"模块 · {ModuleName(moduleId)}") { Tag = module };
                     if (module.Slots.Count > 0)
                     {
                         var slotsNode = new TreeNode("槽位");
                         foreach (var (slotId, slot) in module.Slots)
-                            slotsNode.Nodes.Add(new TreeNode($"槽位 · {slotId}") { Tag = slot });
+                            slotsNode.Nodes.Add(new TreeNode($"槽位 · {SlotName(slotId)}") { Tag = slot });
                         moduleNode.Nodes.Add(slotsNode);
                     }
                     foreach (var (elementId, element) in module.Elements)
                     {
-                        var elementNode = new TreeNode($"元素 · {elementId}") { Tag = element };
+                        var elementNode = new TreeNode($"元素 · {ElementName(elementId)}") { Tag = element };
                         foreach (var (slotId, slot) in element.Slots)
-                            elementNode.Nodes.Add(new TreeNode($"槽位 · {slotId}") { Tag = slot });
+                            elementNode.Nodes.Add(new TreeNode($"槽位 · {SlotName(slotId)}") { Tag = slot });
                         moduleNode.Nodes.Add(elementNode);
                     }
                     regionNode.Nodes.Add(moduleNode);
@@ -360,6 +360,69 @@ internal sealed class CustomizationForm : Form
             _grid.SelectedObject = root.Nodes[0].Tag;
         }
     }
+
+    private static string GroupName(string id) => id switch
+    {
+        "top" => "上方",
+        "middle" => "中央",
+        "bottom" => "下方",
+        _ => id,
+    };
+
+    private static string RegionName(string id) => id switch
+    {
+        "left" => "左",
+        "center" => "中",
+        "right" => "右",
+        _ => id,
+    };
+
+    private static string ModuleName(string id) => id switch
+    {
+        "bankScale" => "滚转梯",
+        "heading" => "航向带",
+        "speedTape" => "速度带",
+        "pitchLadder" => "俯仰梯",
+        "horizon" => "地平线",
+        "fpm" => "飞行矢量",
+        "noseRef" => "机头基准",
+        "speedAlerts" => "速度告警",
+        "altTape" => "高度带",
+        "dataBlock" => "核心数据块",
+        "bottomAlerts" => "下方告警",
+        "edgeReturn" => "返回战区",
+        "navFriendly" => "友方机场",
+        "navEnemy" => "敌方机场",
+        "navUnits" => "友军单位",
+        _ => id,
+    };
+
+    private static string ElementName(string id) => id switch
+    {
+        "accel" => "加速度",
+        "climbRate" => "爬升率",
+        "g" => "G 值行",
+        "aoa" => "迎角行",
+        "fuel" => "燃油行",
+        "alt" => "高度行",
+        "grid" => "格网行",
+        _ => id,
+    };
+
+    private static string SlotName(string id) => id switch
+    {
+        "value" => "显示值",
+        "source" => "数据源",
+        "gain" => "增益",
+        "offset" => "偏移",
+        "smoothTau" => "平滑",
+        "condition" => "显示条件",
+        "text" => "文字",
+        "min" => "最小值",
+        "max" => "最大值",
+        "tick" => "刻度",
+        _ => id,
+    };
 
     private void PopulateTextGrid()
     {
@@ -419,58 +482,56 @@ internal sealed class CustomizationForm : Form
                 Font = new Font("Microsoft YaHei UI", 10f),
                 BackColor = Color.White,
                 Text =
-@"【这是什么】
-0.6 自定义编辑器：改 HUD 的布局、数据表达式、显示隐藏、文本、字体/颜色和按机型配置档。
+@"【先看这里】
+这个编辑器只改 HUD 的外观，不会改游戏文件。
 
-【布局 / 表达式】
-左侧树：
-  大模块 top / middle / bottom
-    → 区域 left / center / right
-      → 模块（速度带、数据块、俯仰梯…）
-        → 元素 / 槽位
-选中任意节点，右侧 PropertyGrid 直接改：
-  Offset.X / Offset.Y   偏移（HUD 度数，默认 0）
-  Scale                 缩放（1 = 原大小）
-  Visibility.Expression 显隐表达式，例如 inflight、ny > 1
-  Style                 字体/字号/颜色/透明度
-  Slots / Elements      展开后逐个槽位改表达式和文本
+【最常用的三件事】
 
-【表达式】
-可用字段：ias / tas / mach / alt / vy / aoa / aos / ny / pitch / bank /
-          heading / fuel / fuelFrac / radioAlt / gear / flaps / airbrake /
-          vne / turnRate / flightPathAngle / elapsed
-可用函数：abs / floor / ceil / sqrt / sign / min / max / clamp / pow /
-          round / if / fmt / str / upper / lower / len
-示例：
-  round(ny, 1)
-  fmt(ias, 0) + ' km/h'
-  ny > 6 ? 'HIGH' : 'OK'
-  'IAS ' + fmt(ias, 0)
+1. 移动一块 HUD
+   左边依次展开：上方 / 中央 / 下方 → 左 / 中 / 右 → 想改的模块。
+   点中模块后，在右边改：
+   - 左右偏移：负数往左，正数往右，单位是“度”
+   - 上下偏移：负数往上，正数往下
+   - 缩放：1 = 原大小，1.2 = 放大 20%
+
+2. 改显示的数字
+   点模块下面的“槽位”，右边找到“显示公式”。
+   公式类似 Excel，例如：
+   - ny：显示当前 G 值
+   - round(ny,1)：保留 1 位小数
+   - fmt(ias,0) + ' km/h'：速度带单位
+   - ny > 6 ? 'HIGH' : 'OK'：大于 6G 显示 HIGH
+
+3. 改文字
+   上方点“文本”页，左边填位置，右边填要显示的字。
+   例如 dataBlock.g.label → 重量
+
+【其他页】
+- 文本：改标签、单位、告警文案
+- 主题：改字体、字号（16=100%，20=125%）、字重、颜色
+- 机型配置档：按机型自动换布局/主题
 
 【显示 / 隐藏】
-Visibility.Expression 为 true 才画；全局隐藏（U 长按、视角、地图等）优先级更高，
-表达式不能把 HUD 强行显示出来。
+留空或 true = 一直显示；
+填 inflight = 只在飞行中显示；
+填 ny > 1 = 过载大于 1G 才显示。
+U 长按、视角隐藏、地图等全局隐藏优先级更高。
 
-【文本】
-“文本”页：hud-text.json 的 key/value。
-key 形如 dataBlock.g.label、navFriendly.value，支持全局文本和机型覆盖。
-模块/槽位里的 Text 属性也可以写固定文本或表达式。
+【保存】
+- 全局保存：保存整台机器的完整配置（包含机型分配）
+- 保存预设：只保存布局/文字/主题，不含机型分配，适合分享
+- 载入并应用：马上生效
+改坏了：不要点保存，直接关闭；或从预设重新载入。
 
-【主题】
-“主题”页：选主题后改字体族、字号（16 = 100%，20 = 125%）、字重、斜体；
-下方表格改颜色 token。颜色可写 #RRGGBB 或主题名。
-
-【机型配置档】
-树里的“机型配置档”：match 支持精确机型、f_16c*、*；
-theme 指定主题；换机型自动匹配。新建配置档按钮可添加。
-预设不携带机型分配，只有“全局保存”会连 profiles 一起写回。
-
-【预设 / 全局保存】
-预设（不含机型分配）：保存/载入一份布局+文本+主题，适合分享或快速拉取。
-全局保存：把三个 JSON（含 profiles）完整写回，是当前机器的完整配置。
+【公式可用内容】
+数值：ias 速度 / alt 高度 / vy 爬升率 / ny 过载 / aoa 迎角 /
+      pitch 俯仰 / bank 坡度 / heading 航向 / fuel 燃油 / mach 马赫
+函数：round 四舍五入 / fmt 格式化 / min 最小 / max 最大 /
+      clamp 限制范围 / if 条件 / abs 绝对值
+更完整的字段和示例见 docs/customization-0.6.md。
 
 【关闭】
-帮助窗口按 Esc 或右上角关闭。
+Esc、右上角 X、底部“关闭”都可以。
 ",
             };
             var close = new Button { Text = "关闭", DialogResult = DialogResult.OK, Dock = DockStyle.Bottom, Height = 36 };

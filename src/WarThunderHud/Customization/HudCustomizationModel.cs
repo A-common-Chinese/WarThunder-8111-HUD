@@ -2,6 +2,7 @@
 // Copyright (C) 2026 A-common-Chinese
 // This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
 
+using System.ComponentModel;
 using System.Text.Json.Serialization;
 
 namespace WtHud.Customization;
@@ -67,7 +68,11 @@ public enum HudAnchor
 
 public sealed class HudOffset
 {
+    [DisplayName("左右偏移（度）")]
+    [Description("负数往左，正数往右；0 = 原位置")]
     [JsonPropertyName("x")] public double X { get; set; }
+    [DisplayName("上下偏移（度）")]
+    [Description("负数往上，正数往下；0 = 原位置")]
     [JsonPropertyName("y")] public double Y { get; set; }
 
     public HudOffset() { }
@@ -77,28 +82,53 @@ public sealed class HudOffset
 /// <summary>模块/区域/槽位的显示条件。全局隐藏状态仍然优先，表达式不能强行显示。</summary>
 public sealed class HudVisibilitySpec
 {
+    [DisplayName("默认显示")]
+    [Description("没有填公式时，是否默认显示")]
     [JsonPropertyName("default")] public bool Default { get; set; } = true;
+    [DisplayName("公式（表达式）")]
+    [Description("类似 Excel，例如 ny、round(ny,1)、ny > 6 ? \"HIGH\" : \"OK\"；留空 = 默认")]
     [JsonPropertyName("expression")] public string? Expression { get; set; }
+    [DisplayName("隐藏方式")]
+    [Description("SkipDraw = 保留位置；Collapse = 后面的内容上移")]
     [JsonPropertyName("mode")] public HudHideMode Mode { get; set; } = HudHideMode.SkipDraw;
 }
 
 /// <summary>可改文本：固定文本 / 表达式 / 内置多语言 key。优先级 Literal &gt; Expression &gt; L10nKey。</summary>
 public sealed class HudTextSpec
 {
+    [DisplayName("固定文字")]
+    [Description("直接显示这段文字，例如 重量")]
     [JsonPropertyName("literal")] public string? Literal { get; set; }
+    [DisplayName("公式（表达式）")]
+    [Description("类似 Excel，例如 ny、round(ny,1)、ny > 6 ? \"HIGH\" : \"OK\"；留空 = 默认")]
     [JsonPropertyName("expression")] public string? Expression { get; set; }
+    [DisplayName("内置文案 key")]
+    [Description("使用程序自带的翻译文本，通常留空")]
     [JsonPropertyName("l10nKey")] public string? L10nKey { get; set; }
+    [DisplayName("文字过长处理")]
+    [Description("None = 不处理；Clip = 裁掉；Shrink = 缩小")]
     [JsonPropertyName("fit")] public HudTextFit Fit { get; set; } = HudTextFit.None;
 }
 
 /// <summary>局部样式覆盖；null = 继承上级。</summary>
 public sealed class HudStyleOverride
 {
+    [DisplayName("字体")]
+    [Description("例如 Consolas / Microsoft YaHei UI")]
     [JsonPropertyName("fontFamily")] public string? FontFamily { get; set; }
+    [DisplayName("字号")]
+    [Description("留空 = 继承主题；16 = 标准大小")]
     [JsonPropertyName("fontSize")] public double? FontSize { get; set; }
+    [DisplayName("字重")]
+    [Description("Normal / Bold / Light 等")]
     [JsonPropertyName("fontWeight")] public string? FontWeight { get; set; }
+    [DisplayName("斜体")]
     [JsonPropertyName("italic")] public bool? Italic { get; set; }
+    [DisplayName("颜色")]
+    [Description("主题色名（ink/accent/danger）或 #RRGGBB")]
     [JsonPropertyName("color")] public string? Color { get; set; }
+    [DisplayName("透明度")]
+    [Description("0 = 全透明，1 = 不透明")]
     [JsonPropertyName("opacity")] public double? Opacity { get; set; }
 }
 
@@ -141,59 +171,127 @@ public sealed class HudTextFile
 
 public sealed class HudRegionDef
 {
+    [DisplayName("对齐锚点")]
+    [Description("这块内容的参考点：左上/中/右下等")]
     [JsonPropertyName("anchor")] public HudAnchor Anchor { get; set; } = HudAnchor.Center;
+    [DisplayName("偏移")]
+    [Description("相对原位置的左右/上下移动，单位是度")]
     [JsonPropertyName("offset")] public HudOffset Offset { get; set; } = new();
+    [DisplayName("缩放")]
+    [Description("1 = 原大小，1.2 = 放大 20%，0.8 = 缩小 20%")]
     [JsonPropertyName("scale")] public double Scale { get; set; } = 1.0;
+    [DisplayName("缩放方式")]
+    [Description("建议 Uniform（等比），避免姿态/矢量被拉歪")]
     [JsonPropertyName("scaleMode")] public HudScaleMode ScaleMode { get; set; } = HudScaleMode.Uniform;
+    [DisplayName("显示条件")]
+    [Description("留空 = 默认；可填 inflight、ny > 1 等公式")]
     [JsonPropertyName("visibility")] public HudVisibilitySpec? Visibility { get; set; }
+    [DisplayName("外观")]
+    [Description("字体、字号、颜色等局部覆盖")]
     [JsonPropertyName("style")] public HudStyleOverride? Style { get; set; }
 }
 
 public sealed class HudGroupDef
 {
+    [DisplayName("对齐锚点")]
+    [Description("这块内容的参考点：左上/中/右下等")]
     [JsonPropertyName("anchor")] public HudAnchor Anchor { get; set; } = HudAnchor.Center;
+    [DisplayName("偏移")]
+    [Description("相对原位置的左右/上下移动，单位是度")]
     [JsonPropertyName("offset")] public HudOffset Offset { get; set; } = new();
+    [DisplayName("缩放")]
+    [Description("1 = 原大小，1.2 = 放大 20%，0.8 = 缩小 20%")]
     [JsonPropertyName("scale")] public double Scale { get; set; } = 1.0;
+    [DisplayName("缩放方式")]
+    [Description("建议 Uniform（等比），避免姿态/矢量被拉歪")]
     [JsonPropertyName("scaleMode")] public HudScaleMode ScaleMode { get; set; } = HudScaleMode.Uniform;
+    [DisplayName("显示条件")]
+    [Description("留空 = 默认；可填 inflight、ny > 1 等公式")]
     [JsonPropertyName("visibility")] public HudVisibilitySpec? Visibility { get; set; }
+    [DisplayName("外观")]
+    [Description("字体、字号、颜色等局部覆盖")]
     [JsonPropertyName("style")] public HudStyleOverride? Style { get; set; }
 
     /// <summary>left / center / right；空字典 = 该大模块还没有区域。</summary>
+    [DisplayName("区域")]
+    [Description("left / center / right 三个区域")]
     [JsonPropertyName("regions")] public Dictionary<string, HudRegionDef> Regions { get; set; } = new();
 }
 
 public sealed class HudSlotDef
 {
+    [DisplayName("数据类型")]
+    [Description("Number 数值 / Text 文字 / Bool 开关 / Color 颜色")]
     [JsonPropertyName("type")] public HudSlotType Type { get; set; } = HudSlotType.Number;
+    [DisplayName("公式（表达式）")]
+    [Description("类似 Excel，例如 ny、round(ny,1)、ny > 6 ? \"HIGH\" : \"OK\"；留空 = 默认")]
     [JsonPropertyName("expression")] public string? Expression { get; set; }
+    [DisplayName("文字")]
+    [Description("固定文字或文字公式")]
     [JsonPropertyName("text")] public HudTextSpec? Text { get; set; }
+    [DisplayName("显示条件")]
+    [Description("留空 = 默认；可填 inflight、ny > 1 等公式")]
     [JsonPropertyName("visibility")] public HudVisibilitySpec? Visibility { get; set; }
+    [DisplayName("外观")]
+    [Description("字体、字号、颜色等局部覆盖")]
     [JsonPropertyName("style")] public HudStyleOverride? Style { get; set; }
 }
 
 /// <summary>模块里的子元素（例如速度带里的加速度、高度带里的爬升率）。</summary>
 public sealed class HudElementDef
 {
+    [DisplayName("ID")]
+    [Description("程序内部使用的唯一标识，一般不要改")]
     [JsonPropertyName("id")] public string Id { get; set; } = "";
+    [DisplayName("偏移")]
+    [Description("相对原位置的左右/上下移动，单位是度")]
     [JsonPropertyName("offset")] public HudOffset Offset { get; set; } = new();
+    [DisplayName("缩放")]
+    [Description("1 = 原大小，1.2 = 放大 20%，0.8 = 缩小 20%")]
     [JsonPropertyName("scale")] public double Scale { get; set; } = 1.0;
+    [DisplayName("显示条件")]
+    [Description("留空 = 默认；可填 inflight、ny > 1 等公式")]
     [JsonPropertyName("visibility")] public HudVisibilitySpec? Visibility { get; set; }
+    [DisplayName("文字")]
+    [Description("固定文字或文字公式")]
     [JsonPropertyName("text")] public HudTextSpec? Text { get; set; }
+    [DisplayName("外观")]
+    [Description("字体、字号、颜色等局部覆盖")]
     [JsonPropertyName("style")] public HudStyleOverride? Style { get; set; }
+    [DisplayName("槽位")]
+    [Description("这一块里可单独设置的内容")]
     [JsonPropertyName("slots")] public Dictionary<string, HudSlotDef> Slots { get; set; } = new();
 }
 
 public sealed class HudModuleDef
 {
+    [DisplayName("ID")]
+    [Description("程序内部使用的唯一标识，一般不要改")]
     [JsonPropertyName("id")] public string Id { get; set; } = "";
+    [DisplayName("模块类型")]
+    [Description("数值类 / 动画类，由程序决定可用功能")]
     [JsonPropertyName("kind")] public HudModuleKind Kind { get; set; } = HudModuleKind.PrimaryReadout;
     /// <summary>区域路径，例如 <c>middle.left</c>。</summary>
+    [DisplayName("所属区域")]
+    [Description("格式：middle.center / bottom.left 等")]
     [JsonPropertyName("group")] public string Group { get; set; } = "";
+    [DisplayName("偏移")]
+    [Description("相对原位置的左右/上下移动，单位是度")]
     [JsonPropertyName("offset")] public HudOffset Offset { get; set; } = new();
+    [DisplayName("缩放")]
+    [Description("1 = 原大小，1.2 = 放大 20%，0.8 = 缩小 20%")]
     [JsonPropertyName("scale")] public double Scale { get; set; } = 1.0;
+    [DisplayName("显示条件")]
+    [Description("留空 = 默认；可填 inflight、ny > 1 等公式")]
     [JsonPropertyName("visibility")] public HudVisibilitySpec? Visibility { get; set; }
+    [DisplayName("外观")]
+    [Description("字体、字号、颜色等局部覆盖")]
     [JsonPropertyName("style")] public HudStyleOverride? Style { get; set; }
+    [DisplayName("槽位")]
+    [Description("这一块里可单独设置的内容")]
     [JsonPropertyName("slots")] public Dictionary<string, HudSlotDef> Slots { get; set; } = new();
+    [DisplayName("子元素")]
+    [Description("例如数据块的行、速度带里的加速度")]
     [JsonPropertyName("elements")] public Dictionary<string, HudElementDef> Elements { get; set; } = new();
 
     [JsonIgnore] public HudModuleCategory Category => Kind.CategoryOf();
@@ -205,7 +303,11 @@ public sealed class HudGroupOverride
     [JsonPropertyName("anchor")] public HudAnchor? Anchor { get; set; }
     [JsonPropertyName("offset")] public HudOffset? Offset { get; set; }
     [JsonPropertyName("scale")] public double? Scale { get; set; }
+    [DisplayName("显示条件")]
+    [Description("留空 = 默认；可填 inflight、ny > 1 等公式")]
     [JsonPropertyName("visibility")] public HudVisibilitySpec? Visibility { get; set; }
+    [DisplayName("外观")]
+    [Description("字体、字号、颜色等局部覆盖")]
     [JsonPropertyName("style")] public HudStyleOverride? Style { get; set; }
     [JsonPropertyName("regions")]
     public Dictionary<string, HudRegionDef>? Regions { get; set; }
@@ -217,17 +319,27 @@ public sealed class HudModuleOverride
     [JsonPropertyName("group")] public string? Group { get; set; }
     [JsonPropertyName("offset")] public HudOffset? Offset { get; set; }
     [JsonPropertyName("scale")] public double? Scale { get; set; }
+    [DisplayName("显示条件")]
+    [Description("留空 = 默认；可填 inflight、ny > 1 等公式")]
     [JsonPropertyName("visibility")] public HudVisibilitySpec? Visibility { get; set; }
+    [DisplayName("外观")]
+    [Description("字体、字号、颜色等局部覆盖")]
     [JsonPropertyName("style")] public HudStyleOverride? Style { get; set; }
     [JsonPropertyName("slots")] public Dictionary<string, HudSlotDef>? Slots { get; set; }
 }
 
 public sealed class HudProfileDef
 {
+    [DisplayName("ID")]
+    [Description("程序内部使用的唯一标识，一般不要改")]
     [JsonPropertyName("id")] public string Id { get; set; } = "";
     /// <summary>机型匹配：精确机型、<c>f_16c*</c> 前缀通配、<c>*</c> 默认。</summary>
+    [DisplayName("匹配机型")]
+    [Description("精确机型、f_16c* 或 *")]
     [JsonPropertyName("match")] public List<string> Match { get; set; } = new();
     /// <summary>该机型使用的主题 id（hud-theme.json 的 key）；空 = default。</summary>
+    [DisplayName("使用主题")]
+    [Description("hud-theme.json 里的主题 id，留空 = default")]
     [JsonPropertyName("theme")] public string? Theme { get; set; }
     [JsonPropertyName("groups")] public Dictionary<string, HudGroupOverride> Groups { get; set; } = new();
     [JsonPropertyName("modules")] public Dictionary<string, HudModuleOverride> Modules { get; set; } = new();
