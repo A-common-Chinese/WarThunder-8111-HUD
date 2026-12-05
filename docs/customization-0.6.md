@@ -145,7 +145,9 @@ bottom.right    navFriendly, navEnemy, navUnits
 }
 ```
 
-颜色可用主题 token（`ink/accent/muted/warn/danger…`）、内置名或 `#RRGGBB`。
+颜色可用主题 token（`hud/ink/accent/muted/warn/danger…`）、内置名或 `#RRGGBB`。
+
+`hud` 是 HUD 主色（默认绿色），`warn`/`danger` 分别控制警告和危险状态色。
 
 ## 机型配置档
 

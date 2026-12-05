@@ -67,6 +67,7 @@ public static class HudStyleResolver
 
         return name.ToLowerInvariant() switch
         {
+            "hud" => new HudColor(60, 255, 110),
             "white" => new HudColor(230, 244, 255),
             "green" => new HudColor(124, 255, 178),
             "red" => new HudColor(255, 90, 60),

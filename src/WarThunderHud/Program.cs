@@ -2581,6 +2581,13 @@ public static partial class Program
                     ? null
                     : new WtHud.Customization.HudEvalContext { Snapshot = snap };
                 if (cfg.DebugShowAll) ApplyDebugPlaceholders(opt, snap);
+                if (CurrentCustomization is { } themeSet)
+                {
+                    var theme = themeSet.ResolveTheme();
+                    opt.Color = WtHud.Customization.HudStyleResolver.ResolveColor("hud", theme);
+                    opt.WarnColor = WtHud.Customization.HudStyleResolver.ResolveColor("warn", theme);
+                    opt.DangerColor = WtHud.Customization.HudStyleResolver.ResolveColor("danger", theme);
+                }
                 geo.Customization = CurrentCustomization;
                 geo.CustomContext = customContext;
                 var prims = draw ? geo.Build(snap, shown, w, h) : empty;

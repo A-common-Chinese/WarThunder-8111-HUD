@@ -118,7 +118,8 @@ public static class HudDefaults
                 FontSize = 16,
                 Colors =
                 {
-                    ["ink"] = "#E6F4FF",
+                    ["hud"] = "#3CFF6E",
+            ["ink"] = "#E6F4FF",
                     ["accent"] = "#8FC6E8",
                     ["muted"] = "#9CC8E6",
                     ["warn"] = "#FFB347",
