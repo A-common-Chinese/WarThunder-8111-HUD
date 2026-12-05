@@ -79,7 +79,7 @@ internal sealed class CustomizationForm : Form
             Padding = new Padding(8),
             WrapContents = false,
         };
-        bar.Controls.Add(new Label { Text = "用户预设", AutoSize = true, Padding = new Padding(0, 8, 6, 0) });
+        bar.Controls.Add(new Label { Text = "预设（不含机型分配）", AutoSize = true, Padding = new Padding(0, 8, 6, 0) });
         bar.Controls.Add(_presetCombo);
         var refresh = new Button { Text = "刷新", AutoSize = true };
         var save = new Button { Text = "保存为预设", AutoSize = true };
@@ -236,7 +236,8 @@ internal sealed class CustomizationForm : Form
             Height = 46,
             Padding = new Padding(8),
         };
-        var save = new Button { Text = "保存", DialogResult = DialogResult.None, AutoSize = true };
+        var save = new Button { Text = "全局保存", DialogResult = DialogResult.None, AutoSize = true };
+        new ToolTip().SetToolTip(save, "保存三个全局 JSON（含按机型分配的 profiles）");
         var cancel = new Button { Text = "取消", DialogResult = DialogResult.Cancel, AutoSize = true };
         var addProfile = new Button { Text = "新建配置档", AutoSize = true };
         addProfile.Click += (_, _) =>

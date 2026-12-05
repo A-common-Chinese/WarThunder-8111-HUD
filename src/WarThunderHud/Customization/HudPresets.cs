@@ -72,12 +72,24 @@ public static class HudPresetStore
         Directory.CreateDirectory(dir);
         var safe = SafeFileName(name);
         var path = Path.Combine(dir, safe + Extension);
+        // ★ 预设不携带「按机型分配」：profiles 和 text.Overrides 都剥掉，
+        //   只带走布局/表达式/全局文本/主题。加载时再保留当前机型分配。
+        var layout = JsonSerializer.Deserialize<HudLayoutFile>(
+            JsonSerializer.Serialize(set.Layout, HudCustomizationLoader.JsonOptions),
+            HudCustomizationLoader.JsonOptions) ?? new HudLayoutFile();
+        layout.Profiles.Clear();
+        var text = new HudTextFile
+        {
+            SchemaVersion = set.Text.SchemaVersion,
+            Texts = new Dictionary<string, string>(set.Text.Texts, StringComparer.Ordinal),
+            Overrides = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal),
+        };
         var file = new HudPresetFile
         {
             SchemaVersion = 1,
             Name = string.IsNullOrWhiteSpace(name) ? safe : name.Trim(),
-            Layout = set.Layout,
-            Text = set.Text,
+            Layout = layout,
+            Text = text,
             Theme = set.Theme,
             CreatedUtc = DateTime.UtcNow,
         };
@@ -104,8 +116,20 @@ public static class HudPresetStore
 
     public static void Apply(HudPresetFile preset, HudCustomizationSet set, string? vehicleType = null)
     {
-        set.Layout = preset.Layout;
-        set.Text = preset.Text;
+        // 保留当前按机型分配：预设只换布局/表达式/全局文本/主题。
+        // 不改 preset 本身：调用方可能还要继续展示/比较这份预设。
+        var layout = JsonSerializer.Deserialize<HudLayoutFile>(
+            JsonSerializer.Serialize(preset.Layout, HudCustomizationLoader.JsonOptions),
+            HudCustomizationLoader.JsonOptions) ?? new HudLayoutFile();
+        layout.Profiles = set.Layout.Profiles;
+        var text = new HudTextFile
+        {
+            SchemaVersion = preset.Text.SchemaVersion,
+            Texts = new Dictionary<string, string>(preset.Text.Texts, StringComparer.Ordinal),
+            Overrides = set.Text.Overrides,
+        };
+        set.Layout = layout;
+        set.Text = text;
         set.Theme = preset.Theme;
         set.EffectiveLayout = set.BuildEffectiveLayout(vehicleType);
         HudExpression.ClearCache();

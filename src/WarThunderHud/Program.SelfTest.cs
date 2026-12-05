@@ -3449,6 +3449,7 @@ public static partial class Program
                 saveError is null
                 && Math.Abs(reloaded.Layout.Modules["speedTape"].Offset.X - 1.5) < 1e-9
                 && reloaded.Text.Texts["dataBlock.g.label"] == "重量");
+            saveSet.Layout.Profiles.Add(new HudProfileDef { Id = "keep-global", Match = { "f_16c*" } });
             var presetInfo = HudPresetStore.Save(customSaveDir!, "F-16 深色", saveSet);
             var presetList = HudPresetStore.List(customSaveDir!);
             var loadedPreset = HudPresetStore.Load(presetInfo.FilePath);
@@ -3459,11 +3460,15 @@ public static partial class Program
                 Theme = HudDefaults.CreateTheme(),
                 BaseDirectory = customSaveDir!,
             };
+            targetSet.Layout.Profiles.Add(new HudProfileDef { Id = "keep-target", Match = { "su_27*" } });
             HudPresetStore.Apply(loadedPreset, targetSet, "f_16c_block_52_aesa");
             Check("custom preset: save/list/load/apply round-trip",
                 presetList.Count == 1 && presetList[0].Name == "F-16 深色"
                 && Math.Abs(targetSet.Layout.Modules["speedTape"].Offset.X - 1.5) < 1e-9
                 && targetSet.Text.Texts["dataBlock.g.label"] == "重量");
+            Check("custom preset: does not carry aircraft profiles",
+                loadedPreset.Layout.Profiles.Count == 0
+                && targetSet.Layout.Profiles.Any(p => p.Id == "keep-target"));
             HudPresetStore.Delete(presetInfo.FilePath);
             Check("custom preset: delete removes it", HudPresetStore.List(customSaveDir!).Count == 0);
         }
