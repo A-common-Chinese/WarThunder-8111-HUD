@@ -1698,7 +1698,8 @@ public sealed class HudGeometry
         bool overspeed = _opt.OverspeedAlert;
         AddBoxedText(prims, x - 0.6 * pxDeg, cy, Units.SpeedText(shownKmh, speedUnit), font, HudAlign.Right,
             overspeed ? _opt.DangerColor : col, line, pxDeg);
-        if (prims.Count > 0 && prims[^1].Kind == HudPrimKind.Text) prims[^1].SlotId = "value";
+        if (prims.Count > 0 && prims[^1].Kind == HudPrimKind.Text)
+            prims[^1].SlotId = overspeed ? "overspeed" : "value";
 
         // 差值贴在**本机速度框**正下方，按框的**左边缘**左对齐。
         // ★ 原来右对齐到框的右边缘，数字紧贴速度带，会和刻度短横线挤在一起，
@@ -1847,7 +1848,8 @@ public sealed class HudGeometry
             else if (tapeAlt < 50) tapeColor = _opt.WarnColor;
         }
         AddBoxedText(prims, x + 0.6 * pxDeg, cy, Units.LengthText(tapeAlt, lengthUnit), font, HudAlign.Left, tapeColor, line, pxDeg);
-        if (prims.Count > 0 && prims[^1].Kind == HudPrimKind.Text) prims[^1].SlotId = "value";
+        if (prims.Count > 0 && prims[^1].Kind == HudPrimKind.Text)
+            prims[^1].SlotId = _opt.AltTapeIsRadar ? "radarAlt" : "value";
         if (_opt.AltTapeIsRadar)
         {
             prims.Add(new HudPrim

@@ -518,6 +518,7 @@ internal sealed class CustomizationForm : Form
         public string TextKey = "";
         public HudSlotDef? Slot;
         public HudElementDef? Element;
+        public HudModuleDef? Module;
         public bool CanColor = true;
         public bool CanFormula = true;
     }
@@ -550,9 +551,10 @@ internal sealed class CustomizationForm : Form
         switch (node.Kind)
         {
             case "module":
+                AddContextRow(node, "模块整体颜色", "", null, null, canColor: true, canFormula: false, module: module);
                 foreach (var (slotId, slot) in module.Slots)
                 {
-                    var visual = slotId is "value" or "currentMark" or "targetMark" or "text";
+                    var visual = slotId is "value" or "currentMark" or "targetMark" or "text" or "overspeed" or "radarAlt";
                     AddContextRow(node, module.Slots.Count > 0 ? $"模块槽位 · {SlotName(slotId)}" : slotId,
                         node.ModuleId + "." + slotId, slot, null,
                         canColor: visual, canFormula: slot.Type != HudSlotType.Color);
@@ -595,19 +597,20 @@ internal sealed class CustomizationForm : Form
     }
 
     private void AddContextRow(NodeRef node, string item, string textKey, HudSlotDef? slot, string? fallbackText,
-                               HudElementDef? element = null, bool canColor = true, bool canFormula = true)
+                               HudElementDef? element = null, bool canColor = true, bool canFormula = true,
+                               HudModuleDef? module = null)
     {
         var currentText = _set.Text.Resolve(textKey, _set.ActiveProfileId)
                           ?? fallbackText
                           ?? slot?.Text?.Literal
                           ?? "";
         var formula = slot?.Expression ?? "";
-        var color = slot?.Style?.Color ?? element?.Style?.Color ?? "";
+        var color = slot?.Style?.Color ?? element?.Style?.Color ?? module?.Style?.Color ?? "";
         var index = _contextGrid.Rows.Add(item, currentText, formula, canColor ? color : "—");
         var row = _contextGrid.Rows[index];
         row.Tag = new ContextRow
         {
-            TextKey = textKey, Slot = slot, Element = element,
+            TextKey = textKey, Slot = slot, Element = element, Module = module,
             CanColor = canColor, CanFormula = canFormula,
         };
         if (!canColor) row.Cells["color"].ReadOnly = true;
@@ -642,12 +645,13 @@ internal sealed class CustomizationForm : Form
         }
         else if (e.ColumnIndex == 3 && row.CanColor)
         {
-            var style = row.Slot?.Style ?? row.Element?.Style;
+            var style = row.Slot?.Style ?? row.Element?.Style ?? row.Module?.Style;
             if (style is null)
             {
                 style = new HudStyleOverride();
                 if (row.Slot is not null) row.Slot.Style = style;
                 else if (row.Element is not null) row.Element.Style = style;
+                else if (row.Module is not null) row.Module.Style = style;
             }
             style.Color = string.IsNullOrWhiteSpace(value) ? null : value;
             _presetStatus.Text = "颜色已修改，保存至本机设置后生效";

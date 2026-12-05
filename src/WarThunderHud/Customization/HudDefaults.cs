@@ -51,7 +51,8 @@ public static class HudDefaults
         // ---- middle.left ----
         var speed = Module("speedTape", HudModuleKind.ScaleTape, "middle.left",
             Slots(("value", "ias"), ("min", "0"), ("max", "1500"), ("tick", "20")));
-        speed.Elements["accel"] = Element("accel", ("value", "0"));
+        speed.Slots["overspeed"] = new HudSlotDef { Type = HudSlotType.Color };
+    speed.Elements["accel"] = Element("accel", ("value", "0"));
         layout.Modules["speedTape"] = speed;
 
         // ---- middle.center ----
@@ -74,7 +75,8 @@ public static class HudDefaults
         // ---- middle.right ----
         var alt = Module("altTape", HudModuleKind.ScaleTape, "middle.right",
             Slots(("value", "alt"), ("min", "0"), ("max", "20000"), ("tick", "100")));
-        alt.Elements["climbRate"] = Element("climbRate", ("value", "vy"));
+        alt.Slots["radarAlt"] = new HudSlotDef { Type = HudSlotType.Color };
+    alt.Elements["climbRate"] = Element("climbRate", ("value", "vy"));
         layout.Modules["altTape"] = alt;
 
         // ---- bottom.left ----
