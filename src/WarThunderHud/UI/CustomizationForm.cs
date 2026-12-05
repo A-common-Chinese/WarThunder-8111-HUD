@@ -33,6 +33,7 @@ internal sealed class CustomizationForm : Form
     private TabControl? _rightTabs;
     private string? _infoTitle;
     private string? _infoBody;
+    private bool _infoFromTable;
     private readonly Label _activeThemeLabel = new() { AutoSize = true, Padding = new Padding(10, 8, 0, 0), ForeColor = Color.DimGray };
 
 
@@ -87,18 +88,18 @@ internal sealed class CustomizationForm : Form
         {
             if (e.RowIndex >= 0 && _contextGrid.Rows[e.RowIndex].Tag is ContextRow row)
                 SetInfo("槽位 · " + SlotName(FindSlotId(row)),
-                    InfoCatalog.ForNode("slot", "", "", "", row.Element is null ? "" : "", FindSlotId(row)));
+                    InfoCatalog.ForNode("slot", "", "", "", row.Element is null ? "" : "", FindSlotId(row)), fromTable: true);
         };
         _textGrid.CellEnter += (_, e) =>
         {
             if (e.RowIndex >= 0 && _textGrid.Rows[e.RowIndex].Cells["key"].Value is string key)
                 SetInfo("文本覆盖 · " + key,
-                    "文本覆盖：修改这个 key 对应的显示文字。\n\n保存在 hud-text.json。\n\n删除后恢复默认文字。");
+                    "文本覆盖：修改这个 key 对应的显示文字。\n\n保存在 hud-text.json。\n\n删除后恢复默认文字。", fromTable: true);
         };
         _colorGrid.CellEnter += (_, e) =>
         {
             if (e.RowIndex >= 0 && _colorGrid.Rows[e.RowIndex].Cells["name"].Value is string token)
-                SetInfo("颜色 token · " + token, InfoCatalog.ForToken(token));
+                SetInfo("颜色 token · " + token, InfoCatalog.ForToken(token), fromTable: true);
         };
 
         var workspace = BuildWorkspace();
@@ -131,6 +132,15 @@ internal sealed class CustomizationForm : Form
 
     private void ShowInfo()
     {
+        if (!_infoFromTable)
+        {
+            var current = DescribeGridSelection();
+            if (current is not null)
+            {
+                _infoTitle = current.Value.Title;
+                _infoBody = current.Value.Body;
+            }
+        }
         if (_infoTitle is not null && _infoBody is not null)
         {
             if (_infoWindow is null || _infoWindow.IsDisposed)
@@ -633,10 +643,58 @@ internal sealed class CustomizationForm : Form
         public bool CanFormula = true;
     }
 
-    private void SetInfo(string title, string body)
+    private (string Title, string Body)? DescribeGridSelection()
+    {
+        var obj = _grid.SelectedObject;
+        if (obj is HudModuleDef module)
+        {
+            foreach (var (id, value) in _set.Layout.Modules)
+                if (ReferenceEquals(value, module))
+                    return ("模块 · " + ModuleName(id), InfoCatalog.ForNode("module", "", "", id, "", ""));
+        }
+        if (obj is HudGroupDef group)
+        {
+            foreach (var (id, value) in _set.Layout.Groups)
+                if (ReferenceEquals(value, group))
+                    return ("区块 · " + GroupName(id), InfoCatalog.ForNode("group", id, "", "", "", ""));
+        }
+        if (obj is HudRegionDef region)
+        {
+            foreach (var (gid, g) in _set.Layout.Groups)
+                foreach (var (rid, value) in g.Regions)
+                    if (ReferenceEquals(value, region))
+                        return ("区域 · " + RegionName(rid), InfoCatalog.ForNode("region", gid, rid, "", "", ""));
+        }
+        if (obj is HudElementDef element)
+        {
+            foreach (var (mid, m) in _set.Layout.Modules)
+                foreach (var (eid, value) in m.Elements)
+                    if (ReferenceEquals(value, element))
+                        return ("元素 · " + ElementName(eid), InfoCatalog.ForNode("element", "", "", mid, eid, ""));
+        }
+        if (obj is HudSlotDef slot)
+        {
+            foreach (var (mid, m) in _set.Layout.Modules)
+            {
+                foreach (var (sid, value) in m.Slots)
+                    if (ReferenceEquals(value, slot))
+                        return ("槽位 · " + SlotName(sid), InfoCatalog.ForNode("slot", "", "", mid, "", sid));
+                foreach (var (eid, e) in m.Elements)
+                    foreach (var (sid, value) in e.Slots)
+                        if (ReferenceEquals(value, slot))
+                            return ("槽位 · " + SlotName(sid), InfoCatalog.ForNode("slot", "", "", mid, eid, sid));
+            }
+        }
+        if (obj is HudProfileDef profile)
+            return ("机型配置档 · " + profile.Id, InfoCatalog.ForNode("profile", "", "", "", "", ""));
+        return null;
+    }
+
+    private void SetInfo(string title, string body, bool fromTable = false)
     {
         _infoTitle = title;
         _infoBody = body;
+        _infoFromTable = fromTable;
         if (_infoWindow is not null && !_infoWindow.IsDisposed)
             _infoWindow.SetTopic(title, body);
     }
