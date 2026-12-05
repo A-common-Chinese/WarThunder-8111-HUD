@@ -22,17 +22,20 @@ internal sealed class CustomizationForm : Form
     private readonly ComboBox _themeCombo = new() { Dock = DockStyle.Top, DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly PropertyGrid _themeGrid = new() { Dock = DockStyle.Fill, ToolbarVisible = false, HelpVisible = false };
     private readonly DataGridView _colorGrid;
-    private readonly ComboBox _presetCombo = new() { Width = 260, DropDownStyle = ComboBoxStyle.DropDownList };
+    private readonly ComboBox _presetCombo = new() { Width = 180, DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly Label _presetStatus = new() { AutoSize = true, Padding = new Padding(8, 8, 0, 0) };
+    private SplitContainer? _split;
 
     public CustomizationForm(HudCustomizationSet set)
     {
         _set = set;
         Text = "WtHud 0.6 自定义编辑器";
-        StartPosition = FormStartPosition.CenterParent;
-        Size = new Size(1080, 720);
+        StartPosition = FormStartPosition.Manual;
+        Location = new Point(40, 40);
+        Size = new Size(1400, 860);
         MinimumSize = new Size(820, 560);
-        ShowInTaskbar = false;
+        ShowInTaskbar = true;
+        TopMost = true;
 
         _textGrid = new DataGridView
         {
@@ -60,14 +63,43 @@ internal sealed class CustomizationForm : Form
         tabs.TabPages.Add(BuildLayoutTab());
         tabs.TabPages.Add(BuildTextTab());
         tabs.TabPages.Add(BuildThemeTab());
-        Controls.Add(tabs);
-        Controls.Add(BuildButtons());
-        Controls.Add(BuildPresetBar());
+
+        var presetBar = BuildPresetBar();
+        presetBar.Dock = DockStyle.Fill;
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 80));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        root.Controls.Add(presetBar, 0, 0);
+        root.Controls.Add(tabs, 0, 1);
+        Controls.Add(root);
 
         PopulateTextGrid();
         PopulateThemeCombo();
         BuildTree();
         RefreshPresets();
+        Shown += (_, _) =>
+        {
+            BeginInvoke(new Action(() =>
+            {
+                if (_split is not null && _split.Width > 500) _split.SplitterDistance = 260;
+                if (_tree.Nodes.Count > 0 && _tree.Nodes[0].Nodes.Count > 0)
+                    _tree.SelectedNode = _tree.Nodes[0].Nodes[0];
+            }));
+        };
+    }
+
+    private void SaveGlobal()
+    {
+        SyncTextGrid();
+        SyncColorGrid();
+        var error = _set.SaveAll();
+        if (error is not null)
+        {
+            MessageBox.Show(this, error, "保存失败", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
+        }
+        WtHud.Program.ReloadCustomization(HudConfig.Load());
+        Close();
     }
 
     private FlowLayoutPanel BuildPresetBar()
@@ -75,16 +107,16 @@ internal sealed class CustomizationForm : Form
         var bar = new FlowLayoutPanel
         {
             Dock = DockStyle.Top,
-            Height = 44,
+            Height = 80,
             Padding = new Padding(8),
-            WrapContents = false,
+            WrapContents = true,
         };
         bar.Controls.Add(new Label { Text = "预设（不含机型分配）", AutoSize = true, Padding = new Padding(0, 8, 6, 0) });
         bar.Controls.Add(_presetCombo);
         var refresh = new Button { Text = "刷新", AutoSize = true };
-        var save = new Button { Text = "保存为预设", AutoSize = true };
-        var load = new Button { Text = "加载", AutoSize = true };
-        var apply = new Button { Text = "加载并应用", AutoSize = true };
+        var save = new Button { Text = "保存预设", AutoSize = true };
+        var load = new Button { Text = "载入", AutoSize = true };
+        var apply = new Button { Text = "载入并应用", AutoSize = true };
         var delete = new Button { Text = "删除", AutoSize = true };
         refresh.Click += (_, _) => RefreshPresets();
         save.Click += (_, _) => SavePreset();
@@ -96,6 +128,11 @@ internal sealed class CustomizationForm : Form
         bar.Controls.Add(load);
         bar.Controls.Add(apply);
         bar.Controls.Add(delete);
+        var globalSave = new Button { Text = "全局保存", AutoSize = true, Font = new Font(DefaultFont, FontStyle.Bold) };
+        globalSave.Click += (_, _) => SaveGlobal();
+        var close = new Button { Text = "关闭", AutoSize = true, DialogResult = DialogResult.Cancel };
+        bar.Controls.Add(globalSave);
+        bar.Controls.Add(close);
         bar.Controls.Add(_presetStatus);
         return bar;
     }
@@ -185,9 +222,9 @@ internal sealed class CustomizationForm : Form
         var split = new SplitContainer
         {
             Dock = DockStyle.Fill,
-            SplitterDistance = 330,
             Orientation = Orientation.Vertical,
         };
+        _split = split;
         split.Panel1.Controls.Add(_tree);
         split.Panel2.Controls.Add(_grid);
         var page = new TabPage("布局 / 表达式");
@@ -254,18 +291,7 @@ internal sealed class CustomizationForm : Form
             });
             BuildTree();
         };
-        save.Click += (_, _) =>
-        {
-            SyncTextGrid();
-            SyncColorGrid();
-            var error = _set.SaveAll();
-            if (error is not null)
-            {
-                MessageBox.Show(this, error, "保存失败", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
-            }
-            DialogResult = DialogResult.OK;
-        };
+        save.Click += (_, _) => SaveGlobal();
         bar.Controls.Add(save);
         bar.Controls.Add(cancel);
         bar.Controls.Add(addProfile);
@@ -317,6 +343,11 @@ internal sealed class CustomizationForm : Form
         _tree.Nodes.Add(root);
         root.Expand();
         _tree.EndUpdate();
+        if (root.Nodes.Count > 0)
+        {
+            _tree.SelectedNode = root.Nodes[0];
+            _grid.SelectedObject = root.Nodes[0].Tag;
+        }
     }
 
     private void PopulateTextGrid()
