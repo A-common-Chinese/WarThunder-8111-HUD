@@ -11,7 +11,7 @@ namespace WtHud.UI;
 
 /// <summary>
 /// 0.6 自定义编辑器：不做游戏内拖拽，用树 + PropertyGrid 编辑
-/// 大模块/区域/模块/槽位的偏移、缩放、表达式、显隐、文本与样式；另附文本/主题页。
+/// 区块/区域/模块/槽位的偏移、缩放、表达式、显隐、文本与样式；另附文本/主题页。
 /// </summary>
 internal sealed class CustomizationForm : Form
 {
@@ -336,6 +336,15 @@ internal sealed class CustomizationForm : Form
     private TabPage BuildThemeTab()
     {
         var page = new TabPage("全局主题（高级）");
+        var note = new Label
+        {
+            Dock = DockStyle.Bottom,
+            Height = 54,
+            Padding = new Padding(8, 4, 8, 0),
+            ForeColor = Color.DimGray,
+            Text = "提示：字号 16 = 100%，20 = 125%；删除颜色 token 会回退内置颜色。修改后点「全局保存」生效。",
+        };
+        page.Controls.Add(note);
         page.Controls.Add(BuildThemeSection());
         return page;
     }
@@ -419,7 +428,7 @@ internal sealed class CustomizationForm : Form
         var root = new TreeNode("HUD 自定义");
         foreach (var (groupId, group) in _set.Layout.Groups)
         {
-            var groupNode = new TreeNode($"大模块 · {GroupName(groupId)}")
+            var groupNode = new TreeNode($"区块 · {GroupName(groupId)}")
             {
                 Tag = new NodeRef { Kind = "group", GroupId = groupId, Model = group },
             };
@@ -510,7 +519,7 @@ internal sealed class CustomizationForm : Form
         _contextGrid.Rows.Clear();
         _contextPath.Text = node.Kind switch
         {
-            "group" => $"大模块 · {GroupName(node.GroupId)}",
+            "group" => $"区块 · {GroupName(node.GroupId)}",
             "region" => $"{GroupName(node.GroupId)} › {RegionName(node.RegionId)}",
             "module" => $"{GroupName(node.GroupId)} › {RegionName(node.RegionId)} › {ModuleName(node.ModuleId)}",
             "element" => $"{GroupName(node.GroupId)} › {RegionName(node.RegionId)} › {ModuleName(node.ModuleId)} › {ElementName(node.ElementId)}",
