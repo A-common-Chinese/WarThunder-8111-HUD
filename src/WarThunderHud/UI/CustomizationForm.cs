@@ -76,6 +76,7 @@ internal sealed class CustomizationForm : Form
         _contextGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "item", HeaderText = "项目", ReadOnly = true, FillWeight = 45 });
         _contextGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "text", HeaderText = "文本覆盖（写入 hud-text.json）", FillWeight = 28 });
         _contextGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "formula", HeaderText = "显示公式（写入 hud-layout.json）", FillWeight = 27 });
+        _contextGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "color", HeaderText = "颜色（主题名 / #RRGGBB）", FillWeight = 18 });
         _contextGrid.CellEndEdit += OnContextCellEndEdit;
 
         var workspace = BuildWorkspace();
@@ -503,6 +504,7 @@ internal sealed class CustomizationForm : Form
     {
         public string TextKey = "";
         public HudSlotDef? Slot;
+        public HudElementDef? Element;
     }
 
     private void BuildContext(NodeRef node)
@@ -532,10 +534,10 @@ internal sealed class CustomizationForm : Form
                 foreach (var (elementId, element) in module.Elements)
                 {
                     AddContextRow(node, $"{ElementName(elementId)} · 行标签",
-                        node.ModuleId + "." + elementId + ".label", null, element.Text?.Literal ?? "");
+                        node.ModuleId + "." + elementId + ".label", null, element.Text?.Literal ?? "", element);
                     if (element.Slots.TryGetValue("value", out var valueSlot))
                         AddContextRow(node, $"{ElementName(elementId)} · 显示值",
-                            node.ModuleId + "." + elementId + ".value", valueSlot, null);
+                            node.ModuleId + "." + elementId + ".value", valueSlot, null, element);
                     foreach (var (slotId, slot) in element.Slots.Where(p => p.Key != "value"))
                         AddContextRow(node, $"{ElementName(elementId)} · {SlotName(slotId)}",
                             node.ModuleId + "." + elementId + "." + slotId, slot, null);
@@ -545,7 +547,7 @@ internal sealed class CustomizationForm : Form
                 if (module.Elements.TryGetValue(node.ElementId, out var elementDef))
                 {
                     AddContextRow(node, "行标签", node.ModuleId + "." + node.ElementId + ".label",
-                        null, elementDef.Text?.Literal ?? "");
+                        null, elementDef.Text?.Literal ?? "", elementDef);
                     foreach (var (slotId, slot) in elementDef.Slots)
                         AddContextRow(node, SlotName(slotId), node.ModuleId + "." + node.ElementId + "." + slotId,
                             slot, null);
@@ -560,15 +562,17 @@ internal sealed class CustomizationForm : Form
         }
     }
 
-    private void AddContextRow(NodeRef node, string item, string textKey, HudSlotDef? slot, string? fallbackText)
+    private void AddContextRow(NodeRef node, string item, string textKey, HudSlotDef? slot, string? fallbackText,
+                               HudElementDef? element = null)
     {
         var currentText = _set.Text.Resolve(textKey, _set.ActiveProfileId)
                           ?? fallbackText
                           ?? slot?.Text?.Literal
                           ?? "";
         var formula = slot?.Expression ?? "";
-        var index = _contextGrid.Rows.Add(item, currentText, formula);
-        _contextGrid.Rows[index].Tag = new ContextRow { TextKey = textKey, Slot = slot };
+        var color = slot?.Style?.Color ?? element?.Style?.Color ?? "";
+        var index = _contextGrid.Rows.Add(item, currentText, formula, color);
+        _contextGrid.Rows[index].Tag = new ContextRow { TextKey = textKey, Slot = slot, Element = element };
     }
 
     private void OnContextCellEndEdit(object? sender, DataGridViewCellEventArgs e)
@@ -586,6 +590,18 @@ internal sealed class CustomizationForm : Form
         {
             row.Slot.Expression = string.IsNullOrWhiteSpace(value) ? null : value;
             _presetStatus.Text = "公式已修改，全局保存后生效";
+        }
+        else if (e.ColumnIndex == 3)
+        {
+            var style = row.Slot?.Style ?? row.Element?.Style;
+            if (style is null)
+            {
+                style = new HudStyleOverride();
+                if (row.Slot is not null) row.Slot.Style = style;
+                else if (row.Element is not null) row.Element.Style = style;
+            }
+            style.Color = string.IsNullOrWhiteSpace(value) ? null : value;
+            _presetStatus.Text = "颜色已修改，全局保存后生效";
         }
     }
 
