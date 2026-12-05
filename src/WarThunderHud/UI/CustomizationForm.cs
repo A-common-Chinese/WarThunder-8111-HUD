@@ -853,14 +853,11 @@ internal sealed class CustomizationForm : Form
                 Font = new Font("Microsoft YaHei UI", 10f),
                 BackColor = Color.White,
                 Text =
-@"【进入编辑器】
-桌面：WtHud.exe customedit
-游戏内：MFD → 显示 → 布局微调 → 高级自定义
+@"【常用功能】
 
-【常用功能】
 1. 移动 HUD 布局
 左侧依次展开：区块（上方/中央/下方）→ 区域（左/中/右）→ 模块。
-点击模块后，在右侧编辑页改：
+点击模块后，在右侧编辑页修改：
 - 左右偏移：负数往左，正数往右，单位是度
 - 上下偏移：负数往上，正数往下，单位是度
 - 缩放：1 = 100%，1.2 = 120%
@@ -914,11 +911,8 @@ WtHud.exe preview out.png 1280 720
 按键隐藏、视角隐藏、地图等全局隐藏优先级更高。
 
 【公式可用内容】
-数值：ias 速度 / alt 高度 / vy 爬升率 / ny 过载 / aoa 迎角 /
-      pitch 俯仰 / bank 坡度 / heading 航向 / fuel 燃油 / mach 马赫
-函数：round 四舍五入 / fmt 格式化 / min 最小 / max 最大 /
-      clamp 限制范围 / if 条件 / abs 绝对值
-更多字段见 docs/customization-0.6.md
+  见 公式速查卡.md
+ 更多字段见 docs/expression-reference.md 或 docs/expression-catalog.json
 "
 
             };

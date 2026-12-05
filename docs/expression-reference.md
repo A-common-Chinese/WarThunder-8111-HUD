@@ -1,0 +1,163 @@
+# WtHud 表达式参考
+
+本文档是 HUD 自定义表达式的完整参考，面向需要精确字段、单位和函数行为的用户。
+随包速查版见 `公式速查卡.md`；机器可读目录见 `docs/expression-catalog.json`。
+
+## 1. 适用范围
+
+表达式可用于：
+
+- 槽位的显示公式
+- 模块/元素/槽位的显隐条件
+- 文本覆盖中的表达式
+
+表达式在每次渲染/求值时执行，不能读写文件、网络、系统时间或修改游戏状态。
+
+## 2. 词法
+
+- 数字：`1`、`-2.5`、`0.5`
+- 字符串：`'km/h'`（单引号）
+- 字段：`ias`、`ny`、`heading`
+- 函数：`round(ny, 1)`
+- 运算符：`+ - * / %`、`< <= > >= == !=`、`&& || !`
+- 三元：`条件 ? 真值 : 假值`
+- 括号：`(` `)`
+- 分隔符：`,`
+
+## 3. 类型
+
+| 类型 | 说明 |
+|---|---|
+| number | 数值 |
+| bool | 布尔 |
+| text | 文本 |
+| missing | 缺失值；数值上下文按 0，布尔上下文按 false，文本上下文按空文本 |
+
+数字和布尔在需要时可互相转换；文本用于字符串拼接或显示。
+
+## 4. 字段
+
+字段值使用快照原始单位，显示单位由槽位配置决定。
+
+| 字段 | 别名 | 类型 | 单位 | 说明 |
+|---|---|---|---|---|
+| `ias` | iasKmh | number | km/h | 指示空速 |
+| `tas` | tasKmh | number | km/h | 真空速 |
+| `mach` | - | number | Mach | 马赫数 |
+| `alt` | altM | number | m | 海拔高度 |
+| `radioAlt` | radioAltM | number? | m | 无线电高度，无数据时为空 |
+| `vy` | vyMs | number | m/s | 垂直速度 |
+| `aoa` | aoaDeg | number | deg | 迎角 |
+| `aos` | aosDeg | number | deg | 侧滑角 |
+| `ny` | gLoad | number | G | 法向过载 |
+| `rollRate` | rollRateDegS | number | deg/s | 滚转角速度 |
+| `heading` | headingDeg | number | deg | 航向 |
+| `pitch` | pitchDeg | number? | deg | 俯仰角，无姿态时为空 |
+| `bank` | bankDeg | number? | deg | 坡度，无姿态时为空 |
+| `flightPathAngle` | - | number | deg | 航迹角 |
+| `fuel` | fuelKg | number | kg | 剩余燃油 |
+| `fuel0` | fuel0Kg | number | kg | 初始燃油 |
+| `fuelFrac` | - | number | 0..1 | 剩余燃油比例 |
+| `gear` | gearPercent | number | % | 起落架放下比例 |
+| `flaps` | flapsPercent | number | % | 襟翼放下比例 |
+| `airbrake` | airbrakePercent | number | % | 减速板打开比例 |
+| `vne` | vneMs | number? | m/s | 不可超过速度 |
+| `turnRate` | turnRateDegS | number? | deg/s | 转弯角速度 |
+| `elapsed` | elapsedSeconds | number | s | 本局已用时间 |
+| `seq` | - | number | - | 快照序号 |
+| `aoaIndexer` | - | number? | - | AOA 指示器原始读数 |
+| `valid` | - | bool | - | 遥测是否有效 |
+| `inflight` | - | bool | - | 是否在飞行中 |
+| `hasHeading` | - | bool | - | 是否有航向数据 |
+| `stateValid` | - | bool | - | 状态接口是否有效 |
+| `indicatorsValid` | - | bool | - | 指示器接口是否有效 |
+| `hasNativeAttitude` | - | bool | - | 是否有原生姿态 |
+| `hasAmmo` | - | bool | - | 是否有弹药数据 |
+| `hasFuelIndicator` | - | bool | - | 是否有燃油指示器 |
+| `hasAltimeterIndicator` | - | bool | - | 是否有高度表 |
+| `hasVariometer` | - | bool | - | 是否有升降速度表 |
+| `vehicle` | vehicleType | text | - | 机型内部名称 |
+
+## 5. 函数
+
+| 函数 | 返回 | 说明 | 示例 |
+|---|---|---|---|
+| `abs(1)` | number | 绝对值 | `abs(vy)` |
+| `floor(1)` | number | 向下取整 | `floor(ias)` |
+| `ceil(1)` | number | 向上取整 | `ceil(ias)` |
+| `sqrt(1)` | number | 平方根 | `sqrt(2)` |
+| `sign(1)` | number | 符号：-1 / 0 / 1 | `sign(vy)` |
+| `min(1..n)` | number | 最小值 | `min(ias, tas)` |
+| `max(1..n)` | number | 最大值 | `max(ny, 0)` |
+| `clamp(3)` | number | 限制到闭区间 | `clamp(ny, -5, 12)` |
+| `pow(2)` | number | 幂 | `pow(2, 3)` |
+| `round(1..2)` | number | 四舍五入，第二位为小数位 0..8 | `round(ny, 1)` |
+| `fmt(1..2)` | text | 数字格式化为文本，第二位为小数位 0..8，默认 2 | `fmt(ias, 0)` |
+| `str(1)` | text | 转为文本 | `str(ny)` |
+| `upper(1)` | text | 转大写 | `upper(vehicle)` |
+| `lower(1)` | text | 转小写 | `lower(vehicle)` |
+| `len(1)` | number | 文本长度 | `len(vehicle)` |
+
+### 函数行为说明
+
+- `round(x, n)`：四舍五入，`n` 为小数位，范围 0..8，默认 0
+- `fmt(x, n)`：数字转文本，`n` 为小数位，范围 0..8，默认 2；文本输入原样返回
+- `clamp(x, min, max)`：限制到闭区间
+- `min/max`：至少 1 个参数，可传多个
+- `len(text)`：文本长度
+- `if` 不是函数；条件请使用 `条件 ? 真值 : 假值`
+
+## 6. 运算优先级
+
+从高到低：
+
+1. 括号、函数调用
+2. `!`、一元负号
+3. `* / %`
+4. `+ -`
+5. `< <= > >=`
+6. `== !=`
+7. `&&`
+8. `||`
+9. `? :`（右结合）
+
+建议复杂表达式加括号，避免歧义。
+
+## 7. 错误与回退
+
+- 源文本长度上限 2048 字符
+- AST 节点数上限 256
+- 嵌套深度受限
+- 未知字段/函数、参数个数错误、类型错误、除零等会抛出求值错误
+- 渲染层捕获错误并回退默认值，不会中断 HUD
+
+## 8. 示例
+
+```text
+G 值保留 1 位
+round(ny, 1)
+
+G 值状态
+ny > 9 ? 'HIGH' : ny < -2 ? 'LOW' : 'OK'
+
+速度与单位
+fmt(ias, 0) + ' km/h'
+
+马赫数保留 2 位
+round(mach, 2)
+
+航向归一化到 0..360
+(heading % 360 + 360) % 360
+
+低高度告警显示
+radioAlt < 100 && vy < -3
+
+只在飞行中显示
+inflight
+```
+
+## 9. 维护约定
+
+- `docs/expression-catalog.json` 是字段和函数的机器可读目录
+- 修改引擎函数或字段时，应同步更新目录和本文件
+- `公式速查卡.md` 面向用户，保持简洁；本文件保留完整签名与行为说明
