@@ -51,6 +51,8 @@ public static partial class Program
             }
             case "selftest":
                 return SelfTest();
+            case "customdump":
+                return CustomizationDump(args);
             case "dlprobe":
                 return DataLinkProbe(args.Length > 1 ? args[1] : "",
                                      args.Length > 2 ? args[2] : "");
@@ -69,7 +71,7 @@ public static partial class Program
             case "formationsim":
                 return FormationSim(args);
             default:
-                Console.WriteLine("usage: WtHud                       # start the HUD overlay (default)\n         WtHud overlay [seconds] [demo]\n         WtHud probe [seconds] | replay <file> [speed] | preview <out.png> [w] [h] [variant] | selftest | fusiontest | formationsim | dumpgeo");
+                Console.WriteLine("usage: WtHud                       # start the HUD overlay (default)\n         WtHud overlay [seconds] [demo]\n         WtHud probe [seconds] | replay <file> [speed] | preview <out.png> [w] [h] [variant] | selftest | fusiontest | formationsim | dumpgeo | customdump [dir] [vehicle]");
                 return 2;
         }
     }

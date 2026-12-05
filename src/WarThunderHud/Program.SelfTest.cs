@@ -13,6 +13,7 @@ using System.Text;
 using WtHud.Telemetry;
 using WtHud.Hud;
 using WtHud.Graphics;
+using WtHud.Customization;
 using WtHud.Overlay;
 
 namespace WtHud;
@@ -3155,6 +3156,97 @@ public static partial class Program
         finally
         {
             if (podJsonPath != null) { try { File.Delete(podJsonPath); } catch { } }
+        }
+
+        // ---- 0.6 自定义骨架：表达式 / 分类 / 配置档 / 独立 JSON ----
+        var exprSnap = new TelemetrySnapshot
+        {
+            IasKmh = 250, AltM = 1000, VyMs = 5, NyG = 7.5, AoaDeg = 8,
+            Valid = true, InFlight = true, VehicleType = "f_16c_block_52_aesa",
+            PitchDeg = 10, BankDeg = -20,
+        };
+        var exprCtx = new HudEvalContext { Snapshot = exprSnap };
+        double EvalNum(string src) => HudExpression.Compile(src).Evaluate(exprCtx).AsNumber();
+        string EvalText(string src) => HudExpression.Compile(src).Evaluate(exprCtx).AsText();
+
+        Check("custom expr: field arithmetic and precedence", EvalNum("ias * 2 + 10") == 510);
+        Check("custom expr: functions and rounding", Math.Abs(EvalNum("round(ias / 3.6, 1)") - 69.4) < 1e-9);
+        Check("custom expr: string + fmt", EvalText("'IAS ' + fmt(ias, 0) + ' km/h'") == "IAS 250 km/h");
+        Check("custom expr: ternary and boolean", EvalText("ny > 6 && inflight ? 'HIGH' : 'OK'") == "HIGH");
+        Check("custom expr: nullable field falls back to 0", EvalNum("pitch + 5") == 15);
+        Check("custom expr: division by zero is IEEE, not a crash",
+            double.IsInfinity(EvalNum("ias / 0")));
+        var badFieldThrew = false;
+        try { HudExpression.Compile("nope + 1"); }
+        catch (HudExpressionException) { badFieldThrew = true; }
+        Check("custom expr: unknown field rejected at compile", badFieldThrew);
+        Check("custom kind: tapes numeric, attitude animated",
+            HudModuleKind.ScaleTape.CategoryOf() == HudModuleCategory.Numeric
+            && HudModuleKind.AttitudeReference.CategoryOf() == HudModuleCategory.Animated);
+
+        var defaults = HudDefaults.CreateLayout(new HudConfig());
+        Check("custom defaults: top/middle/bottom with left/center/right",
+            defaults.Groups.Count == 3
+            && defaults.Groups["top"].Regions.Count == 3
+            && defaults.Groups["middle"].Regions.Count == 3
+            && defaults.Groups["bottom"].Regions.Count == 3);
+        Check("custom defaults: leaf modules follow the agreed groups",
+            defaults.Modules["speedTape"].Group == "middle.left"
+            && defaults.Modules["altTape"].Group == "middle.right"
+            && defaults.Modules["pitchLadder"].Group == "middle.center"
+            && defaults.Modules["dataBlock"].Group == "bottom.left"
+            && defaults.Modules["bankScale"].Group == "top.center"
+            && defaults.Modules["heading"].Group == "top.center");
+        Check("custom defaults: accel/climb rate are tape elements",
+            defaults.Modules["speedTape"].Elements.ContainsKey("accel")
+            && defaults.Modules["altTape"].Elements.ContainsKey("climbRate"));
+
+        var profiles = new List<HudProfileDef>
+        {
+            new() { Id = "default", Match = { "*" } },
+            new() { Id = "f16", Match = { "f_16c*" } },
+            new() { Id = "exact", Match = { "f_16c_block_52_aesa" } },
+        };
+        Check("custom profile: exact beats wildcard",
+            HudProfileMatcher.Select(profiles, "f_16c_block_52_aesa")?.Id == "exact");
+        Check("custom profile: prefix wildcard matches",
+            HudProfileMatcher.Select(profiles, "f_16c_other")?.Id == "f16");
+        Check("custom profile: default fallback",
+            HudProfileMatcher.Select(profiles, "su_27sm")?.Id == "default");
+
+        string? customDir = null;
+        try
+        {
+            customDir = Path.Combine(Path.GetTempPath(), "wthud-custom-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(customDir);
+            var loaded = HudCustomizationLoader.Load(customDir, new HudConfig(), "f_16c_block_52_aesa");
+            Check("custom files: three independent json files are created",
+                File.Exists(Path.Combine(customDir, HudCustomizationLoader.LayoutFileName))
+                && File.Exists(Path.Combine(customDir, HudCustomizationLoader.TextFileName))
+                && File.Exists(Path.Combine(customDir, HudCustomizationLoader.ThemeFileName)));
+            Check("custom files: layout/theme load with defaults",
+                loaded.Layout.Modules.Count > 10 && loaded.Theme.Themes.ContainsKey("default")
+                && loaded.ActiveProfileId == "default");
+            var textFile = new HudTextFile
+            {
+                Texts = { ["dataBlock.row0.label"] = "G" },
+                Overrides =
+                {
+                    ["f16"] = new Dictionary<string, string> { ["dataBlock.row0.label"] = "载荷" },
+                },
+            };
+            Check("custom text: profile override beats global",
+                textFile.Resolve("dataBlock.row0.label", "f16") == "载荷"
+                && textFile.Resolve("dataBlock.row0.label", "other") == "G");
+            File.WriteAllText(Path.Combine(customDir, HudCustomizationLoader.TextFileName), "{ not json");
+            var broken = HudCustomizationLoader.Load(customDir, null, "su_27sm", createIfMissing: false);
+            Check("custom files: one bad file falls back without killing layout",
+                broken.Layout.Modules.Count > 10
+                && broken.Warnings.Any(w => w.Contains(HudCustomizationLoader.TextFileName)));
+        }
+        finally
+        {
+            if (customDir != null) { try { Directory.Delete(customDir, recursive: true); } catch { } }
         }
 
         Console.WriteLine("selftest done");

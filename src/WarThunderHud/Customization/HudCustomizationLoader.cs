@@ -1,0 +1,234 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 A-common-Chinese
+// This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
+
+using System.Text.Json;
+using WtHud.Hud;
+
+namespace WtHud.Customization;
+
+/// <summary>0.6 自定义配置集合：三个文件独立加载，互不影响。</summary>
+public sealed class HudCustomizationSet
+{
+    public required HudLayoutFile Layout { get; init; }
+    public required HudTextFile Text { get; init; }
+    public required HudThemeFile Theme { get; init; }
+    public required string BaseDirectory { get; init; }
+    public List<string> Warnings { get; } = new();
+
+    /// <summary>按当前机型匹配到的配置档 id；没有 profiles 时为 null。</summary>
+    public string? ActiveProfileId { get; set; }
+
+    public string LayoutPath => Path.Combine(BaseDirectory, HudCustomizationLoader.LayoutFileName);
+    public string TextPath => Path.Combine(BaseDirectory, HudCustomizationLoader.TextFileName);
+    public string ThemePath => Path.Combine(BaseDirectory, HudCustomizationLoader.ThemeFileName);
+
+    public HudProfileDef? SelectProfile(string? vehicleType) =>
+        HudProfileMatcher.Select(Layout.Profiles, vehicleType);
+
+    public string? ResolveText(string key) => Text.Resolve(key, ActiveProfileId);
+
+    public HudThemeTokens ResolveTheme(string? id = null)
+    {
+        if (id is not null && Theme.Themes.TryGetValue(id, out var named)) return named;
+        if (Theme.Themes.TryGetValue("default", out var fallback)) return fallback;
+        return HudDefaults.CreateTheme().Themes["default"];
+    }
+}
+
+/// <summary>机型配置档匹配：精确 &gt; 前缀/后缀通配 &gt; 默认 <c>*</c>。</summary>
+public static class HudProfileMatcher
+{
+    public static HudProfileDef? Select(IEnumerable<HudProfileDef> profiles, string? vehicleType)
+    {
+        var vehicle = (vehicleType ?? "").Trim();
+        HudProfileDef? best = null;
+        var bestScore = -1;
+        foreach (var profile in profiles)
+        {
+            var score = Score(profile.Match, vehicle);
+            if (score > bestScore)
+            {
+                best = profile;
+                bestScore = score;
+            }
+        }
+        return best;
+    }
+
+    /// <summary>0 = 不匹配；1 = <c>*</c> 默认；越高越具体。</summary>
+    public static int Score(IReadOnlyList<string> patterns, string vehicle)
+    {
+        var best = -1;
+        foreach (var raw in patterns)
+        {
+            var pattern = (raw ?? "").Trim();
+            if (pattern.Length == 0) continue;
+            if (pattern == "*")
+            {
+                best = Math.Max(best, 1);
+                continue;
+            }
+            if (vehicle.Length == 0) continue;
+            if (pattern.EndsWith('*') && pattern.Length > 1)
+            {
+                var prefix = pattern[..^1];
+                if (vehicle.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    best = Math.Max(best, 100 + prefix.Length);
+                continue;
+            }
+            if (pattern.StartsWith('*') && pattern.Length > 1)
+            {
+                var suffix = pattern[1..];
+                if (vehicle.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+                    best = Math.Max(best, 80 + suffix.Length);
+                continue;
+            }
+            if (vehicle.Equals(pattern, StringComparison.OrdinalIgnoreCase))
+                best = Math.Max(best, 1000 + pattern.Length);
+        }
+        return best;
+    }
+
+    /// <summary>把配置档覆盖应用到布局（原地修改；调用方需要保留默认布局时先复制）。</summary>
+    public static void Apply(HudLayoutFile layout, HudProfileDef? profile)
+    {
+        if (profile is null) return;
+        foreach (var (id, over) in profile.Groups)
+        {
+            if (!layout.Groups.TryGetValue(id, out var group)) continue;
+            if (over.Anchor is { } anchor) group.Anchor = anchor;
+            if (over.Offset is { } offset) group.Offset = new HudOffset(offset.X, offset.Y);
+            if (over.Scale is { } scale) group.Scale = scale;
+            if (over.Visibility is { } visibility) group.Visibility = visibility;
+            if (over.Style is { } style) group.Style = style;
+            if (over.Regions is { } regions)
+                foreach (var (name, region) in regions) group.Regions[name] = region;
+        }
+        foreach (var (id, over) in profile.Modules)
+        {
+            if (!layout.Modules.TryGetValue(id, out var module)) continue;
+            if (over.Group is { } group) module.Group = group;
+            if (over.Offset is { } offset) module.Offset = new HudOffset(offset.X, offset.Y);
+            if (over.Scale is { } scale) module.Scale = scale;
+            if (over.Visibility is { } visibility) module.Visibility = visibility;
+            if (over.Style is { } style) module.Style = style;
+            if (over.Slots is { } slots)
+                foreach (var (key, slot) in slots) module.Slots[key] = slot;
+        }
+    }
+}
+
+/// <summary>
+/// 三个独立 JSON 的加载器：
+/// <list type="bullet">
+/// <item><c>hud-layout.json</c> 模块结构/表达式/显隐/样式绑定</item>
+/// <item><c>hud-text.json</c> 标签/单位/告警文案</item>
+/// <item><c>hud-theme.json</c> 字体/字号/颜色 token</item>
+/// </list>
+/// 单文件损坏只回退该文件，不拖垮 hud-config.json。
+/// </summary>
+public static class HudCustomizationLoader
+{
+    public const string LayoutFileName = "hud-layout.json";
+    public const string TextFileName = "hud-text.json";
+    public const string ThemeFileName = "hud-theme.json";
+
+    public static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+        WriteIndented = true,
+    };
+
+    public static HudCustomizationSet Load(string baseDirectory, HudConfig? cfg = null,
+                                           string? vehicleType = null, bool createIfMissing = true)
+    {
+        var dir = string.IsNullOrWhiteSpace(baseDirectory) ? AppContext.BaseDirectory : baseDirectory;
+        var warnings = new List<string>();
+
+        var layoutFallback = HudDefaults.CreateLayout(cfg);
+        var textFallback = HudDefaults.CreateText();
+        var themeFallback = HudDefaults.CreateTheme();
+
+        var layout = ReadFile(Path.Combine(dir, LayoutFileName), layoutFallback, warnings, createIfMissing);
+        var text = ReadFile(Path.Combine(dir, TextFileName), textFallback, warnings, createIfMissing);
+        var theme = ReadFile(Path.Combine(dir, ThemeFileName), themeFallback, warnings, createIfMissing);
+
+        Normalize(layout, warnings);
+
+        var set = new HudCustomizationSet
+        {
+            Layout = layout,
+            Text = text,
+            Theme = theme,
+            BaseDirectory = dir,
+            ActiveProfileId = HudProfileMatcher.Select(layout.Profiles, vehicleType)?.Id,
+        };
+        set.Warnings.AddRange(warnings);
+        return set;
+    }
+
+    private static T ReadFile<T>(string path, T fallback, List<string> warnings, bool createIfMissing)
+        where T : class
+    {
+        if (!File.Exists(path))
+        {
+            if (createIfMissing)
+            {
+                try
+                {
+                    File.WriteAllText(path, JsonSerializer.Serialize(fallback, JsonOptions));
+                }
+                catch (Exception ex)
+                {
+                    warnings.Add($"{Path.GetFileName(path)} 创建失败: {ex.Message}");
+                }
+            }
+            return fallback;
+        }
+
+        try
+        {
+            var json = File.ReadAllText(path);
+            var parsed = JsonSerializer.Deserialize<T>(json, JsonOptions);
+            if (parsed is null)
+            {
+                warnings.Add($"{Path.GetFileName(path)} 解析为空，使用默认值");
+                return fallback;
+            }
+            return parsed;
+        }
+        catch (Exception ex)
+        {
+            try { File.Copy(path, path + ".bad", overwrite: true); } catch { }
+            warnings.Add($"{Path.GetFileName(path)} 加载失败，已保留 .bad 并使用默认值: {ex.Message}");
+            return fallback;
+        }
+    }
+
+    private static void Normalize(HudLayoutFile layout, List<string> warnings)
+    {
+        if (layout.SchemaVersion > 1)
+            warnings.Add($"hud-layout.json schemaVersion={layout.SchemaVersion}，当前程序只认识 1");
+        if (layout.SchemaVersion <= 0) layout.SchemaVersion = 1;
+        layout.Groups ??= new Dictionary<string, HudGroupDef>();
+        layout.Modules ??= new Dictionary<string, HudModuleDef>();
+        layout.Profiles ??= new List<HudProfileDef>();
+
+        foreach (var (id, module) in layout.Modules)
+        {
+            if (string.IsNullOrWhiteSpace(module.Id)) module.Id = id;
+            if (string.IsNullOrWhiteSpace(module.Group))
+            {
+                warnings.Add($"模块 {id} 没有 group，已忽略");
+                continue;
+            }
+            var parts = module.Group.Split('.', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (parts.Length != 2 || !layout.Groups.ContainsKey(parts[0])
+                || !layout.Groups[parts[0]].Regions.ContainsKey(parts[1]))
+                warnings.Add($"模块 {id} 的 group={module.Group} 不存在（应为 top/middle/bottom 的 left/center/right）");
+        }
+    }
+}
