@@ -17,15 +17,19 @@ public static class HudCustomizationRenderer
     private static readonly Lazy<HudLayoutFile> StockLayout = new(() => HudDefaults.CreateLayout());
 
     public static List<HudPrim> Apply(List<HudPrim> prims, HudCustomizationSet? set,
-                                      HudEvalContext context, double pixelsPerDegree)
+                                      HudEvalContext context, double pixelsPerDegree,
+                                      bool debugForceVisible = false)
     {
         if (set?.EffectiveLayout is null || prims.Count == 0) return prims;
 
         // 先处理文本/行级显隐：只覆盖「与默认配置不同」的槽位，默认表达式不会改现有排版。
-        prims = ApplySlotOverrides(prims, set, context);
+        prims = ApplySlotOverrides(prims, set, context, debugForceVisible);
         prims = ApplyStyles(prims, set, set.EffectiveLayout);
 
         var transforms = HudLayoutResolver.Resolve(set.EffectiveLayout, context);
+        if (debugForceVisible)
+            transforms = transforms.ToDictionary(p => p.Key, p => p.Value with { Visible = true },
+                StringComparer.Ordinal);
         if (transforms.Count == 0) return prims;
 
         // 先求每个模块的包围盒：缩放围绕模块中心，不会把整个模块甩到屏幕角上。
@@ -96,14 +100,14 @@ public static class HudCustomizationRenderer
     /// 默认 layout 里的示例表达式（ny/ias/vy）不会把原有格式化文本改掉。
     /// </summary>
     private static List<HudPrim> ApplySlotOverrides(List<HudPrim> prims, HudCustomizationSet set,
-                                                    HudEvalContext context)
+                                                    HudEvalContext context, bool forceVisible)
     {
         var effective = set.EffectiveLayout;
         var stock = StockLayout.Value;
         List<HudPrim>? result = null;
         foreach (var prim in prims)
         {
-            var visible = IsSlotVisible(prim, effective, context);
+            var visible = forceVisible || IsSlotVisible(prim, effective, context);
             var text = visible ? ResolveSlotText(prim, set, stock, context) : null;
             if (visible && text is null)
             {

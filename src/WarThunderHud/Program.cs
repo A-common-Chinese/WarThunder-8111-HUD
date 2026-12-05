@@ -2580,13 +2580,15 @@ public static partial class Program
                 var customContext = CurrentCustomization is null
                     ? null
                     : new WtHud.Customization.HudEvalContext { Snapshot = snap };
+                if (cfg.DebugShowAll) ApplyDebugPlaceholders(opt, snap);
                 geo.Customization = CurrentCustomization;
                 geo.CustomContext = customContext;
                 var prims = draw ? geo.Build(snap, shown, w, h) : empty;
                 if (draw && CurrentCustomization?.EffectiveLayout is not null && customContext is not null)
                 {
                     prims = WtHud.Customization.HudCustomizationRenderer.Apply(
-                        prims, CurrentCustomization, customContext, cal.EffectivePxPerDeg(h));
+                        prims, CurrentCustomization, customContext, cal.EffectivePxPerDeg(h),
+                        debugForceVisible: cfg.DebugShowAll);
                 }
                 long b1 = perf ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                 overlay.Present(prims);
@@ -2792,6 +2794,32 @@ public static partial class Program
         mapVisibleLatched = false;        // 地图判定也要忘掉上一次的锁存
         mapVisibleLastHitS = double.NegativeInfinity;
         vertSmoothT = -1;                 // 平滑器一起重置，否则会从上一段的旧值慢慢爬过来
+    }
+
+    /// <summary>调试开关：填入占位数据，让平时没数据就不画的元素也出现。</summary>
+    private static void ApplyDebugPlaceholders(HudOptions opt, TelemetrySnapshot snap)
+    {
+        opt.NavFriendly = "AF 12 km";
+        opt.NavEnemy = "AF! 8 km";
+        opt.NavUnit1 = "AA";
+        opt.NavUnit2 = "AA2";
+        opt.EnemyAirfieldAlert = true;
+        opt.EdgeWarning = true;
+        opt.ForceTransitVisible = true;
+        opt.PullUpAlert = true;
+        opt.SinkRateAlert = true;
+        opt.OverspeedAlert = true;
+        opt.AoaWarnAlert = true;
+        opt.BingoFuelAlert = true;
+        opt.StallWarnLevel = 2;
+        opt.GearTransitActive = true;
+        opt.GearTransitText = "GEAR";
+        opt.NoticeText = "DEBUG NOTICE";
+        opt.NoticeUntilTicks = long.MaxValue;
+        opt.SplashMain = "SPLASH";
+        opt.SplashSub = "DEBUG";
+        opt.SplashAlpha = 1.0;
+        opt.TargetHeadingDeg = snap.HeadingDeg + 20.0;
     }
 
     /// <summary>「只显示编队」是否生效：编队辅助是总开关，辅助关掉时它的值保留但失效。</summary>

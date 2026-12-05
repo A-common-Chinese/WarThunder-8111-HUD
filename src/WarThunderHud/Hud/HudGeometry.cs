@@ -601,6 +601,13 @@ public sealed class HudGeometry
 
         double attAlpha = att.Source == AttitudeSource.Unavailable ? 0.0 : Math.Clamp(att.Confidence, 0, 1);
         if (_opt.BodyFixedOnly) attAlpha = 0.0;
+        if (_opt.DebugShowAll)
+        {
+            attAlpha = 1.0;
+            blend = 0.0;
+            _blend = 0.0;
+            _layoutFade = 1.0;
+        }
 
         var attLadder = ApplyAnimatedSource(att, "pitchLadder", bank: false);
         var attHorizon = ApplyAnimatedSource(att, "horizon", bank: false);
