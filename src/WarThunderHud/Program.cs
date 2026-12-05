@@ -2575,13 +2575,16 @@ public static partial class Program
             {
                 // Build the symbology only for frames we actually submit.
                 long b0 = perf ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
+                var customContext = CurrentCustomization is null
+                    ? null
+                    : new WtHud.Customization.HudEvalContext { Snapshot = snap };
+                geo.Customization = CurrentCustomization;
+                geo.CustomContext = customContext;
                 var prims = draw ? geo.Build(snap, shown, w, h) : empty;
-                if (draw && CurrentCustomization?.EffectiveLayout is not null)
+                if (draw && CurrentCustomization?.EffectiveLayout is not null && customContext is not null)
                 {
                     prims = WtHud.Customization.HudCustomizationRenderer.Apply(
-                        prims, CurrentCustomization,
-                        new WtHud.Customization.HudEvalContext { Snapshot = snap },
-                        cal.EffectivePxPerDeg(h));
+                        prims, CurrentCustomization, customContext, cal.EffectivePxPerDeg(h));
                 }
                 long b1 = perf ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                 overlay.Present(prims);

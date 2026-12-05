@@ -496,6 +496,10 @@ public sealed class HudGeometry
         _cal = cal;
     }
 
+    /// <summary>0.6 自定义：动画模块的 source/gain/offset 从这里求值；null = 使用原姿态。</summary>
+    public WtHud.Customization.HudCustomizationSet? Customization { get; set; }
+    public WtHud.Customization.HudEvalContext? CustomContext { get; set; }
+
     public List<HudPrim> Build(TelemetrySnapshot s, AttitudeSolution att, int width, int height)
     {
         var prims = new List<HudPrim>();
@@ -572,13 +576,16 @@ public sealed class HudGeometry
         double attAlpha = att.Source == AttitudeSource.Unavailable ? 0.0 : Math.Clamp(att.Confidence, 0, 1);
         if (_opt.BodyFixedOnly) attAlpha = 0.0;
 
+        var attLadder = ApplyAnimatedSource(att, "pitchLadder", bank: false);
+        var attHorizon = ApplyAnimatedSource(att, "horizon", bank: false);
+        var attBank = ApplyAnimatedSource(att, "bankScale", bank: true);
         if (_opt.ShowPitchLadder && attAlpha > 0.05)
-            Tag("pitchLadder", () => AddPitchLadder(prims, att, cx, cyLadder, pxDeg, line, font, attAlpha));
+            Tag("pitchLadder", () => AddPitchLadder(prims, attLadder, cx, cyLadder, pxDeg, line, font, attAlpha));
         // 地平线与俯仰梯同开关：关掉俯仰梯时一起隐藏，避免只剩一条孤线
         if (_opt.ShowPitchLadder && _opt.ShowHorizon && attAlpha > 0.05)
-            Tag("horizon", () => AddHorizon(prims, att, cx, cyLadder, pxDeg, line, attAlpha));
+            Tag("horizon", () => AddHorizon(prims, attHorizon, cx, cyLadder, pxDeg, line, attAlpha));
         if (_opt.ShowBankScale && attAlpha > 0.05)
-            Tag("bankScale", () => AddBankScale(prims, att, cx, cy, pxDeg, line, fontSmall, attAlpha));
+            Tag("bankScale", () => AddBankScale(prims, attBank, cx, cy, pxDeg, line, fontSmall, attAlpha));
         if (_opt.ShowHeadingTape)
             Tag("heading", () => AddHeadingTape(prims, s, cx, cy, pxDeg, line, font, fontSmall));
         if (_opt.FormationAssist)
@@ -677,6 +684,32 @@ public sealed class HudGeometry
     }
 
     // ---------------------------------------------------------------- attitude
+
+    /// <summary>把动画模块的 source/gain/offset 叠到姿态上；只改该模块的副本，不污染其它模块。</summary>
+    private AttitudeSolution ApplyAnimatedSource(AttitudeSolution att, string moduleId, bool bank)
+    {
+        var set = Customization;
+        var ctx = CustomContext;
+        if (set?.EffectiveLayout is null || ctx is null
+            || !set.EffectiveLayout.Modules.TryGetValue(moduleId, out var module))
+            return att;
+
+        double Read(string slot, double fallback)
+        {
+            if (!module.Slots.TryGetValue(slot, out var def)
+                || string.IsNullOrWhiteSpace(def.Expression)) return fallback;
+            try { return WtHud.Customization.HudExpression.CompileCached(def.Expression).Evaluate(ctx).AsNumber(); }
+            catch (WtHud.Customization.HudExpressionException) { return fallback; }
+        }
+
+        var source = Read("source", bank ? att.BankDeg : att.PitchDeg);
+        var gain = Read("gain", 1.0);
+        var offset = Read("offset", 0.0);
+        var value = source * gain + offset;
+        return bank
+            ? new AttitudeSolution { PitchDeg = att.PitchDeg, BankDeg = value, Source = att.Source, Confidence = att.Confidence }
+            : new AttitudeSolution { PitchDeg = value, BankDeg = att.BankDeg, Source = att.Source, Confidence = att.Confidence };
+    }
 
     private void AddPitchLadder(List<HudPrim> prims, AttitudeSolution att, double cx, double cy,
         double pxDeg, double line, double font, double alpha)

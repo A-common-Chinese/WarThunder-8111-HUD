@@ -3298,6 +3298,38 @@ public static partial class Program
             && styleOut[0].FontFamily == "Microsoft YaHei UI"
             && styleOut[0].FontWeight == "Bold");
 
+        var attForCustom = new AttitudeSolution
+        {
+            PitchDeg = 10, BankDeg = 5, Source = AttitudeSource.Game, Confidence = 1,
+        };
+        var customSnap = new TelemetrySnapshot { PitchDeg = 10, BankDeg = 5, Valid = true };
+        var customCtx = new HudEvalContext { Snapshot = customSnap };
+        var baseGeo = new HudGeometry(new HudOptions(), new HudCalibration());
+        var basePrims = baseGeo.Build(customSnap, attForCustom, 1920, 1080);
+        var animLayout = HudDefaults.CreateLayout();
+        animLayout.Modules["pitchLadder"].Slots["source"].Expression = "pitch + 5";
+        var animSet = new HudCustomizationSet
+        {
+            Layout = animLayout,
+            Text = HudDefaults.CreateText(),
+            Theme = HudDefaults.CreateTheme(),
+            BaseDirectory = "",
+            EffectiveLayout = animLayout,
+        };
+        var animGeo = new HudGeometry(new HudOptions(), new HudCalibration())
+        {
+            Customization = animSet,
+            CustomContext = customCtx,
+        };
+        Console.WriteLine($"DBG sourceExpr={animLayout.Modules["pitchLadder"].Slots["source"].Expression} eval={HudExpression.CompileCached(animLayout.Modules["pitchLadder"].Slots["source"].Expression).Evaluate(customCtx).AsNumber()}");
+        var animPrims = animGeo.Build(customSnap, attForCustom, 1920, 1080);
+        var baseLadder = basePrims.Where(p => p.ModuleId == "pitchLadder").ToList();
+        var animLadder = animPrims.Where(p => p.ModuleId == "pitchLadder").ToList();
+        var baseLadderText = string.Join("|", baseLadder.Where(p => p.Kind == HudPrimKind.Text).Select(p => p.Text));
+        var animLadderText = string.Join("|", animLadder.Where(p => p.Kind == HudPrimKind.Text).Select(p => p.Text));
+        Check("custom animated module: source/gain/offset changes pitch ladder",
+            baseLadder.Count > 0 && animLadder.Count > 0 && baseLadderText != animLadderText);
+
         var defaults = HudDefaults.CreateLayout(new HudConfig());
         Check("custom defaults: top/middle/bottom with left/center/right",
             defaults.Groups.Count == 3
