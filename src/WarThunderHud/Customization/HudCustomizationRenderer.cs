@@ -146,6 +146,10 @@ public static class HudCustomizationRenderer
         if (!effective.Modules.TryGetValue(prim.ModuleId, out var module)) return null;
         stock.Modules.TryGetValue(prim.ModuleId, out var stockModule);
 
+        // hud-text.json 对模块槽位/元素槽位也生效：key = 模块.元素.槽位 或 模块.槽位。
+        var slotText = set.Text.Resolve(prim.ModuleId + "." + prim.SlotId, set.ActiveProfileId);
+        if (slotText is not null) return slotText == prim.Text ? null : slotText;
+
         // 行 label：Element.Text 和默认不同才覆盖。
         if (prim.SlotId.EndsWith(".label", StringComparison.Ordinal))
         {

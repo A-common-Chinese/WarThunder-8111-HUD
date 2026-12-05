@@ -22,11 +22,12 @@ internal sealed class CustomizationForm : Form
     private readonly ComboBox _themeCombo = new() { Dock = DockStyle.Top, DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly PropertyGrid _themeGrid = new() { Dock = DockStyle.Fill, ToolbarVisible = false, HelpVisible = true };
     private readonly DataGridView _colorGrid;
+    private readonly DataGridView _contextGrid;
+    private readonly Label _contextPath = new() { Dock = DockStyle.Top, Height = 26, TextAlign = ContentAlignment.MiddleLeft, Font = new Font("Microsoft YaHei UI", 9f), ForeColor = Color.DimGray };
     private readonly ComboBox _presetCombo = new() { Width = 180, DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly Label _presetStatus = new() { AutoSize = true, Padding = new Padding(8, 8, 0, 0) };
     private SplitContainer? _split;
-    private SplitContainer? _outerSplit;
-    private SplitContainer? _innerSplit;
+
 
     public CustomizationForm(HudCustomizationSet set)
     {
@@ -61,6 +62,20 @@ internal sealed class CustomizationForm : Form
         _colorGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "name", HeaderText = "颜色 token" });
         _colorGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "value", HeaderText = "值（#RRGGBB / 主题名）" });
 
+        _contextGrid = new DataGridView
+        {
+            Dock = DockStyle.Fill,
+            AllowUserToAddRows = false,
+            AllowUserToDeleteRows = false,
+            RowHeadersVisible = false,
+            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
+            EditMode = DataGridViewEditMode.EditOnEnter,
+        };
+        _contextGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "item", HeaderText = "项目", ReadOnly = true, FillWeight = 45 });
+        _contextGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "text", HeaderText = "文本覆盖（写入 hud-text.json）", FillWeight = 28 });
+        _contextGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "formula", HeaderText = "显示公式（写入 hud-layout.json）", FillWeight = 27 });
+        _contextGrid.CellEndEdit += OnContextCellEndEdit;
+
         var workspace = BuildWorkspace();
 
         var presetBar = BuildPresetBar();
@@ -76,7 +91,6 @@ internal sealed class CustomizationForm : Form
         PopulateThemeCombo();
         BuildTree();
         RefreshPresets();
-        SetSections(property: true, text: true, theme: true);
         Shown += (_, _) =>
         {
             BeginInvoke(new Action(() =>
@@ -84,10 +98,6 @@ internal sealed class CustomizationForm : Form
                 Activate();
                 BringToFront();
                 if (_split is not null && _split.Width > 500) _split.SplitterDistance = 260;
-                if (_outerSplit is not null && _outerSplit.Height > 300)
-                    _outerSplit.SplitterDistance = (int)(_outerSplit.Height * 0.6);
-                if (_innerSplit is not null && _innerSplit.Height > 200)
-                    _innerSplit.SplitterDistance = _innerSplit.Height / 2;
                 if (_tree.Nodes.Count > 0 && _tree.Nodes[0].Nodes.Count > 0)
                     _tree.SelectedNode = _tree.Nodes[0].Nodes[0];
             }));
@@ -242,53 +252,46 @@ internal sealed class CustomizationForm : Form
         _split = split;
         split.Panel1.Controls.Add(_tree);
 
-        var right = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
-        right.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
-        right.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        right.Controls.Add(BuildSectionBar(), 0, 0);
-
-        _outerSplit = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal };
-        _outerSplit.Panel1.Controls.Add(_grid);
-        _innerSplit = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal };
-        _innerSplit.Panel1.Controls.Add(_textGrid);
-        _innerSplit.Panel2.Controls.Add(BuildThemeSection());
-        _outerSplit.Panel2.Controls.Add(_innerSplit);
-        right.Controls.Add(_outerSplit, 0, 1);
-        split.Panel2.Controls.Add(right);
+        var rightTabs = new TabControl { Dock = DockStyle.Fill };
+        rightTabs.TabPages.Add(BuildContextTab());
+        rightTabs.TabPages.Add(BuildAllTextTab());
+        rightTabs.TabPages.Add(BuildThemeTab());
+        split.Panel2.Controls.Add(rightTabs);
 
         _tree.AfterSelect += (_, e) =>
         {
-            if (e.Node?.Tag is object obj) _grid.SelectedObject = obj;
+            if (e.Node?.Tag is NodeRef node)
+            {
+                _grid.SelectedObject = node.Model;
+                BuildContext(node);
+            }
         };
         return split;
     }
 
-    private Control BuildSectionBar()
+    private TabPage BuildContextTab()
     {
-        var bar = new FlowLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(6, 4, 0, 0), WrapContents = false };
-        bar.Controls.Add(new Label { Text = "显示：", AutoSize = true, Padding = new Padding(0, 6, 0, 0) });
-        var prop = new Button { Text = "属性", AutoSize = true };
-        var text = new Button { Text = "文本", AutoSize = true };
-        var theme = new Button { Text = "主题", AutoSize = true };
-        var all = new Button { Text = "全部", AutoSize = true };
-        prop.Click += (_, _) => SetSections(property: true, text: false, theme: false);
-        text.Click += (_, _) => SetSections(property: false, text: true, theme: false);
-        theme.Click += (_, _) => SetSections(property: false, text: false, theme: true);
-        all.Click += (_, _) => SetSections(property: true, text: true, theme: true);
-        bar.Controls.Add(prop);
-        bar.Controls.Add(text);
-        bar.Controls.Add(theme);
-        bar.Controls.Add(all);
-        return bar;
+        var page = new TabPage("编辑（跟随左侧选择）");
+        var split = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal };
+        split.Panel1.Controls.Add(_grid);
+        split.Panel1.Controls.Add(_contextPath);
+        split.Panel2.Controls.Add(_contextGrid);
+        page.Controls.Add(split);
+        return page;
     }
 
-    private void SetSections(bool property, bool text, bool theme)
+    private TabPage BuildAllTextTab()
     {
-        if (_outerSplit is null || _innerSplit is null) return;
-        _outerSplit.Panel1Collapsed = !property;
-        _outerSplit.Panel2Collapsed = !(text || theme);
-        _innerSplit.Panel1Collapsed = !text;
-        _innerSplit.Panel2Collapsed = !theme;
+        var page = new TabPage("全部文本（高级）");
+        page.Controls.Add(_textGrid);
+        return page;
+    }
+
+    private TabPage BuildThemeTab()
+    {
+        var page = new TabPage("全局主题（高级）");
+        page.Controls.Add(BuildThemeSection());
+        return page;
     }
 
     private Control BuildThemeSection()
@@ -352,27 +355,45 @@ internal sealed class CustomizationForm : Form
         var root = new TreeNode("HUD 自定义");
         foreach (var (groupId, group) in _set.Layout.Groups)
         {
-            var groupNode = new TreeNode($"大模块 · {GroupName(groupId)}") { Tag = group };
+            var groupNode = new TreeNode($"大模块 · {GroupName(groupId)}")
+            {
+                Tag = new NodeRef { Kind = "group", GroupId = groupId, Model = group },
+            };
             foreach (var (regionId, region) in group.Regions)
             {
-                var regionNode = new TreeNode($"区域 · {RegionName(regionId)}") { Tag = region };
+                var regionNode = new TreeNode($"区域 · {RegionName(regionId)}")
+                {
+                    Tag = new NodeRef { Kind = "region", GroupId = groupId, RegionId = regionId, Model = region },
+                };
                 foreach (var (moduleId, module) in _set.Layout.Modules
                              .Where(p => p.Value.Group == groupId + "." + regionId)
                              .OrderBy(p => p.Key, StringComparer.Ordinal))
                 {
-                    var moduleNode = new TreeNode($"模块 · {ModuleName(moduleId)}") { Tag = module };
+                    var moduleNode = new TreeNode($"模块 · {ModuleName(moduleId)}")
+                    {
+                        Tag = new NodeRef { Kind = "module", GroupId = groupId, RegionId = regionId, ModuleId = moduleId, Model = module },
+                    };
                     if (module.Slots.Count > 0)
                     {
                         var slotsNode = new TreeNode("槽位");
                         foreach (var (slotId, slot) in module.Slots)
-                            slotsNode.Nodes.Add(new TreeNode($"槽位 · {SlotName(slotId)}") { Tag = slot });
+                            slotsNode.Nodes.Add(new TreeNode($"槽位 · {SlotName(slotId)}")
+                            {
+                                Tag = new NodeRef { Kind = "slot", GroupId = groupId, RegionId = regionId, ModuleId = moduleId, SlotId = slotId, Model = slot },
+                            });
                         moduleNode.Nodes.Add(slotsNode);
                     }
                     foreach (var (elementId, element) in module.Elements)
                     {
-                        var elementNode = new TreeNode($"元素 · {ElementName(elementId)}") { Tag = element };
+                        var elementNode = new TreeNode($"元素 · {ElementName(elementId)}")
+                        {
+                            Tag = new NodeRef { Kind = "element", GroupId = groupId, RegionId = regionId, ModuleId = moduleId, ElementId = elementId, Model = element },
+                        };
                         foreach (var (slotId, slot) in element.Slots)
-                            elementNode.Nodes.Add(new TreeNode($"槽位 · {SlotName(slotId)}") { Tag = slot });
+                            elementNode.Nodes.Add(new TreeNode($"槽位 · {SlotName(slotId)}")
+                            {
+                                Tag = new NodeRef { Kind = "slot", GroupId = groupId, RegionId = regionId, ModuleId = moduleId, ElementId = elementId, SlotId = slotId, Model = slot },
+                            });
                         moduleNode.Nodes.Add(elementNode);
                     }
                     regionNode.Nodes.Add(moduleNode);
@@ -384,15 +405,123 @@ internal sealed class CustomizationForm : Form
 
         var profileRoot = new TreeNode("机型配置档");
         foreach (var profile in _set.Layout.Profiles)
-            profileRoot.Nodes.Add(new TreeNode($"{profile.Id}  [{string.Join(", ", profile.Match)}]") { Tag = profile });
+            profileRoot.Nodes.Add(new TreeNode($"{profile.Id}  [{string.Join(", ", profile.Match)}]")
+            {
+                Tag = new NodeRef { Kind = "profile", Model = profile },
+            });
         root.Nodes.Add(profileRoot);
         _tree.Nodes.Add(root);
         root.Expand();
         _tree.EndUpdate();
-        if (root.Nodes.Count > 0)
+        if (root.Nodes.Count > 0 && root.Nodes[0].Nodes.Count > 0)
         {
-            _tree.SelectedNode = root.Nodes[0];
-            _grid.SelectedObject = root.Nodes[0].Tag;
+            _tree.SelectedNode = root.Nodes[0].Nodes[0];
+            if (_tree.SelectedNode.Tag is NodeRef node)
+            {
+                _grid.SelectedObject = node.Model;
+                BuildContext(node);
+            }
+        }
+    }
+
+    private sealed class NodeRef
+    {
+        public string Kind = "";
+        public string GroupId = "";
+        public string RegionId = "";
+        public string ModuleId = "";
+        public string ElementId = "";
+        public string SlotId = "";
+        public object Model = null!;
+    }
+
+    private sealed class ContextRow
+    {
+        public string TextKey = "";
+        public HudSlotDef? Slot;
+    }
+
+    private void BuildContext(NodeRef node)
+    {
+        _contextGrid.Rows.Clear();
+        _contextPath.Text = node.Kind switch
+        {
+            "group" => $"大模块 · {GroupName(node.GroupId)}",
+            "region" => $"{GroupName(node.GroupId)} › {RegionName(node.RegionId)}",
+            "module" => $"{GroupName(node.GroupId)} › {RegionName(node.RegionId)} › {ModuleName(node.ModuleId)}",
+            "element" => $"{GroupName(node.GroupId)} › {RegionName(node.RegionId)} › {ModuleName(node.ModuleId)} › {ElementName(node.ElementId)}",
+            "slot" => $"{GroupName(node.GroupId)} › {RegionName(node.RegionId)} › {ModuleName(node.ModuleId)}"
+                      + (node.ElementId.Length > 0 ? " › " + ElementName(node.ElementId) : "")
+                      + " › " + SlotName(node.SlotId),
+            "profile" => "机型配置档",
+            _ => "",
+        };
+        if (node.Kind is not ("module" or "element" or "slot")) return;
+        if (!_set.Layout.Modules.TryGetValue(node.ModuleId, out var module)) return;
+
+        switch (node.Kind)
+        {
+            case "module":
+                foreach (var (slotId, slot) in module.Slots)
+                    AddContextRow(node, module.Slots.Count > 0 ? $"模块槽位 · {SlotName(slotId)}" : slotId,
+                        node.ModuleId + "." + slotId, slot, null);
+                foreach (var (elementId, element) in module.Elements)
+                {
+                    AddContextRow(node, $"{ElementName(elementId)} · 行标签",
+                        node.ModuleId + "." + elementId + ".label", null, element.Text?.Literal ?? "");
+                    if (element.Slots.TryGetValue("value", out var valueSlot))
+                        AddContextRow(node, $"{ElementName(elementId)} · 显示值",
+                            node.ModuleId + "." + elementId + ".value", valueSlot, null);
+                    foreach (var (slotId, slot) in element.Slots.Where(p => p.Key != "value"))
+                        AddContextRow(node, $"{ElementName(elementId)} · {SlotName(slotId)}",
+                            node.ModuleId + "." + elementId + "." + slotId, slot, null);
+                }
+                break;
+            case "element":
+                if (module.Elements.TryGetValue(node.ElementId, out var elementDef))
+                {
+                    AddContextRow(node, "行标签", node.ModuleId + "." + node.ElementId + ".label",
+                        null, elementDef.Text?.Literal ?? "");
+                    foreach (var (slotId, slot) in elementDef.Slots)
+                        AddContextRow(node, SlotName(slotId), node.ModuleId + "." + node.ElementId + "." + slotId,
+                            slot, null);
+                }
+                break;
+            case "slot":
+                var key = node.ElementId.Length > 0
+                    ? node.ModuleId + "." + node.ElementId + "." + node.SlotId
+                    : node.ModuleId + "." + node.SlotId;
+                if (node.Model is HudSlotDef slotDef) AddContextRow(node, SlotName(node.SlotId), key, slotDef, null);
+                break;
+        }
+    }
+
+    private void AddContextRow(NodeRef node, string item, string textKey, HudSlotDef? slot, string? fallbackText)
+    {
+        var currentText = _set.Text.Resolve(textKey, _set.ActiveProfileId)
+                          ?? fallbackText
+                          ?? slot?.Text?.Literal
+                          ?? "";
+        var formula = slot?.Expression ?? "";
+        var index = _contextGrid.Rows.Add(item, currentText, formula);
+        _contextGrid.Rows[index].Tag = new ContextRow { TextKey = textKey, Slot = slot };
+    }
+
+    private void OnContextCellEndEdit(object? sender, DataGridViewCellEventArgs e)
+    {
+        if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
+        if (_contextGrid.Rows[e.RowIndex].Tag is not ContextRow row) return;
+        var value = _contextGrid.Rows[e.RowIndex].Cells[e.ColumnIndex].Value?.ToString() ?? "";
+        if (e.ColumnIndex == 1)
+        {
+            if (string.IsNullOrEmpty(value)) _set.Text.Texts.Remove(row.TextKey);
+            else _set.Text.Texts[row.TextKey] = value;
+            _presetStatus.Text = "文本已修改，全局保存后生效";
+        }
+        else if (e.ColumnIndex == 2 && row.Slot is not null)
+        {
+            row.Slot.Expression = string.IsNullOrWhiteSpace(value) ? null : value;
+            _presetStatus.Text = "公式已修改，全局保存后生效";
         }
     }
 
