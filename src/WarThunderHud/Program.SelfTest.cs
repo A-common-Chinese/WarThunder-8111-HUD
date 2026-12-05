@@ -515,7 +515,7 @@ public static partial class Program
 
         // ---- 面板分页：键漏了不会报错，屏幕上会直接印出键名（曾经出现过 val.roleWing）----
         var modules = WtHud.UI.Mfd.MfdPages.Build();
-        Check("menu has 11 modules", modules.Count == 11);
+        Check("menu has 12 modules", modules.Count == 12);
         bool menuTitlesOk = true, rowLabelsOk = true;
         foreach (var pg in modules)
         {
@@ -3348,6 +3348,7 @@ public static partial class Program
             && themed.ResolveTheme().FontFamily == "Microsoft YaHei UI");
 
         string? customDir = null;
+        string? customSaveDir = null;
         try
         {
             customDir = Path.Combine(Path.GetTempPath(), "wthud-custom-" + Guid.NewGuid().ToString("N"));
@@ -3376,10 +3377,23 @@ public static partial class Program
             Check("custom files: one bad file falls back without killing layout",
                 broken.Layout.Modules.Count > 10
                 && broken.Warnings.Any(w => w.Contains(HudCustomizationLoader.TextFileName)));
+
+            customSaveDir = Path.Combine(Path.GetTempPath(), "wthud-custom-save-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(customSaveDir);
+            var saveSet = HudCustomizationLoader.Load(customSaveDir, new HudConfig(), "f_16c_block_52_aesa");
+            saveSet.Layout.Modules["speedTape"].Offset = new HudOffset(1.5, -2);
+            saveSet.Text.Texts["dataBlock.g.label"] = "重量";
+            var saveError = saveSet.SaveAll();
+            var reloaded = HudCustomizationLoader.Load(customSaveDir, null, "f_16c_block_52_aesa", createIfMissing: false);
+            Check("custom files: SaveAll round-trips all three json files",
+                saveError is null
+                && Math.Abs(reloaded.Layout.Modules["speedTape"].Offset.X - 1.5) < 1e-9
+                && reloaded.Text.Texts["dataBlock.g.label"] == "重量");
         }
         finally
         {
             if (customDir != null) { try { Directory.Delete(customDir, recursive: true); } catch { } }
+            if (customSaveDir != null) { try { Directory.Delete(customSaveDir, recursive: true); } catch { } }
         }
 
         Console.WriteLine("selftest done");

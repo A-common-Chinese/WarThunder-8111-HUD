@@ -139,6 +139,7 @@ public static class L10n
         ["page.keys"] = ("按键", "KEYS"),
         ["page.language"] = ("语言", "LANGUAGE"),
         ["page.diag"] = ("诊断", "DIAG"),
+    ["page.custom"] = ("自定义", "CUSTOM"),
         // 语言页
         ["lang.panel"] = ("外板语言", "PANEL LANGUAGE"),
         ["lang.screen"] = ("屏幕语言", "SCREEN LANGUAGE"),
@@ -156,6 +157,7 @@ public static class L10n
         ["menu.hint.alerts"] = ("各类告警阈值", "ALERT THRESHOLDS"),
         ["menu.hint.keys"] = ("热键一览", "KEY BINDINGS"),
         ["menu.hint.diag"] = ("数据源与诊断", "SOURCES · DIAGNOSTICS"),
+    ["menu.hint.custom"] = ("布局 / 表达式 / 文本 / 主题", "LAYOUT / EXPRESSIONS / TEXT / THEME"),
         ["hint.menu"] = ("上移/下移 选择 · 确认 进入", "UP/DOWN SELECT · CONFIRM ENTER"),
         ["hint.item"] = ("确认 切换 · 右键 反向 · 返回 上一级", "CONFIRM TOGGLE · RMB REVERSE · BACK"),
         // 行标签
@@ -294,7 +296,9 @@ public static class L10n
         ["row.keyBankFlip"] = ("坡度方向翻转", "BANK FLIP"),
         ["row.keyBodyFixed"] = ("纯机体固连", "BODY FIXED"),
         ["row.keyReset"] = ("状态复位", "STATE RESET"),
-        ["row.keyHideReset"] = ("Esc 清除地图/记分板", "ESC CLEAR MAP/BOARD"),
+        ["row.customEditor"] = ("打开自定义编辑器", "OPEN CUSTOMIZATION EDITOR"),
+    ["row.customProfile"] = ("当前配置档", "ACTIVE PROFILE"),
+    ["row.keyHideReset"] = ("Esc 清除地图/记分板", "ESC CLEAR MAP/BOARD"),
         ["row.keyHoldHide"] = ("长按隐藏 HUD", "HOLD HIDE HUD"),
         ["row.keySeeker"] = ("导引头视角", "SEEKER VIEW"),
         ["row.keyPod"] = ("吊舱视角", "POD VIEW"),

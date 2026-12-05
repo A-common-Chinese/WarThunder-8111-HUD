@@ -291,7 +291,23 @@ internal static class MfdPages
     public static List<MfdPage> Build() => new()
     {
         HudDisplay(), Formation(), DataLink(), Attitude(), Alerts(), Keys(),
-        Panel(), Airframes(), Snapshots(), FlightLog(), Diag(),
+        Panel(), Airframes(), Snapshots(), FlightLog(), Diag(), Customization(),
+    };
+
+    /// <summary>0.6 自定义入口：不做游戏内拖拽，打开桌面向导编辑三个独立 JSON。</summary>
+    private static MfdPage Customization() => new()
+    {
+        Key = "custom",
+        TitleKey = "page.custom",
+        MenuKey = "page.custom",
+        MenuHintKey = "menu.hint.custom",
+        Items =
+        {
+            ActionDirectMsg("row.customEditor",
+                c => WtHud.Program.OpenCustomizationEditor(c),
+                _ => null),
+            Info("row.customProfile", _ => WtHud.Program.CurrentCustomization?.ActiveProfileId ?? "default"),
+        },
     };
 
     private static MfdItem Toggle(string label, Func<HudConfig, bool> get, Action<HudConfig, bool> set,

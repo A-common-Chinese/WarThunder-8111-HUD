@@ -1879,6 +1879,7 @@ public sealed class HudGeometry
         prims.Add(new HudPrim
         {
             Kind = HudPrimKind.Text, Text = ((int)Math.Round(hdg) % 360).ToString("000"),
+            SlotId = "value",
             Align = HudAlign.Center, FontSize = font, Color = col,
             Points = { (cx, y + 2.3 * pxDeg) },
         });

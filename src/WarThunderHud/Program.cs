@@ -53,6 +53,9 @@ public static partial class Program
                 return SelfTest();
             case "customdump":
                 return CustomizationDump(args);
+            case "customedit":
+                OpenCustomizationEditor(HudConfig.Load());
+                return 0;
             case "dlprobe":
                 return DataLinkProbe(args.Length > 1 ? args[1] : "",
                                      args.Length > 2 ? args[2] : "");
@@ -71,7 +74,7 @@ public static partial class Program
             case "formationsim":
                 return FormationSim(args);
             default:
-                Console.WriteLine("usage: WtHud                       # start the HUD overlay (default)\n         WtHud overlay [seconds] [demo]\n         WtHud probe [seconds] | replay <file> [speed] | preview <out.png> [w] [h] [variant] | selftest | fusiontest | formationsim | dumpgeo | customdump [dir] [vehicle]");
+                Console.WriteLine("usage: WtHud                       # start the HUD overlay (default)\n         WtHud overlay [seconds] [demo]\n         WtHud probe [seconds] | replay <file> [speed] | preview <out.png> [w] [h] [variant] | selftest | fusiontest | formationsim | dumpgeo | customdump [dir] [vehicle] | customedit");
                 return 2;
         }
     }
@@ -1174,8 +1177,9 @@ public static partial class Program
         }
 
         // 0.6 自定义配置：独立 JSON 文件，首次运行生成默认值；加载失败只影响该文件。
-        var custom = WtHud.Customization.HudCustomizationLoader.Load(
+        CurrentCustomization = WtHud.Customization.HudCustomizationLoader.Load(
             AppContext.BaseDirectory, cfg, createIfMissing: true);
+        var custom = CurrentCustomization;
         foreach (var warning in custom.Warnings) Log.Warn("自定义配置：" + warning);
         Log.Info("自定义配置已加载",
             ("groups", custom.Layout.Groups.Count.ToString(CultureInfo.InvariantCulture)),
@@ -1198,11 +1202,14 @@ public static partial class Program
             {
                 lastVehicle = s.VehicleType;
                 AirframeDb.CurrentVehicle = s.VehicleType;
-                var vehicleProfile = custom.SelectProfile(s.VehicleType);
-                custom.EffectiveLayout = custom.BuildEffectiveLayout(s.VehicleType);
-                custom.ActiveProfileId = vehicleProfile?.Id;
-                Log.Info("自定义配置档：" + (vehicleProfile?.Id ?? "无"),
-                    ("vehicle", s.VehicleType));
+                if (CurrentCustomization is { } cc)
+                {
+                    var vehicleProfile = cc.SelectProfile(s.VehicleType);
+                    cc.EffectiveLayout = cc.BuildEffectiveLayout(s.VehicleType);
+                    cc.ActiveProfileId = vehicleProfile?.Id;
+                    Log.Info("自定义配置档：" + (vehicleProfile?.Id ?? "无"),
+                        ("vehicle", s.VehicleType));
+                }
                 // 机型数据库只收飞机：坦克/地面载具不参与飞行告警阈值
                 if (s.VehicleType.StartsWith("tankModels", StringComparison.OrdinalIgnoreCase)
                     || s.VehicleType.StartsWith("tank", StringComparison.OrdinalIgnoreCase))
@@ -2569,10 +2576,10 @@ public static partial class Program
                 // Build the symbology only for frames we actually submit.
                 long b0 = perf ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                 var prims = draw ? geo.Build(snap, shown, w, h) : empty;
-                if (draw && custom.EffectiveLayout is not null)
+                if (draw && CurrentCustomization?.EffectiveLayout is not null)
                 {
                     prims = WtHud.Customization.HudCustomizationRenderer.Apply(
-                        prims, custom,
+                        prims, CurrentCustomization,
                         new WtHud.Customization.HudEvalContext { Snapshot = snap },
                         cal.EffectivePxPerDeg(h));
                 }

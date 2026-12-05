@@ -47,6 +47,30 @@ public sealed class HudCustomizationSet
 
     public string? ResolveText(string key) => Text.Resolve(key, ActiveProfileId);
 
+    /// <summary>保存三个独立 JSON；返回 null = 成功，否则是中文错误。</summary>
+    public string? SaveAll()
+    {
+        try
+        {
+            WriteAtomic(LayoutPath, JsonSerializer.Serialize(Layout, HudCustomizationLoader.JsonOptions));
+            WriteAtomic(TextPath, JsonSerializer.Serialize(Text, HudCustomizationLoader.JsonOptions));
+            WriteAtomic(ThemePath, JsonSerializer.Serialize(Theme, HudCustomizationLoader.JsonOptions));
+            HudExpression.ClearCache();
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return "保存失败：" + ex.Message;
+        }
+    }
+
+    private static void WriteAtomic(string path, string json)
+    {
+        var tmp = path + ".tmp";
+        File.WriteAllText(tmp, json);
+        File.Move(tmp, path, overwrite: true);
+    }
+
     public HudThemeTokens ResolveTheme(string? id = null)
     {
         id ??= ActiveThemeId;

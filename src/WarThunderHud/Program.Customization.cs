@@ -5,11 +5,34 @@
 using WtHud.Customization;
 using WtHud.Hud;
 using WtHud.Telemetry;
+using System.Windows.Forms;
 
 namespace WtHud;
 
 public static partial class Program
 {
+    /// <summary>当前进程使用的 0.6 自定义配置；MFD 编辑器保存后原地替换。</summary>
+    internal static HudCustomizationSet? CurrentCustomization { get; private set; }
+
+    internal static void ReloadCustomization(HudConfig cfg, string? vehicle = null)
+    {
+        CurrentCustomization = HudCustomizationLoader.Load(
+            AppContext.BaseDirectory, cfg, vehicle ?? CurrentVehicleType, createIfMissing: true);
+        foreach (var warning in CurrentCustomization.Warnings) Log.Warn("自定义配置：" + warning);
+    }
+
+    /// <summary>MFD「自定义编辑器」入口：编辑三个独立 JSON，保存后立刻重新加载。</summary>
+    internal static void OpenCustomizationEditor(HudConfig cfg)
+    {
+        var set = HudCustomizationLoader.Load(AppContext.BaseDirectory, cfg,
+            string.IsNullOrEmpty(CurrentVehicleType) ? null : CurrentVehicleType);
+        using var form = new WtHud.UI.CustomizationForm(set);
+        if (form.ShowDialog() != DialogResult.OK) return;
+        ReloadCustomization(cfg);
+        Log.Info("自定义配置已保存并重新加载",
+            ("profile", CurrentCustomization?.ActiveProfileId ?? ""));
+    }
+
     /// <summary>
     /// 0.6 自定义骨架的离线检查：生成/读取三个独立 JSON，打印结构、归属、配置档匹配和表达式结果。
     /// <para>用法：<c>WtHud.exe customdump [目录] [机型]</c>；目录省略时写到临时目录，不碰 exe 目录。</para>

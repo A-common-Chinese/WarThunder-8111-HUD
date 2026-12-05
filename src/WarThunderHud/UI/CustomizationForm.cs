@@ -1,0 +1,237 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 A-common-Chinese
+// This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
+
+using System.Drawing;
+using System.Windows.Forms;
+using WtHud.Customization;
+
+namespace WtHud.UI;
+
+/// <summary>
+/// 0.6 自定义编辑器：不做游戏内拖拽，用树 + PropertyGrid 编辑
+/// 大模块/区域/模块/槽位的偏移、缩放、表达式、显隐、文本与样式；另附文本/主题页。
+/// </summary>
+internal sealed class CustomizationForm : Form
+{
+    private readonly HudCustomizationSet _set;
+    private readonly TreeView _tree = new() { Dock = DockStyle.Fill, HideSelection = false };
+    private readonly PropertyGrid _grid = new() { Dock = DockStyle.Fill, ToolbarVisible = false, HelpVisible = false };
+    private readonly DataGridView _textGrid;
+    private readonly ComboBox _themeCombo = new() { Dock = DockStyle.Top, DropDownStyle = ComboBoxStyle.DropDownList };
+    private readonly PropertyGrid _themeGrid = new() { Dock = DockStyle.Fill, ToolbarVisible = false, HelpVisible = false };
+    private readonly DataGridView _colorGrid;
+
+    public CustomizationForm(HudCustomizationSet set)
+    {
+        _set = set;
+        Text = "WtHud 0.6 自定义编辑器";
+        StartPosition = FormStartPosition.CenterParent;
+        Size = new Size(1080, 720);
+        MinimumSize = new Size(820, 560);
+        ShowInTaskbar = false;
+
+        _textGrid = new DataGridView
+        {
+            Dock = DockStyle.Fill,
+            AllowUserToAddRows = true,
+            AllowUserToDeleteRows = true,
+            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
+            RowHeadersVisible = false,
+        };
+        _textGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "key", HeaderText = "Key（module.slot）", FillWeight = 45 });
+        _textGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "value", HeaderText = "文本", FillWeight = 55 });
+
+        _colorGrid = new DataGridView
+        {
+            Dock = DockStyle.Fill,
+            AllowUserToAddRows = true,
+            AllowUserToDeleteRows = true,
+            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
+            RowHeadersVisible = false,
+        };
+        _colorGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "name", HeaderText = "颜色 token" });
+        _colorGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "value", HeaderText = "值（#RRGGBB / 主题名）" });
+
+        var tabs = new TabControl { Dock = DockStyle.Fill };
+        tabs.TabPages.Add(BuildLayoutTab());
+        tabs.TabPages.Add(BuildTextTab());
+        tabs.TabPages.Add(BuildThemeTab());
+        Controls.Add(tabs);
+        Controls.Add(BuildButtons());
+
+        PopulateTextGrid();
+        PopulateThemeCombo();
+        BuildTree();
+    }
+
+    private TabPage BuildLayoutTab()
+    {
+        var split = new SplitContainer
+        {
+            Dock = DockStyle.Fill,
+            SplitterDistance = 330,
+            Orientation = Orientation.Vertical,
+        };
+        split.Panel1.Controls.Add(_tree);
+        split.Panel2.Controls.Add(_grid);
+        var page = new TabPage("布局 / 表达式");
+        page.Controls.Add(split);
+        _tree.AfterSelect += (_, e) =>
+        {
+            if (e.Node?.Tag is object obj) _grid.SelectedObject = obj;
+        };
+        return page;
+    }
+
+    private TabPage BuildTextTab()
+    {
+        var page = new TabPage("文本");
+        page.Controls.Add(_textGrid);
+        return page;
+    }
+
+    private TabPage BuildThemeTab()
+    {
+        var page = new TabPage("主题");
+        var root = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, SplitterDistance = 300 };
+        root.Panel1.Controls.Add(_themeGrid);
+        root.Panel1.Controls.Add(_themeCombo);
+        var colors = new GroupBox { Dock = DockStyle.Fill, Text = "颜色 token" };
+        colors.Controls.Add(_colorGrid);
+        root.Panel2.Controls.Add(colors);
+        page.Controls.Add(root);
+        _themeCombo.SelectedIndexChanged += (_, _) =>
+        {
+            if (_themeCombo.SelectedItem is string id && _set.Theme.Themes.TryGetValue(id, out var tokens))
+            {
+                _themeGrid.SelectedObject = tokens;
+                PopulateColorGrid(tokens);
+            }
+        };
+        return page;
+    }
+
+    private FlowLayoutPanel BuildButtons()
+    {
+        var bar = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Bottom,
+            FlowDirection = FlowDirection.RightToLeft,
+            Height = 46,
+            Padding = new Padding(8),
+        };
+        var save = new Button { Text = "保存", DialogResult = DialogResult.None, AutoSize = true };
+        var cancel = new Button { Text = "取消", DialogResult = DialogResult.Cancel, AutoSize = true };
+        save.Click += (_, _) =>
+        {
+            SyncTextGrid();
+            SyncColorGrid();
+            var error = _set.SaveAll();
+            if (error is not null)
+            {
+                MessageBox.Show(this, error, "保存失败", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+            DialogResult = DialogResult.OK;
+        };
+        bar.Controls.Add(save);
+        bar.Controls.Add(cancel);
+        CancelButton = cancel;
+        return bar;
+    }
+
+    private void BuildTree()
+    {
+        _tree.BeginUpdate();
+        _tree.Nodes.Clear();
+        var root = new TreeNode("HUD 自定义");
+        foreach (var (groupId, group) in _set.Layout.Groups)
+        {
+            var groupNode = new TreeNode($"大模块 · {groupId}") { Tag = group };
+            foreach (var (regionId, region) in group.Regions)
+            {
+                var regionNode = new TreeNode($"区域 · {regionId}") { Tag = region };
+                foreach (var (moduleId, module) in _set.Layout.Modules
+                             .Where(p => p.Value.Group == groupId + "." + regionId)
+                             .OrderBy(p => p.Key, StringComparer.Ordinal))
+                {
+                    var moduleNode = new TreeNode($"模块 · {moduleId} [{module.Kind}]") { Tag = module };
+                    if (module.Slots.Count > 0)
+                    {
+                        var slotsNode = new TreeNode("槽位");
+                        foreach (var (slotId, slot) in module.Slots)
+                            slotsNode.Nodes.Add(new TreeNode($"槽位 · {slotId}") { Tag = slot });
+                        moduleNode.Nodes.Add(slotsNode);
+                    }
+                    foreach (var (elementId, element) in module.Elements)
+                    {
+                        var elementNode = new TreeNode($"元素 · {elementId}") { Tag = element };
+                        foreach (var (slotId, slot) in element.Slots)
+                            elementNode.Nodes.Add(new TreeNode($"槽位 · {slotId}") { Tag = slot });
+                        moduleNode.Nodes.Add(elementNode);
+                    }
+                    regionNode.Nodes.Add(moduleNode);
+                }
+                groupNode.Nodes.Add(regionNode);
+            }
+            root.Nodes.Add(groupNode);
+        }
+
+        var profileRoot = new TreeNode("机型配置档");
+        foreach (var profile in _set.Layout.Profiles)
+            profileRoot.Nodes.Add(new TreeNode($"{profile.Id}  [{string.Join(", ", profile.Match)}]") { Tag = profile });
+        root.Nodes.Add(profileRoot);
+        _tree.Nodes.Add(root);
+        root.Expand();
+        _tree.EndUpdate();
+    }
+
+    private void PopulateTextGrid()
+    {
+        _textGrid.Rows.Clear();
+        foreach (var (key, value) in _set.Text.Texts.OrderBy(p => p.Key, StringComparer.Ordinal))
+            _textGrid.Rows.Add(key, value);
+    }
+
+    private void SyncTextGrid()
+    {
+        var texts = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (DataGridViewRow row in _textGrid.Rows)
+        {
+            if (row.IsNewRow) continue;
+            var key = row.Cells["key"].Value?.ToString()?.Trim();
+            if (string.IsNullOrEmpty(key)) continue;
+            texts[key] = row.Cells["value"].Value?.ToString() ?? "";
+        }
+        _set.Text.Texts = texts;
+    }
+
+    private void PopulateThemeCombo()
+    {
+        _themeCombo.Items.Clear();
+        foreach (var id in _set.Theme.Themes.Keys.OrderBy(k => k, StringComparer.Ordinal))
+            _themeCombo.Items.Add(id);
+        if (_themeCombo.Items.Count > 0)
+            _themeCombo.SelectedItem = _set.Theme.Themes.ContainsKey("default") ? "default" : _themeCombo.Items[0];
+    }
+
+    private void PopulateColorGrid(HudThemeTokens tokens)
+    {
+        _colorGrid.Rows.Clear();
+        foreach (var (name, value) in tokens.Colors.OrderBy(p => p.Key, StringComparer.Ordinal))
+            _colorGrid.Rows.Add(name, value);
+    }
+
+    private void SyncColorGrid()
+    {
+        foreach (DataGridViewRow row in _colorGrid.Rows)
+        {
+            if (row.IsNewRow) continue;
+            var name = row.Cells["name"].Value?.ToString()?.Trim();
+            if (string.IsNullOrEmpty(name)) continue;
+            if (_themeCombo.SelectedItem is not string id || !_set.Theme.Themes.TryGetValue(id, out var tokens)) continue;
+            tokens.Colors[name] = row.Cells["value"].Value?.ToString() ?? "";
+        }
+    }
+}
