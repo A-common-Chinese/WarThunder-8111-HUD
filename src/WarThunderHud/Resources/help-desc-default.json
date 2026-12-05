@@ -1,5 +1,5 @@
 {
-  "_version": 65,
+  "_version": 66,
   "_default": {
     "zh": "暂无说明。可在 help-desc.json 中补充。",
     "en": "No description yet. Add one in help-desc.json."
@@ -33,8 +33,8 @@
     "en": "Language settings moved into the PANEL page."
   },
   "page.diag": {
-    "zh": "诊断信息：各接口状态与延迟、机场数量、配置调试、更新检查与复制诊断文本。",
-    "en": "Diagnostics: endpoint status and latency, airfield count, config debug, update check and copy report."
+    "zh": "诊断信息：各接口状态与延迟、机场数量、配置调试、更新检查与复制诊断文本；调试页还可强制显示全部 HUD 元素。",
+    "en": "Diagnostics: endpoint status and latency, airfield count, config debug, update check and copy report; also includes a force-show-all-HUD-elements debug switch."
   },
   "lang.panel": {
     "zh": "外板语言：机框丝印按键文字使用的语言。",
@@ -101,8 +101,8 @@
     "en": "Radar altitude tape: prefer radar altitude on aircraft that provide it."
   },
   "row.layoutTune": {
-    "zh": "布局微调：单独调每个仪表块（速度带/高度带/航向带/数据块/导航/构型提示/编队块）的上下偏移、水平偏移和字号。偏移单位是度（向上为正），字号是无量纲倍数，默认全 0 / 1.0 = 和以前一样。俯仰梯、地平线、速度矢量、坡度尺不在这里 —— 它们要和真地平线对齐，给了缩放入口就会被调坏。★ 位置偏移只在普通模式生效：按 Z 进瞄准布局时平滑归零，块回到瞄准布局默认位置（避免和瞄准外推叠加飘出屏幕）；字号缩放两种模式都生效。",
-    "en": "Layout tuning: move and scale each instrument block independently (speed/altitude/heading tapes, data block, nav line, transit hints, formation block). Offsets are in degrees (positive = up), font is a dimensionless multiple; defaults 0 / 1.0 leave everything as before. The pitch ladder, horizon, flight marker and bank scale are NOT here - they must align with the real horizon, so scaling them would break the reading. Position offsets apply only in the normal view: entering the aiming layout (Z) fades them to zero so the blocks return to the aiming layout's default position. Font scaling applies in both views."
+    "zh": "布局微调：单独调每个仪表块（速度带/高度带/航向带/数据块/导航/构型提示/编队块）的上下偏移、水平偏移和字号。偏移单位是度（向上为正），字号是无量纲倍数，默认全 0 / 1.0 = 和以前一样。俯仰梯、地平线、速度矢量、坡度尺不在这里 —— 它们要和真地平线对齐，给了缩放入口就会被调坏。★ 位置偏移只在普通模式生效：按 Z 进瞄准布局时平滑归零，块回到瞄准布局默认位置（避免和瞄准外推叠加飘出屏幕）；字号缩放两种模式都生效。第一行可进入高级自定义。",
+    "en": "Layout tuning: move and scale each instrument block independently (speed/altitude/heading tapes, data block, nav line, transit hints, formation block). Offsets are in degrees (positive = up), font is a dimensionless multiple; defaults 0 / 1.0 leave everything as before. The pitch ladder, horizon, flight marker and bank scale are NOT here - they must align with the real horizon, so scaling them would break the reading. Position offsets apply only in the normal view: entering the aiming layout (Z) fades them to zero so the blocks return to the aiming layout's default position. Font scaling applies in both views. The first row opens Advanced Customization."
   },
   "page.layout": {
     "zh": "布局微调：各仪表块的偏移与字号。",
@@ -771,5 +771,17 @@
   "row.radarAltUnit": {
     "zh": "雷达高度单位：8111 的 radio_altitude 用座舱单位，米/英尺随机型不同（如 JH-7A 米、A-10 英尺）。按当前机型设置，会记住。",
     "en": "Radar altitude unit: the 8111 value uses cockpit units, which vary by aircraft (JH-7A metres, A-10 feet). Saved per aircraft."
+  },
+  "page.custom": {
+    "zh": "高级自定义：打开桌面自定义编辑器，编辑布局/文本/主题/颜色。",
+    "en": "Advanced customization: opens the desktop editor for layout, text, theme and colors."
+  },
+  "row.advancedCustom": {
+    "zh": "打开高级自定义编辑器：布局、文本、表达式、颜色和机型配置档。",
+    "en": "Open the advanced customization editor: layout, text, expressions, colors and per-airframe profiles."
+  },
+  "row.debugShowAll": {
+    "zh": "调试：强制绘制全部 HUD 元素，忽略显示开关、隐藏状态和自定义显隐；占位数据仅用于排查，默认关闭。",
+    "en": "Debug: force-draw all HUD elements, ignoring display switches, hidden state and custom visibility. Placeholder data is for troubleshooting only. Off by default."
   }
 }

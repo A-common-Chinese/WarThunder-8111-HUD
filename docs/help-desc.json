@@ -1,5 +1,5 @@
 {
-  "_version": 6,
+  "_version": 66,
   "_default": {
     "zh": "暂无说明。可在 help-desc.json 中补充。",
     "en": "No description yet. Add one in help-desc.json."
@@ -33,8 +33,8 @@
     "en": "Language: bezel silkscreen, screen text and HUD alerts can each be Chinese or English."
   },
   "page.diag": {
-    "zh": "诊断信息：各接口状态与延迟、机场数量、配置调试、更新检查与复制诊断文本。",
-    "en": "Diagnostics: endpoint status and latency, airfield count, config debug, update check and copy report."
+    "zh": "诊断信息：各接口状态与延迟、机场数量、配置调试、更新检查与复制诊断文本；调试页还可强制显示全部 HUD 元素。",
+    "en": "Diagnostics: endpoint status and latency, airfield count, config debug, update check and copy report; also includes a force-show-all-HUD-elements debug switch."
   },
   "lang.panel": {
     "zh": "外板语言：机框丝印按键文字使用的语言。",
@@ -307,5 +307,17 @@
   "page.datalink": {
     "zh": "数据链设置（独立模块）：开关「使用数据互联」、查看节点 ID / 链路状态 / 端口。关掉就回到只看平面的旧逻辑（水平距离与方位，无高度差）。",
     "en": "Data link (own module): toggle the link, inspect the node id, link state and port. When off, the HUD falls back to planar data only (horizontal range and bearing, no altitude)."
+  },
+  "page.custom": {
+    "zh": "高级自定义：打开桌面自定义编辑器，编辑布局/文本/主题/颜色。",
+    "en": "Advanced customization: opens the desktop editor for layout, text, theme and colors."
+  },
+  "row.advancedCustom": {
+    "zh": "打开高级自定义编辑器：布局、文本、表达式、颜色和机型配置档。",
+    "en": "Open the advanced customization editor: layout, text, expressions, colors and per-airframe profiles."
+  },
+  "row.debugShowAll": {
+    "zh": "调试：强制绘制全部 HUD 元素，忽略显示开关、隐藏状态和自定义显隐；占位数据仅用于排查，默认关闭。",
+    "en": "Debug: force-draw all HUD elements, ignoring display switches, hidden state and custom visibility. Placeholder data is for troubleshooting only. Off by default."
   }
 }
