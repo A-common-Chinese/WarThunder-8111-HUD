@@ -132,7 +132,7 @@ public static class HudCustomizationRenderer
         if (!layout.Modules.TryGetValue(prim.ModuleId, out var module)) return true;
         if (TryFindElement(module, prim.SlotId, out var element, out var slot))
         {
-            if (!HudVisibilityResolver.Resolve(element!.Visibility, context)) return false;
+            if (element is not null && !HudVisibilityResolver.Resolve(element.Visibility, context)) return false;
             if (slot is not null && !HudVisibilityResolver.Resolve(slot.Visibility, context)) return false;
         }
         return true;

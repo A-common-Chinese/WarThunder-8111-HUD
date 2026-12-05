@@ -3321,7 +3321,6 @@ public static partial class Program
             Customization = animSet,
             CustomContext = customCtx,
         };
-        Console.WriteLine($"DBG sourceExpr={animLayout.Modules["pitchLadder"].Slots["source"].Expression} eval={HudExpression.CompileCached(animLayout.Modules["pitchLadder"].Slots["source"].Expression).Evaluate(customCtx).AsNumber()}");
         var animPrims = animGeo.Build(customSnap, attForCustom, 1920, 1080);
         var baseLadder = basePrims.Where(p => p.ModuleId == "pitchLadder").ToList();
         var animLadder = animPrims.Where(p => p.ModuleId == "pitchLadder").ToList();
@@ -3329,6 +3328,23 @@ public static partial class Program
         var animLadderText = string.Join("|", animLadder.Where(p => p.Kind == HudPrimKind.Text).Select(p => p.Text));
         Check("custom animated module: source/gain/offset changes pitch ladder",
             baseLadder.Count > 0 && animLadder.Count > 0 && baseLadderText != animLadderText);
+
+        var navLayout = HudDefaults.CreateLayout();
+        navLayout.Modules["navFriendly"].Slots["value"] = new HudSlotDef
+        {
+            Type = HudSlotType.Text, Expression = "'AF 12km'",
+        };
+        var navSet = new HudCustomizationSet
+        {
+            Layout = navLayout, Text = HudDefaults.CreateText(), Theme = HudDefaults.CreateTheme(),
+            BaseDirectory = "", EffectiveLayout = navLayout,
+        };
+        var navPrims = new List<HudPrim>
+        {
+            new() { ModuleId = "navFriendly", SlotId = "value", Kind = HudPrimKind.Text, Text = "AF 8km" },
+        };
+        Check("custom renderer: navigation slot expression",
+            HudCustomizationRenderer.Apply(navPrims, navSet, exprCtx, 10)[0].Text == "AF 12km");
 
         var defaults = HudDefaults.CreateLayout(new HudConfig());
         Check("custom defaults: top/middle/bottom with left/center/right",

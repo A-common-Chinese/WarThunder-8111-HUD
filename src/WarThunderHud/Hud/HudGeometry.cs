@@ -602,7 +602,7 @@ public sealed class HudGeometry
             Tag("sourceLabel", () => AddSourceLabel(prims, att, cx, cy, pxDeg, fontSmall));
         Tag("bottomAlerts", () => AddGearFlaps(prims, cx, cy, pxDeg, font));
         Tag("bottomAlerts", () => AddConfigDebug(prims, cx, cy, pxDeg, fontSmall));
-        Tag("navFriendly", () => AddNavigation(prims, cx, cy, pxDeg, font, fontSmall));
+        AddNavigation(prims, cx, cy, pxDeg, font, fontSmall);
         Tag("bottomAlerts", () => AddTerrainAlerts(prims, cx, cy, pxDeg, font));
         Tag("bottomAlerts", () => AddOverspeedAlert(prims, cx, cy, pxDeg, font));
         Tag("bottomAlerts", () => AddStallAlert(prims, cx, cy, pxDeg, font));
@@ -2202,6 +2202,7 @@ public sealed class HudGeometry
             prims.Add(new HudPrim
             {
                 Kind = HudPrimKind.Text, Text = _opt.NavFriendly,
+                ModuleId = "navFriendly", SlotId = "value",
                 Align = HudAlign.Left, FontSize = fontSmall, Color = Fade(_opt.Color, 0.85),
                 Points = { (navX, navY) },
             });
@@ -2217,6 +2218,8 @@ public sealed class HudGeometry
                     double lw = Math.Max(1.0, 0.045 * pxDeg);
                     AddBoxedText(prims, navX, navY, _opt.NavEnemy, fontSmall * 0.95, HudAlign.Left,
                         _opt.WarnColor, lw, pxDeg);
+                    if (prims.Count > 0 && prims[^1].Kind == HudPrimKind.Text)
+                    { prims[^1].ModuleId = "navEnemy"; prims[^1].SlotId = "value"; }
                 }
             }
             else
@@ -2224,6 +2227,7 @@ public sealed class HudGeometry
                 prims.Add(new HudPrim
                 {
                     Kind = HudPrimKind.Text, Text = _opt.NavEnemy,
+                    ModuleId = "navEnemy", SlotId = "value",
                     Align = HudAlign.Left, FontSize = fontSmall, Color = Fade(_opt.WarnColor, 0.9),
                     Points = { (navX, navY) },
                 });
@@ -2240,6 +2244,7 @@ public sealed class HudGeometry
             prims.Add(new HudPrim
             {
                 Kind = HudPrimKind.Text, Text = unit,
+                ModuleId = "navUnits", SlotId = "value",
                 Align = HudAlign.Left, FontSize = fontSmall * 0.92, Color = Fade(_opt.Color, 0.80),
                 Points = { (navX, unitY) },
             });
@@ -2252,6 +2257,8 @@ public sealed class HudGeometry
             double lineWidth = Math.Max(1.0, 0.045 * pxDeg);
             AddBoxedText(prims, cx, cy + 6.5 * pxDeg,
                 L10n.Get(LangScope.Alerts, "return") + " " + _opt.EdgeArrow, font, HudAlign.Center, _opt.DangerColor, lineWidth, pxDeg);
+            if (prims.Count > 0 && prims[^1].Kind == HudPrimKind.Text)
+            { prims[^1].ModuleId = "edgeReturn"; prims[^1].SlotId = "value"; }
         }
     }
 
