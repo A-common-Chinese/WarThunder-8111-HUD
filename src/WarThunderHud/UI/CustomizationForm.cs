@@ -554,7 +554,7 @@ internal sealed class CustomizationForm : Form
                 AddContextRow(node, "模块整体颜色", "", null, null, canColor: true, canFormula: false, module: module);
                 foreach (var (slotId, slot) in module.Slots)
                 {
-                    var visual = slotId is "value" or "currentMark" or "targetMark" or "text" or "overspeed" or "radarAlt";
+                    var visual = slotId is "value" or "currentMark" or "targetMark" or "text" or "overspeed" or "radarAlt" or "terrain" or "gWarn" or "gDanger" or "fuelWarn" or "fuelDanger";
                     AddContextRow(node, module.Slots.Count > 0 ? $"模块槽位 · {SlotName(slotId)}" : slotId,
                         node.ModuleId + "." + slotId, slot, null,
                         canColor: visual, canFormula: slot.Type != HudSlotType.Color);

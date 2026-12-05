@@ -2010,7 +2010,7 @@ public sealed class HudGeometry
         double valueX = x + 4.2 * pxDeg;
         var col = _opt.Color;
 
-        void Row(string id, string label, string value, HudColor c)
+        void Row(string id, string label, string value, HudColor c, string? stateSlot = null)
         {
             prims.Add(new HudPrim
             {
@@ -2020,7 +2020,7 @@ public sealed class HudGeometry
             });
             prims.Add(new HudPrim
             {
-                Kind = HudPrimKind.Text, Text = value, SlotId = id + ".value",
+                Kind = HudPrimKind.Text, Text = value, SlotId = stateSlot ?? id + ".value",
                 Align = HudAlign.Right, FontSize = blockFont, Color = c,
                 Points = { (valueX, y) },
             });
@@ -2035,7 +2035,8 @@ public sealed class HudGeometry
                         : g <= -4.0 ? _opt.DangerColor
                         : g <= -2.0 ? _opt.WarnColor
                         : col;
-        Row("g", "G", s.NyG.ToString("0.0"), gColor);
+        Row("g", "G", s.NyG.ToString("0.0"), gColor,
+            g >= 12.0 || g <= -4.0 ? "gDanger" : g >= 9.0 || g <= -2.0 ? "gWarn" : null);
         Row("aoa", L10n.Get(LangScope.Alerts, "aoa"), s.AoaDeg.ToString("0.0"), col);
         // Endurance instead of raw fuel mass: estimated from the measured fuel-flow rate.
         if (_opt.EnduranceSeconds >= 0)
@@ -2045,7 +2046,8 @@ public sealed class HudGeometry
             var endColor = _opt.EnduranceSeconds < 120 ? _opt.DangerColor
                          : _opt.EnduranceSeconds < 300 ? _opt.WarnColor
                          : col;
-            Row("fuel", L10n.Get(LangScope.Alerts, "label.fuel"), endText, endColor);
+            Row("fuel", L10n.Get(LangScope.Alerts, "label.fuel"), endText, endColor,
+                _opt.EnduranceSeconds < 120 ? "fuelDanger" : _opt.EnduranceSeconds < 300 ? "fuelWarn" : null);
         }
         else
         {

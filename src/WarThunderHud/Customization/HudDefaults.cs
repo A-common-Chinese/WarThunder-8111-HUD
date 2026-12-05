@@ -85,11 +85,16 @@ public static class HudDefaults
         data.Elements["aoa"] = Element("aoa", ("value", "aoa"), label: "AOA");
         data.Elements["fuel"] = Element("fuel", ("value", "fuel"), label: "FUEL");
         data.Elements["alt"] = Element("alt", ("value", "alt"), label: "ALT");
+        data.Slots["gWarn"] = new HudSlotDef { Type = HudSlotType.Color };
+        data.Slots["gDanger"] = new HudSlotDef { Type = HudSlotType.Color };
+        data.Slots["fuelWarn"] = new HudSlotDef { Type = HudSlotType.Color };
+        data.Slots["fuelDanger"] = new HudSlotDef { Type = HudSlotType.Color };
         layout.Modules["dataBlock"] = data;
 
         // ---- bottom.center ----
         layout.Modules["bottomAlerts"] = Module("bottomAlerts", HudModuleKind.StatusAlert, "bottom.center",
             Slots(("condition", "false")));
+        layout.Modules["bottomAlerts"].Slots["terrain"] = new HudSlotDef { Type = HudSlotType.Color };
         layout.Modules["edgeReturn"] = Module("edgeReturn", HudModuleKind.TextNotice, "bottom.center", TextSlots());
         layout.Modules["edgeReturn"].Visibility = new HudVisibilitySpec { Expression = "false" };
 
