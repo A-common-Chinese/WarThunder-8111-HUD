@@ -66,6 +66,7 @@ public enum HudAnchor
     BottomLeft, BottomCenter, BottomRight,
 }
 
+[TypeConverter(typeof(ExpandableObjectConverter))]
 public sealed class HudOffset
 {
     [DisplayName("左右偏移（度）")]
@@ -77,9 +78,11 @@ public sealed class HudOffset
 
     public HudOffset() { }
     public HudOffset(double x, double y) { X = x; Y = y; }
+    public override string ToString() => $"左右 {X:0.##}°，上下 {Y:0.##}°";
 }
 
 /// <summary>模块/区域/槽位的显示条件。全局隐藏状态仍然优先，表达式不能强行显示。</summary>
+[TypeConverter(typeof(ExpandableObjectConverter))]
 public sealed class HudVisibilitySpec
 {
     [DisplayName("默认显示")]
@@ -91,9 +94,13 @@ public sealed class HudVisibilitySpec
     [DisplayName("隐藏方式")]
     [Description("SkipDraw = 保留位置；Collapse = 后面的内容上移")]
     [JsonPropertyName("mode")] public HudHideMode Mode { get; set; } = HudHideMode.SkipDraw;
+
+    public override string ToString() =>
+        string.IsNullOrWhiteSpace(Expression) ? (Default ? "默认显示" : "默认隐藏") : Expression!;
 }
 
 /// <summary>可改文本：固定文本 / 表达式 / 内置多语言 key。优先级 Literal &gt; Expression &gt; L10nKey。</summary>
+[TypeConverter(typeof(ExpandableObjectConverter))]
 public sealed class HudTextSpec
 {
     [DisplayName("固定文字")]
@@ -108,9 +115,13 @@ public sealed class HudTextSpec
     [DisplayName("文字过长处理")]
     [Description("None = 不处理；Clip = 裁掉；Shrink = 缩小")]
     [JsonPropertyName("fit")] public HudTextFit Fit { get; set; } = HudTextFit.None;
+
+    public override string ToString() =>
+        Literal ?? (string.IsNullOrWhiteSpace(Expression) ? (L10nKey ?? "默认") : Expression!);
 }
 
 /// <summary>局部样式覆盖；null = 继承上级。</summary>
+[TypeConverter(typeof(ExpandableObjectConverter))]
 public sealed class HudStyleOverride
 {
     [DisplayName("字体")]
@@ -130,6 +141,15 @@ public sealed class HudStyleOverride
     [DisplayName("透明度")]
     [Description("0 = 全透明，1 = 不透明")]
     [JsonPropertyName("opacity")] public double? Opacity { get; set; }
+
+    public override string ToString()
+    {
+        var parts = new List<string>();
+        if (FontFamily is not null) parts.Add(FontFamily);
+        if (FontSize is not null) parts.Add(FontSize.Value.ToString("0.#") + "px");
+        if (Color is not null) parts.Add(Color);
+        return parts.Count == 0 ? "默认外观" : string.Join(" · ", parts);
+    }
 }
 
 /// <summary>主题 token：字体、字号、颜色名表。模块只引用 token 或做局部覆盖。</summary>
