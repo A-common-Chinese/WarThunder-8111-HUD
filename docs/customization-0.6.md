@@ -146,6 +146,7 @@ bottom.right    navFriendly, navEnemy, navUnits
 ```
 
 颜色可用主题 token（`hud/ink/accent/muted/warn/danger…`）、内置名或 `#RRGGBB`。
+`hud` / `warn` / `danger` 已绑定 HUD 默认主色、警告色和危险色；模块级和槽位级颜色覆盖优先。
 
 `hud` 是 HUD 主色（默认绿色），`warn`/`danger` 分别控制警告和危险状态色。
 
@@ -164,12 +165,24 @@ bottom.right    navFriendly, navEnemy, navUnits
 
 ## 编辑器
 
-- 游戏内 MFD：菜单 → **自定义** → **打开自定义编辑器**
+- 游戏内 MFD：**显示 → 布局微调 → 高级自定义**
 - 命令行：`WtHud.exe customedit`
 - 离线检查：`WtHud.exe customdump [目录] [机型]`
+- 离线预览：`WtHud.exe preview out.png 1280 720`
 
-编辑器用树选择大模块/区域/模块/元素/槽位，右侧 PropertyGrid 改偏移、缩放、
-表达式、显隐、文本、样式；另有文本页和主题颜色页。保存会原子写回三个 JSON。
+编辑器左侧树选择区块/区域/模块/元素/槽位；右侧默认是「编辑」页，跟随选择显示：
+
+- 位置、缩放、显隐
+- 文本覆盖与显示公式
+- 颜色（主题 token 或 `#RRGGBB`）
+- 模块整体颜色、状态颜色槽
+
+高级页签：
+
+- **全部文本（高级）**：完整 `hud-text.json` 列表，可批量改/删
+- **全局主题（高级）**：字体、字号、颜色 token；可新建/复制/删除主题
+
+保存会原子写回三个 JSON；预览命令也会加载并应用这三份配置。
 
 ## 用户预设
 
@@ -194,7 +207,7 @@ presets/
 
 - **刷新**：重新扫描 `presets/`
 - **保存为配置文件**：把当前布局/文本/主题打包（不含机型分配）
-- **加载**：载入到编辑器，点底部保存后生效
+- **载入**：载入到编辑器，点顶部「保存至本机设置」后生效
 - **加载并应用**：立即写回三个 JSON 并刷新 HUD
 - **删除**：删除选中的预设文件
 
@@ -205,6 +218,7 @@ presets/
 ```text
 WtHud.exe customedit                  # 打开编辑器
 WtHud.exe customdump [目录] [机型]     # 离线检查结构与表达式
+WtHud.exe preview out.png 1280 720    # 按当前自定义配置离线渲染
 ```
 
 ## 默认文件
