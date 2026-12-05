@@ -29,11 +29,6 @@ internal sealed class CustomizationForm : Form
     private SplitContainer? _split;
     private bool _suppressTextDeletePrompt;
     private bool _suppressColorDeletePrompt;
-    private InfoWindow? _infoWindow;
-    private TabControl? _rightTabs;
-    private string? _infoTitle;
-    private string? _infoBody;
-    private bool _infoFromTable;
     private readonly Label _activeThemeLabel = new() { AutoSize = true, Padding = new Padding(10, 8, 0, 0), ForeColor = Color.DimGray };
 
 
@@ -84,23 +79,6 @@ internal sealed class CustomizationForm : Form
         _contextGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "formula", HeaderText = "显示公式（写入 hud-layout.json）", FillWeight = 27 });
         _contextGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "color", HeaderText = "颜色（主题名 / #RRGGBB）", FillWeight = 18 });
         _contextGrid.CellEndEdit += OnContextCellEndEdit;
-        _contextGrid.CellEnter += (_, e) =>
-        {
-            if (e.RowIndex >= 0 && _contextGrid.Rows[e.RowIndex].Tag is ContextRow row)
-                SetInfo("槽位 · " + SlotName(FindSlotId(row)),
-                    InfoCatalog.ForNode("slot", "", "", "", row.Element is null ? "" : "", FindSlotId(row)), fromTable: true);
-        };
-        _textGrid.CellEnter += (_, e) =>
-        {
-            if (e.RowIndex >= 0 && _textGrid.Rows[e.RowIndex].Cells["key"].Value is string key)
-                SetInfo("文本覆盖 · " + key,
-                    "文本覆盖：修改这个 key 对应的显示文字。\n\n保存在 hud-text.json。\n\n删除后恢复默认文字。", fromTable: true);
-        };
-        _colorGrid.CellEnter += (_, e) =>
-        {
-            if (e.RowIndex >= 0 && _colorGrid.Rows[e.RowIndex].Cells["name"].Value is string token)
-                SetInfo("颜色 token · " + token, InfoCatalog.ForToken(token), fromTable: true);
-        };
 
         var workspace = BuildWorkspace();
 
@@ -128,95 +106,6 @@ internal sealed class CustomizationForm : Form
                     _tree.SelectedNode = _tree.Nodes[0].Nodes[0];
             }));
         };
-    }
-
-    private void ShowInfo()
-    {
-        if (!_infoFromTable)
-        {
-            var current = DescribeGridSelection();
-            if (current is not null)
-            {
-                _infoTitle = current.Value.Title;
-                _infoBody = current.Value.Body;
-            }
-        }
-        if (_infoTitle is not null && _infoBody is not null)
-        {
-            if (_infoWindow is null || _infoWindow.IsDisposed)
-            {
-                _infoWindow = new InfoWindow();
-                _infoWindow.Show(this);
-            }
-            _infoWindow.SetTopic(_infoTitle, _infoBody);
-            _infoWindow.Activate();
-            return;
-        }
-        string title;
-        string body;
-        if (_rightTabs?.SelectedIndex == 1 && _textGrid.CurrentRow is not null)
-        {
-            var key = _textGrid.CurrentRow.Cells["key"].Value?.ToString() ?? "";
-            title = "文本覆盖 · " + key;
-            body = "文本覆盖：修改这个 key 对应的显示文字。\n\n保存在 hud-text.json。\n\n删除后恢复默认文字。";
-        }
-        else if (_rightTabs?.SelectedIndex == 2)
-        {
-            if (_colorGrid.CurrentRow is not null)
-            {
-                var token = _colorGrid.CurrentRow.Cells["name"].Value?.ToString() ?? "";
-                title = "颜色 token · " + token;
-                body = InfoCatalog.ForToken(token);
-            }
-            else
-            {
-                title = "主题 · " + (_themeCombo.SelectedItem as string ?? "default");
-                body = "主题：字体、字号、字重、斜体和颜色 token 的集合。\n\n当前生效主题由机型配置档决定；这里选择的是要编辑的主题。";
-            }
-        }
-        else if (_rightTabs?.SelectedIndex == 0 && _contextGrid.CurrentRow?.Tag is ContextRow row && row.Slot is not null)
-        {
-            title = "槽位 · " + SlotName(FindSlotId(row));
-            body = InfoCatalog.ForNode("slot", "", "", "", row.Element is null ? "" : "", FindSlotId(row));
-        }
-        else if (_tree.SelectedNode?.Tag is NodeRef node)
-        {
-            title = node.Kind switch
-            {
-                "module" => "模块 · " + ModuleName(node.ModuleId),
-                "element" => "元素 · " + ElementName(node.ElementId),
-                "slot" => "槽位 · " + SlotName(node.SlotId),
-                "group" => "区块 · " + GroupName(node.GroupId),
-                "region" => "区域 · " + RegionName(node.RegionId),
-                "profile" => "机型配置档",
-                _ => "信息",
-            };
-            body = InfoCatalog.ForNode(node.Kind, node.GroupId, node.RegionId, node.ModuleId, node.ElementId, node.SlotId);
-        }
-        else
-        {
-            title = "信息";
-            body = "先在左侧选择模块或槽位，或选中右侧表格里的一行。";
-        }
-        if (_infoWindow is null || _infoWindow.IsDisposed)
-        {
-            _infoWindow = new InfoWindow();
-            _infoWindow.Show(this);
-        }
-        _infoWindow.SetTopic(title, body);
-        _infoWindow.Activate();
-    }
-
-    private string FindSlotId(ContextRow row)
-    {
-        if (row.Slot is null) return "";
-        foreach (var module in _set.Layout.Modules.Values)
-        {
-            foreach (var (id, slot) in module.Slots) if (ReferenceEquals(slot, row.Slot)) return id;
-            foreach (var element in module.Elements.Values)
-                foreach (var (id, slot) in element.Slots) if (ReferenceEquals(slot, row.Slot)) return id;
-        }
-        return "";
     }
 
     private void ShowHelp()
@@ -270,12 +159,9 @@ internal sealed class CustomizationForm : Form
         var close = new Button { Text = "关闭", AutoSize = true, DialogResult = DialogResult.Cancel };
         var help = new Button { Text = "帮助", AutoSize = true };
         help.Click += (_, _) => ShowHelp();
-        var info = new Button { Text = "? 信息", AutoSize = true };
-        info.Click += (_, _) => ShowInfo();
         bar.Controls.Add(globalSave);
         bar.Controls.Add(close);
         bar.Controls.Add(help);
-        bar.Controls.Add(info);
         bar.Controls.Add(_presetStatus);
         return bar;
     }
@@ -378,7 +264,6 @@ internal sealed class CustomizationForm : Form
         split.Panel1.Controls.Add(_tree);
 
         var rightTabs = new TabControl { Dock = DockStyle.Fill };
-        _rightTabs = rightTabs;
         rightTabs.TabPages.Add(BuildContextTab());
         rightTabs.TabPages.Add(BuildAllTextTab());
         rightTabs.TabPages.Add(BuildThemeTab());
@@ -604,16 +489,12 @@ internal sealed class CustomizationForm : Form
             });
         root.Nodes.Add(profileRoot);
         _tree.Nodes.Add(root);
-        _tree.ExpandAll();
+        root.Expand();
         _tree.EndUpdate();
-        var firstModule = root.Nodes.Cast<TreeNode>()
-            .SelectMany(g => g.Nodes.Cast<TreeNode>())
-            .SelectMany(r => r.Nodes.Cast<TreeNode>())
-            .FirstOrDefault(n => n.Tag is NodeRef { Kind: "module" });
-        if (firstModule is not null)
+        if (root.Nodes.Count > 0 && root.Nodes[0].Nodes.Count > 0)
         {
-            _tree.SelectedNode = firstModule;
-            if (firstModule.Tag is NodeRef node)
+            _tree.SelectedNode = root.Nodes[0].Nodes[0];
+            if (_tree.SelectedNode.Tag is NodeRef node)
             {
                 _grid.SelectedObject = node.Model;
                 BuildContext(node);
@@ -641,62 +522,6 @@ internal sealed class CustomizationForm : Form
         public bool CanFormula = true;
     }
 
-    private (string Title, string Body)? DescribeGridSelection()
-    {
-        var obj = _grid.SelectedObject;
-        if (obj is HudModuleDef module)
-        {
-            foreach (var (id, value) in _set.Layout.Modules)
-                if (ReferenceEquals(value, module))
-                    return ("模块 · " + ModuleName(id), InfoCatalog.ForNode("module", "", "", id, "", ""));
-        }
-        if (obj is HudGroupDef group)
-        {
-            foreach (var (id, value) in _set.Layout.Groups)
-                if (ReferenceEquals(value, group))
-                    return ("区块 · " + GroupName(id), InfoCatalog.ForNode("group", id, "", "", "", ""));
-        }
-        if (obj is HudRegionDef region)
-        {
-            foreach (var (gid, g) in _set.Layout.Groups)
-                foreach (var (rid, value) in g.Regions)
-                    if (ReferenceEquals(value, region))
-                        return ("区域 · " + RegionName(rid), InfoCatalog.ForNode("region", gid, rid, "", "", ""));
-        }
-        if (obj is HudElementDef element)
-        {
-            foreach (var (mid, m) in _set.Layout.Modules)
-                foreach (var (eid, value) in m.Elements)
-                    if (ReferenceEquals(value, element))
-                        return ("元素 · " + ElementName(eid), InfoCatalog.ForNode("element", "", "", mid, eid, ""));
-        }
-        if (obj is HudSlotDef slot)
-        {
-            foreach (var (mid, m) in _set.Layout.Modules)
-            {
-                foreach (var (sid, value) in m.Slots)
-                    if (ReferenceEquals(value, slot))
-                        return ("槽位 · " + SlotName(sid), InfoCatalog.ForNode("slot", "", "", mid, "", sid));
-                foreach (var (eid, e) in m.Elements)
-                    foreach (var (sid, value) in e.Slots)
-                        if (ReferenceEquals(value, slot))
-                            return ("槽位 · " + SlotName(sid), InfoCatalog.ForNode("slot", "", "", mid, eid, sid));
-            }
-        }
-        if (obj is HudProfileDef profile)
-            return ("机型配置档 · " + profile.Id, InfoCatalog.ForNode("profile", "", "", "", "", ""));
-        return null;
-    }
-
-    private void SetInfo(string title, string body, bool fromTable = false)
-    {
-        _infoTitle = title;
-        _infoBody = body;
-        _infoFromTable = fromTable;
-        if (_infoWindow is not null && !_infoWindow.IsDisposed)
-            _infoWindow.SetTopic(title, body);
-    }
-
     private void SelectTreeNode(TreeNode? treeNode)
     {
         if (treeNode?.Tag is not NodeRef node) return;
@@ -706,16 +531,6 @@ internal sealed class CustomizationForm : Form
 
     private void BuildContext(NodeRef node)
     {
-        SetInfo(node.Kind switch
-        {
-            "module" => "模块 · " + ModuleName(node.ModuleId),
-            "element" => "元素 · " + ElementName(node.ElementId),
-            "slot" => "槽位 · " + SlotName(node.SlotId),
-            "group" => "区块 · " + GroupName(node.GroupId),
-            "region" => "区域 · " + RegionName(node.RegionId),
-            "profile" => "机型配置档",
-            _ => "信息",
-        }, InfoCatalog.ForNode(node.Kind, node.GroupId, node.RegionId, node.ModuleId, node.ElementId, node.SlotId));
         _contextGrid.Rows.Clear();
         _contextPath.Text = node.Kind switch
         {
@@ -1088,73 +903,6 @@ internal sealed class CustomizationForm : Form
             CancelButton = close;
             Shown += (_, _) => { Activate(); BringToFront(); };
         }
-    }
-
-    private sealed class InfoWindow : Form
-    {
-        private readonly Label _title = new() { Dock = DockStyle.Top, Height = 36, Padding = new Padding(10, 8, 0, 0), Font = new Font("Microsoft YaHei UI", 10.5f, FontStyle.Bold) };
-        private readonly RichTextBox _body = new() { Dock = DockStyle.Fill, ReadOnly = true, BorderStyle = BorderStyle.None, BackColor = SystemColors.Window };
-
-        public InfoWindow()
-        {
-            Text = "信息";
-            StartPosition = FormStartPosition.Manual;
-            Size = new Size(420, 520);
-            MinimizeBox = MaximizeBox = false;
-            ShowInTaskbar = false;
-            TopMost = true;
-            Controls.Add(_body);
-            Controls.Add(_title);
-        }
-
-        public void SetTopic(string title, string body)
-        {
-            _title.Text = title;
-            _body.Text = body;
-        }
-    }
-
-    private static class InfoCatalog
-    {
-        public static string ForToken(string token) => token switch
-        {
-            "ink" => "主文字/刻度颜色。\n\n默认 #E6F4FF。用于普通文字、刻度线；一般保持高对比度。",
-            "accent" => "强调色/当前状态。\n\n默认 #8FC6E8。用于当前航向、选中状态、强调文字。",
-            "warn" => "警告色。\n\n默认 #FFB347。用于目标航向、超速、一般告警。",
-            "danger" => "危险色。\n\n默认 #FF5A3C。用于 PULL UP、失速、撞地等危险告警。",
-            "muted" => "次要信息色。\n\n默认 #9CC8E6。用于单位、提示、弱化文字。",
-            _ => "主题颜色 token。\n\n值可以填 #RRGGBB。模块/槽位的颜色可以引用这个 token 名。",
-        };
-
-        public static string ForNode(string kind, string groupId, string regionId, string moduleId,
-                                     string elementId, string slotId)
-        {
-            if (kind == "group") return "区块：一组 HUD 元素的容器。\n\n可以整体设置偏移、缩放、显隐和外观。";
-            if (kind == "region") return "区域：区块内的左/中/右分区。\n\n通常只调整位置、缩放和显隐。";
-            if (kind == "profile") return "机型配置档：按飞机机型自动套用的布局和主题。\n\n不包含在普通预设里，由「保存至本机设置」保存。";
-            if (slotId is "min" or "max" or "tick" or "source" or "gain" or "offset" or "smoothTau")
-                return "参数槽：" + SlotName(slotId) + "。\n\n这是数值/表达式参数，不直接画到屏幕上，所以没有颜色。";
-            if (slotId == "currentMark") return "当前航向标记颜色。\n\n默认主色；填 accent / #RRGGBB 可覆盖。";
-            if (slotId == "targetMark") return "目标航向标记颜色。\n\n默认警告色；填 warn / #RRGGBB 可覆盖。";
-            if (slotId == "value") return "显示值：这里的表达式决定画到屏幕上的数值或文字。\n\n例如 round(ny,1)。颜色可单独覆盖。";
-            if (kind == "element") return "元素：模块内的一行/一个子项。\n\n可以单独改行标签、显示值、显隐和颜色。";
-            if (kind == "module") return ModuleInfo(moduleId);
-            return "HUD 元素说明。\n\n可以修改位置、显隐、表达式、文本和颜色。";
-        }
-
-        private static string ModuleInfo(string moduleId) => moduleId switch
-        {
-            "heading" => "航向带：顶部航向刻度。\n\n绿色/当前色三角 = 当前航向，琥珀/警告色三角 = 目标航向。",
-            "speedTape" => "速度带：左侧速度刻度，含加速度。\n\n深色/主色为正常，警告色用于超速。",
-            "altTape" => "高度带：右侧高度刻度，含升降速度。\n\n雷达高度和危险高度使用警告/危险色。",
-            "pitchLadder" => "俯仰梯：天地线和俯仰刻度。\n\n可单独调整位置、缩放和显隐。",
-            "horizon" => "地平线：姿态参考线。",
-            "fpm" => "飞行矢量：速度矢量指示。",
-            "dataBlock" => "核心数据块：G 值、AOA、燃油、高度等行。\n\n每行可以单独改标签、数值公式和颜色。",
-            "bankScale" => "滚转梯：坡度刻度。",
-            "bottomAlerts" => "底部告警：PULL UP、STALL、OVERSPEED 等。",
-            _ => "模块：" + ModuleName(moduleId) + "。\n\n可设置位置、缩放、显隐、文本、表达式和颜色。",
-        };
     }
 
     private sealed class NameDialog : Form
