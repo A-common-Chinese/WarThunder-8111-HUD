@@ -604,12 +604,16 @@ internal sealed class CustomizationForm : Form
             });
         root.Nodes.Add(profileRoot);
         _tree.Nodes.Add(root);
-        root.Expand();
+        _tree.ExpandAll();
         _tree.EndUpdate();
-        if (root.Nodes.Count > 0 && root.Nodes[0].Nodes.Count > 0)
+        var firstModule = root.Nodes.Cast<TreeNode>()
+            .SelectMany(g => g.Nodes.Cast<TreeNode>())
+            .SelectMany(r => r.Nodes.Cast<TreeNode>())
+            .FirstOrDefault(n => n.Tag is NodeRef { Kind: "module" });
+        if (firstModule is not null)
         {
-            _tree.SelectedNode = root.Nodes[0].Nodes[0];
-            if (_tree.SelectedNode.Tag is NodeRef node)
+            _tree.SelectedNode = firstModule;
+            if (firstModule.Tag is NodeRef node)
             {
                 _grid.SelectedObject = node.Model;
                 BuildContext(node);
