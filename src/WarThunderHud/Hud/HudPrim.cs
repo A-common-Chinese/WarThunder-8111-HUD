@@ -1,4 +1,4 @@
-﻿// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 A-common-Chinese
 // This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3.0 or later.
 
@@ -20,16 +20,39 @@ public readonly struct HudColor
 /// <summary>Screen-space drawing command produced by the geometry layer.</summary>
 public sealed class HudPrim
 {
+    /// <summary>0.6 自定义层用：这条 prim 属于哪个叶子模块（"speedTape" 等）。空 = 不参与自定义。</summary>
+    public string ModuleId { get; set; } = "";
     public HudPrimKind Kind { get; init; }
     public List<(double X, double Y)> Points { get; } = new();
     public string Text { get; init; } = "";
-    public double Radius { get; init; }
+    public double Radius { get; set; }
     public double StartDeg { get; init; }
     public double SweepDeg { get; init; }
-    public double Width { get; init; } = 2;
+    public double Width { get; set; } = 2;
     public HudAlign Align { get; init; } = HudAlign.Center;
-    public double FontSize { get; init; } = 18;
+    public double FontSize { get; set; } = 18;
     public HudTextStyle TextStyle { get; init; } = HudTextStyle.Plain;
     public HudColor Color { get; init; }
     public bool Filled { get; init; }
+
+    public HudPrim Clone()
+    {
+        var copy = new HudPrim
+        {
+            ModuleId = ModuleId,
+            Kind = Kind,
+            Text = Text,
+            Radius = Radius,
+            StartDeg = StartDeg,
+            SweepDeg = SweepDeg,
+            Width = Width,
+            Align = Align,
+            FontSize = FontSize,
+            TextStyle = TextStyle,
+            Color = Color,
+            Filled = Filled,
+        };
+        copy.Points.AddRange(Points);
+        return copy;
+    }
 }

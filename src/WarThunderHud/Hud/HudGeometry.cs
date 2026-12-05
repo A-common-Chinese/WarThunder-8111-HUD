@@ -521,19 +521,27 @@ public sealed class HudGeometry
         double font = 0.72 * pxDeg;
         double fontSmall = 0.55 * pxDeg;
 
+        // 0.6 自定义层：按模块给显示列表打标，后处理层据此做显隐/位移/缩放。
+        void Tag(string moduleId, Action draw)
+        {
+            int start = prims.Count;
+            draw();
+            for (int i = start; i < prims.Count; i++) prims[i].ModuleId = moduleId;
+        }
+
         if (_opt.OnlyAlerts)
         {
-            AddGearFlaps(prims, cx, cy, pxDeg, font);
-            AddTerrainAlerts(prims, cx, cy, pxDeg, font);
-            AddStallAlert(prims, cx, cy, pxDeg, font);
-            AddOverspeedAlert(prims, cx, cy, pxDeg, font);
-            AddNotice(prims, cx, cy, pxDeg, font);
+            Tag("bottomAlerts", () => AddGearFlaps(prims, cx, cy, pxDeg, font));
+            Tag("bottomAlerts", () => AddTerrainAlerts(prims, cx, cy, pxDeg, font));
+            Tag("bottomAlerts", () => AddStallAlert(prims, cx, cy, pxDeg, font));
+            Tag("bottomAlerts", () => AddOverspeedAlert(prims, cx, cy, pxDeg, font));
+            Tag("bottomAlerts", () => AddNotice(prims, cx, cy, pxDeg, font));
             return prims;
         }
 
         if (_opt.OnlyConfigBoxes)
         {
-            AddGearFlaps(prims, cx, cy, pxDeg, font);
+            Tag("bottomAlerts", () => AddGearFlaps(prims, cx, cy, pxDeg, font));
             return prims;
         }
 
@@ -548,15 +556,15 @@ public sealed class HudGeometry
             double fcy = cy + lay.FormationOffsetY * _layoutFade * pxDeg;
             double ffont = font * lay.FormationScale;
             double ffontSmall = fontSmall * lay.FormationScale;
-            if (_opt.ShowHeadingTape) AddHeadingTape(prims, s, cx, cy, pxDeg, line, font, fontSmall);
-            if (_opt.ShowFpm) AddFpm(prims, s, cx, cy, pxDeg, line);
-            AddFormationAssist(prims, s, cx, fcy, pxDeg, line, ffontSmall);
-            AddFormationGuidance(prims, s, cx, fcy, pxDeg, ffont, ffontSmall);
-            AddFormationReadout(prims, s, cx, fcy, pxDeg, line, ffont, ffontSmall);
-            AddTerrainAlerts(prims, cx, cy, pxDeg, font);
-            AddOverspeedAlert(prims, cx, cy, pxDeg, font);
-            AddStallAlert(prims, cx, cy, pxDeg, font);
-            AddNotice(prims, cx, cy, pxDeg, font);
+            if (_opt.ShowHeadingTape) Tag("heading", () => AddHeadingTape(prims, s, cx, cy, pxDeg, line, font, fontSmall));
+            if (_opt.ShowFpm) Tag("fpm", () => AddFpm(prims, s, cx, cy, pxDeg, line));
+            Tag("bottomAlerts", () => AddFormationAssist(prims, s, cx, fcy, pxDeg, line, ffontSmall));
+            Tag("bottomAlerts", () => AddFormationGuidance(prims, s, cx, fcy, pxDeg, ffont, ffontSmall));
+            Tag("bottomAlerts", () => AddFormationReadout(prims, s, cx, fcy, pxDeg, line, ffont, ffontSmall));
+            Tag("bottomAlerts", () => AddTerrainAlerts(prims, cx, cy, pxDeg, font));
+            Tag("bottomAlerts", () => AddOverspeedAlert(prims, cx, cy, pxDeg, font));
+            Tag("bottomAlerts", () => AddStallAlert(prims, cx, cy, pxDeg, font));
+            Tag("bottomAlerts", () => AddNotice(prims, cx, cy, pxDeg, font));
             AddSplash(prims, cx, cy, pxDeg, font, line);
             return prims;
         }
@@ -564,25 +572,34 @@ public sealed class HudGeometry
         double attAlpha = att.Source == AttitudeSource.Unavailable ? 0.0 : Math.Clamp(att.Confidence, 0, 1);
         if (_opt.BodyFixedOnly) attAlpha = 0.0;
 
-        if (_opt.ShowPitchLadder && attAlpha > 0.05) AddPitchLadder(prims, att, cx, cyLadder, pxDeg, line, font, attAlpha);
+        if (_opt.ShowPitchLadder && attAlpha > 0.05)
+            Tag("pitchLadder", () => AddPitchLadder(prims, att, cx, cyLadder, pxDeg, line, font, attAlpha));
         // 地平线与俯仰梯同开关：关掉俯仰梯时一起隐藏，避免只剩一条孤线
         if (_opt.ShowPitchLadder && _opt.ShowHorizon && attAlpha > 0.05)
-            AddHorizon(prims, att, cx, cyLadder, pxDeg, line, attAlpha);
-        if (_opt.ShowBankScale && attAlpha > 0.05) AddBankScale(prims, att, cx, cy, pxDeg, line, fontSmall, attAlpha);
-        if (_opt.ShowHeadingTape) AddHeadingTape(prims, s, cx, cy, pxDeg, line, font, fontSmall);
-        if (_opt.FormationAssist) AddFormationAssist(prims, s, cx, cy, pxDeg, line, fontSmall);
-        if (_opt.ShowSpeedTape) AddSpeedTape(prims, s, cx, cy, pxDeg, line, font, fontSmall);
-        if (_opt.ShowAltTape) AddAltTape(prims, s, cx, cy, pxDeg, line, font, fontSmall);
-        if (_opt.ShowFpm) AddFpm(prims, s, cx, cy, pxDeg, line);
-        if (_opt.ShowDataBlock) AddDataBlock(prims, s, cx, cy, pxDeg, font);
-        if (_opt.ShowSourceLabel) AddSourceLabel(prims, att, cx, cy, pxDeg, fontSmall);
-        AddGearFlaps(prims, cx, cy, pxDeg, font);
-        AddConfigDebug(prims, cx, cy, pxDeg, fontSmall);
-        AddNavigation(prims, cx, cy, pxDeg, font, fontSmall);
-        AddTerrainAlerts(prims, cx, cy, pxDeg, font);
-        AddOverspeedAlert(prims, cx, cy, pxDeg, font);
-        AddStallAlert(prims, cx, cy, pxDeg, font);
-        AddNotice(prims, cx, cy, pxDeg, font);
+            Tag("horizon", () => AddHorizon(prims, att, cx, cyLadder, pxDeg, line, attAlpha));
+        if (_opt.ShowBankScale && attAlpha > 0.05)
+            Tag("bankScale", () => AddBankScale(prims, att, cx, cy, pxDeg, line, fontSmall, attAlpha));
+        if (_opt.ShowHeadingTape)
+            Tag("heading", () => AddHeadingTape(prims, s, cx, cy, pxDeg, line, font, fontSmall));
+        if (_opt.FormationAssist)
+            Tag("bottomAlerts", () => AddFormationAssist(prims, s, cx, cy, pxDeg, line, fontSmall));
+        if (_opt.ShowSpeedTape)
+            Tag("speedTape", () => AddSpeedTape(prims, s, cx, cy, pxDeg, line, font, fontSmall));
+        if (_opt.ShowAltTape)
+            Tag("altTape", () => AddAltTape(prims, s, cx, cy, pxDeg, line, font, fontSmall));
+        if (_opt.ShowFpm)
+            Tag("fpm", () => AddFpm(prims, s, cx, cy, pxDeg, line));
+        if (_opt.ShowDataBlock)
+            Tag("dataBlock", () => AddDataBlock(prims, s, cx, cy, pxDeg, font));
+        if (_opt.ShowSourceLabel)
+            Tag("sourceLabel", () => AddSourceLabel(prims, att, cx, cy, pxDeg, fontSmall));
+        Tag("bottomAlerts", () => AddGearFlaps(prims, cx, cy, pxDeg, font));
+        Tag("bottomAlerts", () => AddConfigDebug(prims, cx, cy, pxDeg, fontSmall));
+        Tag("navFriendly", () => AddNavigation(prims, cx, cy, pxDeg, font, fontSmall));
+        Tag("bottomAlerts", () => AddTerrainAlerts(prims, cx, cy, pxDeg, font));
+        Tag("bottomAlerts", () => AddOverspeedAlert(prims, cx, cy, pxDeg, font));
+        Tag("bottomAlerts", () => AddStallAlert(prims, cx, cy, pxDeg, font));
+        Tag("bottomAlerts", () => AddNotice(prims, cx, cy, pxDeg, font));
         AddSplash(prims, cx, cy, pxDeg, font, line);
 
         return prims;

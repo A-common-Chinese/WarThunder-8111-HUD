@@ -3211,6 +3211,45 @@ public static partial class Program
                 Default = false, Expression = "unknown_field",
             }, exprCtx));
 
+        var layoutForTransform = HudDefaults.CreateLayout();
+        layoutForTransform.Modules["speedTape"].Offset = new HudOffset(2, -1);
+        layoutForTransform.Modules["speedTape"].Scale = 2;
+        var resolved = HudLayoutResolver.ResolveModule(
+            layoutForTransform, layoutForTransform.Modules["speedTape"], exprCtx);
+        Check("custom layout: group/region/module transform composition",
+            Math.Abs(resolved.OffsetXDeg - 2) < 1e-9
+            && Math.Abs(resolved.OffsetYDeg + 1) < 1e-9
+            && Math.Abs(resolved.Scale - 2) < 1e-9 && resolved.Visible);
+
+        var primsForTransform = new List<HudPrim>
+        {
+            new()
+            {
+                ModuleId = "speedTape", Kind = HudPrimKind.Line,
+                Points = { (100, 100), (200, 200) },
+            },
+        };
+        var customSet = new HudCustomizationSet
+        {
+            Layout = layoutForTransform,
+            Text = HudDefaults.CreateText(),
+            Theme = HudDefaults.CreateTheme(),
+            BaseDirectory = "",
+            EffectiveLayout = layoutForTransform,
+        };
+        var moved = HudCustomizationRenderer.Apply(primsForTransform, customSet, exprCtx, 10);
+        Check("custom renderer: module offset and scale applied to prims",
+            moved.Count == 1
+            && Math.Abs(moved[0].Points[0].X - 70) < 1e-9
+            && Math.Abs(moved[0].Points[0].Y - 40) < 1e-9
+            && Math.Abs(moved[0].Points[1].X - 270) < 1e-9
+            && Math.Abs(moved[0].Points[1].Y - 240) < 1e-9);
+
+        layoutForTransform.Modules["speedTape"].Visibility =
+            new HudVisibilitySpec { Expression = "false" };
+        var hiddenPrims = HudCustomizationRenderer.Apply(primsForTransform, customSet, exprCtx, 10);
+        Check("custom renderer: module visibility removes its prims", hiddenPrims.Count == 0);
+
         var defaults = HudDefaults.CreateLayout(new HudConfig());
         Check("custom defaults: top/middle/bottom with left/center/right",
             defaults.Groups.Count == 3

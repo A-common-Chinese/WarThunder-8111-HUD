@@ -30,15 +30,15 @@ public static class HudDefaults
             },
         };
 
-        AddRegion(layout.Groups["top"], "left", -300, 0);
+        AddRegion(layout.Groups["top"], "left", 0, 0);
         AddRegion(layout.Groups["top"], "center", 0, 0);
-        AddRegion(layout.Groups["top"], "right", 300, 0);
-        AddRegion(layout.Groups["middle"], "left", -300, 0);
+        AddRegion(layout.Groups["top"], "right", 0, 0);
+        AddRegion(layout.Groups["middle"], "left", 0, 0);
         AddRegion(layout.Groups["middle"], "center", 0, 0);
-        AddRegion(layout.Groups["middle"], "right", 300, 0);
-        AddRegion(layout.Groups["bottom"], "left", -500, 0);
+        AddRegion(layout.Groups["middle"], "right", 0, 0);
+        AddRegion(layout.Groups["bottom"], "left", 0, 0);
         AddRegion(layout.Groups["bottom"], "center", 0, 0);
-        AddRegion(layout.Groups["bottom"], "right", 500, 0);
+        AddRegion(layout.Groups["bottom"], "right", 0, 0);
 
         // ---- top ----
         layout.Modules["bankScale"] = Module("bankScale", HudModuleKind.AttitudeReference, "top.center",

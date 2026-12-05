@@ -19,9 +19,24 @@ public sealed class HudCustomizationSet
     /// <summary>按当前机型匹配到的配置档 id；没有 profiles 时为 null。</summary>
     public string? ActiveProfileId { get; set; }
 
+    /// <summary>已应用当前机型配置档的布局（渲染层读这一份，不直接改原始 Layout）。</summary>
+    public HudLayoutFile EffectiveLayout { get; set; } = null!;
+
     public string LayoutPath => Path.Combine(BaseDirectory, HudCustomizationLoader.LayoutFileName);
     public string TextPath => Path.Combine(BaseDirectory, HudCustomizationLoader.TextFileName);
     public string ThemePath => Path.Combine(BaseDirectory, HudCustomizationLoader.ThemeFileName);
+
+    /// <summary>复制原始布局并叠加机型配置档，返回可安全修改/渲染的副本。</summary>
+    public HudLayoutFile BuildEffectiveLayout(string? vehicleType)
+    {
+        var json = JsonSerializer.Serialize(Layout, HudCustomizationLoader.JsonOptions);
+        var clone = JsonSerializer.Deserialize<HudLayoutFile>(json, HudCustomizationLoader.JsonOptions)
+                    ?? new HudLayoutFile();
+        var profile = HudProfileMatcher.Select(clone.Profiles, vehicleType);
+        HudProfileMatcher.Apply(clone, profile);
+        ActiveProfileId = profile?.Id;
+        return clone;
+    }
 
     public HudProfileDef? SelectProfile(string? vehicleType) =>
         HudProfileMatcher.Select(Layout.Profiles, vehicleType);
@@ -164,8 +179,8 @@ public static class HudCustomizationLoader
             Text = text,
             Theme = theme,
             BaseDirectory = dir,
-            ActiveProfileId = HudProfileMatcher.Select(layout.Profiles, vehicleType)?.Id,
         };
+        set.EffectiveLayout = set.BuildEffectiveLayout(vehicleType);
         set.Warnings.AddRange(warnings);
         return set;
     }

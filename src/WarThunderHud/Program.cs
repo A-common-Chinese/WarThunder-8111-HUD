@@ -1199,6 +1199,7 @@ public static partial class Program
                 lastVehicle = s.VehicleType;
                 AirframeDb.CurrentVehicle = s.VehicleType;
                 var vehicleProfile = custom.SelectProfile(s.VehicleType);
+                custom.EffectiveLayout = custom.BuildEffectiveLayout(s.VehicleType);
                 custom.ActiveProfileId = vehicleProfile?.Id;
                 Log.Info("自定义配置档：" + (vehicleProfile?.Id ?? "无"),
                     ("vehicle", s.VehicleType));
@@ -2568,6 +2569,13 @@ public static partial class Program
                 // Build the symbology only for frames we actually submit.
                 long b0 = perf ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                 var prims = draw ? geo.Build(snap, shown, w, h) : empty;
+                if (draw && custom.EffectiveLayout is not null)
+                {
+                    prims = WtHud.Customization.HudCustomizationRenderer.Apply(
+                        prims, custom,
+                        new WtHud.Customization.HudEvalContext { Snapshot = snap },
+                        cal.EffectivePxPerDeg(h));
+                }
                 long b1 = perf ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                 overlay.Present(prims);
                 if (perf)
