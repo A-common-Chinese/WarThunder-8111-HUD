@@ -3463,14 +3463,18 @@ public static partial class Program
             targetSet.Layout.Profiles.Add(new HudProfileDef { Id = "keep-target", Match = { "su_27*" } });
             HudPresetStore.Apply(loadedPreset, targetSet, "f_16c_block_52_aesa");
             Check("custom preset: save/list/load/apply round-trip",
-                presetList.Count == 1 && presetList[0].Name == "F-16 深色"
+                presetList.Count == 2 && presetList.Any(p => p.Name == "F-16 深色")
                 && Math.Abs(targetSet.Layout.Modules["speedTape"].Offset.X - 1.5) < 1e-9
                 && targetSet.Text.Texts["dataBlock.g.label"] == "重量");
             Check("custom preset: does not carry aircraft profiles",
                 loadedPreset.Layout.Profiles.Count == 0
                 && targetSet.Layout.Profiles.Any(p => p.Id == "keep-target"));
             HudPresetStore.Delete(presetInfo.FilePath);
-            Check("custom preset: delete removes it", HudPresetStore.List(customSaveDir!).Count == 0);
+            Check("custom preset: delete removes user preset but keeps default",
+                HudPresetStore.List(customSaveDir!).Count == 1
+                && HudPresetStore.List(customSaveDir!)[0].Name == HudPresetStore.StockName);
+            Check("custom preset: default preset file is protected by name",
+                HudPresetStore.IsStock(HudPresetStore.StockPath(customSaveDir!)));
         }
         finally
         {

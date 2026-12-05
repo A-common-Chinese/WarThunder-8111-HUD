@@ -166,6 +166,7 @@ internal sealed class CustomizationForm : Form
 
     private void RefreshPresets()
     {
+        HudPresetStore.EnsureStock(_set.BaseDirectory);
         var selected = _presetCombo.SelectedItem as HudPresetInfo;
         _presetCombo.Items.Clear();
         foreach (var preset in HudPresetStore.List(_set.BaseDirectory)) _presetCombo.Items.Add(preset);
@@ -230,6 +231,12 @@ internal sealed class CustomizationForm : Form
     private void DeletePreset()
     {
         if (_presetCombo.SelectedItem is not HudPresetInfo info) return;
+        if (HudPresetStore.IsStock(info.FilePath))
+        {
+            MessageBox.Show(this, "「默认」预设用于改坏后恢复默认，不能删除。", "预设",
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
         if (MessageBox.Show(this, $"删除预设「{info.Name}」？", "预设",
                 MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
         try

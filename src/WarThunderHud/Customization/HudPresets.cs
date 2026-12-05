@@ -33,6 +33,35 @@ public static class HudPresetStore
 {
     public const string FolderName = "presets";
     public const string Extension = ".wthud-preset.json";
+    public const string StockName = "默认";
+
+    public static string StockPath(string baseDirectory) =>
+        Path.Combine(DirectoryFor(baseDirectory), StockName + Extension);
+
+    public static bool IsStock(string path) =>
+        string.Equals(Path.GetFileName(path), StockName + Extension, StringComparison.Ordinal);
+
+    /// <summary>确保 presets/ 里有「默认」预设：改坏后可以载入它手动恢复。</summary>
+    public static void EnsureStock(string baseDirectory)
+    {
+        var path = StockPath(baseDirectory);
+        if (File.Exists(path)) return;
+        Directory.CreateDirectory(DirectoryFor(baseDirectory));
+        var layout = HudDefaults.CreateLayout();
+        layout.Profiles.Clear();
+        var file = new HudPresetFile
+        {
+            SchemaVersion = 1,
+            Name = StockName,
+            Layout = layout,
+            Text = HudDefaults.CreateText(),
+            Theme = HudDefaults.CreateTheme(),
+            CreatedUtc = DateTime.UtcNow,
+        };
+        var tmp = path + ".tmp";
+        File.WriteAllText(tmp, JsonSerializer.Serialize(file, HudCustomizationLoader.JsonOptions));
+        File.Move(tmp, path, overwrite: true);
+    }
 
     public static string DirectoryFor(string baseDirectory) =>
         Path.Combine(string.IsNullOrWhiteSpace(baseDirectory) ? AppContext.BaseDirectory : baseDirectory, FolderName);
@@ -68,6 +97,8 @@ public static class HudPresetStore
 
     public static HudPresetInfo Save(string baseDirectory, string name, HudCustomizationSet set)
     {
+        if (string.Equals(name.Trim(), StockName, StringComparison.Ordinal))
+            throw new InvalidOperationException("「默认」预设用于恢复默认，不能覆盖；请换一个名称。");
         var dir = DirectoryFor(baseDirectory);
         Directory.CreateDirectory(dir);
         var safe = SafeFileName(name);

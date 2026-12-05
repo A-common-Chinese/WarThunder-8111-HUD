@@ -202,6 +202,8 @@ public static class HudCustomizationLoader
         var theme = ReadFile(Path.Combine(dir, ThemeFileName), themeFallback, warnings, createIfMissing);
 
         Normalize(layout, warnings);
+        try { HudPresetStore.EnsureStock(dir); }
+        catch (Exception ex) { warnings.Add("默认预设创建失败: " + ex.Message); }
 
         var set = new HudCustomizationSet
         {
