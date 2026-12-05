@@ -1632,6 +1632,7 @@ public sealed class HudGeometry
         bool overspeed = _opt.OverspeedAlert;
         AddBoxedText(prims, x - 0.6 * pxDeg, cy, Units.SpeedText(shownKmh, speedUnit), font, HudAlign.Right,
             overspeed ? _opt.DangerColor : col, line, pxDeg);
+        if (prims.Count > 0 && prims[^1].Kind == HudPrimKind.Text) prims[^1].SlotId = "value";
 
         // 差值贴在**本机速度框**正下方，按框的**左边缘**左对齐。
         // ★ 原来右对齐到框的右边缘，数字紧贴速度带，会和刻度短横线挤在一起，
@@ -1780,6 +1781,7 @@ public sealed class HudGeometry
             else if (tapeAlt < 50) tapeColor = _opt.WarnColor;
         }
         AddBoxedText(prims, x + 0.6 * pxDeg, cy, Units.LengthText(tapeAlt, lengthUnit), font, HudAlign.Left, tapeColor, line, pxDeg);
+        if (prims.Count > 0 && prims[^1].Kind == HudPrimKind.Text) prims[^1].SlotId = "value";
         if (_opt.AltTapeIsRadar)
         {
             prims.Add(new HudPrim
@@ -1814,7 +1816,7 @@ public sealed class HudGeometry
         if (_opt.FormationOnly) vsText += " " + Units.VerticalSpeedUnitLabel(lengthUnit);
         prims.Add(new HudPrim
         {
-            Kind = HudPrimKind.Text, Text = vsText,
+            Kind = HudPrimKind.Text, Text = vsText, SlotId = "climbRate.value",
             Align = HudAlign.Right, FontSize = fontSmall, Color = Fade(col, 0.9),
             Points = { (x - 1.5 * pxDeg, cy + 2.6 * pxDeg) },
         });
@@ -1939,10 +1941,20 @@ public sealed class HudGeometry
         double valueX = x + 4.2 * pxDeg;
         var col = _opt.Color;
 
-        void Row(string label, string value, HudColor c)
+        void Row(string id, string label, string value, HudColor c)
         {
-            prims.Add(new HudPrim { Kind = HudPrimKind.Text, Text = label, Align = HudAlign.Left, FontSize = blockFont, Color = Fade(c, 0.6), Points = { (x - 1.2 * pxDeg, y) } });
-            prims.Add(new HudPrim { Kind = HudPrimKind.Text, Text = value, Align = HudAlign.Right, FontSize = blockFont, Color = c, Points = { (valueX, y) } });
+            prims.Add(new HudPrim
+            {
+                Kind = HudPrimKind.Text, Text = label, SlotId = id + ".label",
+                Align = HudAlign.Left, FontSize = blockFont, Color = Fade(c, 0.6),
+                Points = { (x - 1.2 * pxDeg, y) },
+            });
+            prims.Add(new HudPrim
+            {
+                Kind = HudPrimKind.Text, Text = value, SlotId = id + ".value",
+                Align = HudAlign.Right, FontSize = blockFont, Color = c,
+                Points = { (valueX, y) },
+            });
             y += rowH;
         }
 
@@ -1954,8 +1966,8 @@ public sealed class HudGeometry
                         : g <= -4.0 ? _opt.DangerColor
                         : g <= -2.0 ? _opt.WarnColor
                         : col;
-        Row("G", s.NyG.ToString("0.0"), gColor);
-        Row(L10n.Get(LangScope.Alerts, "aoa"), s.AoaDeg.ToString("0.0"), col);
+        Row("g", "G", s.NyG.ToString("0.0"), gColor);
+        Row("aoa", L10n.Get(LangScope.Alerts, "aoa"), s.AoaDeg.ToString("0.0"), col);
         // Endurance instead of raw fuel mass: estimated from the measured fuel-flow rate.
         if (_opt.EnduranceSeconds >= 0)
         {
@@ -1964,14 +1976,14 @@ public sealed class HudGeometry
             var endColor = _opt.EnduranceSeconds < 120 ? _opt.DangerColor
                          : _opt.EnduranceSeconds < 300 ? _opt.WarnColor
                          : col;
-            Row(L10n.Get(LangScope.Alerts, "label.fuel"), endText, endColor);
+            Row("fuel", L10n.Get(LangScope.Alerts, "label.fuel"), endText, endColor);
         }
         else
         {
-            Row(L10n.Get(LangScope.Alerts, "label.fuel"), "--:--", col);
+            Row("fuel", L10n.Get(LangScope.Alerts, "label.fuel"), "--:--", col);
         }
-        Row(L10n.Get(LangScope.Alerts, "label.alt"), Units.LengthText(s.AltM, _opt.LengthUnit), col);
-        if (!string.IsNullOrEmpty(_opt.GridText)) Row(L10n.Get(LangScope.Alerts, "label.grid"), _opt.GridText, col);
+        Row("alt", L10n.Get(LangScope.Alerts, "label.alt"), Units.LengthText(s.AltM, _opt.LengthUnit), col);
+        if (!string.IsNullOrEmpty(_opt.GridText)) Row("grid", L10n.Get(LangScope.Alerts, "label.grid"), _opt.GridText, col);
     }
 
 

@@ -14,11 +14,16 @@ namespace WtHud.Customization;
 public static class HudCustomizationRenderer
 {
     private const double Epsilon = 1e-6;
+    private static readonly Lazy<HudLayoutFile> StockLayout = new(() => HudDefaults.CreateLayout());
 
     public static List<HudPrim> Apply(List<HudPrim> prims, HudCustomizationSet? set,
                                       HudEvalContext context, double pixelsPerDegree)
     {
         if (set?.EffectiveLayout is null || prims.Count == 0) return prims;
+
+        // 先处理文本/行级显隐：只覆盖「与默认配置不同」的槽位，默认表达式不会改现有排版。
+        prims = ApplySlotOverrides(prims, set.EffectiveLayout, context);
+
         var transforms = HudLayoutResolver.Resolve(set.EffectiveLayout, context);
         if (transforms.Count == 0) return prims;
 
@@ -83,5 +88,116 @@ public static class HudCustomizationRenderer
             result.Add(copy);
         }
         return result;
+    }
+
+    /// <summary>
+    /// 槽位级文本/显隐。只对「和默认 layout 不同」的槽位生效：
+    /// 默认 layout 里的示例表达式（ny/ias/vy）不会把原有格式化文本改掉。
+    /// </summary>
+    private static List<HudPrim> ApplySlotOverrides(List<HudPrim> prims, HudLayoutFile effective,
+                                                    HudEvalContext context)
+    {
+        var stock = StockLayout.Value;
+        List<HudPrim>? result = null;
+        foreach (var prim in prims)
+        {
+            var visible = IsSlotVisible(prim, effective, context);
+            var text = visible ? ResolveSlotText(prim, effective, stock, context) : null;
+            if (visible && text is null)
+            {
+                result?.Add(prim);
+                continue;
+            }
+
+            result ??= new List<HudPrim>(prims.Count);
+            if (result.Count == 0)
+            {
+                // 复制已经处理过的前缀（第一次遇到变化时，result 还是空的）。
+                var index = prims.IndexOf(prim);
+                for (var i = 0; i < index; i++) result.Add(prims[i]);
+            }
+            if (!visible) continue;
+            var copy = prim.Clone();
+            copy.Text = text!;
+            result.Add(copy);
+        }
+        return result ?? prims;
+    }
+
+    private static bool IsSlotVisible(HudPrim prim, HudLayoutFile layout, HudEvalContext context)
+    {
+        if (string.IsNullOrEmpty(prim.ModuleId) || string.IsNullOrEmpty(prim.SlotId)) return true;
+        if (!layout.Modules.TryGetValue(prim.ModuleId, out var module)) return true;
+        if (TryFindElement(module, prim.SlotId, out var element, out var slot))
+        {
+            if (!HudVisibilityResolver.Resolve(element!.Visibility, context)) return false;
+            if (slot is not null && !HudVisibilityResolver.Resolve(slot.Visibility, context)) return false;
+        }
+        return true;
+    }
+
+    private static string? ResolveSlotText(HudPrim prim, HudLayoutFile effective, HudLayoutFile stock,
+                                           HudEvalContext context)
+    {
+        if (string.IsNullOrEmpty(prim.ModuleId) || string.IsNullOrEmpty(prim.SlotId)) return null;
+        if (!effective.Modules.TryGetValue(prim.ModuleId, out var module)) return null;
+        stock.Modules.TryGetValue(prim.ModuleId, out var stockModule);
+
+        // 行 label：Element.Text 和默认不同才覆盖。
+        if (prim.SlotId.EndsWith(".label", StringComparison.Ordinal))
+        {
+            var elementId = prim.SlotId[..^".label".Length];
+            if (!module.Elements.TryGetValue(elementId, out var element)) return null;
+            HudElementDef? stockElement = null;
+            if (stockModule is not null) stockModule.Elements.TryGetValue(elementId, out stockElement);
+            if (element.Text is null || TextEquals(element.Text, stockElement?.Text)) return null;
+            var text = HudTextResolver.Resolve(element.Text, context, prim.Text);
+            return text == prim.Text ? null : text;
+        }
+
+        if (!TryFindElement(module, prim.SlotId, out _, out var slot) || slot is null) return null;
+        TryFindElement(stockModule, prim.SlotId, out _, out var stockSlot);
+
+        // 数值表达式优先；和默认不同才覆盖。
+        if (!string.IsNullOrWhiteSpace(slot.Expression)
+            && !string.Equals(slot.Expression, stockSlot?.Expression, StringComparison.Ordinal))
+        {
+            try
+            {
+                var value = HudExpression.CompileCached(slot.Expression).Evaluate(context);
+                var text = value.AsText();
+                return text == prim.Text ? null : text;
+            }
+            catch (HudExpressionException)
+            {
+                return null;
+            }
+        }
+
+        if (slot.Text is null || TextEquals(slot.Text, stockSlot?.Text)) return null;
+        var resolved = HudTextResolver.Resolve(slot.Text, context, prim.Text);
+        return resolved == prim.Text ? null : resolved;
+    }
+
+    private static bool TryFindElement(HudModuleDef? module, string slotId,
+                                       out HudElementDef? element, out HudSlotDef? slot)
+    {
+        element = null;
+        slot = null;
+        if (module is null) return false;
+        var dot = slotId.IndexOf('.');
+        if (dot < 0) return module.Slots.TryGetValue(slotId, out slot);
+        var elementId = slotId[..dot];
+        var slotKey = slotId[(dot + 1)..];
+        if (!module.Elements.TryGetValue(elementId, out element)) return false;
+        return element.Slots.TryGetValue(slotKey, out slot);
+    }
+
+    private static bool TextEquals(HudTextSpec? a, HudTextSpec? b)
+    {
+        if (a is null || b is null) return a is null && b is null;
+        return string.Equals(a.Literal, b.Literal, StringComparison.Ordinal)
+               && string.Equals(a.Expression, b.Expression, StringComparison.Ordinal)
+               && string.Equals(a.L10nKey, b.L10nKey, StringComparison.Ordinal);
     }
 }

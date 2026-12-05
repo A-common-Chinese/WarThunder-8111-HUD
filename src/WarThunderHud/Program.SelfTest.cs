@@ -3250,6 +3250,35 @@ public static partial class Program
         var hiddenPrims = HudCustomizationRenderer.Apply(primsForTransform, customSet, exprCtx, 10);
         Check("custom renderer: module visibility removes its prims", hiddenPrims.Count == 0);
 
+        var slotLayout = HudDefaults.CreateLayout();
+        var slotSet = new HudCustomizationSet
+        {
+            Layout = slotLayout,
+            Text = HudDefaults.CreateText(),
+            Theme = HudDefaults.CreateTheme(),
+            BaseDirectory = "",
+            EffectiveLayout = slotLayout,
+        };
+        var slotPrims = new List<HudPrim>
+        {
+            new() { ModuleId = "dataBlock", SlotId = "g.value", Kind = HudPrimKind.Text, Text = "7.5" },
+        };
+        var stockKept = HudCustomizationRenderer.Apply(slotPrims, slotSet, exprCtx, 10);
+        Check("custom renderer: stock expression does not rewrite formatted text",
+            stockKept.Count == 1 && stockKept[0].Text == "7.5");
+        slotLayout.Modules["dataBlock"].Elements["g"].Slots["value"].Expression = "ny * 2";
+        var rewritten = HudCustomizationRenderer.Apply(slotPrims, slotSet, exprCtx, 10);
+        Check("custom renderer: slot expression rewrites text", rewritten[0].Text == "15");
+
+        slotLayout.Modules["dataBlock"].Elements["g"].Text =
+            new HudTextSpec { Literal = "载荷" };
+        var labelPrims = new List<HudPrim>
+        {
+            new() { ModuleId = "dataBlock", SlotId = "g.label", Kind = HudPrimKind.Text, Text = "G" },
+        };
+        var labelOut = HudCustomizationRenderer.Apply(labelPrims, slotSet, exprCtx, 10);
+        Check("custom renderer: element text label override", labelOut[0].Text == "载荷");
+
         var defaults = HudDefaults.CreateLayout(new HudConfig());
         Check("custom defaults: top/middle/bottom with left/center/right",
             defaults.Groups.Count == 3

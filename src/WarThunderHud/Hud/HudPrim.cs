@@ -22,9 +22,11 @@ public sealed class HudPrim
 {
     /// <summary>0.6 自定义层用：这条 prim 属于哪个叶子模块（"speedTape" 等）。空 = 不参与自定义。</summary>
     public string ModuleId { get; set; } = "";
+    /// <summary>模块内的槽位/行，例如 dataBlock 的 <c>g.value</c>；空 = 不参与槽位覆盖。</summary>
+    public string SlotId { get; set; } = "";
     public HudPrimKind Kind { get; init; }
     public List<(double X, double Y)> Points { get; } = new();
-    public string Text { get; init; } = "";
+    public string Text { get; set; } = "";
     public double Radius { get; set; }
     public double StartDeg { get; init; }
     public double SweepDeg { get; init; }
@@ -40,6 +42,7 @@ public sealed class HudPrim
         var copy = new HudPrim
         {
             ModuleId = ModuleId,
+            SlotId = SlotId,
             Kind = Kind,
             Text = Text,
             Radius = Radius,
