@@ -5,6 +5,7 @@
 using System.Drawing;
 using System.Windows.Forms;
 using WtHud.Customization;
+using WtHud.Hud;
 
 namespace WtHud.UI;
 
@@ -21,6 +22,8 @@ internal sealed class CustomizationForm : Form
     private readonly ComboBox _themeCombo = new() { Dock = DockStyle.Top, DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly PropertyGrid _themeGrid = new() { Dock = DockStyle.Fill, ToolbarVisible = false, HelpVisible = false };
     private readonly DataGridView _colorGrid;
+    private readonly ComboBox _presetCombo = new() { Width = 260, DropDownStyle = ComboBoxStyle.DropDownList };
+    private readonly Label _presetStatus = new() { AutoSize = true, Padding = new Padding(8, 8, 0, 0) };
 
     public CustomizationForm(HudCustomizationSet set)
     {
@@ -59,10 +62,122 @@ internal sealed class CustomizationForm : Form
         tabs.TabPages.Add(BuildThemeTab());
         Controls.Add(tabs);
         Controls.Add(BuildButtons());
+        Controls.Add(BuildPresetBar());
 
         PopulateTextGrid();
         PopulateThemeCombo();
         BuildTree();
+        RefreshPresets();
+    }
+
+    private FlowLayoutPanel BuildPresetBar()
+    {
+        var bar = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            Height = 44,
+            Padding = new Padding(8),
+            WrapContents = false,
+        };
+        bar.Controls.Add(new Label { Text = "用户预设", AutoSize = true, Padding = new Padding(0, 8, 6, 0) });
+        bar.Controls.Add(_presetCombo);
+        var refresh = new Button { Text = "刷新", AutoSize = true };
+        var save = new Button { Text = "保存为预设", AutoSize = true };
+        var load = new Button { Text = "加载", AutoSize = true };
+        var apply = new Button { Text = "加载并应用", AutoSize = true };
+        var delete = new Button { Text = "删除", AutoSize = true };
+        refresh.Click += (_, _) => RefreshPresets();
+        save.Click += (_, _) => SavePreset();
+        load.Click += (_, _) => LoadPreset(applyNow: false);
+        apply.Click += (_, _) => LoadPreset(applyNow: true);
+        delete.Click += (_, _) => DeletePreset();
+        bar.Controls.Add(refresh);
+        bar.Controls.Add(save);
+        bar.Controls.Add(load);
+        bar.Controls.Add(apply);
+        bar.Controls.Add(delete);
+        bar.Controls.Add(_presetStatus);
+        return bar;
+    }
+
+    private void RefreshPresets()
+    {
+        var selected = _presetCombo.SelectedItem as HudPresetInfo;
+        _presetCombo.Items.Clear();
+        foreach (var preset in HudPresetStore.List(_set.BaseDirectory)) _presetCombo.Items.Add(preset);
+        if (selected is not null)
+        {
+            var match = _presetCombo.Items.Cast<HudPresetInfo>()
+                .FirstOrDefault(p => p.FilePath == selected.FilePath);
+            if (match is not null) _presetCombo.SelectedItem = match;
+        }
+        if (_presetCombo.SelectedIndex < 0 && _presetCombo.Items.Count > 0)
+            _presetCombo.SelectedIndex = 0;
+        _presetStatus.Text = $"{_presetCombo.Items.Count} 个";
+    }
+
+    private void SavePreset()
+    {
+        using var dlg = new NameDialog("保存用户预设", "预设名称", "预设 " + DateTime.Now.ToString("MM-dd HH:mm"));
+        if (dlg.ShowDialog(this) != DialogResult.OK) return;
+        try
+        {
+            var info = HudPresetStore.Save(_set.BaseDirectory, dlg.Value, _set);
+            RefreshPresets();
+            _presetCombo.SelectedItem = _presetCombo.Items.Cast<HudPresetInfo>()
+                .FirstOrDefault(p => p.FilePath == info.FilePath);
+            _presetStatus.Text = "已保存";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "保存预设失败：" + ex.Message, "预设", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    private void LoadPreset(bool applyNow)
+    {
+        if (_presetCombo.SelectedItem is not HudPresetInfo info) return;
+        try
+        {
+            var preset = HudPresetStore.Load(info.FilePath);
+            HudPresetStore.Apply(preset, _set,
+                string.IsNullOrEmpty(WtHud.Program.CurrentVehicleType) ? null : WtHud.Program.CurrentVehicleType);
+            PopulateTextGrid();
+            PopulateThemeCombo();
+            BuildTree();
+            _presetStatus.Text = applyNow ? "已应用" : "已载入";
+            if (applyNow)
+            {
+                var error = _set.SaveAll();
+                if (error is not null)
+                {
+                    MessageBox.Show(this, error, "应用预设失败", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return;
+                }
+                WtHud.Program.ReloadCustomization(HudConfig.Load());
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "加载预设失败：" + ex.Message, "预设", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    private void DeletePreset()
+    {
+        if (_presetCombo.SelectedItem is not HudPresetInfo info) return;
+        if (MessageBox.Show(this, $"删除预设「{info.Name}」？", "预设",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+        try
+        {
+            HudPresetStore.Delete(info.FilePath);
+            RefreshPresets();
+            _presetStatus.Text = "已删除";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "删除预设失败：" + ex.Message, "预设", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
     }
 
     private TabPage BuildLayoutTab()
@@ -237,6 +352,38 @@ internal sealed class CustomizationForm : Form
         _colorGrid.Rows.Clear();
         foreach (var (name, value) in tokens.Colors.OrderBy(p => p.Key, StringComparer.Ordinal))
             _colorGrid.Rows.Add(name, value);
+    }
+
+    private sealed class NameDialog : Form
+    {
+        private readonly TextBox _value = new() { Dock = DockStyle.Fill };
+
+        public string Value => _value.Text.Trim();
+
+        public NameDialog(string title, string label, string initial)
+        {
+            Text = title;
+            StartPosition = FormStartPosition.CenterParent;
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            MinimizeBox = MaximizeBox = false;
+            ClientSize = new Size(420, 120);
+            _value.Text = initial;
+            var panel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, Padding = new Padding(10) };
+            panel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 90));
+            panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
+            panel.Controls.Add(new Label { Text = label, TextAlign = ContentAlignment.MiddleLeft, Dock = DockStyle.Fill }, 0, 0);
+            panel.Controls.Add(_value, 1, 0);
+            var ok = new Button { Text = "确定", DialogResult = DialogResult.OK, AutoSize = true };
+            var no = new Button { Text = "取消", DialogResult = DialogResult.Cancel, AutoSize = true };
+            var bar = new FlowLayoutPanel { Dock = DockStyle.Bottom, FlowDirection = FlowDirection.RightToLeft, Height = 40 };
+            bar.Controls.Add(ok);
+            bar.Controls.Add(no);
+            Controls.Add(panel);
+            Controls.Add(bar);
+            AcceptButton = ok;
+            CancelButton = no;
+        }
     }
 
     private sealed class ProfileDialog : Form

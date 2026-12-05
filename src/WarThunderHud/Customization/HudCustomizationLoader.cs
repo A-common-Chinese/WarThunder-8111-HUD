@@ -10,9 +10,9 @@ namespace WtHud.Customization;
 /// <summary>0.6 自定义配置集合：三个文件独立加载，互不影响。</summary>
 public sealed class HudCustomizationSet
 {
-    public required HudLayoutFile Layout { get; init; }
-    public required HudTextFile Text { get; init; }
-    public required HudThemeFile Theme { get; init; }
+    public required HudLayoutFile Layout { get; set; }
+    public required HudTextFile Text { get; set; }
+    public required HudThemeFile Theme { get; set; }
     public required string BaseDirectory { get; init; }
     public List<string> Warnings { get; } = new();
 

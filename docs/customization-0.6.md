@@ -168,3 +168,44 @@ bottom.right    navFriendly, navEnemy, navUnits
 
 编辑器用树选择大模块/区域/模块/元素/槽位，右侧 PropertyGrid 改偏移、缩放、
 表达式、显隐、文本、样式；另有文本页和主题颜色页。保存会原子写回三个 JSON。
+
+## 用户预设
+
+预设保存在 exe 同目录的 `presets/` 文件夹，每个文件一个完整预设：
+
+```text
+presets/
+  F-16 深色.wthud-preset.json
+  极简.wthud-preset.json
+```
+
+文件包含 `layout` / `text` / `theme` 三份配置和名称、创建时间。
+
+编辑器顶部有预设栏：
+
+- **刷新**：重新扫描 `presets/`
+- **保存为预设**：把当前布局/文本/主题打包
+- **加载**：载入到编辑器，点底部保存后生效
+- **加载并应用**：立即写回三个 JSON 并刷新 HUD
+- **删除**：删除选中的预设文件
+
+预设是普通 JSON，可以直接复制给别人；放到对方 `presets/` 下刷新即可。
+
+## 命令行
+
+```text
+WtHud.exe customedit                  # 打开编辑器
+WtHud.exe customdump [目录] [机型]     # 离线检查结构与表达式
+```
+
+## 默认文件
+
+首次运行会在 exe 同目录生成：
+
+```text
+hud-layout.json
+hud-text.json
+hud-theme.json
+presets/        （第一次保存预设时创建）
+```
+

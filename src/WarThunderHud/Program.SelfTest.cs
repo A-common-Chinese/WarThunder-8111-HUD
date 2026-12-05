@@ -3449,6 +3449,23 @@ public static partial class Program
                 saveError is null
                 && Math.Abs(reloaded.Layout.Modules["speedTape"].Offset.X - 1.5) < 1e-9
                 && reloaded.Text.Texts["dataBlock.g.label"] == "重量");
+            var presetInfo = HudPresetStore.Save(customSaveDir!, "F-16 深色", saveSet);
+            var presetList = HudPresetStore.List(customSaveDir!);
+            var loadedPreset = HudPresetStore.Load(presetInfo.FilePath);
+            var targetSet = new HudCustomizationSet
+            {
+                Layout = HudDefaults.CreateLayout(),
+                Text = HudDefaults.CreateText(),
+                Theme = HudDefaults.CreateTheme(),
+                BaseDirectory = customSaveDir!,
+            };
+            HudPresetStore.Apply(loadedPreset, targetSet, "f_16c_block_52_aesa");
+            Check("custom preset: save/list/load/apply round-trip",
+                presetList.Count == 1 && presetList[0].Name == "F-16 深色"
+                && Math.Abs(targetSet.Layout.Modules["speedTape"].Offset.X - 1.5) < 1e-9
+                && targetSet.Text.Texts["dataBlock.g.label"] == "重量");
+            HudPresetStore.Delete(presetInfo.FilePath);
+            Check("custom preset: delete removes it", HudPresetStore.List(customSaveDir!).Count == 0);
         }
         finally
         {
