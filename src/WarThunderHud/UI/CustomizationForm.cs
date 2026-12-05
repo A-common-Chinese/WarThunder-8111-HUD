@@ -82,6 +82,8 @@ internal sealed class CustomizationForm : Form
         {
             BeginInvoke(new Action(() =>
             {
+                Activate();
+                BringToFront();
                 if (_split is not null && _split.Width > 500) _split.SplitterDistance = 260;
                 if (_tree.Nodes.Count > 0 && _tree.Nodes[0].Nodes.Count > 0)
                     _tree.SelectedNode = _tree.Nodes[0].Nodes[0];
@@ -403,8 +405,12 @@ internal sealed class CustomizationForm : Form
         {
             Text = "WtHud 0.6 自定义编辑器 · 帮助";
             StartPosition = FormStartPosition.CenterParent;
-            Size = new Size(760, 640);
+            Size = new Size(900, 700);
             MinimizeBox = MaximizeBox = false;
+            TopMost = true;
+            ShowInTaskbar = false;
+            KeyPreview = true;
+            KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) DialogResult = DialogResult.Cancel; };
             var text = new TextBox
             {
                 Dock = DockStyle.Fill,
@@ -474,6 +480,7 @@ F1：打开本帮助
             Controls.Add(close);
             AcceptButton = close;
             CancelButton = close;
+            Shown += (_, _) => { Activate(); BringToFront(); };
         }
     }
 
