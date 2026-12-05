@@ -59,10 +59,7 @@ internal sealed class CustomizationForm : Form
         _colorGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "name", HeaderText = "颜色 token" });
         _colorGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "value", HeaderText = "值（#RRGGBB / 主题名）" });
 
-        var tabs = new TabControl { Dock = DockStyle.Fill };
-        tabs.TabPages.Add(BuildLayoutTab());
-        tabs.TabPages.Add(BuildTextTab());
-        tabs.TabPages.Add(BuildThemeTab());
+        var workspace = BuildWorkspace();
 
         var presetBar = BuildPresetBar();
         presetBar.Dock = DockStyle.Fill;
@@ -70,7 +67,7 @@ internal sealed class CustomizationForm : Form
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 80));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         root.Controls.Add(presetBar, 0, 0);
-        root.Controls.Add(tabs, 0, 1);
+        root.Controls.Add(workspace, 0, 1);
         Controls.Add(root);
 
         PopulateTextGrid();
@@ -228,7 +225,7 @@ internal sealed class CustomizationForm : Form
         }
     }
 
-    private TabPage BuildLayoutTab()
+    private Control BuildWorkspace()
     {
         var split = new SplitContainer
         {
@@ -237,13 +234,24 @@ internal sealed class CustomizationForm : Form
         };
         _split = split;
         split.Panel1.Controls.Add(_tree);
-        split.Panel2.Controls.Add(_grid);
-        var page = new TabPage("布局 / 表达式");
-        page.Controls.Add(split);
+
+        var rightTabs = new TabControl { Dock = DockStyle.Fill };
+        rightTabs.TabPages.Add(BuildPropertyTab());
+        rightTabs.TabPages.Add(BuildTextTab());
+        rightTabs.TabPages.Add(BuildThemeTab());
+        split.Panel2.Controls.Add(rightTabs);
+
         _tree.AfterSelect += (_, e) =>
         {
             if (e.Node?.Tag is object obj) _grid.SelectedObject = obj;
         };
+        return split;
+    }
+
+    private TabPage BuildPropertyTab()
+    {
+        var page = new TabPage("属性");
+        page.Controls.Add(_grid);
         return page;
     }
 
@@ -499,11 +507,11 @@ internal sealed class CustomizationForm : Form
    - ny > 6 ? 'HIGH' : 'OK'：大于 6G 显示 HIGH
 
 3. 更改显示文本
-   在上方打开“文本”页，右边填自定义文本，左边是位置key，按照以下格式填写：
+   在右侧打开“文本”页，右边填自定义文本，左边是位置key，按照以下格式填写：
    - 模块名.元素名.槽位名
    例如 dataBlock.g.label → 重量，将会把G值的文本显示从“G”更改为“重量”
 
-【其他页】
+【右侧其他页】
 - 文本：更改标签、单位、告警文案
 - 主题：更改字体、字号（16=100%，20=125%）、字重、颜色
 - 机型配置档：按机型自动换布局/主题
