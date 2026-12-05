@@ -258,6 +258,8 @@ public sealed class HudOptions
     public bool ShowFpm { get; set; } = true;
     public bool ShowDataBlock { get; set; } = true;
     public bool ShowSourceLabel { get; set; } = true;
+    /// <summary>开发调试：无视各显示开关，画出全部元素。</summary>
+    public bool DebugShowAll { get; set; }
     /// <summary>Vertical trim for the flight path marker, degrees (positive = lower).</summary>
     public double FpmTrimDeg { get; set; }
 
@@ -503,6 +505,22 @@ public sealed class HudGeometry
     public List<HudPrim> Build(TelemetrySnapshot s, AttitudeSolution att, int width, int height)
     {
         var prims = new List<HudPrim>();
+        if (_opt.DebugShowAll)
+        {
+            _opt.ShowPitchLadder = true;
+            _opt.ShowHorizon = true;
+            _opt.ShowBankScale = true;
+            _opt.ShowSpeedTape = true;
+            _opt.ShowAltTape = true;
+            _opt.ShowHeadingTape = true;
+            _opt.ShowFpm = true;
+            _opt.ShowDataBlock = true;
+            _opt.ShowSourceLabel = true;
+            _opt.OnlyAlerts = false;
+            _opt.OnlyConfigBoxes = false;
+            _opt.FormationOnly = false;
+            _opt.BodyFixedOnly = false;
+        }
         double pxDeg = _cal.EffectivePxPerDeg(height);
         double cx = width / 2.0 + _cal.CenterOffsetX;
         double cy = height / 2.0 + _cal.CenterOffsetY - _cal.LayoutOffsetYDeg * pxDeg;
@@ -1909,7 +1927,7 @@ public sealed class HudGeometry
 
         prims.Add(new HudPrim
         {
-            Kind = HudPrimKind.Polyline, Width = line, Color = col,
+            Kind = HudPrimKind.Polyline, Width = line, Color = col, SlotId = "currentMark",
             Points =
             {
                 (cx - 0.7 * pxDeg, y + 1.6 * pxDeg),
@@ -1937,7 +1955,7 @@ public sealed class HudGeometry
             {
                 prims.Add(new HudPrim
                 {
-                    Kind = HudPrimKind.Polyline, Width = 1.8, Color = _opt.WarnColor,
+                    Kind = HudPrimKind.Polyline, Width = 1.8, Color = _opt.WarnColor, SlotId = "targetMark",
                     Points =
                     {
                         (hx - 0.42 * pxDeg, y - 0.80 * pxDeg),

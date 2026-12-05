@@ -45,6 +45,8 @@ public static class HudDefaults
             Slots(("source", "bank"), ("gain", "1"), ("offset", "0"), ("smoothTau", "0.08")));
         layout.Modules["heading"] = Module("heading", HudModuleKind.ScaleTape, "top.center",
             Slots(("value", "heading"), ("min", "0"), ("max", "360"), ("tick", "5")));
+        layout.Modules["heading"].Slots["currentMark"] = new HudSlotDef { Type = HudSlotType.Color };
+        layout.Modules["heading"].Slots["targetMark"] = new HudSlotDef { Type = HudSlotType.Color };
 
         // ---- middle.left ----
         var speed = Module("speedTape", HudModuleKind.ScaleTape, "middle.left",

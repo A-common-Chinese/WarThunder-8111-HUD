@@ -615,6 +615,9 @@ public sealed class HudConfig
     // 老配置里残留的 "hideWhenInactive" 会被 System.Text.Json 当未知字段忽略，不报错，下次 SAVE 自动消失。
 
     /// <summary>Show raw gear/flaps/airbrake values and flags for diagnosis.</summary>
+    /// <summary>开发调试：强制显示全部 HUD 元素（忽略显示开关/隐藏状态）。默认关。</summary>
+    [JsonPropertyName("debugShowAll")] public bool DebugShowAll { get; set; }
+
     [JsonPropertyName("configDebug")] public bool ConfigDebug { get; set; }
 
     /// <summary>How much of the aircraft roll the camera performs (0 = horizon-stabilised chase cam).</summary>

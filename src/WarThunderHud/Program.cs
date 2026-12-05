@@ -2017,6 +2017,7 @@ public static partial class Program
             bool stationary = snap.IasKmh < cfg.GroundHideSpeedKmh;
             bool hiddenOnGround = cfg.HideOnGround && onGround && stationary && !demo;
             bool draw = show && !hiddenByGameUi && !hiddenOnGround && (flying || demo);
+        if (cfg.DebugShowAll) draw = true;   // 开发调试：无视隐藏状态
             // 隐藏状态变化打一行日志（带生效来源），排查「按了键 HUD 不放行」时只看这一行。
             if (hiddenByGameUi != hideLogged)
             {
@@ -2345,6 +2346,7 @@ public static partial class Program
             opt.SinkRateAlert = !pullUpNow && sinkNow;
             opt.ShowPitchLadder = cfg.ShowPitchLadder;
             opt.ShowFpm = cfg.ShowFpm;
+            opt.DebugShowAll = cfg.DebugShowAll;
             // 单位制：每帧同步，面板里一改立刻生效（不需要重启，和显示开关同一处理方式）。
             opt.SpeedUnit = cfg.SpeedUnits;
             opt.LengthUnit = cfg.LengthUnits;

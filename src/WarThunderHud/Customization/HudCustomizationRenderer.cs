@@ -216,7 +216,7 @@ public static class HudCustomizationRenderer
         List<HudPrim>? result = null;
         foreach (var prim in prims)
         {
-            if (prim.Kind != HudPrimKind.Text || string.IsNullOrEmpty(prim.ModuleId)
+            if (string.IsNullOrEmpty(prim.ModuleId)
                 || !layout.Modules.TryGetValue(prim.ModuleId, out var module))
             {
                 result?.Add(prim);

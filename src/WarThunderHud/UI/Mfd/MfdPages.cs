@@ -1307,6 +1307,7 @@ internal static class MfdPages
             Info("row.stallMem", c => c.StallAoaByVehicle.Count + " veh"),
             Info("row.pitchMem", c => c.PerVehicleOverrides.Count + " veh"),
             Info("row.dupKeys", c => DiagState.DuplicateKeyHint(c)),
+            Toggle("row.debugShowAll", c => c.DebugShowAll, (c, v) => c.DebugShowAll = v),
             Action("row.copyDiag", _ => DiagState.RequestCopy()),
             Info("row.update", _ => UpdateState.Text),
             Action("row.checkUpdate", _ => UpdateState.Start()),
