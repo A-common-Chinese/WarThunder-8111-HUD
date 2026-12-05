@@ -1172,6 +1172,15 @@ public static partial class Program
                 ("a", WtHud.UI.L10n.Get(WtHud.UI.LangScope.Screen, a.LabelKey)),
                 ("b", WtHud.UI.L10n.Get(WtHud.UI.LangScope.Screen, b.LabelKey)));
         }
+
+        // 0.6 自定义配置：独立 JSON 文件，首次运行生成默认值；加载失败只影响该文件。
+        var custom = WtHud.Customization.HudCustomizationLoader.Load(
+            AppContext.BaseDirectory, cfg, createIfMissing: true);
+        foreach (var warning in custom.Warnings) Log.Warn("自定义配置：" + warning);
+        Log.Info("自定义配置已加载",
+            ("groups", custom.Layout.Groups.Count.ToString(CultureInfo.InvariantCulture)),
+            ("modules", custom.Layout.Modules.Count.ToString(CultureInfo.InvariantCulture)),
+            ("profiles", custom.Layout.Profiles.Count.ToString(CultureInfo.InvariantCulture)));
         using var mapData = new WtHud.Telemetry.MapData();
         mapData.Start();
 
@@ -1189,6 +1198,10 @@ public static partial class Program
             {
                 lastVehicle = s.VehicleType;
                 AirframeDb.CurrentVehicle = s.VehicleType;
+                var vehicleProfile = custom.SelectProfile(s.VehicleType);
+                custom.ActiveProfileId = vehicleProfile?.Id;
+                Log.Info("自定义配置档：" + (vehicleProfile?.Id ?? "无"),
+                    ("vehicle", s.VehicleType));
                 // 机型数据库只收飞机：坦克/地面载具不参与飞行告警阈值
                 if (s.VehicleType.StartsWith("tankModels", StringComparison.OrdinalIgnoreCase)
                     || s.VehicleType.StartsWith("tank", StringComparison.OrdinalIgnoreCase))

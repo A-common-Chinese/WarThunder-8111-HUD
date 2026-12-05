@@ -3,6 +3,7 @@
 // This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
 
 using System.Globalization;
+using System.Collections.Concurrent;
 using System.Text;
 using WtHud.Telemetry;
 
@@ -88,6 +89,7 @@ public sealed class HudExpression
     public const int MaxNodes = 256;
 
     private readonly Node _root;
+    private static readonly ConcurrentDictionary<string, HudExpression> Cache = new(StringComparer.Ordinal);
     public string Source { get; }
 
     private HudExpression(string source, Node root)
@@ -95,6 +97,16 @@ public sealed class HudExpression
         Source = source;
         _root = root;
     }
+
+    /// <summary>按源码缓存编译结果：HUD 每帧同一表达式不应重复解析。配置重载时用 ClearCache。</summary>
+    public static HudExpression CompileCached(string? source)
+    {
+        var text = source ?? "";
+        if (text.Length > MaxSourceLength) throw new HudExpressionException($"表达式过长（上限 {MaxSourceLength} 字符）");
+        return Cache.GetOrAdd(text, static s => Compile(s));
+    }
+
+    public static void ClearCache() => Cache.Clear();
 
     public static HudExpression Compile(string? source)
     {

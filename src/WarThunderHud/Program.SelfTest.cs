@@ -3180,9 +3180,36 @@ public static partial class Program
         try { HudExpression.Compile("nope + 1"); }
         catch (HudExpressionException) { badFieldThrew = true; }
         Check("custom expr: unknown field rejected at compile", badFieldThrew);
+        Check("custom expr: compile cache returns same instance",
+            ReferenceEquals(HudExpression.CompileCached("ias"), HudExpression.CompileCached("ias")));
         Check("custom kind: tapes numeric, attitude animated",
             HudModuleKind.ScaleTape.CategoryOf() == HudModuleCategory.Numeric
             && HudModuleKind.AttitudeReference.CategoryOf() == HudModuleCategory.Animated);
+
+        var themeTokens = HudDefaults.CreateTheme().Themes["default"];
+        var styled = HudStyleResolver.Resolve(themeTokens,
+            new HudStyleOverride { FontSize = 20 },
+            new HudStyleOverride { Color = "danger", Opacity = 0.5 });
+        Check("custom style: four-layer override merge",
+            styled.FontFamily == "Consolas" && styled.FontSize == 20
+            && styled.Color.R == 255 && styled.Color.G == 90 && styled.Color.B == 60
+            && Math.Abs(styled.Opacity - 0.5) < 1e-9);
+        Check("custom text: literal wins over expression",
+            HudTextResolver.Resolve(new HudTextSpec
+            {
+                Literal = "G", Expression = "'wrong'",
+            }, exprCtx) == "G");
+        Check("custom text: expression resolves with fields",
+            HudTextResolver.Resolve(new HudTextSpec { Expression = "fmt(ias, 0)" }, exprCtx) == "250");
+        Check("custom visibility: expression + global hide",
+            HudVisibilityResolver.Resolve(new HudVisibilitySpec { Expression = "ny > 6" }, exprCtx)
+            && !HudVisibilityResolver.Resolve(new HudVisibilitySpec { Expression = "ny > 6" }, exprCtx,
+                globalVisible: false));
+        Check("custom visibility: bad expression falls back to default",
+            !HudVisibilityResolver.Resolve(new HudVisibilitySpec
+            {
+                Default = false, Expression = "unknown_field",
+            }, exprCtx));
 
         var defaults = HudDefaults.CreateLayout(new HudConfig());
         Check("custom defaults: top/middle/bottom with left/center/right",
