@@ -29,6 +29,8 @@ internal sealed class CustomizationForm : Form
     private SplitContainer? _split;
     private bool _suppressTextDeletePrompt;
     private bool _suppressColorDeletePrompt;
+    private InfoWindow? _infoWindow;
+    private readonly Label _activeThemeLabel = new() { AutoSize = true, Padding = new Padding(10, 8, 0, 0), ForeColor = Color.DimGray };
 
 
     public CustomizationForm(HudCustomizationSet set)
@@ -107,6 +109,44 @@ internal sealed class CustomizationForm : Form
         };
     }
 
+    private void ShowInfo()
+    {
+        string title;
+        string body;
+        if (_tree.SelectedNode?.Tag is NodeRef node)
+        {
+            title = node.Kind switch
+            {
+                "module" => "模块 · " + ModuleName(node.ModuleId),
+                "element" => "元素 · " + ElementName(node.ElementId),
+                "slot" => "槽位 · " + SlotName(node.SlotId),
+                "group" => "区块 · " + GroupName(node.GroupId),
+                "region" => "区域 · " + RegionName(node.RegionId),
+                "profile" => "机型配置档",
+                _ => "信息",
+            };
+            body = InfoCatalog.ForNode(node.Kind, node.GroupId, node.RegionId, node.ModuleId, node.ElementId, node.SlotId);
+        }
+        else if (_colorGrid.CurrentRow is not null)
+        {
+            var token = _colorGrid.CurrentRow.Cells["name"].Value?.ToString() ?? "";
+            title = "颜色 token · " + token;
+            body = InfoCatalog.ForToken(token);
+        }
+        else
+        {
+            title = "信息";
+            body = "先在左侧选择模块或槽位。";
+        }
+        if (_infoWindow is null || _infoWindow.IsDisposed)
+        {
+            _infoWindow = new InfoWindow();
+            _infoWindow.Show(this);
+        }
+        _infoWindow.SetTopic(title, body);
+        _infoWindow.Activate();
+    }
+
     private void ShowHelp()
     {
         using var dlg = new HelpDialog();
@@ -158,9 +198,12 @@ internal sealed class CustomizationForm : Form
         var close = new Button { Text = "关闭", AutoSize = true, DialogResult = DialogResult.Cancel };
         var help = new Button { Text = "帮助", AutoSize = true };
         help.Click += (_, _) => ShowHelp();
+        var info = new Button { Text = "? 信息", AutoSize = true };
+        info.Click += (_, _) => ShowInfo();
         bar.Controls.Add(globalSave);
         bar.Controls.Add(close);
         bar.Controls.Add(help);
+        bar.Controls.Add(info);
         bar.Controls.Add(_presetStatus);
         return bar;
     }
@@ -344,18 +387,31 @@ internal sealed class CustomizationForm : Form
     private Control BuildThemeSection()
     {
         var root = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, SplitterDistance = 300 };
+        var themeTop = new Panel { Dock = DockStyle.Top, Height = 74 };
+        _themeCombo.Dock = DockStyle.Top;
+        var themeBar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 36, Padding = new Padding(2, 2, 0, 0) };
+        var newTheme = new Button { Text = "新建主题", AutoSize = true };
+        newTheme.Click += (_, _) => NewTheme();
+        var copyTheme = new Button { Text = "复制主题", AutoSize = true };
+        copyTheme.Click += (_, _) => CopyTheme();
+        var delTheme = new Button { Text = "删除主题", AutoSize = true };
+        delTheme.Click += (_, _) => DeleteTheme();
+        themeBar.Controls.Add(newTheme);
+        themeBar.Controls.Add(copyTheme);
+        themeBar.Controls.Add(delTheme);
+        themeBar.Controls.Add(_activeThemeLabel);
+        themeTop.Controls.Add(themeBar);
+        themeTop.Controls.Add(_themeCombo);
         root.Panel1.Controls.Add(_themeGrid);
-        root.Panel1.Controls.Add(_themeCombo);
+        root.Panel1.Controls.Add(themeTop);
         var colors = new GroupBox { Dock = DockStyle.Fill, Text = "颜色 token" };
         var colorBar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 36, Padding = new Padding(4, 2, 0, 0) };
         var deleteColor = new Button { Text = "删除选中颜色", AutoSize = true };
         deleteColor.Click += (_, _) => DeleteSelectedColor();
+        var pickColor = new Button { Text = "选颜色", AutoSize = true };
+        pickColor.Click += (_, _) => PickSelectedColor();
         colorBar.Controls.Add(deleteColor);
-        colorBar.Controls.Add(new Label
-        {
-            Text = "删除后回退内置颜色", AutoSize = true,
-            Padding = new Padding(8, 6, 0, 0), ForeColor = Color.DimGray,
-        });
+        colorBar.Controls.Add(pickColor);
         colors.Controls.Add(_colorGrid);
         colors.Controls.Add(colorBar);
         root.Panel2.Controls.Add(colors);
@@ -374,6 +430,11 @@ internal sealed class CustomizationForm : Form
                 _themeGrid.SelectedObject = tokens;
                 PopulateColorGrid(tokens);
             }
+            UpdateActiveThemeLabel();
+        };
+        _colorGrid.CellDoubleClick += (_, e) =>
+        {
+            if (e.RowIndex >= 0 && e.ColumnIndex == 1) PickSelectedColor();
         };
         return root;
     }
@@ -724,6 +785,80 @@ internal sealed class CustomizationForm : Form
             _themeCombo.Items.Add(id);
         if (_themeCombo.Items.Count > 0)
             _themeCombo.SelectedItem = _set.Theme.Themes.ContainsKey("default") ? "default" : _themeCombo.Items[0];
+        UpdateActiveThemeLabel();
+    }
+
+    private void UpdateActiveThemeLabel()
+    {
+        _activeThemeLabel.Text = "当前生效：" + _set.ActiveThemeId;
+    }
+
+    private void NewTheme()
+    {
+        using var dlg = new NameDialog("新建主题", "主题 id", "theme" + (_set.Theme.Themes.Count + 1));
+        if (dlg.ShowDialog(this) != DialogResult.OK) return;
+        var id = dlg.Value;
+        if (string.IsNullOrWhiteSpace(id)) return;
+        if (_set.Theme.Themes.ContainsKey(id))
+        {
+            MessageBox.Show(this, "主题 id 已存在。", "主题", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        _set.Theme.Themes[id] = new HudThemeTokens();
+        PopulateThemeCombo();
+        _themeCombo.SelectedItem = id;
+    }
+
+    private void CopyTheme()
+    {
+        if (_themeCombo.SelectedItem is not string source || !_set.Theme.Themes.TryGetValue(source, out var tokens)) return;
+        using var dlg = new NameDialog("复制主题", "新主题 id", source + "_copy");
+        if (dlg.ShowDialog(this) != DialogResult.OK) return;
+        var id = dlg.Value;
+        if (string.IsNullOrWhiteSpace(id)) return;
+        if (_set.Theme.Themes.ContainsKey(id))
+        {
+            MessageBox.Show(this, "主题 id 已存在。", "主题", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        _set.Theme.Themes[id] = new HudThemeTokens
+        {
+            FontFamily = tokens.FontFamily, FontSize = tokens.FontSize,
+            FontWeight = tokens.FontWeight, Italic = tokens.Italic,
+            Colors = new Dictionary<string, string>(tokens.Colors),
+        };
+        PopulateThemeCombo();
+        _themeCombo.SelectedItem = id;
+    }
+
+    private void DeleteTheme()
+    {
+        if (_themeCombo.SelectedItem is not string id) return;
+        if (id == "default")
+        {
+            MessageBox.Show(this, "default 主题不能删除。", "主题", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+        if (MessageBox.Show(this, $"删除主题「{id}」？引用它的配置档会回退到 default。", "删除主题",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+        _set.Theme.Themes.Remove(id);
+        PopulateThemeCombo();
+    }
+
+    private void PickSelectedColor()
+    {
+        if (_colorGrid.CurrentRow is null) return;
+        var name = _colorGrid.CurrentRow.Cells["name"].Value?.ToString() ?? "";
+        if (string.IsNullOrWhiteSpace(name)) return;
+        var current = _colorGrid.CurrentRow.Cells["value"].Value?.ToString() ?? "";
+        using var dlg = new ColorDialog { Color = TryColor(current), FullOpen = true };
+        if (dlg.ShowDialog(this) != DialogResult.OK) return;
+        _colorGrid.CurrentRow.Cells["value"].Value = $"#{dlg.Color.R:X2}{dlg.Color.G:X2}{dlg.Color.B:X2}";
+    }
+
+    private static Color TryColor(string text)
+    {
+        try { return ColorTranslator.FromHtml(text); } catch { return Color.White; }
     }
 
     private void PopulateColorGrid(HudThemeTokens tokens)
@@ -809,6 +944,73 @@ internal sealed class CustomizationForm : Form
             CancelButton = close;
             Shown += (_, _) => { Activate(); BringToFront(); };
         }
+    }
+
+    private sealed class InfoWindow : Form
+    {
+        private readonly Label _title = new() { Dock = DockStyle.Top, Height = 36, Padding = new Padding(10, 8, 0, 0), Font = new Font("Microsoft YaHei UI", 10.5f, FontStyle.Bold) };
+        private readonly RichTextBox _body = new() { Dock = DockStyle.Fill, ReadOnly = true, BorderStyle = BorderStyle.None, BackColor = SystemColors.Window };
+
+        public InfoWindow()
+        {
+            Text = "信息";
+            StartPosition = FormStartPosition.Manual;
+            Size = new Size(420, 520);
+            MinimizeBox = MaximizeBox = false;
+            ShowInTaskbar = false;
+            TopMost = true;
+            Controls.Add(_body);
+            Controls.Add(_title);
+        }
+
+        public void SetTopic(string title, string body)
+        {
+            _title.Text = title;
+            _body.Text = body;
+        }
+    }
+
+    private static class InfoCatalog
+    {
+        public static string ForToken(string token) => token switch
+        {
+            "ink" => "主文字/刻度颜色。\n\n默认 #E6F4FF。用于普通文字、刻度线；一般保持高对比度。",
+            "accent" => "强调色/当前状态。\n\n默认 #8FC6E8。用于当前航向、选中状态、强调文字。",
+            "warn" => "警告色。\n\n默认 #FFB347。用于目标航向、超速、一般告警。",
+            "danger" => "危险色。\n\n默认 #FF5A3C。用于 PULL UP、失速、撞地等危险告警。",
+            "muted" => "次要信息色。\n\n默认 #9CC8E6。用于单位、提示、弱化文字。",
+            _ => "主题颜色 token。\n\n值可以填 #RRGGBB。模块/槽位的颜色可以引用这个 token 名。",
+        };
+
+        public static string ForNode(string kind, string groupId, string regionId, string moduleId,
+                                     string elementId, string slotId)
+        {
+            if (kind == "group") return "区块：一组 HUD 元素的容器。\n\n可以整体设置偏移、缩放、显隐和外观。";
+            if (kind == "region") return "区域：区块内的左/中/右分区。\n\n通常只调整位置、缩放和显隐。";
+            if (kind == "profile") return "机型配置档：按飞机机型自动套用的布局和主题。\n\n不包含在普通预设里，由「保存至本机设置」保存。";
+            if (slotId is "min" or "max" or "tick" or "source" or "gain" or "offset" or "smoothTau")
+                return "参数槽：" + SlotName(slotId) + "。\n\n这是数值/表达式参数，不直接画到屏幕上，所以没有颜色。";
+            if (slotId == "currentMark") return "当前航向标记颜色。\n\n默认主色；填 accent / #RRGGBB 可覆盖。";
+            if (slotId == "targetMark") return "目标航向标记颜色。\n\n默认警告色；填 warn / #RRGGBB 可覆盖。";
+            if (slotId == "value") return "显示值：这里的表达式决定画到屏幕上的数值或文字。\n\n例如 round(ny,1)。颜色可单独覆盖。";
+            if (kind == "element") return "元素：模块内的一行/一个子项。\n\n可以单独改行标签、显示值、显隐和颜色。";
+            if (kind == "module") return ModuleInfo(moduleId);
+            return "HUD 元素说明。\n\n可以修改位置、显隐、表达式、文本和颜色。";
+        }
+
+        private static string ModuleInfo(string moduleId) => moduleId switch
+        {
+            "heading" => "航向带：顶部航向刻度。\n\n绿色/当前色三角 = 当前航向，琥珀/警告色三角 = 目标航向。",
+            "speedTape" => "速度带：左侧速度刻度，含加速度。\n\n深色/主色为正常，警告色用于超速。",
+            "altTape" => "高度带：右侧高度刻度，含升降速度。\n\n雷达高度和危险高度使用警告/危险色。",
+            "pitchLadder" => "俯仰梯：天地线和俯仰刻度。\n\n可单独调整位置、缩放和显隐。",
+            "horizon" => "地平线：姿态参考线。",
+            "fpm" => "飞行矢量：速度矢量指示。",
+            "dataBlock" => "核心数据块：G 值、AOA、燃油、高度等行。\n\n每行可以单独改标签、数值公式和颜色。",
+            "bankScale" => "滚转梯：坡度刻度。",
+            "bottomAlerts" => "底部告警：PULL UP、STALL、OVERSPEED 等。",
+            _ => "模块：" + ModuleName(moduleId) + "。\n\n可设置位置、缩放、显隐、文本、表达式和颜色。",
+        };
     }
 
     private sealed class NameDialog : Form
