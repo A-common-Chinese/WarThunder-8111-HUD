@@ -36,7 +36,6 @@ internal sealed class CustomizationForm : Form
         MinimumSize = new Size(820, 560);
         ShowInTaskbar = true;
         TopMost = true;
-        KeyPreview = true;
 
         _textGrid = new DataGridView
         {
@@ -140,13 +139,12 @@ internal sealed class CustomizationForm : Form
         var globalSave = new Button { Text = "全局保存", AutoSize = true, Font = new Font(DefaultFont, FontStyle.Bold) };
         globalSave.Click += (_, _) => SaveGlobal();
         var close = new Button { Text = "关闭", AutoSize = true, DialogResult = DialogResult.Cancel };
-        var help = new Button { Text = "帮助 / F1", AutoSize = true };
+        var help = new Button { Text = "帮助", AutoSize = true };
         help.Click += (_, _) => ShowHelp();
         bar.Controls.Add(globalSave);
         bar.Controls.Add(close);
         bar.Controls.Add(help);
         bar.Controls.Add(_presetStatus);
-        KeyDown += (_, e) => { if (e.KeyCode == Keys.F1) { e.Handled = true; ShowHelp(); } };
         return bar;
     }
 
@@ -471,8 +469,8 @@ theme 指定主题；换机型自动匹配。新建配置档按钮可添加。
 预设（不含机型分配）：保存/载入一份布局+文本+主题，适合分享或快速拉取。
 全局保存：把三个 JSON（含 profiles）完整写回，是当前机器的完整配置。
 
-【快捷键】
-F1：打开本帮助
+【关闭】
+帮助窗口按 Esc 或右上角关闭。
 ",
             };
             var close = new Button { Text = "关闭", DialogResult = DialogResult.OK, Dock = DockStyle.Bottom, Height = 36 };
