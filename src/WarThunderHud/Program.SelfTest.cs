@@ -3279,6 +3279,10 @@ public static partial class Program
         var labelOut = HudCustomizationRenderer.Apply(labelPrims, slotSet, exprCtx, 10);
         Check("custom renderer: element text label override", labelOut[0].Text == "载荷");
 
+        slotSet.Text.Texts["dataBlock.g.label"] = "重量";
+        var fileTextOut = HudCustomizationRenderer.Apply(labelPrims, slotSet, exprCtx, 10);
+        Check("custom renderer: hud-text.json label override wins", fileTextOut[0].Text == "重量");
+
         slotLayout.Modules["dataBlock"].Style = new HudStyleOverride
         {
             FontSize = 22, Color = "danger", FontFamily = "Microsoft YaHei UI", FontWeight = "Bold",

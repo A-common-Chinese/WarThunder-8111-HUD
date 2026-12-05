@@ -22,7 +22,7 @@ public static class HudCustomizationRenderer
         if (set?.EffectiveLayout is null || prims.Count == 0) return prims;
 
         // 先处理文本/行级显隐：只覆盖「与默认配置不同」的槽位，默认表达式不会改现有排版。
-        prims = ApplySlotOverrides(prims, set.EffectiveLayout, context);
+        prims = ApplySlotOverrides(prims, set, context);
         prims = ApplyStyles(prims, set, set.EffectiveLayout);
 
         var transforms = HudLayoutResolver.Resolve(set.EffectiveLayout, context);
@@ -95,15 +95,16 @@ public static class HudCustomizationRenderer
     /// 槽位级文本/显隐。只对「和默认 layout 不同」的槽位生效：
     /// 默认 layout 里的示例表达式（ny/ias/vy）不会把原有格式化文本改掉。
     /// </summary>
-    private static List<HudPrim> ApplySlotOverrides(List<HudPrim> prims, HudLayoutFile effective,
+    private static List<HudPrim> ApplySlotOverrides(List<HudPrim> prims, HudCustomizationSet set,
                                                     HudEvalContext context)
     {
+        var effective = set.EffectiveLayout;
         var stock = StockLayout.Value;
         List<HudPrim>? result = null;
         foreach (var prim in prims)
         {
             var visible = IsSlotVisible(prim, effective, context);
-            var text = visible ? ResolveSlotText(prim, effective, stock, context) : null;
+            var text = visible ? ResolveSlotText(prim, set, stock, context) : null;
             if (visible && text is null)
             {
                 result?.Add(prim);
@@ -137,10 +138,11 @@ public static class HudCustomizationRenderer
         return true;
     }
 
-    private static string? ResolveSlotText(HudPrim prim, HudLayoutFile effective, HudLayoutFile stock,
+    private static string? ResolveSlotText(HudPrim prim, HudCustomizationSet set, HudLayoutFile stock,
                                            HudEvalContext context)
     {
         if (string.IsNullOrEmpty(prim.ModuleId) || string.IsNullOrEmpty(prim.SlotId)) return null;
+        var effective = set.EffectiveLayout;
         if (!effective.Modules.TryGetValue(prim.ModuleId, out var module)) return null;
         stock.Modules.TryGetValue(prim.ModuleId, out var stockModule);
 
@@ -149,6 +151,8 @@ public static class HudCustomizationRenderer
         {
             var elementId = prim.SlotId[..^".label".Length];
             if (!module.Elements.TryGetValue(elementId, out var element)) return null;
+            var fileText = set.Text.Resolve(prim.ModuleId + "." + prim.SlotId, set.ActiveProfileId);
+            if (fileText is not null) return fileText == prim.Text ? null : fileText;
             HudElementDef? stockElement = null;
             if (stockModule is not null) stockModule.Elements.TryGetValue(elementId, out stockElement);
             if (element.Text is null || TextEquals(element.Text, stockElement?.Text)) return null;
