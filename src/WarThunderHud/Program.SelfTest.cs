@@ -3298,6 +3298,18 @@ public static partial class Program
             && styleOut[0].FontFamily == "Microsoft YaHei UI"
             && styleOut[0].FontWeight == "Bold");
 
+        slotLayout.Modules["dataBlock"].Style = null;
+        slotSet.Theme.Themes["default"].FontFamily = "Microsoft YaHei UI";
+        slotSet.Theme.Themes["default"].FontSize = 20;
+        var themePrims = new List<HudPrim>
+        {
+            new() { ModuleId = "dataBlock", SlotId = "g.value", Kind = HudPrimKind.Text, Text = "7.5", FontSize = 16 },
+        };
+        var themeOut = HudCustomizationRenderer.Apply(themePrims, slotSet, exprCtx, 10);
+        Check("custom theme: global font family and size scale",
+            themeOut[0].FontFamily == "Microsoft YaHei UI"
+            && Math.Abs(themeOut[0].FontSize - 20) < 1e-9);
+
         var attForCustom = new AttitudeSolution
         {
             PitchDeg = 10, BankDeg = 5, Source = AttitudeSource.Game, Confidence = 1,

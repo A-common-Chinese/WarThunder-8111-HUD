@@ -236,18 +236,23 @@ public static class HudCustomizationRenderer
             }
 
             var layers = new[] { group.Style, region?.Style, module.Style, elementStyle, slotStyle };
-            if (!layers.Any(HasStyleValue))
+            var theme = set.ResolveTheme();
+            var themeDiff = theme.FontFamily != "Consolas" || theme.FontSize != 16
+                            || theme.FontWeight != "Normal" || theme.Italic;
+            if (!layers.Any(HasStyleValue) && !themeDiff)
             {
                 result?.Add(prim);
                 continue;
             }
 
-            var style = HudStyleResolver.Resolve(set.ResolveTheme(), layers);
+            var style = HudStyleResolver.Resolve(theme, layers);
             var copy = prim.Clone();
-            if (layers.Any(l => l?.FontFamily is not null)) copy.FontFamily = style.FontFamily;
-            if (layers.Any(l => l?.FontWeight is not null)) copy.FontWeight = style.FontWeight;
-            if (layers.Any(l => l?.Italic is not null)) copy.Italic = style.Italic;
+            // 字体族/字重/斜体是安全的全局默认；颜色只跟随显式 style，避免覆盖 danger/warn。
+            if (layers.Any(l => l?.FontFamily is not null) || themeDiff) copy.FontFamily = style.FontFamily;
+            if (layers.Any(l => l?.FontWeight is not null) || themeDiff) copy.FontWeight = style.FontWeight;
+            if (layers.Any(l => l?.Italic is not null) || themeDiff) copy.Italic = style.Italic;
             if (layers.Any(l => l?.FontSize is not null)) copy.FontSize = style.FontSize;
+            else if (Math.Abs(theme.FontSize - 16) > 1e-9) copy.FontSize *= theme.FontSize / 16.0;
             if (layers.Any(l => l?.Color is not null))
                 copy.Color = new HudColor(style.Color.R, style.Color.G, style.Color.B, copy.Color.A);
             if (layers.Any(l => l?.Opacity is not null))
