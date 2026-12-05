@@ -160,7 +160,8 @@ public sealed class HudThemeTokens
     [JsonPropertyName("fontSize")] public double FontSize { get; set; } = 16;
     [JsonPropertyName("fontWeight")] public string FontWeight { get; set; } = "Normal";
     [JsonPropertyName("italic")] public bool Italic { get; set; }
-    [JsonPropertyName("colors")] public Dictionary<string, string> Colors { get; set; } = new();
+        [Browsable(false)]
+[JsonPropertyName("colors")] public Dictionary<string, string> Colors { get; set; } = new();
 
     public override string ToString() => $"{FontFamily} {FontSize:0.#}px · {Colors.Count} 色";
 
@@ -241,7 +242,8 @@ public sealed class HudGroupDef
     [JsonPropertyName("style")] public HudStyleOverride? Style { get; set; }
 
     /// <summary>left / center / right；空字典 = 该大模块还没有区域。</summary>
-    [DisplayName("区域")]
+        [Browsable(false)]
+[DisplayName("区域")]
     [Description("left / center / right 三个区域")]
     [JsonPropertyName("regions")] public Dictionary<string, HudRegionDef> Regions { get; set; } = new();
 }
@@ -291,7 +293,8 @@ public sealed class HudElementDef
     [DisplayName("外观")]
     [Description("字体、字号、颜色等局部覆盖")]
     [JsonPropertyName("style")] public HudStyleOverride? Style { get; set; }
-    [DisplayName("槽位")]
+        [Browsable(false)]
+[DisplayName("槽位")]
     [Description("这一块里可单独设置的内容")]
     [JsonPropertyName("slots")] public Dictionary<string, HudSlotDef> Slots { get; set; } = new();
 
@@ -323,10 +326,12 @@ public sealed class HudModuleDef
     [DisplayName("外观")]
     [Description("字体、字号、颜色等局部覆盖")]
     [JsonPropertyName("style")] public HudStyleOverride? Style { get; set; }
-    [DisplayName("槽位")]
+        [Browsable(false)]
+[DisplayName("槽位")]
     [Description("这一块里可单独设置的内容")]
     [JsonPropertyName("slots")] public Dictionary<string, HudSlotDef> Slots { get; set; } = new();
-    [DisplayName("子元素")]
+        [Browsable(false)]
+[DisplayName("子元素")]
     [Description("例如数据块的行、速度带里的加速度")]
     [JsonPropertyName("elements")] public Dictionary<string, HudElementDef> Elements { get; set; } = new();
 
@@ -346,6 +351,7 @@ public sealed class HudGroupOverride
     [DisplayName("外观")]
     [Description("字体、字号、颜色等局部覆盖")]
     [JsonPropertyName("style")] public HudStyleOverride? Style { get; set; }
+    [Browsable(false)]
     [JsonPropertyName("regions")]
     public Dictionary<string, HudRegionDef>? Regions { get; set; }
 
@@ -366,6 +372,7 @@ public sealed class HudModuleOverride
     [DisplayName("外观")]
     [Description("字体、字号、颜色等局部覆盖")]
     [JsonPropertyName("style")] public HudStyleOverride? Style { get; set; }
+    [Browsable(false)]
     [JsonPropertyName("slots")] public Dictionary<string, HudSlotDef>? Slots { get; set; }
 
     public override string ToString() => $"覆盖 · {Group ?? "(继承)"}";
@@ -385,8 +392,10 @@ public sealed class HudProfileDef
     [DisplayName("使用主题")]
     [Description("hud-theme.json 里的主题 id，留空 = default")]
     [JsonPropertyName("theme")] public string? Theme { get; set; }
-    [JsonPropertyName("groups")] public Dictionary<string, HudGroupOverride> Groups { get; set; } = new();
-    [JsonPropertyName("modules")] public Dictionary<string, HudModuleOverride> Modules { get; set; } = new();
+        [Browsable(false)]
+[JsonPropertyName("groups")] public Dictionary<string, HudGroupOverride> Groups { get; set; } = new();
+        [Browsable(false)]
+[JsonPropertyName("modules")] public Dictionary<string, HudModuleOverride> Modules { get; set; } = new();
 }
 
 public sealed class HudLayoutFile
