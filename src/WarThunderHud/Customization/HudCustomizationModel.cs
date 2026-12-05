@@ -153,6 +153,7 @@ public sealed class HudStyleOverride
 }
 
 /// <summary>主题 token：字体、字号、颜色名表。模块只引用 token 或做局部覆盖。</summary>
+[TypeConverter(typeof(ExpandableObjectConverter))]
 public sealed class HudThemeTokens
 {
     [JsonPropertyName("fontFamily")] public string FontFamily { get; set; } = "Consolas";
@@ -160,6 +161,9 @@ public sealed class HudThemeTokens
     [JsonPropertyName("fontWeight")] public string FontWeight { get; set; } = "Normal";
     [JsonPropertyName("italic")] public bool Italic { get; set; }
     [JsonPropertyName("colors")] public Dictionary<string, string> Colors { get; set; } = new();
+
+    public override string ToString() => $"{FontFamily} {FontSize:0.#}px · {Colors.Count} 色";
+
 }
 
 public sealed class HudThemeFile
@@ -189,6 +193,7 @@ public sealed class HudTextFile
     }
 }
 
+[TypeConverter(typeof(ExpandableObjectConverter))]
 public sealed class HudRegionDef
 {
     [DisplayName("对齐锚点")]
@@ -209,6 +214,9 @@ public sealed class HudRegionDef
     [DisplayName("外观")]
     [Description("字体、字号、颜色等局部覆盖")]
     [JsonPropertyName("style")] public HudStyleOverride? Style { get; set; }
+
+    public override string ToString() => $"{Anchor} · {Offset}";
+
 }
 
 public sealed class HudGroupDef
@@ -238,6 +246,7 @@ public sealed class HudGroupDef
     [JsonPropertyName("regions")] public Dictionary<string, HudRegionDef> Regions { get; set; } = new();
 }
 
+[TypeConverter(typeof(ExpandableObjectConverter))]
 public sealed class HudSlotDef
 {
     [DisplayName("数据类型")]
@@ -255,9 +264,13 @@ public sealed class HudSlotDef
     [DisplayName("外观")]
     [Description("字体、字号、颜色等局部覆盖")]
     [JsonPropertyName("style")] public HudStyleOverride? Style { get; set; }
+
+    public override string ToString() => $"{Type} · {Expression ?? Text?.ToString() ?? "(默认)"}";
+
 }
 
 /// <summary>模块里的子元素（例如速度带里的加速度、高度带里的爬升率）。</summary>
+[TypeConverter(typeof(ExpandableObjectConverter))]
 public sealed class HudElementDef
 {
     [DisplayName("ID")]
@@ -281,6 +294,9 @@ public sealed class HudElementDef
     [DisplayName("槽位")]
     [Description("这一块里可单独设置的内容")]
     [JsonPropertyName("slots")] public Dictionary<string, HudSlotDef> Slots { get; set; } = new();
+
+    public override string ToString() => $"{Id} · {Text}";
+
 }
 
 public sealed class HudModuleDef
@@ -318,6 +334,7 @@ public sealed class HudModuleDef
 }
 
 /// <summary>机型配置档对某个大模块的局部覆盖。</summary>
+[TypeConverter(typeof(ExpandableObjectConverter))]
 public sealed class HudGroupOverride
 {
     [JsonPropertyName("anchor")] public HudAnchor? Anchor { get; set; }
@@ -331,9 +348,13 @@ public sealed class HudGroupOverride
     [JsonPropertyName("style")] public HudStyleOverride? Style { get; set; }
     [JsonPropertyName("regions")]
     public Dictionary<string, HudRegionDef>? Regions { get; set; }
+
+    public override string ToString() => $"覆盖 · {Offset}";
+
 }
 
 /// <summary>机型配置档对某个叶子模块的局部覆盖。</summary>
+[TypeConverter(typeof(ExpandableObjectConverter))]
 public sealed class HudModuleOverride
 {
     [JsonPropertyName("group")] public string? Group { get; set; }
@@ -346,6 +367,9 @@ public sealed class HudModuleOverride
     [Description("字体、字号、颜色等局部覆盖")]
     [JsonPropertyName("style")] public HudStyleOverride? Style { get; set; }
     [JsonPropertyName("slots")] public Dictionary<string, HudSlotDef>? Slots { get; set; }
+
+    public override string ToString() => $"覆盖 · {Group ?? "(继承)"}";
+
 }
 
 public sealed class HudProfileDef
