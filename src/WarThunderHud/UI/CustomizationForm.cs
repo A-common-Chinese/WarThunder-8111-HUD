@@ -139,7 +139,7 @@ internal sealed class CustomizationForm : Form
         bar.Controls.Add(new Label { Text = "预设（不含机型分配）", AutoSize = true, Padding = new Padding(0, 8, 6, 0) });
         bar.Controls.Add(_presetCombo);
         var refresh = new Button { Text = "刷新", AutoSize = true };
-        var save = new Button { Text = "保存预设", AutoSize = true };
+        var save = new Button { Text = "保存为配置文件", AutoSize = true };
         var load = new Button { Text = "载入", AutoSize = true };
         var apply = new Button { Text = "载入并应用", AutoSize = true };
         var delete = new Button { Text = "删除", AutoSize = true };
@@ -153,7 +153,7 @@ internal sealed class CustomizationForm : Form
         bar.Controls.Add(load);
         bar.Controls.Add(apply);
         bar.Controls.Add(delete);
-        var globalSave = new Button { Text = "全局保存", AutoSize = true, Font = new Font(DefaultFont, FontStyle.Bold) };
+        var globalSave = new Button { Text = "保存至本机设置", AutoSize = true, Font = new Font(DefaultFont, FontStyle.Bold) };
         globalSave.Click += (_, _) => SaveGlobal();
         var close = new Button { Text = "关闭", AutoSize = true, DialogResult = DialogResult.Cancel };
         var help = new Button { Text = "帮助", AutoSize = true };
@@ -184,7 +184,7 @@ internal sealed class CustomizationForm : Form
 
     private void SavePreset()
     {
-        using var dlg = new NameDialog("保存用户预设", "预设名称", "预设 " + DateTime.Now.ToString("MM-dd HH:mm"));
+        using var dlg = new NameDialog("保存为配置文件", "配置名称", "配置 " + DateTime.Now.ToString("MM-dd HH:mm"));
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
         try
         {
@@ -196,7 +196,7 @@ internal sealed class CustomizationForm : Form
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, "保存预设失败：" + ex.Message, "预设", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(this, "保存配置文件失败：" + ex.Message, "配置文件", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
@@ -331,7 +331,7 @@ internal sealed class CustomizationForm : Form
         _suppressTextDeletePrompt = true;
         try { _textGrid.Rows.Remove(row); }
         finally { _suppressTextDeletePrompt = false; }
-        _presetStatus.Text = $"已删除文本覆盖：{key}（全局保存后生效）";
+        _presetStatus.Text = $"已删除文本覆盖：{key}（保存至本机设置后生效）";
     }
 
     private TabPage BuildThemeTab()
@@ -387,7 +387,7 @@ internal sealed class CustomizationForm : Form
             Height = 46,
             Padding = new Padding(8),
         };
-        var save = new Button { Text = "全局保存", DialogResult = DialogResult.None, AutoSize = true };
+        var save = new Button { Text = "保存至本机设置", DialogResult = DialogResult.None, AutoSize = true };
         new ToolTip().SetToolTip(save, "保存三个全局 JSON（含按机型分配的 profiles）");
         var cancel = new Button { Text = "取消", DialogResult = DialogResult.Cancel, AutoSize = true };
         var addProfile = new Button { Text = "新建配置档", AutoSize = true };
@@ -584,12 +584,12 @@ internal sealed class CustomizationForm : Form
         {
             if (string.IsNullOrEmpty(value)) _set.Text.Texts.Remove(row.TextKey);
             else _set.Text.Texts[row.TextKey] = value;
-            _presetStatus.Text = "文本已修改，全局保存后生效";
+            _presetStatus.Text = "文本已修改，保存至本机设置后生效";
         }
         else if (e.ColumnIndex == 2 && row.Slot is not null)
         {
             row.Slot.Expression = string.IsNullOrWhiteSpace(value) ? null : value;
-            _presetStatus.Text = "公式已修改，全局保存后生效";
+            _presetStatus.Text = "公式已修改，保存至本机设置后生效";
         }
         else if (e.ColumnIndex == 3)
         {
@@ -601,7 +601,7 @@ internal sealed class CustomizationForm : Form
                 else if (row.Element is not null) row.Element.Style = style;
             }
             style.Color = string.IsNullOrWhiteSpace(value) ? null : value;
-            _presetStatus.Text = "颜色已修改，全局保存后生效";
+            _presetStatus.Text = "颜色已修改，保存至本机设置后生效";
         }
     }
 
@@ -761,8 +761,8 @@ internal sealed class CustomizationForm : Form
 按下隐藏键、视角隐藏、地图等全局隐藏优先级更高。
 
 【保存】
-- 全局保存：保存整台机器的完整配置（包含机型分配）
-- 保存预设：只保存布局/文字/主题，不含机型分配，适合用来分享布局或快捷导入
+- 保存至本机设置：保存整台机器的完整配置（包含机型分配）
+- 保存为配置文件：只保存布局/文字/主题，不含机型分配，适合用来分享布局或快捷导入
 - 载入并应用：使更改立刻生效
 
 【公式可用内容】
@@ -894,6 +894,6 @@ internal sealed class CustomizationForm : Form
         _suppressColorDeletePrompt = true;
         try { _colorGrid.Rows.Remove(row); }
         finally { _suppressColorDeletePrompt = false; }
-        _presetStatus.Text = $"已删除颜色 token：{name}（全局保存后生效）";
+        _presetStatus.Text = $"已删除颜色 token：{name}（保存至本机设置后生效）";
     }
 }
