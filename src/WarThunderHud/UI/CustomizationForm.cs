@@ -794,6 +794,8 @@ internal sealed class CustomizationForm : Form
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MinimizeBox = MaximizeBox = false;
+            TopMost = true;
+            ShowInTaskbar = false;
             ClientSize = new Size(420, 120);
             _value.Text = initial;
             var panel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, Padding = new Padding(10) };
@@ -811,6 +813,7 @@ internal sealed class CustomizationForm : Form
             Controls.Add(bar);
             AcceptButton = ok;
             CancelButton = no;
+            Shown += (_, _) => { Activate(); BringToFront(); };
         }
     }
 
@@ -830,6 +833,8 @@ internal sealed class CustomizationForm : Form
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MinimizeBox = MaximizeBox = false;
+            TopMost = true;
+            ShowInTaskbar = false;
             ClientSize = new Size(460, 190);
             _id.Text = "profile" + number;
             var table = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, Padding = new Padding(10) };
@@ -847,6 +852,7 @@ internal sealed class CustomizationForm : Form
             Controls.Add(bar);
             AcceptButton = ok;
             CancelButton = no;
+            Shown += (_, _) => { Activate(); BringToFront(); };
         }
 
         private static void AddRow(TableLayoutPanel table, int row, string label, Control control)
