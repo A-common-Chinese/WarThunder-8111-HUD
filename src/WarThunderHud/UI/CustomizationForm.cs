@@ -25,6 +25,9 @@ internal sealed class CustomizationForm : Form
     private readonly ComboBox _presetCombo = new() { Width = 180, DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly Label _presetStatus = new() { AutoSize = true, Padding = new Padding(8, 8, 0, 0) };
     private SplitContainer? _split;
+    private RowStyle? _propertyRow;
+    private RowStyle? _textRow;
+    private RowStyle? _themeRow;
 
     public CustomizationForm(HudCustomizationSet set)
     {
@@ -235,11 +238,19 @@ internal sealed class CustomizationForm : Form
         _split = split;
         split.Panel1.Controls.Add(_tree);
 
-        var rightTabs = new TabControl { Dock = DockStyle.Fill };
-        rightTabs.TabPages.Add(BuildPropertyTab());
-        rightTabs.TabPages.Add(BuildTextTab());
-        rightTabs.TabPages.Add(BuildThemeTab());
-        split.Panel2.Controls.Add(rightTabs);
+        var right = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4 };
+        right.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
+        _propertyRow = new RowStyle(SizeType.Percent, 60);
+        _textRow = new RowStyle(SizeType.Percent, 20);
+        _themeRow = new RowStyle(SizeType.Percent, 20);
+        right.RowStyles.Add(_propertyRow);
+        right.RowStyles.Add(_textRow);
+        right.RowStyles.Add(_themeRow);
+        right.Controls.Add(BuildSectionBar(), 0, 0);
+        right.Controls.Add(_grid, 0, 1);
+        right.Controls.Add(_textGrid, 0, 2);
+        right.Controls.Add(BuildThemeSection(), 0, 3);
+        split.Panel2.Controls.Add(right);
 
         _tree.AfterSelect += (_, e) =>
         {
@@ -248,30 +259,48 @@ internal sealed class CustomizationForm : Form
         return split;
     }
 
-    private TabPage BuildPropertyTab()
+    private Control BuildSectionBar()
     {
-        var page = new TabPage("属性");
-        page.Controls.Add(_grid);
-        return page;
+        var bar = new FlowLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(6, 4, 0, 0), WrapContents = false };
+        bar.Controls.Add(new Label { Text = "显示：", AutoSize = true, Padding = new Padding(0, 6, 0, 0) });
+        var prop = new Button { Text = "属性", AutoSize = true };
+        var text = new Button { Text = "文本", AutoSize = true };
+        var theme = new Button { Text = "主题", AutoSize = true };
+        var all = new Button { Text = "全部", AutoSize = true };
+        prop.Click += (_, _) => SetSections(property: true, text: false, theme: false);
+        text.Click += (_, _) => SetSections(property: false, text: true, theme: false);
+        theme.Click += (_, _) => SetSections(property: false, text: false, theme: true);
+        all.Click += (_, _) => SetSections(property: true, text: true, theme: true);
+        bar.Controls.Add(prop);
+        bar.Controls.Add(text);
+        bar.Controls.Add(theme);
+        bar.Controls.Add(all);
+        return bar;
     }
 
-    private TabPage BuildTextTab()
+    private void SetSections(bool property, bool text, bool theme)
     {
-        var page = new TabPage("文本");
-        page.Controls.Add(_textGrid);
-        return page;
+        SetRow(_propertyRow, _grid, property, 60);
+        SetRow(_textRow, _textGrid, text, 20);
+        SetRow(_themeRow, _themeGrid.Parent?.Parent as Control, theme, 20);
     }
 
-    private TabPage BuildThemeTab()
+    private static void SetRow(RowStyle? row, Control? control, bool visible, float percent)
     {
-        var page = new TabPage("主题");
+        if (row is null) return;
+        if (control is not null) control.Visible = visible;
+        row.SizeType = visible ? SizeType.Percent : SizeType.Absolute;
+        row.Height = visible ? percent : 0;
+    }
+
+    private Control BuildThemeSection()
+    {
         var root = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, SplitterDistance = 300 };
         root.Panel1.Controls.Add(_themeGrid);
         root.Panel1.Controls.Add(_themeCombo);
         var colors = new GroupBox { Dock = DockStyle.Fill, Text = "颜色 token" };
         colors.Controls.Add(_colorGrid);
         root.Panel2.Controls.Add(colors);
-        page.Controls.Add(root);
         _themeCombo.SelectedIndexChanged += (_, _) =>
         {
             if (_themeCombo.SelectedItem is string id && _set.Theme.Themes.TryGetValue(id, out var tokens))
@@ -280,7 +309,7 @@ internal sealed class CustomizationForm : Form
                 PopulateColorGrid(tokens);
             }
         };
-        return page;
+        return root;
     }
 
     private FlowLayoutPanel BuildButtons()
