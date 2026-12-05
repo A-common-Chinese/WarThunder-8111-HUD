@@ -291,7 +291,7 @@ internal static class MfdPages
     public static List<MfdPage> Build() => new()
     {
         HudDisplay(), Formation(), DataLink(), Attitude(), Alerts(), Keys(),
-        Panel(), Airframes(), Snapshots(), FlightLog(), Diag(), Customization(),
+        Panel(), Airframes(), Snapshots(), FlightLog(), Diag(),
     };
 
     /// <summary>0.6 自定义入口：不做游戏内拖拽，打开桌面向导编辑三个独立 JSON。</summary>
@@ -458,6 +458,7 @@ internal static class MfdPages
         MenuHintKey = "menu.hint.layout",
         Items =
         {
+            Submenu("row.advancedCustom", () => Customization()),
             // ---- 速度带 ----
             Number("row.spdOffX", c => c.Layout.SpeedOffsetX, (c, v) => c.Layout.SpeedOffsetX = v, 0.5, -10, 10, "°"),
             Number("row.spdOffY", c => c.Layout.SpeedOffsetY, (c, v) => c.Layout.SpeedOffsetY = v, 0.5, -10, 10, "°"),

@@ -139,7 +139,7 @@ public static class L10n
         ["page.keys"] = ("按键", "KEYS"),
         ["page.language"] = ("语言", "LANGUAGE"),
         ["page.diag"] = ("诊断", "DIAG"),
-    ["page.custom"] = ("自定义", "CUSTOM"),
+    ["page.custom"] = ("高级自定义", "ADVANCED CUSTOM"),
         // 语言页
         ["lang.panel"] = ("外板语言", "PANEL LANGUAGE"),
         ["lang.screen"] = ("屏幕语言", "SCREEN LANGUAGE"),
@@ -171,6 +171,7 @@ public static class L10n
         ["row.ladder"] = ("俯仰梯", "PITCH LADDER"),
         ["row.ladderOffset"] = ("俯仰梯偏移", "LADDER OFFSET"),
         ["row.layoutTune"] = ("布局微调", "LAYOUT"),
+    ["row.advancedCustom"] = ("高级自定义", "ADVANCED CUSTOM"),
         ["page.layout"] = ("布局微调", "LAYOUT"),
         ["menu.hint.layout"] = ("各仪表块的偏移与字号", "BLOCK OFFSET AND FONT"),
         ["row.spdOffX"] = ("速度带 · 水平", "SPEED TAPE X"),

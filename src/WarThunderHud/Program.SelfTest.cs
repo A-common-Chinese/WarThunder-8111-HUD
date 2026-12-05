@@ -515,7 +515,7 @@ public static partial class Program
 
         // ---- 面板分页：键漏了不会报错，屏幕上会直接印出键名（曾经出现过 val.roleWing）----
         var modules = WtHud.UI.Mfd.MfdPages.Build();
-        Check("menu has 12 modules", modules.Count == 12);
+        Check("menu has 11 modules after moving customization under layout", modules.Count == 11);
         bool menuTitlesOk = true, rowLabelsOk = true;
         foreach (var pg in modules)
         {
