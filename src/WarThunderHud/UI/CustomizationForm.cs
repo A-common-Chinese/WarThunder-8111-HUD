@@ -27,6 +27,7 @@ internal sealed class CustomizationForm : Form
     private readonly ComboBox _presetCombo = new() { Width = 180, DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly Label _presetStatus = new() { AutoSize = true, Padding = new Padding(8, 8, 0, 0) };
     private SplitContainer? _split;
+    private bool _suppressTextDeletePrompt;
 
 
     public CustomizationForm(HudCustomizationSet set)
@@ -283,8 +284,45 @@ internal sealed class CustomizationForm : Form
     private TabPage BuildAllTextTab()
     {
         var page = new TabPage("全部文本（高级）");
+        var bar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 38, Padding = new Padding(6, 4, 0, 0) };
+        var delete = new Button { Text = "删除选中文本", AutoSize = true };
+        delete.Click += (_, _) => DeleteSelectedText();
+        bar.Controls.Add(delete);
+        bar.Controls.Add(new Label
+        {
+            Text = "删除会丢失该文本覆盖，恢复默认文字", AutoSize = true,
+            Padding = new Padding(10, 7, 0, 0), ForeColor = Color.DimGray,
+        });
         page.Controls.Add(_textGrid);
+        page.Controls.Add(bar);
+        _textGrid.UserDeletingRow += (_, e) =>
+        {
+            if (_suppressTextDeletePrompt) return;
+            var key = e.Row?.Cells["key"].Value?.ToString() ?? "(空)";
+            if (MessageBox.Show(this, $"删除文本覆盖「{key}」？\n\n该覆盖会丢失，恢复默认文字。", "删除确认",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                e.Cancel = true;
+        };
         return page;
+    }
+
+    private void DeleteSelectedText()
+    {
+        if (_textGrid.CurrentRow is null)
+        {
+            MessageBox.Show(this, "先在表格里选中一行。", "删除文本", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+        var row = _textGrid.CurrentRow;
+        var key = row.Cells["key"].Value?.ToString() ?? "";
+        if (string.IsNullOrWhiteSpace(key)) return;
+        if (MessageBox.Show(this, $"删除文本覆盖「{key}」？\n\n该覆盖会丢失，恢复默认文字。", "删除确认",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+        _set.Text.Texts.Remove(key);
+        _suppressTextDeletePrompt = true;
+        try { _textGrid.Rows.Remove(row); }
+        finally { _suppressTextDeletePrompt = false; }
+        _presetStatus.Text = $"已删除文本覆盖：{key}（全局保存后生效）";
     }
 
     private TabPage BuildThemeTab()
