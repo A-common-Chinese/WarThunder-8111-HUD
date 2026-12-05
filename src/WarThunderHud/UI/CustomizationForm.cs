@@ -384,14 +384,8 @@ internal sealed class CustomizationForm : Form
         rightTabs.TabPages.Add(BuildThemeTab());
         split.Panel2.Controls.Add(rightTabs);
 
-        _tree.AfterSelect += (_, e) =>
-        {
-            if (e.Node?.Tag is NodeRef node)
-            {
-                _grid.SelectedObject = node.Model;
-                BuildContext(node);
-            }
-        };
+        _tree.AfterSelect += (_, e) => SelectTreeNode(e.Node);
+        _tree.NodeMouseClick += (_, e) => SelectTreeNode(e.Node);
         return split;
     }
 
@@ -697,6 +691,13 @@ internal sealed class CustomizationForm : Form
         _infoFromTable = fromTable;
         if (_infoWindow is not null && !_infoWindow.IsDisposed)
             _infoWindow.SetTopic(title, body);
+    }
+
+    private void SelectTreeNode(TreeNode? treeNode)
+    {
+        if (treeNode?.Tag is not NodeRef node) return;
+        _grid.SelectedObject = node.Model;
+        BuildContext(node);
     }
 
     private void BuildContext(NodeRef node)
