@@ -3279,6 +3279,21 @@ public static partial class Program
         var labelOut = HudCustomizationRenderer.Apply(labelPrims, slotSet, exprCtx, 10);
         Check("custom renderer: element text label override", labelOut[0].Text == "载荷");
 
+        slotLayout.Modules["dataBlock"].Style = new HudStyleOverride
+        {
+            FontSize = 22, Color = "danger", FontFamily = "Microsoft YaHei UI", FontWeight = "Bold",
+        };
+        var stylePrims = new List<HudPrim>
+        {
+            new() { ModuleId = "dataBlock", SlotId = "g.value", Kind = HudPrimKind.Text, Text = "7.5", FontSize = 16 },
+        };
+        var styleOut = HudCustomizationRenderer.Apply(stylePrims, slotSet, exprCtx, 10);
+        Check("custom renderer: module style applies font/color",
+            Math.Abs(styleOut[0].FontSize - 22) < 1e-9
+            && styleOut[0].Color.R == 255 && styleOut[0].Color.G == 90
+            && styleOut[0].FontFamily == "Microsoft YaHei UI"
+            && styleOut[0].FontWeight == "Bold");
+
         var defaults = HudDefaults.CreateLayout(new HudConfig());
         Check("custom defaults: top/middle/bottom with left/center/right",
             defaults.Groups.Count == 3

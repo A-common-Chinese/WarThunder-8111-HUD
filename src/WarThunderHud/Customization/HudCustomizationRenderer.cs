@@ -23,6 +23,7 @@ public static class HudCustomizationRenderer
 
         // 先处理文本/行级显隐：只覆盖「与默认配置不同」的槽位，默认表达式不会改现有排版。
         prims = ApplySlotOverrides(prims, set.EffectiveLayout, context);
+        prims = ApplyStyles(prims, set, set.EffectiveLayout);
 
         var transforms = HudLayoutResolver.Resolve(set.EffectiveLayout, context);
         if (transforms.Count == 0) return prims;
@@ -200,4 +201,68 @@ public static class HudCustomizationRenderer
                && string.Equals(a.Expression, b.Expression, StringComparison.Ordinal)
                && string.Equals(a.L10nKey, b.L10nKey, StringComparison.Ordinal);
     }
+
+    private static List<HudPrim> ApplyStyles(List<HudPrim> prims, HudCustomizationSet set, HudLayoutFile layout)
+    {
+        if (prims.Count == 0) return prims;
+        List<HudPrim>? result = null;
+        foreach (var prim in prims)
+        {
+            if (prim.Kind != HudPrimKind.Text || string.IsNullOrEmpty(prim.ModuleId)
+                || !layout.Modules.TryGetValue(prim.ModuleId, out var module))
+            {
+                result?.Add(prim);
+                continue;
+            }
+
+            if (!HudLayoutResolver.TrySplit(module.Group, out var groupId, out var regionId)
+                || !layout.Groups.TryGetValue(groupId, out var group))
+            {
+                result?.Add(prim);
+                continue;
+            }
+            group.Regions.TryGetValue(regionId, out var region);
+            HudStyleOverride? elementStyle = null;
+            HudStyleOverride? slotStyle = null;
+            if (!string.IsNullOrEmpty(prim.SlotId)
+                && TryFindElement(module, prim.SlotId, out var element, out var slot))
+            {
+                elementStyle = element?.Style;
+                slotStyle = slot?.Style;
+            }
+
+            var layers = new[] { group.Style, region?.Style, module.Style, elementStyle, slotStyle };
+            if (!layers.Any(HasStyleValue))
+            {
+                result?.Add(prim);
+                continue;
+            }
+
+            var style = HudStyleResolver.Resolve(set.ResolveTheme(), layers);
+            var copy = prim.Clone();
+            if (layers.Any(l => l?.FontFamily is not null)) copy.FontFamily = style.FontFamily;
+            if (layers.Any(l => l?.FontWeight is not null)) copy.FontWeight = style.FontWeight;
+            if (layers.Any(l => l?.Italic is not null)) copy.Italic = style.Italic;
+            if (layers.Any(l => l?.FontSize is not null)) copy.FontSize = style.FontSize;
+            if (layers.Any(l => l?.Color is not null))
+                copy.Color = new HudColor(style.Color.R, style.Color.G, style.Color.B, copy.Color.A);
+            if (layers.Any(l => l?.Opacity is not null))
+                copy.Color = new HudColor(copy.Color.R, copy.Color.G, copy.Color.B,
+                    (byte)Math.Clamp((int)Math.Round(copy.Color.A * style.Opacity), 0, 255));
+
+            result ??= new List<HudPrim>(prims.Count);
+            if (result.Count == 0)
+            {
+                var index = prims.IndexOf(prim);
+                for (var i = 0; i < index; i++) result.Add(prims[i]);
+            }
+            result.Add(copy);
+        }
+        return result ?? prims;
+    }
+
+    private static bool HasStyleValue(HudStyleOverride? style) =>
+        style is not null
+        && (style.FontFamily is not null || style.FontSize is not null || style.FontWeight is not null
+            || style.Italic is not null || style.Color is not null || style.Opacity is not null);
 }

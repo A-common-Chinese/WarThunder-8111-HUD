@@ -20,7 +20,7 @@ public sealed class HudDrawer : IDisposable
     private readonly ID2D1Factory1 _factory;
     private readonly IDWriteFactory _write;
     private readonly ID2D1SolidColorBrush _brush;
-    private readonly Dictionary<(double Size, HudAlign Align), IDWriteTextFormat> _formats = new();
+    private readonly Dictionary<(string Family, double Size, string Weight, bool Italic, HudAlign Align), IDWriteTextFormat> _formats = new();
 
     public ID2D1RenderTarget Target { get; }
 
@@ -116,7 +116,7 @@ public sealed class HudDrawer : IDisposable
 
     private void DrawTextPrim(HudPrim p)
     {
-        var fmt = GetFormat(p.FontSize, p.Align);
+        var fmt = GetFormat(p.FontFamily, p.FontSize, p.FontWeight, p.Italic, p.Align);
         // Vortice.Mathematics.Rect is (x, y, width, height).
         float height = (float)(p.FontSize * 2.0);
         float width = Math.Max((float)(p.Text.Length * p.FontSize * 0.85 + 24), (float)(p.FontSize * 3));
@@ -131,12 +131,27 @@ public sealed class HudDrawer : IDisposable
             DrawTextOptions.None, MeasuringMode.Natural);
     }
 
-    private IDWriteTextFormat GetFormat(double size, HudAlign align)
+    private IDWriteTextFormat GetFormat(string family, double size, string weight, bool italic, HudAlign align)
     {
-        var key = (Math.Round(size, 1), align);
+        var key = (family, Math.Round(size, 1), weight, italic, align);
         if (_formats.TryGetValue(key, out var cached)) return cached;
 
-        var fmt = _write.CreateTextFormat("Consolas", null!, FontWeight.Normal, Vortice.DirectWrite.FontStyle.Normal, FontStretch.Normal, (float)size);
+        var fontWeight = weight.ToLowerInvariant() switch
+        {
+            "thin" => FontWeight.Thin,
+            "extralight" or "ultralight" => FontWeight.ExtraLight,
+            "light" => FontWeight.Light,
+            "semilight" => FontWeight.SemiLight,
+            "medium" => FontWeight.Medium,
+            "semibold" or "demibold" => FontWeight.SemiBold,
+            "bold" => FontWeight.Bold,
+            "extrabold" or "ultrabold" => FontWeight.ExtraBold,
+            "black" or "heavy" => FontWeight.Black,
+            _ => FontWeight.Normal,
+        };
+        var fontStyle = italic ? Vortice.DirectWrite.FontStyle.Italic : Vortice.DirectWrite.FontStyle.Normal;
+        var fmt = _write.CreateTextFormat(string.IsNullOrWhiteSpace(family) ? "Consolas" : family, null!,
+            fontWeight, fontStyle, FontStretch.Normal, (float)size);
         fmt.TextAlignment = align switch
         {
             HudAlign.Left => TextAlignment.Leading,

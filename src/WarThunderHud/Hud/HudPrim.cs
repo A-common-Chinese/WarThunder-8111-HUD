@@ -33,8 +33,12 @@ public sealed class HudPrim
     public double Width { get; set; } = 2;
     public HudAlign Align { get; init; } = HudAlign.Center;
     public double FontSize { get; set; } = 18;
+    /// <summary>0.6 样式：默认 Consolas；由自定义层覆盖。</summary>
+    public string FontFamily { get; set; } = "Consolas";
+    public string FontWeight { get; set; } = "Normal";
+    public bool Italic { get; set; }
     public HudTextStyle TextStyle { get; init; } = HudTextStyle.Plain;
-    public HudColor Color { get; init; }
+    public HudColor Color { get; set; }
     public bool Filled { get; init; }
 
     public HudPrim Clone()
@@ -51,6 +55,9 @@ public sealed class HudPrim
             Width = Width,
             Align = Align,
             FontSize = FontSize,
+            FontFamily = FontFamily,
+            FontWeight = FontWeight,
+            Italic = Italic,
             TextStyle = TextStyle,
             Color = Color,
             Filled = Filled,
