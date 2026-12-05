@@ -3328,6 +3328,25 @@ public static partial class Program
         Check("custom profile: default fallback",
             HudProfileMatcher.Select(profiles, "su_27sm")?.Id == "default");
 
+        var themedLayout = HudDefaults.CreateLayout();
+        themedLayout.Profiles.Add(new HudProfileDef
+        {
+            Id = "f16dark", Match = { "f_16c*" }, Theme = "dark",
+        });
+        var themed = new HudCustomizationSet
+        {
+            Layout = themedLayout,
+            Text = HudDefaults.CreateText(),
+            Theme = HudDefaults.CreateTheme(),
+            BaseDirectory = "",
+        };
+        themed.Theme.Themes["dark"] = new HudThemeTokens { FontFamily = "Microsoft YaHei UI" };
+        themed.EffectiveLayout = themed.BuildEffectiveLayout("f_16c_block_52_aesa");
+        Check("custom profile: theme id follows the aircraft profile",
+            themed.ActiveProfileId == "f16dark"
+            && themed.ActiveThemeId == "dark"
+            && themed.ResolveTheme().FontFamily == "Microsoft YaHei UI");
+
         string? customDir = null;
         try
         {

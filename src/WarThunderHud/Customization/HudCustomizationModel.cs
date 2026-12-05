@@ -227,6 +227,8 @@ public sealed class HudProfileDef
     [JsonPropertyName("id")] public string Id { get; set; } = "";
     /// <summary>机型匹配：精确机型、<c>f_16c*</c> 前缀通配、<c>*</c> 默认。</summary>
     [JsonPropertyName("match")] public List<string> Match { get; set; } = new();
+    /// <summary>该机型使用的主题 id（hud-theme.json 的 key）；空 = default。</summary>
+    [JsonPropertyName("theme")] public string? Theme { get; set; }
     [JsonPropertyName("groups")] public Dictionary<string, HudGroupOverride> Groups { get; set; } = new();
     [JsonPropertyName("modules")] public Dictionary<string, HudModuleOverride> Modules { get; set; } = new();
 }

@@ -22,6 +22,9 @@ public sealed class HudCustomizationSet
     /// <summary>已应用当前机型配置档的布局（渲染层读这一份，不直接改原始 Layout）。</summary>
     public HudLayoutFile EffectiveLayout { get; set; } = null!;
 
+    /// <summary>当前机型配置档指定的主题 id；null/空 = default。</summary>
+    public string? ActiveThemeId { get; set; }
+
     public string LayoutPath => Path.Combine(BaseDirectory, HudCustomizationLoader.LayoutFileName);
     public string TextPath => Path.Combine(BaseDirectory, HudCustomizationLoader.TextFileName);
     public string ThemePath => Path.Combine(BaseDirectory, HudCustomizationLoader.ThemeFileName);
@@ -35,6 +38,7 @@ public sealed class HudCustomizationSet
         var profile = HudProfileMatcher.Select(clone.Profiles, vehicleType);
         HudProfileMatcher.Apply(clone, profile);
         ActiveProfileId = profile?.Id;
+        ActiveThemeId = profile?.Theme;
         return clone;
     }
 
@@ -45,7 +49,8 @@ public sealed class HudCustomizationSet
 
     public HudThemeTokens ResolveTheme(string? id = null)
     {
-        if (id is not null && Theme.Themes.TryGetValue(id, out var named)) return named;
+        id ??= ActiveThemeId;
+        if (!string.IsNullOrWhiteSpace(id) && Theme.Themes.TryGetValue(id!, out var named)) return named;
         if (Theme.Themes.TryGetValue("default", out var fallback)) return fallback;
         return HudDefaults.CreateTheme().Themes["default"];
     }
