@@ -336,15 +336,6 @@ internal sealed class CustomizationForm : Form
     private TabPage BuildThemeTab()
     {
         var page = new TabPage("全局主题（高级）");
-        var note = new Label
-        {
-            Dock = DockStyle.Bottom,
-            Height = 54,
-            Padding = new Padding(8, 4, 8, 0),
-            ForeColor = Color.DimGray,
-            Text = "提示：字号 16 = 100%，20 = 125%；删除颜色 token 会回退内置颜色。修改后点「全局保存」生效。",
-        };
-        page.Controls.Add(note);
         page.Controls.Add(BuildThemeSection());
         return page;
     }
