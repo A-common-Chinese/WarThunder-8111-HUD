@@ -30,6 +30,7 @@ internal sealed class CustomizationForm : Form
     private bool _suppressTextDeletePrompt;
     private bool _suppressColorDeletePrompt;
     private InfoWindow? _infoWindow;
+    private TabControl? _rightTabs;
     private readonly Label _activeThemeLabel = new() { AutoSize = true, Padding = new Padding(10, 8, 0, 0), ForeColor = Color.DimGray };
 
 
@@ -113,7 +114,32 @@ internal sealed class CustomizationForm : Form
     {
         string title;
         string body;
-        if (_tree.SelectedNode?.Tag is NodeRef node)
+        if (_rightTabs?.SelectedIndex == 1 && _textGrid.CurrentRow is not null)
+        {
+            var key = _textGrid.CurrentRow.Cells["key"].Value?.ToString() ?? "";
+            title = "文本覆盖 · " + key;
+            body = "文本覆盖：修改这个 key 对应的显示文字。\n\n保存在 hud-text.json。\n\n删除后恢复默认文字。";
+        }
+        else if (_rightTabs?.SelectedIndex == 2)
+        {
+            if (_colorGrid.CurrentRow is not null)
+            {
+                var token = _colorGrid.CurrentRow.Cells["name"].Value?.ToString() ?? "";
+                title = "颜色 token · " + token;
+                body = InfoCatalog.ForToken(token);
+            }
+            else
+            {
+                title = "主题 · " + (_themeCombo.SelectedItem as string ?? "default");
+                body = "主题：字体、字号、字重、斜体和颜色 token 的集合。\n\n当前生效主题由机型配置档决定；这里选择的是要编辑的主题。";
+            }
+        }
+        else if (_rightTabs?.SelectedIndex == 0 && _contextGrid.CurrentRow?.Tag is ContextRow row && row.Slot is not null)
+        {
+            title = "槽位 · " + SlotName(FindSlotId(row));
+            body = InfoCatalog.ForNode("slot", "", "", "", row.Element is null ? "" : "", FindSlotId(row));
+        }
+        else if (_tree.SelectedNode?.Tag is NodeRef node)
         {
             title = node.Kind switch
             {
@@ -127,16 +153,10 @@ internal sealed class CustomizationForm : Form
             };
             body = InfoCatalog.ForNode(node.Kind, node.GroupId, node.RegionId, node.ModuleId, node.ElementId, node.SlotId);
         }
-        else if (_colorGrid.CurrentRow is not null)
-        {
-            var token = _colorGrid.CurrentRow.Cells["name"].Value?.ToString() ?? "";
-            title = "颜色 token · " + token;
-            body = InfoCatalog.ForToken(token);
-        }
         else
         {
             title = "信息";
-            body = "先在左侧选择模块或槽位。";
+            body = "先在左侧选择模块或槽位，或选中右侧表格里的一行。";
         }
         if (_infoWindow is null || _infoWindow.IsDisposed)
         {
@@ -145,6 +165,18 @@ internal sealed class CustomizationForm : Form
         }
         _infoWindow.SetTopic(title, body);
         _infoWindow.Activate();
+    }
+
+    private string FindSlotId(ContextRow row)
+    {
+        if (row.Slot is null) return "";
+        foreach (var module in _set.Layout.Modules.Values)
+        {
+            foreach (var (id, slot) in module.Slots) if (ReferenceEquals(slot, row.Slot)) return id;
+            foreach (var element in module.Elements.Values)
+                foreach (var (id, slot) in element.Slots) if (ReferenceEquals(slot, row.Slot)) return id;
+        }
+        return "";
     }
 
     private void ShowHelp()
@@ -306,6 +338,7 @@ internal sealed class CustomizationForm : Form
         split.Panel1.Controls.Add(_tree);
 
         var rightTabs = new TabControl { Dock = DockStyle.Fill };
+        _rightTabs = rightTabs;
         rightTabs.TabPages.Add(BuildContextTab());
         rightTabs.TabPages.Add(BuildAllTextTab());
         rightTabs.TabPages.Add(BuildThemeTab());
