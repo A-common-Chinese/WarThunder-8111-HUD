@@ -505,6 +505,8 @@ internal sealed class CustomizationForm : Form
         public string TextKey = "";
         public HudSlotDef? Slot;
         public HudElementDef? Element;
+        public bool CanColor = true;
+        public bool CanFormula = true;
     }
 
     private void BuildContext(NodeRef node)
@@ -529,8 +531,12 @@ internal sealed class CustomizationForm : Form
         {
             case "module":
                 foreach (var (slotId, slot) in module.Slots)
+                {
+                    var visual = slotId is "value" or "currentMark" or "targetMark" or "text";
                     AddContextRow(node, module.Slots.Count > 0 ? $"模块槽位 · {SlotName(slotId)}" : slotId,
-                        node.ModuleId + "." + slotId, slot, null);
+                        node.ModuleId + "." + slotId, slot, null,
+                        canColor: visual, canFormula: slot.Type != HudSlotType.Color);
+                }
                 foreach (var (elementId, element) in module.Elements)
                 {
                     AddContextRow(node, $"{ElementName(elementId)} · 行标签",
@@ -540,7 +546,8 @@ internal sealed class CustomizationForm : Form
                             node.ModuleId + "." + elementId + ".value", valueSlot, null, element);
                     foreach (var (slotId, slot) in element.Slots.Where(p => p.Key != "value"))
                         AddContextRow(node, $"{ElementName(elementId)} · {SlotName(slotId)}",
-                            node.ModuleId + "." + elementId + "." + slotId, slot, null);
+                            node.ModuleId + "." + elementId + "." + slotId, slot, null,
+                            canColor: slot.Type == HudSlotType.Color, canFormula: slot.Type != HudSlotType.Color);
                 }
                 break;
             case "element":
@@ -550,20 +557,25 @@ internal sealed class CustomizationForm : Form
                         null, elementDef.Text?.Literal ?? "", elementDef);
                     foreach (var (slotId, slot) in elementDef.Slots)
                         AddContextRow(node, SlotName(slotId), node.ModuleId + "." + node.ElementId + "." + slotId,
-                            slot, null);
+                            slot, null,
+                            canColor: slotId == "value" || slot.Type == HudSlotType.Color,
+                            canFormula: slot.Type != HudSlotType.Color);
                 }
                 break;
             case "slot":
                 var key = node.ElementId.Length > 0
                     ? node.ModuleId + "." + node.ElementId + "." + node.SlotId
                     : node.ModuleId + "." + node.SlotId;
-                if (node.Model is HudSlotDef slotDef) AddContextRow(node, SlotName(node.SlotId), key, slotDef, null);
+                if (node.Model is HudSlotDef slotDef)
+                    AddContextRow(node, SlotName(node.SlotId), key, slotDef, null,
+                        canColor: node.SlotId is "value" or "text" || slotDef.Type == HudSlotType.Color,
+                        canFormula: slotDef.Type != HudSlotType.Color);
                 break;
         }
     }
 
     private void AddContextRow(NodeRef node, string item, string textKey, HudSlotDef? slot, string? fallbackText,
-                               HudElementDef? element = null)
+                               HudElementDef? element = null, bool canColor = true, bool canFormula = true)
     {
         var currentText = _set.Text.Resolve(textKey, _set.ActiveProfileId)
                           ?? fallbackText
@@ -571,8 +583,24 @@ internal sealed class CustomizationForm : Form
                           ?? "";
         var formula = slot?.Expression ?? "";
         var color = slot?.Style?.Color ?? element?.Style?.Color ?? "";
-        var index = _contextGrid.Rows.Add(item, currentText, formula, color);
-        _contextGrid.Rows[index].Tag = new ContextRow { TextKey = textKey, Slot = slot, Element = element };
+        var index = _contextGrid.Rows.Add(item, currentText, formula, canColor ? color : "—");
+        var row = _contextGrid.Rows[index];
+        row.Tag = new ContextRow
+        {
+            TextKey = textKey, Slot = slot, Element = element,
+            CanColor = canColor, CanFormula = canFormula,
+        };
+        if (!canColor) row.Cells["color"].ReadOnly = true;
+        if (!canFormula)
+        {
+            row.Cells["formula"].ReadOnly = true;
+            row.Cells["formula"].Value = "";
+        }
+        if (slot?.Type == HudSlotType.Color)
+        {
+            row.Cells["text"].ReadOnly = true;
+            row.Cells["text"].Value = "";
+        }
     }
 
     private void OnContextCellEndEdit(object? sender, DataGridViewCellEventArgs e)
@@ -580,18 +608,19 @@ internal sealed class CustomizationForm : Form
         if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
         if (_contextGrid.Rows[e.RowIndex].Tag is not ContextRow row) return;
         var value = _contextGrid.Rows[e.RowIndex].Cells[e.ColumnIndex].Value?.ToString() ?? "";
+        if (e.ColumnIndex == 1 && row.Slot?.Type == HudSlotType.Color) return;
         if (e.ColumnIndex == 1)
         {
             if (string.IsNullOrEmpty(value)) _set.Text.Texts.Remove(row.TextKey);
             else _set.Text.Texts[row.TextKey] = value;
             _presetStatus.Text = "文本已修改，保存至本机设置后生效";
         }
-        else if (e.ColumnIndex == 2 && row.Slot is not null)
+        else if (e.ColumnIndex == 2 && row.Slot is not null && row.CanFormula)
         {
             row.Slot.Expression = string.IsNullOrWhiteSpace(value) ? null : value;
             _presetStatus.Text = "公式已修改，保存至本机设置后生效";
         }
-        else if (e.ColumnIndex == 3)
+        else if (e.ColumnIndex == 3 && row.CanColor)
         {
             var style = row.Slot?.Style ?? row.Element?.Style;
             if (style is null)
