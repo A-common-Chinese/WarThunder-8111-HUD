@@ -31,6 +31,8 @@ internal sealed class CustomizationForm : Form
     private bool _suppressColorDeletePrompt;
     private InfoWindow? _infoWindow;
     private TabControl? _rightTabs;
+    private string? _infoTitle;
+    private string? _infoBody;
     private readonly Label _activeThemeLabel = new() { AutoSize = true, Padding = new Padding(10, 8, 0, 0), ForeColor = Color.DimGray };
 
 
@@ -81,6 +83,23 @@ internal sealed class CustomizationForm : Form
         _contextGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "formula", HeaderText = "显示公式（写入 hud-layout.json）", FillWeight = 27 });
         _contextGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "color", HeaderText = "颜色（主题名 / #RRGGBB）", FillWeight = 18 });
         _contextGrid.CellEndEdit += OnContextCellEndEdit;
+        _contextGrid.CellEnter += (_, e) =>
+        {
+            if (e.RowIndex >= 0 && _contextGrid.Rows[e.RowIndex].Tag is ContextRow row)
+                SetInfo("槽位 · " + SlotName(FindSlotId(row)),
+                    InfoCatalog.ForNode("slot", "", "", "", row.Element is null ? "" : "", FindSlotId(row)));
+        };
+        _textGrid.CellEnter += (_, e) =>
+        {
+            if (e.RowIndex >= 0 && _textGrid.Rows[e.RowIndex].Cells["key"].Value is string key)
+                SetInfo("文本覆盖 · " + key,
+                    "文本覆盖：修改这个 key 对应的显示文字。\n\n保存在 hud-text.json。\n\n删除后恢复默认文字。");
+        };
+        _colorGrid.CellEnter += (_, e) =>
+        {
+            if (e.RowIndex >= 0 && _colorGrid.Rows[e.RowIndex].Cells["name"].Value is string token)
+                SetInfo("颜色 token · " + token, InfoCatalog.ForToken(token));
+        };
 
         var workspace = BuildWorkspace();
 
@@ -112,6 +131,17 @@ internal sealed class CustomizationForm : Form
 
     private void ShowInfo()
     {
+        if (_infoTitle is not null && _infoBody is not null)
+        {
+            if (_infoWindow is null || _infoWindow.IsDisposed)
+            {
+                _infoWindow = new InfoWindow();
+                _infoWindow.Show(this);
+            }
+            _infoWindow.SetTopic(_infoTitle, _infoBody);
+            _infoWindow.Activate();
+            return;
+        }
         string title;
         string body;
         if (_rightTabs?.SelectedIndex == 1 && _textGrid.CurrentRow is not null)
@@ -603,8 +633,26 @@ internal sealed class CustomizationForm : Form
         public bool CanFormula = true;
     }
 
+    private void SetInfo(string title, string body)
+    {
+        _infoTitle = title;
+        _infoBody = body;
+        if (_infoWindow is not null && !_infoWindow.IsDisposed)
+            _infoWindow.SetTopic(title, body);
+    }
+
     private void BuildContext(NodeRef node)
     {
+        SetInfo(node.Kind switch
+        {
+            "module" => "模块 · " + ModuleName(node.ModuleId),
+            "element" => "元素 · " + ElementName(node.ElementId),
+            "slot" => "槽位 · " + SlotName(node.SlotId),
+            "group" => "区块 · " + GroupName(node.GroupId),
+            "region" => "区域 · " + RegionName(node.RegionId),
+            "profile" => "机型配置档",
+            _ => "信息",
+        }, InfoCatalog.ForNode(node.Kind, node.GroupId, node.RegionId, node.ModuleId, node.ElementId, node.SlotId));
         _contextGrid.Rows.Clear();
         _contextPath.Text = node.Kind switch
         {
