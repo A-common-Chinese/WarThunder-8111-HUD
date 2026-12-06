@@ -36,6 +36,7 @@ public sealed partial class EditorWindow
             BuildTree();
             MarkDirty();
             StatusText.Text = "已应用：" + info.Name;
+            WtHud.Customization.HudReloadSignal.Notify();
         }
         catch (Exception ex)
         {

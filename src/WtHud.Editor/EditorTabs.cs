@@ -127,6 +127,7 @@ public sealed class TextEditorWindow : Window
             MessageBox.Show(error, "保存失败", MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
+        WtHud.Customization.HudReloadSignal.Notify();
         MessageBox.Show("文本已保存。", "全部文本", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 }
@@ -218,6 +219,7 @@ public sealed class ThemeEditorWindow : Window
             MessageBox.Show(error, "保存失败", MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
+        WtHud.Customization.HudReloadSignal.Notify();
         MessageBox.Show("主题已保存。", "全局主题", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 }

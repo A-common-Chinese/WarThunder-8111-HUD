@@ -1393,6 +1393,7 @@ public static partial class Program
                           $"ki={cfg.FormationKi:F4} kv={cfg.FormationKv:F2}) " +
                           $"playerName={(string.IsNullOrWhiteSpace(cfg.PlayerName) ? "(empty)" : cfg.PlayerName)}");
         overlayRef = overlay;
+        WtHud.Customization.HudReloadSignal.StartListening(() => ReloadCustomization(HudConfig.Load()));
         int hotkeyFails = overlay.ApplyHotkeys(cfg);
         if (hotkeyFails > 0)
         {

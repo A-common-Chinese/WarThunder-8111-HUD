@@ -129,6 +129,7 @@ public sealed partial class EditorWindow : System.Windows.Window
         DirtyText.Text = "● 已保存";
         DirtyText.Foreground = (Brush)FindResource("SuccessBrush");
         StatusText.Text = "已保存至 " + _set.BaseDirectory;
+        WtHud.Customization.HudReloadSignal.Notify();
     }
 
     private void MarkDirty()
