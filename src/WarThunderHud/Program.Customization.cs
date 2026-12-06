@@ -14,6 +14,7 @@ public static partial class Program
 {
     /// <summary>当前进程使用的 0.6 自定义配置；MFD 编辑器保存后原地替换。</summary>
     internal static HudCustomizationSet? CurrentCustomization { get; private set; }
+    private static bool _customizationEditorOpen;
 
     internal static void ReloadCustomization(HudConfig cfg, string? vehicle = null)
     {
@@ -38,6 +39,10 @@ public static partial class Program
         var mfd = _mfdPanel;
         var mfdWasVisible = mfd is { Visible: true };
         if (mfdWasVisible) mfd!.Hide();
+
+        // 编辑器期间隐藏 HUD，避免调试强制绘制/普通 HUD 盖住编辑器。
+        _customizationEditorOpen = true;
+        overlayRef?.SetVisible(false);
         try
         {
             using var process = Process.Start(new ProcessStartInfo
@@ -50,6 +55,7 @@ public static partial class Program
         }
         finally
         {
+            _customizationEditorOpen = false;
             if (mfdWasVisible && mfd is { IsDisposed: false })
             {
                 mfd.Show();

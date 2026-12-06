@@ -1642,7 +1642,8 @@ public static partial class Program
                 // 那个开关连同字段已经删除（见 HudConfig 注释），别再给它加回来的口子。
                 // 覆盖层窗口检测优先；无窗口的注入式覆盖层（Steam 新版）靠光标启发式。
                 // 面板打开时强制显示，避免调设置时被覆盖层状态挡住。
-                bool wantVisible = ((foreground && !cursorOverlayMode) || settingsOpen) && !steamOverlay;
+                bool wantVisible = ((foreground && !cursorOverlayMode) || settingsOpen) && !steamOverlay
+                    && !_customizationEditorOpen;
                 if (overlay.IsVisible != wantVisible) overlay.SetVisible(wantVisible);
 
                 // 面板打开时把覆盖层压到面板下面：HUD 仍可见（预览设置效果），
@@ -2017,7 +2018,7 @@ public static partial class Program
             bool stationary = snap.IasKmh < cfg.GroundHideSpeedKmh;
             bool hiddenOnGround = cfg.HideOnGround && onGround && stationary && !demo;
             bool draw = show && !hiddenByGameUi && !hiddenOnGround && (flying || demo);
-        if (cfg.DebugShowAll) draw = true;   // 开发调试：无视隐藏状态
+        if (cfg.DebugShowAll && !_customizationEditorOpen) draw = true;   // 开发调试：无视隐藏状态
             // 隐藏状态变化打一行日志（带生效来源），排查「按了键 HUD 不放行」时只看这一行。
             if (hiddenByGameUi != hideLogged)
             {
