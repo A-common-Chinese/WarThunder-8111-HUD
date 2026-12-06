@@ -1,0 +1,223 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 A-common-Chinese
+// This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
+
+using System.Collections.ObjectModel;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using WtHud.Customization;
+using WtHud.Hud;
+
+namespace WtHud.UI.EditorWpf;
+
+public sealed partial class EditorWindow
+{
+    private void OnOpenText(object sender, MouseButtonEventArgs e)
+    {
+        var win = new TextEditorWindow(_set) { Owner = this };
+        win.ShowDialog();
+    }
+
+    private void OnOpenTheme(object sender, MouseButtonEventArgs e)
+    {
+        var win = new ThemeEditorWindow(_set) { Owner = this };
+        win.ShowDialog();
+    }
+}
+
+public sealed class TextRow
+{
+    public string Key { get; set; } = "";
+    public string Value { get; set; } = "";
+}
+
+public sealed class ColorRow
+{
+    public string Token { get; set; } = "";
+    public string Value { get; set; } = "";
+}
+
+internal static class EditorUi
+{
+    public static readonly Brush Background = new SolidColorBrush(Color.FromRgb(0x15, 0x18, 0x1E));
+    public static readonly Brush Panel = new SolidColorBrush(Color.FromRgb(0x1B, 0x20, 0x28));
+    public static readonly Brush Input = new SolidColorBrush(Color.FromRgb(0x11, 0x15, 0x1B));
+    public static readonly Brush Border = new SolidColorBrush(Color.FromRgb(0x30, 0x37, 0x46));
+    public static readonly Brush Text = new SolidColorBrush(Color.FromRgb(0xE6, 0xED, 0xF3));
+    public static readonly Brush Muted = new SolidColorBrush(Color.FromRgb(0x8B, 0x98, 0xA9));
+    public static readonly Brush Accent = new SolidColorBrush(Color.FromRgb(0x55, 0xD6, 0xA2));
+
+    public static Button Button(string text) => new()
+    {
+        Content = text,
+        Padding = new Thickness(12, 6, 12, 6),
+        Margin = new Thickness(0, 0, 8, 0),
+        Background = Panel,
+        Foreground = Text,
+        BorderBrush = Border,
+    };
+}
+
+public sealed class TextEditorWindow : Window
+{
+    private readonly HudCustomizationSet _set;
+    private readonly ObservableCollection<TextRow> _rows;
+    private readonly DataGrid _grid;
+
+    public TextEditorWindow(HudCustomizationSet set)
+    {
+        _set = set;
+        Title = "全部文本 · hud-text.json";
+        Width = 900;
+        Height = 650;
+        Background = EditorUi.Background;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        _rows = new ObservableCollection<TextRow>(_set.Text.Texts
+            .OrderBy(p => p.Key, StringComparer.Ordinal)
+            .Select(p => new TextRow { Key = p.Key, Value = p.Value }));
+        _grid = new DataGrid
+        {
+            ItemsSource = _rows,
+            AutoGenerateColumns = false,
+            CanUserAddRows = false,
+            Background = EditorUi.Input,
+            Foreground = EditorUi.Text,
+            RowBackground = EditorUi.Input,
+            AlternatingRowBackground = EditorUi.Panel,
+            GridLinesVisibility = DataGridGridLinesVisibility.Horizontal,
+            Margin = new Thickness(12),
+        };
+        _grid.Columns.Add(new DataGridTextColumn { Header = "Key（module.slot）", Binding = new System.Windows.Data.Binding(nameof(TextRow.Key)) { UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged }, Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
+        _grid.Columns.Add(new DataGridTextColumn { Header = "文本", Binding = new System.Windows.Data.Binding(nameof(TextRow.Value)) { UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged }, Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
+
+        var bar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(12, 12, 12, 0) };
+        var add = EditorUi.Button("新增一行");
+        add.Click += (_, _) => _rows.Add(new TextRow());
+        var del = EditorUi.Button("删除选中");
+        del.Click += (_, _) => { if (_grid.SelectedItem is TextRow row) _rows.Remove(row); };
+        var save = EditorUi.Button("保存");
+        save.Background = EditorUi.Accent;
+        save.Foreground = new SolidColorBrush(Color.FromRgb(0x0D, 0x20, 0x18));
+        save.Click += (_, _) => Save();
+        bar.Children.Add(add);
+        bar.Children.Add(del);
+        bar.Children.Add(save);
+
+        var root = new DockPanel();
+        DockPanel.SetDock(bar, Dock.Top);
+        root.Children.Add(bar);
+        root.Children.Add(_grid);
+        Content = root;
+    }
+
+    private void Save()
+    {
+        var texts = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var row in _rows)
+        {
+            var key = row.Key.Trim();
+            if (key.Length > 0) texts[key] = row.Value;
+        }
+        _set.Text.Texts = texts;
+        var error = _set.SaveAll();
+        if (error is not null)
+        {
+            MessageBox.Show(error, "保存失败", MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+        MessageBox.Show("文本已保存。", "全部文本", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+}
+
+public sealed class ThemeEditorWindow : Window
+{
+    private readonly HudCustomizationSet _set;
+    private readonly ComboBox _themes;
+    private readonly DataGrid _grid;
+    private ObservableCollection<ColorRow> _rows = new();
+
+    public ThemeEditorWindow(HudCustomizationSet set)
+    {
+        _set = set;
+        Title = "全局主题 · hud-theme.json";
+        Width = 820;
+        Height = 620;
+        Background = EditorUi.Background;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+
+        _themes = new ComboBox { Width = 260, Margin = new Thickness(12), Background = EditorUi.Input, Foreground = EditorUi.Text };
+        foreach (var id in _set.Theme.Themes.Keys.OrderBy(k => k, StringComparer.Ordinal)) _themes.Items.Add(id);
+        _themes.SelectedItem = _set.ActiveThemeId is { } active && _set.Theme.Themes.ContainsKey(active) ? active : "default";
+        _themes.SelectionChanged += (_, _) => LoadTheme();
+
+        _grid = new DataGrid
+        {
+            AutoGenerateColumns = false,
+            CanUserAddRows = false,
+            Background = EditorUi.Input,
+            Foreground = EditorUi.Text,
+            RowBackground = EditorUi.Input,
+            AlternatingRowBackground = EditorUi.Panel,
+            GridLinesVisibility = DataGridGridLinesVisibility.Horizontal,
+            Margin = new Thickness(12, 0, 12, 12),
+        };
+        _grid.Columns.Add(new DataGridTextColumn { Header = "颜色 token", Binding = new System.Windows.Data.Binding(nameof(ColorRow.Token)) { UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged }, Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
+        _grid.Columns.Add(new DataGridTextColumn { Header = "值（#RRGGBB / 主题名）", Binding = new System.Windows.Data.Binding(nameof(ColorRow.Value)) { UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged }, Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
+
+        var bar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(12, 0, 12, 0) };
+        var add = EditorUi.Button("新增颜色");
+        add.Click += (_, _) => _rows.Add(new ColorRow());
+        var del = EditorUi.Button("删除选中");
+        del.Click += (_, _) => { if (_grid.SelectedItem is ColorRow row) _rows.Remove(row); };
+        var save = EditorUi.Button("保存");
+        save.Background = EditorUi.Accent;
+        save.Foreground = new SolidColorBrush(Color.FromRgb(0x0D, 0x20, 0x18));
+        save.Click += (_, _) => Save();
+        bar.Children.Add(add);
+        bar.Children.Add(del);
+        bar.Children.Add(save);
+
+        var top = new StackPanel { Orientation = Orientation.Horizontal };
+        top.Children.Add(new TextBlock { Text = "主题", Foreground = EditorUi.Muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) });
+        top.Children.Add(_themes);
+
+        var root = new DockPanel();
+        DockPanel.SetDock(top, Dock.Top);
+        DockPanel.SetDock(bar, Dock.Top);
+        root.Children.Add(top);
+        root.Children.Add(bar);
+        root.Children.Add(_grid);
+        Content = root;
+        LoadTheme();
+    }
+
+    private void LoadTheme()
+    {
+        if (_themes.SelectedItem is not string id || !_set.Theme.Themes.TryGetValue(id, out var tokens)) return;
+        _rows = new ObservableCollection<ColorRow>(tokens.Colors
+            .OrderBy(p => p.Key, StringComparer.Ordinal)
+            .Select(p => new ColorRow { Token = p.Key, Value = p.Value }));
+        _grid.ItemsSource = _rows;
+    }
+
+    private void Save()
+    {
+        if (_themes.SelectedItem is not string id || !_set.Theme.Themes.TryGetValue(id, out var tokens)) return;
+        var colors = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var row in _rows)
+        {
+            var token = row.Token.Trim();
+            if (token.Length > 0) colors[token] = row.Value;
+        }
+        tokens.Colors = colors;
+        var error = _set.SaveAll();
+        if (error is not null)
+        {
+            MessageBox.Show(error, "保存失败", MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+        MessageBox.Show("主题已保存。", "全局主题", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+}

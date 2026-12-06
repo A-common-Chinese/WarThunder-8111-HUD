@@ -113,10 +113,10 @@
                         <Border Background="{DynamicResource RaisedBrush}" CornerRadius="8" Padding="14,7" Margin="0,0,6,0">
                             <TextBlock Text="编辑" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" />
                         </Border>
-                        <Border Padding="14,7" Margin="0,0,6,0">
+                        <Border Padding="14,7" Margin="0,0,6,0" Cursor="Hand" MouseLeftButtonUp="OnOpenText">
                             <TextBlock Text="全部文本" Foreground="{DynamicResource TextMutedBrush}" />
                         </Border>
-                        <Border Padding="14,7">
+                        <Border Padding="14,7" Cursor="Hand" MouseLeftButtonUp="OnOpenTheme">
                             <TextBlock Text="全局主题" Foreground="{DynamicResource TextMutedBrush}" />
                         </Border>
                     </StackPanel>
