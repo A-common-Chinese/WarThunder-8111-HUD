@@ -3,31 +3,31 @@
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime">
 
     <!-- 与 src/WarThunderHud/UI/DesignTokens.cs 保持一致 -->
-    <Color x:Key="WindowBackgroundColor">#0B0C10</Color>
-    <Color x:Key="WindowColor">#15181E</Color>
-    <Color x:Key="TitleBarColor">#1A1E25</Color>
-    <Color x:Key="HeaderColor">#171B22</Color>
-    <Color x:Key="PanelColor">#171B22</Color>
-    <Color x:Key="PanelAltColor">#1B2028</Color>
-    <Color x:Key="InputColor">#11151B</Color>
-    <Color x:Key="RaisedColor">#20252E</Color>
-    <Color x:Key="RaisedHoverColor">#262C37</Color>
-    <Color x:Key="SelectionColor">#1C352C</Color>
-    <Color x:Key="SelectionBorderColor">#55D6A2</Color>
-    <Color x:Key="BorderColor">#252B35</Color>
-    <Color x:Key="BorderStrongColor">#303746</Color>
-    <Color x:Key="DividerColor">#2A303A</Color>
-    <Color x:Key="TextColor">#E6EDF3</Color>
-    <Color x:Key="TextSecondaryColor">#AAB6C6</Color>
-    <Color x:Key="TextMutedColor">#6F7B8A</Color>
-    <Color x:Key="TextDisabledColor">#66717E</Color>
-    <Color x:Key="TextInverseColor">#0D2018</Color>
-    <Color x:Key="AccentColor">#55D6A2</Color>
-    <Color x:Key="AccentHoverColor">#6FE3B3</Color>
-    <Color x:Key="AccentPressedColor">#45BF8F</Color>
-    <Color x:Key="WarningColor">#FFB347</Color>
-    <Color x:Key="DangerColor">#FF5A3C</Color>
-    <Color x:Key="InfoColor">#8FC6E8</Color>
+    <Color x:Key="WindowBackgroundColor">#0A2E63</Color>
+    <Color x:Key="WindowColor">#0B2F63</Color>
+    <Color x:Key="TitleBarColor">#082958</Color>
+    <Color x:Key="HeaderColor">#0B346B</Color>
+    <Color x:Key="PanelColor">#0B346B</Color>
+    <Color x:Key="PanelAltColor">#12488E</Color>
+    <Color x:Key="InputColor">#082958</Color>
+    <Color x:Key="RaisedColor">#0D3A79</Color>
+    <Color x:Key="RaisedHoverColor">#164E96</Color>
+    <Color x:Key="SelectionColor">#1A5A9E</Color>
+    <Color x:Key="SelectionBorderColor">#8DEBFF</Color>
+    <Color x:Key="BorderColor">#2A6299</Color>
+    <Color x:Key="BorderStrongColor">#6FB9F0</Color>
+    <Color x:Key="DividerColor">#24557F</Color>
+    <Color x:Key="TextColor">#F5FBFF</Color>
+    <Color x:Key="TextSecondaryColor">#C6E3FF</Color>
+    <Color x:Key="TextMutedColor">#8FB9E0</Color>
+    <Color x:Key="TextDisabledColor">#6F94B8</Color>
+    <Color x:Key="TextInverseColor">#06284F</Color>
+    <Color x:Key="AccentColor">#8DEBFF</Color>
+    <Color x:Key="AccentHoverColor">#B3F4FF</Color>
+    <Color x:Key="AccentPressedColor">#5CC8E8</Color>
+    <Color x:Key="WarningColor">#FFD166</Color>
+    <Color x:Key="DangerColor">#FF6B6B</Color>
+    <Color x:Key="InfoColor">#C6E3FF</Color>
 
     <SolidColorBrush x:Key="WindowBackgroundBrush" Color="{StaticResource WindowBackgroundColor}" />
     <SolidColorBrush x:Key="WindowBrush" Color="{StaticResource WindowColor}" />
@@ -54,6 +54,48 @@
     <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource WarningColor}" />
     <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource DangerColor}" />
     <SolidColorBrush x:Key="InfoBrush" Color="{StaticResource InfoColor}" />
+
+
+    <DrawingBrush x:Key="BlueprintGridBrush" TileMode="Tile"
+                  Viewport="0,0,120,120" ViewportUnits="Absolute" Stretch="None">
+        <DrawingBrush.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="{StaticResource WindowBackgroundBrush}">
+                    <GeometryDrawing.Geometry>
+                        <RectangleGeometry Rect="0,0,120,120" />
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing>
+                    <GeometryDrawing.Pen>
+                        <Pen Brush="#474E8FCF" Thickness="1" />
+                    </GeometryDrawing.Pen>
+                    <GeometryDrawing.Geometry>
+                        <GeometryGroup>
+                            <LineGeometry StartPoint="24,0" EndPoint="24,120" />
+                            <LineGeometry StartPoint="48,0" EndPoint="48,120" />
+                            <LineGeometry StartPoint="72,0" EndPoint="72,120" />
+                            <LineGeometry StartPoint="96,0" EndPoint="96,120" />
+                            <LineGeometry StartPoint="0,24" EndPoint="120,24" />
+                            <LineGeometry StartPoint="0,48" EndPoint="120,48" />
+                            <LineGeometry StartPoint="0,72" EndPoint="120,72" />
+                            <LineGeometry StartPoint="0,96" EndPoint="120,96" />
+                        </GeometryGroup>
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing>
+                    <GeometryDrawing.Pen>
+                        <Pen Brush="#726FB9F0" Thickness="1" />
+                    </GeometryDrawing.Pen>
+                    <GeometryDrawing.Geometry>
+                        <GeometryGroup>
+                            <LineGeometry StartPoint="0,0" EndPoint="120,0" />
+                            <LineGeometry StartPoint="0,0" EndPoint="0,120" />
+                        </GeometryGroup>
+                    </GeometryDrawing.Geometry>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
 
     <FontFamily x:Key="UiFontFamily">Microsoft YaHei UI</FontFamily>
     <FontFamily x:Key="MonoFontFamily">Consolas</FontFamily>
