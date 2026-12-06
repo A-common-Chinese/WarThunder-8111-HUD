@@ -9,6 +9,7 @@
     <AssemblyName>WtHud.Core</AssemblyName>
     <UseWindowsForms>true</UseWindowsForms>
     <InvariantGlobalization>true</InvariantGlobalization>
+  <Version>0.6.1</Version>
   </PropertyGroup>
 
   <ItemGroup>
