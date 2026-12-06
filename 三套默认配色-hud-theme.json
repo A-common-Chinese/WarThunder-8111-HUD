@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "themes": {
+    "默认 绿色": {
+      "fontFamily": "Consolas",
+      "fontSize": 16,
+      "fontWeight": "Normal",
+      "italic": false,
+      "colors": {
+        "hud": "#3CFF6E",
+        "ink": "#E6F4FF",
+        "accent": "#8FC6E8",
+        "muted": "#9CC8E6",
+        "warn": "#FFB347",
+        "danger": "#FF5A3C",
+        "info": "#8FC6E8",
+        "success": "#7CFFB2",
+        "white": "#E6F4FF",
+        "green": "#7CFFB2",
+        "red": "#FF5A3C",
+        "orange": "#FFB347",
+        "yellow": "#FFD878",
+        "cyan": "#8FC6E8"
+      }
+    },
+    "默认 紫色": {
+      "fontFamily": "Consolas",
+      "fontSize": 16,
+      "fontWeight": "Normal",
+      "italic": false,
+      "colors": {
+        "hud": "#B36BFF",
+        "ink": "#F3E8FF",
+        "accent": "#D8B4FE",
+        "muted": "#A78BFA",
+        "warn": "#FFB347",
+        "danger": "#FF5A3C",
+        "info": "#D8B4FE",
+        "success": "#C9A7FF",
+        "white": "#F3E8FF",
+        "green": "#C9A7FF",
+        "red": "#FF5A3C",
+        "orange": "#FFB347",
+        "yellow": "#FFD878",
+        "cyan": "#B36BFF"
+      }
+    },
+    "默认 黄色": {
+      "fontFamily": "Consolas",
+      "fontSize": 16,
+      "fontWeight": "Normal",
+      "italic": false,
+      "colors": {
+        "hud": "#FFD84D",
+        "ink": "#FFF8E1",
+        "accent": "#FFE08A",
+        "muted": "#C9B47A",
+        "warn": "#FFB347",
+        "danger": "#FF5A3C",
+        "info": "#FFE08A",
+        "success": "#FFE68A",
+        "white": "#FFF8E1",
+        "green": "#FFD84D",
+        "red": "#FF5A3C",
+        "orange": "#FFB347",
+        "yellow": "#FFD84D",
+        "cyan": "#FFE08A"
+      }
+    }
+  }
+}

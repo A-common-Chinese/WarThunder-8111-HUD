@@ -31,6 +31,14 @@ foreach ($f in @("使用说明.txt", "使用教程.md", "编队速查卡.md", "�
     $src = Join-Path $root $f
     if (Test-Path $src) { Copy-Item $src $portable -Force }
 }
+$presetSource = Join-Path $root "presets"
+if (Test-Path $presetSource) {
+    New-Item -ItemType Directory -Force (Join-Path $portable "presets") | Out-Null
+    Copy-Item (Join-Path $presetSource "*.wthud-preset.json") (Join-Path $portable "presets") -Force
+}
+$themePack = Join-Path $root "三套默认配色-hud-theme.json"
+if (Test-Path $themePack) { Copy-Item $themePack $portable -Force }
+
 $docs = Join-Path $root "docs"
 if (Test-Path $docs) {
     New-Item -ItemType Directory -Force (Join-Path $portable "docs") | Out-Null

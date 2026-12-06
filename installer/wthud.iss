@@ -33,6 +33,8 @@ Source: "..\dist\installer\app\*"; DestDir: "{app}"; Flags: ignoreversion recurs
 Source: "..\使用教程.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\编队速查卡.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\公式速查卡.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\三套默认配色-hud-theme.json"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\presets\*.wthud-preset.json"; DestDir: "{app}\presets"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\WtHud"; Filename: "{app}\WtHud.exe"
