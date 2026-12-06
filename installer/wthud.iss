@@ -26,12 +26,10 @@ UninstallDisplayIcon={app}\WtHud.exe
 SetupIconFile=..\src\WarThunderHud\Resources\wthud.ico
 
 [Languages]
-Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Files]
 Source: "..\dist\installer\app\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "..\使用说明.txt"; DestDir: "{app}"; Flags: ignoreversion isreadme
 Source: "..\使用教程.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\编队速查卡.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\公式速查卡.md"; DestDir: "{app}"; Flags: ignoreversion

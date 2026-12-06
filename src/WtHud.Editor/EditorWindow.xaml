@@ -151,6 +151,7 @@
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
                                     <RowDefinition Height="*" />
                                 </Grid.RowDefinitions>
                                 <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
@@ -158,11 +159,20 @@
                                     <ComboBox x:Name="ThemeCombo" Width="220" SelectionChanged="OnThemeSelectionChanged" Background="{DynamicResource InputBrush}" Foreground="{DynamicResource TextBrush}" />
                                 </StackPanel>
                                 <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,10">
+                                    <TextBlock Text="字体" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <TextBox x:Name="ThemeFontBox" Width="160" Margin="0,0,12,0" Background="{DynamicResource InputBrush}" Foreground="{DynamicResource TextBrush}" />
+                                    <TextBlock Text="字号" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <TextBox x:Name="ThemeSizeBox" Width="60" Margin="0,0,12,0" Background="{DynamicResource InputBrush}" Foreground="{DynamicResource TextBrush}" />
+                                    <TextBlock Text="字重" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <TextBox x:Name="ThemeWeightBox" Width="90" Margin="0,0,12,0" Background="{DynamicResource InputBrush}" Foreground="{DynamicResource TextBrush}" />
+                                    <CheckBox x:Name="ThemeItalicCheck" Content="斜体" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,10">
                                     <Button Content="新增颜色" Click="OnColorAdd" Margin="0,0,8,0" />
                                     <Button Content="删除选中" Click="OnColorDelete" Margin="0,0,8,0" />
                                     <Button Content="保存主题" Click="OnThemeSave" />
                                 </StackPanel>
-                                <DataGrid Grid.Row="2" x:Name="ColorGrid" AutoGenerateColumns="False" CanUserAddRows="False"
+                                <DataGrid Grid.Row="3" x:Name="ColorGrid" AutoGenerateColumns="False" CanUserAddRows="False"
                                           Background="{DynamicResource InputBrush}" Foreground="{DynamicResource TextBrush}"
                                           RowBackground="{DynamicResource InputBrush}" AlternatingRowBackground="{DynamicResource PanelAltBrush}"
                                           BorderBrush="{DynamicResource BorderStrongBrush}" GridLinesVisibility="Horizontal">

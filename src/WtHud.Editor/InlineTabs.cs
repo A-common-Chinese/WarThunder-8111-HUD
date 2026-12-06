@@ -59,6 +59,10 @@ public sealed partial class EditorWindow
             .OrderBy(p => p.Key, StringComparer.Ordinal)
             .Select(p => new ColorRow { Token = p.Key, Value = p.Value }));
         ColorGrid.ItemsSource = _colorRows;
+        ThemeFontBox.Text = tokens.FontFamily;
+        ThemeSizeBox.Text = tokens.FontSize.ToString("0.##");
+        ThemeWeightBox.Text = tokens.FontWeight;
+        ThemeItalicCheck.IsChecked = tokens.Italic;
         _themeLoading = false;
     }
 
@@ -79,6 +83,10 @@ public sealed partial class EditorWindow
             if (token.Length > 0) colors[token] = row.Value;
         }
         tokens.Colors = colors;
+        tokens.FontFamily = string.IsNullOrWhiteSpace(ThemeFontBox.Text) ? "Consolas" : ThemeFontBox.Text.Trim();
+        if (double.TryParse(ThemeSizeBox.Text, out var size) && size > 0) tokens.FontSize = size;
+        tokens.FontWeight = string.IsNullOrWhiteSpace(ThemeWeightBox.Text) ? "Normal" : ThemeWeightBox.Text.Trim();
+        tokens.Italic = ThemeItalicCheck.IsChecked == true;
         SaveAndReport("主题已保存。");
     }
 

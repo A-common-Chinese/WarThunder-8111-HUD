@@ -53,7 +53,7 @@ if (-not $SkipInstaller) {
     if ($LASTEXITCODE -ne 0) { throw "publish installer editor failed" }
 
     $iscc = $null
-    foreach ($candidate in @("C:\Program Files (x86)\Inno Setup 6\ISCC.exe", "C:\Program Files\Inno Setup 6\ISCC.exe")) {
+    foreach ($candidate in @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "C:\Program Files (x86)\Inno Setup 6\ISCC.exe", "C:\Program Files\Inno Setup 6\ISCC.exe")) {
         if (Test-Path $candidate) { $iscc = $candidate; break }
     }
 
