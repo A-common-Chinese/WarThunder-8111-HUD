@@ -69,7 +69,7 @@
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Style="{StaticResource SecondaryButton}" Content="载入并应用" />
                     <Button Style="{StaticResource SecondaryButton}" Content="保存配置文件" />
-                    <Button Style="{StaticResource PrimaryButton}" Content="保存至本机设置" Margin="0,0,8,0" />
+                    <Button x:Name="SaveLocalButton" Style="{StaticResource PrimaryButton}" Content="保存至本机设置" Margin="0,0,8,0" Click="OnSaveLocal" />
                     <Button Style="{StaticResource SecondaryButton}" Content="帮助" Margin="0" />
                 </StackPanel>
             </Grid>
@@ -140,9 +140,9 @@
         <!-- Status bar -->
         <Border Grid.Row="2" Background="{DynamicResource TitleBarBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0">
             <Grid Margin="24,0">
-                <TextBlock Text="● 已修改" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Center" />
-                <TextBlock Text="当前配置档 default" Foreground="{DynamicResource TextMutedBrush}" Margin="120,0,0,0" VerticalAlignment="Center" />
-                <TextBlock Text="WPF 空窗口预览" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                <TextBlock x:Name="DirtyText" Text="● 已修改" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Center" />
+                <TextBlock x:Name="ProfileText" Text="当前配置档 default" Foreground="{DynamicResource TextMutedBrush}" Margin="120,0,0,0" VerticalAlignment="Center" />
+                <TextBlock x:Name="StatusText" Text="WPF 编辑器预览" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
             </Grid>
         </Border>
     </Grid>

@@ -4,6 +4,7 @@
 
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using WtHud.Customization;
 using WtHud.Hud;
 
@@ -12,12 +13,14 @@ namespace WtHud.UI.EditorWpf;
 public sealed partial class EditorWindow : System.Windows.Window
 {
     private readonly HudCustomizationSet _set;
+    private bool _dirty;
 
     public EditorWindow(HudCustomizationSet set)
     {
         _set = set;
         InitializeComponent();
         BuildTree();
+        ProfileText.Text = "当前配置档 " + (_set.ActiveProfileId ?? "default");
     }
 
     private void BuildTree()
@@ -63,115 +66,170 @@ public sealed partial class EditorWindow : System.Windows.Window
         switch (model)
         {
             case HudGroupDef group:
-                InspectorTitle.Text = "区块";
-                Line("锚点", group.Anchor.ToString());
-                Line("缩放", group.Scale.ToString("0.##"));
-                Line("区域", string.Join(", ", group.Regions.Keys));
+                InspectorTitle.Text = "区块 · " + GroupName(FindGroupId(group));
+                AnchorField(group.Anchor, v => { group.Anchor = v; MarkDirty(); });
+                NumberField("缩放", group.Scale, v => { group.Scale = v; MarkDirty(); });
+                OffsetFields(group.Offset, v => { group.Offset = v; MarkDirty(); });
                 break;
             case HudRegionDef region:
                 InspectorTitle.Text = "区域";
-                Line("锚点", region.Anchor.ToString());
-                Line("偏移", region.Offset.ToString());
-                Line("缩放", region.Scale.ToString("0.##"));
+                AnchorField(region.Anchor, v => { region.Anchor = v; MarkDirty(); });
+                NumberField("缩放", region.Scale, v => { region.Scale = v; MarkDirty(); });
+                OffsetFields(region.Offset, v => { region.Offset = v; MarkDirty(); });
+                VisibilityField(region.Visibility, v => { region.Visibility = v; MarkDirty(); });
                 break;
             case HudModuleDef module:
-                InspectorTitle.Text = "模块 · " + module.Id;
-                Line("类型", module.Kind.ToString());
-                Line("归属", module.Group);
-                Line("偏移", module.Offset.ToString());
-                Line("缩放", module.Scale.ToString("0.##"));
-                Line("槽位", string.Join(", ", module.Slots.Keys));
-                Line("元素", string.Join(", ", module.Elements.Keys));
+                InspectorTitle.Text = "模块 · " + ModuleName(module.Id);
+                ReadOnlyLine("类型", module.Kind.ToString());
+                ReadOnlyLine("归属", module.Group);
+                NumberField("缩放", module.Scale, v => { module.Scale = v; MarkDirty(); });
+                OffsetFields(module.Offset, v => { module.Offset = v; MarkDirty(); });
+                VisibilityField(module.Visibility, v => { module.Visibility = v; MarkDirty(); });
                 break;
             case HudElementDef element:
-                InspectorTitle.Text = "元素 · " + element.Id;
-                Line("标签", element.Text?.Literal ?? "(默认)");
-                Line("槽位", string.Join(", ", element.Slots.Keys));
+                InspectorTitle.Text = "元素 · " + ElementName(element.Id);
+                TextField("行标签", element.Text?.Literal ?? "", v =>
+                {
+                    element.Text ??= new HudTextSpec();
+                    element.Text.Literal = string.IsNullOrWhiteSpace(v) ? null : v;
+                    MarkDirty();
+                });
+                VisibilityField(element.Visibility, v => { element.Visibility = v; MarkDirty(); });
                 break;
             case HudSlotDef slot:
                 InspectorTitle.Text = "槽位";
-                Line("类型", slot.Type.ToString());
-                Line("表达式", string.IsNullOrWhiteSpace(slot.Expression) ? "(默认)" : slot.Expression);
+                ReadOnlyLine("类型", slot.Type.ToString());
+                TextField("显示公式", slot.Expression ?? "", v =>
+                {
+                    slot.Expression = string.IsNullOrWhiteSpace(v) ? null : v;
+                    MarkDirty();
+                }, mono: true);
+                TextField("固定文字", slot.Text?.Literal ?? "", v =>
+                {
+                    slot.Text ??= new HudTextSpec();
+                    slot.Text.Literal = string.IsNullOrWhiteSpace(v) ? null : v;
+                    MarkDirty();
+                });
                 break;
         }
+        StatusText.Text = _dirty ? "有未保存修改" : "已加载";
     }
 
-    private void Line(string label, string value)
+    private void OnSaveLocal(object sender, RoutedEventArgs e)
+    {
+        var error = _set.SaveAll();
+        if (error is not null)
+        {
+            System.Windows.MessageBox.Show(error, "保存失败", MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+        _dirty = false;
+        DirtyText.Text = "● 已保存";
+        DirtyText.Foreground = (Brush)FindResource("SuccessBrush");
+        StatusText.Text = "已保存至 " + _set.BaseDirectory;
+    }
+
+    private void MarkDirty()
+    {
+        _dirty = true;
+        DirtyText.Text = "● 已修改";
+        DirtyText.Foreground = (Brush)FindResource("WarningBrush");
+    }
+
+    private void OffsetFields(HudOffset offset, Action<HudOffset> apply)
+    {
+        double x = offset.X, y = offset.Y;
+        NumberField("偏移 X", x, v => { x = v; apply(new HudOffset(x, y)); });
+        NumberField("偏移 Y", y, v => { y = v; apply(new HudOffset(x, y)); });
+    }
+
+    private void AnchorField(HudAnchor value, Action<HudAnchor> apply)
+    {
+        var combo = new ComboBox { ItemsSource = Enum.GetValues<HudAnchor>(), SelectedItem = value, Margin = new Thickness(0, 0, 0, 10) };
+        combo.SelectionChanged += (_, _) => { if (combo.SelectedItem is HudAnchor v) apply(v); };
+        AddRow("锚点", combo);
+    }
+
+    private void NumberField(string label, double value, Action<double> apply)
+    {
+        var box = new TextBox { Text = value.ToString("0.##"), Width = 180, HorizontalAlignment = HorizontalAlignment.Left };
+        box.LostFocus += (_, _) =>
+        {
+            if (double.TryParse(box.Text, out var v)) apply(v);
+            else box.Text = value.ToString("0.##");
+        };
+        box.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) box.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent)); };
+        AddRow(label, box);
+    }
+
+    private void TextField(string label, string value, Action<string> apply, bool mono = false)
+    {
+        var box = new TextBox
+        {
+            Text = value,
+            Width = 360,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            FontFamily = mono ? (FontFamily)FindResource("MonoFontFamily") : (FontFamily)FindResource("UiFontFamily"),
+        };
+        box.LostFocus += (_, _) => apply(box.Text);
+        AddRow(label, box);
+    }
+
+    private void VisibilityField(HudVisibilitySpec? value, Action<HudVisibilitySpec?> apply)
+    {
+        var box = new TextBox { Text = value?.Expression ?? "", Width = 360, HorizontalAlignment = HorizontalAlignment.Left };
+        box.LostFocus += (_, _) => apply(string.IsNullOrWhiteSpace(box.Text)
+            ? null
+            : new HudVisibilitySpec { Expression = box.Text, Default = value?.Default ?? true });
+        AddRow("显示条件", box);
+    }
+
+    private void ReadOnlyLine(string label, string value) => AddRow(label, new TextBlock { Text = value, VerticalAlignment = VerticalAlignment.Center });
+    private void Line(string label, string value) => ReadOnlyLine(label, value);
+
+    private void AddRow(string label, FrameworkElement control)
     {
         var row = new Grid { Margin = new Thickness(0, 0, 0, 10) };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var l = new TextBlock { Text = label, Foreground = (System.Windows.Media.Brush)FindResource("TextSecondaryBrush") };
-        var v = new TextBlock { Text = string.IsNullOrWhiteSpace(value) ? "(空)" : value, TextWrapping = TextWrapping.Wrap };
-        Grid.SetColumn(v, 1);
+        var l = new TextBlock { Text = label, Foreground = (Brush)FindResource("TextSecondaryBrush"), VerticalAlignment = VerticalAlignment.Center };
+        Grid.SetColumn(control, 1);
         row.Children.Add(l);
-        row.Children.Add(v);
+        row.Children.Add(control);
         InspectorBody.Children.Add(row);
     }
 
-    private static string GroupName(string id) => id switch
+    private string FindGroupId(HudGroupDef group)
     {
-        "top" => "上方",
-        "middle" => "中央",
-        "bottom" => "下方",
-        _ => id,
-    };
+        foreach (var (id, value) in _set.Layout.Groups) if (ReferenceEquals(value, group)) return id;
+        return "";
+    }
 
-    private static string RegionName(string id) => id switch
-    {
-        "left" => "左",
-        "center" => "中",
-        "right" => "右",
-        _ => id,
-    };
+    private static string GroupName(string id) => id switch { "top" => "上方", "middle" => "中央", "bottom" => "下方", _ => id };
+    private static string RegionName(string id) => id switch { "left" => "左", "center" => "中", "right" => "右", _ => id };
 
     private static string ModuleName(string id) => id switch
     {
-        "bankScale" => "滚转梯",
-        "heading" => "航向带",
-        "speedTape" => "速度带",
-        "pitchLadder" => "俯仰梯",
-        "horizon" => "地平线",
-        "fpm" => "飞行矢量",
-        "noseRef" => "机头基准",
-        "speedAlerts" => "速度告警",
-        "altTape" => "高度带",
-        "dataBlock" => "核心数据块",
-        "bottomAlerts" => "下方告警",
-        "edgeReturn" => "返回战区",
-        "navFriendly" => "友方机场",
-        "navEnemy" => "敌方机场",
-        "navUnits" => "地面单位",
+        "bankScale" => "滚转梯", "heading" => "航向带", "speedTape" => "速度带",
+        "pitchLadder" => "俯仰梯", "horizon" => "地平线", "fpm" => "飞行矢量",
+        "noseRef" => "机头基准", "speedAlerts" => "速度告警", "altTape" => "高度带",
+        "dataBlock" => "核心数据块", "bottomAlerts" => "下方告警", "edgeReturn" => "返回战区",
+        "navFriendly" => "友方机场", "navEnemy" => "敌方机场", "navUnits" => "地面单位",
         _ => id,
     };
 
     private static string ElementName(string id) => id switch
     {
-        "g" => "G 值",
-        "aoa" => "AOA",
-        "fuel" => "燃油",
-        "alt" => "高度",
-        "accel" => "加速度",
-        "climbRate" => "升降速度",
-        _ => id,
+        "g" => "G 值", "aoa" => "AOA", "fuel" => "燃油", "alt" => "高度",
+        "accel" => "加速度", "climbRate" => "升降速度", _ => id,
     };
 
     private static string SlotName(string id) => id switch
     {
-        "value" => "显示值",
-        "min" => "最小值",
-        "max" => "最大值",
-        "tick" => "刻度",
-        "currentMark" => "当前标记",
-        "targetMark" => "目标标记",
-        "overspeed" => "超速",
-        "radarAlt" => "雷达高度",
-        "gWarn" => "G 警告",
-        "gDanger" => "G 危险",
-        "fuelWarn" => "燃油警告",
-        "fuelDanger" => "燃油危险",
-        "terrain" => "地形告警",
-        "text" => "文字",
+        "value" => "显示值", "min" => "最小值", "max" => "最大值", "tick" => "刻度",
+        "currentMark" => "当前标记", "targetMark" => "目标标记", "overspeed" => "超速",
+        "radarAlt" => "雷达高度", "gWarn" => "G 警告", "gDanger" => "G 危险",
+        "fuelWarn" => "燃油警告", "fuelDanger" => "燃油危险", "terrain" => "地形告警", "text" => "文字",
         _ => id,
     };
 }
