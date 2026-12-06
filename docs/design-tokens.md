@@ -3,7 +3,7 @@
 适用范围：自定义编辑器（WPF）、MFD（GDI+ 自绘）、后续新增界面。
 HUD 本体（Direct2D）暂不直接引用本文，但仍应保持相近的语义色。
 
-唯一实现：`src/WarThunderHud/UI/DesignTokens.cs`
+唯一实现：`src/WtHud.Core/UI/DesignTokens.cs`
 
 ## 使用规则
 

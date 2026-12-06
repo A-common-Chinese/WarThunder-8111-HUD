@@ -6,6 +6,7 @@ using WtHud.Customization;
 using WtHud.Hud;
 using WtHud.Telemetry;
 using System.Windows.Forms;
+using System.Diagnostics;
 
 namespace WtHud;
 
@@ -24,10 +25,20 @@ public static partial class Program
     /// <summary>MFD「自定义编辑器」入口：编辑三个独立 JSON，保存后立刻重新加载。</summary>
     internal static void OpenCustomizationEditor(HudConfig cfg)
     {
-        var set = HudCustomizationLoader.Load(AppContext.BaseDirectory, cfg,
-            string.IsNullOrEmpty(CurrentVehicleType) ? null : CurrentVehicleType);
-        var saved = WtHud.UI.EditorWpf.EditorWindow.ShowEditor(set);
-        if (!saved) return;
+        var editor = Path.Combine(AppContext.BaseDirectory, "WtHud.Editor.exe");
+        if (!File.Exists(editor))
+        {
+            MessageBox.Show("未找到 WtHud.Editor.exe。请把它和 WtHud.exe 放在同一目录。",
+                "WtHud 自定义编辑器", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        using var process = Process.Start(new ProcessStartInfo
+        {
+            FileName = editor,
+            WorkingDirectory = AppContext.BaseDirectory,
+            UseShellExecute = true,
+        });
+        process?.WaitForExit();
         ReloadCustomization(cfg);
         Log.Info("自定义配置已保存并重新加载",
             ("profile", CurrentCustomization?.ActiveProfileId ?? ""));

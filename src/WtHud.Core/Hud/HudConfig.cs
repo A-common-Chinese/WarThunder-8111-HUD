@@ -546,9 +546,9 @@ public sealed class HudConfig
     /// <para>分隔符接受逗号、分号、空格，重复项自动去掉；<c>null</c>/空串 = 清空 = 回到广播。
     /// 抽成静态纯函数是为了能在 selftest 里断言往返一致，不用真的开面板。</para>
     /// </summary>
-    internal static string PeersToText(IReadOnlyList<string> peers) => string.Join(", ", peers);
+    public static string PeersToText(IReadOnlyList<string> peers) => string.Join(", ", peers);
 
-    internal static List<string> TextToPeers(string? text)
+    public static List<string> TextToPeers(string? text)
     {
         var list = new List<string>();
         if (string.IsNullOrWhiteSpace(text)) return list;
