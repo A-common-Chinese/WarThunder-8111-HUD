@@ -39,7 +39,11 @@ if (Test-Path $docs) {
     Copy-Item (Join-Path $docs "expression-catalog.json") (Join-Path $portable "docs") -Force
 }
 
-$hash = (Get-FileHash (Join-Path $portable "WtHud.exe") -Algorithm SHA256).Hash
+$portableZip = "$portable.zip"
+if (Test-Path $portableZip) { Remove-Item $portableZip -Force }
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[System.IO.Compression.ZipFile]::CreateFromDirectory($portable, $portableZip, [System.IO.Compression.CompressionLevel]::Optimal, $false)
+$hash = (Get-FileHash $portableZip -Algorithm SHA256).Hash
 Write-Host "portable -> $portable"
 Write-Host "WtHud.exe sha256 = $hash"
 
