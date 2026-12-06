@@ -61,14 +61,14 @@
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                     <TextBlock Text="预设" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                    <ComboBox Width="220" Height="36" SelectedIndex="0" Background="{DynamicResource InputBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource BorderStrongBrush}">
+                    <ComboBox x:Name="PresetCombo" Width="220" Height="36" SelectedIndex="0" Background="{DynamicResource InputBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource BorderStrongBrush}">
                         <ComboBoxItem>默认</ComboBoxItem>
                     </ComboBox>
                 </StackPanel>
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Style="{StaticResource SecondaryButton}" Content="载入并应用" />
-                    <Button Style="{StaticResource SecondaryButton}" Content="保存配置文件" />
+                    <Button x:Name="LoadApplyButton" Style="{StaticResource SecondaryButton}" Content="载入并应用" Click="OnLoadApply" />
+                    <Button x:Name="SavePresetButton" Style="{StaticResource SecondaryButton}" Content="保存配置文件" Click="OnSavePreset" />
                     <Button x:Name="SaveLocalButton" Style="{StaticResource PrimaryButton}" Content="保存至本机设置" Margin="0,0,8,0" Click="OnSaveLocal" />
                     <Button Style="{StaticResource SecondaryButton}" Content="帮助" Margin="0" />
                 </StackPanel>

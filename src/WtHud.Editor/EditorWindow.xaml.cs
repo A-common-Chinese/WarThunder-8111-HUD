@@ -20,6 +20,7 @@ public sealed partial class EditorWindow : System.Windows.Window
         _set = set;
         InitializeComponent();
         BuildTree();
+        RefreshPresets();
         ProfileText.Text = "当前配置档 " + (_set.ActiveProfileId ?? "default");
     }
 
