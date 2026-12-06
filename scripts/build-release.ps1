@@ -1,0 +1,68 @@
+﻿param(
+    [string]$Version = "0.6.0",
+    [string]$Configuration = "Release",
+    [switch]$SkipInstaller
+)
+
+$ErrorActionPreference = "Stop"
+$root = Split-Path -Parent $PSScriptRoot
+$dist = Join-Path $root "dist"
+$portable = Join-Path $dist "WtHud-$Version-portable-win-x64"
+$installerApp = Join-Path $dist "installer\app"
+
+Write-Host "== WtHud $Version release =="
+dotnet build (Join-Path $root "WtHud.sln") -c $Configuration --nologo
+if ($LASTEXITCODE -ne 0) { throw "build failed" }
+
+foreach ($dir in @($portable, $installerApp)) {
+    if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
+    New-Item -ItemType Directory -Force $dir | Out-Null
+}
+
+# 免安装版：自包含目录，两个 app 共享同一套运行时
+dotnet publish (Join-Path $root "src\WarThunderHud\WarThunderHud.csproj") `
+    -c $Configuration -r win-x64 --self-contained true -o $portable --nologo
+if ($LASTEXITCODE -ne 0) { throw "publish HUD failed" }
+dotnet publish (Join-Path $root "src\WtHud.Editor\WtHud.Editor.csproj") `
+    -c $Configuration -r win-x64 --self-contained true -o $portable --nologo
+if ($LASTEXITCODE -ne 0) { throw "publish editor failed" }
+
+foreach ($f in @("使用说明.txt", "使用教程.md", "编队速查卡.md", "公式速查卡.md", "LICENSE", "NOTICE")) {
+    $src = Join-Path $root $f
+    if (Test-Path $src) { Copy-Item $src $portable -Force }
+}
+$docs = Join-Path $root "docs"
+if (Test-Path $docs) {
+    New-Item -ItemType Directory -Force (Join-Path $portable "docs") | Out-Null
+    Copy-Item (Join-Path $docs "customization-0.6.md") (Join-Path $portable "docs") -Force
+    Copy-Item (Join-Path $docs "expression-reference.md") (Join-Path $portable "docs") -Force
+    Copy-Item (Join-Path $docs "expression-catalog.json") (Join-Path $portable "docs") -Force
+}
+
+$hash = (Get-FileHash (Join-Path $portable "WtHud.exe") -Algorithm SHA256).Hash
+Write-Host "portable -> $portable"
+Write-Host "WtHud.exe sha256 = $hash"
+
+# 安装器版：框架依赖，Inno Setup 负责运行时检测
+if (-not $SkipInstaller) {
+    dotnet publish (Join-Path $root "src\WarThunderHud\WarThunderHud.csproj") `
+        -c $Configuration -r win-x64 --self-contained false -o $installerApp --nologo
+    if ($LASTEXITCODE -ne 0) { throw "publish installer HUD failed" }
+    dotnet publish (Join-Path $root "src\WtHud.Editor\WtHud.Editor.csproj") `
+        -c $Configuration -r win-x64 --self-contained false -o $installerApp --nologo
+    if ($LASTEXITCODE -ne 0) { throw "publish installer editor failed" }
+
+    $iscc = $null
+    foreach ($candidate in @("C:\Program Files (x86)\Inno Setup 6\ISCC.exe", "C:\Program Files\Inno Setup 6\ISCC.exe")) {
+        if (Test-Path $candidate) { $iscc = $candidate; break }
+    }
+
+    if ($iscc) {
+        & $iscc "/DMyVersion=$Version" (Join-Path $root "installer\wthud.iss")
+        if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
+    } else {
+        Write-Warning "未找到 Inno Setup 6，已生成 installer\app，但未生成 setup.exe"
+    }
+}
+
+Write-Host "done"
