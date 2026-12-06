@@ -32,13 +32,31 @@ public static partial class Program
                 "WtHud 自定义编辑器", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
-        using var process = Process.Start(new ProcessStartInfo
+
+        // F1 面板是 TopMost。打开编辑器时先隐藏，避免挡住浏览器/文档；
+        // 编辑器也是普通窗口，不再强制置顶。
+        var mfd = _mfdPanel;
+        var mfdWasVisible = mfd is { Visible: true };
+        if (mfdWasVisible) mfd!.Hide();
+        try
         {
-            FileName = editor,
-            WorkingDirectory = AppContext.BaseDirectory,
-            UseShellExecute = true,
-        });
-        process?.WaitForExit();
+            using var process = Process.Start(new ProcessStartInfo
+            {
+                FileName = editor,
+                WorkingDirectory = AppContext.BaseDirectory,
+                UseShellExecute = true,
+            });
+            process?.WaitForExit();
+        }
+        finally
+        {
+            if (mfdWasVisible && mfd is { IsDisposed: false })
+            {
+                mfd.Show();
+                mfd.Activate();
+                mfd.BringToFront();
+            }
+        }
         ReloadCustomization(cfg);
         Log.Info("自定义配置已保存并重新加载",
             ("profile", CurrentCustomization?.ActiveProfileId ?? ""));

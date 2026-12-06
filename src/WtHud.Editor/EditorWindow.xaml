@@ -9,7 +9,7 @@
         Foreground="{DynamicResource TextBrush}"
         FontFamily="{DynamicResource UiFontFamily}"
         FontSize="{DynamicResource BodyFontSize}"
-        Topmost="True">
+        >
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
