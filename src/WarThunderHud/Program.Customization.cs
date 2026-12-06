@@ -26,8 +26,8 @@ public static partial class Program
     {
         var set = HudCustomizationLoader.Load(AppContext.BaseDirectory, cfg,
             string.IsNullOrEmpty(CurrentVehicleType) ? null : CurrentVehicleType);
-        using var form = new WtHud.UI.CustomizationForm(set);
-        if (form.ShowDialog() != DialogResult.OK) return;
+        var saved = WtHud.UI.EditorWpf.EditorWindow.ShowEditor(set);
+        if (!saved) return;
         ReloadCustomization(cfg);
         Log.Info("自定义配置已保存并重新加载",
             ("profile", CurrentCustomization?.ActiveProfileId ?? ""));
