@@ -32,6 +32,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Source: "..\dist\installer\app\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\使用教程.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\编队速查卡.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\使用说明.txt"; DestDir: "{app}"; Flags: ignoreversion isreadme
 Source: "..\公式速查卡.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\三套默认配色-hud-theme.json"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\presets\*.wthud-preset.json"; DestDir: "{app}\presets"; Flags: ignoreversion

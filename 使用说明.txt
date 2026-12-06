@@ -1,0 +1,33 @@
+【WtHud 0.6.0 双版本说明】
+
+一、免安装版
+- 文件：WtHud-0.6.0-portable-win-x64.zip
+- 解压到任意可写目录，双击 WtHud.exe
+- 自带 .NET 运行时，不需要另外安装
+- 配置、预设、日志都在解压目录
+- 编辑器：双击 WtHud.Editor.exe，或 WtHud.exe customedit
+
+二、安装器版
+- 文件：WtHud-0.6.0-setup.exe
+- 按用户安装到 %LocalAppData%\Programs\WtHud
+- 需要 .NET 8 Desktop Runtime x64；安装器会提示
+- 自动创建开始菜单/桌面快捷方式
+- 卸载时配置文件可保留
+
+三、编辑器
+- 独立进程 WtHud.Editor.exe
+- 左侧树选择区块/区域/模块/元素/槽位
+- 右侧编辑位置、缩放、显隐、公式、文本、颜色
+- 全部文本、全局主题内嵌页签
+- 保存后自动通知正在运行的 HUD 热重载
+- 从 MFD 打开编辑器时自动隐藏 F1 面板；编辑期间隐藏 HUD
+
+四、配置文件
+- hud-layout.json / hud-text.json / hud-theme.json
+- 首次运行自动生成；损坏时保留 .bad 并回退默认
+- presets/ 下附带：默认 绿色 / 默认 紫色 / 默认 黄色
+- 三套默认配色也可从 三套默认配色-hud-theme.json 选择
+
+五、其它
+- 解析器/日志工具没有改动，不提供新的 tools 包
+- 继续使用 WtHud-0.5.12-tools.zip
