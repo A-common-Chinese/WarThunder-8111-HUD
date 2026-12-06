@@ -102,37 +102,78 @@
                 <Grid Margin="20">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-
                     <TextBlock Grid.Row="0" Text="区块 · 下方  ›  区域 · 左  ›  核心数据块  ›  元素 · G 值行"
-                               Foreground="{DynamicResource TextSecondaryBrush}" FontSize="{DynamicResource CaptionFontSize}" />
+                               Foreground="{DynamicResource TextSecondaryBrush}" FontSize="{DynamicResource CaptionFontSize}" Margin="0,0,0,12" />
 
-                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,12,0,16">
-                        <Border Background="{DynamicResource RaisedBrush}" CornerRadius="8" Padding="14,7" Margin="0,0,6,0">
-                            <TextBlock Text="编辑" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" />
-                        </Border>
-                        <Border Padding="14,7" Margin="0,0,6,0" Cursor="Hand" MouseLeftButtonUp="OnOpenText">
-                            <TextBlock Text="全部文本" Foreground="{DynamicResource TextMutedBrush}" />
-                        </Border>
-                        <Border Padding="14,7" Cursor="Hand" MouseLeftButtonUp="OnOpenTheme">
-                            <TextBlock Text="全局主题" Foreground="{DynamicResource TextMutedBrush}" />
-                        </Border>
-                    </StackPanel>
+                    <TabControl Grid.Row="1" Background="Transparent" BorderThickness="0">
+                        <TabItem Header="编辑">
+                            <Grid Margin="0,12,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <TextBlock x:Name="InspectorTitle" Grid.Row="0" Text="选择一个节点" FontSize="{DynamicResource SectionTitleFontSize}" FontWeight="SemiBold" Margin="0,0,0,10" />
+                                <Border Grid.Row="1" Background="{DynamicResource PanelAltBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" CornerRadius="8">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                        <StackPanel x:Name="InspectorBody" Margin="20" />
+                                    </ScrollViewer>
+                                </Border>
+                            </Grid>
+                        </TabItem>
 
-                    <Grid Grid.Row="2">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                        </Grid.RowDefinitions>
-                        <TextBlock x:Name="InspectorTitle" Grid.Row="0" Text="选择一个节点" FontSize="{DynamicResource SectionTitleFontSize}" FontWeight="SemiBold" Margin="0,0,0,10" />
-                        <Border Grid.Row="1" Background="{DynamicResource PanelAltBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" CornerRadius="8">
-                            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                <StackPanel x:Name="InspectorBody" Margin="20" />
-                            </ScrollViewer>
-                        </Border>
-                    </Grid>
+                        <TabItem Header="全部文本">
+                            <Grid Margin="0,12,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
+                                    <Button Content="新增一行" Click="OnTextAdd" Margin="0,0,8,0" />
+                                    <Button Content="删除选中" Click="OnTextDelete" Margin="0,0,8,0" />
+                                    <Button Content="保存文本" Click="OnTextSave" />
+                                </StackPanel>
+                                <DataGrid Grid.Row="1" x:Name="TextGrid" AutoGenerateColumns="False" CanUserAddRows="False"
+                                          Background="{DynamicResource InputBrush}" Foreground="{DynamicResource TextBrush}"
+                                          RowBackground="{DynamicResource InputBrush}" AlternatingRowBackground="{DynamicResource PanelAltBrush}"
+                                          BorderBrush="{DynamicResource BorderStrongBrush}" GridLinesVisibility="Horizontal">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Key（module.slot）" Binding="{Binding Key, UpdateSourceTrigger=PropertyChanged}" Width="*" />
+                                        <DataGridTextColumn Header="文本" Binding="{Binding Value, UpdateSourceTrigger=PropertyChanged}" Width="*" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </Grid>
+                        </TabItem>
+
+                        <TabItem Header="全局主题">
+                            <Grid Margin="0,12,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
+                                    <TextBlock Text="主题" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <ComboBox x:Name="ThemeCombo" Width="220" SelectionChanged="OnThemeSelectionChanged" Background="{DynamicResource InputBrush}" Foreground="{DynamicResource TextBrush}" />
+                                </StackPanel>
+                                <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,10">
+                                    <Button Content="新增颜色" Click="OnColorAdd" Margin="0,0,8,0" />
+                                    <Button Content="删除选中" Click="OnColorDelete" Margin="0,0,8,0" />
+                                    <Button Content="保存主题" Click="OnThemeSave" />
+                                </StackPanel>
+                                <DataGrid Grid.Row="2" x:Name="ColorGrid" AutoGenerateColumns="False" CanUserAddRows="False"
+                                          Background="{DynamicResource InputBrush}" Foreground="{DynamicResource TextBrush}"
+                                          RowBackground="{DynamicResource InputBrush}" AlternatingRowBackground="{DynamicResource PanelAltBrush}"
+                                          BorderBrush="{DynamicResource BorderStrongBrush}" GridLinesVisibility="Horizontal">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="颜色 token" Binding="{Binding Token, UpdateSourceTrigger=PropertyChanged}" Width="*" />
+                                        <DataGridTextColumn Header="值（#RRGGBB / 主题名）" Binding="{Binding Value, UpdateSourceTrigger=PropertyChanged}" Width="*" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </Grid>
+                        </TabItem>
+                    </TabControl>
                 </Grid>
             </Border>
         </Grid>

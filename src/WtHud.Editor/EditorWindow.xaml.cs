@@ -21,6 +21,7 @@ public sealed partial class EditorWindow : System.Windows.Window
         InitializeComponent();
         BuildTree();
         RefreshPresets();
+        InitInlineTabs();
         ProfileText.Text = "当前配置档 " + (_set.ActiveProfileId ?? "default");
     }
 
