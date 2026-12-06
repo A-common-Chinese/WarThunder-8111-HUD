@@ -92,7 +92,7 @@
                     <Border Grid.Row="0" Background="{DynamicResource InputBrush}" BorderBrush="{DynamicResource BorderStrongBrush}" BorderThickness="1" CornerRadius="6" Margin="16,16,16,10" Height="38">
                         <TextBlock Text="搜索模块 / 槽位..." Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="12,0" />
                     </Border>
-                    <TextBlock Grid.Row="1" Text="左侧树（下一步接入）" Foreground="{DynamicResource TextMutedBrush}" Margin="24,8" />
+                    <TreeView x:Name="Tree" Grid.Row="1" Background="Transparent" BorderThickness="0" Margin="10,0,10,10" Foreground="{DynamicResource TextBrush}" SelectedItemChanged="OnTreeSelected" />
                 </Grid>
             </Border>
 
@@ -121,15 +121,18 @@
                         </Border>
                     </StackPanel>
 
-                    <Border Grid.Row="2" Background="{DynamicResource PanelAltBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" CornerRadius="8">
-                        <StackPanel Margin="24" VerticalAlignment="Top">
-                            <TextBlock Text="WPF 编辑器骨架" FontSize="{DynamicResource SectionTitleFontSize}" FontWeight="SemiBold" />
-                            <TextBlock Text="下一步接入：左侧树、统一 Inspector、文本页和主题页。"
-                                       Margin="0,10,0,0" Foreground="{DynamicResource TextMutedBrush}" />
-                            <TextBlock Text="当前窗口只验证 WPF 资源与启动链路。"
-                                       Margin="0,6,0,0" Foreground="{DynamicResource TextMutedBrush}" />
-                        </StackPanel>
-                    </Border>
+                    <Grid Grid.Row="2">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <TextBlock x:Name="InspectorTitle" Grid.Row="0" Text="选择一个节点" FontSize="{DynamicResource SectionTitleFontSize}" FontWeight="SemiBold" Margin="0,0,0,10" />
+                        <Border Grid.Row="1" Background="{DynamicResource PanelAltBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" CornerRadius="8">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel x:Name="InspectorBody" Margin="20" />
+                            </ScrollViewer>
+                        </Border>
+                    </Grid>
                 </Grid>
             </Border>
         </Grid>
