@@ -92,7 +92,81 @@ public static class HudCustomizationRenderer
             }
             result.Add(copy);
         }
+        result = ApplyElementTransforms(result, set.EffectiveLayout, pixelsPerDegree);
         return ApplySlotTransforms(result, set.EffectiveLayout, pixelsPerDegree);
+    }
+
+    /// <summary>元素级位置/缩放微调。用于把数据块的多行重新排成横排。</summary>
+    private static List<HudPrim> ApplyElementTransforms(List<HudPrim> prims, HudLayoutFile layout,
+                                                       double pixelsPerDegree)
+    {
+        var bounds = new Dictionary<string, (double MinX, double MinY, double MaxX, double MaxY)>(StringComparer.Ordinal);
+        foreach (var prim in prims)
+        {
+            if (string.IsNullOrEmpty(prim.ModuleId) || string.IsNullOrEmpty(prim.SlotId) || prim.Points.Count == 0)
+                continue;
+            var dot = prim.SlotId.IndexOf('.');
+            if (dot <= 0) continue;
+            var elementId = prim.SlotId[..dot];
+            if (!layout.Modules.TryGetValue(prim.ModuleId, out var module)
+                || !module.Elements.ContainsKey(elementId)) continue;
+            var key = prim.ModuleId + "|" + elementId;
+            if (!bounds.TryGetValue(key, out var b))
+                b = (double.MaxValue, double.MaxValue, double.MinValue, double.MinValue);
+            foreach (var (x, y) in prim.Points)
+            {
+                b.MinX = Math.Min(b.MinX, x); b.MinY = Math.Min(b.MinY, y);
+                b.MaxX = Math.Max(b.MaxX, x); b.MaxY = Math.Max(b.MaxY, y);
+            }
+            bounds[key] = b;
+        }
+
+        var result = new List<HudPrim>(prims.Count);
+        foreach (var prim in prims)
+        {
+            if (string.IsNullOrEmpty(prim.ModuleId) || string.IsNullOrEmpty(prim.SlotId)
+                || !layout.Modules.TryGetValue(prim.ModuleId, out var module))
+            {
+                result.Add(prim);
+                continue;
+            }
+            var dot = prim.SlotId.IndexOf('.');
+            if (dot <= 0 || !module.Elements.TryGetValue(prim.SlotId[..dot], out var element))
+            {
+                result.Add(prim);
+                continue;
+            }
+            var dx = element.Offset.X * pixelsPerDegree;
+            var dy = element.Offset.Y * pixelsPerDegree;
+            var scale = element.Scale;
+            var noMove = Math.Abs(dx) < Epsilon && Math.Abs(dy) < Epsilon;
+            var noScale = Math.Abs(scale - 1.0) < Epsilon;
+            if (noMove && noScale)
+            {
+                result.Add(prim);
+                continue;
+            }
+            var copy = prim.Clone();
+            var key = prim.ModuleId + "|" + prim.SlotId[..dot];
+            if (!noScale && bounds.TryGetValue(key, out var b))
+            {
+                var cx = (b.MinX + b.MaxX) / 2.0;
+                var cy = (b.MinY + b.MaxY) / 2.0;
+                for (var i = 0; i < copy.Points.Count; i++)
+                    copy.Points[i] = (cx + (copy.Points[i].X - cx) * scale,
+                                      cy + (copy.Points[i].Y - cy) * scale);
+                copy.Width *= scale;
+                copy.Radius *= scale;
+                if (copy.Kind == HudPrimKind.Text) copy.FontSize *= scale;
+            }
+            if (!noMove)
+            {
+                for (var i = 0; i < copy.Points.Count; i++)
+                    copy.Points[i] = (copy.Points[i].X + dx, copy.Points[i].Y + dy);
+            }
+            result.Add(copy);
+        }
+        return result;
     }
 
     /// <summary>槽位级位置/缩放微调。在模块变换之后应用，offset 单位为度。</summary>

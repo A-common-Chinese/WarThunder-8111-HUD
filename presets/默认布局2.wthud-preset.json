@@ -670,7 +670,7 @@
           "aoa": {
             "id": "aoa",
             "offset": {
-              "x": 0,
+              "x": 6,
               "y": 0
             },
             "scale": 1,
@@ -695,7 +695,7 @@
           "fuel": {
             "id": "fuel",
             "offset": {
-              "x": 0,
+              "x": 12,
               "y": 0
             },
             "scale": 1,
@@ -721,7 +721,7 @@
             "id": "alt",
             "offset": {
               "x": 0,
-              "y": 0
+              "y": 1.5
             },
             "scale": 1,
             "visibility": null,
@@ -736,6 +736,26 @@
               "value": {
                 "type": "Number",
                 "expression": "alt",
+                "text": null,
+                "visibility": null,
+                "style": null
+              }
+            }
+          },
+          "grid": {
+            "id": "grid",
+            "offset": {
+              "x": 6,
+              "y": 1.5
+            },
+            "scale": 1.0,
+            "visibility": null,
+            "text": null,
+            "style": null,
+            "slots": {
+              "value": {
+                "type": "Text",
+                "expression": null,
                 "text": null,
                 "visibility": null,
                 "style": null
@@ -793,7 +813,7 @@
         "kind": "NavReadout",
         "group": "bottom.right",
         "offset": {
-          "x": 0.0,
+          "x": -3.0,
           "y": 1.0
         },
         "scale": 1,
@@ -815,8 +835,8 @@
         "kind": "NavReadout",
         "group": "bottom.right",
         "offset": {
-          "x": 0.0,
-          "y": 1.0
+          "x": 7.0,
+          "y": 0.0
         },
         "scale": 1,
         "visibility": null,
@@ -837,8 +857,8 @@
         "kind": "NavReadout",
         "group": "bottom.right",
         "offset": {
-          "x": 0.0,
-          "y": 1.0
+          "x": 7.0,
+          "y": 1.5
         },
         "scale": 1,
         "visibility": null,
