@@ -18,10 +18,10 @@
 
 ```text
 WtHud-0.6.1-portable-win-x64.zip
-3FE422FCAD30AF5970E24CEC54B6D62E5953CEA7492433F4052FE334C27FE4AB
+4383A6B6702D8D5DE7B029A1EDEF9295DE0C832F84DE558DDCB8C928663DEB99
 
 WtHud-0.6.1-setup.exe
-22473CF34692C6D25388101F4480E2B904D5C69C255C922DC4ED6EC3603C4D9F
+00615640A8381651BA5D61CB687551BD22586349ED0F8A1DDB282CF02B4E70C3
 ```
 
 解析器/日志工具没有代码改动，不提供新的 tools 包；继续使用 `WtHud-0.5.12-tools.zip`。
@@ -62,6 +62,7 @@ WtHud.Core.dll      共享配置与表达式
   - `默认 绿色`
   - `默认 紫色`
   - `默认 黄色`
+- 另附官方布局预设：`官方 紧凑` / `官方 极简`
 - 也可直接使用 `三套默认配色-hud-theme.json`
 - 数据块/告警状态色、模块整体颜色继续可用
 
