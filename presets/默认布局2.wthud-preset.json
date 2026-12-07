@@ -814,7 +814,7 @@
         "group": "bottom.right",
         "offset": {
           "x": -2.0,
-          "y": 1.0
+          "y": 2.0
         },
         "scale": 1,
         "visibility": null,
@@ -835,8 +835,8 @@
         "kind": "NavReadout",
         "group": "bottom.right",
         "offset": {
-          "x": 4.0,
-          "y": 0.0
+          "x": -2.0,
+          "y": -1.0
         },
         "scale": 1,
         "visibility": null,
@@ -857,8 +857,8 @@
         "kind": "NavReadout",
         "group": "bottom.right",
         "offset": {
-          "x": 4.0,
-          "y": 1.2
+          "x": 6.0,
+          "y": 0.5
         },
         "scale": 1,
         "visibility": null,
