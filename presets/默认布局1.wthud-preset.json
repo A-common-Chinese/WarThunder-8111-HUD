@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "name": "官方 紧凑",
+  "name": "默认布局1",
   "author": "WtHud",
-  "createdUtc": "2026-12-07T12:23:35.236832+00:00",
+  "createdUtc": "2026-12-07T12:32:55.684981+00:00",
   "layout": {
     "schemaVersion": 1,
     "groups": {
@@ -222,8 +222,8 @@
         "kind": "ScaleTape",
         "group": "top.center",
         "offset": {
-          "x": 0.0,
-          "y": 1.0
+          "x": 0,
+          "y": 0
         },
         "scale": 1,
         "visibility": null,
@@ -300,8 +300,8 @@
         "kind": "ScaleTape",
         "group": "middle.left",
         "offset": {
-          "x": 2.5,
-          "y": 0.0
+          "x": 0,
+          "y": 0
         },
         "scale": 1,
         "visibility": null,
@@ -570,8 +570,8 @@
         "kind": "ScaleTape",
         "group": "middle.right",
         "offset": {
-          "x": -2.5,
-          "y": 0.0
+          "x": 0,
+          "y": 0
         },
         "scale": 1,
         "visibility": null,
@@ -634,10 +634,10 @@
         "kind": "DataTable",
         "group": "bottom.left",
         "offset": {
-          "x": 0.0,
-          "y": -2.5
+          "x": 0,
+          "y": 0
         },
-        "scale": 0.92,
+        "scale": 1,
         "visibility": null,
         "style": null,
         "slots": {},
@@ -797,8 +797,8 @@
         "kind": "NavReadout",
         "group": "bottom.right",
         "offset": {
-          "x": 0.0,
-          "y": 1.0
+          "x": 0,
+          "y": 0
         },
         "scale": 1,
         "visibility": null,
@@ -819,8 +819,8 @@
         "kind": "NavReadout",
         "group": "bottom.right",
         "offset": {
-          "x": 0.0,
-          "y": 1.0
+          "x": 0,
+          "y": 0
         },
         "scale": 1,
         "visibility": null,
@@ -841,8 +841,8 @@
         "kind": "NavReadout",
         "group": "bottom.right",
         "offset": {
-          "x": 0.0,
-          "y": 1.0
+          "x": 0,
+          "y": 0
         },
         "scale": 1,
         "visibility": null,

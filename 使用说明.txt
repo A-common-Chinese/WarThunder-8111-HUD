@@ -25,7 +25,7 @@
 四、配置文件
 - hud-layout.json / hud-text.json / hud-theme.json
 - 首次运行自动生成；损坏时保留 .bad 并回退默认
-- presets/ 下附带：默认 绿色 / 默认 紫色 / 默认 黄色 / 官方 紧凑 / 官方 极简
+- presets/ 下附带：默认 绿色 / 默认 紫色 / 默认 黄色 / 默认布局1 / 默认布局2
 - 三套默认配色也可从 三套默认配色-hud-theme.json 选择
 
 五、其它
