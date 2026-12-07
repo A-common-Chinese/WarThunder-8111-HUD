@@ -92,6 +92,70 @@ public static class HudCustomizationRenderer
             }
             result.Add(copy);
         }
+        return ApplySlotTransforms(result, set.EffectiveLayout, pixelsPerDegree);
+    }
+
+    /// <summary>槽位级位置/缩放微调。在模块变换之后应用，offset 单位为度。</summary>
+    private static List<HudPrim> ApplySlotTransforms(List<HudPrim> prims, HudLayoutFile layout,
+                                                     double pixelsPerDegree)
+    {
+        var bounds = new Dictionary<string, (double MinX, double MinY, double MaxX, double MaxY)>(StringComparer.Ordinal);
+        foreach (var prim in prims)
+        {
+            if (string.IsNullOrEmpty(prim.ModuleId) || string.IsNullOrEmpty(prim.SlotId) || prim.Points.Count == 0)
+                continue;
+            var key = prim.ModuleId + "|" + prim.SlotId;
+            if (!bounds.TryGetValue(key, out var b))
+                b = (double.MaxValue, double.MaxValue, double.MinValue, double.MinValue);
+            foreach (var (x, y) in prim.Points)
+            {
+                b.MinX = Math.Min(b.MinX, x); b.MinY = Math.Min(b.MinY, y);
+                b.MaxX = Math.Max(b.MaxX, x); b.MaxY = Math.Max(b.MaxY, y);
+            }
+            bounds[key] = b;
+        }
+
+        var result = new List<HudPrim>(prims.Count);
+        foreach (var prim in prims)
+        {
+            if (string.IsNullOrEmpty(prim.ModuleId) || string.IsNullOrEmpty(prim.SlotId)
+                || !layout.Modules.TryGetValue(prim.ModuleId, out var module)
+                || !TryFindElement(module, prim.SlotId, out _, out var slot) || slot is null)
+            {
+                result.Add(prim);
+                continue;
+            }
+
+            var dx = slot.Offset.X * pixelsPerDegree;
+            var dy = slot.Offset.Y * pixelsPerDegree;
+            var scale = slot.Scale;
+            var noMove = Math.Abs(dx) < Epsilon && Math.Abs(dy) < Epsilon;
+            var noScale = Math.Abs(scale - 1.0) < Epsilon;
+            if (noMove && noScale)
+            {
+                result.Add(prim);
+                continue;
+            }
+
+            var copy = prim.Clone();
+            if (!noScale && bounds.TryGetValue(prim.ModuleId + "|" + prim.SlotId, out var b))
+            {
+                var cx = (b.MinX + b.MaxX) / 2.0;
+                var cy = (b.MinY + b.MaxY) / 2.0;
+                for (var i = 0; i < copy.Points.Count; i++)
+                    copy.Points[i] = (cx + (copy.Points[i].X - cx) * scale,
+                                      cy + (copy.Points[i].Y - cy) * scale);
+                copy.Width *= scale;
+                copy.Radius *= scale;
+                if (copy.Kind == HudPrimKind.Text) copy.FontSize *= scale;
+            }
+            if (!noMove)
+            {
+                for (var i = 0; i < copy.Points.Count; i++)
+                    copy.Points[i] = (copy.Points[i].X + dx, copy.Points[i].Y + dy);
+            }
+            result.Add(copy);
+        }
         return result;
     }
 

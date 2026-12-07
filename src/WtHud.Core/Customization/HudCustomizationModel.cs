@@ -267,6 +267,16 @@ public sealed class HudSlotDef
     [Description("字体、字号、颜色等局部覆盖")]
     [JsonPropertyName("style")] public HudStyleOverride? Style { get; set; }
 
+
+    /// <summary>槽位级位置微调；相对模块当前位置，单位是度。</summary>
+    [DisplayName("位置微调")]
+    [Description("相对模块的微调；0 = 跟随模块")]
+    [JsonPropertyName("offset")] public HudOffset Offset { get; set; } = new();
+
+    [DisplayName("缩放微调")]
+    [Description("1 = 不缩放；只影响该槽位")]
+    [JsonPropertyName("scale")] public double Scale { get; set; } = 1.0;
+
     public override string ToString() => $"{Type} · {Expression ?? Text?.ToString() ?? "(默认)"}";
 
 }

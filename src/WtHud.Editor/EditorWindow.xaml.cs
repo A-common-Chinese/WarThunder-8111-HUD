@@ -101,6 +101,8 @@ public sealed partial class EditorWindow : System.Windows.Window
             case HudSlotDef slot:
                 InspectorTitle.Text = "槽位";
                 ReadOnlyLine("类型", slot.Type.ToString());
+                OffsetFields(slot.Offset, v => { slot.Offset = v; MarkDirty(); });
+                NumberField("缩放微调", slot.Scale, v => { slot.Scale = v; MarkDirty(); });
                 TextField("显示公式", slot.Expression ?? "", v =>
                 {
                     slot.Expression = string.IsNullOrWhiteSpace(v) ? null : v;
