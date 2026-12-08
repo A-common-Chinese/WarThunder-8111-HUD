@@ -552,18 +552,27 @@ public sealed class HudGeometry
         double px, py;
         if (screenSpace)
         {
-            var anchor = module.Anchor ?? WtHud.Customization.HudAnchor.Center;
-            px = AnchorX(anchor, c.Width) + (xDeg + module.Offset.X) * c.PxDeg;
-            py = AnchorY(anchor, c.Height) + (yDeg + module.Offset.Y) * c.PxDeg;
             fontSize *= module.Scale;
             width *= module.Scale;
             height *= module.Scale;
             radius *= module.Scale;
+            var anchor = module.Anchor ?? WtHud.Customization.HudAnchor.Center;
+            px = AnchorCenterX(anchor, c.Width, width) + (xDeg + module.Offset.X) * c.PxDeg;
+            py = AnchorCenterY(anchor, c.Height, height) + (yDeg + module.Offset.Y) * c.PxDeg;
         }
         else
         {
-            px = c.Cx + xDeg * c.PxDeg;
-            py = c.Cy + yDeg * c.PxDeg;
+            var groupAnchor = GroupAnchor(module.Group);
+            if (groupAnchor is { } ga)
+            {
+                px = AnchorCenterX(ga, c.Width, width) + xDeg * c.PxDeg;
+                py = AnchorCenterY(ga, c.Height, height) + yDeg * c.PxDeg;
+            }
+            else
+            {
+                px = c.Cx + xDeg * c.PxDeg;
+                py = c.Cy + yDeg * c.PxDeg;
+            }
         }
         var color = _opt.Color;
         var anim = element?.Animation ?? module.Animation;
@@ -664,6 +673,29 @@ public sealed class HudGeometry
                 break;
         }
     }
+
+    private WtHud.Customization.HudAnchor? GroupAnchor(string groupPath)
+    {
+        if (!WtHud.Customization.HudLayoutResolver.TrySplit(groupPath, out var gid, out _)) return null;
+        if (gid is "top" or "middle" or "bottom") return null;
+        var layout = Customization?.EffectiveLayout;
+        if (layout is null || !layout.Groups.TryGetValue(gid, out var group)) return null;
+        return group.Anchor == WtHud.Customization.HudAnchor.Center ? null : group.Anchor;
+    }
+
+    private static double AnchorCenterX(WtHud.Customization.HudAnchor anchor, double screenWidth, double itemWidth) => anchor switch
+    {
+        WtHud.Customization.HudAnchor.TopLeft or WtHud.Customization.HudAnchor.MiddleLeft or WtHud.Customization.HudAnchor.BottomLeft => itemWidth / 2.0,
+        WtHud.Customization.HudAnchor.TopCenter or WtHud.Customization.HudAnchor.Center or WtHud.Customization.HudAnchor.BottomCenter => screenWidth / 2.0,
+        _ => screenWidth - itemWidth / 2.0,
+    };
+
+    private static double AnchorCenterY(WtHud.Customization.HudAnchor anchor, double screenHeight, double itemHeight) => anchor switch
+    {
+        WtHud.Customization.HudAnchor.TopLeft or WtHud.Customization.HudAnchor.TopCenter or WtHud.Customization.HudAnchor.TopRight => itemHeight / 2.0,
+        WtHud.Customization.HudAnchor.MiddleLeft or WtHud.Customization.HudAnchor.Center or WtHud.Customization.HudAnchor.MiddleRight => screenHeight / 2.0,
+        _ => screenHeight - itemHeight / 2.0,
+    };
 
     private static double AnchorX(WtHud.Customization.HudAnchor anchor, double width) => anchor switch
     {

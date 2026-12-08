@@ -39,7 +39,7 @@ internal static class UpdateTray
             menu.Items.Add("检查更新", null, (_, _) => _ = CheckAsync(true));
             menu.Items.Add("打开发布页", null, (_, _) => OpenReleases());
             _tray.ContextMenuStrip = menu;
-            _tray.BalloonTipClicked += (_, _) => _ = PromptUpdate();
+            _tray.BalloonTipClicked += (_, _) => PromptUpdate();
         }
         catch
         {
@@ -70,7 +70,7 @@ internal static class UpdateTray
             ToolTipIcon.Info);
     }
 
-    private static async Task PromptUpdate()
+    private static void PromptUpdate()
     {
         var result = _pending;
         if (result?.Manifest is null) return;
