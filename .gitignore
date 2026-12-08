@@ -33,3 +33,10 @@ tools/cache/
 
 tools/out/
 
+
+# update signing
+*.pem
+!assets/update/update-public.pem
+*.sig
+updates/
+
