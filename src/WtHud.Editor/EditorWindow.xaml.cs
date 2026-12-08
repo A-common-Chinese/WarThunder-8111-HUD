@@ -72,6 +72,7 @@ public sealed partial class EditorWindow : System.Windows.Window
                 AnchorField(group.Anchor, v => { group.Anchor = v; MarkDirty(); });
                 NumberField("缩放", group.Scale, v => { group.Scale = v; MarkDirty(); });
                 OffsetFields(group.Offset, v => { group.Offset = v; MarkDirty(); });
+                AimFields(group.Aim, v => { group.Aim = v; MarkDirty(); });
                 break;
             case HudRegionDef region:
                 InspectorTitle.Text = "区域";
@@ -79,6 +80,7 @@ public sealed partial class EditorWindow : System.Windows.Window
                 NumberField("缩放", region.Scale, v => { region.Scale = v; MarkDirty(); });
                 OffsetFields(region.Offset, v => { region.Offset = v; MarkDirty(); });
                 VisibilityField(region.Visibility, v => { region.Visibility = v; MarkDirty(); });
+                AimFields(region.Aim, v => { region.Aim = v; MarkDirty(); });
                 break;
             case HudModuleDef module:
                 InspectorTitle.Text = "模块 · " + ModuleName(module.Id);
@@ -89,6 +91,7 @@ public sealed partial class EditorWindow : System.Windows.Window
                 OffsetFields(module.Offset, v => { module.Offset = v; MarkDirty(); });
                 VisibilityField(module.Visibility, v => { module.Visibility = v; MarkDirty(); });
                 AddModuleParams(module);
+                AimFields(module.Aim, v => { module.Aim = v; MarkDirty(); });
                 break;
             case HudElementDef element:
                 InspectorTitle.Text = "元素 · " + ElementName(element.Id);
@@ -99,12 +102,14 @@ public sealed partial class EditorWindow : System.Windows.Window
                     MarkDirty();
                 });
                 VisibilityField(element.Visibility, v => { element.Visibility = v; MarkDirty(); });
+                AimFields(element.Aim, v => { element.Aim = v; MarkDirty(); });
                 break;
             case HudSlotDef slot:
                 InspectorTitle.Text = "槽位";
                 ReadOnlyLine("类型", slot.Type.ToString());
                 OffsetFields(slot.Offset, v => { slot.Offset = v; MarkDirty(); });
                 NumberField("缩放微调", slot.Scale, v => { slot.Scale = v; MarkDirty(); });
+                AimFields(slot.Aim, v => { slot.Aim = v; MarkDirty(); });
                 TextField("显示公式", slot.Expression ?? "", v =>
                 {
                     slot.Expression = string.IsNullOrWhiteSpace(v) ? null : v;
@@ -203,6 +208,41 @@ public sealed partial class EditorWindow : System.Windows.Window
         module.Parameters.TryGetValue(key, out var value);
         if (value == 0 && !module.Parameters.ContainsKey(key)) value = fallback;
         NumberField(label, value, v => { module.Parameters[key] = v; MarkDirty(); });
+    }
+
+    private void AimFields(HudAimOverride? aim, Action<HudAimOverride?> set)
+    {
+        var current = aim ?? new HudAimOverride
+        {
+            Offset = new HudOffset(0, 0),
+            Scale = 1.0,
+            Visible = true,
+        };
+        NumberField("瞄准偏移 X", current.Offset?.X ?? 0, v =>
+        {
+            current.Offset ??= new HudOffset(0, 0);
+            current.Offset.X = v;
+            set(current);
+        });
+        NumberField("瞄准偏移 Y", current.Offset?.Y ?? 0, v =>
+        {
+            current.Offset ??= new HudOffset(0, 0);
+            current.Offset.Y = v;
+            set(current);
+        });
+        NumberField("瞄准缩放", current.Scale ?? 1.0, v =>
+        {
+            current.Scale = v;
+            set(current);
+        });
+        BoolField("瞄准时隐藏", current.Visible == false, v =>
+        {
+            current.Visible = v ? false : true;
+            set(current);
+        });
+        var clear = new Button { Content = "清除瞄准覆盖", HorizontalAlignment = HorizontalAlignment.Left };
+        clear.Click += (_, _) => set(null);
+        AddRow("瞄准覆盖", clear);
     }
 
     private void BoolField(string label, bool value, Action<bool> apply)
