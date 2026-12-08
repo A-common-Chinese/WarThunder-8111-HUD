@@ -13,6 +13,8 @@ public static class AppPaths
 {
     public static string BaseDirectory => AppContext.BaseDirectory;
 
+    public static bool IsPortable => File.Exists(Path.Combine(BaseDirectory, "portable.flag"));
+
     public static string DataDirectory
     {
         get

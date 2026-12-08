@@ -1396,6 +1396,7 @@ public static partial class Program
         overlayRef = overlay;
         WtHud.Customization.HudReloadSignal.StartListening(() => ReloadCustomization(HudConfig.Load()));
         WtHud.Customization.HudAimPreviewSignal.StartListening(v => _aimPreviewActive = v);
+        UpdateTray.Start(cfg);
         int hotkeyFails = overlay.ApplyHotkeys(cfg);
         if (hotkeyFails > 0)
         {

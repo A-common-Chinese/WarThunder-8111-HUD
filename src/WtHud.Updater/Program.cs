@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 A-common-Chinese
+// This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
+
+using System.Diagnostics;
+
+namespace WtHud.Updater;
+
+internal static class Program
+{
+    [STAThread]
+    private static int Main(string[] args)
+    {
+        var installer = Arg(args, "--installer");
+        var waitPid = int.TryParse(Arg(args, "--wait-pid"), out var pid) ? pid : 0;
+        var restart = Arg(args, "--restart");
+        if (installer is null || !File.Exists(installer)) return Fail("安装包不存在");
+
+        if (waitPid > 0)
+        {
+            try
+            {
+                using var old = Process.GetProcessById(waitPid);
+                if (!old.WaitForExit(60000)) return Fail("等待旧进程退出超时");
+            }
+            catch (ArgumentException)
+            {
+                // 已退出
+            }
+        }
+
+        try
+        {
+            var info = new ProcessStartInfo
+            {
+                FileName = installer,
+                Arguments = "/SILENT /CLOSEAPPLICATIONS /NORESTART",
+                UseShellExecute = true,
+            };
+            using var process = Process.Start(info);
+            if (process is null) return Fail("无法启动安装器");
+            process.WaitForExit();
+            if (process.ExitCode != 0) return Fail("安装器返回错误：" + process.ExitCode);
+        }
+        catch (Exception ex)
+        {
+            return Fail("安装失败：" + ex.Message);
+        }
+
+        if (!string.IsNullOrWhiteSpace(restart) && File.Exists(restart))
+        {
+            try { Process.Start(new ProcessStartInfo { FileName = restart, UseShellExecute = true }); }
+            catch { }
+        }
+        return 0;
+    }
+
+    private static string? Arg(string[] args, string name)
+    {
+        for (var i = 0; i < args.Length - 1; i++)
+            if (string.Equals(args[i], name, StringComparison.OrdinalIgnoreCase))
+                return args[i + 1];
+        return null;
+    }
+
+    private static int Fail(string message)
+    {
+        System.Windows.Forms.MessageBox.Show(message, "WtHud 更新失败",
+            System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Error);
+        return 1;
+    }
+}

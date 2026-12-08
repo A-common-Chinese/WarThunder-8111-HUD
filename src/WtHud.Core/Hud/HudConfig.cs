@@ -78,6 +78,9 @@ public sealed class HudConfig
     // ---- key bindings (passthrough polling, the game still gets every key) ----
     [JsonPropertyName("viewKey")] public string ViewKey { get; set; } = "V";
     [JsonPropertyName("zoomKey")] public string ZoomKey { get; set; } = "Z";
+    [JsonPropertyName("updateCheckOnStartup")] public bool UpdateCheckOnStartup { get; set; } = true;
+    [JsonPropertyName("updateChannel")] public string UpdateChannel { get; set; } = "stable";
+    [JsonPropertyName("updateSkippedVersion")] public string? UpdateSkippedVersion { get; set; }
     [JsonPropertyName("mapKey")] public string MapKey { get; set; } = "M";
     [JsonPropertyName("scoreboardKey")] public string ScoreboardKey { get; set; } = "TAB";
 

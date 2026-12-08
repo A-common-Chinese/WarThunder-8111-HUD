@@ -3580,6 +3580,15 @@ public static partial class Program
             if (customSaveDir != null) { try { Directory.Delete(customSaveDir, recursive: true); } catch { } }
         }
 
+        Check("update: stable newer versions are detected",
+            WtHud.Update.UpdateVersion.IsNewer("0.7.1", "0.7.0")
+            && WtHud.Update.UpdateVersion.IsNewer("0.7.0+local", "0.6.9"));
+        Check("update: prerelease versions are ignored",
+            !WtHud.Update.UpdateVersion.IsNewer("0.7.1-beta", "0.7.0")
+            && !WtHud.Update.UpdateVersion.IsNewer("0.7.1-rc.1", "0.7.0"));
+        Check("update: invalid manifest signature is rejected",
+            !WtHud.Update.UpdateVerifier.VerifyManifest(new byte[] { 1, 2, 3 }, new byte[64]));
+
         Console.WriteLine("selftest done");
         return Environment.ExitCode;
     }
