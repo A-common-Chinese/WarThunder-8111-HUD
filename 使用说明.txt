@@ -1,14 +1,14 @@
-【WtHud 0.6.1 双版本说明】
+【WtHud 0.7.1 双版本说明】
 
 一、免安装版
-- 文件：WtHud-0.6.1-portable-win-x64.zip
+- 文件：WtHud-0.7.1-portable-win-x64.zip
 - 解压到任意可写目录，双击 WtHud.exe
 - 自带 .NET 运行时，不需要另外安装
 - 配置、预设、日志都在解压目录
 - 编辑器：双击 WtHud.Editor.exe，或 WtHud.exe customedit
 
 二、安装器版
-- 文件：WtHud-0.6.1-setup.exe
+- 文件：WtHud-0.7.1-setup.exe
 - 按用户安装到 %LocalAppData%\Programs\WtHud
 - 需要 .NET 8 Desktop Runtime x64；安装器会提示
 - 自动创建开始菜单/桌面快捷方式
@@ -25,7 +25,7 @@
 四、配置文件
 - hud-layout.json / hud-text.json / hud-theme.json
 - 首次运行自动生成；损坏时保留 .bad 并回退默认
-- presets/ 下附带：默认 绿色 / 默认 紫色 / 默认 黄色 / 官方 紧凑 / 官方 极简
+- presets/ 下附带：默认 绿色 / 默认 紫色 / 默认 黄色 / 默认布局1 / 默认布局2
 - 三套默认配色也可从 三套默认配色-hud-theme.json 选择
 
 五、其它

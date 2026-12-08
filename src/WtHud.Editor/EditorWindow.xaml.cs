@@ -2,6 +2,7 @@
 // Copyright (C) 2026 A-common-Chinese
 // This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
 
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -19,10 +20,695 @@ public sealed partial class EditorWindow : System.Windows.Window
     {
         _set = set;
         InitializeComponent();
+        try { UpdateCheckMenuItem.IsChecked = HudConfig.Load().UpdateCheckOnStartup; } catch { }
         BuildTree();
-        RefreshPresets();
         InitInlineTabs();
+        InitModuleDragDrop();
         ProfileText.Text = "当前配置档 " + (_set.ActiveProfileId ?? "default");
+    }
+
+    private void OnAimPreviewMenu(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem item)
+            WtHud.Customization.HudAimPreviewSignal.SetPreview(item.IsChecked);
+    }
+
+    private void OnExit(object sender, RoutedEventArgs e) => Close();
+
+    protected override void OnClosed(EventArgs e)
+    {
+        WtHud.Customization.HudAimPreviewSignal.SetPreview(false);
+        base.OnClosed(e);
+    }
+
+    private static int EffectiveOrder(HudModuleDef module) =>
+        module.Order != 0 ? module.Order
+            : HudAnimationModuleRegistry.DefaultDrawOrder.GetValueOrDefault(module.Id, 1000);
+
+    private void MoveModule(HudModuleDef module, int direction)
+    {
+        var ordered = _set.Layout.Modules.Values
+            .Where(m => m.Kind == HudModuleKind.Custom || HudAnimationModuleRegistry.DefaultDrawOrder.ContainsKey(m.Id))
+            .OrderBy(EffectiveOrder)
+            .ThenBy(m => m.Id, StringComparer.Ordinal)
+            .ToList();
+        var index = ordered.IndexOf(module);
+        var target = index + direction;
+        if (index < 0 || target < 0 || target >= ordered.Count) return;
+        var other = ordered[target];
+        var mine = EffectiveOrder(module);
+        var theirs = EffectiveOrder(other);
+        module.Order = theirs == mine ? mine + direction * 10 : theirs;
+        other.Order = mine == theirs ? theirs - direction * 10 : mine;
+        BuildTree();
+        MarkDirty();
+    }
+
+    private void OnResetLayout(object sender, RoutedEventArgs e)
+    {
+        var answer = System.Windows.MessageBox.Show(
+            "将重建上方 / 中央 / 下方内置区块内的全部内容，包括其中的自定义模块。\n\n" +
+            "不会改变：\n  - 自定义区块及其模块\n  - 全部颜色与字体\n  - 全部文本\n\n继续？",
+            "恢复默认布局", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        if (answer != MessageBoxResult.Yes) return;
+
+        var defaults = HudDefaults.CreateLayout();
+        var customGroups = _set.Layout.Groups
+            .Where(p => !IsBuiltInGroup(p.Key))
+            .ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
+        var customModules = _set.Layout.Modules
+            .Where(p => !IsBuiltInGroup(p.Value.Group.Split('.')[0]))
+            .ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
+        foreach (var key in customGroups.Keys) defaults.Groups[key] = customGroups[key];
+        foreach (var (key, value) in customModules) defaults.Modules[key] = value;
+        defaults.Profiles = _set.Layout.Profiles;
+        _set.Layout = defaults;
+        _set.EffectiveLayout = _set.BuildEffectiveLayout(null);
+        BuildTree();
+        InspectorBody.Children.Clear();
+        MarkDirty();
+        StatusText.Text = "已恢复内置区块默认布局，自定义区块已保留";
+    }
+
+    private static bool IsBuiltInGroup(string id) =>
+        id is "top" or "middle" or "bottom";
+
+    private void OnSaveLayout(object sender, RoutedEventArgs e)
+    {
+        var error = _set.SaveLayout();
+        ReportSave(error, "布局已保存");
+    }
+
+    private void OnSaveColor(object sender, RoutedEventArgs e)
+    {
+        var error = _set.SaveColor();
+        ReportSave(error, "颜色已保存");
+    }
+
+    private void ReportSave(string? error, string ok)
+    {
+        if (error is not null)
+        {
+            System.Windows.MessageBox.Show(error, "保存失败", MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+        _dirty = false;
+        DirtyText.Text = "● 已保存";
+        DirtyText.Foreground = (Brush)FindResource("SuccessBrush");
+        StatusText.Text = ok;
+        WtHud.Customization.HudReloadSignal.Notify();
+    }
+
+    private void OnExportConfig(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu();
+        void Add(string header, Action action)
+        {
+            var item = new MenuItem { Header = header };
+            item.Click += (_, _) => action();
+            menu.Items.Add(item);
+        }
+        Add("完整配置（布局 + 颜色 + 文本）", () => ExportBundle(true, true, true));
+        Add("自定义导出…", ShowExportRange);
+        Add("仅布局", () => ExportStandalone("layout"));
+        Add("仅颜色", () => ExportStandalone("color"));
+        Add("仅文本", () => ExportStandalone("text"));
+        menu.PlacementTarget = (Button)sender;
+        menu.IsOpen = true;
+    }
+
+    private void ShowExportRange()
+    {
+        var dialog = new Window
+        {
+            Title = "自定义导出",
+            Owner = this,
+            Width = 300,
+            Height = 210,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = (Brush)FindResource("PanelBrush"),
+        };
+        var panel = new StackPanel { Margin = new Thickness(20) };
+        var layout = new CheckBox { Content = "布局", IsChecked = true, Margin = new Thickness(0, 0, 0, 6) };
+        var color = new CheckBox { Content = "颜色", IsChecked = true, Margin = new Thickness(0, 0, 0, 6) };
+        var text = new CheckBox { Content = "文本", IsChecked = true, Margin = new Thickness(0, 0, 0, 10) };
+        var ok = new Button { Content = "导出", Width = 90, HorizontalAlignment = HorizontalAlignment.Right };
+        ok.Click += (_, _) => dialog.DialogResult = true;
+        panel.Children.Add(new TextBlock { Text = "选择要包含的内容（至少一项）", Margin = new Thickness(0, 0, 0, 10) });
+        panel.Children.Add(layout);
+        panel.Children.Add(color);
+        panel.Children.Add(text);
+        panel.Children.Add(ok);
+        dialog.Content = panel;
+        if (dialog.ShowDialog() != true) return;
+        var l = layout.IsChecked == true;
+        var c = color.IsChecked == true;
+        var t = text.IsChecked == true;
+        if (!l && !c && !t)
+        {
+            System.Windows.MessageBox.Show("至少选择一项。", "导出配置", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        ExportBundle(l, c, t);
+    }
+
+    private HudConfigBundle BuildBundle(bool layout, bool color, bool text)
+    {
+        var bundle = new HudConfigBundle();
+        if (layout)
+        {
+            var clone = System.Text.Json.JsonSerializer.Deserialize<HudLayoutFile>(
+                System.Text.Json.JsonSerializer.Serialize(_set.Layout, HudCustomizationLoader.JsonOptions),
+                HudCustomizationLoader.JsonOptions) ?? new HudLayoutFile();
+            HudColorOverrides.Clear(clone);
+            bundle.Layout = clone;
+        }
+        if (color)
+        {
+            bundle.Color = new HudColorFile
+            {
+                Themes = _set.Theme.Themes,
+                Overrides = HudColorOverrides.Extract(_set.Layout),
+            };
+        }
+        if (text) bundle.Text = _set.Text;
+        return bundle;
+    }
+
+    private void ExportBundle(bool layout, bool color, bool text)
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Filter = "WtHud 配置包|*.wthud-config.json|JSON|*.json",
+            FileName = "wthud-config.wthud-config.json",
+        };
+        if (dialog.ShowDialog() != true) return;
+        var json = System.Text.Json.JsonSerializer.Serialize(
+            BuildBundle(layout, color, text), HudCustomizationLoader.JsonOptions);
+        File.WriteAllText(dialog.FileName, json);
+        StatusText.Text = "已导出配置：" + Path.GetFileName(dialog.FileName);
+    }
+
+    private void ExportStandalone(string kind)
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Filter = "WtHud 配置|*.json|JSON|*.json",
+            FileName = kind == "layout" ? "hud-layout.json" : kind == "color" ? "hud-color.json" : "hud-text.json",
+        };
+        if (dialog.ShowDialog() != true) return;
+        object value = kind switch
+        {
+            "layout" => BuildBundle(true, false, false).Layout!,
+            "color" => BuildBundle(false, true, false).Color!,
+            _ => _set.Text,
+        };
+        File.WriteAllText(dialog.FileName,
+            System.Text.Json.JsonSerializer.Serialize(value, HudCustomizationLoader.JsonOptions));
+        StatusText.Text = "已导出：" + Path.GetFileName(dialog.FileName);
+    }
+
+    private bool[]? ShowImportSelection(bool hasLayout, bool hasColor, bool hasText)
+    {
+        var dialog = new Window
+        {
+            Title = "导入确认",
+            Owner = this,
+            Width = 380,
+            Height = 300,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = (Brush)FindResource("PanelBrush"),
+        };
+        var panel = new StackPanel { Margin = new Thickness(20) };
+        panel.Children.Add(new TextBlock
+        {
+            Text = "将覆盖当前对应设置，请选择要导入的内容：",
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 12),
+        });
+        CheckBox Box(string label, bool present, bool isChecked)
+        {
+            var box = new CheckBox
+            {
+                Content = present ? label : label + "（文件不包含）",
+                IsChecked = present && isChecked,
+                IsEnabled = present,
+                Margin = new Thickness(0, 0, 0, 8),
+            };
+            panel.Children.Add(box);
+            return box;
+        }
+        var layout = Box("布局", hasLayout, hasLayout);
+        var color = Box("颜色", hasColor, hasColor);
+        var text = Box("文本", hasText, hasText);
+        var ok = new Button { Content = "导入", Width = 90, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
+        ok.Click += (_, _) => dialog.DialogResult = true;
+        panel.Children.Add(new TextBlock
+        {
+            Text = "缺失的域不会被导入，也不会被重置。",
+            Foreground = (Brush)FindResource("TextMutedBrush"),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 12),
+        });
+        panel.Children.Add(ok);
+        dialog.Content = panel;
+        if (dialog.ShowDialog() != true) return null;
+        var result = new[] { layout.IsChecked == true, color.IsChecked == true, text.IsChecked == true };
+        if (!result.Any(x => x))
+        {
+            System.Windows.MessageBox.Show("至少选择一项。", "导入配置",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return null;
+        }
+        return result;
+    }
+
+    private void OnExportBundleFull(object sender, RoutedEventArgs e) => ExportBundle(true, true, true);
+    private void OnExportBundleCustom(object sender, RoutedEventArgs e) => ShowExportRange();
+    private void OnExportLayout(object sender, RoutedEventArgs e) => ExportStandalone("layout");
+    private void OnExportColor(object sender, RoutedEventArgs e) => ExportStandalone("color");
+    private void OnExportText(object sender, RoutedEventArgs e) => ExportStandalone("text");
+
+    private void OnImportConfig(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "WtHud 配置|*.json|所有文件|*.*" };
+        if (dialog.ShowDialog() != true) return;
+        System.Text.Json.JsonDocument doc;
+        try { doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(dialog.FileName)); }
+        catch (Exception ex)
+        {
+            System.Windows.MessageBox.Show("配置文件解析失败：" + ex.Message, "读取配置",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+        using (doc)
+        {
+            var root = doc.RootElement;
+            var isBundle = root.TryGetProperty("kind", out var kind) && kind.GetString() == "wthud-config";
+            HudConfigBundle? bundle = null;
+            if (isBundle)
+            {
+                bundle = System.Text.Json.JsonSerializer.Deserialize<HudConfigBundle>(
+                    root.GetRawText(), HudCustomizationLoader.JsonOptions);
+            }
+            var hasLayout = isBundle ? bundle?.Layout is not null : root.TryGetProperty("groups", out _);
+            var hasColor = isBundle ? bundle?.Color is not null : root.TryGetProperty("themes", out _);
+            var hasText = isBundle ? bundle?.Text is not null : root.TryGetProperty("texts", out _);
+            if (!hasLayout && !hasColor && !hasText)
+            {
+                System.Windows.MessageBox.Show("无法识别布局、颜色或文本配置。", "读取配置",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            var selected = ShowImportSelection(hasLayout, hasColor, hasText);
+            if (selected is null) return;
+            var importLayout = selected[0];
+            var importColor = selected[1];
+            var importText = selected[2];
+
+            if (hasColor && importColor)
+            {
+                var color = isBundle ? bundle!.Color! : System.Text.Json.JsonSerializer.Deserialize<HudColorFile>(
+                    root.GetRawText(), HudCustomizationLoader.JsonOptions);
+                if (color is null) return;
+                var missingFonts = HudFontAvailability.MissingFamilies(color);
+                if (missingFonts.Count > 0)
+                {
+                    var answer = System.Windows.MessageBox.Show(
+                        "配置使用的字体未安装：\n" + string.Join("、", missingFonts) +
+                        "\n\n是否回退到默认字体 " + HudFontAvailability.DefaultFallback + "？",
+                        "字体缺失", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                    if (answer != MessageBoxResult.Yes) return;
+                    HudFontAvailability.ApplyFallback(color);
+                }
+                HudColorOverrides.Clear(_set.Layout);
+                _set.Color = color;
+                _set.Theme = new HudThemeFile { SchemaVersion = color.SchemaVersion, Themes = color.Themes };
+                HudColorOverrides.Apply(_set.Layout, color);
+            }
+            if (hasLayout && importLayout)
+            {
+                var layout = isBundle ? bundle!.Layout! : System.Text.Json.JsonSerializer.Deserialize<HudLayoutFile>(
+                    root.GetRawText(), HudCustomizationLoader.JsonOptions);
+                if (layout is null) return;
+                HudCustomizationLoader.NormalizeLayout(layout, null);
+                _set.Layout = layout;
+                HudColorOverrides.Apply(_set.Layout, _set.Color);
+                _set.EffectiveLayout = _set.BuildEffectiveLayout(null);
+                BuildTree();
+                InspectorBody.Children.Clear();
+            }
+            if (hasText && importText)
+            {
+                var text = isBundle ? bundle!.Text! : System.Text.Json.JsonSerializer.Deserialize<HudTextFile>(
+                    root.GetRawText(), HudCustomizationLoader.JsonOptions);
+                if (text is not null) _set.Text = text;
+            }
+            MarkDirty();
+            StatusText.Text = "已读取配置：" + Path.GetFileName(dialog.FileName);
+        }
+    }
+
+    private void OnToggleUpdateCheck(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem item) return;
+        var cfg = HudConfig.Load();
+        cfg.UpdateCheckOnStartup = item.IsChecked;
+        var result = cfg.Save();
+        StatusText.Text = result.Ok ? "已保存更新检查设置" : "保存设置失败";
+    }
+
+    private void OnAddGroup(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Window
+        {
+            Title = "添加自定义区块",
+            Owner = this,
+            Width = 360,
+            Height = 180,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = (Brush)FindResource("PanelBrush"),
+        };
+        var panel = new StackPanel { Margin = new Thickness(20) };
+        var idBox = new TextBox { Text = "customBlock", Height = 30, Margin = new Thickness(0, 0, 0, 12) };
+        var ok = new Button { Content = "添加", Width = 90, HorizontalAlignment = HorizontalAlignment.Right };
+        ok.Click += (_, _) => dialog.DialogResult = true;
+        panel.Children.Add(new TextBlock { Text = "区块 ID（英文，唯一）" });
+        panel.Children.Add(idBox);
+        panel.Children.Add(ok);
+        dialog.Content = panel;
+        if (dialog.ShowDialog() != true) return;
+        var id = idBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(id) || _set.Layout.Groups.ContainsKey(id))
+        {
+            System.Windows.MessageBox.Show("区块 ID 为空或已存在。", "添加区块",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        var group = new HudGroupDef { Anchor = HudAnchor.Center };
+        group.Regions["left"] = new HudRegionDef();
+        group.Regions["center"] = new HudRegionDef();
+        group.Regions["right"] = new HudRegionDef();
+        _set.Layout.Groups[id] = group;
+        BuildTree();
+        MarkDirty();
+    }
+
+    private string? PromptText(string title, string label, string initial)
+    {
+        var dialog = new Window
+        {
+            Title = title,
+            Owner = this,
+            Width = 360,
+            Height = 180,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = (Brush)FindResource("PanelBrush"),
+        };
+        var panel = new StackPanel { Margin = new Thickness(20) };
+        var box = new TextBox { Text = initial, Height = 30, Margin = new Thickness(0, 0, 0, 12) };
+        var ok = new Button { Content = "确定", Width = 90, HorizontalAlignment = HorizontalAlignment.Right };
+        ok.Click += (_, _) => dialog.DialogResult = true;
+        panel.Children.Add(new TextBlock { Text = label });
+        panel.Children.Add(box);
+        panel.Children.Add(ok);
+        dialog.Content = panel;
+        return dialog.ShowDialog() == true ? box.Text.Trim() : null;
+    }
+
+    private void RenameGroup(string groupId)
+    {
+        if (IsBuiltInGroup(groupId) || !_set.Layout.Groups.TryGetValue(groupId, out var group)) return;
+        var id = PromptText("重命名区块", "新的区块 ID（英文）", groupId);
+        if (string.IsNullOrWhiteSpace(id) || id == groupId) return;
+        if (_set.Layout.Groups.ContainsKey(id)) { StatusText.Text = "区块 ID 已存在"; return; }
+        _set.Layout.Groups.Remove(groupId);
+        _set.Layout.Groups[id] = group;
+        foreach (var module in _set.Layout.Modules.Values)
+            if (module.Group.StartsWith(groupId + ".", StringComparison.Ordinal))
+                module.Group = id + module.Group[groupId.Length..];
+        _set.EffectiveLayout = _set.BuildEffectiveLayout(null);
+        BuildTree();
+        MarkDirty();
+        StatusText.Text = "已重命名区块：" + id;
+    }
+
+    private void DeleteGroup(string groupId)
+    {
+        if (IsBuiltInGroup(groupId)) return;
+        var answer = System.Windows.MessageBox.Show(
+            "删除这个自定义区块及其中的全部模块？\n颜色、字体和文本不会受影响。",
+            "删除区块", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        if (answer != MessageBoxResult.Yes) return;
+        _set.Layout.Groups.Remove(groupId);
+        foreach (var key in _set.Layout.Modules
+                     .Where(p => p.Value.Group.StartsWith(groupId + ".", StringComparison.Ordinal))
+                     .Select(p => p.Key).ToList())
+            _set.Layout.Modules.Remove(key);
+        _set.EffectiveLayout = _set.BuildEffectiveLayout(null);
+        BuildTree();
+        InspectorBody.Children.Clear();
+        MarkDirty();
+        StatusText.Text = "已删除区块：" + groupId;
+    }
+
+    private (string Group, string Region)? FindRegionIds(HudRegionDef region)
+    {
+        foreach (var (gid, group) in _set.Layout.Groups)
+            foreach (var (rid, value) in group.Regions)
+                if (ReferenceEquals(value, region)) return (gid, rid);
+        return null;
+    }
+
+    private void AddRegion(string groupId)
+    {
+        if (!_set.Layout.Groups.TryGetValue(groupId, out var group)) return;
+        var id = PromptText("添加区域", "新的区域 ID（英文）", "center");
+        if (string.IsNullOrWhiteSpace(id)) return;
+        if (group.Regions.ContainsKey(id)) { StatusText.Text = "区域 ID 已存在"; return; }
+        group.Regions[id] = new HudRegionDef();
+        _set.EffectiveLayout = _set.BuildEffectiveLayout(null);
+        BuildTree();
+        MarkDirty();
+        StatusText.Text = "已添加区域：" + groupId + "." + id;
+    }
+
+    private void RenameRegion(string groupId, string regionId)
+    {
+        if (!_set.Layout.Groups.TryGetValue(groupId, out var group)
+            || !group.Regions.TryGetValue(regionId, out var region)) return;
+        var id = PromptText("重命名区域", "新的区域 ID（英文）", regionId);
+        if (string.IsNullOrWhiteSpace(id) || id == regionId) return;
+        if (group.Regions.ContainsKey(id)) { StatusText.Text = "区域 ID 已存在"; return; }
+        group.Regions.Remove(regionId);
+        group.Regions[id] = region;
+        foreach (var module in _set.Layout.Modules.Values)
+            if (module.Group == groupId + "." + regionId)
+                module.Group = groupId + "." + id;
+        _set.EffectiveLayout = _set.BuildEffectiveLayout(null);
+        BuildTree();
+        MarkDirty();
+        StatusText.Text = "已重命名区域：" + groupId + "." + id;
+    }
+
+    private void DeleteRegion(string groupId, string regionId)
+    {
+        if (!_set.Layout.Groups.TryGetValue(groupId, out var group)) return;
+        if (group.Regions.Count <= 1)
+        {
+            StatusText.Text = "至少保留一个区域";
+            return;
+        }
+        if (group.Regions.Count > 0)
+        {
+            var answer = System.Windows.MessageBox.Show(
+                "删除这个区域及其中的全部模块？",
+                "删除区域", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (answer != MessageBoxResult.Yes) return;
+        }
+        group.Regions.Remove(regionId);
+        foreach (var key in _set.Layout.Modules
+                     .Where(p => p.Value.Group == groupId + "." + regionId)
+                     .Select(p => p.Key).ToList())
+            _set.Layout.Modules.Remove(key);
+        _set.EffectiveLayout = _set.BuildEffectiveLayout(null);
+        BuildTree();
+        InspectorBody.Children.Clear();
+        MarkDirty();
+        StatusText.Text = "已删除区域：" + groupId + "." + regionId;
+    }
+
+    private void GroupField(HudModuleDef module)
+    {
+        var paths = _set.Layout.Groups
+            .SelectMany(g => g.Value.Regions.Keys.Select(r => g.Key + "." + r))
+            .OrderBy(p => p, StringComparer.Ordinal)
+            .ToList();
+        var combo = new ComboBox { ItemsSource = paths, SelectedItem = module.Group, Width = 240, HorizontalAlignment = HorizontalAlignment.Left };
+        combo.SelectionChanged += (_, _) =>
+        {
+            if (combo.SelectedItem is string value)
+            {
+                module.Group = value;
+                MarkDirty();
+            }
+        };
+        AddRow("归属", combo);
+    }
+
+    private sealed record AddModuleChoice(string Name, string? ModuleId, bool Custom);
+
+    private void OnAddModule(object sender, RoutedEventArgs e)
+    {
+        var choices = HudAnimationModuleRegistry.All
+            .Where(d => !_set.Layout.Modules.ContainsKey(d.Id))
+            .Select(d => new AddModuleChoice(d.DisplayName, d.Id, false))
+            .ToList();
+        choices.Add(new AddModuleChoice("自定义模块…", null, true));
+
+        var dialog = new Window
+        {
+            Title = "添加模块",
+            Owner = this,
+            Width = 420,
+            Height = 560,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = (Brush)FindResource("PanelBrush"),
+        };
+        var panel = new StackPanel { Margin = new Thickness(20) };
+        var choiceBox = new ComboBox
+        {
+            ItemsSource = choices,
+            DisplayMemberPath = "Name",
+            SelectedIndex = 0,
+            Height = 32,
+            Margin = new Thickness(0, 0, 0, 10),
+        };
+        var groupBox = new ComboBox
+        {
+            ItemsSource = _set.Layout.Groups
+                .SelectMany(g => g.Value.Regions.Keys.Select(r => g.Key + "." + r))
+                .OrderBy(p => p, StringComparer.Ordinal).ToList(),
+            SelectedItem = "middle.center",
+            Height = 30,
+            Margin = new Thickness(0, 0, 0, 8),
+        };
+        var customPanel = new StackPanel { Visibility = Visibility.Collapsed };
+        var idBox = new TextBox { Text = "custom", Height = 30, Margin = new Thickness(0, 0, 0, 8) };
+        var templateBox = new ComboBox
+        {
+            ItemsSource = HudCustomModuleTemplates.All,
+            DisplayMemberPath = "Name",
+            SelectedIndex = 0,
+            Height = 30,
+            Margin = new Thickness(0, 0, 0, 8),
+        };
+        var textBox = new TextBox { Text = "CUSTOM", Height = 30, Margin = new Thickness(0, 0, 0, 8) };
+        var spaceBox = new ComboBox
+        {
+            ItemsSource = new[] { "parent", "screen" },
+            SelectedItem = "parent",
+            Height = 30,
+            Margin = new Thickness(0, 0, 0, 8),
+        };
+        var anchorBox = new ComboBox
+        {
+            ItemsSource = Enum.GetValues<HudAnchor>(),
+            SelectedItem = HudAnchor.Center,
+            Height = 30,
+            Margin = new Thickness(0, 0, 0, 8),
+        };
+        var offsetXBox = new TextBox { Text = "0", Height = 30, Margin = new Thickness(0, 0, 0, 8) };
+        var offsetYBox = new TextBox { Text = "0", Height = 30, Margin = new Thickness(0, 0, 0, 8) };
+        customPanel.Children.Add(new TextBlock { Text = "模块 ID（英文，唯一）" });
+        customPanel.Children.Add(idBox);
+        customPanel.Children.Add(new TextBlock { Text = "模板" });
+        customPanel.Children.Add(templateBox);
+        customPanel.Children.Add(new TextBlock { Text = "显示文字" });
+        customPanel.Children.Add(textBox);
+        customPanel.Children.Add(new TextBlock { Text = "坐标系" });
+        customPanel.Children.Add(spaceBox);
+        customPanel.Children.Add(new TextBlock { Text = "屏幕锚点" });
+        customPanel.Children.Add(anchorBox);
+        customPanel.Children.Add(new TextBlock { Text = "偏移 X（度）" });
+        customPanel.Children.Add(offsetXBox);
+        customPanel.Children.Add(new TextBlock { Text = "偏移 Y（度）" });
+        customPanel.Children.Add(offsetYBox);
+
+        choiceBox.SelectionChanged += (_, _) =>
+        {
+            customPanel.Visibility = choiceBox.SelectedItem is AddModuleChoice { Custom: true }
+                ? Visibility.Visible : Visibility.Collapsed;
+            if (choiceBox.SelectedItem is AddModuleChoice { ModuleId: { } moduleId }
+                && HudAnimationModuleRegistry.TryGet(moduleId, out var definition))
+                groupBox.SelectedItem = definition.DefaultGroup;
+        };
+        var ok = new Button { Content = "添加", Width = 90, HorizontalAlignment = HorizontalAlignment.Right };
+        ok.Click += (_, _) => dialog.DialogResult = true;
+
+        panel.Children.Add(new TextBlock { Text = "选择内置模块，或新建自定义模块：", Margin = new Thickness(0, 0, 0, 8) });
+        panel.Children.Add(choiceBox);
+        panel.Children.Add(customPanel);
+        panel.Children.Add(ok);
+        dialog.Content = panel;
+        if (dialog.ShowDialog() != true || choiceBox.SelectedItem is not AddModuleChoice choice) return;
+
+        HudModuleDef? module;
+        string moduleId;
+        if (choice.Custom)
+        {
+            moduleId = idBox.Text.Trim();
+            if (string.IsNullOrWhiteSpace(moduleId) || _set.Layout.Modules.ContainsKey(moduleId))
+            {
+                System.Windows.MessageBox.Show("模块 ID 为空或已存在。", "添加模块",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            var templateId = (templateBox.SelectedItem as HudCustomModuleTemplates.Definition)?.Id ?? "blank";
+            module = HudCustomModuleTemplates.Create(moduleId, templateId);
+            module.Slots["value"].Text = new HudTextSpec { Literal = textBox.Text };
+            module.Order = 75;
+            module.Space = spaceBox.SelectedItem as string ?? "parent";
+            module.Anchor = anchorBox.SelectedItem as HudAnchor?;
+            double.TryParse(offsetXBox.Text, out var offsetX);
+            double.TryParse(offsetYBox.Text, out var offsetY);
+            module.Offset = new HudOffset(offsetX, offsetY);
+        }
+        else
+        {
+            moduleId = choice.ModuleId!;
+            module = HudDefaults.CreateModule(moduleId);
+        }
+        if (module is null) return;
+        if (groupBox.SelectedItem is string groupPath) module.Group = groupPath;
+        _set.Layout.Modules[moduleId] = module;
+        BuildTree();
+        SelectModule(moduleId);
+        MarkDirty();
+        StatusText.Text = "已添加模块：" + ModuleName(moduleId) + " → " + module.Group;
+    }
+
+    private void SelectModule(string moduleId)
+    {
+        bool Visit(ItemCollection items)
+        {
+            foreach (TreeViewItem item in items)
+            {
+                if (item.Tag is HudModuleDef module && module.Id == moduleId)
+                {
+                    item.IsSelected = true;
+                    item.BringIntoView();
+                    return true;
+                }
+                if (Visit(item.Items))
+                {
+                    item.IsExpanded = true;
+                    return true;
+                }
+            }
+            return false;
+        }
+        Visit(Tree.Items);
     }
 
     private void BuildTree()
@@ -72,6 +758,22 @@ public sealed partial class EditorWindow : System.Windows.Window
                 AnchorField(group.Anchor, v => { group.Anchor = v; MarkDirty(); });
                 NumberField("缩放", group.Scale, v => { group.Scale = v; MarkDirty(); });
                 OffsetFields(group.Offset, v => { group.Offset = v; MarkDirty(); });
+                AimFields(group.Aim, v => { group.Aim = v; MarkDirty(); });
+                var gid = FindGroupId(group);
+                if (!IsBuiltInGroup(gid))
+                {
+                    var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+                    var addRegion = new Button { Content = "添加区域", Style = (Style)FindResource("SecondaryButton"), Padding = new Thickness(10, 5, 10, 5), Margin = new Thickness(0, 0, 8, 0) };
+                    addRegion.Click += (_, _) => AddRegion(gid);
+                    var rename = new Button { Content = "重命名区块", Style = (Style)FindResource("SecondaryButton"), Padding = new Thickness(10, 5, 10, 5), Margin = new Thickness(0, 0, 8, 0) };
+                    rename.Click += (_, _) => RenameGroup(gid);
+                    var remove = new Button { Content = "删除区块", Style = (Style)FindResource("SecondaryButton"), Padding = new Thickness(10, 5, 10, 5) };
+                    remove.Click += (_, _) => DeleteGroup(gid);
+                    actions.Children.Add(addRegion);
+                    actions.Children.Add(rename);
+                    actions.Children.Add(remove);
+                    InspectorBody.Children.Add(actions);
+                }
                 break;
             case HudRegionDef region:
                 InspectorTitle.Text = "区域";
@@ -79,14 +781,64 @@ public sealed partial class EditorWindow : System.Windows.Window
                 NumberField("缩放", region.Scale, v => { region.Scale = v; MarkDirty(); });
                 OffsetFields(region.Offset, v => { region.Offset = v; MarkDirty(); });
                 VisibilityField(region.Visibility, v => { region.Visibility = v; MarkDirty(); });
+                AimFields(region.Aim, v => { region.Aim = v; MarkDirty(); });
+                var regionIds = FindRegionIds(region);
+                if (regionIds is { } rids && !IsBuiltInGroup(rids.Group))
+                {
+                    var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+                    var renameRegion = new Button { Content = "重命名区域", Style = (Style)FindResource("SecondaryButton"), Padding = new Thickness(10, 5, 10, 5), Margin = new Thickness(0, 0, 8, 0) };
+                    renameRegion.Click += (_, _) => RenameRegion(rids.Group, rids.Region);
+                    var removeRegion = new Button { Content = "删除区域", Style = (Style)FindResource("SecondaryButton"), Padding = new Thickness(10, 5, 10, 5) };
+                    removeRegion.Click += (_, _) => DeleteRegion(rids.Group, rids.Region);
+                    actions.Children.Add(renameRegion);
+                    actions.Children.Add(removeRegion);
+                    InspectorBody.Children.Add(actions);
+                }
                 break;
             case HudModuleDef module:
                 InspectorTitle.Text = "模块 · " + ModuleName(module.Id);
                 ReadOnlyLine("类型", module.Kind.ToString());
-                ReadOnlyLine("归属", module.Group);
+                BoolField("启用模块", module.Enabled, v => { module.Enabled = v; MarkDirty(); });
+                NumberField("绘制顺序", module.Order, v => { module.Order = (int)Math.Round(v); MarkDirty(); });
+                GroupField(module);
                 NumberField("缩放", module.Scale, v => { module.Scale = v; MarkDirty(); });
                 OffsetFields(module.Offset, v => { module.Offset = v; MarkDirty(); });
                 VisibilityField(module.Visibility, v => { module.Visibility = v; MarkDirty(); });
+                AddModuleParams(module);
+                CustomAnimationFields(module);
+                AimFields(module.Aim, v => { module.Aim = v; MarkDirty(); });
+                var movePanel = new StackPanel { Orientation = Orientation.Horizontal };
+                var moveUp = new Button { Content = "上移", Margin = new Thickness(0, 0, 6, 0) };
+                moveUp.Click += (_, _) => MoveModule(module, -1);
+                var moveDown = new Button { Content = "下移", Margin = new Thickness(0, 0, 6, 0) };
+                moveDown.Click += (_, _) => MoveModule(module, 1);
+                movePanel.Children.Add(moveUp);
+                movePanel.Children.Add(moveDown);
+                AddRow("绘制顺序", movePanel);
+                var removeModule = new Button { Content = "移除该模块", HorizontalAlignment = HorizontalAlignment.Left };
+                removeModule.Click += (_, _) =>
+                {
+                    _set.Layout.Modules.Remove(module.Id);
+                    BuildTree();
+                    InspectorBody.Children.Clear();
+                    MarkDirty();
+                };
+                var restoreModule = new Button { Content = "恢复该模块默认", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 0) };
+                restoreModule.Click += (_, _) =>
+                {
+                    var fresh = module.Kind == HudModuleKind.Custom
+                        ? HudDefaults.CreateCustomModule(module.Id)
+                        : HudDefaults.CreateModule(module.Id);
+                    if (fresh is null) return;
+                    _set.Layout.Modules[module.Id] = fresh;
+                    BuildTree();
+                    InspectorBody.Children.Clear();
+                    MarkDirty();
+                };
+                var moduleActions = new StackPanel();
+                moduleActions.Children.Add(removeModule);
+                moduleActions.Children.Add(restoreModule);
+                AddRow("模块操作", moduleActions);
                 break;
             case HudElementDef element:
                 InspectorTitle.Text = "元素 · " + ElementName(element.Id);
@@ -97,10 +849,16 @@ public sealed partial class EditorWindow : System.Windows.Window
                     MarkDirty();
                 });
                 VisibilityField(element.Visibility, v => { element.Visibility = v; MarkDirty(); });
+                AimFields(element.Aim, v => { element.Aim = v; MarkDirty(); });
+                var customParent = FindCustomParent(element);
+                if (customParent is not null) CustomPartFields(customParent, element);
                 break;
             case HudSlotDef slot:
                 InspectorTitle.Text = "槽位";
                 ReadOnlyLine("类型", slot.Type.ToString());
+                OffsetFields(slot.Offset, v => { slot.Offset = v; MarkDirty(); });
+                NumberField("缩放微调", slot.Scale, v => { slot.Scale = v; MarkDirty(); });
+                AimFields(slot.Aim, v => { slot.Aim = v; MarkDirty(); });
                 TextField("显示公式", slot.Expression ?? "", v =>
                 {
                     slot.Expression = string.IsNullOrWhiteSpace(v) ? null : v;
@@ -165,6 +923,558 @@ public sealed partial class EditorWindow : System.Windows.Window
         AddRow(label, box);
     }
 
+    private void AddModuleParams(HudModuleDef module)
+    {
+        if (module.Kind == HudModuleKind.Custom)
+        {
+            CustomSpaceField(module);
+            CustomShapeField(module);
+            ParamField(module, "xDeg", "X 偏移", 0);
+            ParamField(module, "yDeg", "Y 偏移", 0);
+            ParamField(module, "fontSize", "字号", 16);
+            ParamField(module, "widthDeg", "宽度", 10);
+            ParamField(module, "heightDeg", "高度", 2);
+            ParamField(module, "radiusDeg", "半径", 2);
+            ParamField(module, "lineWidth", "线宽", 1);
+            return;
+        }
+        foreach (var parameter in HudAnimationModuleCatalog.For(module.Id))
+            ParamField(module, parameter.Key, parameter.Label, parameter.Default);
+    }
+
+    private void CustomSpaceField(HudModuleDef module)
+    {
+        var space = new ComboBox
+        {
+            ItemsSource = new[] { "parent", "screen" },
+            SelectedItem = module.Space,
+            Width = 180,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        space.SelectionChanged += (_, _) =>
+        {
+            if (space.SelectedItem is string value) { module.Space = value; MarkDirty(); }
+        };
+        AddRow("坐标系", space);
+
+        var anchor = new ComboBox
+        {
+            ItemsSource = Enum.GetValues<HudAnchor>(),
+            SelectedItem = module.Anchor ?? HudAnchor.Center,
+            Width = 180,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        anchor.SelectionChanged += (_, _) =>
+        {
+            if (anchor.SelectedItem is HudAnchor value) { module.Anchor = value; MarkDirty(); }
+        };
+        AddRow("屏幕锚点", anchor);
+    }
+
+    private void CustomShapeField(HudModuleDef module)
+    {
+        if (!module.Slots.TryGetValue("shape", out var shapeSlot))
+        {
+            shapeSlot = new HudSlotDef { Type = HudSlotType.Text };
+            module.Slots["shape"] = shapeSlot;
+        }
+        shapeSlot.Text ??= new HudTextSpec { Literal = "text" };
+        var combo = new ComboBox
+        {
+            ItemsSource = new[] { "text", "line", "circle", "box", "cross", "ring" },
+            SelectedItem = shapeSlot.Text.Literal ?? "text",
+            Width = 180,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        combo.SelectionChanged += (_, _) =>
+        {
+            if (combo.SelectedItem is string value)
+            {
+                shapeSlot.Text ??= new HudTextSpec();
+                shapeSlot.Text.Literal = value;
+                MarkDirty();
+                BuildTree();
+                SelectModule(module.Id);
+            }
+        };
+        AddRow("图元", combo);
+        var addPart = new Button { Content = "添加图元", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 0) };
+        addPart.Click += (_, _) => AddCustomPart(module);
+        AddRow("多图元", addPart);
+
+        var valueSlot = module.Slots.TryGetValue("value", out var current) ? current : null;
+        if (valueSlot is not null)
+        {
+            TextField("显示文字", valueSlot.Text?.Literal ?? "", v =>
+            {
+                valueSlot.Text ??= new HudTextSpec();
+                valueSlot.Text.Literal = string.IsNullOrWhiteSpace(v) ? null : v;
+                MarkDirty();
+            });
+            TextField("显示公式", valueSlot.Expression ?? "", v =>
+            {
+                valueSlot.Expression = string.IsNullOrWhiteSpace(v) ? null : v;
+                MarkDirty();
+            }, mono: true);
+        }
+
+        if (shapeSlot.Text?.Literal == "ring")
+        {
+            NumberField("表盘最小值", module.Parameters.GetValueOrDefault("min", 0),
+                v => { module.Parameters["min"] = v; MarkDirty(); });
+            NumberField("表盘最大值", module.Parameters.GetValueOrDefault("max", 100),
+                v => { module.Parameters["max"] = v; MarkDirty(); });
+            NumberField("起始角度", module.Parameters.GetValueOrDefault("startAngle", -135),
+                v => { module.Parameters["startAngle"] = v; MarkDirty(); });
+            NumberField("扫过角度", module.Parameters.GetValueOrDefault("sweepAngle", 270),
+                v => { module.Parameters["sweepAngle"] = v; MarkDirty(); });
+            NumberField("刻度数", module.Parameters.GetValueOrDefault("ticks", 12),
+                v => { module.Parameters["ticks"] = v; MarkDirty(); });
+            NumberField("表盘半径（度）", module.Parameters.GetValueOrDefault("radiusDeg", 3.2),
+                v => { module.Parameters["radiusDeg"] = v; MarkDirty(); });
+        }
+    }
+
+    private HudModuleDef? FindCustomParent(HudElementDef element) =>
+        _set.Layout.Modules.Values.FirstOrDefault(m =>
+            m.Kind == HudModuleKind.Custom && m.Elements.Values.Contains(element));
+
+    private void CustomAnimationFields(HudModuleDef module)
+    {
+        var currentPreset = HudAnimationPresets.Match(module.Animation) ?? HudAnimationPresets.Find("none");
+        var preset = new ComboBox
+        {
+            ItemsSource = HudAnimationPresets.All,
+            DisplayMemberPath = nameof(HudAnimationPreset.Name),
+            SelectedItem = currentPreset,
+            Width = 220,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        preset.SelectionChanged += (_, _) =>
+        {
+            if (preset.SelectedItem is not HudAnimationPreset choice) return;
+            var condition = module.Animation?.Condition;
+            module.Animation = choice.Create();
+            if (module.Animation is not null) module.Animation.Condition = condition;
+            MarkDirty();
+            BuildTree();
+            SelectModule(module.Id);
+        };
+        AddRow("动画预设", preset);
+
+        var mode = new ComboBox
+        {
+            ItemsSource = new[] { "none", "blink", "pulse" },
+            SelectedItem = module.Animation?.Mode ?? "none",
+            Width = 180,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        mode.SelectionChanged += (_, _) =>
+        {
+            if (mode.SelectedItem is not string value) return;
+            if (value == "none")
+            {
+                module.Animation = null;
+            }
+            else
+            {
+                module.Animation ??= new HudAnimationSpec();
+                module.Animation.Mode = value;
+            }
+            MarkDirty();
+        };
+        AddRow("动画", mode);
+
+        var anim = module.Animation ?? new HudAnimationSpec();
+        NumberField("动画速度", anim.Speed, v => { module.Animation ??= new HudAnimationSpec(); module.Animation.Speed = v; MarkDirty(); });
+        NumberField("动画最暗", anim.Min, v => { module.Animation ??= new HudAnimationSpec(); module.Animation.Min = Math.Clamp(v, 0, 1); MarkDirty(); });
+        NumberField("动画最亮", anim.Max, v => { module.Animation ??= new HudAnimationSpec(); module.Animation.Max = Math.Clamp(v, 0, 1); MarkDirty(); });
+        TextField("动画条件", anim.Condition ?? "", v =>
+        {
+            module.Animation ??= new HudAnimationSpec();
+            module.Animation.Condition = string.IsNullOrWhiteSpace(v) ? null : v;
+            MarkDirty();
+        }, mono: true);
+        KeyframeEditor(module);
+        AddAnimationPreview(() => module.Animation);
+    }
+
+    private void KeyframeEditor(HudModuleDef module)
+    {
+        module.Animation ??= new HudAnimationSpec();
+        KeyframeEditor(module.Animation);
+    }
+
+    private void KeyframeEditor(HudAnimationSpec animation)
+    {
+        var frames = animation.Keyframes;
+        var grid = new DataGrid
+        {
+            AutoGenerateColumns = false,
+            CanUserAddRows = false,
+            Height = 150,
+            Width = 620,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            ItemsSource = frames,
+            Margin = new Thickness(0, 4, 0, 6),
+        };
+        void Col(string header, string path, double width)
+        {
+            grid.Columns.Add(new DataGridTextColumn
+            {
+                Header = header,
+                Binding = new System.Windows.Data.Binding(path) { UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged },
+                Width = width,
+            });
+        }
+        Col("时间", "Time", 90);
+        Col("X", "X", 90);
+        Col("Y", "Y", 90);
+        Col("缩放", "Scale", 90);
+        Col("透明度", "Opacity", 80);
+        Col("缓动", "Easing", 90);
+
+        var bar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
+        var add = new Button { Content = "添加关键帧", Margin = new Thickness(0, 0, 6, 0) };
+        add.Click += (_, _) =>
+        {
+            double next = frames.Count == 0 ? 0 : frames.Max(f => f.Time) + 1;
+            frames.Add(new HudKeyframe { Time = next, X = 0, Y = 0, Scale = 1, Opacity = 1, Easing = "linear" });
+            grid.ItemsSource = null;
+            grid.ItemsSource = frames;
+            MarkDirty();
+        };
+        var remove = new Button { Content = "删除选中" };
+        remove.Click += (_, _) =>
+        {
+            if (grid.SelectedItem is HudKeyframe frame)
+            {
+                frames.Remove(frame);
+                grid.ItemsSource = null;
+                grid.ItemsSource = frames;
+                MarkDirty();
+            }
+        };
+        bar.Children.Add(add);
+        bar.Children.Add(remove);
+
+        var panel = new StackPanel();
+        panel.Children.Add(bar);
+        panel.Children.Add(grid);
+        AddRow("关键帧", panel);
+    }
+
+    private void AddCustomPart(HudModuleDef module)
+    {
+        var n = 1;
+        while (module.Elements.ContainsKey("part" + n)) n++;
+        var id = "part" + n;
+        var element = new HudElementDef { Id = id, Offset = new HudOffset(0, 0), Scale = 1.0 };
+        element.Slots["shape"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Literal = "text" } };
+        element.Slots["value"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Literal = id } };
+        element.Parameters["widthDeg"] = 6;
+        element.Parameters["heightDeg"] = 1.2;
+        element.Parameters["radiusDeg"] = 1.8;
+        element.Parameters["lineWidth"] = 1.2;
+        element.Parameters["fontSize"] = 16;
+        module.Elements[id] = element;
+        BuildTree();
+        MarkDirty();
+    }
+
+    private void CustomPartFields(HudModuleDef module, HudElementDef element)
+    {
+        if (!element.Slots.TryGetValue("shape", out var shapeSlot))
+        {
+            shapeSlot = new HudSlotDef { Type = HudSlotType.Text };
+            element.Slots["shape"] = shapeSlot;
+        }
+        shapeSlot.Text ??= new HudTextSpec { Literal = "text" };
+        var combo = new ComboBox
+        {
+            ItemsSource = new[] { "text", "line", "circle", "box", "cross", "ring" },
+            SelectedItem = shapeSlot.Text.Literal ?? "text",
+            Width = 180,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        combo.SelectionChanged += (_, _) =>
+        {
+            if (combo.SelectedItem is string value)
+            {
+                shapeSlot.Text ??= new HudTextSpec();
+                shapeSlot.Text.Literal = value;
+                MarkDirty();
+                BuildTree();
+                SelectModule(module.Id);
+            }
+        };
+        AddRow("图元", combo);
+        void PartParam(string key, string label, double fallback)
+        {
+            element.Parameters.TryGetValue(key, out var value);
+            if (!element.Parameters.ContainsKey(key)) value = fallback;
+            NumberField(label, value, v => { element.Parameters[key] = v; MarkDirty(); });
+        }
+        PartParam("widthDeg", "宽度", 6);
+        PartParam("heightDeg", "高度", 1.2);
+        PartParam("radiusDeg", "半径", 1.8);
+        PartParam("lineWidth", "线宽", 1.2);
+        PartParam("fontSize", "字号", 16);
+        CustomPartAnimationFields(element);
+    }
+
+    private void SlotAnimationFields(HudSlotDef slot)
+    {
+        var currentPreset = HudAnimationPresets.Match(slot.Animation) ?? HudAnimationPresets.Find("none");
+        var preset = new ComboBox
+        {
+            ItemsSource = HudAnimationPresets.All,
+            DisplayMemberPath = nameof(HudAnimationPreset.Name),
+            SelectedItem = currentPreset,
+            Width = 220,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        preset.SelectionChanged += (_, _) =>
+        {
+            if (preset.SelectedItem is not HudAnimationPreset choice) return;
+            var condition = slot.Animation?.Condition;
+            slot.Animation = choice.Create();
+            if (slot.Animation is not null) slot.Animation.Condition = condition;
+            MarkDirty();
+        };
+        AddRow("槽位动画预设", preset);
+
+        var mode = new ComboBox
+        {
+            ItemsSource = new[] { "none", "blink", "pulse" },
+            SelectedItem = slot.Animation?.Mode ?? "none",
+            Width = 180,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        mode.SelectionChanged += (_, _) =>
+        {
+            if (mode.SelectedItem is not string value) return;
+            if (value == "none") slot.Animation = null;
+            else { slot.Animation ??= new HudAnimationSpec(); slot.Animation.Mode = value; }
+            MarkDirty();
+        };
+        AddRow("槽位动画", mode);
+        var anim = slot.Animation ?? new HudAnimationSpec();
+        NumberField("槽位动画速度", anim.Speed, v => { slot.Animation ??= new HudAnimationSpec(); slot.Animation.Speed = v; MarkDirty(); });
+        NumberField("槽位最暗", anim.Min, v => { slot.Animation ??= new HudAnimationSpec(); slot.Animation.Min = Math.Clamp(v, 0, 1); MarkDirty(); });
+        NumberField("槽位最亮", anim.Max, v => { slot.Animation ??= new HudAnimationSpec(); slot.Animation.Max = Math.Clamp(v, 0, 1); MarkDirty(); });
+        TextField("槽位动画条件", anim.Condition ?? "", v =>
+        {
+            slot.Animation ??= new HudAnimationSpec();
+            slot.Animation.Condition = string.IsNullOrWhiteSpace(v) ? null : v;
+            MarkDirty();
+        }, mono: true);
+        slot.Animation ??= new HudAnimationSpec();
+        KeyframeEditor(slot.Animation);
+        AddAnimationPreview(() => slot.Animation);
+    }
+
+    private void AddAnimationPreview(Func<HudAnimationSpec?> getter)
+    {
+        var button = new Button
+        {
+            Content = "预览动画",
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Padding = new Thickness(10, 5, 10, 5),
+        };
+        button.Click += (_, _) => ShowAnimationPreview(getter());
+        AddRow("动画预览", button);
+    }
+
+    private void ShowAnimationPreview(HudAnimationSpec? animation)
+    {
+        var window = new Window
+        {
+            Title = "动画预览",
+            Owner = this,
+            Width = 380,
+            Height = 240,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = (Brush)FindResource("PanelBrush"),
+        };
+        var canvas = new Canvas { Background = (Brush)FindResource("InputBrush") };
+        var sample = new TextBlock
+        {
+            Text = "HUD 88",
+            Foreground = (Brush)FindResource("AccentBrush"),
+            FontSize = 32,
+            FontWeight = FontWeights.Bold,
+        };
+        Canvas.SetLeft(sample, 120);
+        Canvas.SetTop(sample, 90);
+        sample.RenderTransformOrigin = new Point(0.5, 0.5);
+        var scale = new ScaleTransform(1, 1);
+        var translate = new TranslateTransform(0, 0);
+        sample.RenderTransform = new TransformGroup { Children = { scale, translate } };
+        canvas.Children.Add(sample);
+        window.Content = canvas;
+
+        var started = Environment.TickCount64;
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(33) };
+        timer.Tick += (_, _) =>
+        {
+            double dx = 0, dy = 0, sc = 1, opacity = 1;
+            if (animation is not null)
+            {
+                if (animation.Keyframes.Count > 0)
+                {
+                    var frames = animation.Keyframes;
+                    var duration = frames.Max(f => f.Time);
+                    if (duration > 0.001)
+                    {
+                        var t = (Environment.TickCount64 - started) / 1000.0 % duration;
+                        var prev = frames[0];
+                        var next = frames[^1];
+                        foreach (var frame in frames)
+                        {
+                            if (frame.Time <= t) prev = frame;
+                            if (frame.Time >= t) { next = frame; break; }
+                        }
+                        var span = Math.Max(0.0001, next.Time - prev.Time);
+                        var k = Math.Clamp((t - prev.Time) / span, 0, 1);
+                        k = prev.Easing switch
+                        {
+                            "easeIn" => k * k,
+                            "easeOut" => 1 - (1 - k) * (1 - k),
+                            "easeInOut" => k * k * (3 - 2 * k),
+                            _ => k,
+                        };
+                        dx = prev.X + (next.X - prev.X) * k;
+                        dy = prev.Y + (next.Y - prev.Y) * k;
+                        sc = prev.Scale + (next.Scale - prev.Scale) * k;
+                        opacity = prev.Opacity + (next.Opacity - prev.Opacity) * k;
+                    }
+                }
+                else if (!string.IsNullOrEmpty(animation.Mode) && !animation.Mode.Equals("none", StringComparison.OrdinalIgnoreCase))
+                {
+                    var t = (Environment.TickCount64 - started) / 1000.0 * Math.Max(0.01, animation.Speed);
+                    var phase = animation.Mode.Equals("blink", StringComparison.OrdinalIgnoreCase)
+                        ? (t % 2.0 < 1.0 ? 1.0 : 0.0)
+                        : 0.5 + 0.5 * Math.Sin(t * Math.PI * 2.0);
+                    opacity = Math.Clamp(animation.Min + (animation.Max - animation.Min) * phase, 0, 1);
+                }
+            }
+            sample.Opacity = opacity;
+            scale.ScaleX = scale.ScaleY = sc;
+            translate.X = dx * 20;
+            translate.Y = dy * 20;
+        };
+        window.Closed += (_, _) => timer.Stop();
+        timer.Start();
+        window.ShowDialog();
+    }
+
+    private void CustomPartAnimationFields(HudElementDef element)
+    {
+        var currentPreset = HudAnimationPresets.Match(element.Animation) ?? HudAnimationPresets.Find("none");
+        var preset = new ComboBox
+        {
+            ItemsSource = HudAnimationPresets.All,
+            DisplayMemberPath = nameof(HudAnimationPreset.Name),
+            SelectedItem = currentPreset,
+            Width = 220,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        preset.SelectionChanged += (_, _) =>
+        {
+            if (preset.SelectedItem is not HudAnimationPreset choice) return;
+            var condition = element.Animation?.Condition;
+            element.Animation = choice.Create();
+            if (element.Animation is not null) element.Animation.Condition = condition;
+            MarkDirty();
+            if (FindCustomParent(element) is { } parent)
+            {
+                BuildTree();
+                SelectModule(parent.Id);
+            }
+        };
+        AddRow("部件动画预设", preset);
+
+        var mode = new ComboBox
+        {
+            ItemsSource = new[] { "none", "blink", "pulse" },
+            SelectedItem = element.Animation?.Mode ?? "none",
+            Width = 180,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        mode.SelectionChanged += (_, _) =>
+        {
+            if (mode.SelectedItem is not string value) return;
+            if (value == "none") element.Animation = null;
+            else { element.Animation ??= new HudAnimationSpec(); element.Animation.Mode = value; }
+            MarkDirty();
+        };
+        AddRow("部件动画", mode);
+        var anim = element.Animation ?? new HudAnimationSpec();
+        NumberField("部件动画速度", anim.Speed, v => { element.Animation ??= new HudAnimationSpec(); element.Animation.Speed = v; MarkDirty(); });
+        NumberField("部件最暗", anim.Min, v => { element.Animation ??= new HudAnimationSpec(); element.Animation.Min = Math.Clamp(v, 0, 1); MarkDirty(); });
+        NumberField("部件最亮", anim.Max, v => { element.Animation ??= new HudAnimationSpec(); element.Animation.Max = Math.Clamp(v, 0, 1); MarkDirty(); });
+        TextField("部件动画条件", anim.Condition ?? "", v =>
+        {
+            element.Animation ??= new HudAnimationSpec();
+            element.Animation.Condition = string.IsNullOrWhiteSpace(v) ? null : v;
+            MarkDirty();
+        }, mono: true);
+        element.Animation ??= new HudAnimationSpec();
+        KeyframeEditor(element.Animation);
+        AddAnimationPreview(() => element.Animation);
+    }
+
+    private void ParamField(HudModuleDef module, string key, string label, double fallback)
+    {
+        module.Parameters.TryGetValue(key, out var value);
+        if (value == 0 && !module.Parameters.ContainsKey(key)) value = fallback;
+        NumberField(label, value, v => { module.Parameters[key] = v; MarkDirty(); });
+    }
+
+    private void AimFields(HudAimOverride? aim, Action<HudAimOverride?> set)
+    {
+        var current = aim ?? new HudAimOverride
+        {
+            Offset = new HudOffset(0, 0),
+            Scale = 1.0,
+            Visible = true,
+        };
+        NumberField("瞄准偏移 X", current.Offset?.X ?? 0, v =>
+        {
+            current.Offset ??= new HudOffset(0, 0);
+            current.Offset.X = v;
+            set(current);
+        });
+        NumberField("瞄准偏移 Y", current.Offset?.Y ?? 0, v =>
+        {
+            current.Offset ??= new HudOffset(0, 0);
+            current.Offset.Y = v;
+            set(current);
+        });
+        NumberField("瞄准缩放", current.Scale ?? 1.0, v =>
+        {
+            current.Scale = v;
+            set(current);
+        });
+        BoolField("瞄准时隐藏", current.Visible == false, v =>
+        {
+            current.Visible = v ? false : true;
+            set(current);
+        });
+        var clear = new Button { Content = "清除瞄准覆盖", HorizontalAlignment = HorizontalAlignment.Left };
+        clear.Click += (_, _) => set(null);
+        AddRow("瞄准覆盖", clear);
+    }
+
+    private void BoolField(string label, bool value, Action<bool> apply)
+    {
+        var box = new CheckBox { IsChecked = value, VerticalAlignment = VerticalAlignment.Center };
+        box.Checked += (_, _) => apply(true);
+        box.Unchecked += (_, _) => apply(false);
+        AddRow(label, box);
+    }
+
     private void TextField(string label, string value, Action<string> apply, bool mono = false)
     {
         var box = new TextBox
@@ -211,15 +1521,8 @@ public sealed partial class EditorWindow : System.Windows.Window
     private static string GroupName(string id) => id switch { "top" => "上方", "middle" => "中央", "bottom" => "下方", _ => id };
     private static string RegionName(string id) => id switch { "left" => "左", "center" => "中", "right" => "右", _ => id };
 
-    private static string ModuleName(string id) => id switch
-    {
-        "bankScale" => "滚转梯", "heading" => "航向带", "speedTape" => "速度带",
-        "pitchLadder" => "俯仰梯", "horizon" => "地平线", "fpm" => "飞行矢量",
-        "noseRef" => "机头基准", "speedAlerts" => "速度告警", "altTape" => "高度带",
-        "dataBlock" => "核心数据块", "bottomAlerts" => "下方告警", "edgeReturn" => "返回战区",
-        "navFriendly" => "友方机场", "navEnemy" => "敌方机场", "navUnits" => "地面单位",
-        _ => id,
-    };
+    private static string ModuleName(string id) =>
+        HudAnimationModuleRegistry.TryGet(id, out var definition) ? definition.DisplayName : id;
 
     private static string ElementName(string id) => id switch
     {

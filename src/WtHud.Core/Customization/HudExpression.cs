@@ -76,7 +76,7 @@ public sealed class HudExpressionException : Exception
 public sealed class HudEvalContext
 {
     public required TelemetrySnapshot Snapshot { get; init; }
-    public IReadOnlyDictionary<string, HudValue>? Variables { get; init; }
+    public IReadOnlyDictionary<string, HudValue>? Variables { get; init; } = HudClockVariables.Create();
 }
 
 /// <summary>
@@ -496,7 +496,7 @@ public sealed class HudExpression
                     if (token.Text.Equals("false", StringComparison.OrdinalIgnoreCase))
                         return Add(new BoolNode(false));
                     if (Match(TokenKind.LParen)) return ParseCall(token.Text);
-                    if (!HudFields.Contains(token.Text))
+                    if (!HudFields.Contains(token.Text) && !HudClockVariables.Contains(token.Text))
                         throw Error("未知字段: " + token.Text, token.Pos);
                     return Add(new FieldNode(token.Text));
                 case TokenKind.LParen:

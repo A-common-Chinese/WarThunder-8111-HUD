@@ -1769,7 +1769,7 @@ public static partial class Program
         Check("speed tape X offset moves the tape by 2 deg",
             !double.IsNaN(sx0) && !double.IsNaN(sx2) && Math.Abs((sx0 - sx2) - 2 * PxDeg(1080)) < 0.5);
 
-        // ★ 位置偏移只在普通模式生效：瞄准模式（ZoomBlend=1）下归零，块回到瞄准布局默认位置。
+        // 位置偏移现在两种模式都生效：瞄准模式下 SpeedOffsetX 仍然把带子外推。
         var spdZoomOff = new HudGeometry(new HudOptions { ZoomBlend = 1.0, Layout = { SpeedOffsetX = 2 } },
                 new HudCalibration { VerticalFovDeg = 45 })
             .Build(spdSnap, spdAtt, 1920, 1080);
@@ -1777,8 +1777,8 @@ public static partial class Program
                 new HudCalibration { VerticalFovDeg = 45 })
             .Build(spdSnap, spdAtt, 1920, 1080);
         double szOff = SpeedTapeX(spdZoomOff), szBase = SpeedTapeX(spdZoomBase);
-        Check("aiming layout drops the position offset",
-            !double.IsNaN(szOff) && !double.IsNaN(szBase) && Math.Abs(szOff - szBase) < 0.5);
+        Check("aiming layout keeps the position offset",
+            !double.IsNaN(szOff) && !double.IsNaN(szBase) && Math.Abs((szBase - szOff) - 2 * PxDeg(1080)) < 0.5);
 
         // ★ 字号缩放两种模式都生效：瞄准模式下字号 1.3× 仍然放大。
         // 速度带读数框是 Text prim，字号 = font（0.72*pxDeg）× scale。取带内字号最大的 Text。
@@ -3421,6 +3421,31 @@ public static partial class Program
             Check("custom files: layout/theme load with defaults",
                 loaded.Layout.Modules.Count > 10 && loaded.Theme.Themes.ContainsKey("default")
                 && loaded.ActiveProfileId == "default");
+            Check("custom animation registry: all built-in modules registered",
+                HudAnimationModuleRegistry.All.Count == 15
+                && HudAnimationModuleRegistry.TryGet("pitchLadder", out _));
+            var factoryData = HudDefaults.CreateModule("dataBlock");
+            Check("custom animation factory: data block gets elements and parameters",
+                factoryData is not null && factoryData.Elements.Count == 4
+                && factoryData.Parameters.Count == 0);
+            var badLayout = HudDefaults.CreateLayout();
+            badLayout.Modules["badCustom"] = HudDefaults.CreateCustomModule("badCustom");
+            badLayout.Modules["badCustom"].Slots["shape"].Text = new HudTextSpec { Literal = "bogus" };
+            Check("layout validator: rejects unknown custom shape",
+                HudLayoutValidator.Validate(badLayout).Any(e => e.Contains("未知图元")));
+            var badAnimationLayout = HudDefaults.CreateLayout();
+            badAnimationLayout.Modules["badAnimation"] = HudDefaults.CreateCustomModule("badAnimation");
+            badAnimationLayout.Modules["badAnimation"].Animation = new HudAnimationSpec
+            {
+                Mode = "bogus",
+                Speed = 0,
+                Keyframes = { new HudKeyframe { Time = 1, Opacity = 2, Easing = "bogus" } },
+            };
+            Check("layout validator: rejects invalid animation spec",
+                HudLayoutValidator.Validate(badAnimationLayout).Any(e => e.Contains("动画模式"))
+                && HudLayoutValidator.Validate(badAnimationLayout).Any(e => e.Contains("透明度")));
+            Check("layout validator: accepts generated defaults",
+                HudLayoutValidator.Validate(HudDefaults.CreateLayout()).Count == 0);
             var textFile = new HudTextFile
             {
                 Texts = { ["dataBlock.row0.label"] = "G" },
@@ -3438,17 +3463,82 @@ public static partial class Program
                 broken.Layout.Modules.Count > 10
                 && broken.Warnings.Any(w => w.Contains(HudCustomizationLoader.TextFileName)));
 
+            var v1Dir = Path.Combine(customDir!, "v1");
+            Directory.CreateDirectory(v1Dir);
+            var v1Layout = HudDefaults.CreateLayout();
+            v1Layout.SchemaVersion = 1;
+            v1Layout.Modules.Remove("dataBlock");
+            File.WriteAllText(Path.Combine(v1Dir, HudCustomizationLoader.LayoutFileName),
+                System.Text.Json.JsonSerializer.Serialize(v1Layout));
+            var v1Loaded = HudCustomizationLoader.Load(v1Dir, null, null, createIfMissing: false);
+            Check("custom files: v1 layout gets missing built-in modules back",
+                v1Loaded.Layout.SchemaVersion == 2 && v1Loaded.Layout.Modules.ContainsKey("dataBlock"));
+            var v1Preset = new HudPresetFile
+            {
+                Name = "v1",
+                Layout = v1Layout,
+                Text = HudDefaults.CreateText(),
+                Theme = HudDefaults.CreateTheme(),
+            };
+            var v1Target = new HudCustomizationSet
+            {
+                Layout = HudDefaults.CreateLayout(),
+                Text = HudDefaults.CreateText(),
+                Theme = HudDefaults.CreateTheme(),
+                BaseDirectory = customDir!,
+            };
+            HudPresetStore.Apply(v1Preset, v1Target, null);
+            Check("custom preset: v1 preset is migrated on apply",
+                v1Target.Layout.SchemaVersion == 2 && v1Target.Layout.Modules.ContainsKey("dataBlock"));
+
+            var v2Dir = Path.Combine(customDir!, "v2");
+            Directory.CreateDirectory(v2Dir);
+            var v2Layout = HudDefaults.CreateLayout();
+            v2Layout.SchemaVersion = 2;
+            v2Layout.Modules.Remove("dataBlock");
+            File.WriteAllText(Path.Combine(v2Dir, HudCustomizationLoader.LayoutFileName),
+                System.Text.Json.JsonSerializer.Serialize(v2Layout));
+            var v2Loaded = HudCustomizationLoader.Load(v2Dir, null, null, createIfMissing: false);
+            Check("custom files: v2 keeps intentional module removal",
+                v2Loaded.Layout.SchemaVersion == 2 && !v2Loaded.Layout.Modules.ContainsKey("dataBlock"));
+
             customSaveDir = Path.Combine(Path.GetTempPath(), "wthud-custom-save-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(customSaveDir);
             var saveSet = HudCustomizationLoader.Load(customSaveDir, new HudConfig(), "f_16c_block_52_aesa");
             saveSet.Layout.Modules["speedTape"].Offset = new HudOffset(1.5, -2);
+            saveSet.Layout.Modules["speedTape"].Style = new HudStyleOverride { Color = "#112233" };
             saveSet.Text.Texts["dataBlock.g.label"] = "重量";
+            var presetCustom = HudCustomModuleTemplates.Create("presetCustom", "crosshair");
+            presetCustom.Elements["ring"].Parameters["radiusDeg"] = 2.5;
+            presetCustom.Animation = new HudAnimationSpec
+            {
+                Mode = "pulse",
+                Keyframes = { new HudKeyframe { Time = 1, X = 2, Easing = "easeInOut" } },
+            };
+            presetCustom.Aim = new HudAimOverride { Offset = new HudOffset(1, 2) };
+            saveSet.Layout.Modules["presetCustom"] = presetCustom;
             var saveError = saveSet.SaveAll();
             var reloaded = HudCustomizationLoader.Load(customSaveDir, null, "f_16c_block_52_aesa", createIfMissing: false);
             Check("custom files: SaveAll round-trips all three json files",
                 saveError is null
                 && Math.Abs(reloaded.Layout.Modules["speedTape"].Offset.X - 1.5) < 1e-9
                 && reloaded.Text.Texts["dataBlock.g.label"] == "重量");
+            Check("custom files: color and layout are stored separately",
+                File.Exists(Path.Combine(customSaveDir!, HudCustomizationLoader.ColorFileName))
+                && reloaded.Layout.Modules["speedTape"].Style?.Color == "#112233"
+                && !File.ReadAllText(Path.Combine(customSaveDir!, HudCustomizationLoader.LayoutFileName))
+                    .Contains("112233", StringComparison.Ordinal));
+            var bundle = new HudConfigBundle
+            {
+                Layout = reloaded.Layout,
+                Color = reloaded.Color,
+                Text = reloaded.Text,
+            };
+            var bundleJson = System.Text.Json.JsonSerializer.Serialize(bundle, HudCustomizationLoader.JsonOptions);
+            var bundleBack = System.Text.Json.JsonSerializer.Deserialize<HudConfigBundle>(
+                bundleJson, HudCustomizationLoader.JsonOptions);
+            Check("custom files: config bundle round-trips three domains",
+                bundleBack?.Layout is not null && bundleBack.Color is not null && bundleBack.Text is not null);
             saveSet.Layout.Profiles.Add(new HudProfileDef { Id = "keep-global", Match = { "f_16c*" } });
             var presetInfo = HudPresetStore.Save(customSaveDir!, "F-16 深色", saveSet);
             var presetList = HudPresetStore.List(customSaveDir!);
@@ -3466,6 +3556,14 @@ public static partial class Program
                 presetList.Count == 2 && presetList.Any(p => p.Name == "F-16 深色")
                 && Math.Abs(targetSet.Layout.Modules["speedTape"].Offset.X - 1.5) < 1e-9
                 && targetSet.Text.Texts["dataBlock.g.label"] == "重量");
+            Check("custom preset: keeps custom modules, parts, animation and aim",
+                targetSet.Layout.Modules.TryGetValue("presetCustom", out var presetCustomOut)
+                && presetCustomOut.Elements.ContainsKey("ring")
+                && Math.Abs(presetCustomOut.Elements["ring"].Parameters["radiusDeg"] - 2.5) < 1e-9
+                && presetCustomOut.Animation?.Mode == "pulse"
+                && presetCustomOut.Animation.Keyframes.Count == 1
+                && presetCustomOut.Animation.Keyframes[0].Easing == "easeInOut"
+                && Math.Abs((presetCustomOut.Aim?.Offset?.X ?? 0) - 1) < 1e-9);
             Check("custom preset: does not carry aircraft profiles",
                 loadedPreset.Layout.Profiles.Count == 0
                 && targetSet.Layout.Profiles.Any(p => p.Id == "keep-target"));
@@ -3481,6 +3579,27 @@ public static partial class Program
             if (customDir != null) { try { Directory.Delete(customDir, recursive: true); } catch { } }
             if (customSaveDir != null) { try { Directory.Delete(customSaveDir, recursive: true); } catch { } }
         }
+
+        Check("clock variables: clock expression renders HH:mm:ss",
+            WtHud.Customization.HudExpression.CompileCached("clock")
+                .Evaluate(new WtHud.Customization.HudEvalContext { Snapshot = new WtHud.Telemetry.TelemetrySnapshot() })
+                .AsText().Length == 8);
+        Check("animation presets: warning flash maps to blink",
+            WtHud.Customization.HudAnimationPresets.Create("warning-flash") is { Mode: "blink" });
+        Check("animation presets: pulse preset round-trips",
+            WtHud.Customization.HudAnimationPresets.Match(
+                WtHud.Customization.HudAnimationPresets.Create("pulse-soft"))?.Id == "pulse-soft");
+        Check("animation presets: breathe preset has keyframes",
+            WtHud.Customization.HudAnimationPresets.Create("breathe")?.Keyframes.Count == 3);
+
+        Check("update: stable newer versions are detected",
+            WtHud.Update.UpdateVersion.IsNewer("0.7.1", "0.7.0")
+            && WtHud.Update.UpdateVersion.IsNewer("0.7.0+local", "0.6.9"));
+        Check("update: prerelease versions are ignored",
+            !WtHud.Update.UpdateVersion.IsNewer("0.7.1-beta", "0.7.0")
+            && !WtHud.Update.UpdateVersion.IsNewer("0.7.1-rc.1", "0.7.0"));
+        Check("update: invalid manifest signature is rejected",
+            !WtHud.Update.UpdateVerifier.VerifyManifest(new byte[] { 1, 2, 3 }, new byte[64]));
 
         Console.WriteLine("selftest done");
         return Environment.ExitCode;

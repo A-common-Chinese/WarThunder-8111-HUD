@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "name": "官方 极简",
+  "name": "默认布局2",
   "author": "WtHud",
-  "createdUtc": "2026-12-07T12:23:35.238215+00:00",
+  "createdUtc": "2026-12-07T12:32:55.686033+00:00",
   "layout": {
     "schemaVersion": 1,
     "groups": {
@@ -155,10 +155,7 @@
           "y": 0
         },
         "scale": 1,
-        "visibility": {
-          "expression": "false",
-          "default": false
-        },
+        "visibility": null,
         "style": null,
         "slots": {
           "source": {
@@ -225,8 +222,8 @@
         "kind": "ScaleTape",
         "group": "top.center",
         "offset": {
-          "x": 0,
-          "y": 0
+          "x": 0.0,
+          "y": 1.0
         },
         "scale": 1,
         "visibility": null,
@@ -303,7 +300,7 @@
         "kind": "ScaleTape",
         "group": "middle.left",
         "offset": {
-          "x": 1.0,
+          "x": 2.5,
           "y": 0.0
         },
         "scale": 1,
@@ -414,10 +411,7 @@
           "y": 0
         },
         "scale": 1,
-        "visibility": {
-          "expression": "false",
-          "default": false
-        },
+        "visibility": null,
         "style": null,
         "slots": {
           "source": {
@@ -503,10 +497,7 @@
           "y": 0
         },
         "scale": 1,
-        "visibility": {
-          "expression": "false",
-          "default": false
-        },
+        "visibility": null,
         "style": null,
         "slots": {
           "source": {
@@ -549,10 +540,7 @@
           "y": 0
         },
         "scale": 1,
-        "visibility": {
-          "expression": "false",
-          "default": false
-        },
+        "visibility": null,
         "style": null,
         "slots": {
           "condition": {
@@ -582,7 +570,7 @@
         "kind": "ScaleTape",
         "group": "middle.right",
         "offset": {
-          "x": -1.0,
+          "x": -2.5,
           "y": 0.0
         },
         "scale": 1,
@@ -646,10 +634,10 @@
         "kind": "DataTable",
         "group": "bottom.left",
         "offset": {
-          "x": 0,
-          "y": 0
+          "x": -4.0,
+          "y": -2.5
         },
-        "scale": 0.95,
+        "scale": 0.92,
         "visibility": null,
         "style": null,
         "slots": {},
@@ -682,8 +670,8 @@
           "aoa": {
             "id": "aoa",
             "offset": {
-              "x": 0,
-              "y": 0
+              "x": 6,
+              "y": -0.8
             },
             "scale": 1,
             "visibility": null,
@@ -707,8 +695,8 @@
           "fuel": {
             "id": "fuel",
             "offset": {
-              "x": 0,
-              "y": 0
+              "x": 12,
+              "y": -1.6
             },
             "scale": 1,
             "visibility": null,
@@ -733,7 +721,7 @@
             "id": "alt",
             "offset": {
               "x": 0,
-              "y": 0
+              "y": -1.6
             },
             "scale": 1,
             "visibility": null,
@@ -748,6 +736,26 @@
               "value": {
                 "type": "Number",
                 "expression": "alt",
+                "text": null,
+                "visibility": null,
+                "style": null
+              }
+            }
+          },
+          "grid": {
+            "id": "grid",
+            "offset": {
+              "x": 6,
+              "y": -2.4000000000000004
+            },
+            "scale": 1.0,
+            "visibility": null,
+            "text": null,
+            "style": null,
+            "slots": {
+              "value": {
+                "type": "Text",
+                "expression": null,
                 "text": null,
                 "visibility": null,
                 "style": null
@@ -787,10 +795,7 @@
           "y": 0
         },
         "scale": 1,
-        "visibility": {
-          "expression": "false",
-          "default": false
-        },
+        "visibility": null,
         "style": null,
         "slots": {
           "value": {
@@ -808,8 +813,8 @@
         "kind": "NavReadout",
         "group": "bottom.right",
         "offset": {
-          "x": 0,
-          "y": 0
+          "x": -2.0,
+          "y": 2.0
         },
         "scale": 1,
         "visibility": null,
@@ -830,8 +835,8 @@
         "kind": "NavReadout",
         "group": "bottom.right",
         "offset": {
-          "x": 0,
-          "y": 0
+          "x": -2.0,
+          "y": -1.0
         },
         "scale": 1,
         "visibility": null,
@@ -852,14 +857,11 @@
         "kind": "NavReadout",
         "group": "bottom.right",
         "offset": {
-          "x": 0,
-          "y": 0
+          "x": 6.0,
+          "y": 0.5
         },
         "scale": 1,
-        "visibility": {
-          "expression": "false",
-          "default": false
-        },
+        "visibility": null,
         "style": null,
         "slots": {
           "value": {

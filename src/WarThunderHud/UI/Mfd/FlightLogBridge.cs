@@ -347,7 +347,7 @@ internal static class FlightLogBridge
             string tmp;
             try
             {
-                var cacheDir = Path.Combine(AppContext.BaseDirectory, "cache");
+                var cacheDir = Path.Combine(WtHud.AppPaths.DataDirectory, "cache");
                 Directory.CreateDirectory(cacheDir);
                 tmp = Path.Combine(cacheDir, "mfd-" + Guid.NewGuid().ToString("N") + ".json");
             }
@@ -466,7 +466,7 @@ internal static class FlightLogBridge
 
     /// <summary>记录目录：与 WtHud.exe 同目录的 recordings/（与 FlightRecorder 一致）。</summary>
     internal static string DefaultRecordingsFolder =>
-        Path.Combine(AppContext.BaseDirectory, "recordings");
+        Path.Combine(WtHud.AppPaths.DataDirectory, "recordings");
 
     /// <summary>
     /// 扫描记录目录：<c>*.jsonl</c>，按修改时间**倒序**（最新的在最前），最多 <paramref name="max"/> 个。

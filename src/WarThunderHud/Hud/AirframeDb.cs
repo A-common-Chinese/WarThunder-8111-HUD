@@ -68,7 +68,7 @@ public static class AirframeDb
     public static string EffectiveVehicle =>
         !string.IsNullOrWhiteSpace(CurrentVehicle) ? CurrentVehicle : ManualVehicle;
 
-    public static string FilePath => Path.Combine(AppContext.BaseDirectory, "airframes.json");
+    public static string FilePath => Path.Combine(WtHud.AppPaths.DataDirectory, "airframes.json");
 
     public static IReadOnlyDictionary<string, AirframeProfile> All
     {

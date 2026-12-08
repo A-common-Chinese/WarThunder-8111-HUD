@@ -3,7 +3,7 @@
 ; Expects dist\installer\app\ to contain the framework-dependent publish output.
 
 #ifndef MyVersion
-  #define MyVersion "0.6.1"
+  #define MyVersion "0.7.1"
 #endif
 
 [Setup]
@@ -36,6 +36,7 @@ Source: "..\使用说明.txt"; DestDir: "{app}"; Flags: ignoreversion isreadme
 Source: "..\公式速查卡.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\三套默认配色-hud-theme.json"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\presets\*.wthud-preset.json"; DestDir: "{app}\presets"; Flags: ignoreversion
+Source: "..\configs\*"; DestDir: "{app}\configs"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\WtHud"; Filename: "{app}\WtHud.exe"

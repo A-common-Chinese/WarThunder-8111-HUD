@@ -18,7 +18,7 @@ public static class HudCustomizationRenderer
 
     public static List<HudPrim> Apply(List<HudPrim> prims, HudCustomizationSet? set,
                                       HudEvalContext context, double pixelsPerDegree,
-                                      bool debugForceVisible = false)
+                                      bool debugForceVisible = false, double aimBlend = 0.0)
     {
         if (set?.EffectiveLayout is null || prims.Count == 0) return prims;
 
@@ -27,6 +27,7 @@ public static class HudCustomizationRenderer
         prims = ApplyStyles(prims, set, set.EffectiveLayout);
 
         var transforms = HudLayoutResolver.Resolve(set.EffectiveLayout, context);
+        transforms = ApplyModuleAim(transforms, set.EffectiveLayout, aimBlend);
         if (debugForceVisible)
             transforms = transforms.ToDictionary(p => p.Key, p => p.Value with { Visible = true },
                 StringComparer.Ordinal);
@@ -75,6 +76,408 @@ public static class HudCustomizationRenderer
 
             var copy = prim.Clone();
             if (!noScale && bounds.TryGetValue(prim.ModuleId, out var b))
+            {
+                var cx = (b.MinX + b.MaxX) / 2.0;
+                var cy = (b.MinY + b.MaxY) / 2.0;
+                for (var i = 0; i < copy.Points.Count; i++)
+                    copy.Points[i] = (cx + (copy.Points[i].X - cx) * scale,
+                                      cy + (copy.Points[i].Y - cy) * scale);
+                copy.Width *= scale;
+                copy.Radius *= scale;
+                if (copy.Kind == HudPrimKind.Text) copy.FontSize *= scale;
+            }
+            if (!noMove)
+            {
+                for (var i = 0; i < copy.Points.Count; i++)
+                    copy.Points[i] = (copy.Points[i].X + dx, copy.Points[i].Y + dy);
+            }
+            result.Add(copy);
+        }
+        result = ApplyElementTransforms(result, set.EffectiveLayout, pixelsPerDegree, aimBlend);
+        result = ApplySlotTransforms(result, set.EffectiveLayout, pixelsPerDegree, aimBlend);
+        result = ApplyModuleAnimations(result, set.EffectiveLayout, context, pixelsPerDegree);
+        return ApplySlotAnimations(result, set.EffectiveLayout, context, pixelsPerDegree);
+    }
+
+    /// <summary>把 Group / Region / Module 的 aim 覆盖叠加到模块变换上。</summary>
+    private static List<HudPrim> ApplySlotAnimations(List<HudPrim> prims, HudLayoutFile layout,
+        HudEvalContext context, double pixelsPerDegree)
+    {
+        var result = new List<HudPrim>(prims.Count);
+        foreach (var prim in prims)
+        {
+            var animation = SlotAnimation(layout, prim.ModuleId, prim.SlotId);
+            if (animation is null || prim.Points.Count == 0)
+            {
+                result.Add(prim); continue;
+            }
+            if (!string.IsNullOrWhiteSpace(animation.Condition)
+                && !HudVisibilityResolver.Resolve(new HudVisibilitySpec { Expression = animation.Condition }, context))
+            {
+                result.Add(prim); continue;
+            }
+            EvaluateAnimation(animation, out var dx, out var dy, out var scale, out var opacity);
+            if (Math.Abs(dx) < 1e-9 && Math.Abs(dy) < 1e-9
+                && Math.Abs(scale - 1) < 1e-9 && opacity >= 0.999)
+            {
+                result.Add(prim); continue;
+            }
+            var copy = prim.Clone();
+            if (Math.Abs(scale - 1) > 1e-9)
+            {
+                double cx = 0, cy = 0;
+                foreach (var (x, y) in copy.Points) { cx += x; cy += y; }
+                cx /= copy.Points.Count; cy /= copy.Points.Count;
+                for (var i = 0; i < copy.Points.Count; i++)
+                    copy.Points[i] = (cx + (copy.Points[i].X - cx) * scale,
+                                      cy + (copy.Points[i].Y - cy) * scale);
+                copy.Width *= scale;
+                copy.Radius *= scale;
+                if (copy.Kind == HudPrimKind.Text) copy.FontSize *= scale;
+            }
+            var ox = dx * pixelsPerDegree;
+            var oy = dy * pixelsPerDegree;
+            for (var i = 0; i < copy.Points.Count; i++)
+                copy.Points[i] = (copy.Points[i].X + ox, copy.Points[i].Y + oy);
+            var c = copy.Color;
+            copy.Color = new HudColor(c.R, c.G, c.B, (byte)Math.Clamp(c.A * opacity, 0, 255));
+            result.Add(copy);
+        }
+        return result;
+    }
+
+    private static HudAnimationSpec? SlotAnimation(HudLayoutFile layout, string moduleId, string slotId)
+    {
+        if (string.IsNullOrEmpty(moduleId) || string.IsNullOrEmpty(slotId)
+            || !layout.Modules.TryGetValue(moduleId, out var module)) return null;
+        var dot = slotId.IndexOf('.');
+        if (dot > 0)
+        {
+            var elementId = slotId[..dot];
+            var slotName = slotId[(dot + 1)..];
+            return module.Elements.TryGetValue(elementId, out var element)
+                   && element.Slots.TryGetValue(slotName, out var elementSlot)
+                ? elementSlot.Animation : null;
+        }
+        return module.Slots.TryGetValue(slotId, out var slot) ? slot.Animation : null;
+    }
+
+    private static void EvaluateAnimation(HudAnimationSpec anim,
+        out double dx, out double dy, out double scale, out double opacity)
+    {
+        dx = 0; dy = 0; scale = 1; opacity = 1;
+        if (anim.Keyframes.Count > 0)
+        {
+            var frames = anim.Keyframes;
+            var duration = frames.Max(f => f.Time);
+            if (duration <= 0.001) return;
+            var t = Environment.TickCount64 / 1000.0 % duration;
+            var prev = frames[0];
+            var next = frames[^1];
+            foreach (var frame in frames)
+            {
+                if (frame.Time <= t) prev = frame;
+                if (frame.Time >= t) { next = frame; break; }
+            }
+            var span = Math.Max(0.0001, next.Time - prev.Time);
+            var k = Math.Clamp((t - prev.Time) / span, 0, 1);
+            k = prev.Easing switch
+            {
+                "easeIn" => k * k,
+                "easeOut" => 1 - (1 - k) * (1 - k),
+                "easeInOut" => k * k * (3 - 2 * k),
+                _ => k,
+            };
+            dx = prev.X + (next.X - prev.X) * k;
+            dy = prev.Y + (next.Y - prev.Y) * k;
+            scale = prev.Scale + (next.Scale - prev.Scale) * k;
+            opacity = prev.Opacity + (next.Opacity - prev.Opacity) * k;
+            return;
+        }
+        if (string.IsNullOrEmpty(anim.Mode) || anim.Mode.Equals("none", StringComparison.OrdinalIgnoreCase))
+            return;
+        var time = Environment.TickCount64 / 1000.0 * Math.Max(0.01, anim.Speed);
+        var phase = anim.Mode.Equals("blink", StringComparison.OrdinalIgnoreCase)
+            ? (time % 2.0 < 1.0 ? 1.0 : 0.0)
+            : 0.5 + 0.5 * Math.Sin(time * Math.PI * 2.0);
+        opacity = Math.Clamp(anim.Min + (anim.Max - anim.Min) * phase, 0, 1);
+    }
+
+    /// <summary>内置模块的预设动画：闪烁、脉冲、关键帧。自定义模块在几何层处理。</summary>
+    private static List<HudPrim> ApplyModuleAnimations(List<HudPrim> prims, HudLayoutFile layout,
+        HudEvalContext context, double pixelsPerDegree)
+    {
+        var modules = layout.Modules.Values
+            .Where(m => m.Kind != HudModuleKind.Custom && m.Animation is not null)
+            .ToDictionary(m => m.Id, StringComparer.Ordinal);
+        if (modules.Count == 0) return prims;
+
+        var bounds = new Dictionary<string, (double MinX, double MinY, double MaxX, double MaxY)>(StringComparer.Ordinal);
+        foreach (var prim in prims)
+        {
+            if (string.IsNullOrEmpty(prim.ModuleId) || !modules.ContainsKey(prim.ModuleId) || prim.Points.Count == 0)
+                continue;
+            if (!bounds.TryGetValue(prim.ModuleId, out var b))
+                b = (double.MaxValue, double.MaxValue, double.MinValue, double.MinValue);
+            foreach (var (x, y) in prim.Points)
+            {
+                b.MinX = Math.Min(b.MinX, x); b.MinY = Math.Min(b.MinY, y);
+                b.MaxX = Math.Max(b.MaxX, x); b.MaxY = Math.Max(b.MaxY, y);
+            }
+            bounds[prim.ModuleId] = b;
+        }
+
+        var result = new List<HudPrim>(prims.Count);
+        foreach (var prim in prims)
+        {
+            if (string.IsNullOrEmpty(prim.ModuleId) || !modules.TryGetValue(prim.ModuleId, out var module)
+                || module.Animation is not { } anim)
+            {
+                result.Add(prim); continue;
+            }
+            if (!string.IsNullOrWhiteSpace(anim.Condition)
+                && !HudVisibilityResolver.Resolve(new HudVisibilitySpec { Expression = anim.Condition }, context))
+            {
+                result.Add(prim); continue;
+            }
+
+            double dx = 0, dy = 0, scale = 1, opacity = 1;
+            if (anim.Keyframes.Count > 0)
+            {
+                var frames = anim.Keyframes;
+                double duration = frames.Max(f => f.Time);
+                if (duration > 0.001)
+                {
+                    var t = Environment.TickCount64 / 1000.0 % duration;
+                    var prev = frames[0];
+                    var next = frames[^1];
+                    foreach (var frame in frames)
+                    {
+                        if (frame.Time <= t) prev = frame;
+                        if (frame.Time >= t) { next = frame; break; }
+                    }
+                    var span = Math.Max(0.0001, next.Time - prev.Time);
+                    var k = Math.Clamp((t - prev.Time) / span, 0, 1);
+                    k = prev.Easing switch
+                    {
+                        "easeIn" => k * k,
+                        "easeOut" => 1 - (1 - k) * (1 - k),
+                        "easeInOut" => k * k * (3 - 2 * k),
+                        _ => k,
+                    };
+                    dx = prev.X + (next.X - prev.X) * k;
+                    dy = prev.Y + (next.Y - prev.Y) * k;
+                    scale = prev.Scale + (next.Scale - prev.Scale) * k;
+                    opacity = prev.Opacity + (next.Opacity - prev.Opacity) * k;
+                }
+            }
+            else if (!string.IsNullOrEmpty(anim.Mode) && !anim.Mode.Equals("none", StringComparison.OrdinalIgnoreCase))
+            {
+                var t = Environment.TickCount64 / 1000.0 * Math.Max(0.01, anim.Speed);
+                var phase = anim.Mode.Equals("blink", StringComparison.OrdinalIgnoreCase)
+                    ? (t % 2.0 < 1.0 ? 1.0 : 0.0)
+                    : 0.5 + 0.5 * Math.Sin(t * Math.PI * 2.0);
+                opacity = Math.Clamp(anim.Min + (anim.Max - anim.Min) * phase, 0, 1);
+            }
+
+            if (Math.Abs(dx) < 1e-9 && Math.Abs(dy) < 1e-9
+                && Math.Abs(scale - 1) < 1e-9 && opacity >= 0.999)
+            {
+                result.Add(prim); continue;
+            }
+
+            var copy = prim.Clone();
+            if (Math.Abs(scale - 1) > 1e-9 && bounds.TryGetValue(prim.ModuleId, out var box))
+            {
+                var cx = (box.MinX + box.MaxX) / 2.0;
+                var cy = (box.MinY + box.MaxY) / 2.0;
+                for (var i = 0; i < copy.Points.Count; i++)
+                    copy.Points[i] = (cx + (copy.Points[i].X - cx) * scale,
+                                      cy + (copy.Points[i].Y - cy) * scale);
+                copy.Width *= scale;
+                copy.Radius *= scale;
+                if (copy.Kind == HudPrimKind.Text) copy.FontSize *= scale;
+            }
+            var ox = dx * pixelsPerDegree;
+            var oy = dy * pixelsPerDegree;
+            for (var i = 0; i < copy.Points.Count; i++)
+                copy.Points[i] = (copy.Points[i].X + ox, copy.Points[i].Y + oy);
+            var c = copy.Color;
+            copy.Color = new HudColor(c.R, c.G, c.B, (byte)Math.Clamp(c.A * opacity, 0, 255));
+            result.Add(copy);
+        }
+        return result;
+    }
+
+    private static Dictionary<string, HudModuleTransform> ApplyModuleAim(
+        Dictionary<string, HudModuleTransform> transforms, HudLayoutFile layout, double blend)
+    {
+        if (blend <= 0.0 || transforms.Count == 0) return transforms;
+        var result = new Dictionary<string, HudModuleTransform>(transforms.Count, StringComparer.Ordinal);
+        foreach (var (id, transform) in transforms)
+        {
+            if (!layout.Modules.TryGetValue(id, out var module))
+            {
+                result[id] = transform;
+                continue;
+            }
+
+            double ax = 0, ay = 0, scale = 1;
+            var hide = false;
+            if (HudLayoutResolver.TrySplit(module.Group, out var gid, out var rid)
+                && layout.Groups.TryGetValue(gid, out var group))
+            {
+                AccumulateAim(group.Aim, ref ax, ref ay, ref scale, ref hide);
+                if (group.Regions.TryGetValue(rid, out var region))
+                    AccumulateAim(region.Aim, ref ax, ref ay, ref scale, ref hide);
+            }
+            AccumulateAim(module.Aim, ref ax, ref ay, ref scale, ref hide);
+
+            result[id] = transform with
+            {
+                OffsetXDeg = transform.OffsetXDeg + ax * blend,
+                OffsetYDeg = transform.OffsetYDeg + ay * blend,
+                Scale = transform.Scale * (1.0 + (scale - 1.0) * blend),
+                Visible = transform.Visible && !(hide && blend > 0.5),
+            };
+        }
+        return result;
+    }
+
+    private static void AccumulateAim(HudAimOverride? aim, ref double x, ref double y,
+                                      ref double scale, ref bool hide)
+    {
+        if (aim is null) return;
+        if (aim.Offset is not null)
+        {
+            x += aim.Offset.X;
+            y += aim.Offset.Y;
+        }
+        if (aim.Scale is { } s) scale *= s;
+        if (aim.Visible == false) hide = true;
+    }
+
+    /// <summary>元素级位置/缩放微调。用于把数据块的多行重新排成横排。</summary>
+    private static List<HudPrim> ApplyElementTransforms(List<HudPrim> prims, HudLayoutFile layout,
+                                                       double pixelsPerDegree, double aimBlend)
+    {
+        var bounds = new Dictionary<string, (double MinX, double MinY, double MaxX, double MaxY)>(StringComparer.Ordinal);
+        foreach (var prim in prims)
+        {
+            if (string.IsNullOrEmpty(prim.ModuleId) || string.IsNullOrEmpty(prim.SlotId) || prim.Points.Count == 0)
+                continue;
+            var dot = prim.SlotId.IndexOf('.');
+            if (dot <= 0) continue;
+            var elementId = prim.SlotId[..dot];
+            if (!layout.Modules.TryGetValue(prim.ModuleId, out var module)
+                || !module.Elements.ContainsKey(elementId)) continue;
+            var key = prim.ModuleId + "|" + elementId;
+            if (!bounds.TryGetValue(key, out var b))
+                b = (double.MaxValue, double.MaxValue, double.MinValue, double.MinValue);
+            foreach (var (x, y) in prim.Points)
+            {
+                b.MinX = Math.Min(b.MinX, x); b.MinY = Math.Min(b.MinY, y);
+                b.MaxX = Math.Max(b.MaxX, x); b.MaxY = Math.Max(b.MaxY, y);
+            }
+            bounds[key] = b;
+        }
+
+        var result = new List<HudPrim>(prims.Count);
+        foreach (var prim in prims)
+        {
+            if (string.IsNullOrEmpty(prim.ModuleId) || string.IsNullOrEmpty(prim.SlotId)
+                || !layout.Modules.TryGetValue(prim.ModuleId, out var module))
+            {
+                result.Add(prim);
+                continue;
+            }
+            var dot = prim.SlotId.IndexOf('.');
+            if (dot <= 0 || !module.Elements.TryGetValue(prim.SlotId[..dot], out var element))
+            {
+                result.Add(prim);
+                continue;
+            }
+            if (element.Aim?.Visible == false && aimBlend > 0.5) continue;
+            var aimOffset = element.Aim?.Offset;
+            var dx = (element.Offset.X + (aimOffset?.X ?? 0) * aimBlend) * pixelsPerDegree;
+            var dy = (element.Offset.Y + (aimOffset?.Y ?? 0) * aimBlend) * pixelsPerDegree;
+            var scale = element.Scale * (1.0 + ((element.Aim?.Scale ?? 1.0) - 1.0) * aimBlend);
+            var noMove = Math.Abs(dx) < Epsilon && Math.Abs(dy) < Epsilon;
+            var noScale = Math.Abs(scale - 1.0) < Epsilon;
+            if (noMove && noScale)
+            {
+                result.Add(prim);
+                continue;
+            }
+            var copy = prim.Clone();
+            var key = prim.ModuleId + "|" + prim.SlotId[..dot];
+            if (!noScale && bounds.TryGetValue(key, out var b))
+            {
+                var cx = (b.MinX + b.MaxX) / 2.0;
+                var cy = (b.MinY + b.MaxY) / 2.0;
+                for (var i = 0; i < copy.Points.Count; i++)
+                    copy.Points[i] = (cx + (copy.Points[i].X - cx) * scale,
+                                      cy + (copy.Points[i].Y - cy) * scale);
+                copy.Width *= scale;
+                copy.Radius *= scale;
+                if (copy.Kind == HudPrimKind.Text) copy.FontSize *= scale;
+            }
+            if (!noMove)
+            {
+                for (var i = 0; i < copy.Points.Count; i++)
+                    copy.Points[i] = (copy.Points[i].X + dx, copy.Points[i].Y + dy);
+            }
+            result.Add(copy);
+        }
+        return result;
+    }
+
+    /// <summary>槽位级位置/缩放微调。在模块变换之后应用，offset 单位为度。</summary>
+    private static List<HudPrim> ApplySlotTransforms(List<HudPrim> prims, HudLayoutFile layout,
+                                                     double pixelsPerDegree, double aimBlend)
+    {
+        var bounds = new Dictionary<string, (double MinX, double MinY, double MaxX, double MaxY)>(StringComparer.Ordinal);
+        foreach (var prim in prims)
+        {
+            if (string.IsNullOrEmpty(prim.ModuleId) || string.IsNullOrEmpty(prim.SlotId) || prim.Points.Count == 0)
+                continue;
+            var key = prim.ModuleId + "|" + prim.SlotId;
+            if (!bounds.TryGetValue(key, out var b))
+                b = (double.MaxValue, double.MaxValue, double.MinValue, double.MinValue);
+            foreach (var (x, y) in prim.Points)
+            {
+                b.MinX = Math.Min(b.MinX, x); b.MinY = Math.Min(b.MinY, y);
+                b.MaxX = Math.Max(b.MaxX, x); b.MaxY = Math.Max(b.MaxY, y);
+            }
+            bounds[key] = b;
+        }
+
+        var result = new List<HudPrim>(prims.Count);
+        foreach (var prim in prims)
+        {
+            if (string.IsNullOrEmpty(prim.ModuleId) || string.IsNullOrEmpty(prim.SlotId)
+                || !layout.Modules.TryGetValue(prim.ModuleId, out var module)
+                || !TryFindElement(module, prim.SlotId, out _, out var slot) || slot is null)
+            {
+                result.Add(prim);
+                continue;
+            }
+
+            if (slot.Aim?.Visible == false && aimBlend > 0.5) continue;
+            var aimOffset = slot.Aim?.Offset;
+            var dx = (slot.Offset.X + (aimOffset?.X ?? 0) * aimBlend) * pixelsPerDegree;
+            var dy = (slot.Offset.Y + (aimOffset?.Y ?? 0) * aimBlend) * pixelsPerDegree;
+            var scale = slot.Scale * (1.0 + ((slot.Aim?.Scale ?? 1.0) - 1.0) * aimBlend);
+            var noMove = Math.Abs(dx) < Epsilon && Math.Abs(dy) < Epsilon;
+            var noScale = Math.Abs(scale - 1.0) < Epsilon;
+            if (noMove && noScale)
+            {
+                result.Add(prim);
+                continue;
+            }
+
+            var copy = prim.Clone();
+            if (!noScale && bounds.TryGetValue(prim.ModuleId + "|" + prim.SlotId, out var b))
             {
                 var cx = (b.MinX + b.MaxX) / 2.0;
                 var cy = (b.MinY + b.MaxY) / 2.0;

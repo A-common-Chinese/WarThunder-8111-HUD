@@ -35,7 +35,8 @@ public enum HudModuleKind
     SpatialGuidance,    // B2 空间引导
     TrendVector,        // B3 趋势/矢量
     StateAnimation,     // B4 状态动效
-}
+    Custom,             // 自定义动画模块（0.6.x 预留）
+    }
 
 public static class HudModuleKindExtensions
 {
@@ -194,7 +195,87 @@ public sealed class HudTextFile
     }
 }
 
+/// <summary>瞄准模式下的布局覆盖。为 null 表示该节点在瞄准模式下不额外移动。</summary>
 [TypeConverter(typeof(ExpandableObjectConverter))]
+public sealed class HudAimOverride
+{
+    [DisplayName("瞄准偏移")]
+    [Description("瞄准模式下相对普通布局的额外偏移，单位是度")]
+    [JsonPropertyName("offset")] public HudOffset? Offset { get; set; }
+
+    [DisplayName("瞄准缩放")]
+    [Description("瞄准模式下的额外缩放；null = 不缩放")]
+    [JsonPropertyName("scale")] public double? Scale { get; set; }
+
+    [DisplayName("瞄准时显示")]
+    [Description("null = 继承；false = 瞄准时隐藏；true = 瞄准时显示")]
+    [JsonPropertyName("visible")] public bool? Visible { get; set; }
+
+    public override string ToString() => Offset is null && Scale is null && Visible is null
+        ? "(无覆盖)" : $"{Offset} · {Scale:0.##} · {Visible}";
+}
+
+[TypeConverter(typeof(ExpandableObjectConverter))]
+
+/// <summary>自定义模块的简单时间动画。第一版只做闪烁/呼吸，关键帧后续扩展。</summary>
+public sealed class HudAnimationSpec
+{
+    [DisplayName("动画模式")]
+    [Description("none / blink / pulse")]
+    [JsonPropertyName("mode")] public string Mode { get; set; } = "none";
+
+    [DisplayName("速度")]
+    [Description("每秒周期数；1 = 每秒一次")]
+    [JsonPropertyName("speed")] public double Speed { get; set; } = 1.0;
+
+    [DisplayName("最暗")]
+    [Description("透明度下限，0..1")]
+    [JsonPropertyName("min")] public double Min { get; set; } = 0.2;
+
+    [DisplayName("最亮")]
+    [Description("透明度上限，0..1")]
+    [JsonPropertyName("max")] public double Max { get; set; } = 1.0;
+
+    [DisplayName("动画条件")]
+    [Description("可选条件表达式，例如 inflight、ias > 300；为空 = 一直播放")]
+    [JsonPropertyName("condition")] public string? Condition { get; set; }
+
+    [DisplayName("关键帧")]
+    [Description("按时间循环插值；为空 = 只用 blink/pulse")]
+    [JsonPropertyName("keyframes")] public List<HudKeyframe> Keyframes { get; set; } = new();
+
+    public override string ToString() => $"{Mode} · {Speed:0.##}";
+}
+
+
+/// <summary>自定义模块的关键帧：按时间循环插值。</summary>
+public sealed class HudKeyframe
+{
+    [DisplayName("时间")]
+    [Description("秒；从 0 开始，循环播放")]
+    [JsonPropertyName("time")] public double Time { get; set; }
+
+    [DisplayName("X 偏移")]
+    [Description("相对模块位置的左右偏移，单位是度")]
+    [JsonPropertyName("x")] public double X { get; set; }
+
+    [DisplayName("Y 偏移")]
+    [Description("相对模块位置的上下偏移，单位是度")]
+    [JsonPropertyName("y")] public double Y { get; set; }
+
+    [DisplayName("缩放")]
+    [Description("1 = 原大小")]
+    [JsonPropertyName("scale")] public double Scale { get; set; } = 1.0;
+
+    [DisplayName("透明度")]
+    [Description("0..1")]
+    [JsonPropertyName("opacity")] public double Opacity { get; set; } = 1.0;
+
+    [DisplayName("缓动")]
+    [Description("linear / easeIn / easeOut / easeInOut")]
+    [JsonPropertyName("easing")] public string Easing { get; set; } = "linear";
+}
+
 public sealed class HudRegionDef
 {
     [DisplayName("对齐锚点")]
@@ -215,6 +296,10 @@ public sealed class HudRegionDef
     [DisplayName("外观")]
     [Description("字体、字号、颜色等局部覆盖")]
     [JsonPropertyName("style")] public HudStyleOverride? Style { get; set; }
+
+    [DisplayName("瞄准模式")]
+    [Description("瞄准模式下的额外布局覆盖；null = 不额外移动")]
+    [JsonPropertyName("aim")] public HudAimOverride? Aim { get; set; }
 
     public override string ToString() => $"{Anchor} · {Offset}";
 
@@ -240,6 +325,10 @@ public sealed class HudGroupDef
     [DisplayName("外观")]
     [Description("字体、字号、颜色等局部覆盖")]
     [JsonPropertyName("style")] public HudStyleOverride? Style { get; set; }
+
+    [DisplayName("瞄准模式")]
+    [Description("瞄准模式下的额外布局覆盖；null = 不额外移动")]
+    [JsonPropertyName("aim")] public HudAimOverride? Aim { get; set; }
 
     /// <summary>left / center / right；空字典 = 该大模块还没有区域。</summary>
         [Browsable(false)]
@@ -267,6 +356,24 @@ public sealed class HudSlotDef
     [Description("字体、字号、颜色等局部覆盖")]
     [JsonPropertyName("style")] public HudStyleOverride? Style { get; set; }
 
+
+    /// <summary>槽位级位置微调；相对模块当前位置，单位是度。</summary>
+    [DisplayName("位置微调")]
+    [Description("相对模块的微调；0 = 跟随模块")]
+    [JsonPropertyName("offset")] public HudOffset Offset { get; set; } = new();
+
+    [DisplayName("缩放微调")]
+    [Description("1 = 不缩放；只影响该槽位")]
+    [JsonPropertyName("scale")] public double Scale { get; set; } = 1.0;
+
+    [DisplayName("瞄准模式")]
+    [Description("瞄准模式下的额外布局覆盖；null = 不额外移动")]
+    [JsonPropertyName("aim")] public HudAimOverride? Aim { get; set; }
+
+    [DisplayName("动画")]
+    [Description("槽位级动画；只影响这个槽位")]
+    [JsonPropertyName("animation")] public HudAnimationSpec? Animation { get; set; }
+
     public override string ToString() => $"{Type} · {Expression ?? Text?.ToString() ?? "(默认)"}";
 
 }
@@ -284,6 +391,11 @@ public sealed class HudElementDef
     [DisplayName("缩放")]
     [Description("1 = 原大小，1.2 = 放大 20%，0.8 = 缩小 20%")]
     [JsonPropertyName("scale")] public double Scale { get; set; } = 1.0;
+
+    [DisplayName("参数")]
+    [Description("自定义图元的局部参数；未填时继承模块参数")]
+    [JsonPropertyName("parameters")] public Dictionary<string, double> Parameters { get; set; } = new();
+
     [DisplayName("显示条件")]
     [Description("留空 = 默认；可填 inflight、ny > 1 等公式")]
     [JsonPropertyName("visibility")] public HudVisibilitySpec? Visibility { get; set; }
@@ -293,7 +405,15 @@ public sealed class HudElementDef
     [DisplayName("外观")]
     [Description("字体、字号、颜色等局部覆盖")]
     [JsonPropertyName("style")] public HudStyleOverride? Style { get; set; }
-        [Browsable(false)]
+        [DisplayName("瞄准模式")]
+    [Description("瞄准模式下的额外布局覆盖；null = 不额外移动")]
+    [JsonPropertyName("aim")] public HudAimOverride? Aim { get; set; }
+
+    [DisplayName("动画")]
+    [Description("自定义模块的简单时间动画；null = 不启用")]
+    [JsonPropertyName("animation")] public HudAnimationSpec? Animation { get; set; }
+
+    [Browsable(false)]
 [DisplayName("槽位")]
     [Description("这一块里可单独设置的内容")]
     [JsonPropertyName("slots")] public Dictionary<string, HudSlotDef> Slots { get; set; } = new();
@@ -320,6 +440,15 @@ public sealed class HudModuleDef
     [DisplayName("缩放")]
     [Description("1 = 原大小，1.2 = 放大 20%，0.8 = 缩小 20%")]
     [JsonPropertyName("scale")] public double Scale { get; set; } = 1.0;
+
+    [DisplayName("坐标系")]
+    [Description("parent = 跟随父级；screen = 直接相对屏幕")]
+    [JsonPropertyName("space")] public string Space { get; set; } = "parent";
+
+    [DisplayName("屏幕锚点")]
+    [Description("space=screen 时使用")]
+    [JsonPropertyName("anchor")] public HudAnchor? Anchor { get; set; }
+
     [DisplayName("显示条件")]
     [Description("留空 = 默认；可填 inflight、ny > 1 等公式")]
     [JsonPropertyName("visibility")] public HudVisibilitySpec? Visibility { get; set; }
@@ -334,6 +463,26 @@ public sealed class HudModuleDef
 [DisplayName("子元素")]
     [Description("例如数据块的行、速度带里的加速度")]
     [JsonPropertyName("elements")] public Dictionary<string, HudElementDef> Elements { get; set; } = new();
+
+    [DisplayName("启用")]
+    [Description("false = 这个动画模块不生成；默认 true")]
+    [JsonPropertyName("enabled")] public bool Enabled { get; set; } = true;
+
+    [DisplayName("绘制顺序")]
+    [Description("数值越小越先绘制；0 = 使用内置默认顺序")]
+    [JsonPropertyName("order")] public int Order { get; set; }
+
+    [DisplayName("参数")]
+    [Description("动画模块的几何参数，例如 radiusDeg / spanDeg / rungStepDeg")]
+    [JsonPropertyName("parameters")] public Dictionary<string, double> Parameters { get; set; } = new();
+
+    [DisplayName("瞄准模式")]
+    [Description("瞄准模式下的额外布局覆盖；null = 不额外移动")]
+    [JsonPropertyName("aim")] public HudAimOverride? Aim { get; set; }
+
+    [DisplayName("动画")]
+    [Description("自定义模块的简单时间动画；null = 不启用")]
+    [JsonPropertyName("animation")] public HudAnimationSpec? Animation { get; set; }
 
     [JsonIgnore] public HudModuleCategory Category => Kind.CategoryOf();
 }

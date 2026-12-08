@@ -141,7 +141,7 @@ public sealed class HudOptions
 
     /// <summary>
     /// 俯仰梯 + 地平线 + 机头基准线的**用户上下偏移**（度，向上为正）。
-    /// <para>与瞄准布局的自动下压（<see cref="ZoomLadderDropDeg"/> × blend）叠加 ——
+    /// <para>与瞄准布局的自动下压（<c>aimDropDeg</c> × blend）叠加 ——
     /// 用户调到哪，瞄准布局也跟着偏同样的量，手感一致。</para>
     /// <para>只平移、不缩放：整块一起搬，机头基准线对准的刻度仍是当前俯仰，读数不错。
     /// 代价是平飞时 0° 线与真实地平线错开这个量（产品里瞄准布局压 5° 已经接受过）。</para>
@@ -473,22 +473,17 @@ public sealed class HudGeometry
     private const double NoseRefOuterDeg = 8.8;
 
     // Aiming (zoom) layout overrides.
-    private const double ZoomTapeOffsetDeg = 19.0;
-    private const double ZoomHeadingOffsetDeg = ZoomHeadingPushDeg;
-    private const double ZoomLadderDropDeg = 5.0;
-    private const double ZoomBankRadiusDeg = 17.2;   // 2x the normal bank-scale radius
-    private const double ZoomBankUpDeg = 0.5;        // whole bank scale lifts this much
-    private const double ZoomHeadingPushDeg = 19.5;  // keeps the heading tape clear of it
 
     private readonly HudOptions _opt;
     private readonly HudCalibration _cal;
 
     // Per-build layout values (the geometry object is only used from the render thread).
     private double _tapeOffsetDeg = TapeOffsetDeg;
+    private double _speedOffsetDeg = TapeOffsetDeg;
+    private double _altOffsetDeg = TapeOffsetDeg;
     private double _headingOffsetDeg = HeadingOffsetDeg;
     private double _ladderCenterOffsetPx;
     private double _blend;
-    private double _layoutFade = 1.0;   // 1 - blend：位置偏移只在普通模式生效，瞄准模式平滑归零
     private double _bankRadiusDeg = BankRadiusDeg;
     private double _bankCenterUpPx;
 
@@ -501,6 +496,353 @@ public sealed class HudGeometry
     /// <summary>0.6 自定义：动画模块的 source/gain/offset 从这里求值；null = 使用原姿态。</summary>
     public WtHud.Customization.HudCustomizationSet? Customization { get; set; }
     public WtHud.Customization.HudEvalContext? CustomContext { get; set; }
+
+    private double ModuleParam(string moduleId, string key, double fallback)
+    {
+        var modules = Customization?.EffectiveLayout?.Modules;
+        if (modules is not null && modules.TryGetValue(moduleId, out var module)
+            && module.Parameters.TryGetValue(key, out var value) && double.IsFinite(value))
+            return value;
+        var catalogDefault = WtHud.Customization.HudAnimationModuleCatalog.DefaultFor(moduleId, key, double.NaN);
+        return double.IsFinite(catalogDefault) ? catalogDefault : fallback;
+    }
+
+    private bool ModuleEnabled(string moduleId)
+    {
+        var modules = Customization?.EffectiveLayout?.Modules;
+        return modules is null
+            || (modules.TryGetValue(moduleId, out var module) && module.Enabled);
+    }
+
+    private void AddCustomModule(List<HudPrim> prims, string moduleId, ModuleDrawContext c)
+    {
+        var layout = Customization?.EffectiveLayout;
+        if (layout is null || !layout.Modules.TryGetValue(moduleId, out var module)
+            || module.Kind != WtHud.Customization.HudModuleKind.Custom) return;
+
+        double mx = module.Parameters.GetValueOrDefault("xDeg");
+        double my = module.Parameters.GetValueOrDefault("yDeg");
+        if (module.Elements.Count == 0)
+        {
+            DrawCustomPart(prims, moduleId, "value", module, null, c, mx, my);
+            return;
+        }
+
+        foreach (var (elementId, element) in module.Elements)
+            DrawCustomPart(prims, moduleId, elementId, module, element, c,
+                mx + element.Offset.X, my + element.Offset.Y);
+    }
+
+    private void DrawCustomPart(List<HudPrim> prims, string moduleId, string partId,
+                                WtHud.Customization.HudModuleDef module, WtHud.Customization.HudElementDef? element,
+                                ModuleDrawContext c, double xDeg, double yDeg)
+    {
+        double Param(string key, double fallback)
+        {
+            if (element is not null && element.Parameters.TryGetValue(key, out var local)) return local;
+            return module.Parameters.GetValueOrDefault(key, fallback);
+        }
+
+        double fontSize = Param("fontSize", 16);
+        double width = Param("widthDeg", 10) * c.PxDeg;
+        double height = Param("heightDeg", 2) * c.PxDeg;
+        double radius = Param("radiusDeg", 2) * c.PxDeg;
+        double lineWidth = Param("lineWidth", 1);
+        var screenSpace = string.Equals(module.Space, "screen", StringComparison.OrdinalIgnoreCase);
+        double px, py;
+        if (screenSpace)
+        {
+            fontSize *= module.Scale;
+            width *= module.Scale;
+            height *= module.Scale;
+            radius *= module.Scale;
+            var anchor = module.Anchor ?? WtHud.Customization.HudAnchor.Center;
+            px = AnchorCenterX(anchor, c.Width, width) + (xDeg + module.Offset.X) * c.PxDeg;
+            py = AnchorCenterY(anchor, c.Height, height) + (yDeg + module.Offset.Y) * c.PxDeg;
+        }
+        else
+        {
+            var groupAnchor = GroupAnchor(module.Group);
+            if (groupAnchor is { } ga)
+            {
+                px = AnchorCenterX(ga, c.Width, width) + xDeg * c.PxDeg;
+                py = AnchorCenterY(ga, c.Height, height) + yDeg * c.PxDeg;
+            }
+            else
+            {
+                px = c.Cx + xDeg * c.PxDeg;
+                py = c.Cy + yDeg * c.PxDeg;
+            }
+        }
+        var color = _opt.Color;
+        var anim = element?.Animation ?? module.Animation;
+        double animScale = 1.0;
+        double animOpacity = 1.0;
+        if (anim?.Keyframes.Count > 0)
+        {
+            var frames = anim.Keyframes;
+            double duration = 0;
+            foreach (var frame in frames) duration = Math.Max(duration, frame.Time);
+            if (duration > 0.001)
+            {
+                double t = Environment.TickCount64 / 1000.0 % duration;
+                var prev = frames[0];
+                var next = frames[^1];
+                foreach (var frame in frames)
+                {
+                    if (frame.Time <= t) prev = frame;
+                    if (frame.Time >= t) { next = frame; break; }
+                }
+                double span = Math.Max(0.0001, next.Time - prev.Time);
+                double k = Math.Clamp((t - prev.Time) / span, 0, 1);
+                k = prev.Easing switch
+                {
+                    "easeIn" => k * k,
+                    "easeOut" => 1 - (1 - k) * (1 - k),
+                    "easeInOut" => k * k * (3 - 2 * k),
+                    _ => k,
+                };
+                px += (prev.X + (next.X - prev.X) * k) * c.PxDeg;
+                py += (prev.Y + (next.Y - prev.Y) * k) * c.PxDeg;
+                animScale = prev.Scale + (next.Scale - prev.Scale) * k;
+                animOpacity = Math.Clamp(prev.Opacity + (next.Opacity - prev.Opacity) * k, 0, 1);
+                width *= animScale;
+                height *= animScale;
+                radius *= animScale;
+                fontSize *= animScale;
+                color = Fade(color, animOpacity);
+            }
+        }
+        var animate = anim is not null && !string.IsNullOrEmpty(anim.Mode) && !anim.Mode.Equals("none", StringComparison.OrdinalIgnoreCase);
+        if (animate && !string.IsNullOrWhiteSpace(anim!.Condition) && CustomContext is not null)
+        {
+            var spec = new WtHud.Customization.HudVisibilitySpec { Expression = anim.Condition };
+            animate = WtHud.Customization.HudVisibilityResolver.Resolve(spec, CustomContext);
+        }
+        if (animate && anim is not null)
+        {
+            double t = Environment.TickCount64 / 1000.0 * Math.Max(0.01, anim.Speed);
+            double phase = anim.Mode.Equals("blink", StringComparison.OrdinalIgnoreCase)
+                ? (t % 2.0 < 1.0 ? 1.0 : 0.0)
+                : 0.5 + 0.5 * Math.Sin(t * Math.PI * 2.0);
+            double alpha = Math.Clamp(anim.Min + (anim.Max - anim.Min) * phase, 0, 1);
+            color = Fade(_opt.Color, alpha);
+        }
+        var shape = element?.Slots.TryGetValue("shape", out var es) == true
+            ? es.Text?.Literal ?? "text"
+            : module.Slots.TryGetValue("shape", out var ms) ? ms.Text?.Literal ?? "text" : "text";
+        var textSpec = element?.Slots.TryGetValue("value", out var ev) == true
+            ? ev.Text
+            : module.Slots.TryGetValue("value", out var mv) ? mv.Text : null;
+        var text = textSpec is null
+            ? ""
+            : CustomContext is null
+                ? textSpec.Literal ?? ""
+                : WtHud.Customization.HudTextResolver.Resolve(textSpec, CustomContext, textSpec.Literal ?? "");
+
+        void Add(HudPrim prim, string slotId)
+        {
+            prim.ModuleId = moduleId;
+            prim.SlotId = element is null ? slotId : partId + "." + slotId;
+            prims.Add(prim);
+        }
+
+        switch (shape)
+        {
+            case "line":
+                Add(new HudPrim { Kind = HudPrimKind.Line, Width = lineWidth, Color = color,
+                    Points = { (px - width / 2, py), (px + width / 2, py) } }, "shape");
+                break;
+            case "circle":
+                Add(new HudPrim { Kind = HudPrimKind.Circle, Radius = radius, Width = lineWidth,
+                    Color = color, Points = { (px, py) } }, "shape");
+                break;
+            case "cross":
+                Add(new HudPrim { Kind = HudPrimKind.Line, Width = lineWidth, Color = color,
+                    Points = { (px - width / 2, py), (px + width / 2, py) } }, "shape");
+                Add(new HudPrim { Kind = HudPrimKind.Line, Width = lineWidth, Color = color,
+                    Points = { (px, py - height / 2), (px, py + height / 2) } }, "shape");
+                break;
+            case "box":
+                Add(new HudPrim { Kind = HudPrimKind.Polyline, Width = lineWidth, Color = color,
+                    Points = { (px - width / 2, py - height / 2), (px + width / 2, py - height / 2),
+                               (px + width / 2, py + height / 2), (px - width / 2, py + height / 2),
+                               (px - width / 2, py - height / 2) } }, "shape");
+                break;
+            case "ring":
+            {
+                var dialRadius = Math.Max(4, Param("radiusDeg", 3.2) * c.PxDeg);
+                var minValue = Param("min", 0);
+                var maxValue = Param("max", 100);
+                var startAngle = Param("startAngle", -135);
+                var sweepAngle = Param("sweepAngle", 270);
+                var tickCount = Math.Clamp((int)Math.Round(Param("ticks", 12)), 2, 72);
+                Add(new HudPrim { Kind = HudPrimKind.Circle, Radius = dialRadius, Width = lineWidth,
+                    Color = color, Points = { (px, py) } }, "shape");
+                for (var i = 0; i <= tickCount; i++)
+                {
+                    var a = (startAngle + sweepAngle * i / tickCount) * Math.PI / 180.0;
+                    var inner = dialRadius * 0.82;
+                    var outer = dialRadius * (i % 3 == 0 ? 0.98 : 0.92);
+                    Add(new HudPrim { Kind = HudPrimKind.Line, Width = lineWidth, Color = color,
+                        Points =
+                        {
+                            (px + Math.Cos(a) * inner, py + Math.Sin(a) * inner),
+                            (px + Math.Cos(a) * outer, py + Math.Sin(a) * outer),
+                        } }, "shape");
+                }
+                var value = EvalNumber(textSpec);
+                var span = Math.Max(0.0001, maxValue - minValue);
+                var fraction = Math.Clamp((value - minValue) / span, 0, 1);
+                var needleAngle = (startAngle + sweepAngle * fraction) * Math.PI / 180.0;
+                Add(new HudPrim { Kind = HudPrimKind.Line, Width = Math.Max(1.5, lineWidth * 1.5), Color = color,
+                    Points =
+                    {
+                        (px, py),
+                        (px + Math.Cos(needleAngle) * dialRadius * 0.76,
+                         py + Math.Sin(needleAngle) * dialRadius * 0.76),
+                    } }, "shape");
+                Add(new HudPrim { Kind = HudPrimKind.Circle, Radius = Math.Max(2, dialRadius * 0.08),
+                    Width = lineWidth, Color = color, Points = { (px, py) } }, "shape");
+                if (!string.IsNullOrWhiteSpace(text))
+                    Add(new HudPrim
+                    {
+                        Kind = HudPrimKind.Text, Text = text, Align = HudAlign.Center,
+                        FontSize = fontSize * 0.85, Color = color, Points = { (px, py + dialRadius * 0.42) },
+                    }, "value");
+                break;
+            }
+            default:
+                Add(new HudPrim
+                {
+                    Kind = HudPrimKind.Text, Text = text, Align = HudAlign.Center,
+                    FontSize = fontSize, Color = color, Points = { (px, py) },
+                }, "value");
+                break;
+        }
+    }
+
+    private double EvalNumber(WtHud.Customization.HudTextSpec? spec)
+    {
+        if (spec is null) return 0;
+        if (!string.IsNullOrWhiteSpace(spec.Expression))
+        {
+            try
+            {
+                if (CustomContext is { } context)
+                    return WtHud.Customization.HudExpression.CompileCached(spec.Expression)
+                        .Evaluate(context).AsNumber();
+            }
+            catch { }
+        }
+        if (spec.Literal is not null
+            && double.TryParse(spec.Literal, System.Globalization.NumberStyles.Any,
+                System.Globalization.CultureInfo.InvariantCulture, out var literal))
+            return literal;
+        return 0;
+    }
+
+    private WtHud.Customization.HudAnchor? GroupAnchor(string groupPath)
+    {
+        if (!WtHud.Customization.HudLayoutResolver.TrySplit(groupPath, out var gid, out _)) return null;
+        if (gid is "top" or "middle" or "bottom") return null;
+        var layout = Customization?.EffectiveLayout;
+        if (layout is null || !layout.Groups.TryGetValue(gid, out var group)) return null;
+        return group.Anchor == WtHud.Customization.HudAnchor.Center ? null : group.Anchor;
+    }
+
+    private static double AnchorCenterX(WtHud.Customization.HudAnchor anchor, double screenWidth, double itemWidth) => anchor switch
+    {
+        WtHud.Customization.HudAnchor.TopLeft or WtHud.Customization.HudAnchor.MiddleLeft or WtHud.Customization.HudAnchor.BottomLeft => itemWidth / 2.0,
+        WtHud.Customization.HudAnchor.TopCenter or WtHud.Customization.HudAnchor.Center or WtHud.Customization.HudAnchor.BottomCenter => screenWidth / 2.0,
+        _ => screenWidth - itemWidth / 2.0,
+    };
+
+    private static double AnchorCenterY(WtHud.Customization.HudAnchor anchor, double screenHeight, double itemHeight) => anchor switch
+    {
+        WtHud.Customization.HudAnchor.TopLeft or WtHud.Customization.HudAnchor.TopCenter or WtHud.Customization.HudAnchor.TopRight => itemHeight / 2.0,
+        WtHud.Customization.HudAnchor.MiddleLeft or WtHud.Customization.HudAnchor.Center or WtHud.Customization.HudAnchor.MiddleRight => screenHeight / 2.0,
+        _ => screenHeight - itemHeight / 2.0,
+    };
+
+    private static double AnchorX(WtHud.Customization.HudAnchor anchor, double width) => anchor switch
+    {
+        WtHud.Customization.HudAnchor.TopLeft or WtHud.Customization.HudAnchor.MiddleLeft or WtHud.Customization.HudAnchor.BottomLeft => 0,
+        WtHud.Customization.HudAnchor.TopCenter or WtHud.Customization.HudAnchor.Center or WtHud.Customization.HudAnchor.BottomCenter => width / 2.0,
+        _ => width,
+    };
+
+    private static double AnchorY(WtHud.Customization.HudAnchor anchor, double height) => anchor switch
+    {
+        WtHud.Customization.HudAnchor.TopLeft or WtHud.Customization.HudAnchor.TopCenter or WtHud.Customization.HudAnchor.TopRight => 0,
+        WtHud.Customization.HudAnchor.MiddleLeft or WtHud.Customization.HudAnchor.Center or WtHud.Customization.HudAnchor.MiddleRight => height / 2.0,
+        _ => height,
+    };
+
+    private readonly record struct ModuleDrawContext(
+        TelemetrySnapshot Snapshot,
+        AttitudeSolution Ladder,
+        AttitudeSolution Horizon,
+        AttitudeSolution Bank,
+        double Cx, double Cy, double CyLadder,
+        double PxDeg, double Line, double Font, double FontSmall,
+        double AttAlpha, double LadderStep, double Width, double Height);
+
+    private void DrawModule(string moduleId, List<HudPrim> prims, ModuleDrawContext c)
+    {
+        switch (moduleId)
+        {
+            case "pitchLadder" when _opt.ShowPitchLadder && c.AttAlpha > 0.05:
+                AddPitchLadder(prims, c.Ladder, c.Cx, c.CyLadder, c.PxDeg, c.Line, c.Font, c.AttAlpha, c.LadderStep);
+                break;
+            case "horizon" when _opt.ShowPitchLadder && _opt.ShowHorizon && c.AttAlpha > 0.05:
+                AddHorizon(prims, c.Horizon, c.Cx, c.CyLadder, c.PxDeg, c.Line, c.AttAlpha);
+                break;
+            case "bankScale" when _opt.ShowBankScale && c.AttAlpha > 0.05:
+                AddBankScale(prims, c.Bank, c.Cx, c.Cy, c.PxDeg, c.Line, c.FontSmall, c.AttAlpha);
+                break;
+            case "heading" when _opt.ShowHeadingTape:
+                AddHeadingTape(prims, c.Snapshot, c.Cx, c.Cy, c.PxDeg, c.Line, c.Font, c.FontSmall);
+                break;
+            case "speedTape" when _opt.ShowSpeedTape:
+                AddSpeedTape(prims, c.Snapshot, c.Cx, c.Cy, c.PxDeg, c.Line, c.Font, c.FontSmall);
+                break;
+            case "altTape" when _opt.ShowAltTape:
+                AddAltTape(prims, c.Snapshot, c.Cx, c.Cy, c.PxDeg, c.Line, c.Font, c.FontSmall);
+                break;
+            case "fpm" when _opt.ShowFpm:
+                AddFpm(prims, c.Snapshot, c.Cx, c.Cy, c.PxDeg, c.Line);
+                break;
+            case "dataBlock" when _opt.ShowDataBlock:
+                AddDataBlock(prims, c.Snapshot, c.Cx, c.Cy, c.PxDeg, c.Font);
+                break;
+            case "navFriendly":
+                AddNavFriendly(prims, c.Cx, c.Cy, c.PxDeg, c.Font, c.FontSmall);
+                break;
+            case "navEnemy":
+                AddNavEnemy(prims, c.Cx, c.Cy, c.PxDeg, c.Font, c.FontSmall);
+                break;
+            case "navUnits":
+                AddNavUnits(prims, c.Cx, c.Cy, c.PxDeg, c.FontSmall);
+                break;
+            case "edgeReturn":
+                AddEdgeReturn(prims, c.Cx, c.Cy, c.PxDeg, c.Font);
+                break;
+            case "bottomAlerts":
+                AddGearFlaps(prims, c.Cx, c.Cy, c.PxDeg, c.Font);
+                AddConfigDebug(prims, c.Cx, c.Cy, c.PxDeg, c.FontSmall);
+                AddTerrainAlerts(prims, c.Cx, c.Cy, c.PxDeg, c.Font);
+                AddNotice(prims, c.Cx, c.Cy, c.PxDeg, c.Font);
+                break;
+            case "speedAlerts":
+                AddOverspeedAlert(prims, c.Cx, c.Cy, c.PxDeg, c.Font);
+                AddStallAlert(prims, c.Cx, c.Cy, c.PxDeg, c.Font);
+                break;
+            default:
+                AddCustomModule(prims, moduleId, c);
+                break;
+        }
+    }
 
     public List<HudPrim> Build(TelemetrySnapshot s, AttitudeSolution att, int width, int height)
     {
@@ -530,14 +872,25 @@ public sealed class HudGeometry
         // 位置偏移只作用普通模式：瞄准模式（blend→1）下平滑归零，块回到瞄准布局默认位置，
         // 不叠加用户自定义偏移（否则会和瞄准布局的外推叠加飘出屏幕）。
         // 字号缩放不归零（只变大不位移）；俯仰梯偏移维持「叠加瞄准布局」的旧决策，不在这里处理。
-        _layoutFade = 1.0 - blend;
-        _tapeOffsetDeg = TapeOffsetDeg + (ZoomTapeOffsetDeg - TapeOffsetDeg) * blend;
-        _headingOffsetDeg = HeadingOffsetDeg + (ZoomHeadingOffsetDeg - HeadingOffsetDeg) * blend;
-        _ladderCenterOffsetPx = ZoomLadderDropDeg * pxDeg * blend
+        _tapeOffsetDeg = TapeOffsetDeg + (ModuleParam("speedTape", "aimOffsetDeg", 0.0) - TapeOffsetDeg) * blend;
+        double speedOffset = ModuleParam("speedTape", "offsetDeg", TapeOffsetDeg);
+        double speedAimOffset = ModuleParam("speedTape", "aimOffsetDeg", 0.0);
+        _speedOffsetDeg = speedOffset + (speedAimOffset - speedOffset) * blend;
+        double altOffset = ModuleParam("altTape", "offsetDeg", TapeOffsetDeg);
+        double altAimOffset = ModuleParam("altTape", "aimOffsetDeg", 0.0);
+        _altOffsetDeg = altOffset + (altAimOffset - altOffset) * blend;
+        double headingOffset = ModuleParam("heading", "offsetDeg", HeadingOffsetDeg);
+        double headingAimOffset = ModuleParam("heading", "aimOffsetDeg", 0.0);
+        _headingOffsetDeg = headingOffset + (headingAimOffset - headingOffset) * blend;
+        double ladderAimDrop = ModuleParam("pitchLadder", "aimDropDeg", 0.0);
+        _ladderCenterOffsetPx = ladderAimDrop * pxDeg * blend
                                 + _opt.LadderOffsetYDeg * pxDeg;
-        _bankRadiusDeg = BankRadiusDeg + (ZoomBankRadiusDeg - BankRadiusDeg) * blend;
-        _bankCenterUpPx = ZoomBankUpDeg * pxDeg * blend;
+        double bankRadius = ModuleParam("bankScale", "radiusDeg", BankRadiusDeg);
+        double bankAimRadius = ModuleParam("bankScale", "aimRadiusDeg", 0.0);
+        _bankRadiusDeg = bankRadius + (bankAimRadius - bankRadius) * blend;
+        _bankCenterUpPx = ModuleParam("bankScale", "aimCenterUpDeg", 0.0) * pxDeg * blend;
         double cyLadder = cy + _ladderCenterOffsetPx;
+        double ladderStep = Math.Max(1.0, ModuleParam("pitchLadder", "rungStepDeg", 5.0));
 
         double line = Math.Max(1.0, 0.050 * pxDeg);
         double font = 0.72 * pxDeg;
@@ -581,9 +934,9 @@ public sealed class HudGeometry
             // 航向带保留 —— 友机标记的方位是相对航向的，没有带就没有参照。
             // FPM 必须保留：引导圈的用法就是「把 FPM 横移进圈里」，藏了 FPM 这个动作无从谈起。
             // 布局微调：编队块整体上下偏移 + 字号缩放（航向带/FPM 不跟，它们有自己的布局项）。
-            // 位置偏移乘 _layoutFade，字号不乘。
+            // 位置偏移两种模式都生效，字号缩放不乘。
             var lay = _opt.Layout;
-            double fcy = cy + lay.FormationOffsetY * _layoutFade * pxDeg;
+            double fcy = cy + lay.FormationOffsetY * pxDeg;
             double ffont = font * lay.FormationScale;
             double ffontSmall = fontSmall * lay.FormationScale;
             if (_opt.ShowHeadingTape) Tag("heading", () => AddHeadingTape(prims, s, cx, cy, pxDeg, line, font, fontSmall));
@@ -606,40 +959,40 @@ public sealed class HudGeometry
             attAlpha = 1.0;
             blend = 0.0;
             _blend = 0.0;
-            _layoutFade = 1.0;
         }
 
         var attLadder = ApplyAnimatedSource(att, "pitchLadder", bank: false);
         var attHorizon = ApplyAnimatedSource(att, "horizon", bank: false);
         var attBank = ApplyAnimatedSource(att, "bankScale", bank: true);
-        if (_opt.ShowPitchLadder && attAlpha > 0.05)
-            Tag("pitchLadder", () => AddPitchLadder(prims, attLadder, cx, cyLadder, pxDeg, line, font, attAlpha));
-        // 地平线与俯仰梯同开关：关掉俯仰梯时一起隐藏，避免只剩一条孤线
-        if (_opt.ShowPitchLadder && _opt.ShowHorizon && attAlpha > 0.05)
-            Tag("horizon", () => AddHorizon(prims, attHorizon, cx, cyLadder, pxDeg, line, attAlpha));
-        if (_opt.ShowBankScale && attAlpha > 0.05)
-            Tag("bankScale", () => AddBankScale(prims, attBank, cx, cy, pxDeg, line, fontSmall, attAlpha));
-        if (_opt.ShowHeadingTape)
-            Tag("heading", () => AddHeadingTape(prims, s, cx, cy, pxDeg, line, font, fontSmall));
+        var drawContext = new ModuleDrawContext(
+            s, attLadder, attHorizon, attBank, cx, cy, cyLadder,
+            pxDeg, line, font, fontSmall, attAlpha, ladderStep, width, height);
+        var layout = Customization?.EffectiveLayout;
+        if (layout is not null)
+        {
+            foreach (var module in layout.Modules.Values
+                         .Where(m => m.Kind == WtHud.Customization.HudModuleKind.Custom
+                             || WtHud.Customization.HudAnimationModuleRegistry.DefaultDrawOrder.ContainsKey(m.Id))
+                         .OrderBy(m => m.Order != 0 ? m.Order
+                             : (WtHud.Customization.HudAnimationModuleRegistry.DefaultDrawOrder.TryGetValue(m.Id, out var order) ? order : 1000))
+                         .ThenBy(m => m.Id, StringComparer.Ordinal))
+            {
+                if (!module.Enabled) continue;
+                var id = module.Id;
+                Tag(id, () => DrawModule(id, prims, drawContext));
+            }
+        }
+        else
+        {
+            foreach (var id in WtHud.Customization.HudAnimationModuleRegistry.DefaultDrawOrder
+                         .OrderBy(p => p.Value).Select(p => p.Key))
+                Tag(id, () => DrawModule(id, prims, drawContext));
+        }
         if (_opt.FormationAssist)
             Tag("bottomAlerts", () => AddFormationAssist(prims, s, cx, cy, pxDeg, line, fontSmall));
-        if (_opt.ShowSpeedTape)
-            Tag("speedTape", () => AddSpeedTape(prims, s, cx, cy, pxDeg, line, font, fontSmall));
-        if (_opt.ShowAltTape)
-            Tag("altTape", () => AddAltTape(prims, s, cx, cy, pxDeg, line, font, fontSmall));
-        if (_opt.ShowFpm)
-            Tag("fpm", () => AddFpm(prims, s, cx, cy, pxDeg, line));
-        if (_opt.ShowDataBlock)
-            Tag("dataBlock", () => AddDataBlock(prims, s, cx, cy, pxDeg, font));
         if (_opt.ShowSourceLabel)
-            Tag("sourceLabel", () => AddSourceLabel(prims, att, cx, cy, pxDeg, fontSmall));
-        TagLastText("bottomAlerts", "gearFlaps", () => AddGearFlaps(prims, cx, cy, pxDeg, font));
-        Tag("bottomAlerts", () => AddConfigDebug(prims, cx, cy, pxDeg, fontSmall));
-        AddNavigation(prims, cx, cy, pxDeg, font, fontSmall);
-        TagLastText("bottomAlerts", "terrain", () => AddTerrainAlerts(prims, cx, cy, pxDeg, font));
-        TagLastText("speedAlerts", "text", () => AddOverspeedAlert(prims, cx, cy, pxDeg, font));
-        TagLastText("speedAlerts", "text", () => AddStallAlert(prims, cx, cy, pxDeg, font));
-        TagLastText("bottomAlerts", "notice", () => AddNotice(prims, cx, cy, pxDeg, font));
+            Tag("sourceLabel", () => AddSourceLabel(prims, att, cx, cy, pxDeg, font));
+
         AddSplash(prims, cx, cy, pxDeg, font, line);
 
         return prims;
@@ -745,7 +1098,7 @@ public sealed class HudGeometry
     }
 
     private void AddPitchLadder(List<HudPrim> prims, AttitudeSolution att, double cx, double cy,
-        double pxDeg, double line, double font, double alpha)
+        double pxDeg, double line, double font, double alpha, double stepDeg)
     {
         double theta = -att.BankDeg * _cal.RollCoupling * Deg2Rad;
         double cos = Math.Cos(theta), sin = Math.Sin(theta);
@@ -754,7 +1107,7 @@ public sealed class HudGeometry
         double hook = LadderHookDeg * pxDeg;
         double labelGap = LadderLabelGapDeg * pxDeg;
 
-        for (int p = -90; p <= 90; p += 5)
+        for (double p = -90; p <= 90; p += stepDeg)
         {
             if (p == 0) continue;
             double dy = (att.PitchDeg - p) * pxDeg;
@@ -771,8 +1124,8 @@ public sealed class HudGeometry
             AddRotatedSegment(prims, cx, cy, -half, dy, -half, dy + tickDir * hook, cos, sin, line, col, dashed);
 
             double lx = half + labelGap;
-            AddRotatedText(prims, cx, cy, lx, dy, p.ToString(), font, HudAlign.Left, cos, sin, Fade(_opt.Color, alpha * 0.95));
-            AddRotatedText(prims, cx, cy, -lx, dy, p.ToString(), font, HudAlign.Right, cos, sin, Fade(_opt.Color, alpha * 0.95));
+            AddRotatedText(prims, cx, cy, lx, dy, p.ToString("0.#"), font, HudAlign.Left, cos, sin, Fade(_opt.Color, alpha * 0.95));
+            AddRotatedText(prims, cx, cy, -lx, dy, p.ToString("0.#"), font, HudAlign.Right, cos, sin, Fade(_opt.Color, alpha * 0.95));
         }
 
         // 机头基准短线：固定在俯仰梯锚点高度、不随坡度旋转。梯子移动时，这两段线对准的刻度
@@ -804,7 +1157,8 @@ public sealed class HudGeometry
         // screen instead of sitting near the boresight.
         double cy = cyIn - _bankCenterUpPx;
         double r = _bankRadiusDeg * pxDeg;
-        for (int a = -60; a <= 60; a += 10)
+        int bankSpan = (int)Math.Round(ModuleParam("bankScale", "tickSpanDeg", 60.0));
+        for (int a = -bankSpan; a <= bankSpan; a += 10)
         {
             double ang = (-90 + a) * Deg2Rad;
             bool major = a == 0 || Math.Abs(a) == 30 || Math.Abs(a) == 60;
@@ -1649,13 +2003,13 @@ public sealed class HudGeometry
         double? targetKmh = null, bool useTas = false, bool amberAccelZero = false)
     {
         // 布局微调：整体水平/垂直偏移 + 字号缩放（只作用本带，不碰判定）。
-        // 位置偏移乘 _layoutFade（只在普通模式生效）；字号缩放不乘（两种模式都生效）。
+        // 位置偏移两种模式都生效；字号缩放不乘。
         var lay = _opt.Layout;
-        cy += lay.SpeedOffsetY * _layoutFade * pxDeg;
+        cy += lay.SpeedOffsetY * pxDeg;
         font *= lay.SpeedScale;
         fontSmall *= lay.SpeedScale;
-        double x = cx - (_tapeOffsetDeg + lay.SpeedOffsetX * _layoutFade) * pxDeg;
-        double span = TapeHalfSpanDeg * pxDeg;
+        double x = cx - (_speedOffsetDeg + lay.SpeedOffsetX) * pxDeg;
+        double span = ModuleParam("speedTape", "spanDeg", TapeHalfSpanDeg) * pxDeg;
         double pxPerKmh = 1.5 * pxDeg / 50.0;   // 50 km/h per 1.5 deg
         var col = _opt.Color;
         double shownKmh = useTas ? s.TasKmh : s.IasKmh;
@@ -1795,12 +2149,12 @@ public sealed class HudGeometry
     private void AddAltTape(List<HudPrim> prims, TelemetrySnapshot s, double cx, double cy, double pxDeg,
         double line, double font, double fontSmall)
     {
-        // 布局微调：与速度带同一套做法。位置偏移乘 _layoutFade，字号不乘。
+        // 布局微调：与速度带同一套做法。位置偏移两种模式都生效，字号不乘。
         var lay = _opt.Layout;
-        cy += lay.AltOffsetY * _layoutFade * pxDeg;
+        cy += lay.AltOffsetY * pxDeg;
         font *= lay.AltScale;
         fontSmall *= lay.AltScale;
-        double x = cx + (_tapeOffsetDeg + lay.AltOffsetX * _layoutFade) * pxDeg;
+        double x = cx + (_altOffsetDeg + lay.AltOffsetX) * pxDeg;
         double span = TapeHalfSpanDeg * pxDeg;
         double pxPerM = 1.5 * pxDeg / 100.0;    // 100 m per 1.5 deg
         double tapeAlt = _opt.AltTapeM;
@@ -1899,13 +2253,13 @@ public sealed class HudGeometry
     private void AddHeadingTape(List<HudPrim> prims, TelemetrySnapshot s, double cx, double cy, double pxDeg,
         double line, double font, double fontSmall)
     {
-        // 布局微调：航向带上下偏移 + 字号缩放。位置偏移乘 _layoutFade，字号不乘。
+        // 布局微调：航向带上下偏移 + 字号缩放。位置偏移两种模式都生效，字号不乘。
         var lay = _opt.Layout;
         font *= lay.HeadingScale;
         fontSmall *= lay.HeadingScale;
-        double y = cy - (_headingOffsetDeg + lay.HeadingOffsetY * _layoutFade) * pxDeg;
-        double span = HeadingHalfSpanDeg * pxDeg;
-        double pxPer10Deg = 2.4 * pxDeg;
+        double y = cy - (_headingOffsetDeg + lay.HeadingOffsetY) * pxDeg;
+        double span = ModuleParam("heading", "spanDeg", HeadingHalfSpanDeg) * pxDeg;
+        double pxPer10Deg = ModuleParam("heading", "pixelsPer10Deg", 2.4) * pxDeg;
         var col = _opt.Color;
 
         prims.Add(new HudPrim { Kind = HudPrimKind.Line, Width = line, Color = col, Points = { (cx - span, y), (cx + span, y) } });
@@ -2004,7 +2358,7 @@ public sealed class HudGeometry
         // 不再跟着带子走 —— 用户下移速度带时，数值块留原地，两者真正分开。
         // 字号缩放只作用这一块的字体，行距（font*1.45）跟着一起变。
         var lay = _opt.Layout;
-        double y = cy + (TapeHalfSpanDeg + 1.6 + 2.0 * _blend) * pxDeg + lay.DataBlockOffsetY * _layoutFade * pxDeg;
+        double y = cy + (TapeHalfSpanDeg + 1.6 + 2.0 * _blend) * pxDeg + lay.DataBlockOffsetY * pxDeg;
         double blockFont = font * lay.DataBlockScale;
         double rowH = blockFont * 1.45;
         double valueX = x + 4.2 * pxDeg;
@@ -2092,10 +2446,10 @@ public sealed class HudGeometry
         double lineWidth = Math.Max(1.0, 0.045 * pxDeg);
         double leftX = cx - 7.2 * pxDeg;
         double rightX = cx - 1.8 * pxDeg;
-        // 布局微调：构型提示上下偏移 + 字号缩放。位置偏移乘 _layoutFade，字号不乘。
+        // 布局微调：构型提示上下偏移 + 字号缩放。位置偏移两种模式都生效，字号不乘。
         var lay = _opt.Layout;
         font *= lay.TransitScale;
-        double baseY = cy + 8.3 * pxDeg + 2.0 * _blend * pxDeg + lay.TransitOffsetY * _layoutFade * pxDeg;
+        double baseY = cy + 8.3 * pxDeg + 2.0 * _blend * pxDeg + lay.TransitOffsetY * pxDeg;
 
         double gearY = baseY;
         double flapsY = baseY + rowStepDeg * pxDeg;
@@ -2224,57 +2578,58 @@ public sealed class HudGeometry
             font * 0.92, _opt.DangerColor, lineWidth, pxDeg);
     }
 
-    private void AddNavigation(List<HudPrim> prims, double cx, double cy, double pxDeg, double font, double fontSmall)
+    private (double X, double Y, double Font, double FontSmall) NavLayout(
+        double cx, double cy, double pxDeg, double font, double fontSmall)
     {
-        double sink = 2.0 * _blend * pxDeg;
-        // 布局微调：导航行上下偏移 + 字号缩放。
         var lay = _opt.Layout;
         font *= lay.NavScale;
         fontSmall *= lay.NavScale;
+        var x = cx + 7.8 * pxDeg;
+        var y = cy + 10.4 * pxDeg + 2.0 * _blend * pxDeg + lay.NavOffsetY * pxDeg;
+        return (x, y, font, fontSmall);
+    }
 
-        double navX = cx + 7.8 * pxDeg;      // clear of the extended horizon line
-        double navY = cy + 10.4 * pxDeg + sink + lay.NavOffsetY * _layoutFade * pxDeg;
-        if (!string.IsNullOrEmpty(_opt.NavFriendly))
+    private void AddNavFriendly(List<HudPrim> prims, double cx, double cy, double pxDeg, double font, double fontSmall)
+    {
+        var (x, y, _, fs) = NavLayout(cx, cy, pxDeg, font, fontSmall);
+        if (string.IsNullOrEmpty(_opt.NavFriendly)) return;
+        prims.Add(new HudPrim
         {
-            prims.Add(new HudPrim
-            {
-                Kind = HudPrimKind.Text, Text = _opt.NavFriendly,
-                ModuleId = "navFriendly", SlotId = "value",
-                Align = HudAlign.Left, FontSize = fontSmall, Color = Fade(_opt.Color, 0.85),
-                Points = { (navX, navY) },
-            });
-            navY += 1.55 * pxDeg;
-        }
-        if (!string.IsNullOrEmpty(_opt.NavEnemy))
-        {
-            if (_opt.EnemyAirfieldAlert)
-            {
-                // Inside the warning radius: blinking box so it cannot be missed.
-                if ((Environment.TickCount64 / 300) % 2 == 0)
-                {
-                    double lw = Math.Max(1.0, 0.045 * pxDeg);
-                    AddBoxedText(prims, navX, navY, _opt.NavEnemy, fontSmall * 0.95, HudAlign.Left,
-                        _opt.WarnColor, lw, pxDeg);
-                    if (prims.Count > 0 && prims[^1].Kind == HudPrimKind.Text)
-                    { prims[^1].ModuleId = "navEnemy"; prims[^1].SlotId = "value"; }
-                }
-            }
-            else
-            {
-                prims.Add(new HudPrim
-                {
-                    Kind = HudPrimKind.Text, Text = _opt.NavEnemy,
-                    ModuleId = "navEnemy", SlotId = "value",
-                    Align = HudAlign.Left, FontSize = fontSmall, Color = Fade(_opt.WarnColor, 0.9),
-                    Points = { (navX, navY) },
-                });
-            }
-        }
+            Kind = HudPrimKind.Text, Text = _opt.NavFriendly,
+            ModuleId = "navFriendly", SlotId = "value",
+            Align = HudAlign.Left, FontSize = fs, Color = Fade(_opt.Color, 0.85),
+            Points = { (x, y) },
+        });
+    }
 
-        // "Return to battle area" sits at the lower edge of the pitch ladder and deliberately does
-        // NOT follow the aiming layout, so it stays put when Z is engaged.
-        // 友方防空：排在 AF! 之下，避免与其重叠
-        var unitY = string.IsNullOrEmpty(_opt.NavEnemy) ? navY : navY + 1.55 * pxDeg;
+    private void AddNavEnemy(List<HudPrim> prims, double cx, double cy, double pxDeg, double font, double fontSmall)
+    {
+        var (x, y, _, fs) = NavLayout(cx, cy, pxDeg, font, fontSmall);
+        if (!string.IsNullOrEmpty(_opt.NavFriendly)) y += 1.55 * pxDeg;
+        if (string.IsNullOrEmpty(_opt.NavEnemy)) return;
+        if (_opt.EnemyAirfieldAlert)
+        {
+            if ((Environment.TickCount64 / 300) % 2 != 0) return;
+            double lw = Math.Max(1.0, 0.045 * pxDeg);
+            AddBoxedText(prims, x, y, _opt.NavEnemy, fs * 0.95, HudAlign.Left, _opt.WarnColor, lw, pxDeg);
+            if (prims.Count > 0 && prims[^1].Kind == HudPrimKind.Text)
+            { prims[^1].ModuleId = "navEnemy"; prims[^1].SlotId = "value"; }
+            return;
+        }
+        prims.Add(new HudPrim
+        {
+            Kind = HudPrimKind.Text, Text = _opt.NavEnemy,
+            ModuleId = "navEnemy", SlotId = "value",
+            Align = HudAlign.Left, FontSize = fs, Color = Fade(_opt.WarnColor, 0.9),
+            Points = { (x, y) },
+        });
+    }
+
+    private void AddNavUnits(List<HudPrim> prims, double cx, double cy, double pxDeg, double fontSmall)
+    {
+        var (x, y, _, fs) = NavLayout(cx, cy, pxDeg, fontSmall, fontSmall);
+        if (!string.IsNullOrEmpty(_opt.NavFriendly)) y += 1.55 * pxDeg;
+        if (!string.IsNullOrEmpty(_opt.NavEnemy)) y += 1.55 * pxDeg;
         foreach (var unit in new[] { _opt.NavUnit1, _opt.NavUnit2 })
         {
             if (string.IsNullOrEmpty(unit)) continue;
@@ -2282,21 +2637,22 @@ public sealed class HudGeometry
             {
                 Kind = HudPrimKind.Text, Text = unit,
                 ModuleId = "navUnits", SlotId = "value",
-                Align = HudAlign.Left, FontSize = fontSmall * 0.92, Color = Fade(_opt.Color, 0.80),
-                Points = { (navX, unitY) },
+                Align = HudAlign.Left, FontSize = fs * 0.92, Color = Fade(_opt.Color, 0.80),
+                Points = { (x, y) },
             });
-            unitY += 1.45 * pxDeg;
+            y += 1.45 * pxDeg;
         }
+    }
 
-
-        if (_opt.EdgeWarning && (_opt.ForceTransitVisible || (Environment.TickCount64 / 320) % 2 == 0))
-        {
-            double lineWidth = Math.Max(1.0, 0.045 * pxDeg);
-            AddBoxedText(prims, cx, cy + 6.5 * pxDeg,
-                L10n.Get(LangScope.Alerts, "return") + " " + _opt.EdgeArrow, font, HudAlign.Center, _opt.DangerColor, lineWidth, pxDeg);
-            if (prims.Count > 0 && prims[^1].Kind == HudPrimKind.Text)
-            { prims[^1].ModuleId = "edgeReturn"; prims[^1].SlotId = "value"; }
-        }
+    private void AddEdgeReturn(List<HudPrim> prims, double cx, double cy, double pxDeg, double font)
+    {
+        var (_, _, nf, _) = NavLayout(cx, cy, pxDeg, font, font);
+        if (!_opt.EdgeWarning || !(_opt.ForceTransitVisible || (Environment.TickCount64 / 320) % 2 == 0)) return;
+        double lineWidth = Math.Max(1.0, 0.045 * pxDeg);
+        AddBoxedText(prims, cx, cy + 6.5 * pxDeg,
+            L10n.Get(LangScope.Alerts, "return") + " " + _opt.EdgeArrow, nf, HudAlign.Center, _opt.DangerColor, lineWidth, pxDeg);
+        if (prims.Count > 0 && prims[^1].Kind == HudPrimKind.Text)
+        { prims[^1].ModuleId = "edgeReturn"; prims[^1].SlotId = "value"; }
     }
 
     private void AddSourceLabel(List<HudPrim> prims, AttitudeSolution att, double cx, double cy, double pxDeg, double font)

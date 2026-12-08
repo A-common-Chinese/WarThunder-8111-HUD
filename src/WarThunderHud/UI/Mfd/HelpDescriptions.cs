@@ -31,7 +31,7 @@ internal static class HelpDescriptions
     private static Dictionary<string, Entry> _map = new(StringComparer.OrdinalIgnoreCase);
     private static bool _loaded;
 
-    public static string FilePath => Path.Combine(AppContext.BaseDirectory, "help-desc.json");
+    public static string FilePath => Path.Combine(WtHud.AppPaths.DataDirectory, "help-desc.json");
 
     public static void EnsureLoaded()
     {

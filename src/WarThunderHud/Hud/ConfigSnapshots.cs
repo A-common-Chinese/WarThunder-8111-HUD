@@ -25,7 +25,7 @@ public static class ConfigSnapshots
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 
     public static string Directory =>
-        Path.Combine(AppContext.BaseDirectory, "temp");
+        Path.Combine(WtHud.AppPaths.DataDirectory, "temp");
 
     private static string CancelPath => Path.Combine(Directory, "_cancel.json");
 

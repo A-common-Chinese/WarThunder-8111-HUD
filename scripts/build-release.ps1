@@ -1,5 +1,5 @@
 ﻿param(
-    [string]$Version = "0.6.1",
+    [string]$Version = "0.7.1",
     [string]$Configuration = "Release",
     [switch]$SkipInstaller
 )
@@ -11,7 +11,7 @@ $portable = Join-Path $dist "WtHud-$Version-portable-win-x64"
 $installerApp = Join-Path $dist "installer\app"
 
 Write-Host "== WtHud $Version release =="
-dotnet build (Join-Path $root "WtHud.sln") -c $Configuration --nologo
+dotnet build (Join-Path $root "WtHud.sln") -c $Configuration --nologo -p:Version=$Version
 if ($LASTEXITCODE -ne 0) { throw "build failed" }
 
 foreach ($dir in @($portable, $installerApp)) {
@@ -21,16 +21,22 @@ foreach ($dir in @($portable, $installerApp)) {
 
 # 免安装版：自包含目录，两个 app 共享同一套运行时
 dotnet publish (Join-Path $root "src\WarThunderHud\WarThunderHud.csproj") `
-    -c $Configuration -r win-x64 --self-contained true -o $portable --nologo
+    -c $Configuration -p:Version=$Version -r win-x64 --self-contained true -o $portable --nologo
 if ($LASTEXITCODE -ne 0) { throw "publish HUD failed" }
 dotnet publish (Join-Path $root "src\WtHud.Editor\WtHud.Editor.csproj") `
-    -c $Configuration -r win-x64 --self-contained true -o $portable --nologo
+    -c $Configuration -p:Version=$Version -r win-x64 --self-contained true -o $portable --nologo
 if ($LASTEXITCODE -ne 0) { throw "publish editor failed" }
+dotnet publish (Join-Path $root "src\WtHud.Updater\WtHud.Updater.csproj") `
+    -c $Configuration -p:Version=$Version -r win-x64 --self-contained true -o $portable --nologo
+if ($LASTEXITCODE -ne 0) { throw "publish updater failed" }
 
 foreach ($f in @("使用说明.txt", "使用教程.md", "编队速查卡.md", "公式速查卡.md", "LICENSE", "NOTICE")) {
     $src = Join-Path $root $f
     if (Test-Path $src) { Copy-Item $src $portable -Force }
 }
+$configSource = Join-Path $root "configs"
+if (Test-Path $configSource) { Copy-Item $configSource $portable -Recurse -Force }
+
 $presetSource = Join-Path $root "presets"
 if (Test-Path $presetSource) {
     New-Item -ItemType Directory -Force (Join-Path $portable "presets") | Out-Null
@@ -47,6 +53,8 @@ if (Test-Path $docs) {
     Copy-Item (Join-Path $docs "expression-catalog.json") (Join-Path $portable "docs") -Force
 }
 
+New-Item -ItemType File -Path (Join-Path $portable "portable.flag") -Force | Out-Null
+
 $portableZip = "$portable.zip"
 if (Test-Path $portableZip) { Remove-Item $portableZip -Force }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -58,11 +66,14 @@ Write-Host "WtHud.exe sha256 = $hash"
 # 安装器版：框架依赖，Inno Setup 负责运行时检测
 if (-not $SkipInstaller) {
     dotnet publish (Join-Path $root "src\WarThunderHud\WarThunderHud.csproj") `
-        -c $Configuration -r win-x64 --self-contained false -o $installerApp --nologo
+        -c $Configuration -p:Version=$Version -r win-x64 --self-contained false -o $installerApp --nologo
     if ($LASTEXITCODE -ne 0) { throw "publish installer HUD failed" }
     dotnet publish (Join-Path $root "src\WtHud.Editor\WtHud.Editor.csproj") `
-        -c $Configuration -r win-x64 --self-contained false -o $installerApp --nologo
+        -c $Configuration -p:Version=$Version -r win-x64 --self-contained false -o $installerApp --nologo
     if ($LASTEXITCODE -ne 0) { throw "publish installer editor failed" }
+    dotnet publish (Join-Path $root "src\WtHud.Updater\WtHud.Updater.csproj") `
+        -c $Configuration -p:Version=$Version -r win-x64 --self-contained false -o $installerApp --nologo
+    if ($LASTEXITCODE -ne 0) { throw "publish installer updater failed" }
 
     $iscc = $null
     foreach ($candidate in @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "C:\Program Files (x86)\Inno Setup 6\ISCC.exe", "C:\Program Files\Inno Setup 6\ISCC.exe")) {

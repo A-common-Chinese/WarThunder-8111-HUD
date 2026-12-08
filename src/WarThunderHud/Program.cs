@@ -26,6 +26,7 @@ public static partial class Program
 
     public static int Main(string[] args)
     {
+        WtHud.AppPaths.EnsureInitialized();
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 
@@ -51,6 +52,8 @@ public static partial class Program
             }
             case "selftest":
                 return SelfTest();
+            case "updatecheck":
+                return UpdateCheckCli();
             case "customdump":
                 return CustomizationDump(args);
             case "customedit":
@@ -1178,7 +1181,7 @@ public static partial class Program
 
         // 0.6 自定义配置：独立 JSON 文件，首次运行生成默认值；加载失败只影响该文件。
         CurrentCustomization = WtHud.Customization.HudCustomizationLoader.Load(
-            AppContext.BaseDirectory, cfg, createIfMissing: true);
+            WtHud.AppPaths.DataDirectory, cfg, createIfMissing: true);
         var custom = CurrentCustomization;
         foreach (var warning in custom.Warnings) Log.Warn("自定义配置：" + warning);
         Log.Info("自定义配置已加载",
@@ -1359,10 +1362,12 @@ public static partial class Program
         // The overlay is a console app; its console window steals the foreground and makes
         // Windows paint the arrow cursor over the game. Redirect output to a log file and
         // hide the console, then give focus back to the game.
-        var logPath = Path.Combine(AppContext.BaseDirectory, "wthud-overlay.log");
+        var logPath = Path.Combine(WtHud.AppPaths.DataDirectory, "wthud-overlay.log");
+        var consoleOut = Console.Out;
         try
         {
-            Console.SetOut(TextWriter.Synchronized(new StreamWriter(logPath, false, new System.Text.UTF8Encoding(false)) { AutoFlush = true }));
+            var fileOut = new StreamWriter(logPath, false, new System.Text.UTF8Encoding(false)) { AutoFlush = true };
+            Console.SetOut(TextWriter.Synchronized(new TeeTextWriter(consoleOut, fileOut)));
         }
         catch
         {
@@ -1371,8 +1376,9 @@ public static partial class Program
             // overlay start"误导。改成落到带 pid 的文件，两份日志都留得下。
             try
             {
-                var alt = Path.Combine(AppContext.BaseDirectory, $"wthud-overlay-{Environment.ProcessId}.log");
-                Console.SetOut(TextWriter.Synchronized(new StreamWriter(alt, false, new System.Text.UTF8Encoding(false)) { AutoFlush = true }));
+                var alt = Path.Combine(WtHud.AppPaths.DataDirectory, $"wthud-overlay-{Environment.ProcessId}.log");
+                var altOut = new StreamWriter(alt, false, new System.Text.UTF8Encoding(false)) { AutoFlush = true };
+                Console.SetOut(TextWriter.Synchronized(new TeeTextWriter(consoleOut, altOut)));
                 Log.Warn("主日志文件被占用，本次日志改写到带 pid 的备用文件", ("file", Path.GetFileName(alt)));
             }
             catch { }
@@ -1394,6 +1400,11 @@ public static partial class Program
                           $"playerName={(string.IsNullOrWhiteSpace(cfg.PlayerName) ? "(empty)" : cfg.PlayerName)}");
         overlayRef = overlay;
         WtHud.Customization.HudReloadSignal.StartListening(() => ReloadCustomization(HudConfig.Load()));
+        WtHud.Customization.HudAimPreviewSignal.StartListening(v => _aimPreviewActive = v);
+        UpdateTray.SetActions(
+            () => { show = !show; Console.WriteLine($"tray -> HUD {(show ? "on" : "off")}"); },
+            () => { Console.WriteLine("tray -> exit"); overlay.RequestClose(); });
+        UpdateTray.Start(cfg);
         int hotkeyFails = overlay.ApplyHotkeys(cfg);
         if (hotkeyFails > 0)
         {
@@ -1737,7 +1748,7 @@ public static partial class Program
                 }
 
                 bool rightHeld = cfg.AimOnRightMouse && WtHud.Input.KeyBinding.IsVirtualKeyDown(0x02);
-                opt.ZoomLayout = zoomLatched || (armed && rightHeld);
+                opt.ZoomLayout = zoomLatched || (armed && rightHeld) || _aimPreviewActive;
 
                 // V：视角序列。0.5.11 起序列由 PodViewState 纯函数决定：
                 //   默认（旧行为）第三人称 → 座舱 → 机头 → 第三人称
@@ -2597,7 +2608,7 @@ public static partial class Program
                 {
                     prims = WtHud.Customization.HudCustomizationRenderer.Apply(
                         prims, CurrentCustomization, customContext, cal.EffectivePxPerDeg(h),
-                        debugForceVisible: cfg.DebugShowAll);
+                        debugForceVisible: cfg.DebugShowAll, aimBlend: opt.ZoomBlend);
                 }
                 long b1 = perf ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                 overlay.Present(prims);
@@ -4454,6 +4465,7 @@ public static partial class Program
     private static long cursorProbeTicks;
 
     private static bool zoomLatched;          // Z key toggle state (RMB adds momentary aiming)
+    private static bool _aimPreviewActive;    // 编辑器「预览瞄准模式」临时强制
     private static long holdKeyStart;         // long-press hide timer
     private static bool holdKeyHidden;
     private const long HoldHideDelayMs = 220;
@@ -5809,6 +5821,20 @@ public static partial class Program
         BankDeg = s.BankDeg, TurnRateDegS = s.TurnRateDegS, Ammo = s.Ammo, Caps = s.Caps,
     };
 
+    private static int UpdateCheckCli()
+    {
+        var version = typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+        var url = Environment.GetEnvironmentVariable("WTHUD_UPDATE_MANIFEST_URL")
+                  ?? "https://github.com/A-common-Chinese/WarThunder-8111-HUD/releases/latest/download/update-manifest.json";
+        var result = WtHud.Update.UpdateChecker.CheckAsync(version, new[] { url }).GetAwaiter().GetResult();
+        Console.WriteLine("current=" + version);
+        Console.WriteLine("source=" + (result.Source ?? url));
+        Console.WriteLine("new=" + (result.Manifest?.Version ?? "(none)"));
+        Console.WriteLine("available=" + result.UpdateAvailable);
+        if (result.Error is not null) Console.WriteLine("error=" + result.Error);
+        return result.Error is null ? 0 : 1;
+    }
+
     private static int Preview(string[] args)
     {
         var pcfg = HudConfig.Load();
@@ -6124,19 +6150,23 @@ public static partial class Program
         if (variant == "nd") snap = WithNy(snap, -4.5);
 
         var previewCustom = WtHud.Customization.HudCustomizationLoader.Load(
-            AppContext.BaseDirectory, pcfg, createIfMissing: true);
+            WtHud.AppPaths.DataDirectory, pcfg, createIfMissing: true);
         previewCustom.BuildEffectiveLayout(snap.VehicleType);
         var previewTheme = previewCustom.ResolveTheme();
         opt.Color = WtHud.Customization.HudStyleResolver.ResolveColor("hud", previewTheme);
         opt.WarnColor = WtHud.Customization.HudStyleResolver.ResolveColor("warn", previewTheme);
         opt.DangerColor = WtHud.Customization.HudStyleResolver.ResolveColor("danger", previewTheme);
         var previewCal = new HudCalibration { VerticalFovDeg = 45 };
-        var geo = new HudGeometry(opt, previewCal) { Customization = previewCustom };
+        var previewContext = new WtHud.Customization.HudEvalContext { Snapshot = snap };
+        var geo = new HudGeometry(opt, previewCal)
+        {
+            Customization = previewCustom,
+            CustomContext = previewContext,
+        };
         var prims = geo.Build(snap, att, w, h);
         prims = WtHud.Customization.HudCustomizationRenderer.Apply(
-            prims, previewCustom,
-            new WtHud.Customization.HudEvalContext { Snapshot = snap },
-            previewCal.EffectivePxPerDeg(h));
+            prims, previewCustom, previewContext,
+            previewCal.EffectivePxPerDeg(h), aimBlend: opt.ZoomBlend);
 
         using var canvas = new HudCanvas(w, h);
         canvas.RenderFrame(18, 22, 26, 255, prims);

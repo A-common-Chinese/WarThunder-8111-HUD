@@ -45,7 +45,8 @@ public sealed class OverlayWindow : IDisposable
 
     public int Width { get; private set; }
     public int Height { get; private set; }
-    public bool Running { get; private set; } = true;
+    private volatile bool _running = true;
+    public bool Running { get => _running; private set => _running = value; }
 
     /// <summary>Raised with the hotkey id: 1 = F10 toggle HUD, 2 = F9 toggle body-fixed mode.</summary>
     public Action<int>? HotkeyPressed;

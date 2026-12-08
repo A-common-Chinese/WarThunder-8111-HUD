@@ -64,7 +64,7 @@ public static class HudPresetStore
     }
 
     public static string DirectoryFor(string baseDirectory) =>
-        Path.Combine(string.IsNullOrWhiteSpace(baseDirectory) ? AppContext.BaseDirectory : baseDirectory, FolderName);
+        Path.Combine(string.IsNullOrWhiteSpace(baseDirectory) ? WtHud.AppPaths.DataDirectory : baseDirectory, FolderName);
 
     public static IReadOnlyList<HudPresetInfo> List(string baseDirectory)
     {
@@ -152,6 +152,7 @@ public static class HudPresetStore
         var layout = JsonSerializer.Deserialize<HudLayoutFile>(
             JsonSerializer.Serialize(preset.Layout, HudCustomizationLoader.JsonOptions),
             HudCustomizationLoader.JsonOptions) ?? new HudLayoutFile();
+        HudCustomizationLoader.NormalizeLayout(layout, null);
         layout.Profiles = set.Layout.Profiles;
         var text = new HudTextFile
         {
