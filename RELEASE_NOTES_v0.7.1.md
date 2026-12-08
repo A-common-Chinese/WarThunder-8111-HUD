@@ -55,7 +55,9 @@
 
 - `WtHud-0.7.1-setup.exe`：安装版，需要 .NET 8 Desktop Runtime x64
 - `WtHud-0.7.1-portable-win-x64.zip`：便携版，自带运行时
+- `WtHud-0.7.1-tools-win-x64.zip`：可选，FlightLog 日志/回放分析器 + wrpl-acmi 转换器
 
+主包和 tools 包互相独立，不需要日志分析可以只下载前两个。  
 SHA-256 见发布附件。
 
 ---

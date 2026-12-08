@@ -62,6 +62,30 @@ no packet interception, no automation.
 便携版不需要安装，不需要 .NET，也不会写注册表。  
 不要把它放进游戏根目录，启动器可能删除第三方 exe。
 
+### 飞行日志工具（可选）
+
+如果需要独立的日志分析工具，再下载：
+
+```text
+WtHud-<版本>-tools-win-x64.zip
+```
+
+包含：
+
+```text
+FlightLog.exe      独立日志 / 回放分析器
+wrpl-acmi.exe      .wrpl 回放转换器
+README-FlightLog.md
+compliance/
+```
+
+使用方式：解压到任意独立目录，双击 `FlightLog.exe`，选择 `recordings/*.jsonl` 或 `.wrpl` 回放。
+
+- HUD 本体不依赖 FlightLog
+- FlightLog 不依赖 HUD 运行
+- 报告默认写到 `FlightLog.exe` 旁边的 `reports/`
+- 源码和许可证说明在压缩包的 `compliance/` 中
+
 ### 校验下载
 
 每个 Release 都附带 `SHA256.txt`。下载后可以校验：
@@ -535,6 +559,29 @@ Current status:
 3. Run `WtHud.exe`
 4. Configuration, logs and recordings stay in `data\`
 5. To update, replace the program files and keep `data\`
+
+### Flight-log tools (optional)
+
+For the standalone log analyzer, download:
+
+```text
+WtHud-<version>-tools-win-x64.zip
+```
+
+Contents:
+
+```text
+FlightLog.exe      standalone log / replay analyzer
+wrpl-acmi.exe      .wrpl replay converter
+README-FlightLog.md
+compliance/
+```
+
+Extract into any standalone directory and run `FlightLog.exe`. Reports are written to `reports/` beside the executable.
+
+- The HUD does not require FlightLog
+- FlightLog does not require the HUD to run
+- Source and license notes are in `compliance/`
 
 ### Verify the download
 

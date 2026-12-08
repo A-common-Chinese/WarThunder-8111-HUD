@@ -25,6 +25,7 @@
 
 - `WtHud-0.7.1-setup.exe` — installer, requires .NET 8 Desktop Runtime x64
 - `WtHud-0.7.1-portable-win-x64.zip` — portable, includes the runtime
+- `WtHud-0.7.1-tools-win-x64.zip` — optional FlightLog analyzer + wrpl-acmi converter
 
 ## Known limitations
 
