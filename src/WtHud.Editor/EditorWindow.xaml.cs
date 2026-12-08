@@ -282,6 +282,7 @@ public sealed partial class EditorWindow : System.Windows.Window
     {
         if (module.Kind == HudModuleKind.Custom)
         {
+            CustomShapeField(module);
             ParamField(module, "xDeg", "X 偏移", 0);
             ParamField(module, "yDeg", "Y 偏移", 0);
             ParamField(module, "fontSize", "字号", 16);
@@ -293,6 +294,49 @@ public sealed partial class EditorWindow : System.Windows.Window
         }
         foreach (var parameter in HudAnimationModuleCatalog.For(module.Id))
             ParamField(module, parameter.Key, parameter.Label, parameter.Default);
+    }
+
+    private void CustomShapeField(HudModuleDef module)
+    {
+        if (!module.Slots.TryGetValue("shape", out var shapeSlot))
+        {
+            shapeSlot = new HudSlotDef { Type = HudSlotType.Text };
+            module.Slots["shape"] = shapeSlot;
+        }
+        shapeSlot.Text ??= new HudTextSpec { Literal = "text" };
+        var combo = new ComboBox
+        {
+            ItemsSource = new[] { "text", "line", "circle", "box", "cross" },
+            SelectedItem = shapeSlot.Text.Literal ?? "text",
+            Width = 180,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        combo.SelectionChanged += (_, _) =>
+        {
+            if (combo.SelectedItem is string value)
+            {
+                shapeSlot.Text ??= new HudTextSpec();
+                shapeSlot.Text.Literal = value;
+                MarkDirty();
+            }
+        };
+        AddRow("图元", combo);
+
+        var valueSlot = module.Slots.TryGetValue("value", out var current) ? current : null;
+        if (valueSlot is not null)
+        {
+            TextField("显示文字", valueSlot.Text?.Literal ?? "", v =>
+            {
+                valueSlot.Text ??= new HudTextSpec();
+                valueSlot.Text.Literal = string.IsNullOrWhiteSpace(v) ? null : v;
+                MarkDirty();
+            });
+            TextField("显示公式", valueSlot.Expression ?? "", v =>
+            {
+                valueSlot.Expression = string.IsNullOrWhiteSpace(v) ? null : v;
+                MarkDirty();
+            }, mono: true);
+        }
     }
 
     private void ParamField(HudModuleDef module, string key, string label, double fallback)
