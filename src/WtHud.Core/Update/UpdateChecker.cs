@@ -171,16 +171,18 @@ public static class UpdateChecker
                 using var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
                 response.EnsureSuccessStatusCode();
                 await using var input = await response.Content.ReadAsStreamAsync(cancellationToken);
-                await using var output = File.Create(target);
                 var total = response.Content.Headers.ContentLength ?? asset.Size;
                 var buffer = new byte[81920];
                 long done = 0;
                 int read;
-                while ((read = await input.ReadAsync(buffer, cancellationToken)) > 0)
+                await using (var output = File.Create(target))
                 {
-                    await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
-                    done += read;
-                    if (total > 0) progress?.Report((double)done / total);
+                    while ((read = await input.ReadAsync(buffer, cancellationToken)) > 0)
+                    {
+                        await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+                        done += read;
+                        if (total > 0) progress?.Report((double)done / total);
+                    }
                 }
                 var hash = Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(target, cancellationToken)));
                 if (!string.Equals(hash, asset.Sha256, StringComparison.OrdinalIgnoreCase))

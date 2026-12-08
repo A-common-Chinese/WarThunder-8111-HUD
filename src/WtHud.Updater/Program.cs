@@ -61,6 +61,7 @@ internal static class Program
 
     private static string? DownloadAsync(string manifestUrl)
     {
+        try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "wthud-updater.log"), DateTime.Now + " start " + manifestUrl + "\r\n"); } catch { }
         var tcs = new TaskCompletionSource<string?>();
         var form = new Form
         {
@@ -81,6 +82,7 @@ internal static class Program
             try
             {
                 var check = await UpdateChecker.CheckAsync("0.0.0", new[] { manifestUrl });
+                try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "wthud-updater.log"), DateTime.Now + " check=" + (check.Error ?? "ok") + " version=" + (check.Manifest?.Version ?? "?") + "\r\n"); } catch { }
                 if (check.Manifest is null)
                 {
                     tcs.TrySetException(new InvalidOperationException(check.Error ?? "更新清单无效"));
@@ -118,6 +120,7 @@ internal static class Program
 
     private static int Fail(string message)
     {
+        try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "wthud-updater.log"), DateTime.Now + " " + message + "\r\n"); } catch { }
         MessageBox.Show(message, "WtHud 更新失败",
             MessageBoxButtons.OK, MessageBoxIcon.Error);
         return 1;
