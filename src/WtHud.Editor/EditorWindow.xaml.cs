@@ -21,7 +21,6 @@ public sealed partial class EditorWindow : System.Windows.Window
         _set = set;
         InitializeComponent();
         BuildTree();
-        RefreshPresets();
         InitInlineTabs();
         ProfileText.Text = "当前配置档 " + (_set.ActiveProfileId ?? "default");
     }
@@ -344,6 +343,60 @@ public sealed partial class EditorWindow : System.Windows.Window
         }
     }
 
+    private void OnAddGroup(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Window
+        {
+            Title = "添加自定义区块",
+            Owner = this,
+            Width = 360,
+            Height = 180,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = (Brush)FindResource("PanelBrush"),
+        };
+        var panel = new StackPanel { Margin = new Thickness(20) };
+        var idBox = new TextBox { Text = "customBlock", Height = 30, Margin = new Thickness(0, 0, 0, 12) };
+        var ok = new Button { Content = "添加", Width = 90, HorizontalAlignment = HorizontalAlignment.Right };
+        ok.Click += (_, _) => dialog.DialogResult = true;
+        panel.Children.Add(new TextBlock { Text = "区块 ID（英文，唯一）" });
+        panel.Children.Add(idBox);
+        panel.Children.Add(ok);
+        dialog.Content = panel;
+        if (dialog.ShowDialog() != true) return;
+        var id = idBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(id) || _set.Layout.Groups.ContainsKey(id))
+        {
+            System.Windows.MessageBox.Show("区块 ID 为空或已存在。", "添加区块",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        var group = new HudGroupDef { Anchor = HudAnchor.Center };
+        group.Regions["left"] = new HudRegionDef();
+        group.Regions["center"] = new HudRegionDef();
+        group.Regions["right"] = new HudRegionDef();
+        _set.Layout.Groups[id] = group;
+        BuildTree();
+        MarkDirty();
+    }
+
+    private void GroupField(HudModuleDef module)
+    {
+        var paths = _set.Layout.Groups
+            .SelectMany(g => g.Value.Regions.Keys.Select(r => g.Key + "." + r))
+            .OrderBy(p => p, StringComparer.Ordinal)
+            .ToList();
+        var combo = new ComboBox { ItemsSource = paths, SelectedItem = module.Group, Width = 240, HorizontalAlignment = HorizontalAlignment.Left };
+        combo.SelectionChanged += (_, _) =>
+        {
+            if (combo.SelectedItem is string value)
+            {
+                module.Group = value;
+                MarkDirty();
+            }
+        };
+        AddRow("归属", combo);
+    }
+
     private sealed record AddModuleChoice(string Name, string? ModuleId, bool Custom);
 
     private void OnAddModule(object sender, RoutedEventArgs e)
@@ -494,7 +547,7 @@ public sealed partial class EditorWindow : System.Windows.Window
                 ReadOnlyLine("类型", module.Kind.ToString());
                 BoolField("启用模块", module.Enabled, v => { module.Enabled = v; MarkDirty(); });
                 NumberField("绘制顺序", module.Order, v => { module.Order = (int)Math.Round(v); MarkDirty(); });
-                ReadOnlyLine("归属", module.Group);
+                GroupField(module);
                 NumberField("缩放", module.Scale, v => { module.Scale = v; MarkDirty(); });
                 OffsetFields(module.Offset, v => { module.Offset = v; MarkDirty(); });
                 VisibilityField(module.Visibility, v => { module.Visibility = v; MarkDirty(); });
