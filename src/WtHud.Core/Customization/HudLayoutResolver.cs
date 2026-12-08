@@ -55,6 +55,7 @@ public static class HudLayoutResolver
             }
         }
 
+        visible &= module.Enabled;
         visible &= HudVisibilityResolver.Resolve(module.Visibility, context);
         x += module.Offset.X * scale;
         y += module.Offset.Y * scale;

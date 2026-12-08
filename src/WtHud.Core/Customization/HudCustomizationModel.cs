@@ -194,6 +194,26 @@ public sealed class HudTextFile
     }
 }
 
+/// <summary>瞄准模式下的布局覆盖。为 null 表示该节点在瞄准模式下不额外移动。</summary>
+[TypeConverter(typeof(ExpandableObjectConverter))]
+public sealed class HudAimOverride
+{
+    [DisplayName("瞄准偏移")]
+    [Description("瞄准模式下相对普通布局的额外偏移，单位是度")]
+    [JsonPropertyName("offset")] public HudOffset? Offset { get; set; }
+
+    [DisplayName("瞄准缩放")]
+    [Description("瞄准模式下的额外缩放；null = 不缩放")]
+    [JsonPropertyName("scale")] public double? Scale { get; set; }
+
+    [DisplayName("瞄准时显示")]
+    [Description("null = 继承；false = 瞄准时隐藏；true = 瞄准时显示")]
+    [JsonPropertyName("visible")] public bool? Visible { get; set; }
+
+    public override string ToString() => Offset is null && Scale is null && Visible is null
+        ? "(无覆盖)" : $"{Offset} · {Scale:0.##} · {Visible}";
+}
+
 [TypeConverter(typeof(ExpandableObjectConverter))]
 public sealed class HudRegionDef
 {
@@ -215,6 +235,10 @@ public sealed class HudRegionDef
     [DisplayName("外观")]
     [Description("字体、字号、颜色等局部覆盖")]
     [JsonPropertyName("style")] public HudStyleOverride? Style { get; set; }
+
+    [DisplayName("瞄准模式")]
+    [Description("瞄准模式下的额外布局覆盖；null = 不额外移动")]
+    [JsonPropertyName("aim")] public HudAimOverride? Aim { get; set; }
 
     public override string ToString() => $"{Anchor} · {Offset}";
 
@@ -240,6 +264,10 @@ public sealed class HudGroupDef
     [DisplayName("外观")]
     [Description("字体、字号、颜色等局部覆盖")]
     [JsonPropertyName("style")] public HudStyleOverride? Style { get; set; }
+
+    [DisplayName("瞄准模式")]
+    [Description("瞄准模式下的额外布局覆盖；null = 不额外移动")]
+    [JsonPropertyName("aim")] public HudAimOverride? Aim { get; set; }
 
     /// <summary>left / center / right；空字典 = 该大模块还没有区域。</summary>
         [Browsable(false)]
@@ -277,6 +305,10 @@ public sealed class HudSlotDef
     [Description("1 = 不缩放；只影响该槽位")]
     [JsonPropertyName("scale")] public double Scale { get; set; } = 1.0;
 
+    [DisplayName("瞄准模式")]
+    [Description("瞄准模式下的额外布局覆盖；null = 不额外移动")]
+    [JsonPropertyName("aim")] public HudAimOverride? Aim { get; set; }
+
     public override string ToString() => $"{Type} · {Expression ?? Text?.ToString() ?? "(默认)"}";
 
 }
@@ -303,7 +335,11 @@ public sealed class HudElementDef
     [DisplayName("外观")]
     [Description("字体、字号、颜色等局部覆盖")]
     [JsonPropertyName("style")] public HudStyleOverride? Style { get; set; }
-        [Browsable(false)]
+        [DisplayName("瞄准模式")]
+    [Description("瞄准模式下的额外布局覆盖；null = 不额外移动")]
+    [JsonPropertyName("aim")] public HudAimOverride? Aim { get; set; }
+
+    [Browsable(false)]
 [DisplayName("槽位")]
     [Description("这一块里可单独设置的内容")]
     [JsonPropertyName("slots")] public Dictionary<string, HudSlotDef> Slots { get; set; } = new();
@@ -344,6 +380,18 @@ public sealed class HudModuleDef
 [DisplayName("子元素")]
     [Description("例如数据块的行、速度带里的加速度")]
     [JsonPropertyName("elements")] public Dictionary<string, HudElementDef> Elements { get; set; } = new();
+
+    [DisplayName("启用")]
+    [Description("false = 这个动画模块不生成；默认 true")]
+    [JsonPropertyName("enabled")] public bool Enabled { get; set; } = true;
+
+    [DisplayName("参数")]
+    [Description("动画模块的几何参数，例如 radiusDeg / spanDeg / rungStepDeg")]
+    [JsonPropertyName("parameters")] public Dictionary<string, double> Parameters { get; set; } = new();
+
+    [DisplayName("瞄准模式")]
+    [Description("瞄准模式下的额外布局覆盖；null = 不额外移动")]
+    [JsonPropertyName("aim")] public HudAimOverride? Aim { get; set; }
 
     [JsonIgnore] public HudModuleCategory Category => Kind.CategoryOf();
 }

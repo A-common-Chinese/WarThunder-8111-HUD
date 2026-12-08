@@ -83,6 +83,7 @@ public sealed partial class EditorWindow : System.Windows.Window
             case HudModuleDef module:
                 InspectorTitle.Text = "模块 · " + ModuleName(module.Id);
                 ReadOnlyLine("类型", module.Kind.ToString());
+                BoolField("启用模块", module.Enabled, v => { module.Enabled = v; MarkDirty(); });
                 ReadOnlyLine("归属", module.Group);
                 NumberField("缩放", module.Scale, v => { module.Scale = v; MarkDirty(); });
                 OffsetFields(module.Offset, v => { module.Offset = v; MarkDirty(); });
@@ -164,6 +165,14 @@ public sealed partial class EditorWindow : System.Windows.Window
             else box.Text = value.ToString("0.##");
         };
         box.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) box.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent)); };
+        AddRow(label, box);
+    }
+
+    private void BoolField(string label, bool value, Action<bool> apply)
+    {
+        var box = new CheckBox { IsChecked = value, VerticalAlignment = VerticalAlignment.Center };
+        box.Checked += (_, _) => apply(true);
+        box.Unchecked += (_, _) => apply(false);
         AddRow(label, box);
     }
 
