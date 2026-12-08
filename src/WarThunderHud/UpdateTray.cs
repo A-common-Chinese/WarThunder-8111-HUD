@@ -18,6 +18,14 @@ internal static class UpdateTray
     private static UpdateCheckResult? _pending;
     private static string _currentVersion = "0.0.0";
     private static HudConfig? _cfg;
+    private static Action? _toggleHud;
+    private static Action? _exitHud;
+
+    public static void SetActions(Action toggleHud, Action exitHud)
+    {
+        _toggleHud = toggleHud;
+        _exitHud = exitHud;
+    }
 
     public static void Start(HudConfig cfg)
     {
@@ -36,8 +44,12 @@ internal static class UpdateTray
                 Visible = true,
             };
             var menu = new ContextMenuStrip();
+            menu.Items.Add("显示 / 隐藏 HUD", null, (_, _) => _toggleHud?.Invoke());
+            menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("检查更新", null, (_, _) => _ = CheckAsync(true));
             menu.Items.Add("打开发布页", null, (_, _) => OpenReleases());
+            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add("退出 WtHud", null, (_, _) => _exitHud?.Invoke());
             _tray.ContextMenuStrip = menu;
             _tray.BalloonTipClicked += (_, _) => PromptUpdate();
         }

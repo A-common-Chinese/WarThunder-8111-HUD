@@ -1401,6 +1401,9 @@ public static partial class Program
         overlayRef = overlay;
         WtHud.Customization.HudReloadSignal.StartListening(() => ReloadCustomization(HudConfig.Load()));
         WtHud.Customization.HudAimPreviewSignal.StartListening(v => _aimPreviewActive = v);
+        UpdateTray.SetActions(
+            () => { show = !show; Console.WriteLine($"tray -> HUD {(show ? "on" : "off")}"); },
+            () => { Console.WriteLine("tray -> exit"); overlay.RequestClose(); });
         UpdateTray.Start(cfg);
         int hotkeyFails = overlay.ApplyHotkeys(cfg);
         if (hotkeyFails > 0)
