@@ -31,6 +31,9 @@ foreach ($f in @("使用说明.txt", "使用教程.md", "编队速查卡.md", "�
     $src = Join-Path $root $f
     if (Test-Path $src) { Copy-Item $src $portable -Force }
 }
+$configSource = Join-Path $root "configs"
+if (Test-Path $configSource) { Copy-Item $configSource $portable -Recurse -Force }
+
 $presetSource = Join-Path $root "presets"
 if (Test-Path $presetSource) {
     New-Item -ItemType Directory -Force (Join-Path $portable "presets") | Out-Null

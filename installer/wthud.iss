@@ -36,6 +36,7 @@ Source: "..\使用说明.txt"; DestDir: "{app}"; Flags: ignoreversion isreadme
 Source: "..\公式速查卡.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\三套默认配色-hud-theme.json"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\presets\*.wthud-preset.json"; DestDir: "{app}\presets"; Flags: ignoreversion
+Source: "..\configs\*"; DestDir: "{app}\configs"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\WtHud"; Filename: "{app}\WtHud.exe"
