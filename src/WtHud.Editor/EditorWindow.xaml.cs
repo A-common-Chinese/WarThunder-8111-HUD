@@ -444,6 +444,66 @@ public sealed partial class EditorWindow : System.Windows.Window
             module.Animation.Condition = string.IsNullOrWhiteSpace(v) ? null : v;
             MarkDirty();
         }, mono: true);
+        KeyframeEditor(module);
+    }
+
+    private void KeyframeEditor(HudModuleDef module)
+    {
+        module.Animation ??= new HudAnimationSpec();
+        var frames = module.Animation.Keyframes;
+        var grid = new DataGrid
+        {
+            AutoGenerateColumns = false,
+            CanUserAddRows = false,
+            Height = 150,
+            Width = 620,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            ItemsSource = frames,
+            Margin = new Thickness(0, 4, 0, 6),
+        };
+        void Col(string header, string path, double width)
+        {
+            grid.Columns.Add(new DataGridTextColumn
+            {
+                Header = header,
+                Binding = new System.Windows.Data.Binding(path) { UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged },
+                Width = width,
+            });
+        }
+        Col("时间", "Time", 90);
+        Col("X", "X", 90);
+        Col("Y", "Y", 90);
+        Col("缩放", "Scale", 90);
+        Col("透明度", "Opacity", 90);
+
+        var bar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
+        var add = new Button { Content = "添加关键帧", Margin = new Thickness(0, 0, 6, 0) };
+        add.Click += (_, _) =>
+        {
+            double next = frames.Count == 0 ? 0 : frames.Max(f => f.Time) + 1;
+            frames.Add(new HudKeyframe { Time = next, X = 0, Y = 0, Scale = 1, Opacity = 1 });
+            grid.ItemsSource = null;
+            grid.ItemsSource = frames;
+            MarkDirty();
+        };
+        var remove = new Button { Content = "删除选中" };
+        remove.Click += (_, _) =>
+        {
+            if (grid.SelectedItem is HudKeyframe frame)
+            {
+                frames.Remove(frame);
+                grid.ItemsSource = null;
+                grid.ItemsSource = frames;
+                MarkDirty();
+            }
+        };
+        bar.Children.Add(add);
+        bar.Children.Add(remove);
+
+        var panel = new StackPanel();
+        panel.Children.Add(bar);
+        panel.Children.Add(grid);
+        AddRow("关键帧", panel);
     }
 
     private void AddCustomPart(HudModuleDef module)
