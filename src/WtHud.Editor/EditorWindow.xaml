@@ -172,7 +172,6 @@
                     </Grid.RowDefinitions>
                     <WrapPanel Grid.Row="0" Margin="12,12,12,2">
                         <Button x:Name="AddModuleButton" Style="{StaticResource SecondaryButton}" Content="添加模块" FontSize="11" Padding="8,5" Click="OnAddModule" />
-                        <Button x:Name="AddCustomModuleButton" Style="{StaticResource SecondaryButton}" Content="自定义" FontSize="11" Padding="8,5" Click="OnAddCustomModule" />
                         <Button x:Name="ResetLayoutButton" Style="{StaticResource SecondaryButton}" Content="恢复默认" FontSize="11" Padding="8,5" Click="OnResetLayout" />
                         <CheckBox x:Name="AimPreviewCheck" Content="瞄准预览" Foreground="{DynamicResource TextBrush}"
                                   FontSize="11" VerticalAlignment="Center" Margin="0,0,8,0"

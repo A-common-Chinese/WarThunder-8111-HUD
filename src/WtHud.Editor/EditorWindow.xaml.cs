@@ -73,96 +73,90 @@ public sealed partial class EditorWindow : System.Windows.Window
         StatusText.Text = "已恢复默认布局";
     }
 
+    private sealed record AddModuleChoice(string Name, string? ModuleId, bool Custom);
+
     private void OnAddModule(object sender, RoutedEventArgs e)
     {
-        var missing = HudAnimationModuleRegistry.All
+        var choices = HudAnimationModuleRegistry.All
             .Where(d => !_set.Layout.Modules.ContainsKey(d.Id))
+            .Select(d => new AddModuleChoice(d.DisplayName, d.Id, false))
             .ToList();
-        if (missing.Count == 0)
-        {
-            System.Windows.MessageBox.Show("所有内置模块都已存在。", "添加模块",
-                MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
+        choices.Add(new AddModuleChoice("自定义模块…", null, true));
 
         var dialog = new Window
         {
-            Title = "添加动画模块",
-            Owner = this,
-            Width = 360,
-            Height = 170,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Background = (Brush)FindResource("PanelBrush"),
-        };
-        var panel = new StackPanel { Margin = new Thickness(20) };
-        var combo = new ComboBox
-        {
-            ItemsSource = missing,
-            DisplayMemberPath = "DisplayName",
-            SelectedIndex = 0,
-            Height = 32,
-            Margin = new Thickness(0, 0, 0, 16),
-        };
-        var ok = new Button { Content = "添加", Width = 90, HorizontalAlignment = HorizontalAlignment.Right };
-        ok.Click += (_, _) => dialog.DialogResult = true;
-        panel.Children.Add(new TextBlock { Text = "选择要加入布局的模块：", Margin = new Thickness(0, 0, 0, 8) });
-        panel.Children.Add(combo);
-        panel.Children.Add(ok);
-        dialog.Content = panel;
-        if (dialog.ShowDialog() != true || combo.SelectedItem is not HudAnimationModuleDefinition definition)
-            return;
-        var module = HudDefaults.CreateModule(definition.Id);
-        if (module is null) return;
-        _set.Layout.Modules[definition.Id] = module;
-        BuildTree();
-        MarkDirty();
-    }
-
-    private void OnAddCustomModule(object sender, RoutedEventArgs e)
-    {
-        var dialog = new Window
-        {
-            Title = "添加自定义模块",
+            Title = "添加模块",
             Owner = this,
             Width = 420,
-            Height = 320,
+            Height = 390,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Background = (Brush)FindResource("PanelBrush"),
         };
         var panel = new StackPanel { Margin = new Thickness(20) };
-        var idBox = new TextBox { Text = "custom", Height = 30, Margin = new Thickness(0, 0, 0, 10) };
+        var choiceBox = new ComboBox
+        {
+            ItemsSource = choices,
+            DisplayMemberPath = "Name",
+            SelectedIndex = 0,
+            Height = 32,
+            Margin = new Thickness(0, 0, 0, 10),
+        };
+        var customPanel = new StackPanel { Visibility = Visibility.Collapsed };
+        var idBox = new TextBox { Text = "custom", Height = 30, Margin = new Thickness(0, 0, 0, 8) };
         var templateBox = new ComboBox
         {
             ItemsSource = HudCustomModuleTemplates.All,
             DisplayMemberPath = "Name",
             SelectedIndex = 0,
             Height = 30,
-            Margin = new Thickness(0, 0, 0, 10),
+            Margin = new Thickness(0, 0, 0, 8),
         };
-        var textBox = new TextBox { Text = "CUSTOM", Height = 30, Margin = new Thickness(0, 0, 0, 14) };
+        var textBox = new TextBox { Text = "CUSTOM", Height = 30, Margin = new Thickness(0, 0, 0, 8) };
+        customPanel.Children.Add(new TextBlock { Text = "模块 ID（英文，唯一）" });
+        customPanel.Children.Add(idBox);
+        customPanel.Children.Add(new TextBlock { Text = "模板" });
+        customPanel.Children.Add(templateBox);
+        customPanel.Children.Add(new TextBlock { Text = "显示文字" });
+        customPanel.Children.Add(textBox);
+
+        choiceBox.SelectionChanged += (_, _) =>
+        {
+            customPanel.Visibility = choiceBox.SelectedItem is AddModuleChoice { Custom: true }
+                ? Visibility.Visible : Visibility.Collapsed;
+        };
         var ok = new Button { Content = "添加", Width = 90, HorizontalAlignment = HorizontalAlignment.Right };
-        panel.Children.Add(new TextBlock { Text = "模块 ID（英文，唯一）" });
-        panel.Children.Add(idBox);
-        panel.Children.Add(new TextBlock { Text = "模板" });
-        panel.Children.Add(templateBox);
-        panel.Children.Add(new TextBlock { Text = "显示文字" });
-        panel.Children.Add(textBox);
+        ok.Click += (_, _) => dialog.DialogResult = true;
+
+        panel.Children.Add(new TextBlock { Text = "选择内置模块，或新建自定义模块：", Margin = new Thickness(0, 0, 0, 8) });
+        panel.Children.Add(choiceBox);
+        panel.Children.Add(customPanel);
         panel.Children.Add(ok);
         dialog.Content = panel;
-        ok.Click += (_, _) => dialog.DialogResult = true;
-        if (dialog.ShowDialog() != true) return;
-        var id = idBox.Text.Trim();
-        if (string.IsNullOrWhiteSpace(id) || _set.Layout.Modules.ContainsKey(id))
+        if (dialog.ShowDialog() != true || choiceBox.SelectedItem is not AddModuleChoice choice) return;
+
+        HudModuleDef? module;
+        string moduleId;
+        if (choice.Custom)
         {
-            System.Windows.MessageBox.Show("模块 ID 为空或已存在。", "自定义模块",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
+            moduleId = idBox.Text.Trim();
+            if (string.IsNullOrWhiteSpace(moduleId) || _set.Layout.Modules.ContainsKey(moduleId))
+            {
+                System.Windows.MessageBox.Show("模块 ID 为空或已存在。", "添加模块",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            var templateId = (templateBox.SelectedItem as HudCustomModuleTemplates.Definition)?.Id ?? "blank";
+            module = HudCustomModuleTemplates.Create(moduleId, templateId);
+            module.Slots["value"].Text = new HudTextSpec { Literal = textBox.Text };
+            module.Order = 75;
         }
-        var templateId = (templateBox.SelectedItem as HudCustomModuleTemplates.Definition)?.Id ?? "blank";
-        var module = HudCustomModuleTemplates.Create(id, templateId);
-        module.Slots["value"].Text = new HudTextSpec { Literal = textBox.Text };
-        module.Order = 75;
-        _set.Layout.Modules[id] = module;
+        else
+        {
+            moduleId = choice.ModuleId!;
+            module = HudDefaults.CreateModule(moduleId);
+        }
+        if (module is null) return;
+        _set.Layout.Modules[moduleId] = module;
         BuildTree();
         MarkDirty();
     }
