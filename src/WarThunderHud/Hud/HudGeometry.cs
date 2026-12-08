@@ -512,6 +512,13 @@ public sealed class HudGeometry
         return fallback;
     }
 
+    private bool ModuleEnabled(string moduleId)
+    {
+        var modules = Customization?.EffectiveLayout?.Modules;
+        return modules is null
+            || (modules.TryGetValue(moduleId, out var module) && module.Enabled);
+    }
+
     public List<HudPrim> Build(TelemetrySnapshot s, AttitudeSolution att, int width, int height)
     {
         var prims = new List<HudPrim>();
@@ -632,24 +639,24 @@ public sealed class HudGeometry
         var attLadder = ApplyAnimatedSource(att, "pitchLadder", bank: false);
         var attHorizon = ApplyAnimatedSource(att, "horizon", bank: false);
         var attBank = ApplyAnimatedSource(att, "bankScale", bank: true);
-        if (_opt.ShowPitchLadder && attAlpha > 0.05)
+        if (_opt.ShowPitchLadder && ModuleEnabled("pitchLadder") && attAlpha > 0.05)
             Tag("pitchLadder", () => AddPitchLadder(prims, attLadder, cx, cyLadder, pxDeg, line, font, attAlpha, ladderStep));
         // 地平线与俯仰梯同开关：关掉俯仰梯时一起隐藏，避免只剩一条孤线
-        if (_opt.ShowPitchLadder && _opt.ShowHorizon && attAlpha > 0.05)
+        if (_opt.ShowPitchLadder && _opt.ShowHorizon && ModuleEnabled("horizon") && attAlpha > 0.05)
             Tag("horizon", () => AddHorizon(prims, attHorizon, cx, cyLadder, pxDeg, line, attAlpha));
-        if (_opt.ShowBankScale && attAlpha > 0.05)
+        if (_opt.ShowBankScale && ModuleEnabled("bankScale") && attAlpha > 0.05)
             Tag("bankScale", () => AddBankScale(prims, attBank, cx, cy, pxDeg, line, fontSmall, attAlpha));
-        if (_opt.ShowHeadingTape)
+        if (_opt.ShowHeadingTape && ModuleEnabled("heading"))
             Tag("heading", () => AddHeadingTape(prims, s, cx, cy, pxDeg, line, font, fontSmall));
         if (_opt.FormationAssist)
             Tag("bottomAlerts", () => AddFormationAssist(prims, s, cx, cy, pxDeg, line, fontSmall));
-        if (_opt.ShowSpeedTape)
+        if (_opt.ShowSpeedTape && ModuleEnabled("speedTape"))
             Tag("speedTape", () => AddSpeedTape(prims, s, cx, cy, pxDeg, line, font, fontSmall));
-        if (_opt.ShowAltTape)
+        if (_opt.ShowAltTape && ModuleEnabled("altTape"))
             Tag("altTape", () => AddAltTape(prims, s, cx, cy, pxDeg, line, font, fontSmall));
-        if (_opt.ShowFpm)
+        if (_opt.ShowFpm && ModuleEnabled("fpm"))
             Tag("fpm", () => AddFpm(prims, s, cx, cy, pxDeg, line));
-        if (_opt.ShowDataBlock)
+        if (_opt.ShowDataBlock && ModuleEnabled("dataBlock"))
             Tag("dataBlock", () => AddDataBlock(prims, s, cx, cy, pxDeg, font));
         if (_opt.ShowSourceLabel)
             Tag("sourceLabel", () => AddSourceLabel(prims, att, cx, cy, pxDeg, fontSmall));
