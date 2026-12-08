@@ -52,6 +52,8 @@ public static partial class Program
             }
             case "selftest":
                 return SelfTest();
+            case "updatecheck":
+                return UpdateCheckCli();
             case "customdump":
                 return CustomizationDump(args);
             case "customedit":
@@ -5812,6 +5814,20 @@ public static partial class Program
         HeadingDeg = s.HeadingDeg, FuelKg = s.FuelKg, Fuel0Kg = s.Fuel0Kg, PitchDeg = s.PitchDeg,
         BankDeg = s.BankDeg, TurnRateDegS = s.TurnRateDegS, Ammo = s.Ammo, Caps = s.Caps,
     };
+
+    private static int UpdateCheckCli()
+    {
+        var version = typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+        var url = Environment.GetEnvironmentVariable("WTHUD_UPDATE_MANIFEST_URL")
+                  ?? "https://github.com/A-common-Chinese/WarThunder-8111-HUD/releases/latest/download/update-manifest.json";
+        var result = WtHud.Update.UpdateChecker.CheckAsync(version, new[] { url }).GetAwaiter().GetResult();
+        Console.WriteLine("current=" + version);
+        Console.WriteLine("source=" + (result.Source ?? url));
+        Console.WriteLine("new=" + (result.Manifest?.Version ?? "(none)"));
+        Console.WriteLine("available=" + result.UpdateAvailable);
+        if (result.Error is not null) Console.WriteLine("error=" + result.Error);
+        return result.Error is null ? 0 : 1;
+    }
 
     private static int Preview(string[] args)
     {
