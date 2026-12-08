@@ -40,71 +40,11 @@ public static class HudDefaults
         AddRegion(layout.Groups["bottom"], "center", 0, 0);
         AddRegion(layout.Groups["bottom"], "right", 0, 0);
 
-        // ---- top ----
-        layout.Modules["bankScale"] = Module("bankScale", HudModuleKind.AttitudeReference, "top.center",
-            Slots(("source", "bank"), ("gain", "1"), ("offset", "0"), ("smoothTau", "0.08")));
-        layout.Modules["heading"] = Module("heading", HudModuleKind.ScaleTape, "top.center",
-            Slots(("value", "heading"), ("min", "0"), ("max", "360"), ("tick", "5")));
-        layout.Modules["heading"].Slots["currentMark"] = new HudSlotDef { Type = HudSlotType.Color };
-        layout.Modules["heading"].Slots["targetMark"] = new HudSlotDef { Type = HudSlotType.Color };
-
-        // ---- middle.left ----
-        var speed = Module("speedTape", HudModuleKind.ScaleTape, "middle.left",
-            Slots(("value", "ias"), ("min", "0"), ("max", "1500"), ("tick", "20")));
-        speed.Slots["overspeed"] = new HudSlotDef { Type = HudSlotType.Color };
-    speed.Elements["accel"] = Element("accel", ("value", "0"));
-        layout.Modules["speedTape"] = speed;
-
-        // ---- middle.center ----
-        layout.Modules["pitchLadder"] = Module("pitchLadder", HudModuleKind.AttitudeReference, "middle.center",
-            Slots(("source", "pitch"), ("gain", "1"), ("offset", "0"), ("smoothTau", "0.08")));
-        layout.Modules["horizon"] = Module("horizon", HudModuleKind.AttitudeReference, "middle.center",
-            Slots(("source", "pitch"), ("gain", "1"), ("offset", "0"), ("smoothTau", "0.08")));
-        layout.Modules["fpm"] = Module("fpm", HudModuleKind.AttitudeReference, "middle.center",
-            Slots(("source", "pitch"), ("gain", "1"), ("offset", "0"), ("smoothTau", "0.08")));
-        layout.Modules["noseRef"] = Module("noseRef", HudModuleKind.AttitudeReference, "middle.center",
-            Slots(("source", "pitch"), ("gain", "1"), ("offset", "0"), ("smoothTau", "0.08")));
-        layout.Modules["speedAlerts"] = Module("speedAlerts", HudModuleKind.StatusAlert, "middle.center",
-            Slots(("condition", "ias > 0")));
-        layout.Modules["speedAlerts"].Slots["text"] = new HudSlotDef
+        foreach (var definition in HudAnimationModuleRegistry.All)
         {
-            Type = HudSlotType.Text,
-            Text = new HudTextSpec { Literal = "STALL" },
-        };
-
-        // ---- middle.right ----
-        var alt = Module("altTape", HudModuleKind.ScaleTape, "middle.right",
-            Slots(("value", "alt"), ("min", "0"), ("max", "20000"), ("tick", "100")));
-        alt.Slots["radarAlt"] = new HudSlotDef { Type = HudSlotType.Color };
-    alt.Elements["climbRate"] = Element("climbRate", ("value", "vy"));
-        layout.Modules["altTape"] = alt;
-
-        // ---- bottom.left ----
-        var data = Module("dataBlock", HudModuleKind.DataTable, "bottom.left");
-        data.Elements["g"] = Element("g", ("value", "ny"), label: "G");
-        data.Elements["aoa"] = Element("aoa", ("value", "aoa"), label: "AOA");
-        data.Elements["fuel"] = Element("fuel", ("value", "fuel"), label: "FUEL");
-        data.Elements["alt"] = Element("alt", ("value", "alt"), label: "ALT");
-        data.Slots["gWarn"] = new HudSlotDef { Type = HudSlotType.Color };
-        data.Slots["gDanger"] = new HudSlotDef { Type = HudSlotType.Color };
-        data.Slots["fuelWarn"] = new HudSlotDef { Type = HudSlotType.Color };
-        data.Slots["fuelDanger"] = new HudSlotDef { Type = HudSlotType.Color };
-        layout.Modules["dataBlock"] = data;
-
-        // ---- bottom.center ----
-        layout.Modules["bottomAlerts"] = Module("bottomAlerts", HudModuleKind.StatusAlert, "bottom.center",
-            Slots(("condition", "false")));
-        layout.Modules["bottomAlerts"].Slots["terrain"] = new HudSlotDef { Type = HudSlotType.Color };
-        layout.Modules["edgeReturn"] = Module("edgeReturn", HudModuleKind.TextNotice, "bottom.center", TextSlots());
-        layout.Modules["edgeReturn"].Visibility = new HudVisibilitySpec { Expression = "false" };
-
-        // ---- bottom.right ----
-        layout.Modules["navFriendly"] = Module("navFriendly", HudModuleKind.NavReadout, "bottom.right",
-            TextSlots());
-        layout.Modules["navEnemy"] = Module("navEnemy", HudModuleKind.NavReadout, "bottom.right",
-            TextSlots());
-        layout.Modules["navUnits"] = Module("navUnits", HudModuleKind.NavReadout, "bottom.right",
-            TextSlots());
+            var module = CreateModule(definition.Id);
+            if (module is not null) layout.Modules[module.Id] = module;
+        }
 
         // 0.6.x：把原先写死在 HudGeometry 里的动画/瞄准参数显式写入默认布局。
         // 这些值和旧常量一致，所以默认视觉不变；以后编辑器直接改这里。
@@ -124,20 +64,105 @@ public static class HudDefaults
         foreach (var (key, value) in values) module.Parameters[key] = value;
     }
 
-    /// <summary>按注册表创建一个空的内置模块实例；用于编辑器「添加模块」。</summary>
+    /// <summary>按注册表创建一个内置模块实例，包含默认 slots/elements/参数。</summary>
     public static HudModuleDef? CreateModule(string id)
     {
-        var definition = HudAnimationModuleRegistry.Get(id);
-        if (definition is null) return null;
-        var module = new HudModuleDef
+        HudModuleDef? module = id switch
         {
-            Id = definition.Id,
-            Kind = definition.Kind,
-            Group = definition.DefaultGroup,
+            "bankScale" => Module("bankScale", HudModuleKind.AttitudeReference, "top.center",
+                Slots(("source", "bank"), ("gain", "1"), ("offset", "0"), ("smoothTau", "0.08"))),
+            "heading" => HeadingModule(),
+            "speedTape" => SpeedModule(),
+            "altTape" => AltModule(),
+            "pitchLadder" => Attitude("pitchLadder"),
+            "horizon" => Attitude("horizon"),
+            "fpm" => Attitude("fpm"),
+            "noseRef" => Attitude("noseRef"),
+            "speedAlerts" => SpeedAlertsModule(),
+            "dataBlock" => DataBlockModule(),
+            "bottomAlerts" => BottomAlertsModule(),
+            "edgeReturn" => EdgeReturnModule(),
+            "navFriendly" => Module("navFriendly", HudModuleKind.NavReadout, "bottom.right", TextSlots()),
+            "navEnemy" => Module("navEnemy", HudModuleKind.NavReadout, "bottom.right", TextSlots()),
+            "navUnits" => Module("navUnits", HudModuleKind.NavReadout, "bottom.right", TextSlots()),
+            _ => null,
         };
-        foreach (var parameter in definition.Parameters)
+        if (module is null) return null;
+        foreach (var parameter in HudAnimationModuleCatalog.For(id))
             module.Parameters[parameter.Key] = parameter.Default;
         return module;
+    }
+
+    private static HudModuleDef HeadingModule()
+    {
+        var m = Module("heading", HudModuleKind.ScaleTape, "top.center",
+            Slots(("value", "heading"), ("min", "0"), ("max", "360"), ("tick", "5")));
+        m.Slots["currentMark"] = new HudSlotDef { Type = HudSlotType.Color };
+        m.Slots["targetMark"] = new HudSlotDef { Type = HudSlotType.Color };
+        return m;
+    }
+
+    private static HudModuleDef SpeedModule()
+    {
+        var m = Module("speedTape", HudModuleKind.ScaleTape, "middle.left",
+            Slots(("value", "ias"), ("min", "0"), ("max", "1500"), ("tick", "20")));
+        m.Slots["overspeed"] = new HudSlotDef { Type = HudSlotType.Color };
+        m.Elements["accel"] = Element("accel", ("value", "0"));
+        return m;
+    }
+
+    private static HudModuleDef AltModule()
+    {
+        var m = Module("altTape", HudModuleKind.ScaleTape, "middle.right",
+            Slots(("value", "alt"), ("min", "0"), ("max", "20000"), ("tick", "100")));
+        m.Slots["radarAlt"] = new HudSlotDef { Type = HudSlotType.Color };
+        m.Elements["climbRate"] = Element("climbRate", ("value", "vy"));
+        return m;
+    }
+
+    private static HudModuleDef Attitude(string id) =>
+        Module(id, HudModuleKind.AttitudeReference, "middle.center",
+            Slots(("source", "pitch"), ("gain", "1"), ("offset", "0"), ("smoothTau", "0.08")));
+
+    private static HudModuleDef SpeedAlertsModule()
+    {
+        var m = Module("speedAlerts", HudModuleKind.StatusAlert, "middle.center",
+            Slots(("condition", "ias > 0")));
+        m.Slots["text"] = new HudSlotDef
+        {
+            Type = HudSlotType.Text,
+            Text = new HudTextSpec { Literal = "STALL" },
+        };
+        return m;
+    }
+
+    private static HudModuleDef DataBlockModule()
+    {
+        var m = Module("dataBlock", HudModuleKind.DataTable, "bottom.left");
+        m.Elements["g"] = Element("g", ("value", "ny"), label: "G");
+        m.Elements["aoa"] = Element("aoa", ("value", "aoa"), label: "AOA");
+        m.Elements["fuel"] = Element("fuel", ("value", "fuel"), label: "FUEL");
+        m.Elements["alt"] = Element("alt", ("value", "alt"), label: "ALT");
+        m.Slots["gWarn"] = new HudSlotDef { Type = HudSlotType.Color };
+        m.Slots["gDanger"] = new HudSlotDef { Type = HudSlotType.Color };
+        m.Slots["fuelWarn"] = new HudSlotDef { Type = HudSlotType.Color };
+        m.Slots["fuelDanger"] = new HudSlotDef { Type = HudSlotType.Color };
+        return m;
+    }
+
+    private static HudModuleDef BottomAlertsModule()
+    {
+        var m = Module("bottomAlerts", HudModuleKind.StatusAlert, "bottom.center",
+            Slots(("condition", "false")));
+        m.Slots["terrain"] = new HudSlotDef { Type = HudSlotType.Color };
+        return m;
+    }
+
+    private static HudModuleDef EdgeReturnModule()
+    {
+        var m = Module("edgeReturn", HudModuleKind.TextNotice, "bottom.center", TextSlots());
+        m.Visibility = new HudVisibilitySpec { Expression = "false" };
+        return m;
     }
 
     public static HudTextFile CreateText() => new();
