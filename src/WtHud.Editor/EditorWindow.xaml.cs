@@ -414,6 +414,64 @@ public sealed partial class EditorWindow : System.Windows.Window
         MarkDirty();
     }
 
+    private string? PromptText(string title, string label, string initial)
+    {
+        var dialog = new Window
+        {
+            Title = title,
+            Owner = this,
+            Width = 360,
+            Height = 180,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = (Brush)FindResource("PanelBrush"),
+        };
+        var panel = new StackPanel { Margin = new Thickness(20) };
+        var box = new TextBox { Text = initial, Height = 30, Margin = new Thickness(0, 0, 0, 12) };
+        var ok = new Button { Content = "确定", Width = 90, HorizontalAlignment = HorizontalAlignment.Right };
+        ok.Click += (_, _) => dialog.DialogResult = true;
+        panel.Children.Add(new TextBlock { Text = label });
+        panel.Children.Add(box);
+        panel.Children.Add(ok);
+        dialog.Content = panel;
+        return dialog.ShowDialog() == true ? box.Text.Trim() : null;
+    }
+
+    private void RenameGroup(string groupId)
+    {
+        if (IsBuiltInGroup(groupId) || !_set.Layout.Groups.TryGetValue(groupId, out var group)) return;
+        var id = PromptText("重命名区块", "新的区块 ID（英文）", groupId);
+        if (string.IsNullOrWhiteSpace(id) || id == groupId) return;
+        if (_set.Layout.Groups.ContainsKey(id)) { StatusText.Text = "区块 ID 已存在"; return; }
+        _set.Layout.Groups.Remove(groupId);
+        _set.Layout.Groups[id] = group;
+        foreach (var module in _set.Layout.Modules.Values)
+            if (module.Group.StartsWith(groupId + ".", StringComparison.Ordinal))
+                module.Group = id + module.Group[groupId.Length..];
+        _set.EffectiveLayout = _set.BuildEffectiveLayout(null);
+        BuildTree();
+        MarkDirty();
+        StatusText.Text = "已重命名区块：" + id;
+    }
+
+    private void DeleteGroup(string groupId)
+    {
+        if (IsBuiltInGroup(groupId)) return;
+        var answer = System.Windows.MessageBox.Show(
+            "删除这个自定义区块及其中的全部模块？\n颜色、字体和文本不会受影响。",
+            "删除区块", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        if (answer != MessageBoxResult.Yes) return;
+        _set.Layout.Groups.Remove(groupId);
+        foreach (var key in _set.Layout.Modules
+                     .Where(p => p.Value.Group.StartsWith(groupId + ".", StringComparison.Ordinal))
+                     .Select(p => p.Key).ToList())
+            _set.Layout.Modules.Remove(key);
+        _set.EffectiveLayout = _set.BuildEffectiveLayout(null);
+        BuildTree();
+        InspectorBody.Children.Clear();
+        MarkDirty();
+        StatusText.Text = "已删除区块：" + groupId;
+    }
+
     private void GroupField(HudModuleDef module)
     {
         var paths = _set.Layout.Groups
@@ -635,6 +693,18 @@ public sealed partial class EditorWindow : System.Windows.Window
                 NumberField("缩放", group.Scale, v => { group.Scale = v; MarkDirty(); });
                 OffsetFields(group.Offset, v => { group.Offset = v; MarkDirty(); });
                 AimFields(group.Aim, v => { group.Aim = v; MarkDirty(); });
+                var gid = FindGroupId(group);
+                if (!IsBuiltInGroup(gid))
+                {
+                    var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+                    var rename = new Button { Content = "重命名区块", Style = (Style)FindResource("SecondaryButton"), Padding = new Thickness(10, 5, 10, 5), Margin = new Thickness(0, 0, 8, 0) };
+                    rename.Click += (_, _) => RenameGroup(gid);
+                    var remove = new Button { Content = "删除区块", Style = (Style)FindResource("SecondaryButton"), Padding = new Thickness(10, 5, 10, 5) };
+                    remove.Click += (_, _) => DeleteGroup(gid);
+                    actions.Children.Add(rename);
+                    actions.Children.Add(remove);
+                    InspectorBody.Children.Add(actions);
+                }
                 break;
             case HudRegionDef region:
                 InspectorTitle.Text = "区域";
