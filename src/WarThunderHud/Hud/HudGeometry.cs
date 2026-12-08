@@ -519,52 +519,79 @@ public sealed class HudGeometry
         var layout = Customization?.EffectiveLayout;
         if (layout is null || !layout.Modules.TryGetValue(moduleId, out var module)
             || module.Kind != WtHud.Customization.HudModuleKind.Custom) return;
-        double x = module.Parameters.GetValueOrDefault("xDeg");
-        double y = module.Parameters.GetValueOrDefault("yDeg");
-        double fontSize = module.Parameters.GetValueOrDefault("fontSize", 16);
-        double width = module.Parameters.GetValueOrDefault("widthDeg", 10) * c.PxDeg;
-        double height = module.Parameters.GetValueOrDefault("heightDeg", 2) * c.PxDeg;
-        double radius = module.Parameters.GetValueOrDefault("radiusDeg", 2) * c.PxDeg;
-        double lineWidth = module.Parameters.GetValueOrDefault("lineWidth", 1);
-        var shape = module.Slots.TryGetValue("shape", out var shapeSlot)
-            ? shapeSlot.Text?.Literal ?? "text" : "text";
-        double px = c.Cx + x * c.PxDeg;
-        double py = c.Cy + y * c.PxDeg;
+
+        double mx = module.Parameters.GetValueOrDefault("xDeg");
+        double my = module.Parameters.GetValueOrDefault("yDeg");
+        if (module.Elements.Count == 0)
+        {
+            DrawCustomPart(prims, moduleId, "value", module, null, c, mx, my);
+            return;
+        }
+
+        foreach (var (elementId, element) in module.Elements)
+            DrawCustomPart(prims, moduleId, elementId, module, element, c,
+                mx + element.Offset.X, my + element.Offset.Y);
+    }
+
+    private void DrawCustomPart(List<HudPrim> prims, string moduleId, string partId,
+                                WtHud.Customization.HudModuleDef module, WtHud.Customization.HudElementDef? element,
+                                ModuleDrawContext c, double xDeg, double yDeg)
+    {
+        double Param(string key, double fallback)
+        {
+            if (element is not null && element.Parameters.TryGetValue(key, out var local)) return local;
+            return module.Parameters.GetValueOrDefault(key, fallback);
+        }
+
+        double fontSize = Param("fontSize", 16);
+        double width = Param("widthDeg", 10) * c.PxDeg;
+        double height = Param("heightDeg", 2) * c.PxDeg;
+        double radius = Param("radiusDeg", 2) * c.PxDeg;
+        double lineWidth = Param("lineWidth", 1);
+        double px = c.Cx + xDeg * c.PxDeg;
+        double py = c.Cy + yDeg * c.PxDeg;
+        var shape = element?.Slots.TryGetValue("shape", out var es) == true
+            ? es.Text?.Literal ?? "text"
+            : module.Slots.TryGetValue("shape", out var ms) ? ms.Text?.Literal ?? "text" : "text";
+        var text = element?.Slots.TryGetValue("value", out var ev) == true
+            ? ev.Text?.Literal ?? ""
+            : module.Slots.TryGetValue("value", out var mv) ? mv.Text?.Literal ?? "" : "";
+
+        void Add(HudPrim prim, string slotId)
+        {
+            prim.ModuleId = moduleId;
+            prim.SlotId = element is null ? slotId : partId + "." + slotId;
+            prims.Add(prim);
+        }
+
         switch (shape)
         {
             case "line":
-                prims.Add(new HudPrim { Kind = HudPrimKind.Line, Width = lineWidth, Color = _opt.Color,
-                    Points = { (px - width / 2, py), (px + width / 2, py) } });
+                Add(new HudPrim { Kind = HudPrimKind.Line, Width = lineWidth, Color = _opt.Color,
+                    Points = { (px - width / 2, py), (px + width / 2, py) } }, "shape");
                 break;
             case "circle":
-                prims.Add(new HudPrim { Kind = HudPrimKind.Circle, Radius = radius, Width = lineWidth,
-                    Color = _opt.Color, Points = { (px, py) } });
+                Add(new HudPrim { Kind = HudPrimKind.Circle, Radius = radius, Width = lineWidth,
+                    Color = _opt.Color, Points = { (px, py) } }, "shape");
                 break;
             case "cross":
-                prims.Add(new HudPrim { Kind = HudPrimKind.Line, Width = lineWidth, Color = _opt.Color,
-                    Points = { (px - width / 2, py), (px + width / 2, py) } });
-                prims.Add(new HudPrim { Kind = HudPrimKind.Line, Width = lineWidth, Color = _opt.Color,
-                    Points = { (px, py - height / 2), (px, py + height / 2) } });
+                Add(new HudPrim { Kind = HudPrimKind.Line, Width = lineWidth, Color = _opt.Color,
+                    Points = { (px - width / 2, py), (px + width / 2, py) } }, "shape");
+                Add(new HudPrim { Kind = HudPrimKind.Line, Width = lineWidth, Color = _opt.Color,
+                    Points = { (px, py - height / 2), (px, py + height / 2) } }, "shape");
                 break;
             case "box":
-                prims.Add(new HudPrim { Kind = HudPrimKind.Polyline, Width = lineWidth, Color = _opt.Color,
+                Add(new HudPrim { Kind = HudPrimKind.Polyline, Width = lineWidth, Color = _opt.Color,
                     Points = { (px - width / 2, py - height / 2), (px + width / 2, py - height / 2),
                                (px + width / 2, py + height / 2), (px - width / 2, py + height / 2),
-                               (px - width / 2, py - height / 2) } });
+                               (px - width / 2, py - height / 2) } }, "shape");
                 break;
             default:
-                var text = module.Slots.TryGetValue("value", out var slot) ? slot.Text?.Literal ?? "" : "";
-                prims.Add(new HudPrim
+                Add(new HudPrim
                 {
-                    Kind = HudPrimKind.Text,
-                    Text = text,
-                    ModuleId = moduleId,
-                    SlotId = "value",
-                    Align = HudAlign.Center,
-                    FontSize = fontSize,
-                    Color = _opt.Color,
-                    Points = { (px, py) },
-                });
+                    Kind = HudPrimKind.Text, Text = text, Align = HudAlign.Center,
+                    FontSize = fontSize, Color = _opt.Color, Points = { (px, py) },
+                }, "value");
                 break;
         }
     }

@@ -327,6 +327,11 @@ public sealed class HudElementDef
     [DisplayName("缩放")]
     [Description("1 = 原大小，1.2 = 放大 20%，0.8 = 缩小 20%")]
     [JsonPropertyName("scale")] public double Scale { get; set; } = 1.0;
+
+    [DisplayName("参数")]
+    [Description("自定义图元的局部参数；未填时继承模块参数")]
+    [JsonPropertyName("parameters")] public Dictionary<string, double> Parameters { get; set; } = new();
+
     [DisplayName("显示条件")]
     [Description("留空 = 默认；可填 inflight、ny > 1 等公式")]
     [JsonPropertyName("visibility")] public HudVisibilitySpec? Visibility { get; set; }
@@ -367,6 +372,7 @@ public sealed class HudModuleDef
     [DisplayName("缩放")]
     [Description("1 = 原大小，1.2 = 放大 20%，0.8 = 缩小 20%")]
     [JsonPropertyName("scale")] public double Scale { get; set; } = 1.0;
+
     [DisplayName("显示条件")]
     [Description("留空 = 默认；可填 inflight、ny > 1 等公式")]
     [JsonPropertyName("visibility")] public HudVisibilitySpec? Visibility { get; set; }

@@ -267,6 +267,8 @@ public sealed partial class EditorWindow : System.Windows.Window
                 });
                 VisibilityField(element.Visibility, v => { element.Visibility = v; MarkDirty(); });
                 AimFields(element.Aim, v => { element.Aim = v; MarkDirty(); });
+                var customParent = FindCustomParent(element);
+                if (customParent is not null) CustomPartFields(customParent, element);
                 break;
             case HudSlotDef slot:
                 InspectorTitle.Text = "槽位";
@@ -381,6 +383,9 @@ public sealed partial class EditorWindow : System.Windows.Window
             }
         };
         AddRow("图元", combo);
+        var addPart = new Button { Content = "添加图元", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 0) };
+        addPart.Click += (_, _) => AddCustomPart(module);
+        AddRow("多图元", addPart);
 
         var valueSlot = module.Slots.TryGetValue("value", out var current) ? current : null;
         if (valueSlot is not null)
@@ -397,6 +402,66 @@ public sealed partial class EditorWindow : System.Windows.Window
                 MarkDirty();
             }, mono: true);
         }
+    }
+
+    private HudModuleDef? FindCustomParent(HudElementDef element) =>
+        _set.Layout.Modules.Values.FirstOrDefault(m =>
+            m.Kind == HudModuleKind.Custom && m.Elements.Values.Contains(element));
+
+    private void AddCustomPart(HudModuleDef module)
+    {
+        var n = 1;
+        while (module.Elements.ContainsKey("part" + n)) n++;
+        var id = "part" + n;
+        var element = new HudElementDef { Id = id, Offset = new HudOffset(0, 0), Scale = 1.0 };
+        element.Slots["shape"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Literal = "text" } };
+        element.Slots["value"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Literal = id } };
+        element.Parameters["widthDeg"] = 6;
+        element.Parameters["heightDeg"] = 1.2;
+        element.Parameters["radiusDeg"] = 1.8;
+        element.Parameters["lineWidth"] = 1.2;
+        element.Parameters["fontSize"] = 16;
+        module.Elements[id] = element;
+        BuildTree();
+        MarkDirty();
+    }
+
+    private void CustomPartFields(HudModuleDef module, HudElementDef element)
+    {
+        if (!element.Slots.TryGetValue("shape", out var shapeSlot))
+        {
+            shapeSlot = new HudSlotDef { Type = HudSlotType.Text };
+            element.Slots["shape"] = shapeSlot;
+        }
+        shapeSlot.Text ??= new HudTextSpec { Literal = "text" };
+        var combo = new ComboBox
+        {
+            ItemsSource = new[] { "text", "line", "circle", "box", "cross" },
+            SelectedItem = shapeSlot.Text.Literal ?? "text",
+            Width = 180,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        combo.SelectionChanged += (_, _) =>
+        {
+            if (combo.SelectedItem is string value)
+            {
+                shapeSlot.Text ??= new HudTextSpec();
+                shapeSlot.Text.Literal = value;
+                MarkDirty();
+            }
+        };
+        AddRow("图元", combo);
+        void PartParam(string key, string label, double fallback)
+        {
+            element.Parameters.TryGetValue(key, out var value);
+            if (!element.Parameters.ContainsKey(key)) value = fallback;
+            NumberField(label, value, v => { element.Parameters[key] = v; MarkDirty(); });
+        }
+        PartParam("widthDeg", "宽度", 6);
+        PartParam("heightDeg", "高度", 1.2);
+        PartParam("radiusDeg", "半径", 1.8);
+        PartParam("lineWidth", "线宽", 1.2);
+        PartParam("fontSize", "字号", 16);
     }
 
     private void ParamField(HudModuleDef module, string key, string label, double fallback)
