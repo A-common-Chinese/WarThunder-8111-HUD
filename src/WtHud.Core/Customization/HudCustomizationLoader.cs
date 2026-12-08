@@ -13,6 +13,7 @@ public sealed class HudCustomizationSet
     public required HudLayoutFile Layout { get; set; }
     public required HudTextFile Text { get; set; }
     public required HudThemeFile Theme { get; set; }
+    public HudColorFile Color { get; set; } = new();
     public required string BaseDirectory { get; init; }
     public List<string> Warnings { get; } = new();
 
@@ -28,6 +29,7 @@ public sealed class HudCustomizationSet
     public string LayoutPath => Path.Combine(BaseDirectory, HudCustomizationLoader.LayoutFileName);
     public string TextPath => Path.Combine(BaseDirectory, HudCustomizationLoader.TextFileName);
     public string ThemePath => Path.Combine(BaseDirectory, HudCustomizationLoader.ThemeFileName);
+    public string ColorPath => Path.Combine(BaseDirectory, HudCustomizationLoader.ColorFileName);
 
     /// <summary>复制原始布局并叠加机型配置档，返回可安全修改/渲染的副本。</summary>
     public HudLayoutFile BuildEffectiveLayout(string? vehicleType)
@@ -50,20 +52,58 @@ public sealed class HudCustomizationSet
     /// <summary>保存三个独立 JSON；返回 null = 成功，否则是中文错误。</summary>
     public string? SaveAll()
     {
+        var error = SaveLayout();
+        if (error is not null) return error;
+        error = SaveColor();
+        if (error is not null) return error;
+        return SaveText();
+    }
+
+    public string? SaveLayout()
+    {
         try
         {
             var errors = HudLayoutValidator.Validate(Layout);
-            if (errors.Count > 0)
-                return "配置校验失败：\n" + string.Join("\n", errors);
-            WriteAtomic(LayoutPath, JsonSerializer.Serialize(Layout, HudCustomizationLoader.JsonOptions));
-            WriteAtomic(TextPath, JsonSerializer.Serialize(Text, HudCustomizationLoader.JsonOptions));
-            WriteAtomic(ThemePath, JsonSerializer.Serialize(Theme, HudCustomizationLoader.JsonOptions));
+            if (errors.Count > 0) return "配置校验失败：\n" + string.Join("\n", errors);
+            var clone = JsonSerializer.Deserialize<HudLayoutFile>(
+                JsonSerializer.Serialize(Layout, HudCustomizationLoader.JsonOptions),
+                HudCustomizationLoader.JsonOptions) ?? new HudLayoutFile();
+            HudColorOverrides.Clear(clone);
+            WriteAtomic(LayoutPath, JsonSerializer.Serialize(clone, HudCustomizationLoader.JsonOptions));
             HudExpression.ClearCache();
             return null;
         }
         catch (Exception ex)
         {
-            return "保存失败：" + ex.Message;
+            return "保存布局失败：" + ex.Message;
+        }
+    }
+
+    public string? SaveColor()
+    {
+        try
+        {
+            Color.Themes = Theme.Themes;
+            Color.Overrides = HudColorOverrides.Extract(Layout);
+            WriteAtomic(ColorPath, JsonSerializer.Serialize(Color, HudCustomizationLoader.JsonOptions));
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return "保存颜色失败：" + ex.Message;
+        }
+    }
+
+    public string? SaveText()
+    {
+        try
+        {
+            WriteAtomic(TextPath, JsonSerializer.Serialize(Text, HudCustomizationLoader.JsonOptions));
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return "保存文本失败：" + ex.Message;
         }
     }
 
@@ -180,6 +220,7 @@ public static class HudCustomizationLoader
     public const string LayoutFileName = "hud-layout.json";
     public const string TextFileName = "hud-text.json";
     public const string ThemeFileName = "hud-theme.json";
+    public const string ColorFileName = "hud-color.json";
 
     public static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -203,6 +244,22 @@ public static class HudCustomizationLoader
         var layout = ReadFile(Path.Combine(dir, LayoutFileName), layoutFallback, warnings, createIfMissing);
         var text = ReadFile(Path.Combine(dir, TextFileName), textFallback, warnings, createIfMissing);
         var theme = ReadFile(Path.Combine(dir, ThemeFileName), themeFallback, warnings, createIfMissing);
+        var colorPath = Path.Combine(dir, ColorFileName);
+        HudColorFile color;
+        if (File.Exists(colorPath))
+        {
+            color = ReadFile(colorPath, new HudColorFile { Themes = themeFallback.Themes }, warnings, createIfMissing);
+        }
+        else
+        {
+            // 旧版没有 hud-color.json：用 hud-theme.json 作为颜色，并把布局里的 Style 迁出来。
+            color = new HudColorFile { Themes = theme.Themes };
+            var migrated = HudColorOverrides.Extract(layout);
+            foreach (var (path, style) in migrated) color.Overrides[path] = style;
+            if (migrated.Count > 0) warnings.Add("已把 hud-layout.json 中的颜色/外观迁移到 hud-color.json 内存模型");
+        }
+        HudColorOverrides.Apply(layout, color);
+        theme = new HudThemeFile { SchemaVersion = color.SchemaVersion, Themes = color.Themes };
 
         NormalizeLayout(layout, warnings);
         try { HudPresetStore.EnsureStock(dir); }
@@ -213,6 +270,7 @@ public static class HudCustomizationLoader
             Layout = layout,
             Text = text,
             Theme = theme,
+            Color = color,
             BaseDirectory = dir,
         };
         set.EffectiveLayout = set.BuildEffectiveLayout(vehicleType);

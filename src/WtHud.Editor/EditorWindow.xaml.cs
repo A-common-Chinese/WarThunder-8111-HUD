@@ -2,6 +2,7 @@
 // Copyright (C) 2026 A-common-Chinese
 // This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
 
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -71,6 +72,276 @@ public sealed partial class EditorWindow : System.Windows.Window
         InspectorBody.Children.Clear();
         MarkDirty();
         StatusText.Text = "已恢复默认布局";
+    }
+
+    private void OnSaveLayout(object sender, RoutedEventArgs e)
+    {
+        var error = _set.SaveLayout();
+        ReportSave(error, "布局已保存");
+    }
+
+    private void OnSaveColor(object sender, RoutedEventArgs e)
+    {
+        var error = _set.SaveColor();
+        ReportSave(error, "颜色已保存");
+    }
+
+    private void ReportSave(string? error, string ok)
+    {
+        if (error is not null)
+        {
+            System.Windows.MessageBox.Show(error, "保存失败", MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+        _dirty = false;
+        DirtyText.Text = "● 已保存";
+        DirtyText.Foreground = (Brush)FindResource("SuccessBrush");
+        StatusText.Text = ok;
+        WtHud.Customization.HudReloadSignal.Notify();
+    }
+
+    private void OnExportConfig(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu();
+        void Add(string header, Action action)
+        {
+            var item = new MenuItem { Header = header };
+            item.Click += (_, _) => action();
+            menu.Items.Add(item);
+        }
+        Add("完整配置（布局 + 颜色 + 文本）", () => ExportBundle(true, true, true));
+        Add("自定义导出…", ShowExportRange);
+        Add("仅布局", () => ExportStandalone("layout"));
+        Add("仅颜色", () => ExportStandalone("color"));
+        Add("仅文本", () => ExportStandalone("text"));
+        menu.PlacementTarget = (Button)sender;
+        menu.IsOpen = true;
+    }
+
+    private void ShowExportRange()
+    {
+        var dialog = new Window
+        {
+            Title = "自定义导出",
+            Owner = this,
+            Width = 300,
+            Height = 210,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = (Brush)FindResource("PanelBrush"),
+        };
+        var panel = new StackPanel { Margin = new Thickness(20) };
+        var layout = new CheckBox { Content = "布局", IsChecked = true, Margin = new Thickness(0, 0, 0, 6) };
+        var color = new CheckBox { Content = "颜色", IsChecked = true, Margin = new Thickness(0, 0, 0, 6) };
+        var text = new CheckBox { Content = "文本", IsChecked = true, Margin = new Thickness(0, 0, 0, 10) };
+        var ok = new Button { Content = "导出", Width = 90, HorizontalAlignment = HorizontalAlignment.Right };
+        ok.Click += (_, _) => dialog.DialogResult = true;
+        panel.Children.Add(new TextBlock { Text = "选择要包含的内容（至少一项）", Margin = new Thickness(0, 0, 0, 10) });
+        panel.Children.Add(layout);
+        panel.Children.Add(color);
+        panel.Children.Add(text);
+        panel.Children.Add(ok);
+        dialog.Content = panel;
+        if (dialog.ShowDialog() != true) return;
+        var l = layout.IsChecked == true;
+        var c = color.IsChecked == true;
+        var t = text.IsChecked == true;
+        if (!l && !c && !t)
+        {
+            System.Windows.MessageBox.Show("至少选择一项。", "导出配置", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        ExportBundle(l, c, t);
+    }
+
+    private HudConfigBundle BuildBundle(bool layout, bool color, bool text)
+    {
+        var bundle = new HudConfigBundle();
+        if (layout)
+        {
+            var clone = System.Text.Json.JsonSerializer.Deserialize<HudLayoutFile>(
+                System.Text.Json.JsonSerializer.Serialize(_set.Layout, HudCustomizationLoader.JsonOptions),
+                HudCustomizationLoader.JsonOptions) ?? new HudLayoutFile();
+            HudColorOverrides.Clear(clone);
+            bundle.Layout = clone;
+        }
+        if (color)
+        {
+            bundle.Color = new HudColorFile
+            {
+                Themes = _set.Theme.Themes,
+                Overrides = HudColorOverrides.Extract(_set.Layout),
+            };
+        }
+        if (text) bundle.Text = _set.Text;
+        return bundle;
+    }
+
+    private void ExportBundle(bool layout, bool color, bool text)
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Filter = "WtHud 配置包|*.wthud-config.json|JSON|*.json",
+            FileName = "wthud-config.wthud-config.json",
+        };
+        if (dialog.ShowDialog() != true) return;
+        var json = System.Text.Json.JsonSerializer.Serialize(
+            BuildBundle(layout, color, text), HudCustomizationLoader.JsonOptions);
+        File.WriteAllText(dialog.FileName, json);
+        StatusText.Text = "已导出配置：" + Path.GetFileName(dialog.FileName);
+    }
+
+    private void ExportStandalone(string kind)
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Filter = "WtHud 配置|*.json|JSON|*.json",
+            FileName = kind == "layout" ? "hud-layout.json" : kind == "color" ? "hud-color.json" : "hud-text.json",
+        };
+        if (dialog.ShowDialog() != true) return;
+        object value = kind switch
+        {
+            "layout" => BuildBundle(true, false, false).Layout!,
+            "color" => BuildBundle(false, true, false).Color!,
+            _ => _set.Text,
+        };
+        File.WriteAllText(dialog.FileName,
+            System.Text.Json.JsonSerializer.Serialize(value, HudCustomizationLoader.JsonOptions));
+        StatusText.Text = "已导出：" + Path.GetFileName(dialog.FileName);
+    }
+
+    private bool[]? ShowImportSelection(bool hasLayout, bool hasColor, bool hasText)
+    {
+        var dialog = new Window
+        {
+            Title = "导入确认",
+            Owner = this,
+            Width = 380,
+            Height = 300,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = (Brush)FindResource("PanelBrush"),
+        };
+        var panel = new StackPanel { Margin = new Thickness(20) };
+        panel.Children.Add(new TextBlock
+        {
+            Text = "将覆盖当前对应设置，请选择要导入的内容：",
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 12),
+        });
+        CheckBox Box(string label, bool present, bool isChecked)
+        {
+            var box = new CheckBox
+            {
+                Content = present ? label : label + "（文件不包含）",
+                IsChecked = present && isChecked,
+                IsEnabled = present,
+                Margin = new Thickness(0, 0, 0, 8),
+            };
+            panel.Children.Add(box);
+            return box;
+        }
+        var layout = Box("布局", hasLayout, hasLayout);
+        var color = Box("颜色", hasColor, hasColor);
+        var text = Box("文本", hasText, hasText);
+        var ok = new Button { Content = "导入", Width = 90, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
+        ok.Click += (_, _) => dialog.DialogResult = true;
+        panel.Children.Add(new TextBlock
+        {
+            Text = "缺失的域不会被导入，也不会被重置。",
+            Foreground = (Brush)FindResource("TextMutedBrush"),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 12),
+        });
+        panel.Children.Add(ok);
+        dialog.Content = panel;
+        if (dialog.ShowDialog() != true) return null;
+        var result = new[] { layout.IsChecked == true, color.IsChecked == true, text.IsChecked == true };
+        if (!result.Any(x => x))
+        {
+            System.Windows.MessageBox.Show("至少选择一项。", "导入配置",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return null;
+        }
+        return result;
+    }
+
+    private void OnImportConfig(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "WtHud 配置|*.json|所有文件|*.*" };
+        if (dialog.ShowDialog() != true) return;
+        System.Text.Json.JsonDocument doc;
+        try { doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(dialog.FileName)); }
+        catch (Exception ex)
+        {
+            System.Windows.MessageBox.Show("配置文件解析失败：" + ex.Message, "读取配置",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+        using (doc)
+        {
+            var root = doc.RootElement;
+            var isBundle = root.TryGetProperty("kind", out var kind) && kind.GetString() == "wthud-config";
+            HudConfigBundle? bundle = null;
+            if (isBundle)
+            {
+                bundle = System.Text.Json.JsonSerializer.Deserialize<HudConfigBundle>(
+                    root.GetRawText(), HudCustomizationLoader.JsonOptions);
+            }
+            var hasLayout = isBundle ? bundle?.Layout is not null : root.TryGetProperty("groups", out _);
+            var hasColor = isBundle ? bundle?.Color is not null : root.TryGetProperty("themes", out _);
+            var hasText = isBundle ? bundle?.Text is not null : root.TryGetProperty("texts", out _);
+            if (!hasLayout && !hasColor && !hasText)
+            {
+                System.Windows.MessageBox.Show("无法识别布局、颜色或文本配置。", "读取配置",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            var selected = ShowImportSelection(hasLayout, hasColor, hasText);
+            if (selected is null) return;
+            var importLayout = selected[0];
+            var importColor = selected[1];
+            var importText = selected[2];
+
+            if (hasColor && importColor)
+            {
+                var color = isBundle ? bundle!.Color! : System.Text.Json.JsonSerializer.Deserialize<HudColorFile>(
+                    root.GetRawText(), HudCustomizationLoader.JsonOptions);
+                if (color is null) return;
+                var missingFonts = HudFontAvailability.MissingFamilies(color);
+                if (missingFonts.Count > 0)
+                {
+                    var answer = System.Windows.MessageBox.Show(
+                        "配置使用的字体未安装：\n" + string.Join("、", missingFonts) +
+                        "\n\n是否回退到默认字体 " + HudFontAvailability.DefaultFallback + "？",
+                        "字体缺失", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                    if (answer != MessageBoxResult.Yes) return;
+                    HudFontAvailability.ApplyFallback(color);
+                }
+                HudColorOverrides.Clear(_set.Layout);
+                _set.Color = color;
+                _set.Theme = new HudThemeFile { SchemaVersion = color.SchemaVersion, Themes = color.Themes };
+                HudColorOverrides.Apply(_set.Layout, color);
+            }
+            if (hasLayout && importLayout)
+            {
+                var layout = isBundle ? bundle!.Layout! : System.Text.Json.JsonSerializer.Deserialize<HudLayoutFile>(
+                    root.GetRawText(), HudCustomizationLoader.JsonOptions);
+                if (layout is null) return;
+                HudCustomizationLoader.NormalizeLayout(layout, null);
+                _set.Layout = layout;
+                HudColorOverrides.Apply(_set.Layout, _set.Color);
+                _set.EffectiveLayout = _set.BuildEffectiveLayout(null);
+                BuildTree();
+                InspectorBody.Children.Clear();
+            }
+            if (hasText && importText)
+            {
+                var text = isBundle ? bundle!.Text! : System.Text.Json.JsonSerializer.Deserialize<HudTextFile>(
+                    root.GetRawText(), HudCustomizationLoader.JsonOptions);
+                if (text is not null) _set.Text = text;
+            }
+            MarkDirty();
+            StatusText.Text = "已读取配置：" + Path.GetFileName(dialog.FileName);
+        }
     }
 
     private sealed record AddModuleChoice(string Name, string? ModuleId, bool Custom);

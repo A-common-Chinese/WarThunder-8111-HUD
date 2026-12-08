@@ -3506,6 +3506,7 @@ public static partial class Program
             Directory.CreateDirectory(customSaveDir);
             var saveSet = HudCustomizationLoader.Load(customSaveDir, new HudConfig(), "f_16c_block_52_aesa");
             saveSet.Layout.Modules["speedTape"].Offset = new HudOffset(1.5, -2);
+            saveSet.Layout.Modules["speedTape"].Style = new HudStyleOverride { Color = "#112233" };
             saveSet.Text.Texts["dataBlock.g.label"] = "重量";
             var presetCustom = HudCustomModuleTemplates.Create("presetCustom", "crosshair");
             presetCustom.Elements["ring"].Parameters["radiusDeg"] = 2.5;
@@ -3522,6 +3523,22 @@ public static partial class Program
                 saveError is null
                 && Math.Abs(reloaded.Layout.Modules["speedTape"].Offset.X - 1.5) < 1e-9
                 && reloaded.Text.Texts["dataBlock.g.label"] == "重量");
+            Check("custom files: color and layout are stored separately",
+                File.Exists(Path.Combine(customSaveDir!, HudCustomizationLoader.ColorFileName))
+                && reloaded.Layout.Modules["speedTape"].Style?.Color == "#112233"
+                && !File.ReadAllText(Path.Combine(customSaveDir!, HudCustomizationLoader.LayoutFileName))
+                    .Contains("112233", StringComparison.Ordinal));
+            var bundle = new HudConfigBundle
+            {
+                Layout = reloaded.Layout,
+                Color = reloaded.Color,
+                Text = reloaded.Text,
+            };
+            var bundleJson = System.Text.Json.JsonSerializer.Serialize(bundle, HudCustomizationLoader.JsonOptions);
+            var bundleBack = System.Text.Json.JsonSerializer.Deserialize<HudConfigBundle>(
+                bundleJson, HudCustomizationLoader.JsonOptions);
+            Check("custom files: config bundle round-trips three domains",
+                bundleBack?.Layout is not null && bundleBack.Color is not null && bundleBack.Text is not null);
             saveSet.Layout.Profiles.Add(new HudProfileDef { Id = "keep-global", Match = { "f_16c*" } });
             var presetInfo = HudPresetStore.Save(customSaveDir!, "F-16 深色", saveSet);
             var presetList = HudPresetStore.List(customSaveDir!);
