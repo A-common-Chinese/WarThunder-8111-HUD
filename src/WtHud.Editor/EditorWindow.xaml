@@ -149,6 +149,7 @@
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button x:Name="AddModuleButton" Style="{StaticResource SecondaryButton}" Content="添加模块" Click="OnAddModule" />
                     <Button x:Name="AddCustomModuleButton" Style="{StaticResource SecondaryButton}" Content="自定义模块" Click="OnAddCustomModule" />
+                    <Button x:Name="ResetLayoutButton" Style="{StaticResource SecondaryButton}" Content="恢复默认布局" Click="OnResetLayout" />
                     <CheckBox x:Name="AimPreviewCheck" Content="预览瞄准" Foreground="{DynamicResource TextBrush}"
                               VerticalAlignment="Center" Margin="0,0,14,0"
                               Checked="OnAimPreviewChanged" Unchecked="OnAimPreviewChanged" />

@@ -59,6 +59,20 @@ public sealed partial class EditorWindow : System.Windows.Window
         MarkDirty();
     }
 
+    private void OnResetLayout(object sender, RoutedEventArgs e)
+    {
+        var answer = System.Windows.MessageBox.Show(
+            "恢复默认布局会替换当前全部区块/区域/模块（文本和主题保留）。继续？",
+            "恢复默认布局", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        if (answer != MessageBoxResult.Yes) return;
+        _set.Layout = HudDefaults.CreateLayout();
+        _set.EffectiveLayout = _set.BuildEffectiveLayout(null);
+        BuildTree();
+        InspectorBody.Children.Clear();
+        MarkDirty();
+        StatusText.Text = "已恢复默认布局";
+    }
+
     private void OnAddModule(object sender, RoutedEventArgs e)
     {
         var missing = HudAnimationModuleRegistry.All
