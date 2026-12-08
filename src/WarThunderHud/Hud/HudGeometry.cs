@@ -509,7 +509,8 @@ public sealed class HudGeometry
         if (modules is not null && modules.TryGetValue(moduleId, out var module)
             && module.Parameters.TryGetValue(key, out var value) && double.IsFinite(value))
             return value;
-        return fallback;
+        var catalogDefault = WtHud.Customization.HudAnimationModuleCatalog.DefaultFor(moduleId, key, double.NaN);
+        return double.IsFinite(catalogDefault) ? catalogDefault : fallback;
     }
 
     private bool ModuleEnabled(string moduleId)

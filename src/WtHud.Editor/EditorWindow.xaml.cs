@@ -176,31 +176,8 @@ public sealed partial class EditorWindow : System.Windows.Window
 
     private void AddModuleParams(HudModuleDef module)
     {
-        switch (module.Id)
-        {
-            case "speedTape":
-            case "altTape":
-                ParamField(module, "offsetDeg", "普通水平距离", 12.0);
-                ParamField(module, "aimOffsetDeg", "瞄准水平距离", 19.0);
-                ParamField(module, "spanDeg", "半长", 6.2);
-                break;
-            case "heading":
-                ParamField(module, "offsetDeg", "普通高度", 12.5);
-                ParamField(module, "aimOffsetDeg", "瞄准高度", 19.5);
-                ParamField(module, "spanDeg", "半宽", 6.0);
-                ParamField(module, "pixelsPer10Deg", "每 10° 像素", 2.4);
-                break;
-            case "pitchLadder":
-                ParamField(module, "rungStepDeg", "梯级间隔", 5.0);
-                ParamField(module, "aimDropDeg", "瞄准下压", 5.0);
-                break;
-            case "bankScale":
-                ParamField(module, "radiusDeg", "普通半径", 8.6);
-                ParamField(module, "aimRadiusDeg", "瞄准半径", 17.2);
-                ParamField(module, "tickSpanDeg", "刻度范围", 60.0);
-                ParamField(module, "aimCenterUpDeg", "瞄准上移", 0.5);
-                break;
-        }
+        foreach (var parameter in HudAnimationModuleCatalog.For(module.Id))
+            ParamField(module, parameter.Key, parameter.Label, parameter.Default);
     }
 
     private void ParamField(HudModuleDef module, string key, string label, double fallback)

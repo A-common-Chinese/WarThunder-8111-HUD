@@ -108,18 +108,12 @@ public static class HudDefaults
 
         // 0.6.x：把原先写死在 HudGeometry 里的动画/瞄准参数显式写入默认布局。
         // 这些值和旧常量一致，所以默认视觉不变；以后编辑器直接改这里。
-        SetParams(layout.Modules["speedTape"],
-            ("offsetDeg", 12.0), ("aimOffsetDeg", 19.0), ("spanDeg", 6.2));
-        SetParams(layout.Modules["altTape"],
-            ("offsetDeg", 12.0), ("aimOffsetDeg", 19.0), ("spanDeg", 6.2));
-        SetParams(layout.Modules["heading"],
-            ("offsetDeg", 12.5), ("aimOffsetDeg", 19.5),
-            ("spanDeg", 6.0), ("pixelsPer10Deg", 2.4));
-        SetParams(layout.Modules["pitchLadder"],
-            ("rungStepDeg", 5.0), ("aimDropDeg", 5.0));
-        SetParams(layout.Modules["bankScale"],
-            ("radiusDeg", 8.6), ("aimRadiusDeg", 17.2),
-            ("tickSpanDeg", 60.0), ("aimCenterUpDeg", 0.5));
+        foreach (var (moduleId, parameters) in HudAnimationModuleCatalog.Parameters)
+        {
+            if (!layout.Modules.TryGetValue(moduleId, out var module)) continue;
+            foreach (var parameter in parameters)
+                module.Parameters[parameter.Key] = parameter.Default;
+        }
 
         if (cfg is not null) MigrateOldLayout(layout, cfg);
         return layout;
