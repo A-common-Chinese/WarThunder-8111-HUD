@@ -38,13 +38,17 @@ public static class HudCustomModuleTemplates
                 module.Elements["label"] = Part("label", "text", 0, 1.6, width: 0, height: 0);
                 module.Elements["label"].Slots["value"].Text = new HudTextSpec { Literal = "10" };
                 break;
-            case "clock":
-                module.Elements["face"] = Part("face", "box", 0, 0, width: 13, height: 4.4, lineWidth: 1.2);
-                module.Elements["label"] = Part("label", "text", 0, 0, width: 0, height: 0);
-                module.Elements["label"].Slots["value"].Text = new HudTextSpec { Expression = "clock" };
-                module.Parameters["fontSize"] = 20;
-                module.Parameters["widthDeg"] = 13;
-                module.Parameters["heightDeg"] = 4.4;
+            case "ringDial":
+                module.Slots["shape"].Text = new HudTextSpec { Literal = "ring" };
+                module.Slots["value"].Text = new HudTextSpec { Expression = "ias" };
+                module.Parameters["min"] = 0;
+                module.Parameters["max"] = 1200;
+                module.Parameters["startAngle"] = -135;
+                module.Parameters["sweepAngle"] = 270;
+                module.Parameters["ticks"] = 12;
+                module.Parameters["radiusDeg"] = 3.2;
+                module.Parameters["lineWidth"] = 1.4;
+                module.Parameters["fontSize"] = 14;
                 break;
         }
         return module;

@@ -669,6 +669,49 @@ public sealed class HudGeometry
                                (px + width / 2, py + height / 2), (px - width / 2, py + height / 2),
                                (px - width / 2, py - height / 2) } }, "shape");
                 break;
+            case "ring":
+            {
+                var dialRadius = Math.Max(4, Param("radiusDeg", 3.2) * c.PxDeg);
+                var minValue = Param("min", 0);
+                var maxValue = Param("max", 100);
+                var startAngle = Param("startAngle", -135);
+                var sweepAngle = Param("sweepAngle", 270);
+                var tickCount = Math.Clamp((int)Math.Round(Param("ticks", 12)), 2, 72);
+                Add(new HudPrim { Kind = HudPrimKind.Circle, Radius = dialRadius, Width = lineWidth,
+                    Color = color, Points = { (px, py) } }, "shape");
+                for (var i = 0; i <= tickCount; i++)
+                {
+                    var a = (startAngle + sweepAngle * i / tickCount) * Math.PI / 180.0;
+                    var inner = dialRadius * 0.82;
+                    var outer = dialRadius * (i % 3 == 0 ? 0.98 : 0.92);
+                    Add(new HudPrim { Kind = HudPrimKind.Line, Width = lineWidth, Color = color,
+                        Points =
+                        {
+                            (px + Math.Cos(a) * inner, py + Math.Sin(a) * inner),
+                            (px + Math.Cos(a) * outer, py + Math.Sin(a) * outer),
+                        } }, "shape");
+                }
+                var value = EvalNumber(textSpec);
+                var span = Math.Max(0.0001, maxValue - minValue);
+                var fraction = Math.Clamp((value - minValue) / span, 0, 1);
+                var needleAngle = (startAngle + sweepAngle * fraction) * Math.PI / 180.0;
+                Add(new HudPrim { Kind = HudPrimKind.Line, Width = Math.Max(1.5, lineWidth * 1.5), Color = color,
+                    Points =
+                    {
+                        (px, py),
+                        (px + Math.Cos(needleAngle) * dialRadius * 0.76,
+                         py + Math.Sin(needleAngle) * dialRadius * 0.76),
+                    } }, "shape");
+                Add(new HudPrim { Kind = HudPrimKind.Circle, Radius = Math.Max(2, dialRadius * 0.08),
+                    Width = lineWidth, Color = color, Points = { (px, py) } }, "shape");
+                if (!string.IsNullOrWhiteSpace(text))
+                    Add(new HudPrim
+                    {
+                        Kind = HudPrimKind.Text, Text = text, Align = HudAlign.Center,
+                        FontSize = fontSize * 0.85, Color = color, Points = { (px, py + dialRadius * 0.42) },
+                    }, "value");
+                break;
+            }
             default:
                 Add(new HudPrim
                 {
@@ -677,6 +720,26 @@ public sealed class HudGeometry
                 }, "value");
                 break;
         }
+    }
+
+    private double EvalNumber(WtHud.Customization.HudTextSpec? spec)
+    {
+        if (spec is null) return 0;
+        if (!string.IsNullOrWhiteSpace(spec.Expression))
+        {
+            try
+            {
+                if (CustomContext is { } context)
+                    return WtHud.Customization.HudExpression.CompileCached(spec.Expression)
+                        .Evaluate(context).AsNumber();
+            }
+            catch { }
+        }
+        if (spec.Literal is not null
+            && double.TryParse(spec.Literal, System.Globalization.NumberStyles.Any,
+                System.Globalization.CultureInfo.InvariantCulture, out var literal))
+            return literal;
+        return 0;
     }
 
     private WtHud.Customization.HudAnchor? GroupAnchor(string groupPath)

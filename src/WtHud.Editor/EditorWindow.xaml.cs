@@ -981,7 +981,7 @@ public sealed partial class EditorWindow : System.Windows.Window
         shapeSlot.Text ??= new HudTextSpec { Literal = "text" };
         var combo = new ComboBox
         {
-            ItemsSource = new[] { "text", "line", "circle", "box", "cross" },
+            ItemsSource = new[] { "text", "line", "circle", "box", "cross", "ring" },
             SelectedItem = shapeSlot.Text.Literal ?? "text",
             Width = 180,
             HorizontalAlignment = HorizontalAlignment.Left,
@@ -993,6 +993,8 @@ public sealed partial class EditorWindow : System.Windows.Window
                 shapeSlot.Text ??= new HudTextSpec();
                 shapeSlot.Text.Literal = value;
                 MarkDirty();
+                BuildTree();
+                SelectModule(module.Id);
             }
         };
         AddRow("图元", combo);
@@ -1014,6 +1016,22 @@ public sealed partial class EditorWindow : System.Windows.Window
                 valueSlot.Expression = string.IsNullOrWhiteSpace(v) ? null : v;
                 MarkDirty();
             }, mono: true);
+        }
+
+        if (shapeSlot.Text?.Literal == "ring")
+        {
+            NumberField("表盘最小值", module.Parameters.GetValueOrDefault("min", 0),
+                v => { module.Parameters["min"] = v; MarkDirty(); });
+            NumberField("表盘最大值", module.Parameters.GetValueOrDefault("max", 100),
+                v => { module.Parameters["max"] = v; MarkDirty(); });
+            NumberField("起始角度", module.Parameters.GetValueOrDefault("startAngle", -135),
+                v => { module.Parameters["startAngle"] = v; MarkDirty(); });
+            NumberField("扫过角度", module.Parameters.GetValueOrDefault("sweepAngle", 270),
+                v => { module.Parameters["sweepAngle"] = v; MarkDirty(); });
+            NumberField("刻度数", module.Parameters.GetValueOrDefault("ticks", 12),
+                v => { module.Parameters["ticks"] = v; MarkDirty(); });
+            NumberField("表盘半径（度）", module.Parameters.GetValueOrDefault("radiusDeg", 3.2),
+                v => { module.Parameters["radiusDeg"] = v; MarkDirty(); });
         }
     }
 
@@ -1166,7 +1184,7 @@ public sealed partial class EditorWindow : System.Windows.Window
         shapeSlot.Text ??= new HudTextSpec { Literal = "text" };
         var combo = new ComboBox
         {
-            ItemsSource = new[] { "text", "line", "circle", "box", "cross" },
+            ItemsSource = new[] { "text", "line", "circle", "box", "cross", "ring" },
             SelectedItem = shapeSlot.Text.Literal ?? "text",
             Width = 180,
             HorizontalAlignment = HorizontalAlignment.Left,
@@ -1178,6 +1196,8 @@ public sealed partial class EditorWindow : System.Windows.Window
                 shapeSlot.Text ??= new HudTextSpec();
                 shapeSlot.Text.Literal = value;
                 MarkDirty();
+                BuildTree();
+                SelectModule(module.Id);
             }
         };
         AddRow("图元", combo);
