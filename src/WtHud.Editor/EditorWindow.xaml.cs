@@ -472,6 +472,72 @@ public sealed partial class EditorWindow : System.Windows.Window
         StatusText.Text = "已删除区块：" + groupId;
     }
 
+    private (string Group, string Region)? FindRegionIds(HudRegionDef region)
+    {
+        foreach (var (gid, group) in _set.Layout.Groups)
+            foreach (var (rid, value) in group.Regions)
+                if (ReferenceEquals(value, region)) return (gid, rid);
+        return null;
+    }
+
+    private void AddRegion(string groupId)
+    {
+        if (!_set.Layout.Groups.TryGetValue(groupId, out var group)) return;
+        var id = PromptText("添加区域", "新的区域 ID（英文）", "center");
+        if (string.IsNullOrWhiteSpace(id)) return;
+        if (group.Regions.ContainsKey(id)) { StatusText.Text = "区域 ID 已存在"; return; }
+        group.Regions[id] = new HudRegionDef();
+        _set.EffectiveLayout = _set.BuildEffectiveLayout(null);
+        BuildTree();
+        MarkDirty();
+        StatusText.Text = "已添加区域：" + groupId + "." + id;
+    }
+
+    private void RenameRegion(string groupId, string regionId)
+    {
+        if (!_set.Layout.Groups.TryGetValue(groupId, out var group)
+            || !group.Regions.TryGetValue(regionId, out var region)) return;
+        var id = PromptText("重命名区域", "新的区域 ID（英文）", regionId);
+        if (string.IsNullOrWhiteSpace(id) || id == regionId) return;
+        if (group.Regions.ContainsKey(id)) { StatusText.Text = "区域 ID 已存在"; return; }
+        group.Regions.Remove(regionId);
+        group.Regions[id] = region;
+        foreach (var module in _set.Layout.Modules.Values)
+            if (module.Group == groupId + "." + regionId)
+                module.Group = groupId + "." + id;
+        _set.EffectiveLayout = _set.BuildEffectiveLayout(null);
+        BuildTree();
+        MarkDirty();
+        StatusText.Text = "已重命名区域：" + groupId + "." + id;
+    }
+
+    private void DeleteRegion(string groupId, string regionId)
+    {
+        if (!_set.Layout.Groups.TryGetValue(groupId, out var group)) return;
+        if (group.Regions.Count <= 1)
+        {
+            StatusText.Text = "至少保留一个区域";
+            return;
+        }
+        if (group.Regions.Count > 0)
+        {
+            var answer = System.Windows.MessageBox.Show(
+                "删除这个区域及其中的全部模块？",
+                "删除区域", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (answer != MessageBoxResult.Yes) return;
+        }
+        group.Regions.Remove(regionId);
+        foreach (var key in _set.Layout.Modules
+                     .Where(p => p.Value.Group == groupId + "." + regionId)
+                     .Select(p => p.Key).ToList())
+            _set.Layout.Modules.Remove(key);
+        _set.EffectiveLayout = _set.BuildEffectiveLayout(null);
+        BuildTree();
+        InspectorBody.Children.Clear();
+        MarkDirty();
+        StatusText.Text = "已删除区域：" + groupId + "." + regionId;
+    }
+
     private void GroupField(HudModuleDef module)
     {
         var paths = _set.Layout.Groups
@@ -697,10 +763,13 @@ public sealed partial class EditorWindow : System.Windows.Window
                 if (!IsBuiltInGroup(gid))
                 {
                     var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+                    var addRegion = new Button { Content = "添加区域", Style = (Style)FindResource("SecondaryButton"), Padding = new Thickness(10, 5, 10, 5), Margin = new Thickness(0, 0, 8, 0) };
+                    addRegion.Click += (_, _) => AddRegion(gid);
                     var rename = new Button { Content = "重命名区块", Style = (Style)FindResource("SecondaryButton"), Padding = new Thickness(10, 5, 10, 5), Margin = new Thickness(0, 0, 8, 0) };
                     rename.Click += (_, _) => RenameGroup(gid);
                     var remove = new Button { Content = "删除区块", Style = (Style)FindResource("SecondaryButton"), Padding = new Thickness(10, 5, 10, 5) };
                     remove.Click += (_, _) => DeleteGroup(gid);
+                    actions.Children.Add(addRegion);
                     actions.Children.Add(rename);
                     actions.Children.Add(remove);
                     InspectorBody.Children.Add(actions);
@@ -713,6 +782,18 @@ public sealed partial class EditorWindow : System.Windows.Window
                 OffsetFields(region.Offset, v => { region.Offset = v; MarkDirty(); });
                 VisibilityField(region.Visibility, v => { region.Visibility = v; MarkDirty(); });
                 AimFields(region.Aim, v => { region.Aim = v; MarkDirty(); });
+                var regionIds = FindRegionIds(region);
+                if (regionIds is { } rids && !IsBuiltInGroup(rids.Group))
+                {
+                    var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+                    var renameRegion = new Button { Content = "重命名区域", Style = (Style)FindResource("SecondaryButton"), Padding = new Thickness(10, 5, 10, 5), Margin = new Thickness(0, 0, 8, 0) };
+                    renameRegion.Click += (_, _) => RenameRegion(rids.Group, rids.Region);
+                    var removeRegion = new Button { Content = "删除区域", Style = (Style)FindResource("SecondaryButton"), Padding = new Thickness(10, 5, 10, 5) };
+                    removeRegion.Click += (_, _) => DeleteRegion(rids.Group, rids.Region);
+                    actions.Children.Add(renameRegion);
+                    actions.Children.Add(removeRegion);
+                    InspectorBody.Children.Add(actions);
+                }
                 break;
             case HudModuleDef module:
                 InspectorTitle.Text = "模块 · " + ModuleName(module.Id);
