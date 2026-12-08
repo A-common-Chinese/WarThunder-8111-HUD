@@ -18,7 +18,7 @@ public static class HudCustomizationRenderer
 
     public static List<HudPrim> Apply(List<HudPrim> prims, HudCustomizationSet? set,
                                       HudEvalContext context, double pixelsPerDegree,
-                                      bool debugForceVisible = false)
+                                      bool debugForceVisible = false, double aimBlend = 0.0)
     {
         if (set?.EffectiveLayout is null || prims.Count == 0) return prims;
 
@@ -27,6 +27,7 @@ public static class HudCustomizationRenderer
         prims = ApplyStyles(prims, set, set.EffectiveLayout);
 
         var transforms = HudLayoutResolver.Resolve(set.EffectiveLayout, context);
+        transforms = ApplyModuleAim(transforms, set.EffectiveLayout, aimBlend);
         if (debugForceVisible)
             transforms = transforms.ToDictionary(p => p.Key, p => p.Value with { Visible = true },
                 StringComparer.Ordinal);
@@ -92,13 +93,62 @@ public static class HudCustomizationRenderer
             }
             result.Add(copy);
         }
-        result = ApplyElementTransforms(result, set.EffectiveLayout, pixelsPerDegree);
-        return ApplySlotTransforms(result, set.EffectiveLayout, pixelsPerDegree);
+        result = ApplyElementTransforms(result, set.EffectiveLayout, pixelsPerDegree, aimBlend);
+        return ApplySlotTransforms(result, set.EffectiveLayout, pixelsPerDegree, aimBlend);
+    }
+
+    /// <summary>把 Group / Region / Module 的 aim 覆盖叠加到模块变换上。</summary>
+    private static Dictionary<string, HudModuleTransform> ApplyModuleAim(
+        Dictionary<string, HudModuleTransform> transforms, HudLayoutFile layout, double blend)
+    {
+        if (blend <= 0.0 || transforms.Count == 0) return transforms;
+        var result = new Dictionary<string, HudModuleTransform>(transforms.Count, StringComparer.Ordinal);
+        foreach (var (id, transform) in transforms)
+        {
+            if (!layout.Modules.TryGetValue(id, out var module))
+            {
+                result[id] = transform;
+                continue;
+            }
+
+            double ax = 0, ay = 0, scale = 1;
+            var hide = false;
+            if (HudLayoutResolver.TrySplit(module.Group, out var gid, out var rid)
+                && layout.Groups.TryGetValue(gid, out var group))
+            {
+                AccumulateAim(group.Aim, ref ax, ref ay, ref scale, ref hide);
+                if (group.Regions.TryGetValue(rid, out var region))
+                    AccumulateAim(region.Aim, ref ax, ref ay, ref scale, ref hide);
+            }
+            AccumulateAim(module.Aim, ref ax, ref ay, ref scale, ref hide);
+
+            result[id] = transform with
+            {
+                OffsetXDeg = transform.OffsetXDeg + ax * blend,
+                OffsetYDeg = transform.OffsetYDeg + ay * blend,
+                Scale = transform.Scale * (1.0 + (scale - 1.0) * blend),
+                Visible = transform.Visible && !(hide && blend > 0.5),
+            };
+        }
+        return result;
+    }
+
+    private static void AccumulateAim(HudAimOverride? aim, ref double x, ref double y,
+                                      ref double scale, ref bool hide)
+    {
+        if (aim is null) return;
+        if (aim.Offset is not null)
+        {
+            x += aim.Offset.X;
+            y += aim.Offset.Y;
+        }
+        if (aim.Scale is { } s) scale *= s;
+        if (aim.Visible == false) hide = true;
     }
 
     /// <summary>元素级位置/缩放微调。用于把数据块的多行重新排成横排。</summary>
     private static List<HudPrim> ApplyElementTransforms(List<HudPrim> prims, HudLayoutFile layout,
-                                                       double pixelsPerDegree)
+                                                       double pixelsPerDegree, double aimBlend)
     {
         var bounds = new Dictionary<string, (double MinX, double MinY, double MaxX, double MaxY)>(StringComparer.Ordinal);
         foreach (var prim in prims)
@@ -136,9 +186,11 @@ public static class HudCustomizationRenderer
                 result.Add(prim);
                 continue;
             }
-            var dx = element.Offset.X * pixelsPerDegree;
-            var dy = element.Offset.Y * pixelsPerDegree;
-            var scale = element.Scale;
+            if (element.Aim?.Visible == false && aimBlend > 0.5) continue;
+            var aimOffset = element.Aim?.Offset;
+            var dx = (element.Offset.X + (aimOffset?.X ?? 0) * aimBlend) * pixelsPerDegree;
+            var dy = (element.Offset.Y + (aimOffset?.Y ?? 0) * aimBlend) * pixelsPerDegree;
+            var scale = element.Scale * (1.0 + ((element.Aim?.Scale ?? 1.0) - 1.0) * aimBlend);
             var noMove = Math.Abs(dx) < Epsilon && Math.Abs(dy) < Epsilon;
             var noScale = Math.Abs(scale - 1.0) < Epsilon;
             if (noMove && noScale)
@@ -171,7 +223,7 @@ public static class HudCustomizationRenderer
 
     /// <summary>槽位级位置/缩放微调。在模块变换之后应用，offset 单位为度。</summary>
     private static List<HudPrim> ApplySlotTransforms(List<HudPrim> prims, HudLayoutFile layout,
-                                                     double pixelsPerDegree)
+                                                     double pixelsPerDegree, double aimBlend)
     {
         var bounds = new Dictionary<string, (double MinX, double MinY, double MaxX, double MaxY)>(StringComparer.Ordinal);
         foreach (var prim in prims)
@@ -200,9 +252,11 @@ public static class HudCustomizationRenderer
                 continue;
             }
 
-            var dx = slot.Offset.X * pixelsPerDegree;
-            var dy = slot.Offset.Y * pixelsPerDegree;
-            var scale = slot.Scale;
+            if (slot.Aim?.Visible == false && aimBlend > 0.5) continue;
+            var aimOffset = slot.Aim?.Offset;
+            var dx = (slot.Offset.X + (aimOffset?.X ?? 0) * aimBlend) * pixelsPerDegree;
+            var dy = (slot.Offset.Y + (aimOffset?.Y ?? 0) * aimBlend) * pixelsPerDegree;
+            var scale = slot.Scale * (1.0 + ((slot.Aim?.Scale ?? 1.0) - 1.0) * aimBlend);
             var noMove = Math.Abs(dx) < Epsilon && Math.Abs(dy) < Epsilon;
             var noScale = Math.Abs(scale - 1.0) < Epsilon;
             if (noMove && noScale)

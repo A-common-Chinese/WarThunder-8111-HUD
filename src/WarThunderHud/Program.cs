@@ -2597,7 +2597,7 @@ public static partial class Program
                 {
                     prims = WtHud.Customization.HudCustomizationRenderer.Apply(
                         prims, CurrentCustomization, customContext, cal.EffectivePxPerDeg(h),
-                        debugForceVisible: cfg.DebugShowAll);
+                        debugForceVisible: cfg.DebugShowAll, aimBlend: opt.ZoomBlend);
                 }
                 long b1 = perf ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                 overlay.Present(prims);
@@ -6136,7 +6136,7 @@ public static partial class Program
         prims = WtHud.Customization.HudCustomizationRenderer.Apply(
             prims, previewCustom,
             new WtHud.Customization.HudEvalContext { Snapshot = snap },
-            previewCal.EffectivePxPerDeg(h));
+            previewCal.EffectivePxPerDeg(h), aimBlend: opt.ZoomBlend);
 
         using var canvas = new HudCanvas(w, h);
         canvas.RenderFrame(18, 22, 26, 255, prims);
