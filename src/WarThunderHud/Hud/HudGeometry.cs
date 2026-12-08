@@ -502,6 +502,15 @@ public sealed class HudGeometry
     public WtHud.Customization.HudCustomizationSet? Customization { get; set; }
     public WtHud.Customization.HudEvalContext? CustomContext { get; set; }
 
+    private double ModuleParam(string moduleId, string key, double fallback)
+    {
+        var modules = Customization?.EffectiveLayout?.Modules;
+        if (modules is not null && modules.TryGetValue(moduleId, out var module)
+            && module.Parameters.TryGetValue(key, out var value) && double.IsFinite(value))
+            return value;
+        return fallback;
+    }
+
     public List<HudPrim> Build(TelemetrySnapshot s, AttitudeSolution att, int width, int height)
     {
         var prims = new List<HudPrim>();
@@ -535,9 +544,12 @@ public sealed class HudGeometry
         _headingOffsetDeg = HeadingOffsetDeg + (ZoomHeadingOffsetDeg - HeadingOffsetDeg) * blend;
         _ladderCenterOffsetPx = ZoomLadderDropDeg * pxDeg * blend
                                 + _opt.LadderOffsetYDeg * pxDeg;
-        _bankRadiusDeg = BankRadiusDeg + (ZoomBankRadiusDeg - BankRadiusDeg) * blend;
+        double bankRadius = ModuleParam("bankScale", "radiusDeg", BankRadiusDeg);
+        double bankAimRadius = ModuleParam("bankScale", "aimRadiusDeg", ZoomBankRadiusDeg);
+        _bankRadiusDeg = bankRadius + (bankAimRadius - bankRadius) * blend;
         _bankCenterUpPx = ZoomBankUpDeg * pxDeg * blend;
         double cyLadder = cy + _ladderCenterOffsetPx;
+        double ladderStep = Math.Max(1.0, ModuleParam("pitchLadder", "rungStepDeg", 5.0));
 
         double line = Math.Max(1.0, 0.050 * pxDeg);
         double font = 0.72 * pxDeg;
@@ -613,7 +625,7 @@ public sealed class HudGeometry
         var attHorizon = ApplyAnimatedSource(att, "horizon", bank: false);
         var attBank = ApplyAnimatedSource(att, "bankScale", bank: true);
         if (_opt.ShowPitchLadder && attAlpha > 0.05)
-            Tag("pitchLadder", () => AddPitchLadder(prims, attLadder, cx, cyLadder, pxDeg, line, font, attAlpha));
+            Tag("pitchLadder", () => AddPitchLadder(prims, attLadder, cx, cyLadder, pxDeg, line, font, attAlpha, ladderStep));
         // 地平线与俯仰梯同开关：关掉俯仰梯时一起隐藏，避免只剩一条孤线
         if (_opt.ShowPitchLadder && _opt.ShowHorizon && attAlpha > 0.05)
             Tag("horizon", () => AddHorizon(prims, attHorizon, cx, cyLadder, pxDeg, line, attAlpha));
@@ -745,7 +757,7 @@ public sealed class HudGeometry
     }
 
     private void AddPitchLadder(List<HudPrim> prims, AttitudeSolution att, double cx, double cy,
-        double pxDeg, double line, double font, double alpha)
+        double pxDeg, double line, double font, double alpha, double stepDeg)
     {
         double theta = -att.BankDeg * _cal.RollCoupling * Deg2Rad;
         double cos = Math.Cos(theta), sin = Math.Sin(theta);
@@ -754,7 +766,7 @@ public sealed class HudGeometry
         double hook = LadderHookDeg * pxDeg;
         double labelGap = LadderLabelGapDeg * pxDeg;
 
-        for (int p = -90; p <= 90; p += 5)
+        for (double p = -90; p <= 90; p += stepDeg)
         {
             if (p == 0) continue;
             double dy = (att.PitchDeg - p) * pxDeg;
@@ -771,8 +783,8 @@ public sealed class HudGeometry
             AddRotatedSegment(prims, cx, cy, -half, dy, -half, dy + tickDir * hook, cos, sin, line, col, dashed);
 
             double lx = half + labelGap;
-            AddRotatedText(prims, cx, cy, lx, dy, p.ToString(), font, HudAlign.Left, cos, sin, Fade(_opt.Color, alpha * 0.95));
-            AddRotatedText(prims, cx, cy, -lx, dy, p.ToString(), font, HudAlign.Right, cos, sin, Fade(_opt.Color, alpha * 0.95));
+            AddRotatedText(prims, cx, cy, lx, dy, p.ToString("0.#"), font, HudAlign.Left, cos, sin, Fade(_opt.Color, alpha * 0.95));
+            AddRotatedText(prims, cx, cy, -lx, dy, p.ToString("0.#"), font, HudAlign.Right, cos, sin, Fade(_opt.Color, alpha * 0.95));
         }
 
         // 机头基准短线：固定在俯仰梯锚点高度、不随坡度旋转。梯子移动时，这两段线对准的刻度
@@ -804,7 +816,8 @@ public sealed class HudGeometry
         // screen instead of sitting near the boresight.
         double cy = cyIn - _bankCenterUpPx;
         double r = _bankRadiusDeg * pxDeg;
-        for (int a = -60; a <= 60; a += 10)
+        int bankSpan = (int)Math.Round(ModuleParam("bankScale", "tickSpanDeg", 60.0));
+        for (int a = -bankSpan; a <= bankSpan; a += 10)
         {
             double ang = (-90 + a) * Deg2Rad;
             bool major = a == 0 || Math.Abs(a) == 30 || Math.Abs(a) == 60;
@@ -1655,7 +1668,7 @@ public sealed class HudGeometry
         font *= lay.SpeedScale;
         fontSmall *= lay.SpeedScale;
         double x = cx - (_tapeOffsetDeg + lay.SpeedOffsetX * _layoutFade) * pxDeg;
-        double span = TapeHalfSpanDeg * pxDeg;
+        double span = ModuleParam("speedTape", "spanDeg", TapeHalfSpanDeg) * pxDeg;
         double pxPerKmh = 1.5 * pxDeg / 50.0;   // 50 km/h per 1.5 deg
         var col = _opt.Color;
         double shownKmh = useTas ? s.TasKmh : s.IasKmh;
@@ -1904,8 +1917,8 @@ public sealed class HudGeometry
         font *= lay.HeadingScale;
         fontSmall *= lay.HeadingScale;
         double y = cy - (_headingOffsetDeg + lay.HeadingOffsetY * _layoutFade) * pxDeg;
-        double span = HeadingHalfSpanDeg * pxDeg;
-        double pxPer10Deg = 2.4 * pxDeg;
+        double span = ModuleParam("heading", "spanDeg", HeadingHalfSpanDeg) * pxDeg;
+        double pxPer10Deg = ModuleParam("heading", "pixelsPer10Deg", 2.4) * pxDeg;
         var col = _opt.Color;
 
         prims.Add(new HudPrim { Kind = HudPrimKind.Line, Width = line, Color = col, Points = { (cx - span, y), (cx + span, y) } });
