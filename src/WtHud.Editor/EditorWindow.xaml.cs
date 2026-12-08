@@ -436,7 +436,7 @@ public sealed partial class EditorWindow : System.Windows.Window
             Title = "添加模块",
             Owner = this,
             Width = 420,
-            Height = 390,
+            Height = 560,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Background = (Brush)FindResource("PanelBrush"),
         };
@@ -469,12 +469,36 @@ public sealed partial class EditorWindow : System.Windows.Window
             Margin = new Thickness(0, 0, 0, 8),
         };
         var textBox = new TextBox { Text = "CUSTOM", Height = 30, Margin = new Thickness(0, 0, 0, 8) };
+        var spaceBox = new ComboBox
+        {
+            ItemsSource = new[] { "parent", "screen" },
+            SelectedItem = "parent",
+            Height = 30,
+            Margin = new Thickness(0, 0, 0, 8),
+        };
+        var anchorBox = new ComboBox
+        {
+            ItemsSource = Enum.GetValues<HudAnchor>(),
+            SelectedItem = HudAnchor.Center,
+            Height = 30,
+            Margin = new Thickness(0, 0, 0, 8),
+        };
+        var offsetXBox = new TextBox { Text = "0", Height = 30, Margin = new Thickness(0, 0, 0, 8) };
+        var offsetYBox = new TextBox { Text = "0", Height = 30, Margin = new Thickness(0, 0, 0, 8) };
         customPanel.Children.Add(new TextBlock { Text = "模块 ID（英文，唯一）" });
         customPanel.Children.Add(idBox);
         customPanel.Children.Add(new TextBlock { Text = "模板" });
         customPanel.Children.Add(templateBox);
         customPanel.Children.Add(new TextBlock { Text = "显示文字" });
         customPanel.Children.Add(textBox);
+        customPanel.Children.Add(new TextBlock { Text = "坐标系" });
+        customPanel.Children.Add(spaceBox);
+        customPanel.Children.Add(new TextBlock { Text = "屏幕锚点" });
+        customPanel.Children.Add(anchorBox);
+        customPanel.Children.Add(new TextBlock { Text = "偏移 X（度）" });
+        customPanel.Children.Add(offsetXBox);
+        customPanel.Children.Add(new TextBlock { Text = "偏移 Y（度）" });
+        customPanel.Children.Add(offsetYBox);
 
         choiceBox.SelectionChanged += (_, _) =>
         {
@@ -509,6 +533,11 @@ public sealed partial class EditorWindow : System.Windows.Window
             module = HudCustomModuleTemplates.Create(moduleId, templateId);
             module.Slots["value"].Text = new HudTextSpec { Literal = textBox.Text };
             module.Order = 75;
+            module.Space = spaceBox.SelectedItem as string ?? "parent";
+            module.Anchor = anchorBox.SelectedItem as HudAnchor?;
+            double.TryParse(offsetXBox.Text, out var offsetX);
+            double.TryParse(offsetYBox.Text, out var offsetY);
+            module.Offset = new HudOffset(offsetX, offsetY);
         }
         else
         {
