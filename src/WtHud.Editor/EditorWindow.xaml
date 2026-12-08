@@ -147,12 +147,6 @@
                 </StackPanel>
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="AddModuleButton" Style="{StaticResource SecondaryButton}" Content="添加模块" Click="OnAddModule" />
-                    <Button x:Name="AddCustomModuleButton" Style="{StaticResource SecondaryButton}" Content="自定义模块" Click="OnAddCustomModule" />
-                    <Button x:Name="ResetLayoutButton" Style="{StaticResource SecondaryButton}" Content="恢复默认布局" Click="OnResetLayout" />
-                    <CheckBox x:Name="AimPreviewCheck" Content="预览瞄准" Foreground="{DynamicResource TextBrush}"
-                              VerticalAlignment="Center" Margin="0,0,14,0"
-                              Checked="OnAimPreviewChanged" Unchecked="OnAimPreviewChanged" />
                     <Button x:Name="LoadApplyButton" Style="{StaticResource SecondaryButton}" Content="载入并应用" Click="OnLoadApply" />
                     <Button x:Name="SavePresetButton" Style="{StaticResource SecondaryButton}" Content="保存配置文件" Click="OnSavePreset" />
                     <Button x:Name="SaveLocalButton" Style="{StaticResource PrimaryButton}" Content="保存至本机设置" Margin="0,0,8,0" Click="OnSaveLocal" />
@@ -173,12 +167,21 @@
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <Border Grid.Row="0" Background="{DynamicResource InputBrush}" BorderBrush="{DynamicResource BorderStrongBrush}" BorderThickness="1" CornerRadius="6" Margin="16,16,16,10" Height="38">
+                    <WrapPanel Grid.Row="0" Margin="12,12,12,2">
+                        <Button x:Name="AddModuleButton" Style="{StaticResource SecondaryButton}" Content="添加模块" FontSize="11" Padding="8,5" Click="OnAddModule" />
+                        <Button x:Name="AddCustomModuleButton" Style="{StaticResource SecondaryButton}" Content="自定义" FontSize="11" Padding="8,5" Click="OnAddCustomModule" />
+                        <Button x:Name="ResetLayoutButton" Style="{StaticResource SecondaryButton}" Content="恢复默认" FontSize="11" Padding="8,5" Click="OnResetLayout" />
+                        <CheckBox x:Name="AimPreviewCheck" Content="瞄准预览" Foreground="{DynamicResource TextBrush}"
+                                  FontSize="11" VerticalAlignment="Center" Margin="0,0,8,0"
+                                  Checked="OnAimPreviewChanged" Unchecked="OnAimPreviewChanged" />
+                    </WrapPanel>
+                    <Border Grid.Row="1" Background="{DynamicResource InputBrush}" BorderBrush="{DynamicResource BorderStrongBrush}" BorderThickness="1" CornerRadius="6" Margin="16,10,16,10" Height="38">
                         <TextBlock Text="搜索模块 / 槽位..." Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="12,0" />
                     </Border>
-                    <TreeView x:Name="Tree" Grid.Row="1" Background="Transparent" BorderThickness="0" Margin="10,0,10,10" Foreground="{DynamicResource TextBrush}" SelectedItemChanged="OnTreeSelected" />
+                    <TreeView x:Name="Tree" Grid.Row="2" Background="Transparent" BorderThickness="0" Margin="10,0,10,10" Foreground="{DynamicResource TextBrush}" SelectedItemChanged="OnTreeSelected" />
                 </Grid>
             </Border>
 
