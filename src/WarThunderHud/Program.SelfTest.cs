@@ -3457,6 +3457,15 @@ public static partial class Program
             var saveSet = HudCustomizationLoader.Load(customSaveDir, new HudConfig(), "f_16c_block_52_aesa");
             saveSet.Layout.Modules["speedTape"].Offset = new HudOffset(1.5, -2);
             saveSet.Text.Texts["dataBlock.g.label"] = "重量";
+            var presetCustom = HudCustomModuleTemplates.Create("presetCustom", "crosshair");
+            presetCustom.Elements["ring"].Parameters["radiusDeg"] = 2.5;
+            presetCustom.Animation = new HudAnimationSpec
+            {
+                Mode = "pulse",
+                Keyframes = { new HudKeyframe { Time = 1, X = 2, Easing = "easeInOut" } },
+            };
+            presetCustom.Aim = new HudAimOverride { Offset = new HudOffset(1, 2) };
+            saveSet.Layout.Modules["presetCustom"] = presetCustom;
             var saveError = saveSet.SaveAll();
             var reloaded = HudCustomizationLoader.Load(customSaveDir, null, "f_16c_block_52_aesa", createIfMissing: false);
             Check("custom files: SaveAll round-trips all three json files",
@@ -3480,6 +3489,14 @@ public static partial class Program
                 presetList.Count == 2 && presetList.Any(p => p.Name == "F-16 深色")
                 && Math.Abs(targetSet.Layout.Modules["speedTape"].Offset.X - 1.5) < 1e-9
                 && targetSet.Text.Texts["dataBlock.g.label"] == "重量");
+            Check("custom preset: keeps custom modules, parts, animation and aim",
+                targetSet.Layout.Modules.TryGetValue("presetCustom", out var presetCustomOut)
+                && presetCustomOut.Elements.ContainsKey("ring")
+                && Math.Abs(presetCustomOut.Elements["ring"].Parameters["radiusDeg"] - 2.5) < 1e-9
+                && presetCustomOut.Animation?.Mode == "pulse"
+                && presetCustomOut.Animation.Keyframes.Count == 1
+                && presetCustomOut.Animation.Keyframes[0].Easing == "easeInOut"
+                && Math.Abs((presetCustomOut.Aim?.Offset?.X ?? 0) - 1) < 1e-9);
             Check("custom preset: does not carry aircraft profiles",
                 loadedPreset.Layout.Profiles.Count == 0
                 && targetSet.Layout.Profiles.Any(p => p.Id == "keep-target"));
