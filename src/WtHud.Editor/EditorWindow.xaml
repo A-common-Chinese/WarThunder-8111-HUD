@@ -147,6 +147,7 @@
                 </StackPanel>
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="AddModuleButton" Style="{StaticResource SecondaryButton}" Content="添加模块" Click="OnAddModule" />
                     <CheckBox x:Name="AimPreviewCheck" Content="预览瞄准" Foreground="{DynamicResource TextBrush}"
                               VerticalAlignment="Center" Margin="0,0,14,0"
                               Checked="OnAimPreviewChanged" Unchecked="OnAimPreviewChanged" />

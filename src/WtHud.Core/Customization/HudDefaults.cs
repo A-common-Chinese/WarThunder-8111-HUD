@@ -124,6 +124,22 @@ public static class HudDefaults
         foreach (var (key, value) in values) module.Parameters[key] = value;
     }
 
+    /// <summary>按注册表创建一个空的内置模块实例；用于编辑器「添加模块」。</summary>
+    public static HudModuleDef? CreateModule(string id)
+    {
+        var definition = HudAnimationModuleRegistry.Get(id);
+        if (definition is null) return null;
+        var module = new HudModuleDef
+        {
+            Id = definition.Id,
+            Kind = definition.Kind,
+            Group = definition.DefaultGroup,
+        };
+        foreach (var parameter in definition.Parameters)
+            module.Parameters[parameter.Key] = parameter.Default;
+        return module;
+    }
+
     public static HudTextFile CreateText() => new();
 
     public static HudThemeFile CreateTheme() => new()

@@ -36,6 +36,51 @@ public sealed partial class EditorWindow : System.Windows.Window
         base.OnClosed(e);
     }
 
+    private void OnAddModule(object sender, RoutedEventArgs e)
+    {
+        var missing = HudAnimationModuleRegistry.All
+            .Where(d => !_set.Layout.Modules.ContainsKey(d.Id))
+            .ToList();
+        if (missing.Count == 0)
+        {
+            System.Windows.MessageBox.Show("所有内置模块都已存在。", "添加模块",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var dialog = new Window
+        {
+            Title = "添加动画模块",
+            Owner = this,
+            Width = 360,
+            Height = 170,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = (Brush)FindResource("PanelBrush"),
+        };
+        var panel = new StackPanel { Margin = new Thickness(20) };
+        var combo = new ComboBox
+        {
+            ItemsSource = missing,
+            DisplayMemberPath = "DisplayName",
+            SelectedIndex = 0,
+            Height = 32,
+            Margin = new Thickness(0, 0, 0, 16),
+        };
+        var ok = new Button { Content = "添加", Width = 90, HorizontalAlignment = HorizontalAlignment.Right };
+        ok.Click += (_, _) => dialog.DialogResult = true;
+        panel.Children.Add(new TextBlock { Text = "选择要加入布局的模块：", Margin = new Thickness(0, 0, 0, 8) });
+        panel.Children.Add(combo);
+        panel.Children.Add(ok);
+        dialog.Content = panel;
+        if (dialog.ShowDialog() != true || combo.SelectedItem is not HudAnimationModuleDefinition definition)
+            return;
+        var module = HudDefaults.CreateModule(definition.Id);
+        if (module is null) return;
+        _set.Layout.Modules[definition.Id] = module;
+        BuildTree();
+        MarkDirty();
+    }
+
     private void BuildTree()
     {
         Tree.Items.Clear();
@@ -103,6 +148,15 @@ public sealed partial class EditorWindow : System.Windows.Window
                 VisibilityField(module.Visibility, v => { module.Visibility = v; MarkDirty(); });
                 AddModuleParams(module);
                 AimFields(module.Aim, v => { module.Aim = v; MarkDirty(); });
+                var removeModule = new Button { Content = "移除该模块", HorizontalAlignment = HorizontalAlignment.Left };
+                removeModule.Click += (_, _) =>
+                {
+                    _set.Layout.Modules.Remove(module.Id);
+                    BuildTree();
+                    InspectorBody.Children.Clear();
+                    MarkDirty();
+                };
+                AddRow("模块操作", removeModule);
                 break;
             case HudElementDef element:
                 InspectorTitle.Text = "元素 · " + ElementName(element.Id);
