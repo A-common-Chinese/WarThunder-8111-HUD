@@ -287,15 +287,8 @@ public sealed partial class EditorWindow : System.Windows.Window
     private static string GroupName(string id) => id switch { "top" => "上方", "middle" => "中央", "bottom" => "下方", _ => id };
     private static string RegionName(string id) => id switch { "left" => "左", "center" => "中", "right" => "右", _ => id };
 
-    private static string ModuleName(string id) => id switch
-    {
-        "bankScale" => "滚转梯", "heading" => "航向带", "speedTape" => "速度带",
-        "pitchLadder" => "俯仰梯", "horizon" => "地平线", "fpm" => "飞行矢量",
-        "noseRef" => "机头基准", "speedAlerts" => "速度告警", "altTape" => "高度带",
-        "dataBlock" => "核心数据块", "bottomAlerts" => "下方告警", "edgeReturn" => "返回战区",
-        "navFriendly" => "友方机场", "navEnemy" => "敌方机场", "navUnits" => "地面单位",
-        _ => id,
-    };
+    private static string ModuleName(string id) =>
+        HudAnimationModuleRegistry.TryGet(id, out var definition) ? definition.DisplayName : id;
 
     private static string ElementName(string id) => id switch
     {
