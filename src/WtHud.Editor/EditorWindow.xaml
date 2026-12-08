@@ -222,7 +222,7 @@
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button x:Name="SaveLocalButton" Style="{StaticResource PrimaryButton}" Content="保存至本机设置" Margin="0,0,8,0" Click="OnSaveLocal" />
-                    <Button Style="{StaticResource SecondaryButton}" Content="帮助" Margin="0" />
+                    <Button Style="{StaticResource SecondaryButton}" Content="帮助" Margin="0" Click="OnHelp" />
                 </StackPanel>
             </Grid>
         </Border>
