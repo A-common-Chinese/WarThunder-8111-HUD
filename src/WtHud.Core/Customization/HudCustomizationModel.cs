@@ -437,6 +437,14 @@ public sealed class HudModuleDef
     [Description("1 = 原大小，1.2 = 放大 20%，0.8 = 缩小 20%")]
     [JsonPropertyName("scale")] public double Scale { get; set; } = 1.0;
 
+    [DisplayName("坐标系")]
+    [Description("parent = 跟随父级；screen = 直接相对屏幕")]
+    [JsonPropertyName("space")] public string Space { get; set; } = "parent";
+
+    [DisplayName("屏幕锚点")]
+    [Description("space=screen 时使用")]
+    [JsonPropertyName("anchor")] public HudAnchor? Anchor { get; set; }
+
     [DisplayName("显示条件")]
     [Description("留空 = 默认；可填 inflight、ny > 1 等公式")]
     [JsonPropertyName("visibility")] public HudVisibilitySpec? Visibility { get; set; }

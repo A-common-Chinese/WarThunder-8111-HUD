@@ -735,6 +735,7 @@ public sealed partial class EditorWindow : System.Windows.Window
     {
         if (module.Kind == HudModuleKind.Custom)
         {
+            CustomSpaceField(module);
             CustomShapeField(module);
             ParamField(module, "xDeg", "X 偏移", 0);
             ParamField(module, "yDeg", "Y 偏移", 0);
@@ -747,6 +748,35 @@ public sealed partial class EditorWindow : System.Windows.Window
         }
         foreach (var parameter in HudAnimationModuleCatalog.For(module.Id))
             ParamField(module, parameter.Key, parameter.Label, parameter.Default);
+    }
+
+    private void CustomSpaceField(HudModuleDef module)
+    {
+        var space = new ComboBox
+        {
+            ItemsSource = new[] { "parent", "screen" },
+            SelectedItem = module.Space,
+            Width = 180,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        space.SelectionChanged += (_, _) =>
+        {
+            if (space.SelectedItem is string value) { module.Space = value; MarkDirty(); }
+        };
+        AddRow("坐标系", space);
+
+        var anchor = new ComboBox
+        {
+            ItemsSource = Enum.GetValues<HudAnchor>(),
+            SelectedItem = module.Anchor ?? HudAnchor.Center,
+            Width = 180,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        anchor.SelectionChanged += (_, _) =>
+        {
+            if (anchor.SelectedItem is HudAnchor value) { module.Anchor = value; MarkDirty(); }
+        };
+        AddRow("屏幕锚点", anchor);
     }
 
     private void CustomShapeField(HudModuleDef module)

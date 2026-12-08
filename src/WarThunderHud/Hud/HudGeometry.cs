@@ -548,8 +548,23 @@ public sealed class HudGeometry
         double height = Param("heightDeg", 2) * c.PxDeg;
         double radius = Param("radiusDeg", 2) * c.PxDeg;
         double lineWidth = Param("lineWidth", 1);
-        double px = c.Cx + xDeg * c.PxDeg;
-        double py = c.Cy + yDeg * c.PxDeg;
+        var screenSpace = string.Equals(module.Space, "screen", StringComparison.OrdinalIgnoreCase);
+        double px, py;
+        if (screenSpace)
+        {
+            var anchor = module.Anchor ?? WtHud.Customization.HudAnchor.Center;
+            px = AnchorX(anchor, c.Width) + (xDeg + module.Offset.X) * c.PxDeg;
+            py = AnchorY(anchor, c.Height) + (yDeg + module.Offset.Y) * c.PxDeg;
+            fontSize *= module.Scale;
+            width *= module.Scale;
+            height *= module.Scale;
+            radius *= module.Scale;
+        }
+        else
+        {
+            px = c.Cx + xDeg * c.PxDeg;
+            py = c.Cy + yDeg * c.PxDeg;
+        }
         var color = _opt.Color;
         var anim = element?.Animation ?? module.Animation;
         double animScale = 1.0;
@@ -650,6 +665,20 @@ public sealed class HudGeometry
         }
     }
 
+    private static double AnchorX(WtHud.Customization.HudAnchor anchor, double width) => anchor switch
+    {
+        WtHud.Customization.HudAnchor.TopLeft or WtHud.Customization.HudAnchor.MiddleLeft or WtHud.Customization.HudAnchor.BottomLeft => 0,
+        WtHud.Customization.HudAnchor.TopCenter or WtHud.Customization.HudAnchor.Center or WtHud.Customization.HudAnchor.BottomCenter => width / 2.0,
+        _ => width,
+    };
+
+    private static double AnchorY(WtHud.Customization.HudAnchor anchor, double height) => anchor switch
+    {
+        WtHud.Customization.HudAnchor.TopLeft or WtHud.Customization.HudAnchor.TopCenter or WtHud.Customization.HudAnchor.TopRight => 0,
+        WtHud.Customization.HudAnchor.MiddleLeft or WtHud.Customization.HudAnchor.Center or WtHud.Customization.HudAnchor.MiddleRight => height / 2.0,
+        _ => height,
+    };
+
     private readonly record struct ModuleDrawContext(
         TelemetrySnapshot Snapshot,
         AttitudeSolution Ladder,
@@ -657,7 +686,7 @@ public sealed class HudGeometry
         AttitudeSolution Bank,
         double Cx, double Cy, double CyLadder,
         double PxDeg, double Line, double Font, double FontSmall,
-        double AttAlpha, double LadderStep);
+        double AttAlpha, double LadderStep, double Width, double Height);
 
     private void DrawModule(string moduleId, List<HudPrim> prims, ModuleDrawContext c)
     {
@@ -837,7 +866,7 @@ public sealed class HudGeometry
         var attBank = ApplyAnimatedSource(att, "bankScale", bank: true);
         var drawContext = new ModuleDrawContext(
             s, attLadder, attHorizon, attBank, cx, cy, cyLadder,
-            pxDeg, line, font, fontSmall, attAlpha, ladderStep);
+            pxDeg, line, font, fontSmall, attAlpha, ladderStep, width, height);
         var layout = Customization?.EffectiveLayout;
         if (layout is not null)
         {

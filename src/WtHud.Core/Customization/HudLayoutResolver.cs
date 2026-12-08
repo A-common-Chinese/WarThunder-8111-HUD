@@ -34,6 +34,12 @@ public static class HudLayoutResolver
         double x = 0, y = 0, scale = 1;
         var visible = true;
 
+        if (string.Equals(module.Space, "screen", StringComparison.OrdinalIgnoreCase))
+        {
+            visible = module.Enabled && HudVisibilityResolver.Resolve(module.Visibility, context);
+            return new HudModuleTransform("", "", 0, 0, 1, visible);
+        }
+
         if (TrySplit(module.Group, out var gid, out var rid))
         {
             groupId = gid;
