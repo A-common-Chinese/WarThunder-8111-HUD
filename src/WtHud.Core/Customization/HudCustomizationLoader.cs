@@ -260,12 +260,24 @@ public static class HudCustomizationLoader
 
     private static void Normalize(HudLayoutFile layout, List<string> warnings)
     {
-        if (layout.SchemaVersion > 1)
-            warnings.Add($"hud-layout.json schemaVersion={layout.SchemaVersion}，当前程序只认识 1");
+        if (layout.SchemaVersion > 2)
+            warnings.Add($"hud-layout.json schemaVersion={layout.SchemaVersion}，当前程序只认识 2");
         if (layout.SchemaVersion <= 0) layout.SchemaVersion = 1;
         layout.Groups ??= new Dictionary<string, HudGroupDef>();
         layout.Modules ??= new Dictionary<string, HudModuleDef>();
         layout.Profiles ??= new List<HudProfileDef>();
+        if (layout.SchemaVersion < 2)
+        {
+            // v1 时代模块是固定集合；缺少的内置模块按默认结构补齐。
+            // v2 起“移除模块”是用户意图，不再自动补回。
+            foreach (var definition in HudAnimationModuleRegistry.All)
+            {
+                if (layout.Modules.ContainsKey(definition.Id)) continue;
+                var module = HudDefaults.CreateModule(definition.Id);
+                if (module is not null) layout.Modules[definition.Id] = module;
+            }
+            layout.SchemaVersion = 2;
+        }
 
         foreach (var (id, module) in layout.Modules)
         {

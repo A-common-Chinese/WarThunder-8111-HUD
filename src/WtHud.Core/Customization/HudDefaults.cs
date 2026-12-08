@@ -17,7 +17,7 @@ public static class HudDefaults
     {
         var layout = new HudLayoutFile
         {
-            SchemaVersion = 1,
+            SchemaVersion = 2,
             Groups = new Dictionary<string, HudGroupDef>
             {
                 ["top"] = Group(HudAnchor.TopCenter, 0, 0),

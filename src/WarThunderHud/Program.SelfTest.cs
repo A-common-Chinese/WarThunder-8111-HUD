@@ -3452,6 +3452,28 @@ public static partial class Program
                 broken.Layout.Modules.Count > 10
                 && broken.Warnings.Any(w => w.Contains(HudCustomizationLoader.TextFileName)));
 
+            var v1Dir = Path.Combine(customDir!, "v1");
+            Directory.CreateDirectory(v1Dir);
+            var v1Layout = HudDefaults.CreateLayout();
+            v1Layout.SchemaVersion = 1;
+            v1Layout.Modules.Remove("dataBlock");
+            File.WriteAllText(Path.Combine(v1Dir, HudCustomizationLoader.LayoutFileName),
+                System.Text.Json.JsonSerializer.Serialize(v1Layout));
+            var v1Loaded = HudCustomizationLoader.Load(v1Dir, null, null, createIfMissing: false);
+            Check("custom files: v1 layout gets missing built-in modules back",
+                v1Loaded.Layout.SchemaVersion == 2 && v1Loaded.Layout.Modules.ContainsKey("dataBlock"));
+
+            var v2Dir = Path.Combine(customDir!, "v2");
+            Directory.CreateDirectory(v2Dir);
+            var v2Layout = HudDefaults.CreateLayout();
+            v2Layout.SchemaVersion = 2;
+            v2Layout.Modules.Remove("dataBlock");
+            File.WriteAllText(Path.Combine(v2Dir, HudCustomizationLoader.LayoutFileName),
+                System.Text.Json.JsonSerializer.Serialize(v2Layout));
+            var v2Loaded = HudCustomizationLoader.Load(v2Dir, null, null, createIfMissing: false);
+            Check("custom files: v2 keeps intentional module removal",
+                v2Loaded.Layout.SchemaVersion == 2 && !v2Loaded.Layout.Modules.ContainsKey("dataBlock"));
+
             customSaveDir = Path.Combine(Path.GetTempPath(), "wthud-custom-save-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(customSaveDir);
             var saveSet = HudCustomizationLoader.Load(customSaveDir, new HudConfig(), "f_16c_block_52_aesa");
