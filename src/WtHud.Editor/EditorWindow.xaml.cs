@@ -25,10 +25,13 @@ public sealed partial class EditorWindow : System.Windows.Window
         ProfileText.Text = "当前配置档 " + (_set.ActiveProfileId ?? "default");
     }
 
-    private void OnAimPreviewChanged(object sender, RoutedEventArgs e)
+    private void OnAimPreviewMenu(object sender, RoutedEventArgs e)
     {
-        WtHud.Customization.HudAimPreviewSignal.SetPreview(AimPreviewCheck.IsChecked == true);
+        if (sender is MenuItem item)
+            WtHud.Customization.HudAimPreviewSignal.SetPreview(item.IsChecked);
     }
+
+    private void OnExit(object sender, RoutedEventArgs e) => Close();
 
     protected override void OnClosed(EventArgs e)
     {
@@ -262,6 +265,12 @@ public sealed partial class EditorWindow : System.Windows.Window
         }
         return result;
     }
+
+    private void OnExportBundleFull(object sender, RoutedEventArgs e) => ExportBundle(true, true, true);
+    private void OnExportBundleCustom(object sender, RoutedEventArgs e) => ShowExportRange();
+    private void OnExportLayout(object sender, RoutedEventArgs e) => ExportStandalone("layout");
+    private void OnExportColor(object sender, RoutedEventArgs e) => ExportStandalone("color");
+    private void OnExportText(object sender, RoutedEventArgs e) => ExportStandalone("text");
 
     private void OnImportConfig(object sender, RoutedEventArgs e)
     {

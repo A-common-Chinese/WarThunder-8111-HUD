@@ -16,6 +16,12 @@
                 <ResourceDictionary Source="Themes/Colors.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
+            <Style TargetType="{x:Type MenuItem}">
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                <Setter Property="Background" Value="{DynamicResource HeaderBrush}" />
+                <Setter Property="Padding" Value="10,5" />
+            </Style>
+
             <Style x:Key="SecondaryButton" TargetType="Button">
                 <Setter Property="Background" Value="{DynamicResource RaisedBrush}" />
                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
@@ -120,13 +126,43 @@
 
     <Grid>
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="88" />
             <RowDefinition Height="*" />
             <RowDefinition Height="36" />
         </Grid.RowDefinitions>
 
+        <Menu Grid.Row="0" Background="{DynamicResource HeaderBrush}" Foreground="{DynamicResource TextBrush}"
+              BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1" Padding="8,2">
+            <MenuItem Header="文件">
+                <MenuItem Header="读取配置…" Click="OnImportConfig" />
+                <MenuItem Header="导出配置">
+                    <MenuItem Header="完整配置…" Click="OnExportBundleFull" />
+                    <MenuItem Header="自定义范围…" Click="OnExportBundleCustom" />
+                    <Separator />
+                    <MenuItem Header="仅布局…" Click="OnExportLayout" />
+                    <MenuItem Header="仅颜色…" Click="OnExportColor" />
+                    <MenuItem Header="仅文本…" Click="OnExportText" />
+                </MenuItem>
+                <Separator />
+                <MenuItem Header="保存布局" Click="OnSaveLayout" />
+                <MenuItem Header="保存颜色" Click="OnSaveColor" />
+                <MenuItem Header="保存全部" Click="OnSaveLocal" />
+                <Separator />
+                <MenuItem Header="退出" Click="OnExit" />
+            </MenuItem>
+            <MenuItem Header="编辑">
+                <MenuItem Header="添加模块…" Click="OnAddModule" />
+                <MenuItem Header="添加区块…" Click="OnAddGroup" />
+                <MenuItem Header="恢复默认布局…" Click="OnResetLayout" />
+            </MenuItem>
+            <MenuItem Header="视图">
+                <MenuItem Header="瞄准预览" IsCheckable="True" Click="OnAimPreviewMenu" />
+            </MenuItem>
+        </Menu>
+
         <!-- Header: context + actions -->
-        <Border Grid.Row="0" Background="{DynamicResource HeaderBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
+        <Border Grid.Row="1" Background="{DynamicResource HeaderBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
             <Grid Margin="24,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -150,7 +186,7 @@
         </Border>
 
         <!-- Main: tree + inspector shell -->
-        <Grid Grid.Row="1" Margin="16">
+        <Grid Grid.Row="2" Margin="16">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="320" MinWidth="240" MaxWidth="420" />
                 <ColumnDefinition Width="5" />
@@ -168,13 +204,6 @@
                         <Button x:Name="AddModuleButton" Style="{StaticResource SecondaryButton}" Content="添加模块" FontSize="11" Padding="8,5" Click="OnAddModule" />
                         <Button x:Name="AddGroupButton" Style="{StaticResource SecondaryButton}" Content="添加区块" FontSize="11" Padding="8,5" Click="OnAddGroup" />
                         <Button x:Name="ResetLayoutButton" Style="{StaticResource SecondaryButton}" Content="恢复默认" FontSize="11" Padding="8,5" Click="OnResetLayout" />
-                        <Button x:Name="SaveLayoutButton" Style="{StaticResource SecondaryButton}" Content="保存布局" FontSize="11" Padding="8,5" Click="OnSaveLayout" />
-                        <Button x:Name="SaveColorButton" Style="{StaticResource SecondaryButton}" Content="保存颜色" FontSize="11" Padding="8,5" Click="OnSaveColor" />
-                        <Button x:Name="ExportConfigButton" Style="{StaticResource SecondaryButton}" Content="导出配置" FontSize="11" Padding="8,5" Click="OnExportConfig" />
-                        <Button x:Name="ImportConfigButton" Style="{StaticResource SecondaryButton}" Content="读取配置" FontSize="11" Padding="8,5" Click="OnImportConfig" />
-                        <CheckBox x:Name="AimPreviewCheck" Content="瞄准预览" Foreground="{DynamicResource TextBrush}"
-                                  FontSize="11" VerticalAlignment="Center" Margin="0,0,8,0"
-                                  Checked="OnAimPreviewChanged" Unchecked="OnAimPreviewChanged" />
                     </WrapPanel>
                     <Border Grid.Row="1" Background="{DynamicResource InputBrush}" BorderBrush="{DynamicResource BorderStrongBrush}" BorderThickness="1" CornerRadius="6" Margin="16,10,16,10" Height="38">
                         <TextBlock Text="搜索模块 / 槽位..." Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="12,0" />
@@ -276,7 +305,7 @@
         </Grid>
 
         <!-- Status bar -->
-        <Border Grid.Row="2" Background="{DynamicResource TitleBarBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0">
+        <Border Grid.Row="3" Background="{DynamicResource TitleBarBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0">
             <Grid Margin="24,0">
                 <TextBlock x:Name="DirtyText" Text="● 已修改" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Center" />
                 <TextBlock x:Name="ProfileText" Text="当前配置档 default" Foreground="{DynamicResource TextMutedBrush}" Margin="120,0,0,0" VerticalAlignment="Center" />
