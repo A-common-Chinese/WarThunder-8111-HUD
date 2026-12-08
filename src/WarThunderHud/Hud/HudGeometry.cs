@@ -522,18 +522,51 @@ public sealed class HudGeometry
         double x = module.Parameters.GetValueOrDefault("xDeg");
         double y = module.Parameters.GetValueOrDefault("yDeg");
         double fontSize = module.Parameters.GetValueOrDefault("fontSize", 16);
-        var text = module.Slots.TryGetValue("value", out var slot) ? slot.Text?.Literal ?? "" : "";
-        prims.Add(new HudPrim
+        double width = module.Parameters.GetValueOrDefault("widthDeg", 10) * c.PxDeg;
+        double height = module.Parameters.GetValueOrDefault("heightDeg", 2) * c.PxDeg;
+        double radius = module.Parameters.GetValueOrDefault("radiusDeg", 2) * c.PxDeg;
+        double lineWidth = module.Parameters.GetValueOrDefault("lineWidth", 1);
+        var shape = module.Slots.TryGetValue("shape", out var shapeSlot)
+            ? shapeSlot.Text?.Literal ?? "text" : "text";
+        double px = c.Cx + x * c.PxDeg;
+        double py = c.Cy + y * c.PxDeg;
+        switch (shape)
         {
-            Kind = HudPrimKind.Text,
-            Text = text,
-            ModuleId = moduleId,
-            SlotId = "value",
-            Align = HudAlign.Center,
-            FontSize = fontSize,
-            Color = _opt.Color,
-            Points = { (c.Cx + x * c.PxDeg, c.Cy + y * c.PxDeg) },
-        });
+            case "line":
+                prims.Add(new HudPrim { Kind = HudPrimKind.Line, Width = lineWidth, Color = _opt.Color,
+                    Points = { (px - width / 2, py), (px + width / 2, py) } });
+                break;
+            case "circle":
+                prims.Add(new HudPrim { Kind = HudPrimKind.Circle, Radius = radius, Width = lineWidth,
+                    Color = _opt.Color, Points = { (px, py) } });
+                break;
+            case "cross":
+                prims.Add(new HudPrim { Kind = HudPrimKind.Line, Width = lineWidth, Color = _opt.Color,
+                    Points = { (px - width / 2, py), (px + width / 2, py) } });
+                prims.Add(new HudPrim { Kind = HudPrimKind.Line, Width = lineWidth, Color = _opt.Color,
+                    Points = { (px, py - height / 2), (px, py + height / 2) } });
+                break;
+            case "box":
+                prims.Add(new HudPrim { Kind = HudPrimKind.Polyline, Width = lineWidth, Color = _opt.Color,
+                    Points = { (px - width / 2, py - height / 2), (px + width / 2, py - height / 2),
+                               (px + width / 2, py + height / 2), (px - width / 2, py + height / 2),
+                               (px - width / 2, py - height / 2) } });
+                break;
+            default:
+                var text = module.Slots.TryGetValue("value", out var slot) ? slot.Text?.Literal ?? "" : "";
+                prims.Add(new HudPrim
+                {
+                    Kind = HudPrimKind.Text,
+                    Text = text,
+                    ModuleId = moduleId,
+                    SlotId = "value",
+                    Align = HudAlign.Center,
+                    FontSize = fontSize,
+                    Color = _opt.Color,
+                    Points = { (px, py) },
+                });
+                break;
+        }
     }
 
     private readonly record struct ModuleDrawContext(

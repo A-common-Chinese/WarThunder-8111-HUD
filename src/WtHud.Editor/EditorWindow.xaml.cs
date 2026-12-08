@@ -280,6 +280,17 @@ public sealed partial class EditorWindow : System.Windows.Window
 
     private void AddModuleParams(HudModuleDef module)
     {
+        if (module.Kind == HudModuleKind.Custom)
+        {
+            ParamField(module, "xDeg", "X 偏移", 0);
+            ParamField(module, "yDeg", "Y 偏移", 0);
+            ParamField(module, "fontSize", "字号", 16);
+            ParamField(module, "widthDeg", "宽度", 10);
+            ParamField(module, "heightDeg", "高度", 2);
+            ParamField(module, "radiusDeg", "半径", 2);
+            ParamField(module, "lineWidth", "线宽", 1);
+            return;
+        }
         foreach (var parameter in HudAnimationModuleCatalog.For(module.Id))
             ParamField(module, parameter.Key, parameter.Label, parameter.Default);
     }

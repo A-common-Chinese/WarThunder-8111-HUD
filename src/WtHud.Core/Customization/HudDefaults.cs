@@ -170,9 +170,14 @@ public static class HudDefaults
     public static HudModuleDef CreateCustomModule(string id)
     {
         var module = Module(id, HudModuleKind.Custom, "middle.center", TextSlots());
+        module.Slots["shape"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Literal = "text" } };
         module.Parameters["xDeg"] = 0;
         module.Parameters["yDeg"] = 0;
         module.Parameters["fontSize"] = 16;
+        module.Parameters["widthDeg"] = 10;
+        module.Parameters["heightDeg"] = 2;
+        module.Parameters["radiusDeg"] = 2;
+        module.Parameters["lineWidth"] = 1;
         return module;
     }
 
