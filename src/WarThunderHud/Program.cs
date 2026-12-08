@@ -1394,6 +1394,7 @@ public static partial class Program
                           $"playerName={(string.IsNullOrWhiteSpace(cfg.PlayerName) ? "(empty)" : cfg.PlayerName)}");
         overlayRef = overlay;
         WtHud.Customization.HudReloadSignal.StartListening(() => ReloadCustomization(HudConfig.Load()));
+        WtHud.Customization.HudAimPreviewSignal.StartListening(v => _aimPreviewActive = v);
         int hotkeyFails = overlay.ApplyHotkeys(cfg);
         if (hotkeyFails > 0)
         {
@@ -1737,7 +1738,7 @@ public static partial class Program
                 }
 
                 bool rightHeld = cfg.AimOnRightMouse && WtHud.Input.KeyBinding.IsVirtualKeyDown(0x02);
-                opt.ZoomLayout = zoomLatched || (armed && rightHeld);
+                opt.ZoomLayout = zoomLatched || (armed && rightHeld) || _aimPreviewActive;
 
                 // V：视角序列。0.5.11 起序列由 PodViewState 纯函数决定：
                 //   默认（旧行为）第三人称 → 座舱 → 机头 → 第三人称
@@ -4454,6 +4455,7 @@ public static partial class Program
     private static long cursorProbeTicks;
 
     private static bool zoomLatched;          // Z key toggle state (RMB adds momentary aiming)
+    private static bool _aimPreviewActive;    // 编辑器「预览瞄准模式」临时强制
     private static long holdKeyStart;         // long-press hide timer
     private static bool holdKeyHidden;
     private const long HoldHideDelayMs = 220;

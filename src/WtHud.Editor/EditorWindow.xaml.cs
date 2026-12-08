@@ -25,6 +25,17 @@ public sealed partial class EditorWindow : System.Windows.Window
         ProfileText.Text = "当前配置档 " + (_set.ActiveProfileId ?? "default");
     }
 
+    private void OnAimPreviewChanged(object sender, RoutedEventArgs e)
+    {
+        WtHud.Customization.HudAimPreviewSignal.SetPreview(AimPreviewCheck.IsChecked == true);
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        WtHud.Customization.HudAimPreviewSignal.SetPreview(false);
+        base.OnClosed(e);
+    }
+
     private void BuildTree()
     {
         Tree.Items.Clear();

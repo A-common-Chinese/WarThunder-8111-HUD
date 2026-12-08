@@ -147,6 +147,9 @@
                 </StackPanel>
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <CheckBox x:Name="AimPreviewCheck" Content="预览瞄准" Foreground="{DynamicResource TextBrush}"
+                              VerticalAlignment="Center" Margin="0,0,14,0"
+                              Checked="OnAimPreviewChanged" Unchecked="OnAimPreviewChanged" />
                     <Button x:Name="LoadApplyButton" Style="{StaticResource SecondaryButton}" Content="载入并应用" Click="OnLoadApply" />
                     <Button x:Name="SavePresetButton" Style="{StaticResource SecondaryButton}" Content="保存配置文件" Click="OnSavePreset" />
                     <Button x:Name="SaveLocalButton" Style="{StaticResource PrimaryButton}" Content="保存至本机设置" Margin="0,0,8,0" Click="OnSaveLocal" />
