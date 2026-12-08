@@ -240,7 +240,36 @@ public sealed class HudAnimationSpec
     [Description("可选条件表达式，例如 inflight、ias > 300；为空 = 一直播放")]
     [JsonPropertyName("condition")] public string? Condition { get; set; }
 
+    [DisplayName("关键帧")]
+    [Description("按时间循环插值；为空 = 只用 blink/pulse")]
+    [JsonPropertyName("keyframes")] public List<HudKeyframe> Keyframes { get; set; } = new();
+
     public override string ToString() => $"{Mode} · {Speed:0.##}";
+}
+
+
+/// <summary>自定义模块的关键帧：按时间循环插值。</summary>
+public sealed class HudKeyframe
+{
+    [DisplayName("时间")]
+    [Description("秒；从 0 开始，循环播放")]
+    [JsonPropertyName("time")] public double Time { get; set; }
+
+    [DisplayName("X 偏移")]
+    [Description("相对模块位置的左右偏移，单位是度")]
+    [JsonPropertyName("x")] public double X { get; set; }
+
+    [DisplayName("Y 偏移")]
+    [Description("相对模块位置的上下偏移，单位是度")]
+    [JsonPropertyName("y")] public double Y { get; set; }
+
+    [DisplayName("缩放")]
+    [Description("1 = 原大小")]
+    [JsonPropertyName("scale")] public double Scale { get; set; } = 1.0;
+
+    [DisplayName("透明度")]
+    [Description("0..1")]
+    [JsonPropertyName("opacity")] public double Opacity { get; set; } = 1.0;
 }
 
 public sealed class HudRegionDef

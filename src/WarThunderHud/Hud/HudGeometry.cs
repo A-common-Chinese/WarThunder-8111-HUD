@@ -552,6 +552,36 @@ public sealed class HudGeometry
         double py = c.Cy + yDeg * c.PxDeg;
         var color = _opt.Color;
         var anim = element?.Animation ?? module.Animation;
+        double animScale = 1.0;
+        double animOpacity = 1.0;
+        if (anim?.Keyframes.Count > 0)
+        {
+            var frames = anim.Keyframes;
+            double duration = 0;
+            foreach (var frame in frames) duration = Math.Max(duration, frame.Time);
+            if (duration > 0.001)
+            {
+                double t = Environment.TickCount64 / 1000.0 % duration;
+                var prev = frames[0];
+                var next = frames[^1];
+                foreach (var frame in frames)
+                {
+                    if (frame.Time <= t) prev = frame;
+                    if (frame.Time >= t) { next = frame; break; }
+                }
+                double span = Math.Max(0.0001, next.Time - prev.Time);
+                double k = Math.Clamp((t - prev.Time) / span, 0, 1);
+                px += (prev.X + (next.X - prev.X) * k) * c.PxDeg;
+                py += (prev.Y + (next.Y - prev.Y) * k) * c.PxDeg;
+                animScale = prev.Scale + (next.Scale - prev.Scale) * k;
+                animOpacity = Math.Clamp(prev.Opacity + (next.Opacity - prev.Opacity) * k, 0, 1);
+                width *= animScale;
+                height *= animScale;
+                radius *= animScale;
+                fontSize *= animScale;
+                color = Fade(color, animOpacity);
+            }
+        }
         var animate = anim is not null && !string.IsNullOrEmpty(anim.Mode) && !anim.Mode.Equals("none", StringComparison.OrdinalIgnoreCase);
         if (animate && !string.IsNullOrWhiteSpace(anim!.Condition) && CustomContext is not null)
         {
