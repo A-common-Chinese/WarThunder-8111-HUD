@@ -551,6 +551,28 @@ public sealed class HudGeometry
             case "dataBlock" when _opt.ShowDataBlock:
                 AddDataBlock(prims, c.Snapshot, c.Cx, c.Cy, c.PxDeg, c.Font);
                 break;
+            case "navFriendly":
+                AddNavFriendly(prims, c.Cx, c.Cy, c.PxDeg, c.Font, c.FontSmall);
+                break;
+            case "navEnemy":
+                AddNavEnemy(prims, c.Cx, c.Cy, c.PxDeg, c.Font, c.FontSmall);
+                break;
+            case "navUnits":
+                AddNavUnits(prims, c.Cx, c.Cy, c.PxDeg, c.FontSmall);
+                break;
+            case "edgeReturn":
+                AddEdgeReturn(prims, c.Cx, c.Cy, c.PxDeg, c.Font);
+                break;
+            case "bottomAlerts":
+                AddGearFlaps(prims, c.Cx, c.Cy, c.PxDeg, c.Font);
+                AddConfigDebug(prims, c.Cx, c.Cy, c.PxDeg, c.FontSmall);
+                AddTerrainAlerts(prims, c.Cx, c.Cy, c.PxDeg, c.Font);
+                AddNotice(prims, c.Cx, c.Cy, c.PxDeg, c.Font);
+                break;
+            case "speedAlerts":
+                AddOverspeedAlert(prims, c.Cx, c.Cy, c.PxDeg, c.Font);
+                AddStallAlert(prims, c.Cx, c.Cy, c.PxDeg, c.Font);
+                break;
         }
     }
 
@@ -685,20 +707,19 @@ public sealed class HudGeometry
         if (_opt.FormationAssist)
             Tag("bottomAlerts", () => AddFormationAssist(prims, s, cx, cy, pxDeg, line, fontSmall));
         if (_opt.ShowSourceLabel)
-            Tag("sourceLabel", () => AddSourceLabel(prims, att, cx, cy, pxDeg, fontSmall));
-        TagLastText("bottomAlerts", "gearFlaps", () => AddGearFlaps(prims, cx, cy, pxDeg, font));
-        Tag("bottomAlerts", () => AddConfigDebug(prims, cx, cy, pxDeg, fontSmall));
-        AddNavigation(prims, cx, cy, pxDeg, font, fontSmall);
-        if (ModuleEnabled("bottomAlerts"))
+            Tag("sourceLabel", () => AddSourceLabel(prims, att, cx, cy, pxDeg, font));
+
+        var extraModules = new[]
         {
-            TagLastText("bottomAlerts", "terrain", () => AddTerrainAlerts(prims, cx, cy, pxDeg, font));
-            TagLastText("bottomAlerts", "notice", () => AddNotice(prims, cx, cy, pxDeg, font));
-        }
-        if (ModuleEnabled("speedAlerts"))
+            "navFriendly", "navEnemy", "navUnits", "edgeReturn",
+            "bottomAlerts", "speedAlerts",
+        };
+        foreach (var moduleId in extraModules)
         {
-            TagLastText("speedAlerts", "text", () => AddOverspeedAlert(prims, cx, cy, pxDeg, font));
-            TagLastText("speedAlerts", "text", () => AddStallAlert(prims, cx, cy, pxDeg, font));
+            if (!ModuleEnabled(moduleId)) continue;
+            Tag(moduleId, () => DrawModule(moduleId, prims, drawContext));
         }
+
         AddSplash(prims, cx, cy, pxDeg, font, line);
 
         return prims;
@@ -2282,6 +2303,83 @@ public sealed class HudGeometry
             _opt.DangerColor, lineWidth, pxDeg);
         AddBoxedTextFixed(prims, tapeRight - 2.0 * pxDeg - rsW * pxDeg, y, rsW, L10n.Get(LangScope.Alerts, "reducespeed"),
             font * 0.92, _opt.DangerColor, lineWidth, pxDeg);
+    }
+
+    private (double X, double Y, double Font, double FontSmall) NavLayout(
+        double cx, double cy, double pxDeg, double font, double fontSmall)
+    {
+        var lay = _opt.Layout;
+        font *= lay.NavScale;
+        fontSmall *= lay.NavScale;
+        var x = cx + 7.8 * pxDeg;
+        var y = cy + 10.4 * pxDeg + 2.0 * _blend * pxDeg + lay.NavOffsetY * pxDeg;
+        return (x, y, font, fontSmall);
+    }
+
+    private void AddNavFriendly(List<HudPrim> prims, double cx, double cy, double pxDeg, double font, double fontSmall)
+    {
+        var (x, y, _, fs) = NavLayout(cx, cy, pxDeg, font, fontSmall);
+        if (string.IsNullOrEmpty(_opt.NavFriendly)) return;
+        prims.Add(new HudPrim
+        {
+            Kind = HudPrimKind.Text, Text = _opt.NavFriendly,
+            ModuleId = "navFriendly", SlotId = "value",
+            Align = HudAlign.Left, FontSize = fs, Color = Fade(_opt.Color, 0.85),
+            Points = { (x, y) },
+        });
+    }
+
+    private void AddNavEnemy(List<HudPrim> prims, double cx, double cy, double pxDeg, double font, double fontSmall)
+    {
+        var (x, y, _, fs) = NavLayout(cx, cy, pxDeg, font, fontSmall);
+        if (!string.IsNullOrEmpty(_opt.NavFriendly)) y += 1.55 * pxDeg;
+        if (string.IsNullOrEmpty(_opt.NavEnemy)) return;
+        if (_opt.EnemyAirfieldAlert)
+        {
+            if ((Environment.TickCount64 / 300) % 2 != 0) return;
+            double lw = Math.Max(1.0, 0.045 * pxDeg);
+            AddBoxedText(prims, x, y, _opt.NavEnemy, fs * 0.95, HudAlign.Left, _opt.WarnColor, lw, pxDeg);
+            if (prims.Count > 0 && prims[^1].Kind == HudPrimKind.Text)
+            { prims[^1].ModuleId = "navEnemy"; prims[^1].SlotId = "value"; }
+            return;
+        }
+        prims.Add(new HudPrim
+        {
+            Kind = HudPrimKind.Text, Text = _opt.NavEnemy,
+            ModuleId = "navEnemy", SlotId = "value",
+            Align = HudAlign.Left, FontSize = fs, Color = Fade(_opt.WarnColor, 0.9),
+            Points = { (x, y) },
+        });
+    }
+
+    private void AddNavUnits(List<HudPrim> prims, double cx, double cy, double pxDeg, double fontSmall)
+    {
+        var (x, y, _, fs) = NavLayout(cx, cy, pxDeg, fontSmall, fontSmall);
+        if (!string.IsNullOrEmpty(_opt.NavFriendly)) y += 1.55 * pxDeg;
+        if (!string.IsNullOrEmpty(_opt.NavEnemy)) y += 1.55 * pxDeg;
+        foreach (var unit in new[] { _opt.NavUnit1, _opt.NavUnit2 })
+        {
+            if (string.IsNullOrEmpty(unit)) continue;
+            prims.Add(new HudPrim
+            {
+                Kind = HudPrimKind.Text, Text = unit,
+                ModuleId = "navUnits", SlotId = "value",
+                Align = HudAlign.Left, FontSize = fs * 0.92, Color = Fade(_opt.Color, 0.80),
+                Points = { (x, y) },
+            });
+            y += 1.45 * pxDeg;
+        }
+    }
+
+    private void AddEdgeReturn(List<HudPrim> prims, double cx, double cy, double pxDeg, double font)
+    {
+        var (_, _, nf, _) = NavLayout(cx, cy, pxDeg, font, font);
+        if (!_opt.EdgeWarning || !(_opt.ForceTransitVisible || (Environment.TickCount64 / 320) % 2 == 0)) return;
+        double lineWidth = Math.Max(1.0, 0.045 * pxDeg);
+        AddBoxedText(prims, cx, cy + 6.5 * pxDeg,
+            L10n.Get(LangScope.Alerts, "return") + " " + _opt.EdgeArrow, nf, HudAlign.Center, _opt.DangerColor, lineWidth, pxDeg);
+        if (prims.Count > 0 && prims[^1].Kind == HudPrimKind.Text)
+        { prims[^1].ModuleId = "edgeReturn"; prims[^1].SlotId = "value"; }
     }
 
     private void AddNavigation(List<HudPrim> prims, double cx, double cy, double pxDeg, double font, double fontSmall)
