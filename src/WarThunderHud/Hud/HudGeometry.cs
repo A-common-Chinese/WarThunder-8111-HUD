@@ -514,6 +514,46 @@ public sealed class HudGeometry
             || (modules.TryGetValue(moduleId, out var module) && module.Enabled);
     }
 
+    private readonly record struct ModuleDrawContext(
+        TelemetrySnapshot Snapshot,
+        AttitudeSolution Ladder,
+        AttitudeSolution Horizon,
+        AttitudeSolution Bank,
+        double Cx, double Cy, double CyLadder,
+        double PxDeg, double Line, double Font, double FontSmall,
+        double AttAlpha, double LadderStep);
+
+    private void DrawModule(string moduleId, List<HudPrim> prims, ModuleDrawContext c)
+    {
+        switch (moduleId)
+        {
+            case "pitchLadder" when _opt.ShowPitchLadder && c.AttAlpha > 0.05:
+                AddPitchLadder(prims, c.Ladder, c.Cx, c.CyLadder, c.PxDeg, c.Line, c.Font, c.AttAlpha, c.LadderStep);
+                break;
+            case "horizon" when _opt.ShowPitchLadder && _opt.ShowHorizon && c.AttAlpha > 0.05:
+                AddHorizon(prims, c.Horizon, c.Cx, c.CyLadder, c.PxDeg, c.Line, c.AttAlpha);
+                break;
+            case "bankScale" when _opt.ShowBankScale && c.AttAlpha > 0.05:
+                AddBankScale(prims, c.Bank, c.Cx, c.Cy, c.PxDeg, c.Line, c.FontSmall, c.AttAlpha);
+                break;
+            case "heading" when _opt.ShowHeadingTape:
+                AddHeadingTape(prims, c.Snapshot, c.Cx, c.Cy, c.PxDeg, c.Line, c.Font, c.FontSmall);
+                break;
+            case "speedTape" when _opt.ShowSpeedTape:
+                AddSpeedTape(prims, c.Snapshot, c.Cx, c.Cy, c.PxDeg, c.Line, c.Font, c.FontSmall);
+                break;
+            case "altTape" when _opt.ShowAltTape:
+                AddAltTape(prims, c.Snapshot, c.Cx, c.Cy, c.PxDeg, c.Line, c.Font, c.FontSmall);
+                break;
+            case "fpm" when _opt.ShowFpm:
+                AddFpm(prims, c.Snapshot, c.Cx, c.Cy, c.PxDeg, c.Line);
+                break;
+            case "dataBlock" when _opt.ShowDataBlock:
+                AddDataBlock(prims, c.Snapshot, c.Cx, c.Cy, c.PxDeg, c.Font);
+                break;
+        }
+    }
+
     public List<HudPrim> Build(TelemetrySnapshot s, AttitudeSolution att, int width, int height)
     {
         var prims = new List<HudPrim>();
@@ -634,25 +674,16 @@ public sealed class HudGeometry
         var attLadder = ApplyAnimatedSource(att, "pitchLadder", bank: false);
         var attHorizon = ApplyAnimatedSource(att, "horizon", bank: false);
         var attBank = ApplyAnimatedSource(att, "bankScale", bank: true);
-        if (_opt.ShowPitchLadder && ModuleEnabled("pitchLadder") && attAlpha > 0.05)
-            Tag("pitchLadder", () => AddPitchLadder(prims, attLadder, cx, cyLadder, pxDeg, line, font, attAlpha, ladderStep));
-        // 地平线与俯仰梯同开关：关掉俯仰梯时一起隐藏，避免只剩一条孤线
-        if (_opt.ShowPitchLadder && _opt.ShowHorizon && ModuleEnabled("horizon") && attAlpha > 0.05)
-            Tag("horizon", () => AddHorizon(prims, attHorizon, cx, cyLadder, pxDeg, line, attAlpha));
-        if (_opt.ShowBankScale && ModuleEnabled("bankScale") && attAlpha > 0.05)
-            Tag("bankScale", () => AddBankScale(prims, attBank, cx, cy, pxDeg, line, fontSmall, attAlpha));
-        if (_opt.ShowHeadingTape && ModuleEnabled("heading"))
-            Tag("heading", () => AddHeadingTape(prims, s, cx, cy, pxDeg, line, font, fontSmall));
+        var drawContext = new ModuleDrawContext(
+            s, attLadder, attHorizon, attBank, cx, cy, cyLadder,
+            pxDeg, line, font, fontSmall, attAlpha, ladderStep);
+        foreach (var moduleId in WtHud.Customization.HudAnimationModuleRegistry.CoreDrawOrder)
+        {
+            if (!ModuleEnabled(moduleId)) continue;
+            Tag(moduleId, () => DrawModule(moduleId, prims, drawContext));
+        }
         if (_opt.FormationAssist)
             Tag("bottomAlerts", () => AddFormationAssist(prims, s, cx, cy, pxDeg, line, fontSmall));
-        if (_opt.ShowSpeedTape && ModuleEnabled("speedTape"))
-            Tag("speedTape", () => AddSpeedTape(prims, s, cx, cy, pxDeg, line, font, fontSmall));
-        if (_opt.ShowAltTape && ModuleEnabled("altTape"))
-            Tag("altTape", () => AddAltTape(prims, s, cx, cy, pxDeg, line, font, fontSmall));
-        if (_opt.ShowFpm && ModuleEnabled("fpm"))
-            Tag("fpm", () => AddFpm(prims, s, cx, cy, pxDeg, line));
-        if (_opt.ShowDataBlock && ModuleEnabled("dataBlock"))
-            Tag("dataBlock", () => AddDataBlock(prims, s, cx, cy, pxDeg, font));
         if (_opt.ShowSourceLabel)
             Tag("sourceLabel", () => AddSourceLabel(prims, att, cx, cy, pxDeg, fontSmall));
         TagLastText("bottomAlerts", "gearFlaps", () => AddGearFlaps(prims, cx, cy, pxDeg, font));

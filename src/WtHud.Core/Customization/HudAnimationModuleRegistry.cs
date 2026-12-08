@@ -37,6 +37,13 @@ public static class HudAnimationModuleRegistry
         Def("navUnits", "地面单位", HudModuleKind.NavReadout, "bottom.right"),
     ];
 
+    /// <summary>几何层按这个顺序分发核心动画模块；后续可完全由布局列表决定。</summary>
+    public static readonly IReadOnlyList<string> CoreDrawOrder =
+    [
+        "pitchLadder", "horizon", "bankScale", "heading",
+        "speedTape", "altTape", "fpm", "dataBlock",
+    ];
+
     private static readonly Dictionary<string, HudAnimationModuleDefinition> ById =
         All.ToDictionary(d => d.Id, StringComparer.Ordinal);
 
