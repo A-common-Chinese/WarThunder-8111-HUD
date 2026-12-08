@@ -52,8 +52,10 @@ internal static class UpdateTray
     private static async Task CheckAsync(bool manual)
     {
         if (_tray is null) return;
-        var result = await UpdateChecker.CheckAsync(_currentVersion,
-            new[] { "https://github.com/A-common-Chinese/WarThunder-8111-HUD/releases/latest/download/update-manifest.json" });
+        var manifestUrl = Environment.GetEnvironmentVariable("WTHUD_UPDATE_MANIFEST_URL");
+        if (string.IsNullOrWhiteSpace(manifestUrl))
+            manifestUrl = "https://github.com/A-common-Chinese/WarThunder-8111-HUD/releases/latest/download/update-manifest.json";
+        var result = await UpdateChecker.CheckAsync(_currentVersion, new[] { manifestUrl });
         if (!result.UpdateAvailable || result.Manifest is null)
         {
             if (manual && result.Error is not null)

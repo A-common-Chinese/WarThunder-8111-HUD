@@ -3,6 +3,7 @@ param(
     [Parameter(Mandatory = $true)][string]$Version,
     [string]$OutputDirectory = "",
     [string]$MinVersion = "0.7.0",
+    [string]$Tag = "",
     [string]$NotesUrl = ""
 )
 
@@ -12,8 +13,9 @@ if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
     $OutputDirectory = Join-Path $root "dist\update"
 }
 if (-not (Test-Path $Setup)) { throw "setup not found: $Setup" }
+if ([string]::IsNullOrWhiteSpace($Tag)) { $Tag = "v$Version" }
 if ([string]::IsNullOrWhiteSpace($NotesUrl)) {
-    $NotesUrl = "https://github.com/A-common-Chinese/WarThunder-8111-HUD/releases/tag/v$Version"
+    $NotesUrl = "https://github.com/A-common-Chinese/WarThunder-8111-HUD/releases/tag/$Tag"
 }
 New-Item -ItemType Directory -Force $OutputDirectory | Out-Null
 
@@ -28,7 +30,7 @@ $manifest = [ordered]@{
     notesUrl = $NotesUrl
     assets = [ordered]@{
         installer = [ordered]@{
-            url = "https://github.com/A-common-Chinese/WarThunder-8111-HUD/releases/download/v$Version/WtHud-$Version-setup.exe"
+            url = "https://github.com/A-common-Chinese/WarThunder-8111-HUD/releases/download/$Tag/WtHud-$Version-setup.exe"
             mirrors = @()
             sha256 = $hash
             size = $item.Length
