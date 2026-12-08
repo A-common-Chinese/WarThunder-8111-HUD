@@ -1053,7 +1053,9 @@ public sealed partial class EditorWindow : System.Windows.Window
         preset.SelectionChanged += (_, _) =>
         {
             if (preset.SelectedItem is not HudAnimationPreset choice) return;
+            var condition = module.Animation?.Condition;
             module.Animation = choice.Create();
+            if (module.Animation is not null) module.Animation.Condition = condition;
             MarkDirty();
             BuildTree();
             SelectModule(module.Id);
@@ -1099,7 +1101,12 @@ public sealed partial class EditorWindow : System.Windows.Window
     private void KeyframeEditor(HudModuleDef module)
     {
         module.Animation ??= new HudAnimationSpec();
-        var frames = module.Animation.Keyframes;
+        KeyframeEditor(module.Animation);
+    }
+
+    private void KeyframeEditor(HudAnimationSpec animation)
+    {
+        var frames = animation.Keyframes;
         var grid = new DataGrid
         {
             AutoGenerateColumns = false,
@@ -1217,6 +1224,30 @@ public sealed partial class EditorWindow : System.Windows.Window
 
     private void CustomPartAnimationFields(HudElementDef element)
     {
+        var currentPreset = HudAnimationPresets.Match(element.Animation) ?? HudAnimationPresets.Find("none");
+        var preset = new ComboBox
+        {
+            ItemsSource = HudAnimationPresets.All,
+            DisplayMemberPath = nameof(HudAnimationPreset.Name),
+            SelectedItem = currentPreset,
+            Width = 220,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        preset.SelectionChanged += (_, _) =>
+        {
+            if (preset.SelectedItem is not HudAnimationPreset choice) return;
+            var condition = element.Animation?.Condition;
+            element.Animation = choice.Create();
+            if (element.Animation is not null) element.Animation.Condition = condition;
+            MarkDirty();
+            if (FindCustomParent(element) is { } parent)
+            {
+                BuildTree();
+                SelectModule(parent.Id);
+            }
+        };
+        AddRow("部件动画预设", preset);
+
         var mode = new ComboBox
         {
             ItemsSource = new[] { "none", "blink", "pulse" },
@@ -1242,6 +1273,8 @@ public sealed partial class EditorWindow : System.Windows.Window
             element.Animation.Condition = string.IsNullOrWhiteSpace(v) ? null : v;
             MarkDirty();
         }, mono: true);
+        element.Animation ??= new HudAnimationSpec();
+        KeyframeEditor(element.Animation);
     }
 
     private void ParamField(HudModuleDef module, string key, string label, double fallback)
