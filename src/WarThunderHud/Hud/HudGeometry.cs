@@ -550,6 +550,17 @@ public sealed class HudGeometry
         double lineWidth = Param("lineWidth", 1);
         double px = c.Cx + xDeg * c.PxDeg;
         double py = c.Cy + yDeg * c.PxDeg;
+        var color = _opt.Color;
+        var anim = element?.Animation ?? module.Animation;
+        if (anim is not null && !string.IsNullOrEmpty(anim.Mode) && !anim.Mode.Equals("none", StringComparison.OrdinalIgnoreCase))
+        {
+            double t = Environment.TickCount64 / 1000.0 * Math.Max(0.01, anim.Speed);
+            double phase = anim.Mode.Equals("blink", StringComparison.OrdinalIgnoreCase)
+                ? (t % 2.0 < 1.0 ? 1.0 : 0.0)
+                : 0.5 + 0.5 * Math.Sin(t * Math.PI * 2.0);
+            double alpha = Math.Clamp(anim.Min + (anim.Max - anim.Min) * phase, 0, 1);
+            color = Fade(_opt.Color, alpha);
+        }
         var shape = element?.Slots.TryGetValue("shape", out var es) == true
             ? es.Text?.Literal ?? "text"
             : module.Slots.TryGetValue("shape", out var ms) ? ms.Text?.Literal ?? "text" : "text";
@@ -567,21 +578,21 @@ public sealed class HudGeometry
         switch (shape)
         {
             case "line":
-                Add(new HudPrim { Kind = HudPrimKind.Line, Width = lineWidth, Color = _opt.Color,
+                Add(new HudPrim { Kind = HudPrimKind.Line, Width = lineWidth, Color = color,
                     Points = { (px - width / 2, py), (px + width / 2, py) } }, "shape");
                 break;
             case "circle":
                 Add(new HudPrim { Kind = HudPrimKind.Circle, Radius = radius, Width = lineWidth,
-                    Color = _opt.Color, Points = { (px, py) } }, "shape");
+                    Color = color, Points = { (px, py) } }, "shape");
                 break;
             case "cross":
-                Add(new HudPrim { Kind = HudPrimKind.Line, Width = lineWidth, Color = _opt.Color,
+                Add(new HudPrim { Kind = HudPrimKind.Line, Width = lineWidth, Color = color,
                     Points = { (px - width / 2, py), (px + width / 2, py) } }, "shape");
-                Add(new HudPrim { Kind = HudPrimKind.Line, Width = lineWidth, Color = _opt.Color,
+                Add(new HudPrim { Kind = HudPrimKind.Line, Width = lineWidth, Color = color,
                     Points = { (px, py - height / 2), (px, py + height / 2) } }, "shape");
                 break;
             case "box":
-                Add(new HudPrim { Kind = HudPrimKind.Polyline, Width = lineWidth, Color = _opt.Color,
+                Add(new HudPrim { Kind = HudPrimKind.Polyline, Width = lineWidth, Color = color,
                     Points = { (px - width / 2, py - height / 2), (px + width / 2, py - height / 2),
                                (px + width / 2, py + height / 2), (px - width / 2, py + height / 2),
                                (px - width / 2, py - height / 2) } }, "shape");
@@ -590,7 +601,7 @@ public sealed class HudGeometry
                 Add(new HudPrim
                 {
                     Kind = HudPrimKind.Text, Text = text, Align = HudAlign.Center,
-                    FontSize = fontSize, Color = _opt.Color, Points = { (px, py) },
+                    FontSize = fontSize, Color = color, Points = { (px, py) },
                 }, "value");
                 break;
         }

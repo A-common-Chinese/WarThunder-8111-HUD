@@ -216,6 +216,29 @@ public sealed class HudAimOverride
 }
 
 [TypeConverter(typeof(ExpandableObjectConverter))]
+
+/// <summary>自定义模块的简单时间动画。第一版只做闪烁/呼吸，关键帧后续扩展。</summary>
+public sealed class HudAnimationSpec
+{
+    [DisplayName("动画模式")]
+    [Description("none / blink / pulse")]
+    [JsonPropertyName("mode")] public string Mode { get; set; } = "none";
+
+    [DisplayName("速度")]
+    [Description("每秒周期数；1 = 每秒一次")]
+    [JsonPropertyName("speed")] public double Speed { get; set; } = 1.0;
+
+    [DisplayName("最暗")]
+    [Description("透明度下限，0..1")]
+    [JsonPropertyName("min")] public double Min { get; set; } = 0.2;
+
+    [DisplayName("最亮")]
+    [Description("透明度上限，0..1")]
+    [JsonPropertyName("max")] public double Max { get; set; } = 1.0;
+
+    public override string ToString() => $"{Mode} · {Speed:0.##}";
+}
+
 public sealed class HudRegionDef
 {
     [DisplayName("对齐锚点")]
@@ -345,6 +368,10 @@ public sealed class HudElementDef
     [Description("瞄准模式下的额外布局覆盖；null = 不额外移动")]
     [JsonPropertyName("aim")] public HudAimOverride? Aim { get; set; }
 
+    [DisplayName("动画")]
+    [Description("自定义模块的简单时间动画；null = 不启用")]
+    [JsonPropertyName("animation")] public HudAnimationSpec? Animation { get; set; }
+
     [Browsable(false)]
 [DisplayName("槽位")]
     [Description("这一块里可单独设置的内容")]
@@ -403,6 +430,10 @@ public sealed class HudModuleDef
     [DisplayName("瞄准模式")]
     [Description("瞄准模式下的额外布局覆盖；null = 不额外移动")]
     [JsonPropertyName("aim")] public HudAimOverride? Aim { get; set; }
+
+    [DisplayName("动画")]
+    [Description("自定义模块的简单时间动画；null = 不启用")]
+    [JsonPropertyName("animation")] public HudAnimationSpec? Animation { get; set; }
 
     [JsonIgnore] public HudModuleCategory Category => Kind.CategoryOf();
 }

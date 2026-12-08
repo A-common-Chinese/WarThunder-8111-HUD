@@ -383,6 +383,7 @@ public sealed partial class EditorWindow : System.Windows.Window
             }
         };
         AddRow("图元", combo);
+        CustomAnimationFields(module);
         var addPart = new Button { Content = "添加图元", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 0) };
         addPart.Click += (_, _) => AddCustomPart(module);
         AddRow("多图元", addPart);
@@ -407,6 +408,37 @@ public sealed partial class EditorWindow : System.Windows.Window
     private HudModuleDef? FindCustomParent(HudElementDef element) =>
         _set.Layout.Modules.Values.FirstOrDefault(m =>
             m.Kind == HudModuleKind.Custom && m.Elements.Values.Contains(element));
+
+    private void CustomAnimationFields(HudModuleDef module)
+    {
+        var mode = new ComboBox
+        {
+            ItemsSource = new[] { "none", "blink", "pulse" },
+            SelectedItem = module.Animation?.Mode ?? "none",
+            Width = 180,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        mode.SelectionChanged += (_, _) =>
+        {
+            if (mode.SelectedItem is not string value) return;
+            if (value == "none")
+            {
+                module.Animation = null;
+            }
+            else
+            {
+                module.Animation ??= new HudAnimationSpec();
+                module.Animation.Mode = value;
+            }
+            MarkDirty();
+        };
+        AddRow("动画", mode);
+
+        var anim = module.Animation ?? new HudAnimationSpec();
+        NumberField("动画速度", anim.Speed, v => { module.Animation ??= new HudAnimationSpec(); module.Animation.Speed = v; MarkDirty(); });
+        NumberField("动画最暗", anim.Min, v => { module.Animation ??= new HudAnimationSpec(); module.Animation.Min = Math.Clamp(v, 0, 1); MarkDirty(); });
+        NumberField("动画最亮", anim.Max, v => { module.Animation ??= new HudAnimationSpec(); module.Animation.Max = Math.Clamp(v, 0, 1); MarkDirty(); });
+    }
 
     private void AddCustomPart(HudModuleDef module)
     {
