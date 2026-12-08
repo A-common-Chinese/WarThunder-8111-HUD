@@ -141,7 +141,7 @@ public sealed class HudOptions
 
     /// <summary>
     /// 俯仰梯 + 地平线 + 机头基准线的**用户上下偏移**（度，向上为正）。
-    /// <para>与瞄准布局的自动下压（<see cref="ZoomLadderDropDeg"/> × blend）叠加 ——
+    /// <para>与瞄准布局的自动下压（<c>aimDropDeg</c> × blend）叠加 ——
     /// 用户调到哪，瞄准布局也跟着偏同样的量，手感一致。</para>
     /// <para>只平移、不缩放：整块一起搬，机头基准线对准的刻度仍是当前俯仰，读数不错。
     /// 代价是平飞时 0° 线与真实地平线错开这个量（产品里瞄准布局压 5° 已经接受过）。</para>
@@ -473,12 +473,6 @@ public sealed class HudGeometry
     private const double NoseRefOuterDeg = 8.8;
 
     // Aiming (zoom) layout overrides.
-    private const double ZoomTapeOffsetDeg = 19.0;
-    private const double ZoomHeadingOffsetDeg = ZoomHeadingPushDeg;
-    private const double ZoomLadderDropDeg = 5.0;
-    private const double ZoomBankRadiusDeg = 17.2;   // 2x the normal bank-scale radius
-    private const double ZoomBankUpDeg = 0.5;        // whole bank scale lifts this much
-    private const double ZoomHeadingPushDeg = 19.5;  // keeps the heading tape clear of it
 
     private readonly HudOptions _opt;
     private readonly HudCalibration _cal;
@@ -548,23 +542,23 @@ public sealed class HudGeometry
         // 位置偏移只作用普通模式：瞄准模式（blend→1）下平滑归零，块回到瞄准布局默认位置，
         // 不叠加用户自定义偏移（否则会和瞄准布局的外推叠加飘出屏幕）。
         // 字号缩放不归零（只变大不位移）；俯仰梯偏移维持「叠加瞄准布局」的旧决策，不在这里处理。
-        _tapeOffsetDeg = TapeOffsetDeg + (ZoomTapeOffsetDeg - TapeOffsetDeg) * blend;
+        _tapeOffsetDeg = TapeOffsetDeg + (ModuleParam("speedTape", "aimOffsetDeg", 0.0) - TapeOffsetDeg) * blend;
         double speedOffset = ModuleParam("speedTape", "offsetDeg", TapeOffsetDeg);
-        double speedAimOffset = ModuleParam("speedTape", "aimOffsetDeg", ZoomTapeOffsetDeg);
+        double speedAimOffset = ModuleParam("speedTape", "aimOffsetDeg", 0.0);
         _speedOffsetDeg = speedOffset + (speedAimOffset - speedOffset) * blend;
         double altOffset = ModuleParam("altTape", "offsetDeg", TapeOffsetDeg);
-        double altAimOffset = ModuleParam("altTape", "aimOffsetDeg", ZoomTapeOffsetDeg);
+        double altAimOffset = ModuleParam("altTape", "aimOffsetDeg", 0.0);
         _altOffsetDeg = altOffset + (altAimOffset - altOffset) * blend;
         double headingOffset = ModuleParam("heading", "offsetDeg", HeadingOffsetDeg);
-        double headingAimOffset = ModuleParam("heading", "aimOffsetDeg", ZoomHeadingOffsetDeg);
+        double headingAimOffset = ModuleParam("heading", "aimOffsetDeg", 0.0);
         _headingOffsetDeg = headingOffset + (headingAimOffset - headingOffset) * blend;
-        double ladderAimDrop = ModuleParam("pitchLadder", "aimDropDeg", ZoomLadderDropDeg);
+        double ladderAimDrop = ModuleParam("pitchLadder", "aimDropDeg", 0.0);
         _ladderCenterOffsetPx = ladderAimDrop * pxDeg * blend
                                 + _opt.LadderOffsetYDeg * pxDeg;
         double bankRadius = ModuleParam("bankScale", "radiusDeg", BankRadiusDeg);
-        double bankAimRadius = ModuleParam("bankScale", "aimRadiusDeg", ZoomBankRadiusDeg);
+        double bankAimRadius = ModuleParam("bankScale", "aimRadiusDeg", 0.0);
         _bankRadiusDeg = bankRadius + (bankAimRadius - bankRadius) * blend;
-        _bankCenterUpPx = ModuleParam("bankScale", "aimCenterUpDeg", ZoomBankUpDeg) * pxDeg * blend;
+        _bankCenterUpPx = ModuleParam("bankScale", "aimCenterUpDeg", 0.0) * pxDeg * blend;
         double cyLadder = cy + _ladderCenterOffsetPx;
         double ladderStep = Math.Max(1.0, ModuleParam("pitchLadder", "rungStepDeg", 5.0));
 
