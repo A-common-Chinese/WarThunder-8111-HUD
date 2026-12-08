@@ -1363,9 +1363,11 @@ public static partial class Program
         // Windows paint the arrow cursor over the game. Redirect output to a log file and
         // hide the console, then give focus back to the game.
         var logPath = Path.Combine(WtHud.AppPaths.DataDirectory, "wthud-overlay.log");
+        var consoleOut = Console.Out;
         try
         {
-            Console.SetOut(TextWriter.Synchronized(new StreamWriter(logPath, false, new System.Text.UTF8Encoding(false)) { AutoFlush = true }));
+            var fileOut = new StreamWriter(logPath, false, new System.Text.UTF8Encoding(false)) { AutoFlush = true };
+            Console.SetOut(TextWriter.Synchronized(new TeeTextWriter(consoleOut, fileOut)));
         }
         catch
         {
@@ -1375,7 +1377,8 @@ public static partial class Program
             try
             {
                 var alt = Path.Combine(WtHud.AppPaths.DataDirectory, $"wthud-overlay-{Environment.ProcessId}.log");
-                Console.SetOut(TextWriter.Synchronized(new StreamWriter(alt, false, new System.Text.UTF8Encoding(false)) { AutoFlush = true }));
+                var altOut = new StreamWriter(alt, false, new System.Text.UTF8Encoding(false)) { AutoFlush = true };
+                Console.SetOut(TextWriter.Synchronized(new TeeTextWriter(consoleOut, altOut)));
                 Log.Warn("主日志文件被占用，本次日志改写到带 pid 的备用文件", ("file", Path.GetFileName(alt)));
             }
             catch { }
