@@ -20,6 +20,7 @@ public sealed partial class EditorWindow : System.Windows.Window
     {
         _set = set;
         InitializeComponent();
+        try { UpdateCheckMenuItem.IsChecked = HudConfig.Load().UpdateCheckOnStartup; } catch { }
         BuildTree();
         InitInlineTabs();
         InitModuleDragDrop();
@@ -366,6 +367,15 @@ public sealed partial class EditorWindow : System.Windows.Window
             MarkDirty();
             StatusText.Text = "已读取配置：" + Path.GetFileName(dialog.FileName);
         }
+    }
+
+    private void OnToggleUpdateCheck(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem item) return;
+        var cfg = HudConfig.Load();
+        cfg.UpdateCheckOnStartup = item.IsChecked;
+        var result = cfg.Save();
+        StatusText.Text = result.Ok ? "已保存更新检查设置" : "保存设置失败";
     }
 
     private void OnAddGroup(object sender, RoutedEventArgs e)
