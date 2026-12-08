@@ -385,6 +385,10 @@ public sealed class HudModuleDef
     [Description("false = 这个动画模块不生成；默认 true")]
     [JsonPropertyName("enabled")] public bool Enabled { get; set; } = true;
 
+    [DisplayName("绘制顺序")]
+    [Description("数值越小越先绘制；0 = 使用内置默认顺序")]
+    [JsonPropertyName("order")] public int Order { get; set; }
+
     [DisplayName("参数")]
     [Description("动画模块的几何参数，例如 radiusDeg / spanDeg / rungStepDeg")]
     [JsonPropertyName("parameters")] public Dictionary<string, double> Parameters { get; set; } = new();

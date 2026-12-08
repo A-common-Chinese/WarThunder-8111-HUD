@@ -142,6 +142,7 @@ public sealed partial class EditorWindow : System.Windows.Window
                 InspectorTitle.Text = "模块 · " + ModuleName(module.Id);
                 ReadOnlyLine("类型", module.Kind.ToString());
                 BoolField("启用模块", module.Enabled, v => { module.Enabled = v; MarkDirty(); });
+                NumberField("绘制顺序", module.Order, v => { module.Order = (int)Math.Round(v); MarkDirty(); });
                 ReadOnlyLine("归属", module.Group);
                 NumberField("缩放", module.Scale, v => { module.Scale = v; MarkDirty(); });
                 OffsetFields(module.Offset, v => { module.Offset = v; MarkDirty(); });

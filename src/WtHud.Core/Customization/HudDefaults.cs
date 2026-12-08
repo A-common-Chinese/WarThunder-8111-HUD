@@ -88,6 +88,7 @@ public static class HudDefaults
             _ => null,
         };
         if (module is null) return null;
+        module.Order = HudAnimationModuleRegistry.DefaultDrawOrder.GetValueOrDefault(id);
         foreach (var parameter in HudAnimationModuleCatalog.For(id))
             module.Parameters[parameter.Key] = parameter.Default;
         return module;

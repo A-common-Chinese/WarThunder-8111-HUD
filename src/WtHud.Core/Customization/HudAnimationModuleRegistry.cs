@@ -37,7 +37,27 @@ public static class HudAnimationModuleRegistry
         Def("navUnits", "地面单位", HudModuleKind.NavReadout, "bottom.right"),
     ];
 
-    /// <summary>几何层按这个顺序分发核心动画模块；后续可完全由布局列表决定。</summary>
+    /// <summary>内置默认绘制顺序；布局模块的 order=0 时使用。</summary>
+    public static readonly IReadOnlyDictionary<string, int> DefaultDrawOrder =
+        new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["pitchLadder"] = 10,
+            ["horizon"] = 20,
+            ["bankScale"] = 30,
+            ["heading"] = 40,
+            ["speedTape"] = 50,
+            ["altTape"] = 60,
+            ["fpm"] = 70,
+            ["dataBlock"] = 80,
+            ["navFriendly"] = 90,
+            ["navEnemy"] = 100,
+            ["navUnits"] = 110,
+            ["edgeReturn"] = 120,
+            ["bottomAlerts"] = 130,
+            ["speedAlerts"] = 140,
+        };
+
+    /// <summary>兼容旧代码的绘制顺序列表。</summary>
     public static readonly IReadOnlyList<string> CoreDrawOrder =
     [
         "pitchLadder", "horizon", "bankScale", "heading",

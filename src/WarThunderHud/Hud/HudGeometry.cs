@@ -699,26 +699,30 @@ public sealed class HudGeometry
         var drawContext = new ModuleDrawContext(
             s, attLadder, attHorizon, attBank, cx, cy, cyLadder,
             pxDeg, line, font, fontSmall, attAlpha, ladderStep);
-        foreach (var moduleId in WtHud.Customization.HudAnimationModuleRegistry.CoreDrawOrder)
+        var layout = Customization?.EffectiveLayout;
+        if (layout is not null)
         {
-            if (!ModuleEnabled(moduleId)) continue;
-            Tag(moduleId, () => DrawModule(moduleId, prims, drawContext));
+            foreach (var module in layout.Modules.Values
+                         .Where(m => WtHud.Customization.HudAnimationModuleRegistry.DefaultDrawOrder.ContainsKey(m.Id))
+                         .OrderBy(m => m.Order != 0 ? m.Order
+                             : WtHud.Customization.HudAnimationModuleRegistry.DefaultDrawOrder[m.Id])
+                         .ThenBy(m => m.Id, StringComparer.Ordinal))
+            {
+                if (!module.Enabled) continue;
+                var id = module.Id;
+                Tag(id, () => DrawModule(id, prims, drawContext));
+            }
+        }
+        else
+        {
+            foreach (var id in WtHud.Customization.HudAnimationModuleRegistry.DefaultDrawOrder
+                         .OrderBy(p => p.Value).Select(p => p.Key))
+                Tag(id, () => DrawModule(id, prims, drawContext));
         }
         if (_opt.FormationAssist)
             Tag("bottomAlerts", () => AddFormationAssist(prims, s, cx, cy, pxDeg, line, fontSmall));
         if (_opt.ShowSourceLabel)
             Tag("sourceLabel", () => AddSourceLabel(prims, att, cx, cy, pxDeg, font));
-
-        var extraModules = new[]
-        {
-            "navFriendly", "navEnemy", "navUnits", "edgeReturn",
-            "bottomAlerts", "speedAlerts",
-        };
-        foreach (var moduleId in extraModules)
-        {
-            if (!ModuleEnabled(moduleId)) continue;
-            Tag(moduleId, () => DrawModule(moduleId, prims, drawContext));
-        }
 
         AddSplash(prims, cx, cy, pxDeg, font, line);
 
@@ -2380,81 +2384,6 @@ public sealed class HudGeometry
             L10n.Get(LangScope.Alerts, "return") + " " + _opt.EdgeArrow, nf, HudAlign.Center, _opt.DangerColor, lineWidth, pxDeg);
         if (prims.Count > 0 && prims[^1].Kind == HudPrimKind.Text)
         { prims[^1].ModuleId = "edgeReturn"; prims[^1].SlotId = "value"; }
-    }
-
-    private void AddNavigation(List<HudPrim> prims, double cx, double cy, double pxDeg, double font, double fontSmall)
-    {
-        double sink = 2.0 * _blend * pxDeg;
-        // 布局微调：导航行上下偏移 + 字号缩放。
-        var lay = _opt.Layout;
-        font *= lay.NavScale;
-        fontSmall *= lay.NavScale;
-
-        double navX = cx + 7.8 * pxDeg;      // clear of the extended horizon line
-        double navY = cy + 10.4 * pxDeg + sink + lay.NavOffsetY * pxDeg;
-        if (ModuleEnabled("navFriendly") && !string.IsNullOrEmpty(_opt.NavFriendly))
-        {
-            prims.Add(new HudPrim
-            {
-                Kind = HudPrimKind.Text, Text = _opt.NavFriendly,
-                ModuleId = "navFriendly", SlotId = "value",
-                Align = HudAlign.Left, FontSize = fontSmall, Color = Fade(_opt.Color, 0.85),
-                Points = { (navX, navY) },
-            });
-            navY += 1.55 * pxDeg;
-        }
-        if (ModuleEnabled("navEnemy") && !string.IsNullOrEmpty(_opt.NavEnemy))
-        {
-            if (_opt.EnemyAirfieldAlert)
-            {
-                // Inside the warning radius: blinking box so it cannot be missed.
-                if ((Environment.TickCount64 / 300) % 2 == 0)
-                {
-                    double lw = Math.Max(1.0, 0.045 * pxDeg);
-                    AddBoxedText(prims, navX, navY, _opt.NavEnemy, fontSmall * 0.95, HudAlign.Left,
-                        _opt.WarnColor, lw, pxDeg);
-                    if (prims.Count > 0 && prims[^1].Kind == HudPrimKind.Text)
-                    { prims[^1].ModuleId = "navEnemy"; prims[^1].SlotId = "value"; }
-                }
-            }
-            else
-            {
-                prims.Add(new HudPrim
-                {
-                    Kind = HudPrimKind.Text, Text = _opt.NavEnemy,
-                    ModuleId = "navEnemy", SlotId = "value",
-                    Align = HudAlign.Left, FontSize = fontSmall, Color = Fade(_opt.WarnColor, 0.9),
-                    Points = { (navX, navY) },
-                });
-            }
-        }
-
-        // "Return to battle area" sits at the lower edge of the pitch ladder and deliberately does
-        // NOT follow the aiming layout, so it stays put when Z is engaged.
-        // 友方防空：排在 AF! 之下，避免与其重叠
-        var unitY = string.IsNullOrEmpty(_opt.NavEnemy) ? navY : navY + 1.55 * pxDeg;
-        foreach (var unit in new[] { _opt.NavUnit1, _opt.NavUnit2 })
-        {
-            if (string.IsNullOrEmpty(unit) || !ModuleEnabled("navUnits")) continue;
-            prims.Add(new HudPrim
-            {
-                Kind = HudPrimKind.Text, Text = unit,
-                ModuleId = "navUnits", SlotId = "value",
-                Align = HudAlign.Left, FontSize = fontSmall * 0.92, Color = Fade(_opt.Color, 0.80),
-                Points = { (navX, unitY) },
-            });
-            unitY += 1.45 * pxDeg;
-        }
-
-
-        if (ModuleEnabled("edgeReturn") && _opt.EdgeWarning && (_opt.ForceTransitVisible || (Environment.TickCount64 / 320) % 2 == 0))
-        {
-            double lineWidth = Math.Max(1.0, 0.045 * pxDeg);
-            AddBoxedText(prims, cx, cy + 6.5 * pxDeg,
-                L10n.Get(LangScope.Alerts, "return") + " " + _opt.EdgeArrow, font, HudAlign.Center, _opt.DangerColor, lineWidth, pxDeg);
-            if (prims.Count > 0 && prims[^1].Kind == HudPrimKind.Text)
-            { prims[^1].ModuleId = "edgeReturn"; prims[^1].SlotId = "value"; }
-        }
     }
 
     private void AddSourceLabel(List<HudPrim> prims, AttitudeSolution att, double cx, double cy, double pxDeg, double font)
