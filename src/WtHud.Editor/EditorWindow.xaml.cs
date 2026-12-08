@@ -65,16 +65,31 @@ public sealed partial class EditorWindow : System.Windows.Window
     private void OnResetLayout(object sender, RoutedEventArgs e)
     {
         var answer = System.Windows.MessageBox.Show(
-            "恢复默认布局会替换当前全部区块/区域/模块（文本和主题保留）。继续？",
+            "将重建上方 / 中央 / 下方内置区块内的全部内容，包括其中的自定义模块。\n\n" +
+            "不会改变：\n  - 自定义区块及其模块\n  - 全部颜色与字体\n  - 全部文本\n\n继续？",
             "恢复默认布局", MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes) return;
-        _set.Layout = HudDefaults.CreateLayout();
+
+        var defaults = HudDefaults.CreateLayout();
+        var customGroups = _set.Layout.Groups
+            .Where(p => !IsBuiltInGroup(p.Key))
+            .ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
+        var customModules = _set.Layout.Modules
+            .Where(p => !IsBuiltInGroup(p.Value.Group.Split('.')[0]))
+            .ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
+        foreach (var key in customGroups.Keys) defaults.Groups[key] = customGroups[key];
+        foreach (var (key, value) in customModules) defaults.Modules[key] = value;
+        defaults.Profiles = _set.Layout.Profiles;
+        _set.Layout = defaults;
         _set.EffectiveLayout = _set.BuildEffectiveLayout(null);
         BuildTree();
         InspectorBody.Children.Clear();
         MarkDirty();
-        StatusText.Text = "已恢复默认布局";
+        StatusText.Text = "已恢复内置区块默认布局，自定义区块已保留";
     }
+
+    private static bool IsBuiltInGroup(string id) =>
+        id is "top" or "middle" or "bottom";
 
     private void OnSaveLayout(object sender, RoutedEventArgs e)
     {
@@ -434,6 +449,15 @@ public sealed partial class EditorWindow : System.Windows.Window
             Height = 32,
             Margin = new Thickness(0, 0, 0, 10),
         };
+        var groupBox = new ComboBox
+        {
+            ItemsSource = _set.Layout.Groups
+                .SelectMany(g => g.Value.Regions.Keys.Select(r => g.Key + "." + r))
+                .OrderBy(p => p, StringComparer.Ordinal).ToList(),
+            SelectedItem = "middle.center",
+            Height = 30,
+            Margin = new Thickness(0, 0, 0, 8),
+        };
         var customPanel = new StackPanel { Visibility = Visibility.Collapsed };
         var idBox = new TextBox { Text = "custom", Height = 30, Margin = new Thickness(0, 0, 0, 8) };
         var templateBox = new ComboBox
@@ -456,6 +480,9 @@ public sealed partial class EditorWindow : System.Windows.Window
         {
             customPanel.Visibility = choiceBox.SelectedItem is AddModuleChoice { Custom: true }
                 ? Visibility.Visible : Visibility.Collapsed;
+            if (choiceBox.SelectedItem is AddModuleChoice { ModuleId: { } moduleId }
+                && HudAnimationModuleRegistry.TryGet(moduleId, out var definition))
+                groupBox.SelectedItem = definition.DefaultGroup;
         };
         var ok = new Button { Content = "添加", Width = 90, HorizontalAlignment = HorizontalAlignment.Right };
         ok.Click += (_, _) => dialog.DialogResult = true;
@@ -489,9 +516,35 @@ public sealed partial class EditorWindow : System.Windows.Window
             module = HudDefaults.CreateModule(moduleId);
         }
         if (module is null) return;
+        if (groupBox.SelectedItem is string groupPath) module.Group = groupPath;
         _set.Layout.Modules[moduleId] = module;
         BuildTree();
+        SelectModule(moduleId);
         MarkDirty();
+        StatusText.Text = "已添加模块：" + ModuleName(moduleId) + " → " + module.Group;
+    }
+
+    private void SelectModule(string moduleId)
+    {
+        bool Visit(ItemCollection items)
+        {
+            foreach (TreeViewItem item in items)
+            {
+                if (item.Tag is HudModuleDef module && module.Id == moduleId)
+                {
+                    item.IsSelected = true;
+                    item.BringIntoView();
+                    return true;
+                }
+                if (Visit(item.Items))
+                {
+                    item.IsExpanded = true;
+                    return true;
+                }
+            }
+            return false;
+        }
+        Visit(Tree.Items);
     }
 
     private void BuildTree()
