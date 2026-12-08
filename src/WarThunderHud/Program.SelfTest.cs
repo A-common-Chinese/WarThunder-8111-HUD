@@ -3421,6 +3421,20 @@ public static partial class Program
             Check("custom files: layout/theme load with defaults",
                 loaded.Layout.Modules.Count > 10 && loaded.Theme.Themes.ContainsKey("default")
                 && loaded.ActiveProfileId == "default");
+            Check("custom animation registry: all built-in modules registered",
+                HudAnimationModuleRegistry.All.Count == 15
+                && HudAnimationModuleRegistry.TryGet("pitchLadder", out _));
+            var factoryData = HudDefaults.CreateModule("dataBlock");
+            Check("custom animation factory: data block gets elements and parameters",
+                factoryData is not null && factoryData.Elements.Count == 4
+                && factoryData.Parameters.Count == 0);
+            var badLayout = HudDefaults.CreateLayout();
+            badLayout.Modules["badCustom"] = HudDefaults.CreateCustomModule("badCustom");
+            badLayout.Modules["badCustom"].Slots["shape"].Text = new HudTextSpec { Literal = "bogus" };
+            Check("layout validator: rejects unknown custom shape",
+                HudLayoutValidator.Validate(badLayout).Any(e => e.Contains("未知图元")));
+            Check("layout validator: accepts generated defaults",
+                HudLayoutValidator.Validate(HudDefaults.CreateLayout()).Count == 0);
             var textFile = new HudTextFile
             {
                 Texts = { ["dataBlock.row0.label"] = "G" },
