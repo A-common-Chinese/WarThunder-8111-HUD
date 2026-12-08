@@ -8,7 +8,79 @@ A military-style HUD overlay for **War Thunder**, driven entirely by the officia
 `http://127.0.0.1:8111`. Read-only: no injection, no memory reads, no file modification,
 no packet interception, no automation.
 
-**最新版本** [![Latest release](https://img.shields.io/github/v/release/A-common-Chinese/WarThunder-8111-HUD?label=latest)](../../releases) · [版本历史](CHANGELOG.md) · [使用教程](使用教程.md) · [编队速查卡](编队速查卡.md) · [0.6 自定义配置](docs/customization-0.6.md) · [AGPL-3.0](LICENSE)
+**当前版本** 0.7.1 预发布 · [稳定版 Releases](../../releases) · [预发布 v0.7.1-rc.1](../../releases/tag/v0.7.1-rc.1) · [版本历史](CHANGELOG.md) · [使用教程](使用教程.md) · [编队速查卡](编队速查卡.md) · [AGPL-3.0](LICENSE)
+
+---
+
+## 下载
+
+### 从哪里下载
+
+打开 [Releases](../../releases) 页面，根据需要的版本选择：
+
+| 版本 | 位置 | 适合谁 |
+|---|---|---|
+| 稳定版 | Release 列表中标记 `Latest` 的版本 | 普通玩家，优先选这个 |
+| 预发布版 | 标记 `Pre-release` 的版本 | 想提前测试、愿意反馈 bug 的用户 |
+
+**不要下载 `Source code` 压缩包**，那是源码，不是可直接运行的程序。
+
+当前状态：
+
+- 最新稳定版：`v0.6.1`
+- 0.7.1 预发布：`v0.7.1-rc.1`，用于收集反馈，确认稳定后会转为正式版
+
+### 两个程序包的区别
+
+| 下载文件 | 安装方式 | 是否需要 .NET | 数据位置 | 推荐场景 |
+|---|---|---|---|---|
+| `WtHud-<版本>-setup.exe` | 安装器，按用户安装 | 需要 .NET 8 Desktop Runtime x64 | `%LocalAppData%\WtHud` | 日常使用，推荐 |
+| `WtHud-<版本>-portable-win-x64.zip` | 解压即用 | 不需要，自带运行时 | 程序目录下 `data\` | 便携使用、测试、放在 U 盘 |
+
+两个包功能相同，区别只在安装方式和数据位置。
+
+### 安装版
+
+1. 下载 `WtHud-<版本>-setup.exe`
+2. 如果系统没有 .NET 8 Desktop Runtime x64，先安装运行时
+3. 运行安装器，按提示安装
+4. 程序安装到 `%LocalAppData%\Programs\WtHud`
+5. 用户配置、日志和录制保存到 `%LocalAppData%\WtHud`
+6. 开始菜单和桌面会创建快捷方式
+7. 以后升级安装器不会删除用户配置
+
+安装版适合绝大多数用户：不需要手动找目录，升级和卸载都通过 Windows 应用列表完成。
+
+### 便携版
+
+1. 下载 `WtHud-<版本>-portable-win-x64.zip`
+2. 解压到任意**可写目录**
+3. 双击 `WtHud.exe` 运行
+4. 配置、日志和录制保存在程序目录下的 `data\`
+5. 升级时下载新的 zip，解压覆盖，保留 `data\` 即可
+
+便携版不需要安装，不需要 .NET，也不会写注册表。  
+不要把它放进游戏根目录，启动器可能删除第三方 exe。
+
+### 校验下载
+
+每个 Release 都附带 `SHA256.txt`。下载后可以校验：
+
+```powershell
+Get-FileHash .\WtHud-0.7.1-setup.exe -Algorithm SHA256
+```
+
+结果应与 `SHA256.txt` 中对应文件一致。
+
+### SmartScreen
+
+当前版本没有代码签名证书，Windows 可能提示：
+
+```text
+Windows 已保护你的电脑
+```
+
+如果确认下载来源是本项目 GitHub Releases，可以选择「更多信息 → 仍要运行」。
 
 ---
 
@@ -221,25 +293,34 @@ no packet interception, no automation.
 3. 游戏运行中（8111 服务随游戏进程启动）
 4. 自定义战斗 / 自定义难度（试飞）需在自定义设置里勾选 **「允许使用网页界面」（Allow web UI）**
 
-## 安装
+## 安装与首次运行
 
-从 [Releases](../../releases) 下载并解压到**任意独立目录**（不要放在游戏根目录 —— 启动器会删除第三方 exe）：
+详细的下载包区别见上方 [下载](#下载)。
 
-| 下载包 | 内容 |
-|---|---|
-| `WtHud-<版本>-hud-win-x64.zip` | **HUD 本体**（`WtHud.exe`），只玩 HUD 下这个就够 |
-| `WtHud-<版本>-tools.zip` | 日志分析 `FlightLog.exe` + 回放转换 `wrpl-acmi.exe`（需要日志分析/回放导入时再下，与 HUD 解压到同一目录） |
+### 安装版
 
-**双击运行**即可，无需安装 .NET。
+- 安装到 `%LocalAppData%\Programs\WtHud`
+- 用户数据在 `%LocalAppData%\WtHud`
+- 需要 .NET 8 Desktop Runtime x64
+- 升级安装器不会覆盖用户配置
 
-**近期更新（v0.5.x）**：完整 PDF 复盘报告（封面 + 内容页，共 11 页）、舵面 / 配平 / 指令轴页、16:9 与 3:4 双版式 + 高清/标准导出、框选时间段与像素包络、飞行日志分析器 FlightLog（`.wrpl` 回放导入）、MFD 内置分析、数据中断可视化（`gap` 事件 + 贝塞尔桥）、击落事件、曲线手动显示/隐藏。详见 [版本历史](CHANGELOG.md) 与 [Releases](../../releases)。
+### 便携版
 
-**源码**（许可证合规）：`wrpl-acmi`（AGPL-3.0，未修改）见上游 tag `acmi-2.60.0.21-2026.11.02` 与源码快照链接；
-`FlightLog` 源码见本仓库 [`flightlog-source` 分支](../../tree/flightlog-source/tools/flightlog)。
+- 解压到独立目录即可
+- 用户数据在程序目录下的 `data\`
+- 不需要安装 .NET
+- 升级时替换程序文件，保留 `data\`
 
-- 首次运行会在同目录生成 `hud-config.json`
-- 运行时长不限，**连按两次 `F11`** 退出（单次按不会退出，防误触）
-- 想改参数按 `F1` 打开设置面板
+### 首次运行
+
+1. 先启动 War Thunder，并确认游戏使用**无边框窗口**模式
+2. 启动 `WtHud.exe`
+3. 按 `F1` 打开设置面板
+4. 按 `F10` 显示 / 隐藏 HUD
+5. 托盘图标右键可以显示/隐藏、检查更新或退出
+6. 连按两次 `F11` 也可以退出 HUD
+
+修改布局请使用 `WtHud.Editor.exe`（安装版在开始菜单，便携版在同一个文件夹）。
 
 ## 快捷键
 
@@ -409,11 +490,65 @@ A military-style HUD overlay for **War Thunder**, driven entirely by the officia
 **Read-only by design**: no injection, no memory reads, no file modification, no packet
 interception, no automation. It never draws enemy positions (no ESP).
 
-**Latest version** [![Latest release](https://img.shields.io/github/v/release/A-common-Chinese/WarThunder-8111-HUD?label=latest)](../../releases) · [Version history](CHANGELOG.md) · [Tutorial](使用教程.md) · [Formation cheat sheet](编队速查卡.md) · [AGPL-3.0](LICENSE)
+**Current version** 0.7.1 pre-release · [Stable releases](../../releases) · [Pre-release v0.7.1-rc.1](../../releases/tag/v0.7.1-rc.1) · [Version history](CHANGELOG.md) · [Tutorial](使用教程.md) · [Formation cheat sheet](编队速查卡.md) · [AGPL-3.0](LICENSE)
 
 > **The interface defaults to Chinese.** Press `F1` → `LANGUAGE` to switch the panel, the HUD and
 > the alerts to English — step-by-step with a screenshot under
 > [First run](#first-run-switch-the-interface-to-english).
+
+## Download
+
+Open the [Releases](../../releases) page:
+
+| Version | Where | Who |
+|---|---|---|
+| Stable | The release marked `Latest` | Most users |
+| Pre-release | A release marked `Pre-release` | Users who want to test and report bugs |
+
+Do **not** download the `Source code` archives; they are source, not a runnable build.
+
+Current status:
+
+- Latest stable: `v0.6.1`
+- 0.7.1 pre-release: `v0.7.1-rc.1`
+
+### Installer vs portable
+
+| File | Installation | .NET required | Data location | Recommended for |
+|---|---|---|---|---|
+| `WtHud-<version>-setup.exe` | Per-user installer | .NET 8 Desktop Runtime x64 | `%LocalAppData%\WtHud` | Normal use |
+| `WtHud-<version>-portable-win-x64.zip` | Extract and run | No, runtime included | `data\` beside the exe | Portable use and testing |
+
+### Installer
+
+1. Download `WtHud-<version>-setup.exe`
+2. Install .NET 8 Desktop Runtime x64 if it is missing
+3. Run the installer
+4. Program files go to `%LocalAppData%\Programs\WtHud`
+5. User data goes to `%LocalAppData%\WtHud`
+6. Start-menu and desktop shortcuts are created
+
+### Portable
+
+1. Download `WtHud-<version>-portable-win-x64.zip`
+2. Extract into any writable directory
+3. Run `WtHud.exe`
+4. Configuration, logs and recordings stay in `data\`
+5. To update, replace the program files and keep `data\`
+
+### Verify the download
+
+Each release includes `SHA256.txt`:
+
+```powershell
+Get-FileHash .\WtHud-0.7.1-setup.exe -Algorithm SHA256
+```
+
+The result should match the entry in `SHA256.txt`.
+
+There is no code-signing certificate yet, so SmartScreen may show an unknown-publisher warning. Only continue if the download came from this repository's Releases page.
+
+---
 
 ## Screenshots
 
@@ -609,41 +744,34 @@ airbrake indication is driven by the key instead of the noisy telemetry value.
 3. The game must be running (the 8111 service starts with the game)
 4. Custom battles / test flights need **"Allow web UI"** enabled in the custom settings
 
-## Install
+## Install and first run
 
-Download from [Releases](../../releases) and unpack into **any standalone directory** (not the game directory — the launcher deletes third-party executables):
+See [Download](#download) above for the difference between the two packages.
 
-| Package | Contents |
-|---|---|
-| `WtHud-<version>-hud-win-x64.zip` | **HUD only** (`WtHud.exe`) |
-| `WtHud-<version>-tools.zip` | Log analyzer `FlightLog.exe` + replay converter `wrpl-acmi.exe` (take it too if you want log analysis / replay import; extract into the same folder) |
+### Installer
 
-**Double-click** to run; .NET is not required.
+- Installs to `%LocalAppData%\Programs\WtHud`
+- User data in `%LocalAppData%\WtHud`
+- Requires .NET 8 Desktop Runtime x64
+- Updating the installer keeps user configuration
 
-- First run writes `hud-config.json` next to the exe
-- Press `F11` twice to exit (a single press is ignored to avoid accidents)
-- Press `F1` to open the settings panel
+### Portable
 
-### First run: switch the interface to English
+- Extract into any writable standalone directory
+- User data in `data\` beside the executable
+- No .NET installation required
+- To update, replace the program files and keep `data\`
 
-The panel and the on-screen HUD both default to **Chinese**. Everything is switchable from the
-panel itself:
+### First run
 
-1. Press **F1** to open the panel
-2. Select **LANGUAGE** — 6th module in the main menu (right column, third row)
-3. Set **PANEL LANGUAGE** (bezel button labels), **SCREEN LANGUAGE** (the on-screen HUD) and
-   **ALERT LANGUAGE** (`STALL`, `PULL UP`, `SPLASH`…) to **ENGLISH**
-4. Press **SAVE** (bottom right) so it is written to `hud-config.json`
+1. Start War Thunder with **Fullscreen Window (borderless)** mode
+2. Start `WtHud.exe`
+3. Press `F1` for settings
+4. Press `F10` to show/hide the HUD
+5. Use the tray icon to show/hide, check for updates, or exit
+6. Press `F11` twice to exit the HUD
 
-![Language module](docs/screenshots/mfd-language-en.png)
-
-Notes:
-
-- `CONFIRM` cycles a value forward, the **right mouse button** steps it backwards
-- `FOLLOW SYSTEM` (off by default) takes the language from Windows instead
-- `RESET LANGUAGES` puts all three back to Chinese
-- The three settings are independent — keeping the bezel in English and the HUD in Chinese works
-  fine and is what many players do
+Use `WtHud.Editor.exe` to customize the layout (installed from the Start menu, or in the portable folder).
 
 ## Hotkeys
 
