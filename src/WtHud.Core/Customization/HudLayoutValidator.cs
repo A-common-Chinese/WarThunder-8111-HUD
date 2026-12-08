@@ -9,6 +9,10 @@ public static class HudLayoutValidator
 {
     private static readonly HashSet<string> CustomShapes =
         new(StringComparer.Ordinal) { "text", "line", "circle", "box", "cross" };
+    private static readonly HashSet<string> AnimationModes =
+        new(StringComparer.OrdinalIgnoreCase) { "none", "blink", "pulse" };
+    private static readonly HashSet<string> Easings =
+        new(StringComparer.OrdinalIgnoreCase) { "linear", "easeIn", "easeOut", "easeInOut" };
 
     public static List<string> Validate(HudLayoutFile layout)
     {
@@ -31,6 +35,15 @@ public static class HudLayoutValidator
                 if (aim.Scale is { } s && (!double.IsFinite(s) || s <= 0))
                     errors.Add($"模块 {key}: 瞄准缩放必须大于 0");
             }
+            ValidateAnimation(module.Animation, $"模块 {key}", errors);
+            foreach (var (elementId, element) in module.Elements)
+            {
+                ValidateAnimation(element.Animation, $"模块 {key}.{elementId}", errors);
+                if (!double.IsFinite(element.Offset.X) || !double.IsFinite(element.Offset.Y))
+                    errors.Add($"模块 {key}.{elementId}: 偏移不是有限数值");
+                if (!double.IsFinite(element.Scale) || element.Scale <= 0)
+                    errors.Add($"模块 {key}.{elementId}: 缩放必须大于 0");
+            }
             if (module.Kind == HudModuleKind.Custom
                 && module.Slots.TryGetValue("shape", out var shape)
                 && shape.Text?.Literal is { Length: > 0 } literal
@@ -46,5 +59,34 @@ public static class HudLayoutValidator
                 errors.Add($"区块 {groupKey}: 缩放必须大于 0");
         }
         return errors;
+    }
+
+    private static void ValidateAnimation(HudAnimationSpec? animation, string owner, List<string> errors)
+    {
+        if (animation is null) return;
+        if (!AnimationModes.Contains(animation.Mode))
+            errors.Add($"{owner}: 未知动画模式 {animation.Mode}");
+        if (!double.IsFinite(animation.Speed) || animation.Speed <= 0)
+            errors.Add($"{owner}: 动画速度必须大于 0");
+        if (!double.IsFinite(animation.Min) || animation.Min is < 0 or > 1)
+            errors.Add($"{owner}: 动画最暗必须在 0..1");
+        if (!double.IsFinite(animation.Max) || animation.Max is < 0 or > 1)
+            errors.Add($"{owner}: 动画最亮必须在 0..1");
+        double last = double.NegativeInfinity;
+        for (var i = 0; i < animation.Keyframes.Count; i++)
+        {
+            var frame = animation.Keyframes[i];
+            if (!double.IsFinite(frame.Time) || frame.Time < 0)
+                errors.Add($"{owner}: 关键帧 {i} 时间必须非负");
+            else if (frame.Time < last)
+                errors.Add($"{owner}: 关键帧 {i} 时间必须递增");
+            last = frame.Time;
+            if (!double.IsFinite(frame.Scale) || frame.Scale <= 0)
+                errors.Add($"{owner}: 关键帧 {i} 缩放必须大于 0");
+            if (!double.IsFinite(frame.Opacity) || frame.Opacity is < 0 or > 1)
+                errors.Add($"{owner}: 关键帧 {i} 透明度必须在 0..1");
+            if (!Easings.Contains(frame.Easing))
+                errors.Add($"{owner}: 关键帧 {i} 未知缓动 {frame.Easing}");
+        }
     }
 }

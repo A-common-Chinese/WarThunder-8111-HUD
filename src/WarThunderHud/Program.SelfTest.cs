@@ -3433,6 +3433,17 @@ public static partial class Program
             badLayout.Modules["badCustom"].Slots["shape"].Text = new HudTextSpec { Literal = "bogus" };
             Check("layout validator: rejects unknown custom shape",
                 HudLayoutValidator.Validate(badLayout).Any(e => e.Contains("未知图元")));
+            var badAnimationLayout = HudDefaults.CreateLayout();
+            badAnimationLayout.Modules["badAnimation"] = HudDefaults.CreateCustomModule("badAnimation");
+            badAnimationLayout.Modules["badAnimation"].Animation = new HudAnimationSpec
+            {
+                Mode = "bogus",
+                Speed = 0,
+                Keyframes = { new HudKeyframe { Time = 1, Opacity = 2, Easing = "bogus" } },
+            };
+            Check("layout validator: rejects invalid animation spec",
+                HudLayoutValidator.Validate(badAnimationLayout).Any(e => e.Contains("动画模式"))
+                && HudLayoutValidator.Validate(badAnimationLayout).Any(e => e.Contains("透明度")));
             Check("layout validator: accepts generated defaults",
                 HudLayoutValidator.Validate(HudDefaults.CreateLayout()).Count == 0);
             var textFile = new HudTextFile
