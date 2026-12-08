@@ -50,6 +50,8 @@ if (Test-Path $docs) {
     Copy-Item (Join-Path $docs "expression-catalog.json") (Join-Path $portable "docs") -Force
 }
 
+New-Item -ItemType File -Path (Join-Path $portable "portable.flag") -Force | Out-Null
+
 $portableZip = "$portable.zip"
 if (Test-Path $portableZip) { Remove-Item $portableZip -Force }
 Add-Type -AssemblyName System.IO.Compression.FileSystem

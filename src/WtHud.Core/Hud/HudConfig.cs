@@ -630,7 +630,7 @@ public sealed class HudConfig
     [JsonPropertyName("fpmTrimDeg")] public double FpmTrimDeg { get; set; }
 
     private static string PathFor() =>
-        System.IO.Path.Combine(AppContext.BaseDirectory, "hud-config.json");
+        System.IO.Path.Combine(WtHud.AppPaths.DataDirectory, "hud-config.json");
 
     public static HudConfig Load()
     {

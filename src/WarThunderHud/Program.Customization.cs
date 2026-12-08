@@ -19,7 +19,7 @@ public static partial class Program
     internal static void ReloadCustomization(HudConfig cfg, string? vehicle = null)
     {
         CurrentCustomization = HudCustomizationLoader.Load(
-            AppContext.BaseDirectory, cfg, vehicle ?? CurrentVehicleType, createIfMissing: true);
+            WtHud.AppPaths.DataDirectory, cfg, vehicle ?? CurrentVehicleType, createIfMissing: true);
         foreach (var warning in CurrentCustomization.Warnings) Log.Warn("自定义配置：" + warning);
     }
 

@@ -26,6 +26,7 @@ public static partial class Program
 
     public static int Main(string[] args)
     {
+        WtHud.AppPaths.EnsureInitialized();
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 
@@ -1178,7 +1179,7 @@ public static partial class Program
 
         // 0.6 自定义配置：独立 JSON 文件，首次运行生成默认值；加载失败只影响该文件。
         CurrentCustomization = WtHud.Customization.HudCustomizationLoader.Load(
-            AppContext.BaseDirectory, cfg, createIfMissing: true);
+            WtHud.AppPaths.DataDirectory, cfg, createIfMissing: true);
         var custom = CurrentCustomization;
         foreach (var warning in custom.Warnings) Log.Warn("自定义配置：" + warning);
         Log.Info("自定义配置已加载",
@@ -1359,7 +1360,7 @@ public static partial class Program
         // The overlay is a console app; its console window steals the foreground and makes
         // Windows paint the arrow cursor over the game. Redirect output to a log file and
         // hide the console, then give focus back to the game.
-        var logPath = Path.Combine(AppContext.BaseDirectory, "wthud-overlay.log");
+        var logPath = Path.Combine(WtHud.AppPaths.DataDirectory, "wthud-overlay.log");
         try
         {
             Console.SetOut(TextWriter.Synchronized(new StreamWriter(logPath, false, new System.Text.UTF8Encoding(false)) { AutoFlush = true }));
@@ -1371,7 +1372,7 @@ public static partial class Program
             // overlay start"误导。改成落到带 pid 的文件，两份日志都留得下。
             try
             {
-                var alt = Path.Combine(AppContext.BaseDirectory, $"wthud-overlay-{Environment.ProcessId}.log");
+                var alt = Path.Combine(WtHud.AppPaths.DataDirectory, $"wthud-overlay-{Environment.ProcessId}.log");
                 Console.SetOut(TextWriter.Synchronized(new StreamWriter(alt, false, new System.Text.UTF8Encoding(false)) { AutoFlush = true }));
                 Log.Warn("主日志文件被占用，本次日志改写到带 pid 的备用文件", ("file", Path.GetFileName(alt)));
             }
@@ -6126,7 +6127,7 @@ public static partial class Program
         if (variant == "nd") snap = WithNy(snap, -4.5);
 
         var previewCustom = WtHud.Customization.HudCustomizationLoader.Load(
-            AppContext.BaseDirectory, pcfg, createIfMissing: true);
+            WtHud.AppPaths.DataDirectory, pcfg, createIfMissing: true);
         previewCustom.BuildEffectiveLayout(snap.VehicleType);
         var previewTheme = previewCustom.ResolveTheme();
         opt.Color = WtHud.Customization.HudStyleResolver.ResolveColor("hud", previewTheme);

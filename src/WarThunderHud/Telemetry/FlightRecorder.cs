@@ -27,7 +27,7 @@ public sealed class FlightRecorder : IDisposable
     private volatile bool _closed;
 
     /// <summary>记录文件所在目录（exe 同目录 /recordings）。</summary>
-    public static string Folder => Path.Combine(AppContext.BaseDirectory, "recordings");
+    public static string Folder => Path.Combine(WtHud.AppPaths.DataDirectory, "recordings");
 
     public string FilePath => _path;
 

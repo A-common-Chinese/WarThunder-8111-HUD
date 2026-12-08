@@ -12,7 +12,8 @@ public partial class App : System.Windows.Application
         try
         {
             var args = Environment.GetCommandLineArgs();
-            var dir = AppContext.BaseDirectory;
+            WtHud.AppPaths.EnsureInitialized();
+            var dir = WtHud.AppPaths.DataDirectory;
             for (var i = 1; i < args.Length - 1; i++)
                 if (string.Equals(args[i], "--dir", StringComparison.OrdinalIgnoreCase))
                     dir = args[i + 1];
