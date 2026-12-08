@@ -1096,6 +1096,7 @@ public sealed partial class EditorWindow : System.Windows.Window
             MarkDirty();
         }, mono: true);
         KeyframeEditor(module);
+        AddAnimationPreview(() => module.Animation);
     }
 
     private void KeyframeEditor(HudModuleDef module)
@@ -1222,6 +1223,152 @@ public sealed partial class EditorWindow : System.Windows.Window
         CustomPartAnimationFields(element);
     }
 
+    private void SlotAnimationFields(HudSlotDef slot)
+    {
+        var currentPreset = HudAnimationPresets.Match(slot.Animation) ?? HudAnimationPresets.Find("none");
+        var preset = new ComboBox
+        {
+            ItemsSource = HudAnimationPresets.All,
+            DisplayMemberPath = nameof(HudAnimationPreset.Name),
+            SelectedItem = currentPreset,
+            Width = 220,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        preset.SelectionChanged += (_, _) =>
+        {
+            if (preset.SelectedItem is not HudAnimationPreset choice) return;
+            var condition = slot.Animation?.Condition;
+            slot.Animation = choice.Create();
+            if (slot.Animation is not null) slot.Animation.Condition = condition;
+            MarkDirty();
+        };
+        AddRow("槽位动画预设", preset);
+
+        var mode = new ComboBox
+        {
+            ItemsSource = new[] { "none", "blink", "pulse" },
+            SelectedItem = slot.Animation?.Mode ?? "none",
+            Width = 180,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        mode.SelectionChanged += (_, _) =>
+        {
+            if (mode.SelectedItem is not string value) return;
+            if (value == "none") slot.Animation = null;
+            else { slot.Animation ??= new HudAnimationSpec(); slot.Animation.Mode = value; }
+            MarkDirty();
+        };
+        AddRow("槽位动画", mode);
+        var anim = slot.Animation ?? new HudAnimationSpec();
+        NumberField("槽位动画速度", anim.Speed, v => { slot.Animation ??= new HudAnimationSpec(); slot.Animation.Speed = v; MarkDirty(); });
+        NumberField("槽位最暗", anim.Min, v => { slot.Animation ??= new HudAnimationSpec(); slot.Animation.Min = Math.Clamp(v, 0, 1); MarkDirty(); });
+        NumberField("槽位最亮", anim.Max, v => { slot.Animation ??= new HudAnimationSpec(); slot.Animation.Max = Math.Clamp(v, 0, 1); MarkDirty(); });
+        TextField("槽位动画条件", anim.Condition ?? "", v =>
+        {
+            slot.Animation ??= new HudAnimationSpec();
+            slot.Animation.Condition = string.IsNullOrWhiteSpace(v) ? null : v;
+            MarkDirty();
+        }, mono: true);
+        slot.Animation ??= new HudAnimationSpec();
+        KeyframeEditor(slot.Animation);
+        AddAnimationPreview(() => slot.Animation);
+    }
+
+    private void AddAnimationPreview(Func<HudAnimationSpec?> getter)
+    {
+        var button = new Button
+        {
+            Content = "预览动画",
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Padding = new Thickness(10, 5, 10, 5),
+        };
+        button.Click += (_, _) => ShowAnimationPreview(getter());
+        AddRow("动画预览", button);
+    }
+
+    private void ShowAnimationPreview(HudAnimationSpec? animation)
+    {
+        var window = new Window
+        {
+            Title = "动画预览",
+            Owner = this,
+            Width = 380,
+            Height = 240,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = (Brush)FindResource("PanelBrush"),
+        };
+        var canvas = new Canvas { Background = (Brush)FindResource("InputBrush") };
+        var sample = new TextBlock
+        {
+            Text = "HUD 88",
+            Foreground = (Brush)FindResource("AccentBrush"),
+            FontSize = 32,
+            FontWeight = FontWeights.Bold,
+        };
+        Canvas.SetLeft(sample, 120);
+        Canvas.SetTop(sample, 90);
+        sample.RenderTransformOrigin = new Point(0.5, 0.5);
+        var scale = new ScaleTransform(1, 1);
+        var translate = new TranslateTransform(0, 0);
+        sample.RenderTransform = new TransformGroup { Children = { scale, translate } };
+        canvas.Children.Add(sample);
+        window.Content = canvas;
+
+        var started = Environment.TickCount64;
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(33) };
+        timer.Tick += (_, _) =>
+        {
+            double dx = 0, dy = 0, sc = 1, opacity = 1;
+            if (animation is not null)
+            {
+                if (animation.Keyframes.Count > 0)
+                {
+                    var frames = animation.Keyframes;
+                    var duration = frames.Max(f => f.Time);
+                    if (duration > 0.001)
+                    {
+                        var t = (Environment.TickCount64 - started) / 1000.0 % duration;
+                        var prev = frames[0];
+                        var next = frames[^1];
+                        foreach (var frame in frames)
+                        {
+                            if (frame.Time <= t) prev = frame;
+                            if (frame.Time >= t) { next = frame; break; }
+                        }
+                        var span = Math.Max(0.0001, next.Time - prev.Time);
+                        var k = Math.Clamp((t - prev.Time) / span, 0, 1);
+                        k = prev.Easing switch
+                        {
+                            "easeIn" => k * k,
+                            "easeOut" => 1 - (1 - k) * (1 - k),
+                            "easeInOut" => k * k * (3 - 2 * k),
+                            _ => k,
+                        };
+                        dx = prev.X + (next.X - prev.X) * k;
+                        dy = prev.Y + (next.Y - prev.Y) * k;
+                        sc = prev.Scale + (next.Scale - prev.Scale) * k;
+                        opacity = prev.Opacity + (next.Opacity - prev.Opacity) * k;
+                    }
+                }
+                else if (!string.IsNullOrEmpty(animation.Mode) && !animation.Mode.Equals("none", StringComparison.OrdinalIgnoreCase))
+                {
+                    var t = (Environment.TickCount64 - started) / 1000.0 * Math.Max(0.01, animation.Speed);
+                    var phase = animation.Mode.Equals("blink", StringComparison.OrdinalIgnoreCase)
+                        ? (t % 2.0 < 1.0 ? 1.0 : 0.0)
+                        : 0.5 + 0.5 * Math.Sin(t * Math.PI * 2.0);
+                    opacity = Math.Clamp(animation.Min + (animation.Max - animation.Min) * phase, 0, 1);
+                }
+            }
+            sample.Opacity = opacity;
+            scale.ScaleX = scale.ScaleY = sc;
+            translate.X = dx * 20;
+            translate.Y = dy * 20;
+        };
+        window.Closed += (_, _) => timer.Stop();
+        timer.Start();
+        window.ShowDialog();
+    }
+
     private void CustomPartAnimationFields(HudElementDef element)
     {
         var currentPreset = HudAnimationPresets.Match(element.Animation) ?? HudAnimationPresets.Find("none");
@@ -1275,6 +1422,7 @@ public sealed partial class EditorWindow : System.Windows.Window
         }, mono: true);
         element.Animation ??= new HudAnimationSpec();
         KeyframeEditor(element.Animation);
+        AddAnimationPreview(() => element.Animation);
     }
 
     private void ParamField(HudModuleDef module, string key, string label, double fallback)

@@ -43,7 +43,11 @@ public static class HudLayoutValidator
                     errors.Add($"模块 {key}.{elementId}: 偏移不是有限数值");
                 if (!double.IsFinite(element.Scale) || element.Scale <= 0)
                     errors.Add($"模块 {key}.{elementId}: 缩放必须大于 0");
+                foreach (var (slotId, slot) in element.Slots)
+                    ValidateAnimation(slot.Animation, $"模块 {key}.{elementId}.{slotId}", errors);
             }
+            foreach (var (slotId, slot) in module.Slots)
+                ValidateAnimation(slot.Animation, $"模块 {key}.{slotId}", errors);
             if (module.Kind == HudModuleKind.Custom
                 && module.Slots.TryGetValue("shape", out var shape)
                 && shape.Text?.Literal is { Length: > 0 } literal

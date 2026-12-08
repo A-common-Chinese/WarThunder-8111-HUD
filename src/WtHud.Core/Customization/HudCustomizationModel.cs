@@ -370,6 +370,10 @@ public sealed class HudSlotDef
     [Description("瞄准模式下的额外布局覆盖；null = 不额外移动")]
     [JsonPropertyName("aim")] public HudAimOverride? Aim { get; set; }
 
+    [DisplayName("动画")]
+    [Description("槽位级动画；只影响这个槽位")]
+    [JsonPropertyName("animation")] public HudAnimationSpec? Animation { get; set; }
+
     public override string ToString() => $"{Type} · {Expression ?? Text?.ToString() ?? "(默认)"}";
 
 }
