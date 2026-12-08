@@ -572,6 +572,36 @@ public sealed partial class EditorWindow : System.Windows.Window
         PartParam("radiusDeg", "半径", 1.8);
         PartParam("lineWidth", "线宽", 1.2);
         PartParam("fontSize", "字号", 16);
+        CustomPartAnimationFields(element);
+    }
+
+    private void CustomPartAnimationFields(HudElementDef element)
+    {
+        var mode = new ComboBox
+        {
+            ItemsSource = new[] { "none", "blink", "pulse" },
+            SelectedItem = element.Animation?.Mode ?? "none",
+            Width = 180,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        mode.SelectionChanged += (_, _) =>
+        {
+            if (mode.SelectedItem is not string value) return;
+            if (value == "none") element.Animation = null;
+            else { element.Animation ??= new HudAnimationSpec(); element.Animation.Mode = value; }
+            MarkDirty();
+        };
+        AddRow("部件动画", mode);
+        var anim = element.Animation ?? new HudAnimationSpec();
+        NumberField("部件动画速度", anim.Speed, v => { element.Animation ??= new HudAnimationSpec(); element.Animation.Speed = v; MarkDirty(); });
+        NumberField("部件最暗", anim.Min, v => { element.Animation ??= new HudAnimationSpec(); element.Animation.Min = Math.Clamp(v, 0, 1); MarkDirty(); });
+        NumberField("部件最亮", anim.Max, v => { element.Animation ??= new HudAnimationSpec(); element.Animation.Max = Math.Clamp(v, 0, 1); MarkDirty(); });
+        TextField("部件动画条件", anim.Condition ?? "", v =>
+        {
+            element.Animation ??= new HudAnimationSpec();
+            element.Animation.Condition = string.IsNullOrWhiteSpace(v) ? null : v;
+            MarkDirty();
+        }, mono: true);
     }
 
     private void ParamField(HudModuleDef module, string key, string label, double fallback)
