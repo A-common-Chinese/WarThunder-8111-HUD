@@ -631,9 +631,14 @@ public sealed class HudGeometry
         var shape = element?.Slots.TryGetValue("shape", out var es) == true
             ? es.Text?.Literal ?? "text"
             : module.Slots.TryGetValue("shape", out var ms) ? ms.Text?.Literal ?? "text" : "text";
-        var text = element?.Slots.TryGetValue("value", out var ev) == true
-            ? ev.Text?.Literal ?? ""
-            : module.Slots.TryGetValue("value", out var mv) ? mv.Text?.Literal ?? "" : "";
+        var textSpec = element?.Slots.TryGetValue("value", out var ev) == true
+            ? ev.Text
+            : module.Slots.TryGetValue("value", out var mv) ? mv.Text : null;
+        var text = textSpec is null
+            ? ""
+            : CustomContext is null
+                ? textSpec.Literal ?? ""
+                : WtHud.Customization.HudTextResolver.Resolve(textSpec, CustomContext, textSpec.Literal ?? "");
 
         void Add(HudPrim prim, string slotId)
         {

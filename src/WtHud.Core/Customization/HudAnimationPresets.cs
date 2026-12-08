@@ -45,6 +45,10 @@ public static class HudAnimationPresets
                 new HudKeyframe { Time = 2.0, Opacity = 0.55, Scale = 1.0, Easing = "easeInOut" },
             ],
         }),
+        new("clock-pulse", "钟表脉冲", "每秒一次的电子钟呼吸", static () => new HudAnimationSpec
+        {
+            Mode = "pulse", Speed = 1.0, Min = 0.82, Max = 1.0,
+        }),
         new("slide-in", "滑入循环", "从左侧滑入并淡出", static () => new HudAnimationSpec
         {
             Mode = "none",

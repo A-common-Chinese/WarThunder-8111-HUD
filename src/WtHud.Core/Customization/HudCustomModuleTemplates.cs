@@ -38,6 +38,14 @@ public static class HudCustomModuleTemplates
                 module.Elements["label"] = Part("label", "text", 0, 1.6, width: 0, height: 0);
                 module.Elements["label"].Slots["value"].Text = new HudTextSpec { Literal = "10" };
                 break;
+            case "clock":
+                module.Elements["face"] = Part("face", "box", 0, 0, width: 13, height: 4.4, lineWidth: 1.2);
+                module.Elements["label"] = Part("label", "text", 0, 0, width: 0, height: 0);
+                module.Elements["label"].Slots["value"].Text = new HudTextSpec { Expression = "clock" };
+                module.Parameters["fontSize"] = 20;
+                module.Parameters["widthDeg"] = 13;
+                module.Parameters["heightDeg"] = 4.4;
+                break;
         }
         return module;
     }

@@ -6151,11 +6151,15 @@ public static partial class Program
         opt.WarnColor = WtHud.Customization.HudStyleResolver.ResolveColor("warn", previewTheme);
         opt.DangerColor = WtHud.Customization.HudStyleResolver.ResolveColor("danger", previewTheme);
         var previewCal = new HudCalibration { VerticalFovDeg = 45 };
-        var geo = new HudGeometry(opt, previewCal) { Customization = previewCustom };
+        var previewContext = new WtHud.Customization.HudEvalContext { Snapshot = snap };
+        var geo = new HudGeometry(opt, previewCal)
+        {
+            Customization = previewCustom,
+            CustomContext = previewContext,
+        };
         var prims = geo.Build(snap, att, w, h);
         prims = WtHud.Customization.HudCustomizationRenderer.Apply(
-            prims, previewCustom,
-            new WtHud.Customization.HudEvalContext { Snapshot = snap },
+            prims, previewCustom, previewContext,
             previewCal.EffectivePxPerDeg(h), aimBlend: opt.ZoomBlend);
 
         using var canvas = new HudCanvas(w, h);

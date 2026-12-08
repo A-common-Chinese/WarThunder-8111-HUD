@@ -3580,6 +3580,10 @@ public static partial class Program
             if (customSaveDir != null) { try { Directory.Delete(customSaveDir, recursive: true); } catch { } }
         }
 
+        Check("clock variables: clock expression renders HH:mm:ss",
+            WtHud.Customization.HudExpression.CompileCached("clock")
+                .Evaluate(new WtHud.Customization.HudEvalContext { Snapshot = new WtHud.Telemetry.TelemetrySnapshot() })
+                .AsText().Length == 8);
         Check("animation presets: warning flash maps to blink",
             WtHud.Customization.HudAnimationPresets.Create("warning-flash") is { Mode: "blink" });
         Check("animation presets: pulse preset round-trips",
