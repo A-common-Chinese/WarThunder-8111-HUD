@@ -485,6 +485,8 @@ public sealed class HudGeometry
 
     // Per-build layout values (the geometry object is only used from the render thread).
     private double _tapeOffsetDeg = TapeOffsetDeg;
+    private double _speedOffsetDeg = TapeOffsetDeg;
+    private double _altOffsetDeg = TapeOffsetDeg;
     private double _headingOffsetDeg = HeadingOffsetDeg;
     private double _ladderCenterOffsetPx;
     private double _blend;
@@ -541,13 +543,22 @@ public sealed class HudGeometry
         // 字号缩放不归零（只变大不位移）；俯仰梯偏移维持「叠加瞄准布局」的旧决策，不在这里处理。
         _layoutFade = 1.0 - blend;
         _tapeOffsetDeg = TapeOffsetDeg + (ZoomTapeOffsetDeg - TapeOffsetDeg) * blend;
-        _headingOffsetDeg = HeadingOffsetDeg + (ZoomHeadingOffsetDeg - HeadingOffsetDeg) * blend;
-        _ladderCenterOffsetPx = ZoomLadderDropDeg * pxDeg * blend
+        double speedOffset = ModuleParam("speedTape", "offsetDeg", TapeOffsetDeg);
+        double speedAimOffset = ModuleParam("speedTape", "aimOffsetDeg", ZoomTapeOffsetDeg);
+        _speedOffsetDeg = speedOffset + (speedAimOffset - speedOffset) * blend;
+        double altOffset = ModuleParam("altTape", "offsetDeg", TapeOffsetDeg);
+        double altAimOffset = ModuleParam("altTape", "aimOffsetDeg", ZoomTapeOffsetDeg);
+        _altOffsetDeg = altOffset + (altAimOffset - altOffset) * blend;
+        double headingOffset = ModuleParam("heading", "offsetDeg", HeadingOffsetDeg);
+        double headingAimOffset = ModuleParam("heading", "aimOffsetDeg", ZoomHeadingOffsetDeg);
+        _headingOffsetDeg = headingOffset + (headingAimOffset - headingOffset) * blend;
+        double ladderAimDrop = ModuleParam("pitchLadder", "aimDropDeg", ZoomLadderDropDeg);
+        _ladderCenterOffsetPx = ladderAimDrop * pxDeg * blend
                                 + _opt.LadderOffsetYDeg * pxDeg;
         double bankRadius = ModuleParam("bankScale", "radiusDeg", BankRadiusDeg);
         double bankAimRadius = ModuleParam("bankScale", "aimRadiusDeg", ZoomBankRadiusDeg);
         _bankRadiusDeg = bankRadius + (bankAimRadius - bankRadius) * blend;
-        _bankCenterUpPx = ZoomBankUpDeg * pxDeg * blend;
+        _bankCenterUpPx = ModuleParam("bankScale", "aimCenterUpDeg", ZoomBankUpDeg) * pxDeg * blend;
         double cyLadder = cy + _ladderCenterOffsetPx;
         double ladderStep = Math.Max(1.0, ModuleParam("pitchLadder", "rungStepDeg", 5.0));
 
@@ -1667,7 +1678,7 @@ public sealed class HudGeometry
         cy += lay.SpeedOffsetY * _layoutFade * pxDeg;
         font *= lay.SpeedScale;
         fontSmall *= lay.SpeedScale;
-        double x = cx - (_tapeOffsetDeg + lay.SpeedOffsetX * _layoutFade) * pxDeg;
+        double x = cx - (_speedOffsetDeg + lay.SpeedOffsetX * _layoutFade) * pxDeg;
         double span = ModuleParam("speedTape", "spanDeg", TapeHalfSpanDeg) * pxDeg;
         double pxPerKmh = 1.5 * pxDeg / 50.0;   // 50 km/h per 1.5 deg
         var col = _opt.Color;
@@ -1813,7 +1824,7 @@ public sealed class HudGeometry
         cy += lay.AltOffsetY * _layoutFade * pxDeg;
         font *= lay.AltScale;
         fontSmall *= lay.AltScale;
-        double x = cx + (_tapeOffsetDeg + lay.AltOffsetX * _layoutFade) * pxDeg;
+        double x = cx + (_altOffsetDeg + lay.AltOffsetX * _layoutFade) * pxDeg;
         double span = TapeHalfSpanDeg * pxDeg;
         double pxPerM = 1.5 * pxDeg / 100.0;    // 100 m per 1.5 deg
         double tapeAlt = _opt.AltTapeM;

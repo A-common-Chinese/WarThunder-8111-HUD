@@ -88,6 +88,7 @@ public sealed partial class EditorWindow : System.Windows.Window
                 NumberField("缩放", module.Scale, v => { module.Scale = v; MarkDirty(); });
                 OffsetFields(module.Offset, v => { module.Offset = v; MarkDirty(); });
                 VisibilityField(module.Visibility, v => { module.Visibility = v; MarkDirty(); });
+                AddModuleParams(module);
                 break;
             case HudElementDef element:
                 InspectorTitle.Text = "元素 · " + ElementName(element.Id);
@@ -166,6 +167,42 @@ public sealed partial class EditorWindow : System.Windows.Window
         };
         box.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) box.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent)); };
         AddRow(label, box);
+    }
+
+    private void AddModuleParams(HudModuleDef module)
+    {
+        switch (module.Id)
+        {
+            case "speedTape":
+            case "altTape":
+                ParamField(module, "offsetDeg", "普通水平距离", 12.0);
+                ParamField(module, "aimOffsetDeg", "瞄准水平距离", 19.0);
+                ParamField(module, "spanDeg", "半长", 6.2);
+                break;
+            case "heading":
+                ParamField(module, "offsetDeg", "普通高度", 12.5);
+                ParamField(module, "aimOffsetDeg", "瞄准高度", 19.5);
+                ParamField(module, "spanDeg", "半宽", 6.0);
+                ParamField(module, "pixelsPer10Deg", "每 10° 像素", 2.4);
+                break;
+            case "pitchLadder":
+                ParamField(module, "rungStepDeg", "梯级间隔", 5.0);
+                ParamField(module, "aimDropDeg", "瞄准下压", 5.0);
+                break;
+            case "bankScale":
+                ParamField(module, "radiusDeg", "普通半径", 8.6);
+                ParamField(module, "aimRadiusDeg", "瞄准半径", 17.2);
+                ParamField(module, "tickSpanDeg", "刻度范围", 60.0);
+                ParamField(module, "aimCenterUpDeg", "瞄准上移", 0.5);
+                break;
+        }
+    }
+
+    private void ParamField(HudModuleDef module, string key, string label, double fallback)
+    {
+        module.Parameters.TryGetValue(key, out var value);
+        if (value == 0 && !module.Parameters.ContainsKey(key)) value = fallback;
+        NumberField(label, value, v => { module.Parameters[key] = v; MarkDirty(); });
     }
 
     private void BoolField(string label, bool value, Action<bool> apply)
