@@ -3,7 +3,7 @@
 ; Expects dist\installer\app\ to contain the framework-dependent publish output.
 
 #ifndef MyVersion
-  #define MyVersion "0.6.1"
+  #define MyVersion "0.7.0"
 #endif
 
 [Setup]
