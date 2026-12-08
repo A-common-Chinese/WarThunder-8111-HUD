@@ -94,18 +94,15 @@ internal static class UpdateTray
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
-            var directory = Path.Combine(AppPaths.DataDirectory, "updates", result.Manifest.Version);
-            var setup = await UpdateChecker.DownloadInstallerAsync(result.Manifest, directory);
-            var args = $"--installer \"{setup}\" --wait-pid {Environment.ProcessId}";
             var app = Path.Combine(AppContext.BaseDirectory, "WtHud.exe");
-            args += $" --restart \"{app}\"";
+            var args = $"--manifest \"{result.Source}\" --wait-pid {Environment.ProcessId} --restart \"{app}\"";
             Process.Start(new ProcessStartInfo { FileName = updater, Arguments = args, UseShellExecute = true });
             _tray?.Dispose();
             Environment.Exit(0);
         }
         catch (Exception ex)
         {
-            MessageBox.Show("更新失败：" + ex.Message, "WtHud 更新",
+            MessageBox.Show("无法启动更新器：" + ex.Message, "WtHud 更新",
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
