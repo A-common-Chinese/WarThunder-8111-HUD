@@ -3462,6 +3462,23 @@ public static partial class Program
             var v1Loaded = HudCustomizationLoader.Load(v1Dir, null, null, createIfMissing: false);
             Check("custom files: v1 layout gets missing built-in modules back",
                 v1Loaded.Layout.SchemaVersion == 2 && v1Loaded.Layout.Modules.ContainsKey("dataBlock"));
+            var v1Preset = new HudPresetFile
+            {
+                Name = "v1",
+                Layout = v1Layout,
+                Text = HudDefaults.CreateText(),
+                Theme = HudDefaults.CreateTheme(),
+            };
+            var v1Target = new HudCustomizationSet
+            {
+                Layout = HudDefaults.CreateLayout(),
+                Text = HudDefaults.CreateText(),
+                Theme = HudDefaults.CreateTheme(),
+                BaseDirectory = customDir!,
+            };
+            HudPresetStore.Apply(v1Preset, v1Target, null);
+            Check("custom preset: v1 preset is migrated on apply",
+                v1Target.Layout.SchemaVersion == 2 && v1Target.Layout.Modules.ContainsKey("dataBlock"));
 
             var v2Dir = Path.Combine(customDir!, "v2");
             Directory.CreateDirectory(v2Dir);

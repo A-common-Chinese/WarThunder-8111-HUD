@@ -204,7 +204,7 @@ public static class HudCustomizationLoader
         var text = ReadFile(Path.Combine(dir, TextFileName), textFallback, warnings, createIfMissing);
         var theme = ReadFile(Path.Combine(dir, ThemeFileName), themeFallback, warnings, createIfMissing);
 
-        Normalize(layout, warnings);
+        NormalizeLayout(layout, warnings);
         try { HudPresetStore.EnsureStock(dir); }
         catch (Exception ex) { warnings.Add("默认预设创建失败: " + ex.Message); }
 
@@ -258,10 +258,10 @@ public static class HudCustomizationLoader
         }
     }
 
-    private static void Normalize(HudLayoutFile layout, List<string> warnings)
+    public static void NormalizeLayout(HudLayoutFile layout, List<string>? warnings)
     {
         if (layout.SchemaVersion > 2)
-            warnings.Add($"hud-layout.json schemaVersion={layout.SchemaVersion}，当前程序只认识 2");
+            warnings?.Add($"hud-layout.json schemaVersion={layout.SchemaVersion}，当前程序只认识 2");
         if (layout.SchemaVersion <= 0) layout.SchemaVersion = 1;
         layout.Groups ??= new Dictionary<string, HudGroupDef>();
         layout.Modules ??= new Dictionary<string, HudModuleDef>();
@@ -284,13 +284,13 @@ public static class HudCustomizationLoader
             if (string.IsNullOrWhiteSpace(module.Id)) module.Id = id;
             if (string.IsNullOrWhiteSpace(module.Group))
             {
-                warnings.Add($"模块 {id} 没有 group，已忽略");
+                warnings?.Add($"模块 {id} 没有 group，已忽略");
                 continue;
             }
             var parts = module.Group.Split('.', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             if (parts.Length != 2 || !layout.Groups.ContainsKey(parts[0])
                 || !layout.Groups[parts[0]].Regions.ContainsKey(parts[1]))
-                warnings.Add($"模块 {id} 的 group={module.Group} 不存在（应为 top/middle/bottom 的 left/center/right）");
+                warnings?.Add($"模块 {id} 的 group={module.Group} 不存在（应为 top/middle/bottom 的 left/center/right）");
         }
     }
 }

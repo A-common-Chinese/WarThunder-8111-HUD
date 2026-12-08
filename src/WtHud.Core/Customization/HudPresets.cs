@@ -152,6 +152,7 @@ public static class HudPresetStore
         var layout = JsonSerializer.Deserialize<HudLayoutFile>(
             JsonSerializer.Serialize(preset.Layout, HudCustomizationLoader.JsonOptions),
             HudCustomizationLoader.JsonOptions) ?? new HudLayoutFile();
+        HudCustomizationLoader.NormalizeLayout(layout, null);
         layout.Profiles = set.Layout.Profiles;
         var text = new HudTextFile
         {
