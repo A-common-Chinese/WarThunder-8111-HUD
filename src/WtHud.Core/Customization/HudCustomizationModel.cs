@@ -236,6 +236,10 @@ public sealed class HudAnimationSpec
     [Description("透明度上限，0..1")]
     [JsonPropertyName("max")] public double Max { get; set; } = 1.0;
 
+    [DisplayName("动画条件")]
+    [Description("可选条件表达式，例如 inflight、ias > 300；为空 = 一直播放")]
+    [JsonPropertyName("condition")] public string? Condition { get; set; }
+
     public override string ToString() => $"{Mode} · {Speed:0.##}";
 }
 

@@ -552,7 +552,13 @@ public sealed class HudGeometry
         double py = c.Cy + yDeg * c.PxDeg;
         var color = _opt.Color;
         var anim = element?.Animation ?? module.Animation;
-        if (anim is not null && !string.IsNullOrEmpty(anim.Mode) && !anim.Mode.Equals("none", StringComparison.OrdinalIgnoreCase))
+        var animate = anim is not null && !string.IsNullOrEmpty(anim.Mode) && !anim.Mode.Equals("none", StringComparison.OrdinalIgnoreCase);
+        if (animate && !string.IsNullOrWhiteSpace(anim!.Condition) && CustomContext is not null)
+        {
+            var spec = new WtHud.Customization.HudVisibilitySpec { Expression = anim.Condition };
+            animate = WtHud.Customization.HudVisibilityResolver.Resolve(spec, CustomContext);
+        }
+        if (animate && anim is not null)
         {
             double t = Environment.TickCount64 / 1000.0 * Math.Max(0.01, anim.Speed);
             double phase = anim.Mode.Equals("blink", StringComparison.OrdinalIgnoreCase)

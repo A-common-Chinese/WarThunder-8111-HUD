@@ -438,6 +438,12 @@ public sealed partial class EditorWindow : System.Windows.Window
         NumberField("动画速度", anim.Speed, v => { module.Animation ??= new HudAnimationSpec(); module.Animation.Speed = v; MarkDirty(); });
         NumberField("动画最暗", anim.Min, v => { module.Animation ??= new HudAnimationSpec(); module.Animation.Min = Math.Clamp(v, 0, 1); MarkDirty(); });
         NumberField("动画最亮", anim.Max, v => { module.Animation ??= new HudAnimationSpec(); module.Animation.Max = Math.Clamp(v, 0, 1); MarkDirty(); });
+        TextField("动画条件", anim.Condition ?? "", v =>
+        {
+            module.Animation ??= new HudAnimationSpec();
+            module.Animation.Condition = string.IsNullOrWhiteSpace(v) ? null : v;
+            MarkDirty();
+        }, mono: true);
     }
 
     private void AddCustomPart(HudModuleDef module)
