@@ -52,6 +52,9 @@ public sealed class HudCustomizationSet
     {
         try
         {
+            var errors = HudLayoutValidator.Validate(Layout);
+            if (errors.Count > 0)
+                return "配置校验失败：\n" + string.Join("\n", errors);
             WriteAtomic(LayoutPath, JsonSerializer.Serialize(Layout, HudCustomizationLoader.JsonOptions));
             WriteAtomic(TextPath, JsonSerializer.Serialize(Text, HudCustomizationLoader.JsonOptions));
             WriteAtomic(ThemePath, JsonSerializer.Serialize(Theme, HudCustomizationLoader.JsonOptions));

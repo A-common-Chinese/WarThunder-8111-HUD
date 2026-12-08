@@ -226,7 +226,22 @@ public sealed partial class EditorWindow : System.Windows.Window
                     InspectorBody.Children.Clear();
                     MarkDirty();
                 };
-                AddRow("模块操作", removeModule);
+                var restoreModule = new Button { Content = "恢复该模块默认", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 0) };
+                restoreModule.Click += (_, _) =>
+                {
+                    var fresh = module.Kind == HudModuleKind.Custom
+                        ? HudDefaults.CreateCustomModule(module.Id)
+                        : HudDefaults.CreateModule(module.Id);
+                    if (fresh is null) return;
+                    _set.Layout.Modules[module.Id] = fresh;
+                    BuildTree();
+                    InspectorBody.Children.Clear();
+                    MarkDirty();
+                };
+                var moduleActions = new StackPanel();
+                moduleActions.Children.Add(removeModule);
+                moduleActions.Children.Add(restoreModule);
+                AddRow("模块操作", moduleActions);
                 break;
             case HudElementDef element:
                 InspectorTitle.Text = "元素 · " + ElementName(element.Id);
