@@ -36,6 +36,29 @@ public sealed partial class EditorWindow : System.Windows.Window
         base.OnClosed(e);
     }
 
+    private static int EffectiveOrder(HudModuleDef module) =>
+        module.Order != 0 ? module.Order
+            : HudAnimationModuleRegistry.DefaultDrawOrder.GetValueOrDefault(module.Id, 1000);
+
+    private void MoveModule(HudModuleDef module, int direction)
+    {
+        var ordered = _set.Layout.Modules.Values
+            .Where(m => m.Kind == HudModuleKind.Custom || HudAnimationModuleRegistry.DefaultDrawOrder.ContainsKey(m.Id))
+            .OrderBy(EffectiveOrder)
+            .ThenBy(m => m.Id, StringComparer.Ordinal)
+            .ToList();
+        var index = ordered.IndexOf(module);
+        var target = index + direction;
+        if (index < 0 || target < 0 || target >= ordered.Count) return;
+        var other = ordered[target];
+        var mine = EffectiveOrder(module);
+        var theirs = EffectiveOrder(other);
+        module.Order = theirs == mine ? mine + direction * 10 : theirs;
+        other.Order = mine == theirs ? theirs - direction * 10 : mine;
+        BuildTree();
+        MarkDirty();
+    }
+
     private void OnAddModule(object sender, RoutedEventArgs e)
     {
         var missing = HudAnimationModuleRegistry.All
@@ -187,6 +210,14 @@ public sealed partial class EditorWindow : System.Windows.Window
                 VisibilityField(module.Visibility, v => { module.Visibility = v; MarkDirty(); });
                 AddModuleParams(module);
                 AimFields(module.Aim, v => { module.Aim = v; MarkDirty(); });
+                var movePanel = new StackPanel { Orientation = Orientation.Horizontal };
+                var moveUp = new Button { Content = "上移", Margin = new Thickness(0, 0, 6, 0) };
+                moveUp.Click += (_, _) => MoveModule(module, -1);
+                var moveDown = new Button { Content = "下移", Margin = new Thickness(0, 0, 6, 0) };
+                moveDown.Click += (_, _) => MoveModule(module, 1);
+                movePanel.Children.Add(moveUp);
+                movePanel.Children.Add(moveDown);
+                AddRow("绘制顺序", movePanel);
                 var removeModule = new Button { Content = "移除该模块", HorizontalAlignment = HorizontalAlignment.Left };
                 removeModule.Click += (_, _) =>
                 {
