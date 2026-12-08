@@ -571,6 +571,13 @@ public sealed class HudGeometry
                 }
                 double span = Math.Max(0.0001, next.Time - prev.Time);
                 double k = Math.Clamp((t - prev.Time) / span, 0, 1);
+                k = prev.Easing switch
+                {
+                    "easeIn" => k * k,
+                    "easeOut" => 1 - (1 - k) * (1 - k),
+                    "easeInOut" => k * k * (3 - 2 * k),
+                    _ => k,
+                };
                 px += (prev.X + (next.X - prev.X) * k) * c.PxDeg;
                 py += (prev.Y + (next.Y - prev.Y) * k) * c.PxDeg;
                 animScale = prev.Scale + (next.Scale - prev.Scale) * k;

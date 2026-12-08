@@ -474,14 +474,15 @@ public sealed partial class EditorWindow : System.Windows.Window
         Col("X", "X", 90);
         Col("Y", "Y", 90);
         Col("缩放", "Scale", 90);
-        Col("透明度", "Opacity", 90);
+        Col("透明度", "Opacity", 80);
+        Col("缓动", "Easing", 90);
 
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
         var add = new Button { Content = "添加关键帧", Margin = new Thickness(0, 0, 6, 0) };
         add.Click += (_, _) =>
         {
             double next = frames.Count == 0 ? 0 : frames.Max(f => f.Time) + 1;
-            frames.Add(new HudKeyframe { Time = next, X = 0, Y = 0, Scale = 1, Opacity = 1 });
+            frames.Add(new HudKeyframe { Time = next, X = 0, Y = 0, Scale = 1, Opacity = 1, Easing = "linear" });
             grid.ItemsSource = null;
             grid.ItemsSource = frames;
             MarkDirty();

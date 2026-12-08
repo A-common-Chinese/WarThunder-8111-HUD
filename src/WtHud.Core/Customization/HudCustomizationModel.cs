@@ -270,6 +270,10 @@ public sealed class HudKeyframe
     [DisplayName("透明度")]
     [Description("0..1")]
     [JsonPropertyName("opacity")] public double Opacity { get; set; } = 1.0;
+
+    [DisplayName("缓动")]
+    [Description("linear / easeIn / easeOut / easeInOut")]
+    [JsonPropertyName("easing")] public string Easing { get; set; } = "linear";
 }
 
 public sealed class HudRegionDef
