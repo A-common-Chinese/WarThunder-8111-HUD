@@ -3580,6 +3580,14 @@ public static partial class Program
             if (customSaveDir != null) { try { Directory.Delete(customSaveDir, recursive: true); } catch { } }
         }
 
+        Check("animation presets: warning flash maps to blink",
+            WtHud.Customization.HudAnimationPresets.Create("warning-flash") is { Mode: "blink" });
+        Check("animation presets: pulse preset round-trips",
+            WtHud.Customization.HudAnimationPresets.Match(
+                WtHud.Customization.HudAnimationPresets.Create("pulse-soft"))?.Id == "pulse-soft");
+        Check("animation presets: breathe preset has keyframes",
+            WtHud.Customization.HudAnimationPresets.Create("breathe")?.Keyframes.Count == 3);
+
         Check("update: stable newer versions are detected",
             WtHud.Update.UpdateVersion.IsNewer("0.7.1", "0.7.0")
             && WtHud.Update.UpdateVersion.IsNewer("0.7.0+local", "0.6.9"));

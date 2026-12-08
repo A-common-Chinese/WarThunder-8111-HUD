@@ -94,10 +94,117 @@ public static class HudCustomizationRenderer
             result.Add(copy);
         }
         result = ApplyElementTransforms(result, set.EffectiveLayout, pixelsPerDegree, aimBlend);
-        return ApplySlotTransforms(result, set.EffectiveLayout, pixelsPerDegree, aimBlend);
+        result = ApplySlotTransforms(result, set.EffectiveLayout, pixelsPerDegree, aimBlend);
+        return ApplyModuleAnimations(result, set.EffectiveLayout, context, pixelsPerDegree);
     }
 
     /// <summary>把 Group / Region / Module 的 aim 覆盖叠加到模块变换上。</summary>
+    /// <summary>内置模块的预设动画：闪烁、脉冲、关键帧。自定义模块在几何层处理。</summary>
+    private static List<HudPrim> ApplyModuleAnimations(List<HudPrim> prims, HudLayoutFile layout,
+        HudEvalContext context, double pixelsPerDegree)
+    {
+        var modules = layout.Modules.Values
+            .Where(m => m.Kind != HudModuleKind.Custom && m.Animation is not null)
+            .ToDictionary(m => m.Id, StringComparer.Ordinal);
+        if (modules.Count == 0) return prims;
+
+        var bounds = new Dictionary<string, (double MinX, double MinY, double MaxX, double MaxY)>(StringComparer.Ordinal);
+        foreach (var prim in prims)
+        {
+            if (string.IsNullOrEmpty(prim.ModuleId) || !modules.ContainsKey(prim.ModuleId) || prim.Points.Count == 0)
+                continue;
+            if (!bounds.TryGetValue(prim.ModuleId, out var b))
+                b = (double.MaxValue, double.MaxValue, double.MinValue, double.MinValue);
+            foreach (var (x, y) in prim.Points)
+            {
+                b.MinX = Math.Min(b.MinX, x); b.MinY = Math.Min(b.MinY, y);
+                b.MaxX = Math.Max(b.MaxX, x); b.MaxY = Math.Max(b.MaxY, y);
+            }
+            bounds[prim.ModuleId] = b;
+        }
+
+        var result = new List<HudPrim>(prims.Count);
+        foreach (var prim in prims)
+        {
+            if (string.IsNullOrEmpty(prim.ModuleId) || !modules.TryGetValue(prim.ModuleId, out var module)
+                || module.Animation is not { } anim)
+            {
+                result.Add(prim); continue;
+            }
+            if (!string.IsNullOrWhiteSpace(anim.Condition)
+                && !HudVisibilityResolver.Resolve(new HudVisibilitySpec { Expression = anim.Condition }, context))
+            {
+                result.Add(prim); continue;
+            }
+
+            double dx = 0, dy = 0, scale = 1, opacity = 1;
+            if (anim.Keyframes.Count > 0)
+            {
+                var frames = anim.Keyframes;
+                double duration = frames.Max(f => f.Time);
+                if (duration > 0.001)
+                {
+                    var t = Environment.TickCount64 / 1000.0 % duration;
+                    var prev = frames[0];
+                    var next = frames[^1];
+                    foreach (var frame in frames)
+                    {
+                        if (frame.Time <= t) prev = frame;
+                        if (frame.Time >= t) { next = frame; break; }
+                    }
+                    var span = Math.Max(0.0001, next.Time - prev.Time);
+                    var k = Math.Clamp((t - prev.Time) / span, 0, 1);
+                    k = prev.Easing switch
+                    {
+                        "easeIn" => k * k,
+                        "easeOut" => 1 - (1 - k) * (1 - k),
+                        "easeInOut" => k * k * (3 - 2 * k),
+                        _ => k,
+                    };
+                    dx = prev.X + (next.X - prev.X) * k;
+                    dy = prev.Y + (next.Y - prev.Y) * k;
+                    scale = prev.Scale + (next.Scale - prev.Scale) * k;
+                    opacity = prev.Opacity + (next.Opacity - prev.Opacity) * k;
+                }
+            }
+            else if (!string.IsNullOrEmpty(anim.Mode) && !anim.Mode.Equals("none", StringComparison.OrdinalIgnoreCase))
+            {
+                var t = Environment.TickCount64 / 1000.0 * Math.Max(0.01, anim.Speed);
+                var phase = anim.Mode.Equals("blink", StringComparison.OrdinalIgnoreCase)
+                    ? (t % 2.0 < 1.0 ? 1.0 : 0.0)
+                    : 0.5 + 0.5 * Math.Sin(t * Math.PI * 2.0);
+                opacity = Math.Clamp(anim.Min + (anim.Max - anim.Min) * phase, 0, 1);
+            }
+
+            if (Math.Abs(dx) < 1e-9 && Math.Abs(dy) < 1e-9
+                && Math.Abs(scale - 1) < 1e-9 && opacity >= 0.999)
+            {
+                result.Add(prim); continue;
+            }
+
+            var copy = prim.Clone();
+            if (Math.Abs(scale - 1) > 1e-9 && bounds.TryGetValue(prim.ModuleId, out var box))
+            {
+                var cx = (box.MinX + box.MaxX) / 2.0;
+                var cy = (box.MinY + box.MaxY) / 2.0;
+                for (var i = 0; i < copy.Points.Count; i++)
+                    copy.Points[i] = (cx + (copy.Points[i].X - cx) * scale,
+                                      cy + (copy.Points[i].Y - cy) * scale);
+                copy.Width *= scale;
+                copy.Radius *= scale;
+                if (copy.Kind == HudPrimKind.Text) copy.FontSize *= scale;
+            }
+            var ox = dx * pixelsPerDegree;
+            var oy = dy * pixelsPerDegree;
+            for (var i = 0; i < copy.Points.Count; i++)
+                copy.Points[i] = (copy.Points[i].X + ox, copy.Points[i].Y + oy);
+            var c = copy.Color;
+            copy.Color = new HudColor(c.R, c.G, c.B, (byte)Math.Clamp(c.A * opacity, 0, 255));
+            result.Add(copy);
+        }
+        return result;
+    }
+
     private static Dictionary<string, HudModuleTransform> ApplyModuleAim(
         Dictionary<string, HudModuleTransform> transforms, HudLayoutFile layout, double blend)
     {

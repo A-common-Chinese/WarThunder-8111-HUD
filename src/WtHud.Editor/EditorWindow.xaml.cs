@@ -805,6 +805,7 @@ public sealed partial class EditorWindow : System.Windows.Window
                 OffsetFields(module.Offset, v => { module.Offset = v; MarkDirty(); });
                 VisibilityField(module.Visibility, v => { module.Visibility = v; MarkDirty(); });
                 AddModuleParams(module);
+                CustomAnimationFields(module);
                 AimFields(module.Aim, v => { module.Aim = v; MarkDirty(); });
                 var movePanel = new StackPanel { Orientation = Orientation.Horizontal };
                 var moveUp = new Button { Content = "上移", Margin = new Thickness(0, 0, 6, 0) };
@@ -995,7 +996,6 @@ public sealed partial class EditorWindow : System.Windows.Window
             }
         };
         AddRow("图元", combo);
-        CustomAnimationFields(module);
         var addPart = new Button { Content = "添加图元", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 0) };
         addPart.Click += (_, _) => AddCustomPart(module);
         AddRow("多图元", addPart);
@@ -1023,6 +1023,25 @@ public sealed partial class EditorWindow : System.Windows.Window
 
     private void CustomAnimationFields(HudModuleDef module)
     {
+        var currentPreset = HudAnimationPresets.Match(module.Animation) ?? HudAnimationPresets.Find("none");
+        var preset = new ComboBox
+        {
+            ItemsSource = HudAnimationPresets.All,
+            DisplayMemberPath = nameof(HudAnimationPreset.Name),
+            SelectedItem = currentPreset,
+            Width = 220,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        preset.SelectionChanged += (_, _) =>
+        {
+            if (preset.SelectedItem is not HudAnimationPreset choice) return;
+            module.Animation = choice.Create();
+            MarkDirty();
+            BuildTree();
+            SelectModule(module.Id);
+        };
+        AddRow("动画预设", preset);
+
         var mode = new ComboBox
         {
             ItemsSource = new[] { "none", "blink", "pulse" },

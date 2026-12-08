@@ -1,14 +1,14 @@
-【WtHud 0.7.0 双版本说明】
+【WtHud 0.7.1 双版本说明】
 
 一、免安装版
-- 文件：WtHud-0.7.0-portable-win-x64.zip
+- 文件：WtHud-0.7.1-portable-win-x64.zip
 - 解压到任意可写目录，双击 WtHud.exe
 - 自带 .NET 运行时，不需要另外安装
 - 配置、预设、日志都在解压目录
 - 编辑器：双击 WtHud.Editor.exe，或 WtHud.exe customedit
 
 二、安装器版
-- 文件：WtHud-0.7.0-setup.exe
+- 文件：WtHud-0.7.1-setup.exe
 - 按用户安装到 %LocalAppData%\Programs\WtHud
 - 需要 .NET 8 Desktop Runtime x64；安装器会提示
 - 自动创建开始菜单/桌面快捷方式
