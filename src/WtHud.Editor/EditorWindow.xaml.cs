@@ -125,16 +125,26 @@ public sealed partial class EditorWindow : System.Windows.Window
             Title = "添加自定义模块",
             Owner = this,
             Width = 420,
-            Height = 230,
+            Height = 320,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Background = (Brush)FindResource("PanelBrush"),
         };
         var panel = new StackPanel { Margin = new Thickness(20) };
         var idBox = new TextBox { Text = "custom", Height = 30, Margin = new Thickness(0, 0, 0, 10) };
+        var templateBox = new ComboBox
+        {
+            ItemsSource = HudCustomModuleTemplates.All,
+            DisplayMemberPath = "Name",
+            SelectedIndex = 0,
+            Height = 30,
+            Margin = new Thickness(0, 0, 0, 10),
+        };
         var textBox = new TextBox { Text = "CUSTOM", Height = 30, Margin = new Thickness(0, 0, 0, 14) };
         var ok = new Button { Content = "添加", Width = 90, HorizontalAlignment = HorizontalAlignment.Right };
         panel.Children.Add(new TextBlock { Text = "模块 ID（英文，唯一）" });
         panel.Children.Add(idBox);
+        panel.Children.Add(new TextBlock { Text = "模板" });
+        panel.Children.Add(templateBox);
         panel.Children.Add(new TextBlock { Text = "显示文字" });
         panel.Children.Add(textBox);
         panel.Children.Add(ok);
@@ -148,7 +158,8 @@ public sealed partial class EditorWindow : System.Windows.Window
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
-        var module = HudDefaults.CreateCustomModule(id);
+        var templateId = (templateBox.SelectedItem as HudCustomModuleTemplates.Definition)?.Id ?? "blank";
+        var module = HudCustomModuleTemplates.Create(id, templateId);
         module.Slots["value"].Text = new HudTextSpec { Literal = textBox.Text };
         module.Order = 75;
         _set.Layout.Modules[id] = module;
