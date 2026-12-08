@@ -658,10 +658,16 @@ public sealed class HudGeometry
         TagLastText("bottomAlerts", "gearFlaps", () => AddGearFlaps(prims, cx, cy, pxDeg, font));
         Tag("bottomAlerts", () => AddConfigDebug(prims, cx, cy, pxDeg, fontSmall));
         AddNavigation(prims, cx, cy, pxDeg, font, fontSmall);
-        TagLastText("bottomAlerts", "terrain", () => AddTerrainAlerts(prims, cx, cy, pxDeg, font));
-        TagLastText("speedAlerts", "text", () => AddOverspeedAlert(prims, cx, cy, pxDeg, font));
-        TagLastText("speedAlerts", "text", () => AddStallAlert(prims, cx, cy, pxDeg, font));
-        TagLastText("bottomAlerts", "notice", () => AddNotice(prims, cx, cy, pxDeg, font));
+        if (ModuleEnabled("bottomAlerts"))
+        {
+            TagLastText("bottomAlerts", "terrain", () => AddTerrainAlerts(prims, cx, cy, pxDeg, font));
+            TagLastText("bottomAlerts", "notice", () => AddNotice(prims, cx, cy, pxDeg, font));
+        }
+        if (ModuleEnabled("speedAlerts"))
+        {
+            TagLastText("speedAlerts", "text", () => AddOverspeedAlert(prims, cx, cy, pxDeg, font));
+            TagLastText("speedAlerts", "text", () => AddStallAlert(prims, cx, cy, pxDeg, font));
+        }
         AddSplash(prims, cx, cy, pxDeg, font, line);
 
         return prims;
@@ -2257,7 +2263,7 @@ public sealed class HudGeometry
 
         double navX = cx + 7.8 * pxDeg;      // clear of the extended horizon line
         double navY = cy + 10.4 * pxDeg + sink + lay.NavOffsetY * pxDeg;
-        if (!string.IsNullOrEmpty(_opt.NavFriendly))
+        if (ModuleEnabled("navFriendly") && !string.IsNullOrEmpty(_opt.NavFriendly))
         {
             prims.Add(new HudPrim
             {
@@ -2268,7 +2274,7 @@ public sealed class HudGeometry
             });
             navY += 1.55 * pxDeg;
         }
-        if (!string.IsNullOrEmpty(_opt.NavEnemy))
+        if (ModuleEnabled("navEnemy") && !string.IsNullOrEmpty(_opt.NavEnemy))
         {
             if (_opt.EnemyAirfieldAlert)
             {
@@ -2300,7 +2306,7 @@ public sealed class HudGeometry
         var unitY = string.IsNullOrEmpty(_opt.NavEnemy) ? navY : navY + 1.55 * pxDeg;
         foreach (var unit in new[] { _opt.NavUnit1, _opt.NavUnit2 })
         {
-            if (string.IsNullOrEmpty(unit)) continue;
+            if (string.IsNullOrEmpty(unit) || !ModuleEnabled("navUnits")) continue;
             prims.Add(new HudPrim
             {
                 Kind = HudPrimKind.Text, Text = unit,
@@ -2312,7 +2318,7 @@ public sealed class HudGeometry
         }
 
 
-        if (_opt.EdgeWarning && (_opt.ForceTransitVisible || (Environment.TickCount64 / 320) % 2 == 0))
+        if (ModuleEnabled("edgeReturn") && _opt.EdgeWarning && (_opt.ForceTransitVisible || (Environment.TickCount64 / 320) % 2 == 0))
         {
             double lineWidth = Math.Max(1.0, 0.045 * pxDeg);
             AddBoxedText(prims, cx, cy + 6.5 * pxDeg,
