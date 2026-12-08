@@ -166,6 +166,16 @@ public static class HudDefaults
         return m;
     }
 
+    /// <summary>创建一个最小自定义文本模块；自定义绘制参数放在 parameters。</summary>
+    public static HudModuleDef CreateCustomModule(string id)
+    {
+        var module = Module(id, HudModuleKind.Custom, "middle.center", TextSlots());
+        module.Parameters["xDeg"] = 0;
+        module.Parameters["yDeg"] = 0;
+        module.Parameters["fontSize"] = 16;
+        return module;
+    }
+
     public static HudTextFile CreateText() => new();
 
     public static HudThemeFile CreateTheme() => new()

@@ -35,7 +35,8 @@ public enum HudModuleKind
     SpatialGuidance,    // B2 空间引导
     TrendVector,        // B3 趋势/矢量
     StateAnimation,     // B4 状态动效
-}
+    Custom,             // 自定义动画模块（0.6.x 预留）
+    }
 
 public static class HudModuleKindExtensions
 {

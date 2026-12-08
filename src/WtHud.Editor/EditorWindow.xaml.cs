@@ -81,6 +81,44 @@ public sealed partial class EditorWindow : System.Windows.Window
         MarkDirty();
     }
 
+    private void OnAddCustomModule(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Window
+        {
+            Title = "添加自定义模块",
+            Owner = this,
+            Width = 420,
+            Height = 230,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = (Brush)FindResource("PanelBrush"),
+        };
+        var panel = new StackPanel { Margin = new Thickness(20) };
+        var idBox = new TextBox { Text = "custom", Height = 30, Margin = new Thickness(0, 0, 0, 10) };
+        var textBox = new TextBox { Text = "CUSTOM", Height = 30, Margin = new Thickness(0, 0, 0, 14) };
+        var ok = new Button { Content = "添加", Width = 90, HorizontalAlignment = HorizontalAlignment.Right };
+        panel.Children.Add(new TextBlock { Text = "模块 ID（英文，唯一）" });
+        panel.Children.Add(idBox);
+        panel.Children.Add(new TextBlock { Text = "显示文字" });
+        panel.Children.Add(textBox);
+        panel.Children.Add(ok);
+        dialog.Content = panel;
+        ok.Click += (_, _) => dialog.DialogResult = true;
+        if (dialog.ShowDialog() != true) return;
+        var id = idBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(id) || _set.Layout.Modules.ContainsKey(id))
+        {
+            System.Windows.MessageBox.Show("模块 ID 为空或已存在。", "自定义模块",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        var module = HudDefaults.CreateCustomModule(id);
+        module.Slots["value"].Text = new HudTextSpec { Literal = textBox.Text };
+        module.Order = 75;
+        _set.Layout.Modules[id] = module;
+        BuildTree();
+        MarkDirty();
+    }
+
     private void BuildTree()
     {
         Tree.Items.Clear();

@@ -514,6 +514,28 @@ public sealed class HudGeometry
             || (modules.TryGetValue(moduleId, out var module) && module.Enabled);
     }
 
+    private void AddCustomModule(List<HudPrim> prims, string moduleId, ModuleDrawContext c)
+    {
+        var layout = Customization?.EffectiveLayout;
+        if (layout is null || !layout.Modules.TryGetValue(moduleId, out var module)
+            || module.Kind != WtHud.Customization.HudModuleKind.Custom) return;
+        double x = module.Parameters.GetValueOrDefault("xDeg");
+        double y = module.Parameters.GetValueOrDefault("yDeg");
+        double fontSize = module.Parameters.GetValueOrDefault("fontSize", 16);
+        var text = module.Slots.TryGetValue("value", out var slot) ? slot.Text?.Literal ?? "" : "";
+        prims.Add(new HudPrim
+        {
+            Kind = HudPrimKind.Text,
+            Text = text,
+            ModuleId = moduleId,
+            SlotId = "value",
+            Align = HudAlign.Center,
+            FontSize = fontSize,
+            Color = _opt.Color,
+            Points = { (c.Cx + x * c.PxDeg, c.Cy + y * c.PxDeg) },
+        });
+    }
+
     private readonly record struct ModuleDrawContext(
         TelemetrySnapshot Snapshot,
         AttitudeSolution Ladder,
@@ -572,6 +594,9 @@ public sealed class HudGeometry
             case "speedAlerts":
                 AddOverspeedAlert(prims, c.Cx, c.Cy, c.PxDeg, c.Font);
                 AddStallAlert(prims, c.Cx, c.Cy, c.PxDeg, c.Font);
+                break;
+            default:
+                AddCustomModule(prims, moduleId, c);
                 break;
         }
     }
@@ -703,9 +728,10 @@ public sealed class HudGeometry
         if (layout is not null)
         {
             foreach (var module in layout.Modules.Values
-                         .Where(m => WtHud.Customization.HudAnimationModuleRegistry.DefaultDrawOrder.ContainsKey(m.Id))
+                         .Where(m => m.Kind == WtHud.Customization.HudModuleKind.Custom
+                             || WtHud.Customization.HudAnimationModuleRegistry.DefaultDrawOrder.ContainsKey(m.Id))
                          .OrderBy(m => m.Order != 0 ? m.Order
-                             : WtHud.Customization.HudAnimationModuleRegistry.DefaultDrawOrder[m.Id])
+                             : (WtHud.Customization.HudAnimationModuleRegistry.DefaultDrawOrder.TryGetValue(m.Id, out var order) ? order : 1000))
                          .ThenBy(m => m.Id, StringComparer.Ordinal))
             {
                 if (!module.Enabled) continue;
