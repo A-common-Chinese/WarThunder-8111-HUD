@@ -108,6 +108,37 @@ Windows 已保护你的电脑
 
 ---
 
+## 俄式风格布局（预览版）
+
+一套使用现有动态模块的俄式风格配置：
+
+![俄式风格 HUD](docs/screenshots/russian-hud-style.png)
+
+包含：
+
+- 荧光绿单色主题
+- 动态航向带 / 俯仰梯 / 速度带 / 高度带
+- G、AoA、加速度环形仪表
+- 底部起落架 / 襟翼 / 减速板状态
+- 中央告警模块保留
+- 不包含目标锁定、目标距离、挂架编号等 8111 无法提供的数据
+
+配置文件：
+
+```text
+configs/layouts/俄式风格.wthud-layout.json
+configs/colors/俄式荧光绿.wthud-color.json
+configs/俄式风格.wthud-config.json
+```
+
+导入方式：
+
+```text
+编辑器 → 文件 → 读取配置 → 选择 .wthud-config.json
+```
+
+也可以只导入布局或颜色文件。
+
 ## 效果截图
 
 第三人称（HUD 全要素）：
