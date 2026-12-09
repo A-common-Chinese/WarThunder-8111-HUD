@@ -47,6 +47,7 @@
 | `alt` | altM | number | m | 海拔高度 |
 | `radioAlt` | radioAltM | number? | m | 无线电高度，无数据时为空 |
 | `vy` | vyMs | number | m/s | 垂直速度 |
+| `accel` | - | number | m/s² | 纵向加速度，由 TAS 历史计算；仅运行时注入 |
 | `aoa` | aoaDeg | number | deg | 迎角 |
 | `aos` | aosDeg | number | deg | 侧滑角 |
 | `ny` | gLoad | number | G | 法向过载 |

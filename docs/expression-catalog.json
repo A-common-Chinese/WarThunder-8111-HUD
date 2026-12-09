@@ -55,6 +55,13 @@
       "desc": "垂直速度"
     },
     {
+      "name": "accel",
+      "aliases": [],
+      "type": "number",
+      "unit": "m/s²",
+      "desc": "纵向加速度，由 TAS 历史计算；仅运行时 HUD 注入"
+    },
+    {
       "name": "aoa",
       "aliases": [
         "aoaDeg"

@@ -2592,7 +2592,11 @@ public static partial class Program
                 long b0 = perf ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                 var customContext = CurrentCustomization is null
                     ? null
-                    : new WtHud.Customization.HudEvalContext { Snapshot = snap };
+                    : new WtHud.Customization.HudEvalContext
+                    {
+                        Snapshot = snap,
+                        Variables = WtHud.Customization.HudClockVariables.Create(accelMs2),
+                    };
                 if (cfg.DebugShowAll) ApplyDebugPlaceholders(opt, snap);
                 if (CurrentCustomization is { } themeSet)
                 {
@@ -6157,7 +6161,11 @@ public static partial class Program
         opt.WarnColor = WtHud.Customization.HudStyleResolver.ResolveColor("warn", previewTheme);
         opt.DangerColor = WtHud.Customization.HudStyleResolver.ResolveColor("danger", previewTheme);
         var previewCal = new HudCalibration { VerticalFovDeg = 45 };
-        var previewContext = new WtHud.Customization.HudEvalContext { Snapshot = snap };
+        var previewContext = new WtHud.Customization.HudEvalContext
+        {
+            Snapshot = snap,
+            Variables = WtHud.Customization.HudClockVariables.Create(opt.AccelMs2),
+        };
         var geo = new HudGeometry(opt, previewCal)
         {
             Customization = previewCustom,

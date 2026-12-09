@@ -3580,6 +3580,13 @@ public static partial class Program
             if (customSaveDir != null) { try { Directory.Delete(customSaveDir, recursive: true); } catch { } }
         }
 
+        Check("accel variable: injected value evaluates",
+            WtHud.Customization.HudExpression.CompileCached("accel")
+                .Evaluate(new WtHud.Customization.HudEvalContext
+                {
+                    Snapshot = new WtHud.Telemetry.TelemetrySnapshot(),
+                    Variables = WtHud.Customization.HudClockVariables.Create(3.2),
+                }).AsNumber() == 3.2);
         Check("clock variables: clock expression renders HH:mm:ss",
             WtHud.Customization.HudExpression.CompileCached("clock")
                 .Evaluate(new WtHud.Customization.HudEvalContext { Snapshot = new WtHud.Telemetry.TelemetrySnapshot() })
