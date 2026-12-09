@@ -924,6 +924,9 @@
           "radiusDeg": 3.0,
           "lineWidth": 1.2,
           "fontSize": 12
+        },
+        "aim": {
+          "visible": false
         }
       },
       "ruGaugeAoa": {
@@ -965,6 +968,9 @@
           "radiusDeg": 3.0,
           "lineWidth": 1.2,
           "fontSize": 12
+        },
+        "aim": {
+          "visible": false
         }
       },
       "ruGaugeAccel": {
@@ -1006,6 +1012,9 @@
           "radiusDeg": 3.0,
           "lineWidth": 1.2,
           "fontSize": 12
+        },
+        "aim": {
+          "visible": false
         }
       },
       "ruLabelG": {
@@ -1042,6 +1051,9 @@
           "fontSize": 11,
           "xDeg": 0,
           "yDeg": 0
+        },
+        "aim": {
+          "visible": false
         }
       },
       "ruLabelAoa": {
@@ -1078,6 +1090,9 @@
           "fontSize": 11,
           "xDeg": 0,
           "yDeg": 0
+        },
+        "aim": {
+          "visible": false
         }
       },
       "ruLabelAccel": {
@@ -1114,6 +1129,9 @@
           "fontSize": 11,
           "xDeg": 0,
           "yDeg": 0
+        },
+        "aim": {
+          "visible": false
         }
       },
       "ruGear": {
@@ -1150,6 +1168,9 @@
           "fontSize": 12,
           "xDeg": 0,
           "yDeg": 0
+        },
+        "aim": {
+          "visible": false
         }
       },
       "ruFlaps": {
@@ -1186,6 +1207,9 @@
           "fontSize": 12,
           "xDeg": 0,
           "yDeg": 0
+        },
+        "aim": {
+          "visible": false
         }
       },
       "ruBrake": {
@@ -1222,6 +1246,9 @@
           "fontSize": 12,
           "xDeg": 0,
           "yDeg": 0
+        },
+        "aim": {
+          "visible": false
         }
       }
     },
