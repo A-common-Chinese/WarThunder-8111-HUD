@@ -2598,6 +2598,13 @@ public static partial class Program
                         Variables = WtHud.Customization.HudClockVariables.Create(accelMs2),
                     };
                 if (cfg.DebugShowAll) ApplyDebugPlaceholders(opt, snap);
+                else if (opt.NoticeUntilTicks == long.MaxValue)
+                {
+                    // Debug notice used "never expires"; when the debug switch is turned
+                    // off, clear it instead of leaving DEBUG NOTICE on screen forever.
+                    opt.NoticeText = "";
+                    opt.NoticeUntilTicks = 0;
+                }
                 if (CurrentCustomization is { } themeSet)
                 {
                     var theme = themeSet.ResolveTheme();
