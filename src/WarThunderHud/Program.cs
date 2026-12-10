@@ -1364,10 +1364,14 @@ public static partial class Program
         // hide the console, then give focus back to the game.
         var logPath = Path.Combine(WtHud.AppPaths.DataDirectory, "wthud-overlay.log");
         var consoleOut = Console.Out;
+        var verboseConsole = args.Any(a => a.Equals("--verbose", StringComparison.OrdinalIgnoreCase)
+                                          || a.Equals("-v", StringComparison.OrdinalIgnoreCase))
+                            || Environment.GetEnvironmentVariable("WTHUD_VERBOSE_CONSOLE") == "1";
+        var consoleFilter = new ConsoleFilterWriter(consoleOut, verboseConsole);
         try
         {
             var fileOut = new StreamWriter(logPath, false, new System.Text.UTF8Encoding(false)) { AutoFlush = true };
-            Console.SetOut(TextWriter.Synchronized(new TeeTextWriter(consoleOut, fileOut)));
+            Console.SetOut(TextWriter.Synchronized(new TeeTextWriter(consoleFilter, fileOut)));
         }
         catch
         {
@@ -1378,7 +1382,7 @@ public static partial class Program
             {
                 var alt = Path.Combine(WtHud.AppPaths.DataDirectory, $"wthud-overlay-{Environment.ProcessId}.log");
                 var altOut = new StreamWriter(alt, false, new System.Text.UTF8Encoding(false)) { AutoFlush = true };
-                Console.SetOut(TextWriter.Synchronized(new TeeTextWriter(consoleOut, altOut)));
+                Console.SetOut(TextWriter.Synchronized(new TeeTextWriter(consoleFilter, altOut)));
                 Log.Warn("主日志文件被占用，本次日志改写到带 pid 的备用文件", ("file", Path.GetFileName(alt)));
             }
             catch { }
