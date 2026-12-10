@@ -5381,25 +5381,6 @@ public static partial class Program
     /// <para>这些地方以前是 catch{} 静默失败 —— 数据链节点 ID 没写进去，下次启动会换一个，
     /// 队友按 ID 配对就永远对不上，而屏幕上什么提示都没有。</para>
     /// </summary>
-    /// <summary>Persist a manual pitch-sign choice and clear stale per-airframe signs.</summary>
-    internal static void SetPitchSign(HudConfig cfg, int sign)
-    {
-        cfg.PitchSign = sign;
-        var vehicle = WtHud.Hud.EditScope.ResolvedVehicle;
-        if (sign == 0)
-        {
-            // "Auto" must not be shadowed by an old detected/manual per-airframe value,
-            // and it starts a fresh vote instead of reusing a stale decision.
-            WtHud.Hud.SettingsRouter.RemoveEverywhere(cfg, "row.pitchSign");
-            pitchRedetectRequested = true;
-        }
-        else if (!string.IsNullOrWhiteSpace(vehicle))
-        {
-            WtHud.Hud.SettingsRouter.RemoveFor(cfg, vehicle, "row.pitchSign");
-        }
-        pendingPitchSign = sign;
-    }
-
     /// <summary>Clear the current airframe's forced sign and restart the automatic vote.</summary>
     internal static void RequestPitchSignRedetect(HudConfig cfg)
     {
