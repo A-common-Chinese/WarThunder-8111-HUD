@@ -263,6 +263,8 @@ public static class L10n
         ["scope.global"] = ("全局数据", "GLOBAL"),
         ["scope.vehicle"] = ("机型数据：", "AIRFRAME: "),
         ["row.pitchSign"] = ("俯仰符号", "PITCH SIGN"),
+        ["row.pitchSignRedetect"] = ("重新自动检测", "RE-DETECT PITCH SIGN"),
+        ["toast.pitchRedetect"] = ("俯仰符号重新检测已开始；请进入对局正常飞行片刻", "PITCH SIGN RE-DETECTION STARTED; FLY NORMALLY IN MATCH"),
         ["row.aoaIndexer"] = ("AOA 指示器", "AOA INDEXER"),
         ["row.bankTrim"] = ("坡度修正", "BANK TRIM"),
         ["row.fpmTrim"] = ("矢量修正", "MARKER TRIM"),

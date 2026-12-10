@@ -1263,11 +1263,17 @@ public static partial class Program
             UpdateAoaIndexerCheck(cfg, s, opt);
             // Pitch sign: manual config first, then the sign learned for this vehicle, then the
             // automatic vote; the result is written back per vehicle so it never flips again.
+            if (pitchRedetectRequested)
+            {
+                pitchRedetectRequested = false;
+                fusion.ResetPitchSignDetection();
+            }
             fusion.ForcedPitchSign = pendingPitchSign;
             lastAttitude = fusion.Update(s);
             detectedPitchSign = fusion.DetectedPitchSign;
             pitchSignDecided = fusion.SignDecided;
-            pitchSignVehicle = s.VehicleType;
+            if (!s.VehicleType.StartsWith("dummy_plane", StringComparison.OrdinalIgnoreCase))
+                pitchSignVehicle = s.VehicleType;
 
             // 飞行数据记录：拿到新快照就写样本（不再等渲染帧）。写在轮询线程上，
             // 渲染卡顿就不会再把采样间距拉长；对局判定仍靠 map 里有没有自己。
@@ -4451,6 +4457,7 @@ public static partial class Program
     private static int detectedPitchSign = 1;
     private static bool pitchSignDecided;
     private static string pitchSignVehicle = "";
+    private static volatile bool pitchRedetectRequested;
     private static long stallSince;
     private static long aoaIdxSince;      // 座舱 AOA 指示器持续超限计时（防抖）
     private static int stallLogged = -1;
@@ -5374,6 +5381,22 @@ public static partial class Program
     /// <para>这些地方以前是 catch{} 静默失败 —— 数据链节点 ID 没写进去，下次启动会换一个，
     /// 队友按 ID 配对就永远对不上，而屏幕上什么提示都没有。</para>
     /// </summary>
+    /// <summary>Clear the current airframe's forced sign and restart the automatic vote.</summary>
+    internal static void RequestPitchSignRedetect(HudConfig cfg)
+    {
+        var vehicle = AirframeDb.CurrentVehicle;
+        if (string.IsNullOrWhiteSpace(vehicle) || vehicle.StartsWith("dummy_plane", StringComparison.OrdinalIgnoreCase))
+            vehicle = pitchSignVehicle;
+
+        cfg.PitchSign = 0;
+        if (!string.IsNullOrWhiteSpace(vehicle))
+            WtHud.Hud.SettingsRouter.RemoveFor(cfg, vehicle, "row.pitchSign");
+        pendingPitchSign = 0;
+        pitchRedetectRequested = true;
+        LogSave(cfg.Save(), "pitch sign redetect");
+        Log.Info("俯仰符号：已请求重新自动检测", ("vehicle", vehicle ?? ""));
+    }
+
     private static void LogSave(HudConfig.SaveResult result, string what)
     {
         if (result.Ok) return;

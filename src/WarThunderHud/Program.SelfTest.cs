@@ -40,6 +40,30 @@ public static partial class Program
         var b = TelemetryParser.Parse(state, indJet, TimeSpan.Zero, DateTime.UtcNow);
 
         Check("early jet type", a.VehicleType == "mig-19j_6a");
+        var pitchFusion = new WtHud.Telemetry.AttitudeFusion();
+        for (var i = 0; i < 80; i++)
+        {
+            pitchFusion.Update(new WtHud.Telemetry.TelemetrySnapshot
+            {
+                Valid = true, InFlight = true, VehicleType = "dummy_plane",
+                PitchDeg = 10, BankDeg = 0, TasKmh = 100, VyMs = 8.7, AoaDeg = 5,
+                HeadingDeg = 180, ElapsedSeconds = i * 0.04,
+            });
+        }
+        Check("dummy_plane does not poison pitch sign vote",
+            !pitchFusion.SignDecided && pitchFusion.DetectedPitchSign == 1);
+        for (var i = 0; i < 70; i++)
+        {
+            pitchFusion.Update(new WtHud.Telemetry.TelemetrySnapshot
+            {
+                Valid = true, InFlight = true, VehicleType = "test_plane",
+                PitchDeg = 5, BankDeg = 0, TasKmh = 100, VyMs = 8.7, AoaDeg = 3,
+                HeadingDeg = 180, ElapsedSeconds = i * 0.04,
+            });
+        }
+        Check("pitch sign vote decides before reset", pitchFusion.SignDecided);
+        pitchFusion.ResetPitchSignDetection();
+        Check("pitch sign reset starts a new vote", !pitchFusion.SignDecided);
         Check("early jet attitude", a.PitchDeg.HasValue && a.BankDeg.HasValue);
         Check("early jet caps", a.Caps.HasNativeAttitude && a.Caps.HasAmmo);
         Check("early jet ammo", a.Ammo.Count == 3);

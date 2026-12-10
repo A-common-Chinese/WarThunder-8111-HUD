@@ -510,6 +510,9 @@ internal static class MfdPages
             Enum("row.pitchSign", new[] { "opt.auto", "opt.positive", "opt.negative" },
                 c => c.PitchSign switch { > 0 => 1, < 0 => 2, _ => 0 },
                 (c, i) => c.PitchSign = i switch { 1 => 1, 2 => -1, _ => 0 }),
+            ActionDirectMsg("row.pitchSignRedetect",
+                c => WtHud.Program.RequestPitchSignRedetect(c),
+                _ => WtHud.UI.L10n.Get(WtHud.UI.LangScope.Screen, "toast.pitchRedetect")),
             // AOA 指示器量纲（按机型，0.5.11）：默认 = 0–1 归一（旧行为）/ 度数 / 关闭。
             // 未自检的机型保持默认，行为与 0.5.10 完全一致；自检成功会自动把这一行写成结果。
             Enum("row.aoaIndexer",
