@@ -2604,6 +2604,7 @@ public static partial class Program
                     // off, clear it instead of leaving DEBUG NOTICE on screen forever.
                     opt.NoticeText = "";
                     opt.NoticeUntilTicks = 0;
+                    opt.ForceTransitVisible = false;
                 }
                 if (CurrentCustomization is { } themeSet)
                 {
