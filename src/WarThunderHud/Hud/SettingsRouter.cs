@@ -91,6 +91,11 @@ public static class SettingsRouter
         if (cfg.PerVehicleOverrides.TryGetValue(vehicle, out var map)) map.Remove(name);
     }
 
+    public static void RemoveEverywhere(HudConfig cfg, string name)
+    {
+        foreach (var map in cfg.PerVehicleOverrides.Values) map.Remove(name);
+    }
+
     public static bool HasFor(HudConfig cfg, string vehicle, string name) =>
         !string.IsNullOrEmpty(vehicle)
         && cfg.PerVehicleOverrides.TryGetValue(vehicle, out var map)
