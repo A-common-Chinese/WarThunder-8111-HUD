@@ -1184,65 +1184,6 @@ public sealed class HudGeometry
         AddRotatedSegment(prims, cx, cy, gap, dy, half, dy, cos, sin, wide, col, false);
     }
 
-    private void AddBankBar(List<HudPrim> prims, AttitudeSolution att, double cx, double cy,
-        double pxDeg, double line, double font, double alpha, int span)
-    {
-        double half = Math.Max(2.0, span) * pxDeg;
-        double y = cy - Math.Min(_bankRadiusDeg, 10.0) * pxDeg
-                   + ModuleParam("bankScale", "barOffsetDeg", 0.0) * pxDeg;
-
-        prims.Add(new HudPrim
-        {
-            Kind = HudPrimKind.Line, Width = line, Color = Fade(_opt.Color, alpha),
-            Points = { (cx - half, y), (cx + half, y) },
-        });
-
-        for (var a = -span; a <= span; a += 10)
-        {
-            var x = cx + half * a / (double)Math.Max(1, span);
-            var major = a == 0 || Math.Abs(a) == 30 || Math.Abs(a) == 60;
-            var len = (major ? 1.1 : 0.6) * pxDeg;
-            prims.Add(new HudPrim
-            {
-                Kind = HudPrimKind.Line, Width = line,
-                Color = Fade(_opt.Color, alpha * (major ? 1.0 : 0.6)),
-                Points = { (x, y - len), (x, y + len * 0.35) },
-            });
-            if (major && a != 0)
-            {
-                prims.Add(new HudPrim
-                {
-                    Kind = HudPrimKind.Text, Text = Math.Abs(a).ToString(),
-                    Align = HudAlign.Center, FontSize = font * 0.8,
-                    Color = Fade(_opt.Color, alpha * 0.8),
-                    Points = { (x, y + 1.45 * pxDeg) },
-                });
-            }
-        }
-
-        var clamped = Math.Clamp(att.BankDeg, -span, span);
-        var pointerX = cx + half * clamped / Math.Max(1, span);
-        var pointer = 1.4 * pxDeg;
-        prims.Add(new HudPrim
-        {
-            Kind = HudPrimKind.Polyline, Width = line, Color = Fade(_opt.WarnColor, alpha),
-            Points =
-            {
-                (pointerX, y - pointer),
-                (pointerX - 0.75 * pxDeg, y - 0.1 * pxDeg),
-                (pointerX + 0.75 * pxDeg, y - 0.1 * pxDeg),
-                (pointerX, y - pointer),
-            },
-        });
-        prims.Add(new HudPrim
-        {
-            Kind = HudPrimKind.Text, Text = Math.Round(att.BankDeg).ToString("0"),
-            Align = HudAlign.Center, FontSize = font * 0.85,
-            Color = Fade(_opt.WarnColor, alpha),
-            Points = { (pointerX, y - 2.2 * pxDeg) },
-        });
-    }
-
     private void AddBankScale(List<HudPrim> prims, AttitudeSolution att, double cx, double cyIn, double pxDeg,
         double line, double font, double alpha)
     {
@@ -1251,11 +1192,6 @@ public sealed class HudGeometry
         double cy = cyIn - _bankCenterUpPx;
         double r = _bankRadiusDeg * pxDeg;
         int bankSpan = (int)Math.Round(ModuleParam("bankScale", "tickSpanDeg", 60.0));
-        if (ModuleParam("bankScale", "barMode", 0) >= 0.5)
-        {
-            AddBankBar(prims, att, cx, cy, pxDeg, line, font, alpha, bankSpan);
-            return;
-        }
         for (int a = -bankSpan; a <= bankSpan; a += 10)
         {
             double ang = (-90 + a) * Deg2Rad;
