@@ -508,8 +508,17 @@ internal static class MfdPages
                 c => c.BankSign >= 0 ? 0 : 1,
                 (c, i) => c.BankSign = i == 0 ? 1 : -1),
             Enum("row.pitchSign", new[] { "opt.auto", "opt.positive", "opt.negative" },
-                c => c.PitchSign switch { > 0 => 1, < 0 => 2, _ => 0 },
-                (c, i) => c.PitchSign = i switch { 1 => 1, 2 => -1, _ => 0 }),
+                c => (int)Math.Round(WtHud.Hud.Scoped.Get(c, "row.pitchSign", c.PitchSign)) switch
+                {
+                    > 0 => 1,
+                    < 0 => 2,
+                    _ => 0,
+                },
+                (c, i) =>
+                {
+                    var sign = i switch { 1 => 1, 2 => -1, _ => 0 };
+                    WtHud.Hud.Scoped.Set(c, "row.pitchSign", sign, () => c.PitchSign = sign);
+                }),
             ActionDirectMsg("row.pitchSignRedetect",
                 c => WtHud.Program.RequestPitchSignRedetect(c),
                 _ => WtHud.UI.L10n.Get(WtHud.UI.LangScope.Screen, "toast.pitchRedetect")),
