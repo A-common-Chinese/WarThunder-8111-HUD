@@ -42,6 +42,7 @@ public static partial class Program
 
         // 编辑器期间隐藏 HUD，避免调试强制绘制/普通 HUD 盖住编辑器。
         _customizationEditorOpen = true;
+        var overlayWasVisible = overlayRef?.IsVisible == true;
         overlayRef?.SetVisible(false);
         try
         {
@@ -56,6 +57,9 @@ public static partial class Program
         finally
         {
             _customizationEditorOpen = false;
+            // The editor is a normal window; the HUD overlay must become visible again
+            // after it closes, otherwise saving settings leaves the HUD invisible.
+            if (overlayWasVisible) overlayRef?.SetVisible(true);
             if (mfdWasVisible && mfd is { IsDisposed: false })
             {
                 mfd.Show();
