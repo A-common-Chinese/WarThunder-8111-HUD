@@ -518,7 +518,10 @@ internal static class MfdPages
                 {
                     var sign = i switch { 1 => 1, 2 => -1, _ => 0 };
                     WtHud.Hud.Scoped.Set(c, "row.pitchSign", sign, () => c.PitchSign = sign);
-                }),
+                },
+                enabledWhen: _ => WtHud.Hud.EditScope.ExplicitGlobal
+                                   || !string.IsNullOrEmpty(WtHud.Hud.EditScope.ResolvedVehicle),
+                disabledKey: "hint.pitchNeedAirframe"),
             ActionDirectMsg("row.pitchSignRedetect",
                 c => WtHud.Program.RequestPitchSignRedetect(c),
                 _ => WtHud.UI.L10n.Get(WtHud.UI.LangScope.Screen, "toast.pitchRedetect")),
@@ -550,7 +553,15 @@ internal static class MfdPages
                  c => Scoped.GetInt(c, "row.radarAltUnit", c.RadarAltitudeUnit),
                  (c, v) => Scoped.Set(c, "row.radarAltUnit", v, () => c.RadarAltitudeUnit = v)),
             Toggle("row.aimRmb", c => c.AimOnRightMouse, (c, v) => c.AimOnRightMouse = v),
-            Info("row.source", c => c.PitchSign == 0 ? "AUTO" : (c.PitchSign > 0 ? "+1" : "-1")),
+            Info("row.source", c =>
+            {
+                var sign = c.PitchSign;
+                var vehicle = WtHud.Hud.EditScope.ResolvedVehicle;
+                if (!string.IsNullOrWhiteSpace(vehicle)
+                    && WtHud.Hud.SettingsRouter.GetFor(c, vehicle, "row.pitchSign", out var stored))
+                    sign = stored;
+                return sign == 0 ? "AUTO" : (sign > 0 ? "+1" : "-1");
+            }),
             // ---- 校准动作的触发键：校准时人就在这一页，键位跟着放这里比放「按键」页顺手 ----
             Key("row.keyPitchZero", c => c.PitchZeroKey, (c, v) => c.PitchZeroKey = v),
             Key("row.keyBankFlip", c => c.BankFlipKey, (c, v) => c.BankFlipKey = v),
