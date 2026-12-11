@@ -1122,7 +1122,19 @@ public sealed class HudGeometry
             catch (WtHud.Customization.HudExpressionException) { return fallback; }
         }
 
-        var source = Read("source", bank ? att.BankDeg : att.PitchDeg);
+        // Default layouts use the literal expressions "pitch"/"bank" as their source.
+        // Those literals must mean the *corrected* AttitudeSolution, not the raw
+        // TelemetrySnapshot value: pitch sign, pitch zero, bank sign and bank trim are
+        // already applied to att. Reading the raw field here silently bypassed them
+        // (pitch sign changed the data but the ladder still used the old raw pitch).
+        var sourceExpression = module.Slots.TryGetValue("source", out var sourceSlot)
+            ? sourceSlot.Expression?.Trim()
+            : null;
+        var isDefaultSource = string.Equals(sourceExpression, bank ? "bank" : "pitch",
+            StringComparison.OrdinalIgnoreCase);
+        var source = isDefaultSource
+            ? (bank ? att.BankDeg : att.PitchDeg)
+            : Read("source", bank ? att.BankDeg : att.PitchDeg);
         var gain = Read("gain", 1.0);
         var offset = Read("offset", 0.0);
         var value = source * gain + offset;
