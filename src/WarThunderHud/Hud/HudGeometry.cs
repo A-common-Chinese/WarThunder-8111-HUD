@@ -1130,10 +1130,13 @@ public sealed class HudGeometry
         var sourceExpression = module.Slots.TryGetValue("source", out var sourceSlot)
             ? sourceSlot.Expression?.Trim()
             : null;
-        var isDefaultSource = string.Equals(sourceExpression, bank ? "bank" : "pitch",
-            StringComparison.OrdinalIgnoreCase);
-        var source = isDefaultSource
-            ? (bank ? att.BankDeg : att.PitchDeg)
+        // Only the pitch default is migrated to the corrected attitude here. The bank
+        // default remains the raw snapshot value for compatibility: otherwise bankSign
+        // and bankTrim retroactively invert every existing layout's roll display.
+        var useCorrectedPitch = !bank
+            && string.Equals(sourceExpression, "pitch", StringComparison.OrdinalIgnoreCase);
+        var source = useCorrectedPitch
+            ? att.PitchDeg
             : Read("source", bank ? att.BankDeg : att.PitchDeg);
         var gain = Read("gain", 1.0);
         var offset = Read("offset", 0.0);
