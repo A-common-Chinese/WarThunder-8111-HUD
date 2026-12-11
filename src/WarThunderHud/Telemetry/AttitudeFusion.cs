@@ -176,6 +176,10 @@ public sealed class AttitudeFusion
         }
 
         // ---- synthetic path ----
+        // Estimated pitch has no native value to vote against. Apply the manual
+        // per-airframe pitch sign here as well; +1 keeps the normal convention,
+        // -1 fixes aircraft whose synthetic ladder comes out inverted.
+        if (ForcedPitchSign != 0) pitchSynth *= ForcedPitchSign;
         _pitchSmooth += (pitchSynth - _pitchSmooth) * _alpha;
 
         // Bank: integrate the roll rate for short-term fidelity (this is what makes roll

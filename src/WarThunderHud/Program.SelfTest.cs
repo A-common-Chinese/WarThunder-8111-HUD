@@ -61,6 +61,18 @@ public static partial class Program
                 HeadingDeg = 180, ElapsedSeconds = i * 0.04,
             });
         }
+        var estFusion = new WtHud.Telemetry.AttitudeFusion { ForcedPitchSign = -1 };
+        WtHud.Telemetry.AttitudeSolution estAtt = default;
+        for (var i = 0; i < 100; i++)
+        {
+            estAtt = estFusion.Update(new WtHud.Telemetry.TelemetrySnapshot
+            {
+                Valid = true, InFlight = true, VehicleType = "est_test",
+                PitchDeg = null, BankDeg = null, TasKmh = 100, VyMs = 8.7, AoaDeg = 5,
+                HeadingDeg = 180, ElapsedSeconds = i * 0.04,
+            });
+        }
+        Check("estimated pitch respects forced sign", estAtt.PitchDeg < -1);
         Check("pitch sign vote decides before reset", pitchFusion.SignDecided);
         pitchFusion.ResetPitchSignDetection();
         Check("pitch sign reset starts a new vote", !pitchFusion.SignDecided);
