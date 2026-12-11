@@ -310,7 +310,6 @@ public static class L10n
         ["row.keySeekerToggle"] = ("导引头快速开关", "SEEKER TOGGLE"),
         ["row.keyManLoop"] = ("人在回路隐藏（飞机）", "MAN-IN-LOOP HIDE (JET)"),
         ["row.keyManLoopHeli"] = ("人在回路隐藏（直升机）", "MAN-IN-LOOP HIDE (HELI)"),
-        ["row.keyStall"] = ("失速迎角校准", "STALL AOA CAL"),
         ["row.keyAoaCheck"] = ("AOA 指示器自检", "AOA INDEXER CHECK"),
         ["row.keyFix1"] = ("固定：上下偏移", "FIXED: VERT OFFSET"),
         ["row.keyFix2"] = ("固定：FOV", "FIXED: FOV"),

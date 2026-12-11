@@ -186,7 +186,6 @@ public sealed class HudConfig
     [JsonPropertyName("manLoopKeyHeli")] public string ManLoopKeyHeli { get; set; } = "";
 
     /// <summary>Stall warning key: records the current AOA as this vehicle''s stall AOA.</summary>
-    [JsonPropertyName("stallKey")] public string StallKey { get; set; } = "CTRL+ALT+S";
 
     /// <summary>Generic stall AOA used before a per-vehicle calibration exists (deg).</summary>
     [JsonPropertyName("stallAoaDeg")] public double StallAoaDeg { get; set; } = 22;

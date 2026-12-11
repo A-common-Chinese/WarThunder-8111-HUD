@@ -567,7 +567,6 @@ internal static class MfdPages
             Key("row.keyBankFlip", c => c.BankFlipKey, (c, v) => c.BankFlipKey = v),
             Key("row.keyBodyFixed", c => c.BodyFixedKey, (c, v) => c.BodyFixedKey = v),
             Key("row.keyReset", c => c.ResetKey, (c, v) => c.ResetKey = v),
-            Key("row.keyStall", c => c.StallKey, (c, v) => c.StallKey = v),
         },
     };
 

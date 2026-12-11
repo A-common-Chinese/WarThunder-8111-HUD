@@ -1874,15 +1874,6 @@ public static partial class Program
                                       + ") -> " + (airbrakeKeyOn ? "ON" : "off"));
                 }
 
-                // Stall calibration: press while the aircraft is at the buffet to remember this
-                // vehicle's stall AOA (per-vehicle table in hud-config.json).
-                if (armed && _stallKeyBinding.PressedSinceLastPoll() && latest is { } cur && cur.AoaDeg > 1)
-                {
-                    cfg.StallAoaByVehicle[cur.VehicleType] = Math.Round(cur.AoaDeg, 1);
-                    LogSave(cfg.Save(), "stall calibration");
-                    Log.InfoFor(cur.VehicleType, "失速迎角已标定并保存", ("aoa", Log.Num(cur.AoaDeg, "F1")));
-                }
-
                 // AOA 指示器自检键（默认不绑定）：只置请求，条件（飞行中/非地面/单位=默认）
                 // 由轮询线程用新鲜快照校验，避免输入线程拿到的 latest 已经过时。
                 if (armed && _aoaIndexerCheckKeyBinding.PressedSinceLastPoll())
@@ -4190,7 +4181,6 @@ public static partial class Program
     private static WtHud.Input.KeyBinding _holdHideKeyBinding = WtHud.Input.KeyBinding.Parse("U", 0x55, "U");
     private static WtHud.Input.KeyBinding _hideResetKeyBinding = WtHud.Input.KeyBinding.Parse("ESC", 0x1B, "ESC");
     private static WtHud.Input.KeyBinding _resetKeyBinding = WtHud.Input.KeyBinding.Parse("F5", 0x74, "F5");
-    private static WtHud.Input.KeyBinding _stallKeyBinding = WtHud.Input.KeyBinding.Parse("CTRL+ALT+S", 0x53, "CTRL+ALT+S");
     // 默认不绑定（VirtualKey = 0 → 永远不会触发）：用户自己决定要不要用自检。
     private static WtHud.Input.KeyBinding _aoaIndexerCheckKeyBinding =
         new WtHud.Input.KeyBinding();
@@ -4429,7 +4419,6 @@ public static partial class Program
         _holdHideKeyBinding = WtHud.Input.KeyBinding.Parse(c.HoldHideKey, 0x55, "U");
         _hideResetKeyBinding = WtHud.Input.KeyBinding.Parse(c.HideResetKey, 0x1B, "ESC");
         _resetKeyBinding = WtHud.Input.KeyBinding.Parse(c.ResetKey, 0x74, "F5");
-        _stallKeyBinding = WtHud.Input.KeyBinding.Parse(c.StallKey, 0x53, "CTRL+ALT+S");
         // 空 = 不绑定：Parse(null, 0, "") 得到 VirtualKey 0，PressedSinceLastPoll 恒 false。
         _aoaIndexerCheckKeyBinding = WtHud.Input.KeyBinding.Parse(
             string.IsNullOrWhiteSpace(c.AoaIndexerCheckKey) ? null : c.AoaIndexerCheckKey, 0, "");
