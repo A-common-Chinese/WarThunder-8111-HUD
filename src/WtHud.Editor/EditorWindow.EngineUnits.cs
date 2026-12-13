@@ -77,6 +77,39 @@ public sealed partial class EditorWindow
             Margin = new Thickness(12, 12, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
         };
+        var import = new Button
+        {
+            Content = "导入 JSON…",
+            Padding = new Thickness(10, 4, 10, 4),
+            Background = EditorUi.Panel,
+            Foreground = EditorUi.Text,
+            BorderBrush = EditorUi.Border,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(8, 12, 0, 0),
+        };
+        import.Click += (_, _) =>
+        {
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Filter = "HudUnit JSON (*.json)|*.json",
+                Title = "导入 HudUnit 文档",
+            };
+            if (dialog.ShowDialog() != true) return;
+            var document = HudUnitDocument.Load(dialog.FileName);
+            if (document is null)
+            {
+                MessageBox.Show(window, "无法读取该 HudUnit 文档。", "导入 HudUnit",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            units.Clear();
+            units.AddRange(document.ToUnits());
+            tree.Items.Clear();
+            foreach (var unit in units) AddUnitNode(tree.Items, unit);
+            details.Text = "";
+            MessageBox.Show(window, "已导入 " + units.Count + " 个单元。", "导入 HudUnit",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+        };
         var export = new Button
         {
             Content = "导出 JSON…",
@@ -103,8 +136,10 @@ public sealed partial class EditorWindow
         };
         var toolbar = new DockPanel { Margin = new Thickness(12, 12, 12, 0) };
         DockPanel.SetDock(hint, Dock.Left);
+        DockPanel.SetDock(import, Dock.Right);
         DockPanel.SetDock(export, Dock.Right);
         toolbar.Children.Add(hint);
+        toolbar.Children.Add(import);
         toolbar.Children.Add(export);
         var split = new Grid { Margin = new Thickness(12) };
         split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });

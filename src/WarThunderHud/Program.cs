@@ -72,6 +72,8 @@ public static partial class Program
                 return EnginePreview(args);
             case "enginedump":
                 return EngineDump(args);
+            case "engineexport":
+                return EngineExport(args);
             case "dumpgeo":
                 return DumpGeometry(args);
             case "overlay":
@@ -83,7 +85,7 @@ public static partial class Program
             case "formationsim":
                 return FormationSim(args);
             default:
-                Console.WriteLine("usage: WtHud                       # start the HUD overlay (default)\n         WtHud overlay [seconds] [demo]\n         WtHud probe [seconds] | replay <file> [speed] | preview <out.png> [w] [h] [variant] | selftest | fusiontest | formationsim | dumpgeo | customdump [dir] [vehicle] | customedit | enginepreview <out.png> [w] [h] | enginedump [legacy|formation|tapes]");
+                Console.WriteLine("usage: WtHud                       # start the HUD overlay (default)\n         WtHud overlay [seconds] [demo]\n         WtHud probe [seconds] | replay <file> [speed] | preview <out.png> [w] [h] [variant] | selftest | fusiontest | formationsim | dumpgeo | customdump [dir] [vehicle] | customedit | enginepreview <out.png> [w] [h] [units.json] | engineexport <units.json> [formation|tapes] | enginedump [legacy|formation|tapes]");
                 return 2;
         }
     }
@@ -6308,6 +6310,42 @@ public static partial class Program
         return prims;
     }
 
+    /// <summary>Write a HudUnit document for preview/editor round-trip testing.</summary>
+    private static int EngineExport(string[] args)
+    {
+        var path = args.Length > 1 ? args[1] : "hud-units.json";
+        var mode = args.Length > 2 ? args[2].ToLowerInvariant() : "formation";
+        var cfg = HudConfig.Load();
+        var units = new List<HudUnit>();
+        if (mode == "tapes")
+        {
+            new EngineTapeFeature().Collect(new HudFeatureContext
+            {
+                Snapshot = new TelemetrySnapshot { Valid = true, IasKmh = 450, AltM = 1200 },
+                Config = cfg,
+            }, units);
+        }
+        else
+        {
+            new FormationUnitFeature
+            {
+                Contacts = new[]
+                {
+                    new FriendlyContact(-18, 820, "wing"),
+                    new FriendlyContact(14, 2400, "wing"),
+                },
+            }.Collect(new HudFeatureContext
+            {
+                Snapshot = new TelemetrySnapshot { Valid = true },
+                Config = cfg,
+            }, units);
+        }
+        var document = HudUnitDocument.FromUnits(units);
+        document.Save(path);
+        Console.WriteLine($"wrote {path}  units={document.Units.Count}");
+        return 0;
+    }
+
     /// <summary>Print the semantic unit tree used by the future editor.</summary>
     private static int EngineDump(string[] args)
     {
@@ -6380,24 +6418,38 @@ public static partial class Program
         var w = args.Length > 2 && int.TryParse(args[2], out var pw) ? pw : 1280;
         var h = args.Length > 3 && int.TryParse(args[3], out var ph) ? ph : 720;
         var cfg = HudConfig.Load();
-        var feature = new FormationUnitFeature
-        {
-            Contacts = new[]
-            {
-                new FriendlyContact(-18, 820, "wing"),
-                new FriendlyContact(-4, 1650, "wing"),
-                new FriendlyContact(12, 2400, "wing"),
-            },
-        };
         var units = new List<HudUnit>();
-        feature.Collect(new HudFeatureContext
+        var documentPath = args.Length > 4 ? args[4] : "";
+        if (!string.IsNullOrWhiteSpace(documentPath))
         {
-            Snapshot = new TelemetrySnapshot { Valid = true },
-            Config = cfg,
-            WidthPx = w,
-            HeightPx = h,
-            PxPerDeg = h / 45.0,
-        }, units);
+            var document = HudUnitDocument.Load(documentPath);
+            if (document is null)
+            {
+                Console.Error.WriteLine("unit document not found: " + documentPath);
+                return 2;
+            }
+            units.AddRange(document.ToUnits());
+        }
+        else
+        {
+            var feature = new FormationUnitFeature
+            {
+                Contacts = new[]
+                {
+                    new FriendlyContact(-18, 820, "wing"),
+                    new FriendlyContact(-4, 1650, "wing"),
+                    new FriendlyContact(12, 2400, "wing"),
+                },
+            };
+            feature.Collect(new HudFeatureContext
+            {
+                Snapshot = new TelemetrySnapshot { Valid = true },
+                Config = cfg,
+                WidthPx = w,
+                HeightPx = h,
+                PxPerDeg = h / 45.0,
+            }, units);
+        }
         var prims = new List<HudPrim>();
         new HudPresentationLayer().Present(units, new HudPresentationContext
         {
