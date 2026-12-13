@@ -552,7 +552,7 @@ public static partial class Program
 
         // ---- 面板分页：键漏了不会报错，屏幕上会直接印出键名（曾经出现过 val.roleWing）----
         var modules = WtHud.UI.Mfd.MfdPages.Build();
-        Check("menu has 11 modules after moving customization under layout", modules.Count == 11);
+        Check("menu has 12 modules after adding the engine page", modules.Count == 12);
         bool menuTitlesOk = true, rowLabelsOk = true;
         foreach (var pg in modules)
         {
@@ -4117,6 +4117,17 @@ public static partial class Program
             },
         });
         Check("engine: invalid unit document reports errors", invalidDocument.Validate().Count >= 2);
+
+        var pageDocument = WtHud.UI.Mfd.MfdPageDocumentAdapter.Export(WtHud.UI.Mfd.MfdPages.Build());
+        Check("engine: mfd page document exports cleanly",
+            pageDocument.Pages.Count >= 10
+            && pageDocument.Validate().Count == 0
+            && pageDocument.Pages.Any(p => p.Id == "engine"));
+        var pageRoundTrip = HudPageDocument.FromJson(pageDocument.ToJson());
+        Check("engine: mfd page document round-trip",
+            pageRoundTrip is { SchemaVersion: 1 }
+            && pageRoundTrip.Pages.Count == pageDocument.Pages.Count
+            && pageRoundTrip.Pages[0].Items.Count == pageDocument.Pages[0].Items.Count);
 
         var featureFile = new HudFeatureFile();
         featureFile.Set("tapes", true);

@@ -78,6 +78,8 @@ public static partial class Program
                 return EngineInstall(args);
             case "enginevalidate":
                 return EngineValidate(args);
+            case "mfdpageexport":
+                return MfdPageExport(args);
             case "dumpgeo":
                 return DumpGeometry(args);
             case "overlay":
@@ -89,7 +91,7 @@ public static partial class Program
             case "formationsim":
                 return FormationSim(args);
             default:
-                Console.WriteLine("usage: WtHud                       # start the HUD overlay (default)\n         WtHud overlay [seconds] [demo]\n         WtHud probe [seconds] | replay <file> [speed] | preview <out.png> [w] [h] [variant] | selftest | fusiontest | formationsim | dumpgeo | customdump [dir] [vehicle] | customedit | enginepreview <out.png> [w] [h] [units.json] | engineexport <units.json> [formation|tapes] | engineinstall <units.json> [dataDir] | enginevalidate <units.json> | enginedump [legacy|formation|tapes]");
+                Console.WriteLine("usage: WtHud                       # start the HUD overlay (default)\n         WtHud overlay [seconds] [demo]\n         WtHud probe [seconds] | replay <file> [speed] | preview <out.png> [w] [h] [variant] | selftest | fusiontest | formationsim | dumpgeo | customdump [dir] [vehicle] | customedit | enginepreview <out.png> [w] [h] [units.json] | engineexport <units.json> [formation|tapes] | engineinstall <units.json> [dataDir] | enginevalidate <units.json> | mfdpageexport [mfd-pages.json] | enginedump [legacy|formation|tapes]");
                 return 2;
         }
     }
@@ -6532,6 +6534,18 @@ public static partial class Program
         document.Save(path);
         Console.WriteLine($"wrote {path}  units={document.Units.Count}");
         return 0;
+    }
+
+    /// <summary>Export built-in MFD pages as a shared HudPageDocument.</summary>
+    private static int MfdPageExport(string[] args)
+    {
+        var path = args.Length > 1 ? args[1] : "mfd-pages.json";
+        var document = WtHud.UI.Mfd.MfdPageDocumentAdapter.Export(WtHud.UI.Mfd.MfdPages.Build());
+        document.Save(path);
+        var errors = document.Validate();
+        foreach (var error in errors) Console.Error.WriteLine("invalid: " + error);
+        Console.WriteLine($"wrote {path}  pages={document.Pages.Count}  items={document.Pages.Sum(p => p.Items.Count)}");
+        return errors.Count == 0 ? 0 : 3;
     }
 
     /// <summary>Validate a HudUnit document without installing it.</summary>

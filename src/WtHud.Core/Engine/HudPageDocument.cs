@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 A-common-Chinese
+// This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
+
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace WtHud.Engine;
+
+/// <summary>
+/// Shared MFD page document. The in-game panel and the desktop editor can both consume this
+/// shape; behavior is resolved through binding/action ids instead of embedded delegates.
+/// </summary>
+public sealed class HudPageDocument
+{
+    public int SchemaVersion { get; set; } = 1;
+    public List<HudPageRecord> Pages { get; set; } = new();
+
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    public string ToJson() => JsonSerializer.Serialize(this, Options);
+
+    public static HudPageDocument? FromJson(string json) =>
+        JsonSerializer.Deserialize<HudPageDocument>(json, Options);
+
+    public void Save(string path) => File.WriteAllText(path, ToJson());
+
+    public static HudPageDocument? Load(string path) =>
+        File.Exists(path) ? FromJson(File.ReadAllText(path)) : null;
+
+    public IReadOnlyList<string> Validate()
+    {
+        var errors = new List<string>();
+        if (SchemaVersion != 1) errors.Add("unsupported schemaVersion: " + SchemaVersion);
+        var pageIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var page in Pages)
+        {
+            if (string.IsNullOrWhiteSpace(page.Id)) errors.Add("page id is empty");
+            else if (!pageIds.Add(page.Id)) errors.Add("duplicate page id: " + page.Id);
+            var itemIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var item in page.Items)
+            {
+                if (string.IsNullOrWhiteSpace(item.Id)) errors.Add(page.Id + ": item id is empty");
+                else if (!itemIds.Add(item.Id)) errors.Add(page.Id + ": duplicate item id: " + item.Id);
+            }
+        }
+        return errors;
+    }
+}
+
+public sealed class HudPageRecord
+{
+    public string Id { get; set; } = "";
+    public string TitleKey { get; set; } = "";
+    public string MenuKey { get; set; } = "";
+    public string MenuHintKey { get; set; } = "";
+    public string? ParentTitleKey { get; set; }
+    public bool NoCache { get; set; }
+    public List<HudPageItemRecord> Items { get; set; } = new();
+}
+
+public sealed class HudPageItemRecord
+{
+    public string Id { get; set; } = "";
+    public string LabelKey { get; set; } = "";
+    public string? LabelText { get; set; }
+    public string Kind { get; set; } = "ReadOnly";
+    public string Unit { get; set; } = "";
+    public double Step { get; set; } = 1;
+    public double Min { get; set; } = double.MinValue;
+    public double Max { get; set; } = double.MaxValue;
+    public string[]? Choices { get; set; }
+    public string? BindingKey { get; set; }
+    public string? ActionId { get; set; }
+    public string? SubPageId { get; set; }
+    public string? EnabledWhen { get; set; }
+}
