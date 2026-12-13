@@ -170,6 +170,9 @@ public sealed class HudOptions
     /// </summary>
     public bool FormationOnly { get; set; }
 
+    /// <summary>0.8 engine experiment: draw formation assist through HudUnit/HudPresentationLayer.</summary>
+    public bool UseEngineFormation { get; set; }
+
     /// <summary>
     /// 编队状态提示（空 = 不显示）：到位时显示「编队完成」，解除时显示「编队已解除」。
     /// <para>只在事件发生后几秒内出现，不常驻 —— 常驻会变成噪音。</para>
@@ -1022,7 +1025,7 @@ public sealed class HudGeometry
                          .OrderBy(p => p.Value).Select(p => p.Key))
                 Tag(id, () => DrawModule(id, prims, drawContext));
         }
-        if (_opt.FormationAssist)
+        if (_opt.FormationAssist && !_opt.UseEngineFormation)
             Tag("bottomAlerts", () => AddFormationAssist(prims, s, cx, cy, pxDeg, line, fontSmall));
         if (_opt.ShowSourceLabel)
             Tag("sourceLabel", () => AddSourceLabel(prims, att, cx, cy, pxDeg, font));

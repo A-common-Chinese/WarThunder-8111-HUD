@@ -18,6 +18,7 @@ internal sealed class FormationUnitFeature : IHudFeature
     private const int MarkCap = 4;
 
     public IReadOnlyList<FriendlyContact> Contacts { get; set; } = Array.Empty<FriendlyContact>();
+    public bool IncludeGuidance { get; set; } = true;
 
     public string Id => "formation";
 
@@ -66,6 +67,7 @@ internal sealed class FormationUnitFeature : IHudFeature
             output.Add(marker);
         }
 
+        if (IncludeGuidance)
         output.Add(new HudUnit
         {
             Id = "formation.guidance",

@@ -424,5 +424,5 @@ hud-text.json      文本覆盖
 - [x] 编队语义单元适配器
 - [x] 引擎单元自检
 - [x] `WtHud.exe enginepreview <out.png> [w] [h]` 预览命令
-- [ ] 编队单元接入实时 HUD
+- [x] 编队单元接入实时 HUD（`WTHUD_ENGINE_FORMATION=1`，旧路径默认保留）
 - [ ] 旧模块 adapter / golden image
