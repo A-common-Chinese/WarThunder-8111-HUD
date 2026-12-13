@@ -76,6 +76,8 @@ public static partial class Program
                 return EngineExport(args);
             case "engineinstall":
                 return EngineInstall(args);
+            case "enginevalidate":
+                return EngineValidate(args);
             case "dumpgeo":
                 return DumpGeometry(args);
             case "overlay":
@@ -87,7 +89,7 @@ public static partial class Program
             case "formationsim":
                 return FormationSim(args);
             default:
-                Console.WriteLine("usage: WtHud                       # start the HUD overlay (default)\n         WtHud overlay [seconds] [demo]\n         WtHud probe [seconds] | replay <file> [speed] | preview <out.png> [w] [h] [variant] | selftest | fusiontest | formationsim | dumpgeo | customdump [dir] [vehicle] | customedit | enginepreview <out.png> [w] [h] [units.json] | engineexport <units.json> [formation|tapes] | engineinstall <units.json> [dataDir] | enginedump [legacy|formation|tapes]");
+                Console.WriteLine("usage: WtHud                       # start the HUD overlay (default)\n         WtHud overlay [seconds] [demo]\n         WtHud probe [seconds] | replay <file> [speed] | preview <out.png> [w] [h] [variant] | selftest | fusiontest | formationsim | dumpgeo | customdump [dir] [vehicle] | customedit | enginepreview <out.png> [w] [h] [units.json] | engineexport <units.json> [formation|tapes] | engineinstall <units.json> [dataDir] | enginevalidate <units.json> | enginedump [legacy|formation|tapes]");
                 return 2;
         }
     }
@@ -6424,6 +6426,29 @@ public static partial class Program
         return 0;
     }
 
+    /// <summary>Validate a HudUnit document without installing it.</summary>
+    private static int EngineValidate(string[] args)
+    {
+        var source = args.Length > 1 ? args[1] : "";
+        if (string.IsNullOrWhiteSpace(source) || !File.Exists(source))
+        {
+            Console.Error.WriteLine("usage: WtHud.exe enginevalidate <hud-units.json>");
+            return 2;
+        }
+        var document = HudUnitDocument.Load(source);
+        if (document is null)
+        {
+            Console.Error.WriteLine("invalid HudUnit document: " + source);
+            return 2;
+        }
+        var errors = document.Validate();
+        foreach (var error in errors) Console.Error.WriteLine("invalid: " + error);
+        Console.WriteLine(errors.Count == 0
+            ? $"OK: {document.Units.Count} units"
+            : $"FAILED: {errors.Count} issue(s)");
+        return errors.Count == 0 ? 0 : 3;
+    }
+
     /// <summary>Install a HudUnit document as the user custom feature.</summary>
     private static int EngineInstall(string[] args)
     {
@@ -6439,6 +6464,12 @@ public static partial class Program
         {
             Console.Error.WriteLine("invalid HudUnit document: " + source);
             return 2;
+        }
+        var validationErrors = document.Validate();
+        if (validationErrors.Count > 0)
+        {
+            foreach (var error in validationErrors) Console.Error.WriteLine("invalid: " + error);
+            return 3;
         }
         var target = Path.Combine(dataDir, "hud-units.json");
         document.Save(target);

@@ -12,6 +12,11 @@ namespace WtHud.Engine;
 public sealed class HudUnitDocument
 {
     public int SchemaVersion { get; set; } = 1;
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Author { get; set; } = "";
+    public string Version { get; set; } = "1.0";
+    public string Description { get; set; } = "";
     public List<HudUnitRecord> Units { get; set; } = new();
 
     private static readonly JsonSerializerOptions Options = new()
@@ -27,6 +32,44 @@ public sealed class HudUnitDocument
     };
 
     public IReadOnlyList<HudUnit> ToUnits() => Units.Select(u => u.ToUnit()).ToList();
+
+    /// <summary>Structural and expression validation used before installing a package.</summary>
+    public IReadOnlyList<string> Validate()
+    {
+        var errors = new List<string>();
+        if (SchemaVersion != 1) errors.Add("unsupported schemaVersion: " + SchemaVersion);
+        if (Units.Count > 1024) errors.Add("too many units: " + Units.Count);
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var unit in Units) ValidateUnit(unit, 0, ids, errors);
+        return errors;
+    }
+
+    private static void ValidateUnit(HudUnitRecord unit, int depth, HashSet<string> ids,
+                                     List<string> errors)
+    {
+        if (depth > 4) errors.Add("unit nesting too deep: " + unit.Id);
+        if (string.IsNullOrWhiteSpace(unit.Id)) errors.Add("unit id is empty");
+        else if (!ids.Add(unit.Id)) errors.Add("duplicate unit id: " + unit.Id);
+        if (unit.Children.Count > 512) errors.Add("too many children on " + unit.Id);
+        foreach (var key in new[]
+                 {
+                     "textExpression", "offsetXExpression", "offsetYExpression",
+                     "scaleExpression", "visibleExpression", "colorExpression",
+                 })
+        {
+            if (!unit.Data.TryGetValue(key, out var expression) || string.IsNullOrWhiteSpace(expression))
+                continue;
+            try
+            {
+                HudExpression.CompileCached(expression);
+            }
+            catch (HudExpressionException ex)
+            {
+                errors.Add(unit.Id + "." + key + ": " + ex.Message);
+            }
+        }
+        foreach (var child in unit.Children) ValidateUnit(child, depth + 1, ids, errors);
+    }
 
     public string ToJson() => JsonSerializer.Serialize(this, Options);
 

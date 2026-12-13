@@ -61,3 +61,13 @@ WtHud.exe engineinstall hud-units.json
 
 Copies the document to the active data directory as `hud-units.json` and enables the
 `custom` feature. The overlay must be restarted to pick up the feature file.
+
+
+## Validate a package
+
+```powershell
+WtHud.exe enginevalidate hud-units.json
+```
+
+Checks schema version, duplicate IDs, nesting depth, unit count, and expression syntax.
+`engineinstall` refuses invalid documents.

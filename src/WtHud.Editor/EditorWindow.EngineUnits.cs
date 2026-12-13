@@ -135,6 +135,13 @@ public sealed partial class EditorWindow
         {
             var dataDir = WtHud.AppPaths.DataDirectory;
             var document = HudUnitDocument.FromUnits(units);
+            var validationErrors = document.Validate();
+            if (validationErrors.Count > 0)
+            {
+                MessageBox.Show(window, string.Join(Environment.NewLine, validationErrors),
+                    "自定义功能校验失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             var unitPath = System.IO.Path.Combine(dataDir, "hud-units.json");
             document.Save(unitPath);
             var featureFile = HudFeatureFile.Load(dataDir);

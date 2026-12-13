@@ -4023,6 +4023,19 @@ public static partial class Program
         Check("engine: static user feature emits document units",
             staticUnits.Count == formationUnits.Count);
 
+        var invalidDocument = HudUnitDocument.FromUnits(new[]
+        {
+            new HudUnit { Id = "dup", Source = "selftest.invalid", Primitive = HudUnitPrimitive.Text },
+            new HudUnit
+            {
+                Id = "dup",
+                Source = "selftest.invalid",
+                Primitive = HudUnitPrimitive.Text,
+                Data = { ["textExpression"] = HudValue.FromText("ias +") },
+            },
+        });
+        Check("engine: invalid unit document reports errors", invalidDocument.Validate().Count >= 2);
+
         var featureFile = new HudFeatureFile();
         featureFile.Set("tapes", true);
         var parsedFeatures = HudFeatureFile.FromJson(featureFile.ToJson());
