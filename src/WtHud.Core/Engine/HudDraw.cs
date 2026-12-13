@@ -35,6 +35,9 @@ public sealed class HudTapeSpec
     public bool ShowAxis { get; init; } = true;
     public bool ShowLabels { get; init; } = true;
     public bool ShowPointer { get; init; } = true;
+    public bool ShowValueBox { get; init; }
+    public string ValueText { get; init; } = "";
+    public double ValueBoxSide { get; init; } = 1;
     public string ModuleId { get; init; } = "";
     public string SlotId { get; init; } = "";
 }
@@ -117,6 +120,45 @@ public static class HudDraw
                 });
                 AddLabel(prims, spec, tickValue, x, spec.CenterY + tickLength + 3, major, HudAlign.Center);
             }
+        }
+
+        if (spec.ShowValueBox)
+        {
+            var text = string.IsNullOrWhiteSpace(spec.ValueText)
+                ? spec.Value.ToString("0", CultureInfo.InvariantCulture)
+                : spec.ValueText;
+            var boxW = Math.Max(24, text.Length * spec.FontSize * 0.62 + 10);
+            var boxH = spec.FontSize * 1.45;
+            var side = spec.ValueBoxSide >= 0 ? 1 : -1;
+            var cx = vertical
+                ? spec.CenterX + side * (boxW * 0.5 + 10)
+                : spec.CenterX;
+            var cy = vertical ? spec.CenterY : spec.CenterY + boxH * 0.5 + 10;
+            prims.Add(new HudPrim
+            {
+                ModuleId = spec.ModuleId,
+                SlotId = spec.SlotId,
+                Kind = HudPrimKind.Polyline,
+                Width = spec.LineWidth,
+                Color = spec.Color,
+                Points =
+                {
+                    (cx - boxW / 2, cy - boxH / 2), (cx + boxW / 2, cy - boxH / 2),
+                    (cx + boxW / 2, cy + boxH / 2), (cx - boxW / 2, cy + boxH / 2),
+                    (cx - boxW / 2, cy - boxH / 2),
+                },
+            });
+            prims.Add(new HudPrim
+            {
+                ModuleId = spec.ModuleId,
+                SlotId = spec.SlotId,
+                Kind = HudPrimKind.Text,
+                Text = text,
+                Align = HudAlign.Center,
+                FontSize = spec.FontSize,
+                Color = spec.Color,
+                Points = { (cx, cy) },
+            });
         }
 
         if (!spec.ShowPointer) return;

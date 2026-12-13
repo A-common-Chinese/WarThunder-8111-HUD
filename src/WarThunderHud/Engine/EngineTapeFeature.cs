@@ -45,6 +45,9 @@ internal sealed class EngineTapeFeature : IHudFeature
                     ["halfTickCount"] = HudValue.FromNumber(4),
                     ["majorEvery"] = HudValue.FromNumber(2),
                     ["orientation"] = HudValue.FromText("vertical"),
+                    ["showValueBox"] = HudValue.FromBool(true),
+                    ["valueText"] = HudValue.FromText(Math.Round(context.Snapshot.IasKmh).ToString("0")),
+                    ["valueBoxSide"] = HudValue.FromNumber(1),
                 },
             });
         }
@@ -72,6 +75,9 @@ internal sealed class EngineTapeFeature : IHudFeature
                     ["halfTickCount"] = HudValue.FromNumber(4),
                     ["majorEvery"] = HudValue.FromNumber(2),
                     ["orientation"] = HudValue.FromText("vertical"),
+                    ["showValueBox"] = HudValue.FromBool(true),
+                    ["valueText"] = HudValue.FromText(Math.Round(context.Snapshot.AltM).ToString("0")),
+                    ["valueBoxSide"] = HudValue.FromNumber(-1),
                 },
             });
         }

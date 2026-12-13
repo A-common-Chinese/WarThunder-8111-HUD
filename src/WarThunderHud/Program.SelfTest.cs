@@ -3749,7 +3749,9 @@ public static partial class Program
             builtinTapeUnits.Count == 2
             && builtinTapeUnits.All(u => u.Primitive == HudUnitPrimitive.Tape)
             && builtinTapeUnits.Any(u => u.Id == "engine.speedTape")
-            && builtinTapeUnits.Any(u => u.Id == "engine.altTape"));
+            && builtinTapeUnits.Any(u => u.Id == "engine.altTape")
+            && builtinTapeUnits[0].Data["showValueBox"].AsBool()
+            && builtinTapeUnits[0].Data["valueText"].AsText() == "450");
 
         var guidedUnits = new List<HudUnit>();
         new FormationUnitFeature
