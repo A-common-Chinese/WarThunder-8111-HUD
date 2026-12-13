@@ -2,6 +2,7 @@
 // Copyright (C) 2026 A-common-Chinese
 // This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3.0 or later.
 
+using WtHud.Engine;
 using WtHud.Hud;
 using WtHud.UI;
 
@@ -291,7 +292,7 @@ internal static class MfdPages
     public static List<MfdPage> Build() => new()
     {
         HudDisplay(), Formation(), DataLink(), Attitude(), Alerts(), Keys(),
-        Panel(), Airframes(), Snapshots(), FlightLog(), Diag(),
+        Panel(), Airframes(), Snapshots(), FlightLog(), Diag(), Engine(),
     };
 
     /// <summary>0.6 自定义入口：不做游戏内拖拽，打开桌面向导编辑三个独立 JSON。</summary>
@@ -569,6 +570,43 @@ internal static class MfdPages
             Key("row.keyReset", c => c.ResetKey, (c, v) => c.ResetKey = v),
         },
     };
+
+    /// <summary>1.0 engine switches. Kept separate from hud-config.json so 0.7.4 ignores it.</summary>
+    private static MfdPage Engine() => new()
+    {
+        Key = "engine",
+        TitleKey = "page.engine",
+        MenuKey = "page.engine",
+        MenuHintKey = "menu.hint.engine",
+        Items =
+        {
+            EngineToggle("row.engineFormation", "formation"),
+            EngineToggle("row.engineTapes", "tapes"),
+            EngineToggle("row.engineData", "dataBlock"),
+            EngineToggle("row.engineAlerts", "alerts"),
+            EngineToggle("row.engineNavigation", "navigation"),
+            EngineToggle("row.engineCustom", "custom"),
+            Info("row.engineState", _ =>
+            {
+                var file = HudFeatureFile.Load(WtHud.AppPaths.DataDirectory);
+                var count = file.Features.Count(p => p.Value);
+                return $"{count} ON / RESTART";
+            }),
+            Info("row.engineFile", _ => HudFeatureFile.FileName),
+        },
+    };
+
+    private static MfdItem EngineToggle(string label, string featureId) =>
+        Toggle(label,
+            _ => HudFeatureFile.Load(WtHud.AppPaths.DataDirectory).IsEnabled(featureId),
+            (_, value) =>
+            {
+                var file = HudFeatureFile.Load(WtHud.AppPaths.DataDirectory);
+                file.Set(featureId, value);
+                file.Save(WtHud.AppPaths.DataDirectory);
+            },
+            valueOverride: _ => (HudFeatureFile.Load(WtHud.AppPaths.DataDirectory).IsEnabled(featureId)
+                ? "ON" : "OFF") + " / RESTART");
 
     private static MfdPage Alerts() => new()
     {

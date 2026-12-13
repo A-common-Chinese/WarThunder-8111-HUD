@@ -34,3 +34,13 @@ scripts/compare-formation-visual.ps1
 ```
 
 It produces `formation-old.png` and `formation-engine.png` for inspection.
+
+
+## MFD panel
+
+The MFD panel keeps every legacy page and its index. The new `HUD 引擎` page is appended
+after `Diag`, so existing page indices and preview shortcuts do not shift.
+
+The engine page writes `hud-features.json` immediately and displays `RESTART` because the
+engine switches are read when the overlay starts. Legacy MFD pages continue to save
+`hud-config.json` exactly as before.
