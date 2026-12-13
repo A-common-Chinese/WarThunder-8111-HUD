@@ -3742,6 +3742,23 @@ public static partial class Program
             && builtinTapeUnits.Any(u => u.Id == "engine.speedTape")
             && builtinTapeUnits.Any(u => u.Id == "engine.altTape"));
 
+        var guidedUnits = new List<HudUnit>();
+        new FormationUnitFeature
+        {
+            Contacts = new[] { new FriendlyContact(-8, 820, "wing") },
+            GuidanceText = "TURN R",
+            ReadoutMain = "FORMATION",
+            ReadoutSub = "ADD POWER",
+        }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = new HudConfig(),
+        }, guidedUnits);
+        Check("engine: formation guidance/readout units",
+            guidedUnits.Any(u => u.Id == "formation.readout.main")
+            && guidedUnits.Any(u => u.Id == "formation.readout.sub")
+            && guidedUnits.Any(u => u.Text == "TURN R"));
+
         var edgeUnits = new List<HudUnit>();
         new FormationUnitFeature { Contacts = new[] { new FriendlyContact(80, 1200, "wing") } }
             .Collect(new HudFeatureContext

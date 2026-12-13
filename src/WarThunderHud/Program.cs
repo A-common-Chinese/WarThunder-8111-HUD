@@ -2633,7 +2633,7 @@ public static partial class Program
                         prims, CurrentCustomization, customContext, cal.EffectivePxPerDeg(h),
                         debugForceVisible: cfg.DebugShowAll, aimBlend: opt.ZoomBlend);
                 }
-                if (draw && engineFormation && opt.FormationAssist && !opt.FormationOnly)
+                if (draw && engineFormation && opt.FormationAssist)
                 {
                     prims.AddRange(BuildEngineFormationPrims(opt, snap, cfg, customContext,
                         w, h, cal.EffectivePxPerDeg(h)));
@@ -6265,7 +6265,14 @@ public static partial class Program
         var feature = new FormationUnitFeature
         {
             Contacts = opt.Friendlies,
-            IncludeGuidance = false,
+            IncludeGuidance = opt.FormationOnly,
+            GuidanceText = opt.FormationOnly
+                ? (opt.FormationHint.Length > 0 ? opt.FormationHint
+                    : opt.FormationLinkText.Length > 0 ? opt.FormationLinkText
+                    : opt.FormationNotice)
+                : "",
+            ReadoutMain = opt.FormationOnly ? opt.LeadStatusMain : "",
+            ReadoutSub = opt.FormationOnly ? opt.LeadStatusSub : "",
         };
         var units = new List<HudUnit>();
         feature.Collect(new HudFeatureContext

@@ -20,6 +20,9 @@ internal sealed class FormationUnitFeature : IHudFeature
 
     public IReadOnlyList<FriendlyContact> Contacts { get; set; } = Array.Empty<FriendlyContact>();
     public bool IncludeGuidance { get; set; } = true;
+    public string GuidanceText { get; set; } = "FORMATION";
+    public string ReadoutMain { get; set; } = "";
+    public string ReadoutSub { get; set; } = "";
 
     public string Id => "formation";
 
@@ -78,20 +81,56 @@ internal sealed class FormationUnitFeature : IHudFeature
             output.Add(marker);
         }
 
-        if (IncludeGuidance)
-        output.Add(new HudUnit
+        if (IncludeGuidance && !string.IsNullOrWhiteSpace(GuidanceText))
         {
-            Id = "formation.guidance",
-            Source = Id,
-            Role = HudUnitRole.Guidance,
-            Primitive = HudUnitPrimitive.Text,
-            Text = context.Snapshot.Valid ? "FORMATION" : "",
-            Placement = new HudUnitPlacement
+            output.Add(new HudUnit
             {
-                Anchor = HudAnchor.Center,
-                OffsetYDeg = 9.0,
-            },
-        });
+                Id = "formation.guidance",
+                Source = Id,
+                Role = HudUnitRole.Guidance,
+                Primitive = HudUnitPrimitive.Text,
+                Text = GuidanceText,
+                Placement = new HudUnitPlacement
+                {
+                    Anchor = HudAnchor.Center,
+                    OffsetYDeg = 9.0,
+                },
+            });
+        }
+        if (IncludeGuidance && !string.IsNullOrWhiteSpace(ReadoutMain))
+        {
+            output.Add(new HudUnit
+            {
+                Id = "formation.readout.main",
+                Source = Id,
+                Role = HudUnitRole.Readout,
+                Primitive = HudUnitPrimitive.Text,
+                Text = ReadoutMain,
+                Placement = new HudUnitPlacement
+                {
+                    Anchor = HudAnchor.Center,
+                    OffsetYDeg = 7.4,
+                },
+                Data = { ["fontScale"] = Customization.HudValue.FromNumber(1.45) },
+            });
+        }
+        if (IncludeGuidance && !string.IsNullOrWhiteSpace(ReadoutSub))
+        {
+            output.Add(new HudUnit
+            {
+                Id = "formation.readout.sub",
+                Source = Id,
+                Role = HudUnitRole.Readout,
+                Primitive = HudUnitPrimitive.Text,
+                Text = ReadoutSub,
+                Placement = new HudUnitPlacement
+                {
+                    Anchor = HudAnchor.Center,
+                    OffsetYDeg = 8.7,
+                },
+                Data = { ["fontScale"] = Customization.HudValue.FromNumber(1.3) },
+            });
+        }
     }
 
     private int[] AssignLanes(int count)

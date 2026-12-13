@@ -78,7 +78,8 @@ public sealed class HudPresentationLayer
             Kind = HudPrimKind.Text,
             Text = unit.Text,
             Points = { (x, y) },
-            FontSize = context.FontSize * EffectiveScale(unit.Placement, context),
+            FontSize = context.FontSize * EffectiveScale(unit.Placement, context)
+                       * UnitValue(unit, "fontScale", 1.0),
             Color = context.Color,
         };
 
