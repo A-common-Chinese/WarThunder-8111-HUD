@@ -3727,6 +3727,18 @@ public static partial class Program
         Check("engine: presentation layer renders tape units",
             tapePrims.Count > 2 && tapePrims.Any(p => p.Kind == HudPrimKind.Text));
 
+        var builtinTapeUnits = new List<HudUnit>();
+        new EngineTapeFeature().Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true, IasKmh = 450, AltM = 1200 },
+            Config = new HudConfig(),
+        }, builtinTapeUnits);
+        Check("engine: built-in speed/altitude tapes become units",
+            builtinTapeUnits.Count == 2
+            && builtinTapeUnits.All(u => u.Primitive == HudUnitPrimitive.Tape)
+            && builtinTapeUnits.Any(u => u.Id == "engine.speedTape")
+            && builtinTapeUnits.Any(u => u.Id == "engine.altTape"));
+
         var edgeUnits = new List<HudUnit>();
         new FormationUnitFeature { Contacts = new[] { new FriendlyContact(80, 1200, "wing") } }
             .Collect(new HudFeatureContext

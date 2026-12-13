@@ -173,6 +173,9 @@ public sealed class HudOptions
     /// <summary>0.8 engine experiment: draw formation assist through HudUnit/HudPresentationLayer.</summary>
     public bool UseEngineFormation { get; set; }
 
+    /// <summary>0.8 engine experiment: draw speed/altitude tapes through HudDraw.Tape.</summary>
+    public bool UseEngineTapes { get; set; }
+
     /// <summary>
     /// 编队状态提示（空 = 不显示）：到位时显示「编队完成」，解除时显示「编队已解除」。
     /// <para>只在事件发生后几秒内出现，不常驻 —— 常驻会变成噪音。</para>
@@ -807,10 +810,10 @@ public sealed class HudGeometry
             case "heading" when _opt.ShowHeadingTape:
                 AddHeadingTape(prims, c.Snapshot, c.Cx, c.Cy, c.PxDeg, c.Line, c.Font, c.FontSmall);
                 break;
-            case "speedTape" when _opt.ShowSpeedTape:
+            case "speedTape" when _opt.ShowSpeedTape && !_opt.UseEngineTapes:
                 AddSpeedTape(prims, c.Snapshot, c.Cx, c.Cy, c.PxDeg, c.Line, c.Font, c.FontSmall);
                 break;
-            case "altTape" when _opt.ShowAltTape:
+            case "altTape" when _opt.ShowAltTape && !_opt.UseEngineTapes:
                 AddAltTape(prims, c.Snapshot, c.Cx, c.Cy, c.PxDeg, c.Line, c.Font, c.FontSmall);
                 break;
             case "fpm" when _opt.ShowFpm:
