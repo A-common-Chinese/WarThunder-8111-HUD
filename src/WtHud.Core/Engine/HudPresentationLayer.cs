@@ -80,7 +80,7 @@ public sealed class HudPresentationLayer
             Points = { (x, y) },
             FontSize = context.FontSize * EffectiveScale(unit.Placement, context)
                        * UnitValue(unit, "fontScale", 1.0),
-            Color = context.Color,
+            Color = EffectiveColor(unit, context),
         };
 
     private static void AddBracket(ICollection<HudPrim> output, HudUnit unit,
@@ -99,7 +99,7 @@ public sealed class HudPresentationLayer
                 SlotId = unit.Id,
                 Kind = HudPrimKind.Polyline,
                 Width = context.LineWidth,
-                Color = context.Color,
+                Color = EffectiveColor(unit, context),
                 Points =
                 {
                     (cx, cy), (cx - sx * corner, cy),
@@ -111,7 +111,7 @@ public sealed class HudPresentationLayer
                 SlotId = unit.Id,
                 Kind = HudPrimKind.Polyline,
                 Width = context.LineWidth,
-                Color = context.Color,
+                Color = EffectiveColor(unit, context),
                 Points =
                 {
                     (cx, cy), (cx, cy - sy * corner),
@@ -132,7 +132,7 @@ public sealed class HudPresentationLayer
             SlotId = unit.Id,
             Kind = HudPrimKind.Polyline,
             Width = context.LineWidth,
-            Color = context.Color,
+            Color = EffectiveColor(unit, context),
         };
         if (onTape)
         {
@@ -162,7 +162,7 @@ public sealed class HudPresentationLayer
             SlotId = unit.Id,
             Kind = HudPrimKind.Polyline,
             Width = context.LineWidth,
-            Color = context.Color,
+            Color = EffectiveColor(unit, context),
             Points =
             {
                 (x - halfW, y - halfH), (x + halfW, y - halfH),
@@ -197,10 +197,23 @@ public sealed class HudPresentationLayer
             HalfLengthPx = Math.Max(1, halfLength),
             LineWidth = context.LineWidth,
             FontSize = context.FontSize,
-            Color = context.Color,
+            Color = EffectiveColor(unit, context),
             ModuleId = unit.Source,
             SlotId = unit.Id,
         });
+        if (unit.Data.TryGetValue("altIsRadar", out var radar) && radar.AsBool())
+        {
+            output.Add(new HudPrim
+            {
+                ModuleId = unit.Source,
+                SlotId = unit.Id + ".ra",
+                Kind = HudPrimKind.Text,
+                Text = "RA",
+                Points = { (x + 8, y - halfLength - 10) },
+                FontSize = context.FontSize * 0.85,
+                Color = EffectiveColor(unit, context),
+            });
+        }
     }
 
     private static void AddLine(ICollection<HudPrim> output, HudUnit unit,
@@ -214,7 +227,7 @@ public sealed class HudPresentationLayer
             SlotId = unit.Id,
             Kind = HudPrimKind.Line,
             Width = context.LineWidth,
-            Color = context.Color,
+            Color = EffectiveColor(unit, context),
             Points = { (x, y), (x + dx, y + dy) },
         });
     }
@@ -239,6 +252,9 @@ public sealed class HudPresentationLayer
         return (x + offsetX * context.PxPerDeg,
                 y + offsetY * context.PxPerDeg);
     }
+
+    private static HudColor EffectiveColor(HudUnit unit, HudPresentationContext context) =>
+        unit.Color ?? context.Color;
 
     private static double EffectiveScale(HudUnitPlacement placement, HudPresentationContext context) =>
         placement.Scale * (context.AimMode ? placement.AimScale : 1.0);

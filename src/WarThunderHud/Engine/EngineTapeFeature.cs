@@ -21,6 +21,8 @@ internal sealed class EngineTapeFeature : IHudFeature
     public bool AltitudeIsRadar { get; set; }
     public SpeedUnit DisplaySpeedUnit { get; set; } = SpeedUnit.Kmh;
     public LengthUnit DisplayLengthUnit { get; set; } = LengthUnit.Metric;
+    public HudColor RadarColor { get; set; } = new(255, 190, 60);
+    public HudColor DangerColor { get; set; } = new(255, 60, 60);
 
     public string Id => "tapes";
 
@@ -61,7 +63,11 @@ internal sealed class EngineTapeFeature : IHudFeature
         if (ShowAltitude)
         {
             var altitudeFactor = Units.MetresPerLengthUnit(DisplayLengthUnit);
-            var altitudeValue = (AltitudeM ?? context.Snapshot.AltM) / altitudeFactor;
+            var altitudeM = AltitudeM ?? context.Snapshot.AltM;
+            var altitudeValue = altitudeM / altitudeFactor;
+            HudColor? altitudeColor = AltitudeIsRadar
+                ? (altitudeM < 10 ? DangerColor : altitudeM < 50 ? RadarColor : null)
+                : null;
             output.Add(new HudUnit
             {
                 Id = "engine.altTape",
@@ -74,6 +80,7 @@ internal sealed class EngineTapeFeature : IHudFeature
                     OffsetXDeg = 12,
                     HeightDeg = 12.4,
                 },
+                Color = altitudeColor,
                 Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
                 {
                     ["value"] = HudValue.FromNumber(altitudeValue),

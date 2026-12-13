@@ -6239,6 +6239,8 @@ public static partial class Program
             AltitudeIsRadar = opt.AltTapeIsRadar,
             DisplaySpeedUnit = opt.SpeedUnit,
             DisplayLengthUnit = opt.LengthUnit,
+            RadarColor = opt.WarnColor,
+            DangerColor = opt.DangerColor,
         };
         var units = new List<HudUnit>();
         feature.Collect(new HudFeatureContext

@@ -23,6 +23,7 @@ public sealed class HudUnit
     public string StyleId { get; init; } = "";
     public string AnimationId { get; init; } = "";
     public bool Visible { get; init; } = true;
+    public HudColor? Color { get; init; }
     public Dictionary<string, HudValue> Data { get; init; } = new(StringComparer.OrdinalIgnoreCase);
     public List<HudUnit> Children { get; init; } = new();
 

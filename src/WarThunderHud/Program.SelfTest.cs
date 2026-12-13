@@ -3730,6 +3730,32 @@ public static partial class Program
             HudPrimSnapshot.Compute(tapePrims)
             == "9d9e19fb6794b55251fc4186398aebff15808d0641a48212c5a03b0fcf853793");
 
+        var lowRadarUnits = new List<HudUnit>();
+        new EngineTapeFeature
+        {
+            ShowSpeed = false,
+            AltitudeM = 8,
+            AltitudeIsRadar = true,
+            DangerColor = new HudColor(255, 0, 0),
+        }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true, AltM = 1200 },
+            Config = new HudConfig(),
+        }, lowRadarUnits);
+        Check("engine: low radar altitude uses danger color",
+            lowRadarUnits.Count == 1
+            && lowRadarUnits[0].Color is { R: 255, G: 0, B: 0 });
+        var radarPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(lowRadarUnits, new HudPresentationContext
+        {
+            WidthPx = 1280,
+            HeightPx = 720,
+            PxPerDeg = 16,
+            Color = new HudColor(80, 255, 120),
+        }, radarPrims);
+        Check("engine: radar altitude tape adds RA label",
+            radarPrims.Any(p => p.Text == "RA"));
+
         var imperialTapeUnits = new List<HudUnit>();
         new EngineTapeFeature
         {
