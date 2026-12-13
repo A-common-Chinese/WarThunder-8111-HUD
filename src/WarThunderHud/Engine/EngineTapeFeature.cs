@@ -23,6 +23,8 @@ internal sealed class EngineTapeFeature : IHudFeature
     public LengthUnit DisplayLengthUnit { get; set; } = LengthUnit.Metric;
     public HudColor RadarColor { get; set; } = new(255, 190, 60);
     public HudColor DangerColor { get; set; } = new(255, 60, 60);
+    public double SpeedTrendMs2 { get; set; }
+    public double VerticalSpeedMs { get; set; }
 
     public string Id => "tapes";
 
@@ -56,6 +58,9 @@ internal sealed class EngineTapeFeature : IHudFeature
                     ["showValueBox"] = HudValue.FromBool(true),
                     ["valueText"] = HudValue.FromText(Math.Round(speedValue).ToString("0")),
                     ["valueBoxSide"] = HudValue.FromNumber(1),
+                    ["trendValue"] = HudValue.FromNumber(SpeedTrendMs2),
+                    ["trendPxPerUnit"] = HudValue.FromNumber(0.5),
+                    ["trendMaxPx"] = HudValue.FromNumber(80),
                 },
             });
         }
@@ -94,6 +99,9 @@ internal sealed class EngineTapeFeature : IHudFeature
                     ["showValueBox"] = HudValue.FromBool(true),
                     ["valueText"] = HudValue.FromText(Math.Round(altitudeValue).ToString("0")),
                     ["valueBoxSide"] = HudValue.FromNumber(-1),
+                    ["trendValue"] = HudValue.FromNumber(VerticalSpeedMs),
+                    ["trendPxPerUnit"] = HudValue.FromNumber(0.05),
+                    ["trendMaxPx"] = HudValue.FromNumber(80),
                 },
             });
         }

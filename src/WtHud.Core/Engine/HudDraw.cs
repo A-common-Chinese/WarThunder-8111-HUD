@@ -38,6 +38,10 @@ public sealed class HudTapeSpec
     public bool ShowValueBox { get; init; }
     public string ValueText { get; init; } = "";
     public double ValueBoxSide { get; init; } = 1;
+    public bool ShowTrend { get; init; }
+    public double TrendValue { get; init; }
+    public double TrendPxPerUnit { get; init; } = 1;
+    public double TrendMaxPx { get; init; } = 80;
     public string ModuleId { get; init; } = "";
     public string SlotId { get; init; } = "";
 }
@@ -159,6 +163,34 @@ public static class HudDraw
                 Color = spec.Color,
                 Points = { (cx, cy) },
             });
+        }
+
+        if (spec.ShowTrend && Math.Abs(spec.TrendValue) > 1e-9)
+        {
+            var trend = Math.Clamp(spec.TrendValue * spec.TrendPxPerUnit,
+                -spec.TrendMaxPx, spec.TrendMaxPx);
+            if (vertical)
+            {
+                var tx = spec.CenterX - 8;
+                prims.Add(new HudPrim
+                {
+                    ModuleId = spec.ModuleId, SlotId = spec.SlotId,
+                    Kind = HudPrimKind.Line, Width = spec.LineWidth,
+                    Color = spec.Color,
+                    Points = { (tx, spec.CenterY), (tx, spec.CenterY - trend) },
+                });
+            }
+            else
+            {
+                var ty = spec.CenterY + 8;
+                prims.Add(new HudPrim
+                {
+                    ModuleId = spec.ModuleId, SlotId = spec.SlotId,
+                    Kind = HudPrimKind.Line, Width = spec.LineWidth,
+                    Color = spec.Color,
+                    Points = { (spec.CenterX, ty), (spec.CenterX + trend, ty) },
+                });
+            }
         }
 
         if (!spec.ShowPointer) return;

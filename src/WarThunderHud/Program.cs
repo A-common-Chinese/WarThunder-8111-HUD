@@ -6241,6 +6241,8 @@ public static partial class Program
             DisplayLengthUnit = opt.LengthUnit,
             RadarColor = opt.WarnColor,
             DangerColor = opt.DangerColor,
+            SpeedTrendMs2 = opt.AccelMs2,
+            VerticalSpeedMs = snap.VyMs,
         };
         var units = new List<HudUnit>();
         feature.Collect(new HudFeatureContext

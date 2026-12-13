@@ -3756,6 +3756,29 @@ public static partial class Program
         Check("engine: radar altitude tape adds RA label",
             radarPrims.Any(p => p.Text == "RA"));
 
+        var trendTapeUnits = new List<HudUnit>();
+        new EngineTapeFeature
+        {
+            SpeedTrendMs2 = 4,
+            VerticalSpeedMs = 12,
+        }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true, IasKmh = 450, AltM = 1200 },
+            Config = new HudConfig(),
+        }, trendTapeUnits);
+        Check("engine: tapes carry trend values",
+            Math.Abs(trendTapeUnits[0].Data["trendValue"].AsNumber() - 4) < 0.01
+            && Math.Abs(trendTapeUnits[1].Data["trendValue"].AsNumber() - 12) < 0.01);
+        var trendPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(trendTapeUnits, new HudPresentationContext
+        {
+            WidthPx = 1280,
+            HeightPx = 720,
+            PxPerDeg = 16,
+        }, trendPrims);
+        Check("engine: tape trend renders prims",
+            trendPrims.Count(p => p.Kind == HudPrimKind.Line) >= 2);
+
         var imperialTapeUnits = new List<HudUnit>();
         new EngineTapeFeature
         {
