@@ -3871,6 +3871,30 @@ public static partial class Program
             HudPrimSnapshot.Compute(markerPrims)
             == "50a9becca24f0145b4610b6e617e883cc4fc73b853fa9b6b4b36bf5eb15066b9");
 
+        var exprUnit = new HudUnit
+        {
+            Id = "expr.test",
+            Source = "selftest.expr",
+            Primitive = HudUnitPrimitive.Text,
+            Data = new Dictionary<string, HudValue>
+            {
+                ["textExpression"] = HudValue.FromText("ias"),
+            },
+        };
+        var exprPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { exprUnit }, new HudPresentationContext
+        {
+            WidthPx = 1280,
+            HeightPx = 720,
+            PxPerDeg = 10,
+            Eval = new HudEvalContext
+            {
+                Snapshot = new TelemetrySnapshot { Valid = true, IasKmh = 500 },
+            },
+        }, exprPrims);
+        Check("engine: unit text expression resolves live data",
+            exprPrims.Count == 1 && exprPrims[0].Text == "500");
+
         var aimUnit = new HudUnit
         {
             Id = "aim.test",

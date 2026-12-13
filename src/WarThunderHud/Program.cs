@@ -2667,7 +2667,7 @@ public static partial class Program
                 }
                 if (draw && customUnits is not null)
                 {
-                    prims.AddRange(BuildEngineCustomPrims(customUnits, opt, w, h, cal.EffectivePxPerDeg(h)));
+                    prims.AddRange(BuildEngineCustomPrims(customUnits, opt, customContext, w, h, cal.EffectivePxPerDeg(h)));
                 }
                 long b1 = perf ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                 overlay.Present(prims);
@@ -6255,7 +6255,7 @@ public static partial class Program
     }
 
     private static List<HudPrim> BuildEngineCustomPrims(HudUnitDocument document, HudOptions opt,
-        int w, int h, double pxDeg)
+        HudEvalContext? eval, int w, int h, double pxDeg)
     {
         var units = new List<HudUnit>();
         new StaticHudUnitFeature { Units = document.ToUnits() }
@@ -6276,6 +6276,7 @@ public static partial class Program
             Color = opt.Color,
             LineWidth = Math.Max(1, 0.05 * pxDeg),
             FontSize = Math.Max(8, 0.55 * pxDeg),
+            Eval = eval,
         }, prims);
         return prims;
     }

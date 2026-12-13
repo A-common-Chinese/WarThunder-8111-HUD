@@ -16,6 +16,7 @@ public sealed class HudPresentationContext
     public double LineWidth { get; init; } = 1;
     public double FontSize { get; init; } = 14;
     public bool AimMode { get; init; }
+    public HudEvalContext? Eval { get; init; }
 }
 
 /// <summary>
@@ -70,18 +71,33 @@ public sealed class HudPresentationLayer
         }
     }
 
-    private static HudPrim TextPrim(HudUnit unit, HudPresentationContext context, double x, double y) =>
-        new()
+    private static HudPrim TextPrim(HudUnit unit, HudPresentationContext context, double x, double y)
+    {
+        var text = unit.Text;
+        if (context.Eval is not null && unit.Data.TryGetValue("textExpression", out var expr)
+            && !string.IsNullOrWhiteSpace(expr.AsText()))
+        {
+            try
+            {
+                text = HudExpression.CompileCached(expr.AsText()).Evaluate(context.Eval).AsText();
+            }
+            catch (HudExpressionException)
+            {
+                // Keep the static fallback text.
+            }
+        }
+        return new HudPrim
         {
             ModuleId = unit.Source,
             SlotId = unit.Id,
             Kind = HudPrimKind.Text,
-            Text = unit.Text,
+            Text = text,
             Points = { (x, y) },
             FontSize = context.FontSize * EffectiveScale(unit.Placement, context)
                        * UnitValue(unit, "fontScale", 1.0),
             Color = EffectiveColor(unit, context),
         };
+    }
 
     private static void AddBracket(ICollection<HudPrim> output, HudUnit unit,
                                    HudPresentationContext context, double x, double y)
