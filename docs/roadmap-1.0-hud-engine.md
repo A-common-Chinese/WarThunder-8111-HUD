@@ -425,4 +425,5 @@ hud-text.json      文本覆盖
 - [x] 引擎单元自检
 - [x] `WtHud.exe enginepreview <out.png> [w] [h]` 预览命令
 - [x] 编队单元接入实时 HUD（`WTHUD_ENGINE_FORMATION=1`，旧路径默认保留）
-- [ ] 旧模块 adapter / golden image
+- [x] 旧模块 adapter
+- [ ] golden image 回归

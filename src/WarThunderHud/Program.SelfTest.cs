@@ -3701,6 +3701,12 @@ public static partial class Program
         Check("engine: presentation layer turns units into prims",
             placed.Count == 1 && placed[0].Kind == HudPrimKind.Text);
 
+        var legacyUnits = HudLegacyModuleAdapter.AdaptAll(HudDefaults.CreateLayout());
+        Check("engine: legacy layout modules adapt to units",
+            legacyUnits.Count > 0
+            && legacyUnits.Any(u => u.Id == "speedTape" && u.Primitive == HudUnitPrimitive.Tape)
+            && legacyUnits.Any(u => u.Id == "pitchLadder" && u.Primitive == HudUnitPrimitive.Group));
+
         Console.WriteLine("selftest done");
         return Environment.ExitCode;
     }
