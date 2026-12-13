@@ -1,0 +1,132 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 A-common-Chinese
+// This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
+
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using WtHud.Customization;
+
+namespace WtHud.Engine;
+
+/// <summary>Serializable engine document used by the editor and future user-defined features.</summary>
+public sealed class HudUnitDocument
+{
+    public int SchemaVersion { get; set; } = 1;
+    public List<HudUnitRecord> Units { get; set; } = new();
+
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    public static HudUnitDocument FromUnits(IEnumerable<HudUnit> units) => new()
+    {
+        Units = units.Select(HudUnitRecord.From).ToList(),
+    };
+
+    public IReadOnlyList<HudUnit> ToUnits() => Units.Select(u => u.ToUnit()).ToList();
+
+    public string ToJson() => JsonSerializer.Serialize(this, Options);
+
+    public static HudUnitDocument? FromJson(string json) =>
+        JsonSerializer.Deserialize<HudUnitDocument>(json, Options);
+
+    public void Save(string path) => File.WriteAllText(path, ToJson());
+
+    public static HudUnitDocument? Load(string path) =>
+        File.Exists(path) ? FromJson(File.ReadAllText(path)) : null;
+}
+
+public sealed class HudUnitRecord
+{
+    public string Id { get; set; } = "";
+    public string Source { get; set; } = "";
+    public HudUnitRole Role { get; set; }
+    public HudUnitPrimitive Primitive { get; set; }
+    public HudUnitPlacementRecord Placement { get; set; } = new();
+    public string Text { get; set; } = "";
+    public string StyleId { get; set; } = "";
+    public string AnimationId { get; set; } = "";
+    public bool Visible { get; set; } = true;
+    public Dictionary<string, string> Data { get; set; } = new();
+    public List<HudUnitRecord> Children { get; set; } = new();
+
+    public static HudUnitRecord From(HudUnit unit) => new()
+    {
+        Id = unit.Id,
+        Source = unit.Source,
+        Role = unit.Role,
+        Primitive = unit.Primitive,
+        Placement = HudUnitPlacementRecord.From(unit.Placement),
+        Text = unit.Text,
+        StyleId = unit.StyleId,
+        AnimationId = unit.AnimationId,
+        Visible = unit.Visible,
+        Data = unit.Data.ToDictionary(p => p.Key, p => p.Value.AsText(), StringComparer.OrdinalIgnoreCase),
+        Children = unit.Children.Select(From).ToList(),
+    };
+
+    public HudUnit ToUnit()
+    {
+        var unit = new HudUnit
+        {
+            Id = Id,
+            Source = Source,
+            Role = Role,
+            Primitive = Primitive,
+            Placement = Placement.ToPlacement(),
+            Text = Text,
+            StyleId = StyleId,
+            AnimationId = AnimationId,
+            Visible = Visible,
+        };
+        foreach (var pair in Data)
+            unit.Data[pair.Key] = HudValue.FromText(pair.Value);
+        foreach (var child in Children) unit.Children.Add(child.ToUnit());
+        return unit;
+    }
+}
+
+public sealed class HudUnitPlacementRecord
+{
+    public HudAnchor Anchor { get; set; } = HudAnchor.Center;
+    public double OffsetXDeg { get; set; }
+    public double OffsetYDeg { get; set; }
+    public double Scale { get; set; } = 1;
+    public double WidthDeg { get; set; }
+    public double HeightDeg { get; set; }
+    public bool VisibleInAim { get; set; } = true;
+    public double AimOffsetXDeg { get; set; }
+    public double AimOffsetYDeg { get; set; }
+    public double AimScale { get; set; } = 1;
+
+    public static HudUnitPlacementRecord From(HudUnitPlacement p) => new()
+    {
+        Anchor = p.Anchor,
+        OffsetXDeg = p.OffsetXDeg,
+        OffsetYDeg = p.OffsetYDeg,
+        Scale = p.Scale,
+        WidthDeg = p.WidthDeg,
+        HeightDeg = p.HeightDeg,
+        VisibleInAim = p.VisibleInAim,
+        AimOffsetXDeg = p.AimOffsetXDeg,
+        AimOffsetYDeg = p.AimOffsetYDeg,
+        AimScale = p.AimScale,
+    };
+
+    public HudUnitPlacement ToPlacement() => new()
+    {
+        Anchor = Anchor,
+        OffsetXDeg = OffsetXDeg,
+        OffsetYDeg = OffsetYDeg,
+        Scale = Scale,
+        WidthDeg = WidthDeg,
+        HeightDeg = HeightDeg,
+        VisibleInAim = VisibleInAim,
+        AimOffsetXDeg = AimOffsetXDeg,
+        AimOffsetYDeg = AimOffsetYDeg,
+        AimScale = AimScale,
+    };
+}

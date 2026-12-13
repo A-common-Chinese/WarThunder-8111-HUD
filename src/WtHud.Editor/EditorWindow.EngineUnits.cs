@@ -30,7 +30,8 @@ public sealed partial class EditorWindow
             Margin = new Thickness(12),
         };
 
-        foreach (var unit in HudLegacyModuleAdapter.AdaptAll(_set.Layout))
+        var units = HudLegacyModuleAdapter.AdaptAll(_set.Layout).ToList();
+        foreach (var unit in units)
             AddUnitNode(tree.Items, unit);
 
         var details = new TextBox
@@ -73,8 +74,38 @@ public sealed partial class EditorWindow
         {
             Text = "旧布局模块已转换为 HudUnit；这里是 1.0 编辑器功能树的只读预览。",
             Foreground = EditorUi.Muted,
-            Margin = new Thickness(12, 12, 12, 0),
+            Margin = new Thickness(12, 12, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
         };
+        var export = new Button
+        {
+            Content = "导出 JSON…",
+            Padding = new Thickness(10, 4, 10, 4),
+            Background = EditorUi.Panel,
+            Foreground = EditorUi.Text,
+            BorderBrush = EditorUi.Border,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(8, 12, 12, 0),
+        };
+        export.Click += (_, _) =>
+        {
+            var dialog = new Microsoft.Win32.SaveFileDialog
+            {
+                Filter = "HudUnit JSON (*.json)|*.json",
+                FileName = "hud-units.json",
+                Title = "导出 HudUnit 文档",
+            };
+            if (dialog.ShowDialog() != true) return;
+            var document = HudUnitDocument.FromUnits(units);
+            document.Save(dialog.FileName);
+            MessageBox.Show(window, "已导出 " + document.Units.Count + " 个单元。", "导出 HudUnit",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+        };
+        var toolbar = new DockPanel { Margin = new Thickness(12, 12, 12, 0) };
+        DockPanel.SetDock(hint, Dock.Left);
+        DockPanel.SetDock(export, Dock.Right);
+        toolbar.Children.Add(hint);
+        toolbar.Children.Add(export);
         var split = new Grid { Margin = new Thickness(12) };
         split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -85,8 +116,8 @@ public sealed partial class EditorWindow
         split.Children.Add(details);
 
         var root = new DockPanel();
-        DockPanel.SetDock(hint, Dock.Top);
-        root.Children.Add(hint);
+        DockPanel.SetDock(toolbar, Dock.Top);
+        root.Children.Add(toolbar);
         root.Children.Add(split);
         window.Content = root;
         window.ShowDialog();

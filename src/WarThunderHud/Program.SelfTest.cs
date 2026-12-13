@@ -3908,6 +3908,14 @@ public static partial class Program
         new HudPresentationLayer().Present(new[] { hiddenAimUnit }, aimContext, hiddenAim);
         Check("engine: aim visibility hides unit", hiddenAim.Count == 0);
 
+        var unitDocument = HudUnitDocument.FromUnits(formationUnits);
+        var roundTrip = HudUnitDocument.FromJson(unitDocument.ToJson());
+        Check("engine: unit document JSON round-trip",
+            roundTrip is { SchemaVersion: 1 }
+            && roundTrip.Units.Count == formationUnits.Count
+            && roundTrip.Units[0].Id == formationUnits[0].Id
+            && roundTrip.Units[0].Children.Count == formationUnits[0].Children.Count);
+
         var legacyUnits = HudLegacyModuleAdapter.AdaptAll(HudDefaults.CreateLayout());
         Check("engine: legacy layout modules adapt to units",
             legacyUnits.Count > 0
