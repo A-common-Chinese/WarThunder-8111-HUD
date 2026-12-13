@@ -4,6 +4,7 @@
 
 using System.Windows;
 using System.Windows.Controls;
+using WtHud.Customization;
 using WtHud.Engine;
 
 namespace WtHud.UI.EditorWpf;
@@ -77,6 +78,49 @@ public sealed partial class EditorWindow
             Margin = new Thickness(12, 12, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
         };
+        var create = new Button
+        {
+            Content = "新建单元",
+            Padding = new Thickness(10, 4, 10, 4),
+            Background = EditorUi.Panel,
+            Foreground = EditorUi.Text,
+            BorderBrush = EditorUi.Border,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(8, 12, 0, 0),
+        };
+        create.Click += (_, _) =>
+        {
+            var unit = new HudUnit
+            {
+                Id = "custom." + Guid.NewGuid().ToString("N")[..8],
+                Source = "editor",
+                Role = HudUnitRole.Decoration,
+                Primitive = HudUnitPrimitive.Text,
+                Text = "TEXT",
+                Placement = new HudUnitPlacement { Anchor = HudAnchor.Center },
+            };
+            units.Add(unit);
+            AddUnitNode(tree.Items, unit);
+            details.Text = DescribeUnit(unit);
+        };
+        var remove = new Button
+        {
+            Content = "删除选中",
+            Padding = new Thickness(10, 4, 10, 4),
+            Background = EditorUi.Panel,
+            Foreground = EditorUi.Text,
+            BorderBrush = EditorUi.Border,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(8, 12, 0, 0),
+        };
+        remove.Click += (_, _) =>
+        {
+            if ((tree.SelectedItem as TreeViewItem)?.Tag is not HudUnit target) return;
+            if (!RemoveUnit(units, target)) return;
+            tree.Items.Clear();
+            foreach (var unit in units) AddUnitNode(tree.Items, unit);
+            details.Text = "";
+        };
         var edit = new Button
         {
             Content = "编辑选中…",
@@ -147,10 +191,14 @@ public sealed partial class EditorWindow
         };
         var toolbar = new DockPanel { Margin = new Thickness(12, 12, 12, 0) };
         DockPanel.SetDock(hint, Dock.Left);
+        DockPanel.SetDock(create, Dock.Right);
+        DockPanel.SetDock(remove, Dock.Right);
         DockPanel.SetDock(edit, Dock.Right);
         DockPanel.SetDock(import, Dock.Right);
         DockPanel.SetDock(export, Dock.Right);
         toolbar.Children.Add(hint);
+        toolbar.Children.Add(create);
+        toolbar.Children.Add(remove);
         toolbar.Children.Add(edit);
         toolbar.Children.Add(import);
         toolbar.Children.Add(export);
@@ -169,6 +217,14 @@ public sealed partial class EditorWindow
         root.Children.Add(split);
         window.Content = root;
         window.ShowDialog();
+    }
+
+    private static bool RemoveUnit(List<HudUnit> units, HudUnit target)
+    {
+        if (units.Remove(target)) return true;
+        foreach (var unit in units)
+            if (RemoveUnit(unit.Children, target)) return true;
+        return false;
     }
 
     private static void AddUnitNode(ItemCollection items, HudUnit unit)
