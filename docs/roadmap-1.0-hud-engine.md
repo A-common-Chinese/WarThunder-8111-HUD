@@ -427,4 +427,5 @@ hud-text.json      文本覆盖
 - [x] 编队单元接入实时 HUD（`WTHUD_ENGINE_FORMATION=1`，旧路径默认保留）
 - [x] 旧模块 adapter
 - [x] golden geometry 快照（HudPrimSnapshot）
+- [x] 默认 HUD 与 0.7.4 的 PNG 对比脚本
 - [ ] golden image / PNG 回归
