@@ -2675,15 +2675,15 @@ public static partial class Program
                 }
                 if (draw && customUnits is not null)
                 {
-                    prims.AddRange(BuildEngineCustomPrims(customUnits, opt, customContext, w, h, cal.EffectivePxPerDeg(h)));
+                    prims.AddRange(BuildEngineCustomPrims(customUnits, opt, cfg, customContext, w, h, cal.EffectivePxPerDeg(h)));
                 }
                 if (draw && engineAlerts)
                 {
-                    prims.AddRange(BuildEngineAlertPrims(opt, w, h, cal.EffectivePxPerDeg(h)));
+                    prims.AddRange(BuildEngineAlertPrims(opt, cfg, w, h, cal.EffectivePxPerDeg(h)));
                 }
                 if (draw && engineNavigation)
                 {
-                    prims.AddRange(BuildEngineNavigationPrims(opt, w, h, cal.EffectivePxPerDeg(h)));
+                    prims.AddRange(BuildEngineNavigationPrims(opt, cfg, w, h, cal.EffectivePxPerDeg(h)));
                 }
                 long b1 = perf ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                 overlay.Present(prims);
@@ -6279,9 +6279,9 @@ public static partial class Program
         if (previewEngineData && opt.ShowDataBlock)
             prims.AddRange(BuildEngineDataBlockPrims(opt, snap, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
         if (previewEngineAlerts)
-            prims.AddRange(BuildEngineAlertPrims(opt, w, h, previewCal.EffectivePxPerDeg(h)));
+            prims.AddRange(BuildEngineAlertPrims(opt, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
         if (previewEngineNav)
-            prims.AddRange(BuildEngineNavigationPrims(opt, w, h, previewCal.EffectivePxPerDeg(h)));
+            prims.AddRange(BuildEngineNavigationPrims(opt, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
 
         using var canvas = new HudCanvas(w, h);
         canvas.RenderFrame(18, 22, 26, 255, prims);
@@ -6291,7 +6291,7 @@ public static partial class Program
         return 0;
     }
 
-    private static List<HudPrim> BuildEngineAlertPrims(HudOptions opt, int w, int h, double pxDeg)
+    private static List<HudPrim> BuildEngineAlertPrims(HudOptions opt, HudConfig cfg, int w, int h, double pxDeg)
     {
         var feature = new EngineAlertFeature
         {
@@ -6316,7 +6316,7 @@ public static partial class Program
         feature.Collect(new HudFeatureContext
         {
             Snapshot = new TelemetrySnapshot { Valid = true },
-            Config = HudConfig.Load(),
+            Config = cfg,
             WidthPx = w,
             HeightPx = h,
             PxPerDeg = pxDeg,
@@ -6333,7 +6333,7 @@ public static partial class Program
         return prims;
     }
 
-    private static List<HudPrim> BuildEngineNavigationPrims(HudOptions opt, int w, int h, double pxDeg)
+    private static List<HudPrim> BuildEngineNavigationPrims(HudOptions opt, HudConfig cfg, int w, int h, double pxDeg)
     {
         var feature = new EngineNavigationFeature
         {
@@ -6349,7 +6349,7 @@ public static partial class Program
         feature.Collect(new HudFeatureContext
         {
             Snapshot = new TelemetrySnapshot { Valid = true },
-            Config = HudConfig.Load(),
+            Config = cfg,
             WidthPx = w,
             HeightPx = h,
             PxPerDeg = pxDeg,
@@ -6367,14 +6367,14 @@ public static partial class Program
     }
 
     private static List<HudPrim> BuildEngineCustomPrims(HudUnitDocument document, HudOptions opt,
-        HudEvalContext? eval, int w, int h, double pxDeg)
+        HudConfig cfg, HudEvalContext? eval, int w, int h, double pxDeg)
     {
         var units = new List<HudUnit>();
         new StaticHudUnitFeature { Units = document.ToUnits() }
             .Collect(new HudFeatureContext
             {
                 Snapshot = new TelemetrySnapshot { Valid = true },
-                Config = HudConfig.Load(),
+                Config = cfg,
                 WidthPx = w,
                 HeightPx = h,
                 PxPerDeg = pxDeg,
