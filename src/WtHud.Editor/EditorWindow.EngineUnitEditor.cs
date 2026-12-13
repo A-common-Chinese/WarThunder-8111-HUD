@@ -26,7 +26,7 @@ public sealed partial class EditorWindow
             Owner = owner,
             Title = "编辑 HudUnit · " + unit.Id,
             Width = 460,
-            Height = 430,
+            Height = 660,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Background = EditorUi.Background,
         };
@@ -75,6 +75,45 @@ public sealed partial class EditorWindow
         panel.Children.Add(Label("文字"));
         panel.Children.Add(text);
         panel.Children.Add(visible);
+        panel.Children.Add(Label("Data"));
+
+        var dataRows = new System.Collections.ObjectModel.ObservableCollection<UnitDataRow>(
+            unit.Data.Select(p => new UnitDataRow { Key = p.Key, Value = p.Value.AsText() }));
+        var dataGrid = new DataGrid
+        {
+            ItemsSource = dataRows,
+            AutoGenerateColumns = false,
+            CanUserAddRows = false,
+            Height = 130,
+            Background = EditorUi.Input,
+            Foreground = EditorUi.Text,
+            RowBackground = EditorUi.Input,
+            AlternatingRowBackground = EditorUi.Panel,
+            BorderBrush = EditorUi.Border,
+            GridLinesVisibility = DataGridGridLinesVisibility.Horizontal,
+            Margin = new Thickness(0, 0, 0, 6),
+        };
+        dataGrid.Columns.Add(new DataGridTextColumn
+        {
+            Header = "Key",
+            Binding = new System.Windows.Data.Binding(nameof(UnitDataRow.Key)) { UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged },
+            Width = new DataGridLength(1, DataGridLengthUnitType.Star),
+        });
+        dataGrid.Columns.Add(new DataGridTextColumn
+        {
+            Header = "Value",
+            Binding = new System.Windows.Data.Binding(nameof(UnitDataRow.Value)) { UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged },
+            Width = new DataGridLength(1, DataGridLengthUnitType.Star),
+        });
+        panel.Children.Add(dataGrid);
+        var dataButtons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
+        var addData = new Button { Content = "添加字段", Padding = new Thickness(8, 3, 8, 3), Background = EditorUi.Panel, Foreground = EditorUi.Text, BorderBrush = EditorUi.Border };
+        addData.Click += (_, _) => dataRows.Add(new UnitDataRow());
+        var removeData = new Button { Content = "删除字段", Padding = new Thickness(8, 3, 8, 3), Background = EditorUi.Panel, Foreground = EditorUi.Text, BorderBrush = EditorUi.Border, Margin = new Thickness(6, 0, 0, 0) };
+        removeData.Click += (_, _) => { if (dataGrid.SelectedItem is UnitDataRow row) dataRows.Remove(row); };
+        dataButtons.Children.Add(addData);
+        dataButtons.Children.Add(removeData);
+        panel.Children.Add(dataButtons);
 
         var save = new Button
         {
@@ -109,14 +148,31 @@ public sealed partial class EditorWindow
             };
             unit.Text = text.Text;
             unit.Visible = visible.IsChecked == true;
+            unit.Data.Clear();
+            foreach (var row in dataRows)
+            {
+                var key = row.Key.Trim();
+                if (key.Length > 0) unit.Data[key] = HudValue.FromText(row.Value);
+            }
             if (tree.SelectedItem is TreeViewItem node)
                 node.Header = $"{unit.Id}   [{unit.Role} / {unit.Primitive}]";
             details.Text = DescribeUnit(unit);
             window.Close();
         };
         panel.Children.Add(save);
-        window.Content = panel;
+        var scroll = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Content = panel,
+        };
+        window.Content = scroll;
         window.ShowDialog();
+    }
+
+    private sealed class UnitDataRow
+    {
+        public string Key { get; set; } = "";
+        public string Value { get; set; } = "";
     }
 
     private static TextBlock Label(string text) => new()
