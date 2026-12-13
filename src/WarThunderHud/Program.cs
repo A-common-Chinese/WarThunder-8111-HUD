@@ -70,6 +70,8 @@ public static partial class Program
                 return Preview(args);
             case "enginepreview":
                 return EnginePreview(args);
+            case "enginedump":
+                return EngineDump(args);
             case "dumpgeo":
                 return DumpGeometry(args);
             case "overlay":
@@ -81,7 +83,7 @@ public static partial class Program
             case "formationsim":
                 return FormationSim(args);
             default:
-                Console.WriteLine("usage: WtHud                       # start the HUD overlay (default)\n         WtHud overlay [seconds] [demo]\n         WtHud probe [seconds] | replay <file> [speed] | preview <out.png> [w] [h] [variant] | selftest | fusiontest | formationsim | dumpgeo | customdump [dir] [vehicle] | customedit | enginepreview <out.png> [w] [h]");
+                Console.WriteLine("usage: WtHud                       # start the HUD overlay (default)\n         WtHud overlay [seconds] [demo]\n         WtHud probe [seconds] | replay <file> [speed] | preview <out.png> [w] [h] [variant] | selftest | fusiontest | formationsim | dumpgeo | customdump [dir] [vehicle] | customedit | enginepreview <out.png> [w] [h] | enginedump [legacy|formation|tapes]");
                 return 2;
         }
     }
@@ -6288,6 +6290,71 @@ public static partial class Program
             AimMode = opt.ZoomLayout,
         }, prims);
         return prims;
+    }
+
+    /// <summary>Print the semantic unit tree used by the future editor.</summary>
+    private static int EngineDump(string[] args)
+    {
+        var mode = args.Length > 1 ? args[1].ToLowerInvariant() : "legacy";
+        var cfg = HudConfig.Load();
+        IEnumerable<HudUnit> units;
+        switch (mode)
+        {
+            case "formation":
+                units = new[]
+                {
+                    new FormationUnitFeature
+                    {
+                        Contacts = new[]
+                        {
+                            new FriendlyContact(-18, 820, "wing"),
+                            new FriendlyContact(14, 2400, "wing"),
+                        },
+                    },
+                }.SelectMany(feature =>
+                {
+                    var list = new List<HudUnit>();
+                    feature.Collect(new HudFeatureContext
+                    {
+                        Snapshot = new TelemetrySnapshot { Valid = true },
+                        Config = cfg,
+                    }, list);
+                    return list;
+                });
+                break;
+            case "tapes":
+                var tapes = new List<HudUnit>();
+                new EngineTapeFeature().Collect(new HudFeatureContext
+                {
+                    Snapshot = new TelemetrySnapshot { Valid = true, IasKmh = 450, AltM = 1200 },
+                    Config = cfg,
+                }, tapes);
+                units = tapes;
+                break;
+            default:
+                var set = WtHud.Customization.HudCustomizationLoader.Load(
+                    WtHud.AppPaths.DataDirectory, cfg,
+                    args.Length > 2 ? args[2] : AirframeDb.CurrentVehicle, createIfMissing: true);
+                units = HudLegacyModuleAdapter.AdaptAll(set.Layout);
+                break;
+        }
+
+        var count = 0;
+        foreach (var unit in units)
+        {
+            PrintUnit(unit, 0, ref count);
+        }
+        Console.WriteLine($"units={count}");
+        return 0;
+    }
+
+    private static void PrintUnit(HudUnit unit, int depth, ref int count)
+    {
+        count++;
+        Console.WriteLine(new string(' ', depth * 2)
+            + $"{unit.Id}  role={unit.Role}  primitive={unit.Primitive}"
+            + $"  anchor={unit.Placement.Anchor}  source={unit.Source}");
+        foreach (var child in unit.Children) PrintUnit(child, depth + 1, ref count);
     }
 
     /// <summary>Render the first engine slice (formation units) to a PNG.</summary>
