@@ -3908,6 +3908,17 @@ public static partial class Program
         new HudPresentationLayer().Present(new[] { hiddenAimUnit }, aimContext, hiddenAim);
         Check("engine: aim visibility hides unit", hiddenAim.Count == 0);
 
+        var dataBlockUnits = new List<HudUnit>();
+        new EngineDataBlockFeature().Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true, NyG = 4.2, AoaDeg = 7.5, FuelKg = 1200, AltM = 3500 },
+            Config = new HudConfig(),
+        }, dataBlockUnits);
+        Check("engine: data block becomes readout units",
+            dataBlockUnits.Count == 4
+            && dataBlockUnits.Any(u => u.Id == "engine.dataBlock.g")
+            && dataBlockUnits[0].Placement.Anchor == HudAnchor.BottomLeft);
+
         var unitDocument = HudUnitDocument.FromUnits(formationUnits);
         var roundTrip = HudUnitDocument.FromJson(unitDocument.ToJson());
         Check("engine: unit document JSON round-trip",

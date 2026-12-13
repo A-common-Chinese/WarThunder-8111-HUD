@@ -176,6 +176,9 @@ public sealed class HudOptions
     /// <summary>0.8 engine experiment: draw speed/altitude tapes through HudDraw.Tape.</summary>
     public bool UseEngineTapes { get; set; }
 
+    /// <summary>0.8 engine experiment: draw the data block through HudUnits.</summary>
+    public bool UseEngineData { get; set; }
+
     /// <summary>
     /// 编队状态提示（空 = 不显示）：到位时显示「编队完成」，解除时显示「编队已解除」。
     /// <para>只在事件发生后几秒内出现，不常驻 —— 常驻会变成噪音。</para>
@@ -819,7 +822,7 @@ public sealed class HudGeometry
             case "fpm" when _opt.ShowFpm:
                 AddFpm(prims, c.Snapshot, c.Cx, c.Cy, c.PxDeg, c.Line);
                 break;
-            case "dataBlock" when _opt.ShowDataBlock:
+            case "dataBlock" when _opt.ShowDataBlock && !_opt.UseEngineData:
                 AddDataBlock(prims, c.Snapshot, c.Cx, c.Cy, c.PxDeg, c.Font);
                 break;
             case "navFriendly":

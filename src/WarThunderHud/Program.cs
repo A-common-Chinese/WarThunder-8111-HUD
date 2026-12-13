@@ -1107,6 +1107,7 @@ public static partial class Program
         bool perf = args.Any(a => a.Equals("--perf", StringComparison.OrdinalIgnoreCase));
         bool engineFormation = Environment.GetEnvironmentVariable("WTHUD_ENGINE_FORMATION") == "1";
         bool engineTapes = Environment.GetEnvironmentVariable("WTHUD_ENGINE_TAPES") == "1";
+        bool engineData = Environment.GetEnvironmentVariable("WTHUD_ENGINE_DATA") == "1";
 
     // 正常退出（关窗/结束进程）时把记录器缓冲落盘；被强杀仍可能丢最后几行。
     AppDomain.CurrentDomain.ProcessExit += (_, _) =>
@@ -2628,6 +2629,7 @@ public static partial class Program
                 geo.CustomContext = customContext;
                 opt.UseEngineFormation = engineFormation;
                 opt.UseEngineTapes = engineTapes;
+                opt.UseEngineData = engineData;
                 var prims = draw ? geo.Build(snap, shown, w, h) : empty;
                 if (draw && CurrentCustomization?.EffectiveLayout is not null && customContext is not null)
                 {
@@ -2643,6 +2645,10 @@ public static partial class Program
                 if (draw && engineTapes)
                 {
                     prims.AddRange(BuildEngineTapePrims(opt, snap, cfg, w, h, cal.EffectivePxPerDeg(h)));
+                }
+                if (draw && engineData && opt.ShowDataBlock)
+                {
+                    prims.AddRange(BuildEngineDataBlockPrims(opt, snap, cfg, w, h, cal.EffectivePxPerDeg(h)));
                 }
                 long b1 = perf ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                 overlay.Present(prims);
@@ -6227,6 +6233,30 @@ public static partial class Program
         PngWriter.Write(outPath, w, h, rgba);
         Console.WriteLine($"wrote {outPath}  {w}x{h}  prims={prims.Count}  attitude={att}");
         return 0;
+    }
+
+    private static List<HudPrim> BuildEngineDataBlockPrims(HudOptions opt, TelemetrySnapshot snap,
+        HudConfig cfg, int w, int h, double pxDeg)
+    {
+        var units = new List<HudUnit>();
+        new EngineDataBlockFeature().Collect(new HudFeatureContext
+        {
+            Snapshot = snap,
+            Config = cfg,
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+        }, units);
+        var prims = new List<HudPrim>();
+        new HudPresentationLayer().Present(units, new HudPresentationContext
+        {
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+            Color = opt.Color,
+            FontSize = Math.Max(8, 0.55 * pxDeg),
+        }, prims);
+        return prims;
     }
 
     private static List<HudPrim> BuildEngineTapePrims(HudOptions opt, TelemetrySnapshot snap,
