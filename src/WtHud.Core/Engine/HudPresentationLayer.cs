@@ -1,0 +1,173 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 A-common-Chinese
+// This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
+
+using WtHud.Customization;
+using WtHud.Hud;
+
+namespace WtHud.Engine;
+
+public sealed class HudPresentationContext
+{
+    public double WidthPx { get; init; }
+    public double HeightPx { get; init; }
+    public double PxPerDeg { get; init; } = 1;
+    public HudColor Color { get; init; } = new(255, 255, 255);
+    public double LineWidth { get; init; } = 1;
+    public double FontSize { get; init; } = 14;
+    public bool AimMode { get; init; }
+}
+
+/// <summary>
+/// Resolves semantic units to screen primitives. Features never write pixels directly.
+/// The layer starts with the primitives needed by the formation vertical slice and grows
+/// as built-in features migrate.
+/// </summary>
+public sealed class HudPresentationLayer
+{
+    public void Present(IEnumerable<HudUnit> units, HudPresentationContext context,
+                        ICollection<HudPrim> output)
+    {
+        foreach (var unit in units)
+        {
+            if (!unit.Visible) continue;
+            foreach (var child in unit.Children)
+                PresentUnit(child, context, output);
+            PresentUnit(unit, context, output);
+        }
+    }
+
+    private void PresentUnit(HudUnit unit, HudPresentationContext context, ICollection<HudPrim> output)
+    {
+        if (!unit.Visible) return;
+        var (x, y) = ResolveAnchor(unit.Placement, context);
+
+        switch (unit.Primitive)
+        {
+            case HudUnitPrimitive.Text:
+                output.Add(TextPrim(unit, context, x, y));
+                break;
+            case HudUnitPrimitive.Bracket:
+                AddBracket(output, unit, context, x, y);
+                break;
+            case HudUnitPrimitive.Box:
+                AddBox(output, unit, context, x, y);
+                break;
+            case HudUnitPrimitive.Line:
+                AddLine(output, unit, context, x, y);
+                break;
+            case HudUnitPrimitive.Group:
+                foreach (var child in unit.Children)
+                    PresentUnit(child, context, output);
+                break;
+        }
+    }
+
+    private static HudPrim TextPrim(HudUnit unit, HudPresentationContext context, double x, double y) =>
+        new()
+        {
+            ModuleId = unit.Source,
+            SlotId = unit.Id,
+            Kind = HudPrimKind.Text,
+            Text = unit.Text,
+            Points = { (x, y) },
+            FontSize = context.FontSize * unit.Placement.Scale,
+            Color = context.Color,
+        };
+
+    private static void AddBracket(ICollection<HudPrim> output, HudUnit unit,
+                                   HudPresentationContext context, double x, double y)
+    {
+        var halfW = UnitValue(unit, "halfWidthDeg", unit.Placement.WidthDeg * 0.5) * context.PxPerDeg;
+        var halfH = UnitValue(unit, "halfHeightDeg", unit.Placement.HeightDeg * 0.5) * context.PxPerDeg;
+        var corner = Math.Min(8, Math.Min(halfW, halfH) * 0.35);
+        foreach (var (sx, sy) in new[] { (-1, -1), (1, -1), (-1, 1), (1, 1) })
+        {
+            var cx = x + sx * halfW;
+            var cy = y + sy * halfH;
+            output.Add(new HudPrim
+            {
+                ModuleId = unit.Source,
+                SlotId = unit.Id,
+                Kind = HudPrimKind.Polyline,
+                Width = context.LineWidth,
+                Color = context.Color,
+                Points =
+                {
+                    (cx, cy), (cx - sx * corner, cy),
+                },
+            });
+            output.Add(new HudPrim
+            {
+                ModuleId = unit.Source,
+                SlotId = unit.Id,
+                Kind = HudPrimKind.Polyline,
+                Width = context.LineWidth,
+                Color = context.Color,
+                Points =
+                {
+                    (cx, cy), (cx, cy - sy * corner),
+                },
+            });
+        }
+    }
+
+    private static void AddBox(ICollection<HudPrim> output, HudUnit unit,
+                               HudPresentationContext context, double x, double y)
+    {
+        var halfW = UnitValue(unit, "halfWidthDeg", unit.Placement.WidthDeg * 0.5) * context.PxPerDeg;
+        var halfH = UnitValue(unit, "halfHeightDeg", unit.Placement.HeightDeg * 0.5) * context.PxPerDeg;
+        output.Add(new HudPrim
+        {
+            ModuleId = unit.Source,
+            SlotId = unit.Id,
+            Kind = HudPrimKind.Polyline,
+            Width = context.LineWidth,
+            Color = context.Color,
+            Points =
+            {
+                (x - halfW, y - halfH), (x + halfW, y - halfH),
+                (x + halfW, y + halfH), (x - halfW, y + halfH),
+                (x - halfW, y - halfH),
+            },
+        });
+    }
+
+    private static void AddLine(ICollection<HudPrim> output, HudUnit unit,
+                                HudPresentationContext context, double x, double y)
+    {
+        var dx = UnitValue(unit, "dxDeg", 0) * context.PxPerDeg;
+        var dy = UnitValue(unit, "dyDeg", 0) * context.PxPerDeg;
+        output.Add(new HudPrim
+        {
+            ModuleId = unit.Source,
+            SlotId = unit.Id,
+            Kind = HudPrimKind.Line,
+            Width = context.LineWidth,
+            Color = context.Color,
+            Points = { (x, y), (x + dx, y + dy) },
+        });
+    }
+
+    private static (double X, double Y) ResolveAnchor(HudUnitPlacement placement,
+                                                       HudPresentationContext context)
+    {
+        var x = placement.Anchor switch
+        {
+            HudAnchor.TopLeft or HudAnchor.MiddleLeft or HudAnchor.BottomLeft => 0,
+            HudAnchor.TopRight or HudAnchor.MiddleRight or HudAnchor.BottomRight => context.WidthPx,
+            _ => context.WidthPx * 0.5,
+        };
+        var y = placement.Anchor switch
+        {
+            HudAnchor.TopLeft or HudAnchor.TopCenter or HudAnchor.TopRight => 0,
+            HudAnchor.BottomLeft or HudAnchor.BottomCenter or HudAnchor.BottomRight => context.HeightPx,
+            _ => context.HeightPx * 0.5,
+        };
+        return (x + placement.OffsetXDeg * context.PxPerDeg,
+                y + placement.OffsetYDeg * context.PxPerDeg);
+    }
+
+    private static double UnitValue(HudUnit unit, string key, double fallback) =>
+        unit.Data.TryGetValue(key, out var value) ? value.AsNumber() : fallback;
+}

@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 A-common-Chinese
+// This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
+
+using System.Globalization;
+using WtHud.Hud;
+
+namespace WtHud.Engine;
+
+public enum HudTapeOrientation
+{
+    Vertical,
+    Horizontal,
+}
+
+/// <summary>
+/// A value tape: the same geometry for speed, altitude, heading or (later) a horizontal
+/// bank tape. This is intentionally a drawing primitive, not a feature system.
+/// </summary>
+public sealed class HudTapeSpec
+{
+    public required double Value { get; init; }
+    public double Min { get; init; } = double.MinValue;
+    public double Max { get; init; } = double.MaxValue;
+    public double TickStep { get; init; } = 10;
+    public int HalfTickCount { get; init; } = 5;
+    public HudTapeOrientation Orientation { get; init; } = HudTapeOrientation.Vertical;
+    public double CenterX { get; init; }
+    public double CenterY { get; init; }
+    public double HalfLengthPx { get; init; } = 100;
+    public double LineWidth { get; init; } = 1;
+    public double FontSize { get; init; } = 12;
+    public HudColor Color { get; init; } = new(255, 255, 255);
+    public bool ShowAxis { get; init; } = true;
+    public bool ShowLabels { get; init; } = true;
+    public bool ShowPointer { get; init; } = true;
+    public string ModuleId { get; init; } = "";
+    public string SlotId { get; init; } = "";
+}
+
+public static class HudDraw
+{
+    /// <summary>
+    /// Draws a tape centred on the current value. Values increase upward for a vertical
+    /// tape and to the right for a horizontal tape.
+    /// </summary>
+    public static void Tape(ICollection<HudPrim> prims, HudTapeSpec spec)
+    {
+        if (spec.HalfTickCount <= 0 || spec.TickStep <= 0 || spec.HalfLengthPx <= 0)
+            return;
+
+        var vertical = spec.Orientation == HudTapeOrientation.Vertical;
+        var axisStart = vertical
+            ? (X: spec.CenterX, Y: spec.CenterY - spec.HalfLengthPx)
+            : (X: spec.CenterX - spec.HalfLengthPx, Y: spec.CenterY);
+        var axisEnd = vertical
+            ? (X: spec.CenterX, Y: spec.CenterY + spec.HalfLengthPx)
+            : (X: spec.CenterX + spec.HalfLengthPx, Y: spec.CenterY);
+
+        if (spec.ShowAxis)
+        {
+            prims.Add(new HudPrim
+            {
+                ModuleId = spec.ModuleId,
+                SlotId = spec.SlotId,
+                Kind = HudPrimKind.Line,
+                Width = spec.LineWidth,
+                Color = spec.Color,
+                Points = { axisStart, axisEnd },
+            });
+        }
+
+        var halfRange = spec.TickStep * spec.HalfTickCount;
+        for (var i = -spec.HalfTickCount; i <= spec.HalfTickCount; i++)
+        {
+            var tickValue = spec.Value + i * spec.TickStep;
+            if (tickValue < spec.Min || tickValue > spec.Max) continue;
+
+            var offset = halfRange <= 0 ? 0 : (tickValue - spec.Value) / halfRange * spec.HalfLengthPx;
+            var major = i == 0 || Math.Abs(tickValue % (spec.TickStep * 5)) < 1e-6;
+            var tickLength = (major ? 8.0 : 4.0) * spec.LineWidth;
+
+            if (vertical)
+            {
+                var y = spec.CenterY - offset;
+                prims.Add(new HudPrim
+                {
+                    ModuleId = spec.ModuleId,
+                    SlotId = spec.SlotId,
+                    Kind = HudPrimKind.Line,
+                    Width = spec.LineWidth,
+                    Color = spec.Color,
+                    Points =
+                    {
+                        (spec.CenterX - tickLength, y),
+                        (spec.CenterX + tickLength, y),
+                    },
+                });
+                AddLabel(prims, spec, tickValue, spec.CenterX + tickLength + 4, y, major, HudAlign.Left);
+            }
+            else
+            {
+                var x = spec.CenterX + offset;
+                prims.Add(new HudPrim
+                {
+                    ModuleId = spec.ModuleId,
+                    SlotId = spec.SlotId,
+                    Kind = HudPrimKind.Line,
+                    Width = spec.LineWidth,
+                    Color = spec.Color,
+                    Points =
+                    {
+                        (x, spec.CenterY - tickLength),
+                        (x, spec.CenterY + tickLength),
+                    },
+                });
+                AddLabel(prims, spec, tickValue, x, spec.CenterY + tickLength + 3, major, HudAlign.Center);
+            }
+        }
+
+        if (!spec.ShowPointer) return;
+
+        // Fixed centre pointer: the tape moves under it.
+        var triangle = new HudPrim
+        {
+            ModuleId = spec.ModuleId,
+            SlotId = spec.SlotId,
+            Kind = HudPrimKind.Polyline,
+            Width = spec.LineWidth,
+            Color = spec.Color,
+            Filled = true,
+        };
+        if (vertical)
+        {
+            triangle.Points.Add((spec.CenterX - 5, spec.CenterY));
+            triangle.Points.Add((spec.CenterX, spec.CenterY - 4));
+            triangle.Points.Add((spec.CenterX + 5, spec.CenterY));
+        }
+        else
+        {
+            triangle.Points.Add((spec.CenterX, spec.CenterY - 5));
+            triangle.Points.Add((spec.CenterX + 4, spec.CenterY));
+            triangle.Points.Add((spec.CenterX, spec.CenterY + 5));
+        }
+        prims.Add(triangle);
+    }
+
+    private static void AddLabel(ICollection<HudPrim> prims, HudTapeSpec spec, double value,
+                                 double x, double y, bool major, HudAlign align)
+    {
+        if (!spec.ShowLabels || !major) return;
+        prims.Add(new HudPrim
+        {
+            ModuleId = spec.ModuleId,
+            SlotId = spec.SlotId,
+            Kind = HudPrimKind.Text,
+            Text = value.ToString("0", CultureInfo.InvariantCulture),
+            Align = align,
+            FontSize = spec.FontSize,
+            Color = spec.Color,
+            Points = { (x, y) },
+        });
+    }
+}

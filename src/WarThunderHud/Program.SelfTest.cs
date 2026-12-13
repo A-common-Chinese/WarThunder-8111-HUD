@@ -15,6 +15,7 @@ using WtHud.Hud;
 using WtHud.Graphics;
 using WtHud.Customization;
 using WtHud.Overlay;
+using WtHud.Engine;
 
 namespace WtHud;
 
@@ -3644,7 +3645,80 @@ public static partial class Program
         Check("update: invalid manifest signature is rejected",
             !WtHud.Update.UpdateVerifier.VerifyManifest(new byte[] { 1, 2, 3 }, new byte[64]));
 
+        var engineTape = new List<HudPrim>();
+        HudDraw.Tape(engineTape, new HudTapeSpec
+        {
+            Value = 1500,
+            Min = 0,
+            Max = 3000,
+            TickStep = 100,
+            HalfTickCount = 4,
+            Orientation = HudTapeOrientation.Horizontal,
+            CenterX = 500,
+            CenterY = 300,
+            HalfLengthPx = 80,
+        });
+        Check("engine: horizontal tape emits ticks and labels",
+            engineTape.Count >= 2 && engineTape.Any(p => p.Kind == HudPrimKind.Text));
+
+        var engineUnits = new List<HudUnit>();
+        var registry = new HudFeatureRegistry().Register(new SelfTestHudFeature());
+        registry.CollectAll(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true, IasKmh = 500 },
+            Config = new HudConfig(),
+        }, engineUnits);
+        Check("engine: feature registry collects semantic units",
+            engineUnits.Count == 1 && engineUnits[0].Role == HudUnitRole.Readout);
+
+        var formationFeature = new FormationUnitFeature
+        {
+            Contacts = new[]
+            {
+                new FriendlyContact(-8.0, 820, "wing"),
+                new FriendlyContact(14.0, 2400, "wing"),
+            },
+        };
+        var formationUnits = new List<HudUnit>();
+        formationFeature.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = new HudConfig(),
+        }, formationUnits);
+        Check("engine: formation feature emits marker and guidance units",
+            formationUnits.Count == 3
+            && formationUnits.Count(u => u.Role == HudUnitRole.Marker) == 2
+            && formationUnits.Any(u => u.Role == HudUnitRole.Guidance)
+            && formationUnits[0].Children.Count == 1);
+
+        var placed = new List<HudPrim>();
+        new HudPresentationLayer().Present(engineUnits, new HudPresentationContext
+        {
+            WidthPx = 1000,
+            HeightPx = 600,
+            PxPerDeg = 10,
+        }, placed);
+        Check("engine: presentation layer turns units into prims",
+            placed.Count == 1 && placed[0].Kind == HudPrimKind.Text);
+
         Console.WriteLine("selftest done");
         return Environment.ExitCode;
     }
+    private sealed class SelfTestHudFeature : IHudFeature
+    {
+        public string Id => "selftest.feature";
+
+        public void Collect(HudFeatureContext context, ICollection<HudUnit> output)
+        {
+            output.Add(new HudUnit
+            {
+                Id = "selftest.readout",
+                Source = Id,
+                Role = HudUnitRole.Readout,
+                Primitive = HudUnitPrimitive.Text,
+                Text = "OK",
+            });
+        }
+    }
+
 }
