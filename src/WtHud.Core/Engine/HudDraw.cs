@@ -46,7 +46,7 @@ public sealed class HudTapeSpec
     public string SlotId { get; init; } = "";
 }
 
-public static class HudDraw
+public static partial class HudDraw
 {
     /// <summary>
     /// Draws a tape centred on the current value. Values increase upward for a vertical

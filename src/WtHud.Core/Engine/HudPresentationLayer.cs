@@ -82,6 +82,9 @@ public sealed class HudPresentationLayer
             case HudUnitPrimitive.Tape:
                 AddTape(output, renderUnit, context, x, y);
                 break;
+            case HudUnitPrimitive.Gauge:
+                AddGauge(output, renderUnit, context, x, y);
+                break;
             case HudUnitPrimitive.Group:
                 foreach (var child in unit.Children)
                     PresentUnit(child, context, output);
@@ -252,6 +255,29 @@ public sealed class HudPresentationLayer
                 Color = EffectiveColor(unit, context),
             });
         }
+    }
+
+    private static void AddGauge(ICollection<HudPrim> output, HudUnit unit,
+                                 HudPresentationContext context, double x, double y)
+    {
+        var radius = UnitValue(unit, "radiusDeg", unit.Placement.WidthDeg * 0.5) * context.PxPerDeg;
+        HudDraw.Gauge(output, new HudGaugeSpec
+        {
+            Value = UnitValue(unit, "value", 0),
+            Min = UnitValue(unit, "min", 0),
+            Max = UnitValue(unit, "max", 100),
+            CenterX = x,
+            CenterY = y,
+            RadiusPx = Math.Max(2, radius),
+            StartDeg = UnitValue(unit, "startAngle", -135),
+            SweepDeg = UnitValue(unit, "sweepAngle", 270),
+            TickCount = Math.Max(2, (int)Math.Round(UnitValue(unit, "ticks", 10))),
+            LineWidth = context.LineWidth,
+            FontSize = context.FontSize,
+            Color = EffectiveColor(unit, context),
+            ModuleId = unit.Source,
+            SlotId = unit.Id,
+        });
     }
 
     private static void AddLine(ICollection<HudPrim> output, HudUnit unit,

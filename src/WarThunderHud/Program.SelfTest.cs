@@ -3942,6 +3942,43 @@ public static partial class Program
         Check("engine: unit color expression overrides color",
             colorPrims.Count == 1 && colorPrims[0].Color.R == 255 && colorPrims[0].Color.G == 0);
 
+        var gaugePrimsDirect = new List<HudPrim>();
+        HudDraw.Gauge(gaugePrimsDirect, new HudGaugeSpec
+        {
+            Value = 7,
+            Min = 0,
+            Max = 12,
+            CenterX = 200,
+            CenterY = 200,
+            RadiusPx = 40,
+        });
+        Check("engine: gauge draws arc and value",
+            gaugePrimsDirect.Any(p => p.Kind == HudPrimKind.Arc)
+            && gaugePrimsDirect.Any(p => p.Kind == HudPrimKind.Text));
+
+        var gaugeUnit = new HudUnit
+        {
+            Id = "gauge.test",
+            Source = "selftest.gauge",
+            Primitive = HudUnitPrimitive.Gauge,
+            Placement = new HudUnitPlacement { WidthDeg = 8, HeightDeg = 8 },
+            Data = new Dictionary<string, HudValue>
+            {
+                ["value"] = HudValue.FromNumber(5),
+                ["min"] = HudValue.FromNumber(0),
+                ["max"] = HudValue.FromNumber(10),
+            },
+        };
+        var gaugePrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { gaugeUnit }, new HudPresentationContext
+        {
+            WidthPx = 1000,
+            HeightPx = 600,
+            PxPerDeg = 10,
+        }, gaugePrims);
+        Check("engine: presentation renders gauge units",
+            gaugePrims.Any(p => p.Kind == HudPrimKind.Arc));
+
         var exprUnit = new HudUnit
         {
             Id = "expr.test",
