@@ -41,28 +41,46 @@ public sealed class HudPresentationLayer
     private void PresentUnit(HudUnit unit, HudPresentationContext context, ICollection<HudPrim> output)
     {
         if (!unit.Visible) return;
-        if (context.AimMode && !unit.Placement.VisibleInAim) return;
-        var (x, y) = ResolveAnchor(unit.Placement, context);
+        if (context.Eval is not null && unit.Data.TryGetValue("visibleExpression", out var visibleExpr)
+            && !string.IsNullOrWhiteSpace(visibleExpr.AsText()))
+        {
+            try
+            {
+                if (!HudExpression.CompileCached(visibleExpr.AsText()).Evaluate(context.Eval).AsBool())
+                    return;
+            }
+            catch (HudExpressionException)
+            {
+                // Invalid visibility expression keeps the unit visible.
+            }
+        }
+
+        var placement = EffectivePlacement(unit, context);
+        if (context.AimMode && !placement.VisibleInAim) return;
+        var renderUnit = ReferenceEquals(placement, unit.Placement)
+            ? unit
+            : CloneWithPlacement(unit, placement);
+        var (x, y) = ResolveAnchor(placement, context);
 
         switch (unit.Primitive)
         {
             case HudUnitPrimitive.Text:
-                output.Add(TextPrim(unit, context, x, y));
+                output.Add(TextPrim(renderUnit, context, x, y));
                 break;
             case HudUnitPrimitive.Bracket:
-                AddBracket(output, unit, context, x, y);
+                AddBracket(output, renderUnit, context, x, y);
                 break;
             case HudUnitPrimitive.Marker:
-                AddMarker(output, unit, context, x, y);
+                AddMarker(output, renderUnit, context, x, y);
                 break;
             case HudUnitPrimitive.Box:
-                AddBox(output, unit, context, x, y);
+                AddBox(output, renderUnit, context, x, y);
                 break;
             case HudUnitPrimitive.Line:
-                AddLine(output, unit, context, x, y);
+                AddLine(output, renderUnit, context, x, y);
                 break;
             case HudUnitPrimitive.Tape:
-                AddTape(output, unit, context, x, y);
+                AddTape(output, renderUnit, context, x, y);
                 break;
             case HudUnitPrimitive.Group:
                 foreach (var child in unit.Children)
@@ -272,6 +290,61 @@ public sealed class HudPresentationLayer
         return (x + offsetX * context.PxPerDeg,
                 y + offsetY * context.PxPerDeg);
     }
+
+    private static HudUnitPlacement EffectivePlacement(HudUnit unit, HudPresentationContext context)
+    {
+        if (context.Eval is null) return unit.Placement;
+        var p = unit.Placement;
+        var x = Expr(p.OffsetXDeg, "offsetXExpression");
+        var y = Expr(p.OffsetYDeg, "offsetYExpression");
+        var scale = Expr(p.Scale, "scaleExpression");
+        if (Math.Abs(x - p.OffsetXDeg) < 1e-9 && Math.Abs(y - p.OffsetYDeg) < 1e-9
+            && Math.Abs(scale - p.Scale) < 1e-9)
+            return p;
+        return new HudUnitPlacement
+        {
+            Anchor = p.Anchor,
+            OffsetXDeg = x,
+            OffsetYDeg = y,
+            Scale = scale,
+            WidthDeg = p.WidthDeg,
+            HeightDeg = p.HeightDeg,
+            VisibleInAim = p.VisibleInAim,
+            AimOffsetXDeg = p.AimOffsetXDeg,
+            AimOffsetYDeg = p.AimOffsetYDeg,
+            AimScale = p.AimScale,
+        };
+
+        double Expr(double fallback, string key)
+        {
+            if (!unit.Data.TryGetValue(key, out var value) || string.IsNullOrWhiteSpace(value.AsText()))
+                return fallback;
+            try
+            {
+                return HudExpression.CompileCached(value.AsText()).Evaluate(context.Eval).AsNumber();
+            }
+            catch (HudExpressionException)
+            {
+                return fallback;
+            }
+        }
+    }
+
+    private static HudUnit CloneWithPlacement(HudUnit unit, HudUnitPlacement placement) => new()
+    {
+        Id = unit.Id,
+        Source = unit.Source,
+        Role = unit.Role,
+        Primitive = unit.Primitive,
+        Placement = placement,
+        Text = unit.Text,
+        StyleId = unit.StyleId,
+        AnimationId = unit.AnimationId,
+        Visible = unit.Visible,
+        Color = unit.Color,
+        Data = unit.Data,
+        Children = unit.Children,
+    };
 
     private static HudColor EffectiveColor(HudUnit unit, HudPresentationContext context) =>
         unit.Color ?? context.Color;

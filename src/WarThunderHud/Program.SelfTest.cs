@@ -3871,6 +3871,55 @@ public static partial class Program
             HudPrimSnapshot.Compute(markerPrims)
             == "50a9becca24f0145b4610b6e617e883cc4fc73b853fa9b6b4b36bf5eb15066b9");
 
+        var boundUnit = new HudUnit
+        {
+            Id = "expr.placement",
+            Source = "selftest.expr",
+            Primitive = HudUnitPrimitive.Text,
+            Text = "BOUND",
+            Data = new Dictionary<string, HudValue>
+            {
+                ["offsetXExpression"] = HudValue.FromText("ias / 100"),
+            },
+        };
+        var boundPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { boundUnit }, new HudPresentationContext
+        {
+            WidthPx = 1000,
+            HeightPx = 600,
+            PxPerDeg = 10,
+            Eval = new HudEvalContext
+            {
+                Snapshot = new TelemetrySnapshot { Valid = true, IasKmh = 500 },
+            },
+        }, boundPrims);
+        Check("engine: unit placement expression moves unit",
+            boundPrims.Count == 1 && Math.Abs(boundPrims[0].Points[0].X - 550) < 0.01);
+
+        var hiddenExprUnit = new HudUnit
+        {
+            Id = "expr.hidden",
+            Source = "selftest.expr",
+            Primitive = HudUnitPrimitive.Text,
+            Text = "HIDDEN",
+            Data = new Dictionary<string, HudValue>
+            {
+                ["visibleExpression"] = HudValue.FromText("ias > 1000"),
+            },
+        };
+        var hiddenExprPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { hiddenExprUnit }, new HudPresentationContext
+        {
+            WidthPx = 1000,
+            HeightPx = 600,
+            PxPerDeg = 10,
+            Eval = new HudEvalContext
+            {
+                Snapshot = new TelemetrySnapshot { Valid = true, IasKmh = 500 },
+            },
+        }, hiddenExprPrims);
+        Check("engine: unit visibility expression hides unit", hiddenExprPrims.Count == 0);
+
         var exprUnit = new HudUnit
         {
             Id = "expr.test",
