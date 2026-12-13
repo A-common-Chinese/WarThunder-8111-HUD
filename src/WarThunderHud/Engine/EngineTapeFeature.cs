@@ -19,6 +19,8 @@ internal sealed class EngineTapeFeature : IHudFeature
     public bool UseTas { get; set; }
     public double? AltitudeM { get; set; }
     public bool AltitudeIsRadar { get; set; }
+    public SpeedUnit DisplaySpeedUnit { get; set; } = SpeedUnit.Kmh;
+    public LengthUnit DisplayLengthUnit { get; set; } = LengthUnit.Metric;
 
     public string Id => "tapes";
 
@@ -26,6 +28,8 @@ internal sealed class EngineTapeFeature : IHudFeature
     {
         if (ShowSpeed)
         {
+            var speedFactor = Units.KmhPerSpeedUnit(DisplaySpeedUnit);
+            var speedValue = (UseTas ? context.Snapshot.TasKmh : context.Snapshot.IasKmh) / speedFactor;
             output.Add(new HudUnit
             {
                 Id = "engine.speedTape",
@@ -40,15 +44,15 @@ internal sealed class EngineTapeFeature : IHudFeature
                 },
                 Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
                 {
-                    ["value"] = HudValue.FromNumber(UseTas ? context.Snapshot.TasKmh : context.Snapshot.IasKmh),
+                    ["value"] = HudValue.FromNumber(speedValue),
                     ["min"] = HudValue.FromNumber(0),
-                    ["max"] = HudValue.FromNumber(1500),
-                    ["tickStep"] = HudValue.FromNumber(50),
+                    ["max"] = HudValue.FromNumber(1500 / speedFactor),
+                    ["tickStep"] = HudValue.FromNumber(Units.SpeedTickStep(DisplaySpeedUnit)),
                     ["halfTickCount"] = HudValue.FromNumber(4),
                     ["majorEvery"] = HudValue.FromNumber(2),
                     ["orientation"] = HudValue.FromText("vertical"),
                     ["showValueBox"] = HudValue.FromBool(true),
-                    ["valueText"] = HudValue.FromText(Math.Round(context.Snapshot.IasKmh).ToString("0")),
+                    ["valueText"] = HudValue.FromText(Math.Round(speedValue).ToString("0")),
                     ["valueBoxSide"] = HudValue.FromNumber(1),
                 },
             });
@@ -56,6 +60,8 @@ internal sealed class EngineTapeFeature : IHudFeature
 
         if (ShowAltitude)
         {
+            var altitudeFactor = Units.MetresPerLengthUnit(DisplayLengthUnit);
+            var altitudeValue = (AltitudeM ?? context.Snapshot.AltM) / altitudeFactor;
             output.Add(new HudUnit
             {
                 Id = "engine.altTape",
@@ -70,16 +76,16 @@ internal sealed class EngineTapeFeature : IHudFeature
                 },
                 Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
                 {
-                    ["value"] = HudValue.FromNumber(AltitudeM ?? context.Snapshot.AltM),
+                    ["value"] = HudValue.FromNumber(altitudeValue),
                     ["altIsRadar"] = HudValue.FromBool(AltitudeIsRadar),
                     ["min"] = HudValue.FromNumber(0),
-                    ["max"] = HudValue.FromNumber(20000),
-                    ["tickStep"] = HudValue.FromNumber(100),
+                    ["max"] = HudValue.FromNumber(20000 / altitudeFactor),
+                    ["tickStep"] = HudValue.FromNumber(Units.AltTickStep(DisplayLengthUnit)),
                     ["halfTickCount"] = HudValue.FromNumber(4),
                     ["majorEvery"] = HudValue.FromNumber(2),
                     ["orientation"] = HudValue.FromText("vertical"),
                     ["showValueBox"] = HudValue.FromBool(true),
-                    ["valueText"] = HudValue.FromText(Math.Round(context.Snapshot.AltM).ToString("0")),
+                    ["valueText"] = HudValue.FromText(Math.Round(altitudeValue).ToString("0")),
                     ["valueBoxSide"] = HudValue.FromNumber(-1),
                 },
             });

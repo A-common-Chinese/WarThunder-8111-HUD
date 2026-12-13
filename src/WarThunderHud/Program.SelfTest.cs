@@ -3730,6 +3730,20 @@ public static partial class Program
             HudPrimSnapshot.Compute(tapePrims)
             == "9d9e19fb6794b55251fc4186398aebff15808d0641a48212c5a03b0fcf853793");
 
+        var imperialTapeUnits = new List<HudUnit>();
+        new EngineTapeFeature
+        {
+            DisplaySpeedUnit = SpeedUnit.Knots,
+            DisplayLengthUnit = LengthUnit.Imperial,
+        }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true, IasKmh = 450, AltM = 1200 },
+            Config = new HudConfig(),
+        }, imperialTapeUnits);
+        Check("engine: tape units follow knots/feet display units",
+            Math.Abs(imperialTapeUnits.First(u => u.Id == "engine.speedTape").Data["value"].AsNumber() - 242.98) < 0.2
+            && Math.Abs(imperialTapeUnits.First(u => u.Id == "engine.altTape").Data["value"].AsNumber() - 3937.0) < 2.0);
+
         var radarTapeUnits = new List<HudUnit>();
         new EngineTapeFeature { ShowSpeed = false, AltitudeM = 80, AltitudeIsRadar = true }
             .Collect(new HudFeatureContext
