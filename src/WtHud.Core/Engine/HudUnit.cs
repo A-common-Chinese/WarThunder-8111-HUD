@@ -50,6 +50,7 @@ public enum HudUnitPrimitive
     Polyline,
     Box,
     Bracket,
+    Marker,
     Circle,
     Tape,
     Gauge,

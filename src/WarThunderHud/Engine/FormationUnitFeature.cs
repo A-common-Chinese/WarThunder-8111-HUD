@@ -34,7 +34,7 @@ internal sealed class FormationUnitFeature : IHudFeature
                 Id = "formation.marker." + i,
                 Source = Id,
                 Role = HudUnitRole.Marker,
-                Primitive = HudUnitPrimitive.Bracket,
+                Primitive = HudUnitPrimitive.Marker,
                 Placement = new HudUnitPlacement
                 {
                     Anchor = HudAnchor.TopCenter,
@@ -48,6 +48,8 @@ internal sealed class FormationUnitFeature : IHudFeature
                     ["relBearingDeg"] = Customization.HudValue.FromNumber(bearing),
                     ["rangeM"] = Customization.HudValue.FromNumber(contact.RangeM),
                     ["icon"] = Customization.HudValue.FromText(contact.Icon ?? ""),
+                    ["onTape"] = Customization.HudValue.FromBool(Math.Abs(bearing) <= 60),
+                    ["direction"] = Customization.HudValue.FromNumber(bearing >= 0 ? 1 : -1),
                 },
             };
             marker.Children.Add(new HudUnit

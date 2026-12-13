@@ -3689,7 +3689,8 @@ public static partial class Program
             formationUnits.Count == 3
             && formationUnits.Count(u => u.Role == HudUnitRole.Marker) == 2
             && formationUnits.Any(u => u.Role == HudUnitRole.Guidance)
-            && formationUnits[0].Children.Count == 1);
+            && formationUnits[0].Children.Count == 1
+            && formationUnits[0].Primitive == HudUnitPrimitive.Marker);
 
         var placed = new List<HudPrim>();
         new HudPresentationLayer().Present(engineUnits, new HudPresentationContext
@@ -3725,6 +3726,18 @@ public static partial class Program
         }, tapePrims);
         Check("engine: presentation layer renders tape units",
             tapePrims.Count > 2 && tapePrims.Any(p => p.Kind == HudPrimKind.Text));
+
+        var markerPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(formationUnits, new HudPresentationContext
+        {
+            WidthPx = 1280,
+            HeightPx = 720,
+            PxPerDeg = 16,
+            Color = new HudColor(120, 200, 255),
+        }, markerPrims);
+        Check("engine: formation markers render as marker polylines",
+            markerPrims.Any(p => p.Kind == HudPrimKind.Polyline)
+            && markerPrims.Any(p => p.Kind == HudPrimKind.Text));
 
         var legacyUnits = HudLegacyModuleAdapter.AdaptAll(HudDefaults.CreateLayout());
         Check("engine: legacy layout modules adapt to units",

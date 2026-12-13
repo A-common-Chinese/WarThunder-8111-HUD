@@ -50,6 +50,9 @@ public sealed class HudPresentationLayer
             case HudUnitPrimitive.Bracket:
                 AddBracket(output, unit, context, x, y);
                 break;
+            case HudUnitPrimitive.Marker:
+                AddMarker(output, unit, context, x, y);
+                break;
             case HudUnitPrimitive.Box:
                 AddBox(output, unit, context, x, y);
                 break;
@@ -113,6 +116,37 @@ public sealed class HudPresentationLayer
                 },
             });
         }
+    }
+
+    private static void AddMarker(ICollection<HudPrim> output, HudUnit unit,
+                                 HudPresentationContext context, double x, double y)
+    {
+        var px = context.PxPerDeg;
+        var onTape = !unit.Data.TryGetValue("onTape", out var onTapeValue) || onTapeValue.AsBool();
+        var direction = UnitValue(unit, "direction", 1);
+        var marker = new HudPrim
+        {
+            ModuleId = unit.Source,
+            SlotId = unit.Id,
+            Kind = HudPrimKind.Polyline,
+            Width = context.LineWidth,
+            Color = context.Color,
+        };
+        if (onTape)
+        {
+            marker.Points.Add((x, y - 1.0 * px));
+            marker.Points.Add((x - 0.55 * px, y - 1.65 * px));
+            marker.Points.Add((x + 0.55 * px, y - 1.65 * px));
+            marker.Points.Add((x, y - 1.0 * px));
+        }
+        else
+        {
+            var dir = direction >= 0 ? 1 : -1;
+            marker.Points.Add((x - dir * 0.5 * px, y - 1.6 * px));
+            marker.Points.Add((x, y - 1.05 * px));
+            marker.Points.Add((x - dir * 0.5 * px, y - 0.5 * px));
+        }
+        output.Add(marker);
     }
 
     private static void AddBox(ICollection<HudPrim> output, HudUnit unit,
