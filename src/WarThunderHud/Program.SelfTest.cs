@@ -3728,7 +3728,7 @@ public static partial class Program
             tapePrims.Count > 2 && tapePrims.Any(p => p.Kind == HudPrimKind.Text));
         Check("engine: tape golden geometry",
             HudPrimSnapshot.Compute(tapePrims)
-            == "096d33352aad3cf3e401820dda17722a12577f4265188dc9ff6ec70d4687780e");
+            == "9d9e19fb6794b55251fc4186398aebff15808d0641a48212c5a03b0fcf853793");
 
         var tasTapeUnits = new List<HudUnit>();
         new EngineTapeFeature { UseTas = true, ShowAltitude = false }.Collect(new HudFeatureContext

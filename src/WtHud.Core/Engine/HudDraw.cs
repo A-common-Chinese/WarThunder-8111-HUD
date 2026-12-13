@@ -24,6 +24,7 @@ public sealed class HudTapeSpec
     public double Max { get; init; } = double.MaxValue;
     public double TickStep { get; init; } = 10;
     public int HalfTickCount { get; init; } = 5;
+    public int MajorEvery { get; init; } = 5;
     public HudTapeOrientation Orientation { get; init; } = HudTapeOrientation.Vertical;
     public double CenterX { get; init; }
     public double CenterY { get; init; }
@@ -77,7 +78,7 @@ public static class HudDraw
             if (tickValue < spec.Min || tickValue > spec.Max) continue;
 
             var offset = halfRange <= 0 ? 0 : (tickValue - spec.Value) / halfRange * spec.HalfLengthPx;
-            var major = i == 0 || Math.Abs(tickValue % (spec.TickStep * 5)) < 1e-6;
+            var major = i == 0 || Math.Abs(i) % Math.Max(1, spec.MajorEvery) == 0;
             var tickLength = (major ? 8.0 : 4.0) * spec.LineWidth;
 
             if (vertical)

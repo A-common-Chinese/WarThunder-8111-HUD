@@ -34,15 +34,16 @@ internal sealed class EngineTapeFeature : IHudFeature
                 {
                     Anchor = HudAnchor.Center,
                     OffsetXDeg = -12,
-                    HeightDeg = 12,
+                    HeightDeg = 12.4,
                 },
                 Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
                 {
                     ["value"] = HudValue.FromNumber(UseTas ? context.Snapshot.TasKmh : context.Snapshot.IasKmh),
                     ["min"] = HudValue.FromNumber(0),
                     ["max"] = HudValue.FromNumber(1500),
-                    ["tickStep"] = HudValue.FromNumber(20),
-                    ["halfTickCount"] = HudValue.FromNumber(6),
+                    ["tickStep"] = HudValue.FromNumber(50),
+                    ["halfTickCount"] = HudValue.FromNumber(4),
+                    ["majorEvery"] = HudValue.FromNumber(2),
                     ["orientation"] = HudValue.FromText("vertical"),
                 },
             });
@@ -60,7 +61,7 @@ internal sealed class EngineTapeFeature : IHudFeature
                 {
                     Anchor = HudAnchor.Center,
                     OffsetXDeg = 12,
-                    HeightDeg = 12,
+                    HeightDeg = 12.4,
                 },
                 Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
                 {
@@ -68,7 +69,8 @@ internal sealed class EngineTapeFeature : IHudFeature
                     ["min"] = HudValue.FromNumber(0),
                     ["max"] = HudValue.FromNumber(20000),
                     ["tickStep"] = HudValue.FromNumber(100),
-                    ["halfTickCount"] = HudValue.FromNumber(6),
+                    ["halfTickCount"] = HudValue.FromNumber(4),
+                    ["majorEvery"] = HudValue.FromNumber(2),
                     ["orientation"] = HudValue.FromText("vertical"),
                 },
             });

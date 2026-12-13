@@ -187,6 +187,7 @@ public sealed class HudPresentationLayer
             Max = UnitValue(unit, "max", double.MaxValue),
             TickStep = Math.Max(0.001, UnitValue(unit, "tickStep", 10)),
             HalfTickCount = Math.Max(1, (int)Math.Round(UnitValue(unit, "halfTickCount", 5))),
+            MajorEvery = Math.Max(1, (int)Math.Round(UnitValue(unit, "majorEvery", 5))),
             Orientation = horizontal ? HudTapeOrientation.Horizontal : HudTapeOrientation.Vertical,
             CenterX = x,
             CenterY = y,
