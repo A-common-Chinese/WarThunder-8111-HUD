@@ -3768,6 +3768,43 @@ public static partial class Program
             HudPrimSnapshot.Compute(markerPrims)
             == "50a9becca24f0145b4610b6e617e883cc4fc73b853fa9b6b4b36bf5eb15066b9");
 
+        var aimUnit = new HudUnit
+        {
+            Id = "aim.test",
+            Source = "selftest.aim",
+            Primitive = HudUnitPrimitive.Text,
+            Text = "AIM",
+            Placement = new HudUnitPlacement
+            {
+                Anchor = HudAnchor.Center,
+                AimOffsetXDeg = 4,
+            },
+        };
+        var normalAim = new List<HudPrim>();
+        var aimContext = new HudPresentationContext
+        {
+            WidthPx = 1280,
+            HeightPx = 720,
+            PxPerDeg = 10,
+            AimMode = true,
+        };
+        new HudPresentationLayer().Present(new[] { aimUnit }, aimContext, normalAim);
+        Check("engine: aim offset moves unit",
+            normalAim.Count == 1
+            && Math.Abs(normalAim[0].Points[0].X - (640 + 40)) < 0.01);
+
+        var hiddenAimUnit = new HudUnit
+        {
+            Id = "aim.hidden",
+            Source = "selftest.aim",
+            Primitive = HudUnitPrimitive.Text,
+            Text = "HIDDEN",
+            Placement = new HudUnitPlacement { VisibleInAim = false },
+        };
+        var hiddenAim = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { hiddenAimUnit }, aimContext, hiddenAim);
+        Check("engine: aim visibility hides unit", hiddenAim.Count == 0);
+
         var legacyUnits = HudLegacyModuleAdapter.AdaptAll(HudDefaults.CreateLayout());
         Check("engine: legacy layout modules adapt to units",
             legacyUnits.Count > 0

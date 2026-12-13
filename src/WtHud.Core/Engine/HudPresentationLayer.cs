@@ -40,6 +40,7 @@ public sealed class HudPresentationLayer
     private void PresentUnit(HudUnit unit, HudPresentationContext context, ICollection<HudPrim> output)
     {
         if (!unit.Visible) return;
+        if (context.AimMode && !unit.Placement.VisibleInAim) return;
         var (x, y) = ResolveAnchor(unit.Placement, context);
 
         switch (unit.Primitive)
@@ -77,15 +78,15 @@ public sealed class HudPresentationLayer
             Kind = HudPrimKind.Text,
             Text = unit.Text,
             Points = { (x, y) },
-            FontSize = context.FontSize * unit.Placement.Scale,
+            FontSize = context.FontSize * EffectiveScale(unit.Placement, context),
             Color = context.Color,
         };
 
     private static void AddBracket(ICollection<HudPrim> output, HudUnit unit,
                                    HudPresentationContext context, double x, double y)
     {
-        var halfW = UnitValue(unit, "halfWidthDeg", unit.Placement.WidthDeg * 0.5) * context.PxPerDeg;
-        var halfH = UnitValue(unit, "halfHeightDeg", unit.Placement.HeightDeg * 0.5) * context.PxPerDeg;
+        var halfW = UnitValue(unit, "halfWidthDeg", unit.Placement.WidthDeg * 0.5) * context.PxPerDeg * EffectiveScale(unit.Placement, context);
+        var halfH = UnitValue(unit, "halfHeightDeg", unit.Placement.HeightDeg * 0.5) * context.PxPerDeg * EffectiveScale(unit.Placement, context);
         var corner = Math.Min(8, Math.Min(halfW, halfH) * 0.35);
         foreach (var (sx, sy) in new[] { (-1, -1), (1, -1), (-1, 1), (1, 1) })
         {
@@ -152,8 +153,8 @@ public sealed class HudPresentationLayer
     private static void AddBox(ICollection<HudPrim> output, HudUnit unit,
                                HudPresentationContext context, double x, double y)
     {
-        var halfW = UnitValue(unit, "halfWidthDeg", unit.Placement.WidthDeg * 0.5) * context.PxPerDeg;
-        var halfH = UnitValue(unit, "halfHeightDeg", unit.Placement.HeightDeg * 0.5) * context.PxPerDeg;
+        var halfW = UnitValue(unit, "halfWidthDeg", unit.Placement.WidthDeg * 0.5) * context.PxPerDeg * EffectiveScale(unit.Placement, context);
+        var halfH = UnitValue(unit, "halfHeightDeg", unit.Placement.HeightDeg * 0.5) * context.PxPerDeg * EffectiveScale(unit.Placement, context);
         output.Add(new HudPrim
         {
             ModuleId = unit.Source,
@@ -228,9 +229,14 @@ public sealed class HudPresentationLayer
             HudAnchor.BottomLeft or HudAnchor.BottomCenter or HudAnchor.BottomRight => context.HeightPx,
             _ => context.HeightPx * 0.5,
         };
-        return (x + placement.OffsetXDeg * context.PxPerDeg,
-                y + placement.OffsetYDeg * context.PxPerDeg);
+        var offsetX = placement.OffsetXDeg + (context.AimMode ? placement.AimOffsetXDeg : 0);
+        var offsetY = placement.OffsetYDeg + (context.AimMode ? placement.AimOffsetYDeg : 0);
+        return (x + offsetX * context.PxPerDeg,
+                y + offsetY * context.PxPerDeg);
     }
+
+    private static double EffectiveScale(HudUnitPlacement placement, HudPresentationContext context) =>
+        placement.Scale * (context.AimMode ? placement.AimScale : 1.0);
 
     private static string UnitText(HudUnit unit, string key, string fallback) =>
         unit.Data.TryGetValue(key, out var value) ? value.AsText() : fallback;

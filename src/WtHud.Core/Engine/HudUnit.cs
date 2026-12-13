@@ -66,6 +66,12 @@ public sealed class HudUnitPlacement
     public double Scale { get; init; } = 1.0;
     public double WidthDeg { get; init; }
     public double HeightDeg { get; init; }
+
+    /// <summary>Aim-mode overlay. Units default to their normal placement.</summary>
+    public bool VisibleInAim { get; init; } = true;
+    public double AimOffsetXDeg { get; init; }
+    public double AimOffsetYDeg { get; init; }
+    public double AimScale { get; init; } = 1.0;
 }
 
 public sealed class HudFeatureContext
