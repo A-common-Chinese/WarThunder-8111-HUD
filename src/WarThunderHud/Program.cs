@@ -8,6 +8,7 @@
 using System.Globalization;
 using WtHud.Telemetry;
 using WtHud.Hud;
+using WtHud.Customization;
 using WtHud.Engine;
 using WtHud.Graphics;
 using WtHud.Overlay;
@@ -1100,6 +1101,7 @@ public static partial class Program
         double seconds = args.Length > 1 && double.TryParse(args[1], NumberStyles.Any, CultureInfo.InvariantCulture, out var parsedSeconds) ? parsedSeconds : 0;   // 0 = run until exit
         bool demo = args.Length > 2 && args[2].Equals("demo", StringComparison.OrdinalIgnoreCase);
         bool perf = args.Any(a => a.Equals("--perf", StringComparison.OrdinalIgnoreCase));
+        bool engineFormation = Environment.GetEnvironmentVariable("WTHUD_ENGINE_FORMATION") == "1";
 
     // 正常退出（关窗/结束进程）时把记录器缓冲落盘；被强杀仍可能丢最后几行。
     AppDomain.CurrentDomain.ProcessExit += (_, _) =>
@@ -2619,12 +2621,18 @@ public static partial class Program
                 }
                 geo.Customization = CurrentCustomization;
                 geo.CustomContext = customContext;
+                opt.UseEngineFormation = engineFormation;
                 var prims = draw ? geo.Build(snap, shown, w, h) : empty;
                 if (draw && CurrentCustomization?.EffectiveLayout is not null && customContext is not null)
                 {
                     prims = WtHud.Customization.HudCustomizationRenderer.Apply(
                         prims, CurrentCustomization, customContext, cal.EffectivePxPerDeg(h),
                         debugForceVisible: cfg.DebugShowAll, aimBlend: opt.ZoomBlend);
+                }
+                if (draw && engineFormation && opt.FormationAssist && !opt.FormationOnly)
+                {
+                    prims.AddRange(BuildEngineFormationPrims(opt, snap, cfg, customContext,
+                        w, h, cal.EffectivePxPerDeg(h)));
                 }
                 long b1 = perf ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                 overlay.Present(prims);
@@ -6209,6 +6217,39 @@ public static partial class Program
         PngWriter.Write(outPath, w, h, rgba);
         Console.WriteLine($"wrote {outPath}  {w}x{h}  prims={prims.Count}  attitude={att}");
         return 0;
+    }
+
+    private static List<HudPrim> BuildEngineFormationPrims(HudOptions opt, TelemetrySnapshot snap,
+        HudConfig cfg, HudEvalContext? eval, int w, int h, double pxDeg)
+    {
+        var feature = new FormationUnitFeature
+        {
+            Contacts = opt.Friendlies,
+            IncludeGuidance = false,
+        };
+        var units = new List<HudUnit>();
+        feature.Collect(new HudFeatureContext
+        {
+            Snapshot = snap,
+            Config = cfg,
+            Eval = eval,
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+            AimMode = opt.ZoomLayout,
+        }, units);
+        var prims = new List<HudPrim>();
+        new HudPresentationLayer().Present(units, new HudPresentationContext
+        {
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+            Color = opt.FriendlyColor,
+            LineWidth = Math.Max(1, 0.05 * pxDeg),
+            FontSize = Math.Max(8, 0.55 * pxDeg),
+            AimMode = opt.ZoomLayout,
+        }, prims);
+        return prims;
     }
 
     /// <summary>Render the first engine slice (formation units) to a PNG.</summary>
