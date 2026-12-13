@@ -3919,6 +3919,15 @@ public static partial class Program
             && dataBlockUnits.Any(u => u.Id == "engine.dataBlock.g")
             && dataBlockUnits[0].Placement.Anchor == HudAnchor.BottomLeft);
 
+        var staticUnits = new List<HudUnit>();
+        new StaticHudUnitFeature { Units = formationUnits }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = new HudConfig(),
+        }, staticUnits);
+        Check("engine: static user feature emits document units",
+            staticUnits.Count == formationUnits.Count);
+
         var featureFile = new HudFeatureFile();
         featureFile.Set("tapes", true);
         var parsedFeatures = HudFeatureFile.FromJson(featureFile.ToJson());

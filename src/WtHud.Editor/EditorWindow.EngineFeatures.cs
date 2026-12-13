@@ -54,9 +54,17 @@ public sealed partial class EditorWindow
             Foreground = EditorUi.Text,
             Margin = new Thickness(0, 0, 0, 16),
         };
+        var custom = new CheckBox
+        {
+            Content = "用户单元：hud-units.json",
+            IsChecked = file.IsEnabled("custom"),
+            Foreground = EditorUi.Text,
+            Margin = new Thickness(0, 0, 0, 16),
+        };
         panel.Children.Add(formation);
         panel.Children.Add(tapes);
         panel.Children.Add(dataBlock);
+        panel.Children.Add(custom);
 
         var save = new Button
         {
@@ -72,6 +80,7 @@ public sealed partial class EditorWindow
             file.Set("formation", formation.IsChecked == true);
             file.Set("tapes", tapes.IsChecked == true);
             file.Set("dataBlock", dataBlock.IsChecked == true);
+            file.Set("custom", custom.IsChecked == true);
             try
             {
                 file.Save(dataDir);

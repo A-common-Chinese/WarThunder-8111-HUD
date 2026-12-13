@@ -30,6 +30,7 @@ feature reaches visual parity.
 | `formation` | `AddFormationAssist` / guidance | `FormationUnitFeature` |
 | `tapes` | `AddSpeedTape` / `AddAltTape` | `EngineTapeFeature` |
 | `dataBlock` | `AddDataBlock` | `EngineDataBlockFeature` |
+| `custom` | none | `StaticHudUnitFeature` (`hud-units.json`) |
 
 ## Environment override
 

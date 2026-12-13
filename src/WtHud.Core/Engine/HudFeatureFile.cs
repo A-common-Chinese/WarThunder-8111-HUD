@@ -22,7 +22,11 @@ public sealed class HudFeatureFile
         ["formation"] = false,
         ["tapes"] = false,
         ["dataBlock"] = false,
+        ["custom"] = false,
     };
+
+    /// <summary>Optional user HudUnit document, relative to the data directory.</summary>
+    public string CustomUnitFile { get; set; } = "hud-units.json";
 
     private static readonly JsonSerializerOptions Options = new()
     {
