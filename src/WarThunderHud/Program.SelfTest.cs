@@ -3701,6 +3701,31 @@ public static partial class Program
         Check("engine: presentation layer turns units into prims",
             placed.Count == 1 && placed[0].Kind == HudPrimKind.Text);
 
+        var tapeUnit = new HudUnit
+        {
+            Id = "tape.test",
+            Source = "selftest.tape",
+            Role = HudUnitRole.Readout,
+            Primitive = HudUnitPrimitive.Tape,
+            Placement = new HudUnitPlacement { Anchor = HudAnchor.MiddleLeft, HeightDeg = 12 },
+            Data = new Dictionary<string, HudValue>
+            {
+                ["value"] = HudValue.FromNumber(450),
+                ["min"] = HudValue.FromNumber(0),
+                ["max"] = HudValue.FromNumber(1000),
+                ["tickStep"] = HudValue.FromNumber(50),
+            },
+        };
+        var tapePrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { tapeUnit }, new HudPresentationContext
+        {
+            WidthPx = 1280,
+            HeightPx = 720,
+            PxPerDeg = 16,
+        }, tapePrims);
+        Check("engine: presentation layer renders tape units",
+            tapePrims.Count > 2 && tapePrims.Any(p => p.Kind == HudPrimKind.Text));
+
         var legacyUnits = HudLegacyModuleAdapter.AdaptAll(HudDefaults.CreateLayout());
         Check("engine: legacy layout modules adapt to units",
             legacyUnits.Count > 0

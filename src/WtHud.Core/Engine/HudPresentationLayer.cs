@@ -56,6 +56,9 @@ public sealed class HudPresentationLayer
             case HudUnitPrimitive.Line:
                 AddLine(output, unit, context, x, y);
                 break;
+            case HudUnitPrimitive.Tape:
+                AddTape(output, unit, context, x, y);
+                break;
             case HudUnitPrimitive.Group:
                 foreach (var child in unit.Children)
                     PresentUnit(child, context, output);
@@ -133,6 +136,33 @@ public sealed class HudPresentationLayer
         });
     }
 
+    private static void AddTape(ICollection<HudPrim> output, HudUnit unit,
+                                HudPresentationContext context, double x, double y)
+    {
+        var horizontal = string.Equals(
+            UnitText(unit, "orientation", "vertical"), "horizontal",
+            StringComparison.OrdinalIgnoreCase);
+        var halfLength = UnitValue(unit, "halfLengthPx",
+            (horizontal ? unit.Placement.WidthDeg : unit.Placement.HeightDeg) * 0.5 * context.PxPerDeg);
+        HudDraw.Tape(output, new HudTapeSpec
+        {
+            Value = UnitValue(unit, "value", 0),
+            Min = UnitValue(unit, "min", double.MinValue),
+            Max = UnitValue(unit, "max", double.MaxValue),
+            TickStep = Math.Max(0.001, UnitValue(unit, "tickStep", 10)),
+            HalfTickCount = Math.Max(1, (int)Math.Round(UnitValue(unit, "halfTickCount", 5))),
+            Orientation = horizontal ? HudTapeOrientation.Horizontal : HudTapeOrientation.Vertical,
+            CenterX = x,
+            CenterY = y,
+            HalfLengthPx = Math.Max(1, halfLength),
+            LineWidth = context.LineWidth,
+            FontSize = context.FontSize,
+            Color = context.Color,
+            ModuleId = unit.Source,
+            SlotId = unit.Id,
+        });
+    }
+
     private static void AddLine(ICollection<HudPrim> output, HudUnit unit,
                                 HudPresentationContext context, double x, double y)
     {
@@ -167,6 +197,9 @@ public sealed class HudPresentationLayer
         return (x + placement.OffsetXDeg * context.PxPerDeg,
                 y + placement.OffsetYDeg * context.PxPerDeg);
     }
+
+    private static string UnitText(HudUnit unit, string key, string fallback) =>
+        unit.Data.TryGetValue(key, out var value) ? value.AsText() : fallback;
 
     private static double UnitValue(HudUnit unit, string key, double fallback) =>
         unit.Data.TryGetValue(key, out var value) ? value.AsNumber() : fallback;
