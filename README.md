@@ -8,7 +8,7 @@ A military-style HUD overlay for **War Thunder**, driven entirely by the officia
 `http://127.0.0.1:8111`. Read-only: no injection, no memory reads, no file modification,
 no packet interception, no automation.
 
-**当前版本** 0.7.1 预发布 · [稳定版 Releases](../../releases) · [预发布 v0.7.1-rc.1](../../releases/tag/v0.7.1-rc.1) · [版本历史](CHANGELOG.md) · [使用教程](使用教程.md) · [编队速查卡](编队速查卡.md) · [AGPL-3.0](LICENSE)
+**当前版本** 0.7.4 稳定版 · [Releases](../../releases) · [版本历史](CHANGELOG.md) · [使用教程](使用教程.md) · [编队速查卡](编队速查卡.md) · [AGPL-3.0](LICENSE)
 
 ---
 
@@ -27,8 +27,8 @@ no packet interception, no automation.
 
 当前状态：
 
-- 最新稳定版：`v0.6.1`
-- 0.7.1 预发布：`v0.7.1-rc.1`，用于收集反馈，确认稳定后会转为正式版
+- 最新稳定版：`v0.7.4`
+- 旧稳定版：`v0.6.1`
 
 ### 两个程序包的区别
 
@@ -91,7 +91,7 @@ compliance/
 每个 Release 都附带 `SHA256.txt`。下载后可以校验：
 
 ```powershell
-Get-FileHash .\WtHud-0.7.1-setup.exe -Algorithm SHA256
+Get-FileHash .\WtHud-0.7.4-setup.exe -Algorithm SHA256
 ```
 
 结果应与 `SHA256.txt` 中对应文件一致。
@@ -545,7 +545,7 @@ A military-style HUD overlay for **War Thunder**, driven entirely by the officia
 **Read-only by design**: no injection, no memory reads, no file modification, no packet
 interception, no automation. It never draws enemy positions (no ESP).
 
-**Current version** 0.7.1 pre-release · [Stable releases](../../releases) · [Pre-release v0.7.1-rc.1](../../releases/tag/v0.7.1-rc.1) · [Version history](CHANGELOG.md) · [Tutorial](使用教程.md) · [Formation cheat sheet](编队速查卡.md) · [AGPL-3.0](LICENSE)
+**Current version** 0.7.4 stable · [Releases](../../releases) · [Version history](CHANGELOG.md) · [Tutorial](使用教程.md) · [Formation cheat sheet](编队速查卡.md) · [AGPL-3.0](LICENSE)
 
 > **The interface defaults to Chinese.** Press `F1` → `LANGUAGE` to switch the panel, the HUD and
 > the alerts to English — step-by-step with a screenshot under
@@ -564,8 +564,8 @@ Do **not** download the `Source code` archives; they are source, not a runnable 
 
 Current status:
 
-- Latest stable: `v0.6.1`
-- 0.7.1 pre-release: `v0.7.1-rc.1`
+- Latest stable: `v0.7.4`
+- Previous stable: `v0.6.1`
 
 ### Installer vs portable
 
@@ -619,7 +619,7 @@ Extract into any standalone directory and run `FlightLog.exe`. Reports are writt
 Each release includes `SHA256.txt`:
 
 ```powershell
-Get-FileHash .\WtHud-0.7.1-setup.exe -Algorithm SHA256
+Get-FileHash .\WtHud-0.7.4-setup.exe -Algorithm SHA256
 ```
 
 The result should match the entry in `SHA256.txt`.
