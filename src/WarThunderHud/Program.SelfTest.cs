@@ -3726,6 +3726,9 @@ public static partial class Program
         }, tapePrims);
         Check("engine: presentation layer renders tape units",
             tapePrims.Count > 2 && tapePrims.Any(p => p.Kind == HudPrimKind.Text));
+        Check("engine: tape golden geometry",
+            HudPrimSnapshot.Compute(tapePrims)
+            == "096d33352aad3cf3e401820dda17722a12577f4265188dc9ff6ec70d4687780e");
 
         var builtinTapeUnits = new List<HudUnit>();
         new EngineTapeFeature().Collect(new HudFeatureContext
@@ -3761,6 +3764,9 @@ public static partial class Program
         Check("engine: formation markers render as marker polylines",
             markerPrims.Any(p => p.Kind == HudPrimKind.Polyline)
             && markerPrims.Any(p => p.Kind == HudPrimKind.Text));
+        Check("engine: formation golden geometry",
+            HudPrimSnapshot.Compute(markerPrims)
+            == "50a9becca24f0145b4610b6e617e883cc4fc73b853fa9b6b4b36bf5eb15066b9");
 
         var legacyUnits = HudLegacyModuleAdapter.AdaptAll(HudDefaults.CreateLayout());
         Check("engine: legacy layout modules adapt to units",
