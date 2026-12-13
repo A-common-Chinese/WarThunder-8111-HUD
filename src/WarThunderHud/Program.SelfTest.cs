@@ -3727,6 +3727,17 @@ public static partial class Program
         Check("engine: presentation layer renders tape units",
             tapePrims.Count > 2 && tapePrims.Any(p => p.Kind == HudPrimKind.Text));
 
+        var edgeUnits = new List<HudUnit>();
+        new FormationUnitFeature { Contacts = new[] { new FriendlyContact(80, 1200, "wing") } }
+            .Collect(new HudFeatureContext
+            {
+                Snapshot = new TelemetrySnapshot { Valid = true },
+                Config = new HudConfig(),
+            }, edgeUnits);
+        Check("engine: off-tape formation marker pins to heading edge",
+            edgeUnits[0].Data["onTape"].AsBool() == false
+            && Math.Abs(edgeUnits[0].Placement.OffsetXDeg - 6.0) < 0.01);
+
         var markerPrims = new List<HudPrim>();
         new HudPresentationLayer().Present(formationUnits, new HudPresentationContext
         {
