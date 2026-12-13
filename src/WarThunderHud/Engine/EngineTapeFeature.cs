@@ -17,6 +17,8 @@ internal sealed class EngineTapeFeature : IHudFeature
     public bool ShowSpeed { get; set; } = true;
     public bool ShowAltitude { get; set; } = true;
     public bool UseTas { get; set; }
+    public double? AltitudeM { get; set; }
+    public bool AltitudeIsRadar { get; set; }
 
     public string Id => "tapes";
 
@@ -68,7 +70,8 @@ internal sealed class EngineTapeFeature : IHudFeature
                 },
                 Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
                 {
-                    ["value"] = HudValue.FromNumber(context.Snapshot.AltM),
+                    ["value"] = HudValue.FromNumber(AltitudeM ?? context.Snapshot.AltM),
+                    ["altIsRadar"] = HudValue.FromBool(AltitudeIsRadar),
                     ["min"] = HudValue.FromNumber(0),
                     ["max"] = HudValue.FromNumber(20000),
                     ["tickStep"] = HudValue.FromNumber(100),

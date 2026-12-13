@@ -6235,6 +6235,8 @@ public static partial class Program
             ShowSpeed = opt.ShowSpeedTape,
             ShowAltitude = opt.ShowAltTape,
             UseTas = opt.FormationOnly,
+            AltitudeM = opt.AltTapeM,
+            AltitudeIsRadar = opt.AltTapeIsRadar,
         };
         var units = new List<HudUnit>();
         feature.Collect(new HudFeatureContext

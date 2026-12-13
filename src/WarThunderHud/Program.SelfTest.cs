@@ -3730,6 +3730,18 @@ public static partial class Program
             HudPrimSnapshot.Compute(tapePrims)
             == "9d9e19fb6794b55251fc4186398aebff15808d0641a48212c5a03b0fcf853793");
 
+        var radarTapeUnits = new List<HudUnit>();
+        new EngineTapeFeature { ShowSpeed = false, AltitudeM = 80, AltitudeIsRadar = true }
+            .Collect(new HudFeatureContext
+            {
+                Snapshot = new TelemetrySnapshot { Valid = true, AltM = 1200 },
+                Config = new HudConfig(),
+            }, radarTapeUnits);
+        Check("engine: altitude tape uses radar altitude",
+            radarTapeUnits.Count == 1
+            && Math.Abs(radarTapeUnits[0].Data["value"].AsNumber() - 80) < 0.01
+            && radarTapeUnits[0].Data["altIsRadar"].AsBool());
+
         var tasTapeUnits = new List<HudUnit>();
         new EngineTapeFeature { UseTas = true, ShowAltitude = false }.Collect(new HudFeatureContext
         {
