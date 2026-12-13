@@ -18,11 +18,11 @@ public sealed class HudUnit
     public required string Source { get; init; }
     public HudUnitRole Role { get; init; } = HudUnitRole.Decoration;
     public HudUnitPrimitive Primitive { get; init; } = HudUnitPrimitive.Text;
-    public HudUnitPlacement Placement { get; init; } = new();
-    public string Text { get; init; } = "";
+    public HudUnitPlacement Placement { get; set; } = new();
+    public string Text { get; set; } = "";
     public string StyleId { get; init; } = "";
     public string AnimationId { get; init; } = "";
-    public bool Visible { get; init; } = true;
+    public bool Visible { get; set; } = true;
     public HudColor? Color { get; init; }
     public Dictionary<string, HudValue> Data { get; init; } = new(StringComparer.OrdinalIgnoreCase);
     public List<HudUnit> Children { get; init; } = new();
