@@ -74,6 +74,8 @@ public static partial class Program
                 return EngineDump(args);
             case "engineexport":
                 return EngineExport(args);
+            case "engineinstall":
+                return EngineInstall(args);
             case "dumpgeo":
                 return DumpGeometry(args);
             case "overlay":
@@ -85,7 +87,7 @@ public static partial class Program
             case "formationsim":
                 return FormationSim(args);
             default:
-                Console.WriteLine("usage: WtHud                       # start the HUD overlay (default)\n         WtHud overlay [seconds] [demo]\n         WtHud probe [seconds] | replay <file> [speed] | preview <out.png> [w] [h] [variant] | selftest | fusiontest | formationsim | dumpgeo | customdump [dir] [vehicle] | customedit | enginepreview <out.png> [w] [h] [units.json] | engineexport <units.json> [formation|tapes] | enginedump [legacy|formation|tapes]");
+                Console.WriteLine("usage: WtHud                       # start the HUD overlay (default)\n         WtHud overlay [seconds] [demo]\n         WtHud probe [seconds] | replay <file> [speed] | preview <out.png> [w] [h] [variant] | selftest | fusiontest | formationsim | dumpgeo | customdump [dir] [vehicle] | customedit | enginepreview <out.png> [w] [h] [units.json] | engineexport <units.json> [formation|tapes] | engineinstall <units.json> [dataDir] | enginedump [legacy|formation|tapes]");
                 return 2;
         }
     }
@@ -6419,6 +6421,32 @@ public static partial class Program
         var document = HudUnitDocument.FromUnits(units);
         document.Save(path);
         Console.WriteLine($"wrote {path}  units={document.Units.Count}");
+        return 0;
+    }
+
+    /// <summary>Install a HudUnit document as the user custom feature.</summary>
+    private static int EngineInstall(string[] args)
+    {
+        var source = args.Length > 1 ? args[1] : "";
+        if (string.IsNullOrWhiteSpace(source) || !File.Exists(source))
+        {
+            Console.Error.WriteLine("usage: WtHud.exe engineinstall <hud-units.json> [dataDir]");
+            return 2;
+        }
+        var dataDir = args.Length > 2 ? args[2] : WtHud.AppPaths.DataDirectory;
+        var document = HudUnitDocument.Load(source);
+        if (document is null)
+        {
+            Console.Error.WriteLine("invalid HudUnit document: " + source);
+            return 2;
+        }
+        var target = Path.Combine(dataDir, "hud-units.json");
+        document.Save(target);
+        var features = HudFeatureFile.Load(dataDir);
+        features.Set("custom", true);
+        features.CustomUnitFile = "hud-units.json";
+        features.Save(dataDir);
+        Console.WriteLine($"installed {document.Units.Count} units -> {target}");
         return 0;
     }
 

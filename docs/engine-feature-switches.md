@@ -51,3 +51,13 @@ Do not enable an engine feature by default in a release until:
 - its golden geometry is locked
 - its aim behavior matches the old path
 - default HUD parity still passes
+
+
+## Install a user unit package
+
+```powershell
+WtHud.exe engineinstall hud-units.json
+```
+
+Copies the document to the active data directory as `hud-units.json` and enables the
+`custom` feature. The overlay must be restarted to pick up the feature file.

@@ -121,6 +121,31 @@ public sealed partial class EditorWindow
             foreach (var unit in units) AddUnitNode(tree.Items, unit);
             details.Text = "";
         };
+        var install = new Button
+        {
+            Content = "安装为自定义功能",
+            Padding = new Thickness(10, 4, 10, 4),
+            Background = EditorUi.Panel,
+            Foreground = EditorUi.Text,
+            BorderBrush = EditorUi.Border,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(8, 12, 0, 0),
+        };
+        install.Click += (_, _) =>
+        {
+            var dataDir = WtHud.AppPaths.DataDirectory;
+            var document = HudUnitDocument.FromUnits(units);
+            var unitPath = System.IO.Path.Combine(dataDir, "hud-units.json");
+            document.Save(unitPath);
+            var featureFile = HudFeatureFile.Load(dataDir);
+            featureFile.Set("custom", true);
+            featureFile.CustomUnitFile = "hud-units.json";
+            featureFile.Save(dataDir);
+            MessageBox.Show(window,
+                "已安装到：" + Environment.NewLine + unitPath +
+                Environment.NewLine + Environment.NewLine + "重新启动 WtHud 后生效。",
+                "自定义功能", MessageBoxButton.OK, MessageBoxImage.Information);
+        };
         var edit = new Button
         {
             Content = "编辑选中…",
@@ -193,12 +218,14 @@ public sealed partial class EditorWindow
         DockPanel.SetDock(hint, Dock.Left);
         DockPanel.SetDock(create, Dock.Right);
         DockPanel.SetDock(remove, Dock.Right);
+        DockPanel.SetDock(install, Dock.Right);
         DockPanel.SetDock(edit, Dock.Right);
         DockPanel.SetDock(import, Dock.Right);
         DockPanel.SetDock(export, Dock.Right);
         toolbar.Children.Add(hint);
         toolbar.Children.Add(create);
         toolbar.Children.Add(remove);
+        toolbar.Children.Add(install);
         toolbar.Children.Add(edit);
         toolbar.Children.Add(import);
         toolbar.Children.Add(export);
