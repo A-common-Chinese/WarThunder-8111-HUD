@@ -33,16 +33,61 @@ public sealed partial class EditorWindow
         foreach (var unit in HudLegacyModuleAdapter.AdaptAll(_set.Layout))
             AddUnitNode(tree.Items, unit);
 
+        var details = new TextBox
+        {
+            IsReadOnly = true,
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+            Background = EditorUi.Panel,
+            Foreground = EditorUi.Text,
+            BorderBrush = EditorUi.Border,
+            Margin = new Thickness(0, 12, 12, 12),
+            Padding = new Thickness(10),
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+        };
+        tree.SelectedItemChanged += (_, args) =>
+        {
+            if ((args.NewValue as TreeViewItem)?.Tag is not HudUnit unit) return;
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("Id: " + unit.Id);
+            sb.AppendLine("Source: " + unit.Source);
+            sb.AppendLine("Role: " + unit.Role);
+            sb.AppendLine("Primitive: " + unit.Primitive);
+            sb.AppendLine("Anchor: " + unit.Placement.Anchor);
+            sb.AppendLine("Offset: " + unit.Placement.OffsetXDeg + ", " + unit.Placement.OffsetYDeg);
+            sb.AppendLine("Scale: " + unit.Placement.Scale);
+            sb.AppendLine("Visible: " + unit.Visible);
+            sb.AppendLine("Style: " + unit.StyleId);
+            sb.AppendLine("Animation: " + unit.AnimationId);
+            if (unit.Data.Count > 0)
+            {
+                sb.AppendLine();
+                sb.AppendLine("Data:");
+                foreach (var pair in unit.Data)
+                    sb.AppendLine("  " + pair.Key + " = " + pair.Value.AsText());
+            }
+            details.Text = sb.ToString();
+        };
+
         var hint = new TextBlock
         {
             Text = "旧布局模块已转换为 HudUnit；这里是 1.0 编辑器功能树的只读预览。",
             Foreground = EditorUi.Muted,
             Margin = new Thickness(12, 12, 12, 0),
         };
+        var split = new Grid { Margin = new Thickness(12) };
+        split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        Grid.SetColumn(tree, 0);
+        Grid.SetColumn(details, 1);
+        tree.Margin = new Thickness(0);
+        split.Children.Add(tree);
+        split.Children.Add(details);
+
         var root = new DockPanel();
         DockPanel.SetDock(hint, Dock.Top);
         root.Children.Add(hint);
-        root.Children.Add(tree);
+        root.Children.Add(split);
         window.Content = root;
         window.ShowDialog();
     }
@@ -53,6 +98,7 @@ public sealed partial class EditorWindow
         {
             Header = $"{unit.Id}   [{unit.Role} / {unit.Primitive}]",
             IsExpanded = true,
+            Tag = unit,
         };
         foreach (var child in unit.Children) AddUnitNode(node.Items, child);
         items.Add(node);
