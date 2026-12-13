@@ -415,3 +415,14 @@ hud-text.json      文本覆盖
 最后开放声明式自定义
 插件和任意脚本全部延后
 ```
+
+## 13. 当前进度（engine/1.0）
+
+- [x] `HudUnit` / `HudFeature` / `HudFeatureRegistry`
+- [x] `HudPresentationLayer` 最小实现
+- [x] `HudDraw.Tape(orientation)`
+- [x] 编队语义单元适配器
+- [x] 引擎单元自检
+- [x] `WtHud.exe enginepreview <out.png> [w] [h]` 预览命令
+- [ ] 编队单元接入实时 HUD
+- [ ] 旧模块 adapter / golden image

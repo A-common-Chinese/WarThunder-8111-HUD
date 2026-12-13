@@ -8,6 +8,7 @@
 using System.Globalization;
 using WtHud.Telemetry;
 using WtHud.Hud;
+using WtHud.Engine;
 using WtHud.Graphics;
 using WtHud.Overlay;
 
@@ -66,6 +67,8 @@ public static partial class Program
                 return ScopeTest();
             case "preview":
                 return Preview(args);
+            case "enginepreview":
+                return EnginePreview(args);
             case "dumpgeo":
                 return DumpGeometry(args);
             case "overlay":
@@ -77,7 +80,7 @@ public static partial class Program
             case "formationsim":
                 return FormationSim(args);
             default:
-                Console.WriteLine("usage: WtHud                       # start the HUD overlay (default)\n         WtHud overlay [seconds] [demo]\n         WtHud probe [seconds] | replay <file> [speed] | preview <out.png> [w] [h] [variant] | selftest | fusiontest | formationsim | dumpgeo | customdump [dir] [vehicle] | customedit");
+                Console.WriteLine("usage: WtHud                       # start the HUD overlay (default)\n         WtHud overlay [seconds] [demo]\n         WtHud probe [seconds] | replay <file> [speed] | preview <out.png> [w] [h] [variant] | selftest | fusiontest | formationsim | dumpgeo | customdump [dir] [vehicle] | customedit | enginepreview <out.png> [w] [h]");
                 return 2;
         }
     }
@@ -6205,6 +6208,46 @@ public static partial class Program
         var rgba = canvas.ReadBackRgba();
         PngWriter.Write(outPath, w, h, rgba);
         Console.WriteLine($"wrote {outPath}  {w}x{h}  prims={prims.Count}  attitude={att}");
+        return 0;
+    }
+
+    /// <summary>Render the first engine slice (formation units) to a PNG.</summary>
+    private static int EnginePreview(string[] args)
+    {
+        var outPath = args.Length > 1 ? args[1] : "engine-preview.png";
+        var w = args.Length > 2 && int.TryParse(args[2], out var pw) ? pw : 1280;
+        var h = args.Length > 3 && int.TryParse(args[3], out var ph) ? ph : 720;
+        var cfg = HudConfig.Load();
+        var feature = new FormationUnitFeature
+        {
+            Contacts = new[]
+            {
+                new FriendlyContact(-18, 820, "wing"),
+                new FriendlyContact(-4, 1650, "wing"),
+                new FriendlyContact(12, 2400, "wing"),
+            },
+        };
+        var units = new List<HudUnit>();
+        feature.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = cfg,
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = h / 45.0,
+        }, units);
+        var prims = new List<HudPrim>();
+        new HudPresentationLayer().Present(units, new HudPresentationContext
+        {
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = h / 45.0,
+            Color = new HudColor(112, 255, 136),
+        }, prims);
+        using var canvas = new HudCanvas(w, h);
+        canvas.RenderFrame(18, 22, 26, 255, prims);
+        PngWriter.Write(outPath, w, h, canvas.ReadBackRgba());
+        Console.WriteLine($"wrote {outPath}  {w}x{h}  units={units.Count}  prims={prims.Count}");
         return 0;
     }
 
