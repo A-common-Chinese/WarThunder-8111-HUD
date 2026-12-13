@@ -16,8 +16,8 @@ public sealed class HudUnit
 {
     public required string Id { get; init; }
     public required string Source { get; init; }
-    public HudUnitRole Role { get; init; } = HudUnitRole.Decoration;
-    public HudUnitPrimitive Primitive { get; init; } = HudUnitPrimitive.Text;
+    public HudUnitRole Role { get; set; } = HudUnitRole.Decoration;
+    public HudUnitPrimitive Primitive { get; set; } = HudUnitPrimitive.Text;
     public HudUnitPlacement Placement { get; set; } = new();
     public string Text { get; set; } = "";
     public string StyleId { get; init; } = "";

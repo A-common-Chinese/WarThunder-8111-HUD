@@ -31,6 +31,8 @@ feature reaches visual parity.
 | `tapes` | `AddSpeedTape` / `AddAltTape` | `EngineTapeFeature` |
 | `dataBlock` | `AddDataBlock` | `EngineDataBlockFeature` |
 | `custom` | none | `StaticHudUnitFeature` (`hud-units.json`) |
+| `alerts` | `speedAlerts` / `bottomAlerts` | `EngineAlertFeature` |
+| `navigation` | `navFriendly` / `navUnits` / `edgeReturn` | `EngineNavigationFeature` |
 
 ## Environment override
 

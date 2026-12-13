@@ -23,6 +23,8 @@ public sealed class HudFeatureFile
         ["tapes"] = false,
         ["dataBlock"] = false,
         ["custom"] = false,
+        ["alerts"] = false,
+        ["navigation"] = false,
     };
 
     /// <summary>Optional user HudUnit document, relative to the data directory.</summary>

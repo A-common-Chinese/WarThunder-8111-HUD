@@ -3955,6 +3955,9 @@ public static partial class Program
         Check("engine: gauge draws arc and value",
             gaugePrimsDirect.Any(p => p.Kind == HudPrimKind.Arc)
             && gaugePrimsDirect.Any(p => p.Kind == HudPrimKind.Text));
+        Check("engine: gauge golden geometry",
+            HudPrimSnapshot.Compute(gaugePrimsDirect)
+            == "65a674af4316919ea7efff4284a17be1309cc4662ef50391d2998a856fc909f7");
 
         var gaugeUnit = new HudUnit
         {
@@ -4027,6 +4030,9 @@ public static partial class Program
         Check("engine: aim offset moves unit",
             normalAim.Count == 1
             && Math.Abs(normalAim[0].Points[0].X - (640 + 40)) < 0.01);
+        Check("engine: aim golden geometry",
+            HudPrimSnapshot.Compute(normalAim)
+            == "30359f2a2f6dc7791a6031e3d7d391ab8cf903c64ff4edbaca2ddf4bdbea5907");
 
         var hiddenAimUnit = new HudUnit
         {
@@ -4039,6 +4045,45 @@ public static partial class Program
         var hiddenAim = new List<HudPrim>();
         new HudPresentationLayer().Present(new[] { hiddenAimUnit }, aimContext, hiddenAim);
         Check("engine: aim visibility hides unit", hiddenAim.Count == 0);
+
+        var navUnits = new List<HudUnit>();
+        new EngineNavigationFeature
+        {
+            FriendlyText = "AF 12 km",
+            EdgeWarning = true,
+            EdgeArrow = "↑",
+        }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = new HudConfig(),
+        }, navUnits);
+        Check("engine: navigation feature emits friendly/edge units",
+            navUnits.Any(u => u.Text == "AF 12 km")
+            && navUnits.Any(u => u.Text == "↑"));
+
+        var alertUnits = new List<HudUnit>();
+        new EngineAlertFeature
+        {
+            Overspeed = true,
+            Stall = true,
+            PullUp = true,
+            SinkRate = true,
+            BingoFuel = true,
+            AoaWarn = true,
+            GearTransit = true,
+            GearText = "GEAR",
+            Notice = "NOTICE",
+        }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = new HudConfig(),
+        }, alertUnits);
+        Check("engine: alert feature emits warning units",
+            alertUnits.Count >= 8
+            && alertUnits.Any(u => u.Text == "OVERSPEED")
+            && alertUnits.Any(u => u.Text == "PULL UP")
+            && alertUnits.Any(u => u.Text == "GEAR")
+            && alertUnits.Any(u => u.Text == "NOTICE"));
 
         var dataBlockUnits = new List<HudUnit>();
         new EngineDataBlockFeature().Collect(new HudFeatureContext
@@ -4080,6 +4125,14 @@ public static partial class Program
             parsedFeatures.IsEnabled("tapes")
             && !parsedFeatures.IsEnabled("formation")
             && parsedFeatures.SchemaVersion == 1);
+
+        var metadataDocument = HudUnitDocument.FromUnits(formationUnits);
+        metadataDocument.Name = "test package";
+        metadataDocument.Author = "selftest";
+        metadataDocument.Version = "2.0";
+        var metadataRoundTrip = HudUnitDocument.FromJson(metadataDocument.ToJson());
+        Check("engine: unit document metadata round-trip",
+            metadataRoundTrip is { Name: "test package", Author: "selftest", Version: "2.0" });
 
         var unitDocument = HudUnitDocument.FromUnits(formationUnits);
         var roundTrip = HudUnitDocument.FromJson(unitDocument.ToJson());

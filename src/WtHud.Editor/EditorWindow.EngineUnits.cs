@@ -32,6 +32,19 @@ public sealed partial class EditorWindow
         };
 
         var units = HudLegacyModuleAdapter.AdaptAll(_set.Layout).ToList();
+        var packageName = "My HUD Units";
+        var packageAuthor = "";
+        var packageVersion = "1.0";
+        var packageDescription = "";
+        HudUnitDocument BuildDocument()
+        {
+            var document = BuildDocument();
+            document.Name = packageName;
+            document.Author = packageAuthor;
+            document.Version = packageVersion;
+            document.Description = packageDescription;
+            return document;
+        }
         foreach (var unit in units)
             AddUnitNode(tree.Items, unit);
 
@@ -121,6 +134,61 @@ public sealed partial class EditorWindow
             foreach (var unit in units) AddUnitNode(tree.Items, unit);
             details.Text = "";
         };
+        var metadata = new Button
+        {
+            Content = "功能包信息…",
+            Padding = new Thickness(10, 4, 10, 4),
+            Background = EditorUi.Panel,
+            Foreground = EditorUi.Text,
+            BorderBrush = EditorUi.Border,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(8, 12, 0, 0),
+        };
+        metadata.Click += (_, _) =>
+        {
+            var dialog = new Window
+            {
+                Owner = window,
+                Title = "功能包信息",
+                Width = 480,
+                Height = 380,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Background = EditorUi.Background,
+            };
+            var panel = new StackPanel { Margin = new Thickness(18) };
+            var name = MetaField(packageName);
+            var author = MetaField(packageAuthor);
+            var version = MetaField(packageVersion);
+            var description = MetaField(packageDescription);
+            panel.Children.Add(Label("名称"));
+            panel.Children.Add(name);
+            panel.Children.Add(Label("作者"));
+            panel.Children.Add(author);
+            panel.Children.Add(Label("版本"));
+            panel.Children.Add(version);
+            panel.Children.Add(Label("说明"));
+            panel.Children.Add(description);
+            var save = new Button
+            {
+                Content = "确定",
+                Padding = new Thickness(12, 5, 12, 5),
+                HorizontalAlignment = HorizontalAlignment.Right,
+                Background = EditorUi.Accent,
+                Foreground = EditorUi.Background,
+                BorderBrush = EditorUi.Border,
+            };
+            save.Click += (_, _) =>
+            {
+                packageName = name.Text.Trim();
+                packageAuthor = author.Text.Trim();
+                packageVersion = version.Text.Trim();
+                packageDescription = description.Text.Trim();
+                dialog.Close();
+            };
+            panel.Children.Add(save);
+            dialog.Content = panel;
+            dialog.ShowDialog();
+        };
         var install = new Button
         {
             Content = "安装为自定义功能",
@@ -134,7 +202,7 @@ public sealed partial class EditorWindow
         install.Click += (_, _) =>
         {
             var dataDir = WtHud.AppPaths.DataDirectory;
-            var document = HudUnitDocument.FromUnits(units);
+            var document = BuildDocument();
             var validationErrors = document.Validate();
             if (validationErrors.Count > 0)
             {
@@ -216,7 +284,7 @@ public sealed partial class EditorWindow
                 Title = "导出 HudUnit 文档",
             };
             if (dialog.ShowDialog() != true) return;
-            var document = HudUnitDocument.FromUnits(units);
+            var document = BuildDocument();
             document.Save(dialog.FileName);
             MessageBox.Show(window, "已导出 " + document.Units.Count + " 个单元。", "导出 HudUnit",
                 MessageBoxButton.OK, MessageBoxImage.Information);
@@ -225,6 +293,7 @@ public sealed partial class EditorWindow
         DockPanel.SetDock(hint, Dock.Left);
         DockPanel.SetDock(create, Dock.Right);
         DockPanel.SetDock(remove, Dock.Right);
+        DockPanel.SetDock(metadata, Dock.Right);
         DockPanel.SetDock(install, Dock.Right);
         DockPanel.SetDock(edit, Dock.Right);
         DockPanel.SetDock(import, Dock.Right);
@@ -232,6 +301,7 @@ public sealed partial class EditorWindow
         toolbar.Children.Add(hint);
         toolbar.Children.Add(create);
         toolbar.Children.Add(remove);
+        toolbar.Children.Add(metadata);
         toolbar.Children.Add(install);
         toolbar.Children.Add(edit);
         toolbar.Children.Add(import);
@@ -252,6 +322,14 @@ public sealed partial class EditorWindow
         window.Content = root;
         window.ShowDialog();
     }
+
+    private static TextBox MetaField(string value) => new()
+    {
+        Text = value,
+        Background = EditorUi.Input,
+        Foreground = EditorUi.Text,
+        Margin = new Thickness(0, 0, 0, 8),
+    };
 
     private static bool RemoveUnit(List<HudUnit> units, HudUnit target)
     {

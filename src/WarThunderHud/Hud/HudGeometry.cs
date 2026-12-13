@@ -179,6 +179,12 @@ public sealed class HudOptions
     /// <summary>0.8 engine experiment: draw the data block through HudUnits.</summary>
     public bool UseEngineData { get; set; }
 
+    /// <summary>0.8 engine experiment: draw core alerts through HudUnits.</summary>
+    public bool UseEngineAlerts { get; set; }
+
+    /// <summary>0.8 engine experiment: friendly/nav readouts through HudUnits.</summary>
+    public bool UseEngineNavigation { get; set; }
+
     /// <summary>
     /// 编队状态提示（空 = 不显示）：到位时显示「编队完成」，解除时显示「编队已解除」。
     /// <para>只在事件发生后几秒内出现，不常驻 —— 常驻会变成噪音。</para>
@@ -825,25 +831,25 @@ public sealed class HudGeometry
             case "dataBlock" when _opt.ShowDataBlock && !_opt.UseEngineData:
                 AddDataBlock(prims, c.Snapshot, c.Cx, c.Cy, c.PxDeg, c.Font);
                 break;
-            case "navFriendly":
+            case "navFriendly" when !_opt.UseEngineNavigation:
                 AddNavFriendly(prims, c.Cx, c.Cy, c.PxDeg, c.Font, c.FontSmall);
                 break;
             case "navEnemy":
                 AddNavEnemy(prims, c.Cx, c.Cy, c.PxDeg, c.Font, c.FontSmall);
                 break;
-            case "navUnits":
+            case "navUnits" when !_opt.UseEngineNavigation:
                 AddNavUnits(prims, c.Cx, c.Cy, c.PxDeg, c.FontSmall);
                 break;
-            case "edgeReturn":
+            case "edgeReturn" when !_opt.UseEngineNavigation:
                 AddEdgeReturn(prims, c.Cx, c.Cy, c.PxDeg, c.Font);
                 break;
-            case "bottomAlerts":
+            case "bottomAlerts" when !_opt.UseEngineAlerts:
                 AddGearFlaps(prims, c.Cx, c.Cy, c.PxDeg, c.Font);
                 AddConfigDebug(prims, c.Cx, c.Cy, c.PxDeg, c.FontSmall);
                 AddTerrainAlerts(prims, c.Cx, c.Cy, c.PxDeg, c.Font);
                 AddNotice(prims, c.Cx, c.Cy, c.PxDeg, c.Font);
                 break;
-            case "speedAlerts":
+            case "speedAlerts" when !_opt.UseEngineAlerts:
                 AddOverspeedAlert(prims, c.Cx, c.Cy, c.PxDeg, c.Font);
                 AddStallAlert(prims, c.Cx, c.Cy, c.PxDeg, c.Font);
                 break;

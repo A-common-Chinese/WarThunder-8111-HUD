@@ -38,6 +38,22 @@ public sealed partial class EditorWindow
             Margin = new Thickness(0, 0, 0, 10),
         });
 
+        var role = new ComboBox
+        {
+            ItemsSource = Enum.GetValues<HudUnitRole>(),
+            SelectedItem = unit.Role,
+            Background = EditorUi.Input,
+            Foreground = EditorUi.Text,
+            Margin = new Thickness(0, 0, 0, 8),
+        };
+        var primitive = new ComboBox
+        {
+            ItemsSource = Enum.GetValues<HudUnitPrimitive>(),
+            SelectedItem = unit.Primitive,
+            Background = EditorUi.Input,
+            Foreground = EditorUi.Text,
+            Margin = new Thickness(0, 0, 0, 8),
+        };
         var anchor = new ComboBox
         {
             ItemsSource = Enum.GetValues<HudAnchor>(),
@@ -64,6 +80,10 @@ public sealed partial class EditorWindow
             Margin = new Thickness(0, 0, 0, 12),
         };
 
+        panel.Children.Add(Label("角色"));
+        panel.Children.Add(role);
+        panel.Children.Add(Label("图元"));
+        panel.Children.Add(primitive);
         panel.Children.Add(Label("锚点"));
         panel.Children.Add(anchor);
         panel.Children.Add(Label("水平偏移（度）"));
@@ -133,6 +153,8 @@ public sealed partial class EditorWindow
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
+            unit.Role = role.SelectedItem is HudUnitRole r ? r : HudUnitRole.Decoration;
+            unit.Primitive = primitive.SelectedItem is HudUnitPrimitive p ? p : HudUnitPrimitive.Text;
             unit.Placement = new HudUnitPlacement
             {
                 Anchor = anchor.SelectedItem is HudAnchor a ? a : HudAnchor.Center,

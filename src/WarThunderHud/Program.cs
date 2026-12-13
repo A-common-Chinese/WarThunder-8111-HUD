@@ -1121,6 +1121,8 @@ public static partial class Program
         bool engineTapes = FeatureOrEnv("WTHUD_ENGINE_TAPES", "tapes");
         bool engineData = FeatureOrEnv("WTHUD_ENGINE_DATA", "dataBlock");
         bool engineCustom = FeatureOrEnv("WTHUD_ENGINE_CUSTOM", "custom");
+        bool engineAlerts = FeatureOrEnv("WTHUD_ENGINE_ALERTS", "alerts");
+        bool engineNavigation = FeatureOrEnv("WTHUD_ENGINE_NAV", "navigation");
         HudUnitDocument? customUnits = null;
         if (engineCustom)
         {
@@ -2649,6 +2651,8 @@ public static partial class Program
                 opt.UseEngineFormation = engineFormation;
                 opt.UseEngineTapes = engineTapes;
                 opt.UseEngineData = engineData;
+                opt.UseEngineAlerts = engineAlerts;
+                opt.UseEngineNavigation = engineNavigation;
                 var prims = draw ? geo.Build(snap, shown, w, h) : empty;
                 if (draw && CurrentCustomization?.EffectiveLayout is not null && customContext is not null)
                 {
@@ -2672,6 +2676,14 @@ public static partial class Program
                 if (draw && customUnits is not null)
                 {
                     prims.AddRange(BuildEngineCustomPrims(customUnits, opt, customContext, w, h, cal.EffectivePxPerDeg(h)));
+                }
+                if (draw && engineAlerts)
+                {
+                    prims.AddRange(BuildEngineAlertPrims(opt, w, h, cal.EffectivePxPerDeg(h)));
+                }
+                if (draw && engineNavigation)
+                {
+                    prims.AddRange(BuildEngineNavigationPrims(opt, w, h, cal.EffectivePxPerDeg(h)));
                 }
                 long b1 = perf ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                 overlay.Present(prims);
@@ -5969,6 +5981,16 @@ public static partial class Program
         }
 
         var opt = new HudOptions();
+        var previewEngineFormation = Environment.GetEnvironmentVariable("WTHUD_ENGINE_FORMATION") == "1";
+        var previewEngineTapes = Environment.GetEnvironmentVariable("WTHUD_ENGINE_TAPES") == "1";
+        var previewEngineData = Environment.GetEnvironmentVariable("WTHUD_ENGINE_DATA") == "1";
+        var previewEngineAlerts = Environment.GetEnvironmentVariable("WTHUD_ENGINE_ALERTS") == "1";
+        var previewEngineNav = Environment.GetEnvironmentVariable("WTHUD_ENGINE_NAV") == "1";
+        opt.UseEngineFormation = previewEngineFormation;
+        opt.UseEngineTapes = previewEngineTapes;
+        opt.UseEngineData = previewEngineData;
+        opt.UseEngineAlerts = previewEngineAlerts;
+        opt.UseEngineNavigation = previewEngineNav;
         if (variant == "zoom") { opt.ZoomLayout = true; opt.ZoomBlend = 1.0; }
 
         // 单位样张：WT_PREVIEW_UNITS="kt,ft"。★ 必须在所有样张文本之前生效 ——
@@ -6249,6 +6271,17 @@ public static partial class Program
         prims = WtHud.Customization.HudCustomizationRenderer.Apply(
             prims, previewCustom, previewContext,
             previewCal.EffectivePxPerDeg(h), aimBlend: opt.ZoomBlend);
+        if (previewEngineFormation && opt.FormationAssist)
+            prims.AddRange(BuildEngineFormationPrims(opt, snap, pcfg, previewContext, w, h,
+                previewCal.EffectivePxPerDeg(h)));
+        if (previewEngineTapes)
+            prims.AddRange(BuildEngineTapePrims(opt, snap, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
+        if (previewEngineData && opt.ShowDataBlock)
+            prims.AddRange(BuildEngineDataBlockPrims(opt, snap, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
+        if (previewEngineAlerts)
+            prims.AddRange(BuildEngineAlertPrims(opt, w, h, previewCal.EffectivePxPerDeg(h)));
+        if (previewEngineNav)
+            prims.AddRange(BuildEngineNavigationPrims(opt, w, h, previewCal.EffectivePxPerDeg(h)));
 
         using var canvas = new HudCanvas(w, h);
         canvas.RenderFrame(18, 22, 26, 255, prims);
@@ -6256,6 +6289,81 @@ public static partial class Program
         PngWriter.Write(outPath, w, h, rgba);
         Console.WriteLine($"wrote {outPath}  {w}x{h}  prims={prims.Count}  attitude={att}");
         return 0;
+    }
+
+    private static List<HudPrim> BuildEngineAlertPrims(HudOptions opt, int w, int h, double pxDeg)
+    {
+        var feature = new EngineAlertFeature
+        {
+            Overspeed = opt.OverspeedAlert,
+            Stall = opt.StallWarnLevel > 0,
+            PullUp = opt.PullUpAlert,
+            SinkRate = opt.SinkRateAlert,
+            BingoFuel = opt.BingoFuelAlert,
+            AoaWarn = opt.AoaWarnAlert,
+            GearTransit = opt.GearTransitActive,
+            GearText = opt.GearTransitText,
+            FlapsTransit = opt.FlapsTransitActive,
+            FlapsText = opt.FlapsTransitText,
+            AirbrakeTransit = opt.AirbrakeTransitActive,
+            AirbrakeText = opt.AirbrakeTransitText,
+            Notice = opt.NoticeText,
+            WarnColor = opt.WarnColor,
+            DangerColor = opt.DangerColor,
+            NoticeColor = opt.WarnColor,
+        };
+        var units = new List<HudUnit>();
+        feature.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = HudConfig.Load(),
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+        }, units);
+        var prims = new List<HudPrim>();
+        new HudPresentationLayer().Present(units, new HudPresentationContext
+        {
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+            Color = opt.Color,
+            FontSize = Math.Max(8, 0.55 * pxDeg),
+        }, prims);
+        return prims;
+    }
+
+    private static List<HudPrim> BuildEngineNavigationPrims(HudOptions opt, int w, int h, double pxDeg)
+    {
+        var feature = new EngineNavigationFeature
+        {
+            FriendlyText = opt.NavFriendly,
+            Unit1Text = opt.NavUnit1,
+            Unit2Text = opt.NavUnit2,
+            EdgeWarning = opt.EdgeWarning,
+            EdgeArrow = opt.EdgeArrow,
+            FriendlyColor = opt.FriendlyColor,
+            EdgeColor = opt.WarnColor,
+        };
+        var units = new List<HudUnit>();
+        feature.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = HudConfig.Load(),
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+        }, units);
+        var prims = new List<HudPrim>();
+        new HudPresentationLayer().Present(units, new HudPresentationContext
+        {
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+            Color = opt.Color,
+            FontSize = Math.Max(8, 0.55 * pxDeg),
+        }, prims);
+        return prims;
     }
 
     private static List<HudPrim> BuildEngineCustomPrims(HudUnitDocument document, HudOptions opt,
