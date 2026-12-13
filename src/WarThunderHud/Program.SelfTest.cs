@@ -3920,6 +3920,28 @@ public static partial class Program
         }, hiddenExprPrims);
         Check("engine: unit visibility expression hides unit", hiddenExprPrims.Count == 0);
 
+        var colorUnit = new HudUnit
+        {
+            Id = "expr.color",
+            Source = "selftest.expr",
+            Primitive = HudUnitPrimitive.Text,
+            Text = "COLOR",
+            Data = new Dictionary<string, HudValue>
+            {
+                ["colorExpression"] = HudValue.FromText("\"#FF0000\""),
+            },
+        };
+        var colorPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { colorUnit }, new HudPresentationContext
+        {
+            WidthPx = 1000,
+            HeightPx = 600,
+            PxPerDeg = 10,
+            Eval = new HudEvalContext { Snapshot = new TelemetrySnapshot { Valid = true } },
+        }, colorPrims);
+        Check("engine: unit color expression overrides color",
+            colorPrims.Count == 1 && colorPrims[0].Color.R == 255 && colorPrims[0].Color.G == 0);
+
         var exprUnit = new HudUnit
         {
             Id = "expr.test",

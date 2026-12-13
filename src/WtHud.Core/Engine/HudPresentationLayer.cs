@@ -346,8 +346,41 @@ public sealed class HudPresentationLayer
         Children = unit.Children,
     };
 
-    private static HudColor EffectiveColor(HudUnit unit, HudPresentationContext context) =>
-        unit.Color ?? context.Color;
+    private static HudColor EffectiveColor(HudUnit unit, HudPresentationContext context)
+    {
+        if (unit.Color is { } fixedColor) return fixedColor;
+        if (context.Eval is not null && unit.Data.TryGetValue("colorExpression", out var expr)
+            && !string.IsNullOrWhiteSpace(expr.AsText()))
+        {
+            try
+            {
+                var text = HudExpression.CompileCached(expr.AsText()).Evaluate(context.Eval).AsText();
+                if (TryParseColor(text, out var color)) return color;
+            }
+            catch (HudExpressionException)
+            {
+                // Keep the context color.
+            }
+        }
+        return context.Color;
+    }
+
+    private static bool TryParseColor(string text, out HudColor color)
+    {
+        color = default;
+        text = text.Trim();
+        if (text.StartsWith('#')) text = text[1..];
+        if (text.Length is not (6 or 8)) return false;
+        if (!uint.TryParse(text, System.Globalization.NumberStyles.HexNumber, null, out var value))
+            return false;
+        if (text.Length == 6)
+        {
+            color = new HudColor((byte)(value >> 16), (byte)(value >> 8), (byte)value);
+            return true;
+        }
+        color = new HudColor((byte)(value >> 16), (byte)(value >> 8), (byte)value, (byte)(value >> 24));
+        return true;
+    }
 
     private static double EffectiveScale(HudUnitPlacement placement, HudPresentationContext context) =>
         placement.Scale * (context.AimMode ? placement.AimScale : 1.0);
