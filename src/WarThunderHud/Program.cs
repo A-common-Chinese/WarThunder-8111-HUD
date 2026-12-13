@@ -1105,9 +1105,17 @@ public static partial class Program
         double seconds = args.Length > 1 && double.TryParse(args[1], NumberStyles.Any, CultureInfo.InvariantCulture, out var parsedSeconds) ? parsedSeconds : 0;   // 0 = run until exit
         bool demo = args.Length > 2 && args[2].Equals("demo", StringComparison.OrdinalIgnoreCase);
         bool perf = args.Any(a => a.Equals("--perf", StringComparison.OrdinalIgnoreCase));
-        bool engineFormation = Environment.GetEnvironmentVariable("WTHUD_ENGINE_FORMATION") == "1";
-        bool engineTapes = Environment.GetEnvironmentVariable("WTHUD_ENGINE_TAPES") == "1";
-        bool engineData = Environment.GetEnvironmentVariable("WTHUD_ENGINE_DATA") == "1";
+        var engineFeatures = WtHud.Engine.HudFeatureFile.Load(WtHud.AppPaths.DataDirectory);
+        bool FeatureOrEnv(string envName, string featureId)
+        {
+            var env = Environment.GetEnvironmentVariable(envName);
+            if (env == "1") return true;
+            if (env == "0") return false;
+            return engineFeatures.IsEnabled(featureId);
+        }
+        bool engineFormation = FeatureOrEnv("WTHUD_ENGINE_FORMATION", "formation");
+        bool engineTapes = FeatureOrEnv("WTHUD_ENGINE_TAPES", "tapes");
+        bool engineData = FeatureOrEnv("WTHUD_ENGINE_DATA", "dataBlock");
 
     // 正常退出（关窗/结束进程）时把记录器缓冲落盘；被强杀仍可能丢最后几行。
     AppDomain.CurrentDomain.ProcessExit += (_, _) =>

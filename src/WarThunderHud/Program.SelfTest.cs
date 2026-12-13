@@ -3919,6 +3919,14 @@ public static partial class Program
             && dataBlockUnits.Any(u => u.Id == "engine.dataBlock.g")
             && dataBlockUnits[0].Placement.Anchor == HudAnchor.BottomLeft);
 
+        var featureFile = new HudFeatureFile();
+        featureFile.Set("tapes", true);
+        var parsedFeatures = HudFeatureFile.FromJson(featureFile.ToJson());
+        Check("engine: feature file round-trip",
+            parsedFeatures.IsEnabled("tapes")
+            && !parsedFeatures.IsEnabled("formation")
+            && parsedFeatures.SchemaVersion == 1);
+
         var unitDocument = HudUnitDocument.FromUnits(formationUnits);
         var roundTrip = HudUnitDocument.FromJson(unitDocument.ToJson());
         Check("engine: unit document JSON round-trip",
