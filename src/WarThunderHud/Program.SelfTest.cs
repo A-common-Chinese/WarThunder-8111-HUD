@@ -40,6 +40,42 @@ public static partial class Program
         var b = TelemetryParser.Parse(state, indJet, TimeSpan.Zero, DateTime.UtcNow);
 
         Check("early jet type", a.VehicleType == "mig-19j_6a");
+        var pitchFusion = new WtHud.Telemetry.AttitudeFusion();
+        for (var i = 0; i < 80; i++)
+        {
+            pitchFusion.Update(new WtHud.Telemetry.TelemetrySnapshot
+            {
+                Valid = true, InFlight = true, VehicleType = "dummy_plane",
+                PitchDeg = 10, BankDeg = 0, TasKmh = 100, VyMs = 8.7, AoaDeg = 5,
+                HeadingDeg = 180, ElapsedSeconds = i * 0.04,
+            });
+        }
+        Check("dummy_plane does not poison pitch sign vote",
+            !pitchFusion.SignDecided && pitchFusion.DetectedPitchSign == 1);
+        for (var i = 0; i < 70; i++)
+        {
+            pitchFusion.Update(new WtHud.Telemetry.TelemetrySnapshot
+            {
+                Valid = true, InFlight = true, VehicleType = "test_plane",
+                PitchDeg = 5, BankDeg = 0, TasKmh = 100, VyMs = 8.7, AoaDeg = 3,
+                HeadingDeg = 180, ElapsedSeconds = i * 0.04,
+            });
+        }
+        var estFusion = new WtHud.Telemetry.AttitudeFusion { ForcedPitchSign = -1 };
+        WtHud.Telemetry.AttitudeSolution estAtt = default;
+        for (var i = 0; i < 100; i++)
+        {
+            estAtt = estFusion.Update(new WtHud.Telemetry.TelemetrySnapshot
+            {
+                Valid = true, InFlight = true, VehicleType = "est_test",
+                PitchDeg = null, BankDeg = null, TasKmh = 100, VyMs = 8.7, AoaDeg = 5,
+                HeadingDeg = 180, ElapsedSeconds = i * 0.04,
+            });
+        }
+        Check("estimated pitch respects forced sign", estAtt.PitchDeg < -1);
+        Check("pitch sign vote decides before reset", pitchFusion.SignDecided);
+        pitchFusion.ResetPitchSignDetection();
+        Check("pitch sign reset starts a new vote", !pitchFusion.SignDecided);
         Check("early jet attitude", a.PitchDeg.HasValue && a.BankDeg.HasValue);
         Check("early jet caps", a.Caps.HasNativeAttitude && a.Caps.HasAmmo);
         Check("early jet ammo", a.Ammo.Count == 3);
@@ -3580,6 +3616,13 @@ public static partial class Program
             if (customSaveDir != null) { try { Directory.Delete(customSaveDir, recursive: true); } catch { } }
         }
 
+        Check("accel variable: injected value evaluates",
+            WtHud.Customization.HudExpression.CompileCached("accel")
+                .Evaluate(new WtHud.Customization.HudEvalContext
+                {
+                    Snapshot = new WtHud.Telemetry.TelemetrySnapshot(),
+                    Variables = WtHud.Customization.HudClockVariables.Create(3.2),
+                }).AsNumber() == 3.2);
         Check("clock variables: clock expression renders HH:mm:ss",
             WtHud.Customization.HudExpression.CompileCached("clock")
                 .Evaluate(new WtHud.Customization.HudEvalContext { Snapshot = new WtHud.Telemetry.TelemetrySnapshot() })

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "themes": {
+    "default": {
+      "fontFamily": "Consolas",
+      "fontSize": 15,
+      "fontWeight": "Normal",
+      "italic": false,
+      "colors": {
+        "hud": "#6CFF87",
+        "ink": "#DFFFE5",
+        "accent": "#A8FFB8",
+        "muted": "#4F9F60",
+        "warn": "#FFC857",
+        "danger": "#FF5F55",
+        "info": "#A8FFB8",
+        "success": "#8CFF9E",
+        "white": "#DFFFE5",
+        "green": "#8CFF9E",
+        "red": "#FF5F55",
+        "orange": "#FFC857",
+        "yellow": "#F7E38A",
+        "cyan": "#A8FFB8"
+      }
+    }
+  },
+  "overrides": {}
+}

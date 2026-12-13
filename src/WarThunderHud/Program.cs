@@ -1263,11 +1263,17 @@ public static partial class Program
             UpdateAoaIndexerCheck(cfg, s, opt);
             // Pitch sign: manual config first, then the sign learned for this vehicle, then the
             // automatic vote; the result is written back per vehicle so it never flips again.
+            if (pitchRedetectRequested)
+            {
+                pitchRedetectRequested = false;
+                fusion.ResetPitchSignDetection();
+            }
             fusion.ForcedPitchSign = pendingPitchSign;
             lastAttitude = fusion.Update(s);
             detectedPitchSign = fusion.DetectedPitchSign;
             pitchSignDecided = fusion.SignDecided;
-            pitchSignVehicle = s.VehicleType;
+            if (!s.VehicleType.StartsWith("dummy_plane", StringComparison.OrdinalIgnoreCase))
+                pitchSignVehicle = s.VehicleType;
 
             // 飞行数据记录：拿到新快照就写样本（不再等渲染帧）。写在轮询线程上，
             // 渲染卡顿就不会再把采样间距拉长；对局判定仍靠 map 里有没有自己。
@@ -1364,10 +1370,14 @@ public static partial class Program
         // hide the console, then give focus back to the game.
         var logPath = Path.Combine(WtHud.AppPaths.DataDirectory, "wthud-overlay.log");
         var consoleOut = Console.Out;
+        var verboseConsole = args.Any(a => a.Equals("--verbose", StringComparison.OrdinalIgnoreCase)
+                                          || a.Equals("-v", StringComparison.OrdinalIgnoreCase))
+                            || Environment.GetEnvironmentVariable("WTHUD_VERBOSE_CONSOLE") == "1";
+        var consoleFilter = new ConsoleFilterWriter(consoleOut, verboseConsole);
         try
         {
             var fileOut = new StreamWriter(logPath, false, new System.Text.UTF8Encoding(false)) { AutoFlush = true };
-            Console.SetOut(TextWriter.Synchronized(new TeeTextWriter(consoleOut, fileOut)));
+            Console.SetOut(TextWriter.Synchronized(new TeeTextWriter(consoleFilter, fileOut)));
         }
         catch
         {
@@ -1378,7 +1388,7 @@ public static partial class Program
             {
                 var alt = Path.Combine(WtHud.AppPaths.DataDirectory, $"wthud-overlay-{Environment.ProcessId}.log");
                 var altOut = new StreamWriter(alt, false, new System.Text.UTF8Encoding(false)) { AutoFlush = true };
-                Console.SetOut(TextWriter.Synchronized(new TeeTextWriter(consoleOut, altOut)));
+                Console.SetOut(TextWriter.Synchronized(new TeeTextWriter(consoleFilter, altOut)));
                 Log.Warn("主日志文件被占用，本次日志改写到带 pid 的备用文件", ("file", Path.GetFileName(alt)));
             }
             catch { }
@@ -1862,15 +1872,6 @@ public static partial class Program
                     airbrakeKeyOn = PodViewState.Toggle(airbrakeKeyOn, airbrakeEdge, airbrakeHeliEdge);
                     Console.WriteLine("airbrake key (" + (airbrakeEdge ? _airbrakeKeyBinding.Text : _airbrakeKeyHeliBinding.Text)
                                       + ") -> " + (airbrakeKeyOn ? "ON" : "off"));
-                }
-
-                // Stall calibration: press while the aircraft is at the buffet to remember this
-                // vehicle's stall AOA (per-vehicle table in hud-config.json).
-                if (armed && _stallKeyBinding.PressedSinceLastPoll() && latest is { } cur && cur.AoaDeg > 1)
-                {
-                    cfg.StallAoaByVehicle[cur.VehicleType] = Math.Round(cur.AoaDeg, 1);
-                    LogSave(cfg.Save(), "stall calibration");
-                    Log.InfoFor(cur.VehicleType, "失速迎角已标定并保存", ("aoa", Log.Num(cur.AoaDeg, "F1")));
                 }
 
                 // AOA 指示器自检键（默认不绑定）：只置请求，条件（飞行中/非地面/单位=默认）
@@ -2592,8 +2593,20 @@ public static partial class Program
                 long b0 = perf ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                 var customContext = CurrentCustomization is null
                     ? null
-                    : new WtHud.Customization.HudEvalContext { Snapshot = snap };
+                    : new WtHud.Customization.HudEvalContext
+                    {
+                        Snapshot = snap,
+                        Variables = WtHud.Customization.HudClockVariables.Create(accelMs2),
+                    };
                 if (cfg.DebugShowAll) ApplyDebugPlaceholders(opt, snap);
+                else if (opt.NoticeUntilTicks == long.MaxValue)
+                {
+                    // Debug notice used "never expires"; when the debug switch is turned
+                    // off, clear it instead of leaving DEBUG NOTICE on screen forever.
+                    opt.NoticeText = "";
+                    opt.NoticeUntilTicks = 0;
+                    opt.ForceTransitVisible = false;
+                }
                 if (CurrentCustomization is { } themeSet)
                 {
                     var theme = themeSet.ResolveTheme();
@@ -4168,7 +4181,6 @@ public static partial class Program
     private static WtHud.Input.KeyBinding _holdHideKeyBinding = WtHud.Input.KeyBinding.Parse("U", 0x55, "U");
     private static WtHud.Input.KeyBinding _hideResetKeyBinding = WtHud.Input.KeyBinding.Parse("ESC", 0x1B, "ESC");
     private static WtHud.Input.KeyBinding _resetKeyBinding = WtHud.Input.KeyBinding.Parse("F5", 0x74, "F5");
-    private static WtHud.Input.KeyBinding _stallKeyBinding = WtHud.Input.KeyBinding.Parse("CTRL+ALT+S", 0x53, "CTRL+ALT+S");
     // 默认不绑定（VirtualKey = 0 → 永远不会触发）：用户自己决定要不要用自检。
     private static WtHud.Input.KeyBinding _aoaIndexerCheckKeyBinding =
         new WtHud.Input.KeyBinding();
@@ -4407,7 +4419,6 @@ public static partial class Program
         _holdHideKeyBinding = WtHud.Input.KeyBinding.Parse(c.HoldHideKey, 0x55, "U");
         _hideResetKeyBinding = WtHud.Input.KeyBinding.Parse(c.HideResetKey, 0x1B, "ESC");
         _resetKeyBinding = WtHud.Input.KeyBinding.Parse(c.ResetKey, 0x74, "F5");
-        _stallKeyBinding = WtHud.Input.KeyBinding.Parse(c.StallKey, 0x53, "CTRL+ALT+S");
         // 空 = 不绑定：Parse(null, 0, "") 得到 VirtualKey 0，PressedSinceLastPoll 恒 false。
         _aoaIndexerCheckKeyBinding = WtHud.Input.KeyBinding.Parse(
             string.IsNullOrWhiteSpace(c.AoaIndexerCheckKey) ? null : c.AoaIndexerCheckKey, 0, "");
@@ -4435,6 +4446,7 @@ public static partial class Program
     private static int detectedPitchSign = 1;
     private static bool pitchSignDecided;
     private static string pitchSignVehicle = "";
+    private static volatile bool pitchRedetectRequested;
     private static long stallSince;
     private static long aoaIdxSince;      // 座舱 AOA 指示器持续超限计时（防抖）
     private static int stallLogged = -1;
@@ -5358,6 +5370,22 @@ public static partial class Program
     /// <para>这些地方以前是 catch{} 静默失败 —— 数据链节点 ID 没写进去，下次启动会换一个，
     /// 队友按 ID 配对就永远对不上，而屏幕上什么提示都没有。</para>
     /// </summary>
+    /// <summary>Clear the current airframe's forced sign and restart the automatic vote.</summary>
+    internal static void RequestPitchSignRedetect(HudConfig cfg)
+    {
+        var vehicle = AirframeDb.CurrentVehicle;
+        if (string.IsNullOrWhiteSpace(vehicle) || vehicle.StartsWith("dummy_plane", StringComparison.OrdinalIgnoreCase))
+            vehicle = pitchSignVehicle;
+
+        cfg.PitchSign = 0;
+        if (!string.IsNullOrWhiteSpace(vehicle))
+            WtHud.Hud.SettingsRouter.RemoveFor(cfg, vehicle, "row.pitchSign");
+        pendingPitchSign = 0;
+        pitchRedetectRequested = true;
+        LogSave(cfg.Save(), "pitch sign redetect");
+        Log.Info("俯仰符号：已请求重新自动检测", ("vehicle", vehicle ?? ""));
+    }
+
     private static void LogSave(HudConfig.SaveResult result, string what)
     {
         if (result.Ok) return;
@@ -6157,7 +6185,11 @@ public static partial class Program
         opt.WarnColor = WtHud.Customization.HudStyleResolver.ResolveColor("warn", previewTheme);
         opt.DangerColor = WtHud.Customization.HudStyleResolver.ResolveColor("danger", previewTheme);
         var previewCal = new HudCalibration { VerticalFovDeg = 45 };
-        var previewContext = new WtHud.Customization.HudEvalContext { Snapshot = snap };
+        var previewContext = new WtHud.Customization.HudEvalContext
+        {
+            Snapshot = snap,
+            Variables = WtHud.Customization.HudClockVariables.Create(opt.AccelMs2),
+        };
         var geo = new HudGeometry(opt, previewCal)
         {
             Customization = previewCustom,

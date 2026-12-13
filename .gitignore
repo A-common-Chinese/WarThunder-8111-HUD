@@ -11,6 +11,9 @@ publish/
 .idea/
 *.suo
 
+# release notes are release assets, not repository files
+RELEASE_NOTES_*.md
+
 # local runtime output
 *.log
 hud-config.json

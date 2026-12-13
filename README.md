@@ -8,7 +8,7 @@ A military-style HUD overlay for **War Thunder**, driven entirely by the officia
 `http://127.0.0.1:8111`. Read-only: no injection, no memory reads, no file modification,
 no packet interception, no automation.
 
-**当前版本** 0.7.1 预发布 · [稳定版 Releases](../../releases) · [预发布 v0.7.1-rc.1](../../releases/tag/v0.7.1-rc.1) · [版本历史](CHANGELOG.md) · [使用教程](使用教程.md) · [编队速查卡](编队速查卡.md) · [AGPL-3.0](LICENSE)
+**当前版本** 0.7.4 稳定版 · [Releases](../../releases) · [版本历史](CHANGELOG.md) · [使用教程](使用教程.md) · [编队速查卡](编队速查卡.md) · [AGPL-3.0](LICENSE)
 
 ---
 
@@ -27,8 +27,8 @@ no packet interception, no automation.
 
 当前状态：
 
-- 最新稳定版：`v0.6.1`
-- 0.7.1 预发布：`v0.7.1-rc.1`，用于收集反馈，确认稳定后会转为正式版
+- 最新稳定版：`v0.7.4`
+- 旧稳定版：`v0.6.1`
 
 ### 两个程序包的区别
 
@@ -62,12 +62,36 @@ no packet interception, no automation.
 便携版不需要安装，不需要 .NET，也不会写注册表。  
 不要把它放进游戏根目录，启动器可能删除第三方 exe。
 
+### 飞行日志工具（可选）
+
+如果需要独立的日志分析工具，再下载：
+
+```text
+WtHud-<版本>-tools-win-x64.zip
+```
+
+包含：
+
+```text
+FlightLog.exe      独立日志 / 回放分析器
+wrpl-acmi.exe      .wrpl 回放转换器
+README-FlightLog.md
+compliance/
+```
+
+使用方式：解压到任意独立目录，双击 `FlightLog.exe`，选择 `recordings/*.jsonl` 或 `.wrpl` 回放。
+
+- HUD 本体不依赖 FlightLog
+- FlightLog 不依赖 HUD 运行
+- 报告默认写到 `FlightLog.exe` 旁边的 `reports/`
+- 源码和许可证说明在压缩包的 `compliance/` 中
+
 ### 校验下载
 
 每个 Release 都附带 `SHA256.txt`。下载后可以校验：
 
 ```powershell
-Get-FileHash .\WtHud-0.7.1-setup.exe -Algorithm SHA256
+Get-FileHash .\WtHud-0.7.4-setup.exe -Algorithm SHA256
 ```
 
 结果应与 `SHA256.txt` 中对应文件一致。
@@ -83,6 +107,37 @@ Windows 已保护你的电脑
 如果确认下载来源是本项目 GitHub Releases，可以选择「更多信息 → 仍要运行」。
 
 ---
+
+## 俄式风格布局（预览版）
+
+一套使用现有动态模块的俄式风格配置：
+
+![俄式风格 HUD](docs/screenshots/russian-hud-style.png)
+
+包含：
+
+- 荧光绿单色主题
+- 动态航向带 / 俯仰梯 / 速度带 / 高度带
+- G、AoA、加速度环形仪表
+- 底部起落架 / 襟翼 / 减速板状态
+- 中央告警模块保留
+- 不包含目标锁定、目标距离、挂架编号等 8111 无法提供的数据
+
+配置文件：
+
+```text
+configs/layouts/俄式风格.wthud-layout.json
+configs/colors/俄式荧光绿.wthud-color.json
+configs/俄式风格.wthud-config.json
+```
+
+导入方式：
+
+```text
+编辑器 → 文件 → 读取配置 → 选择 .wthud-config.json
+```
+
+也可以只导入布局或颜色文件。
 
 ## 效果截图
 
@@ -490,7 +545,7 @@ A military-style HUD overlay for **War Thunder**, driven entirely by the officia
 **Read-only by design**: no injection, no memory reads, no file modification, no packet
 interception, no automation. It never draws enemy positions (no ESP).
 
-**Current version** 0.7.1 pre-release · [Stable releases](../../releases) · [Pre-release v0.7.1-rc.1](../../releases/tag/v0.7.1-rc.1) · [Version history](CHANGELOG.md) · [Tutorial](使用教程.md) · [Formation cheat sheet](编队速查卡.md) · [AGPL-3.0](LICENSE)
+**Current version** 0.7.4 stable · [Releases](../../releases) · [Version history](CHANGELOG.md) · [Tutorial](使用教程.md) · [Formation cheat sheet](编队速查卡.md) · [AGPL-3.0](LICENSE)
 
 > **The interface defaults to Chinese.** Press `F1` → `LANGUAGE` to switch the panel, the HUD and
 > the alerts to English — step-by-step with a screenshot under
@@ -509,8 +564,8 @@ Do **not** download the `Source code` archives; they are source, not a runnable 
 
 Current status:
 
-- Latest stable: `v0.6.1`
-- 0.7.1 pre-release: `v0.7.1-rc.1`
+- Latest stable: `v0.7.4`
+- Previous stable: `v0.6.1`
 
 ### Installer vs portable
 
@@ -536,12 +591,35 @@ Current status:
 4. Configuration, logs and recordings stay in `data\`
 5. To update, replace the program files and keep `data\`
 
+### Flight-log tools (optional)
+
+For the standalone log analyzer, download:
+
+```text
+WtHud-<version>-tools-win-x64.zip
+```
+
+Contents:
+
+```text
+FlightLog.exe      standalone log / replay analyzer
+wrpl-acmi.exe      .wrpl replay converter
+README-FlightLog.md
+compliance/
+```
+
+Extract into any standalone directory and run `FlightLog.exe`. Reports are written to `reports/` beside the executable.
+
+- The HUD does not require FlightLog
+- FlightLog does not require the HUD to run
+- Source and license notes are in `compliance/`
+
 ### Verify the download
 
 Each release includes `SHA256.txt`:
 
 ```powershell
-Get-FileHash .\WtHud-0.7.1-setup.exe -Algorithm SHA256
+Get-FileHash .\WtHud-0.7.4-setup.exe -Algorithm SHA256
 ```
 
 The result should match the entry in `SHA256.txt`.

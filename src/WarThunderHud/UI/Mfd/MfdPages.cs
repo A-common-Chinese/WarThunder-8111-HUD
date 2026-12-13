@@ -508,8 +508,23 @@ internal static class MfdPages
                 c => c.BankSign >= 0 ? 0 : 1,
                 (c, i) => c.BankSign = i == 0 ? 1 : -1),
             Enum("row.pitchSign", new[] { "opt.auto", "opt.positive", "opt.negative" },
-                c => c.PitchSign switch { > 0 => 1, < 0 => 2, _ => 0 },
-                (c, i) => c.PitchSign = i switch { 1 => 1, 2 => -1, _ => 0 }),
+                c => (int)Math.Round(WtHud.Hud.Scoped.Get(c, "row.pitchSign", c.PitchSign)) switch
+                {
+                    > 0 => 1,
+                    < 0 => 2,
+                    _ => 0,
+                },
+                (c, i) =>
+                {
+                    var sign = i switch { 1 => 1, 2 => -1, _ => 0 };
+                    WtHud.Hud.Scoped.Set(c, "row.pitchSign", sign, () => c.PitchSign = sign);
+                },
+                enabledWhen: _ => WtHud.Hud.EditScope.ExplicitGlobal
+                                   || !string.IsNullOrEmpty(WtHud.Hud.EditScope.ResolvedVehicle),
+                disabledKey: "hint.pitchNeedAirframe"),
+            ActionDirectMsg("row.pitchSignRedetect",
+                c => WtHud.Program.RequestPitchSignRedetect(c),
+                _ => WtHud.UI.L10n.Get(WtHud.UI.LangScope.Screen, "toast.pitchRedetect")),
             // AOA 指示器量纲（按机型，0.5.11）：默认 = 0–1 归一（旧行为）/ 度数 / 关闭。
             // 未自检的机型保持默认，行为与 0.5.10 完全一致；自检成功会自动把这一行写成结果。
             Enum("row.aoaIndexer",
@@ -538,13 +553,20 @@ internal static class MfdPages
                  c => Scoped.GetInt(c, "row.radarAltUnit", c.RadarAltitudeUnit),
                  (c, v) => Scoped.Set(c, "row.radarAltUnit", v, () => c.RadarAltitudeUnit = v)),
             Toggle("row.aimRmb", c => c.AimOnRightMouse, (c, v) => c.AimOnRightMouse = v),
-            Info("row.source", c => c.PitchSign == 0 ? "AUTO" : (c.PitchSign > 0 ? "+1" : "-1")),
+            Info("row.source", c =>
+            {
+                var sign = c.PitchSign;
+                var vehicle = WtHud.Hud.EditScope.ResolvedVehicle;
+                if (!string.IsNullOrWhiteSpace(vehicle)
+                    && WtHud.Hud.SettingsRouter.GetFor(c, vehicle, "row.pitchSign", out var stored))
+                    sign = stored;
+                return sign == 0 ? "AUTO" : (sign > 0 ? "+1" : "-1");
+            }),
             // ---- 校准动作的触发键：校准时人就在这一页，键位跟着放这里比放「按键」页顺手 ----
             Key("row.keyPitchZero", c => c.PitchZeroKey, (c, v) => c.PitchZeroKey = v),
             Key("row.keyBankFlip", c => c.BankFlipKey, (c, v) => c.BankFlipKey = v),
             Key("row.keyBodyFixed", c => c.BodyFixedKey, (c, v) => c.BodyFixedKey = v),
             Key("row.keyReset", c => c.ResetKey, (c, v) => c.ResetKey = v),
-            Key("row.keyStall", c => c.StallKey, (c, v) => c.StallKey = v),
         },
     };
 

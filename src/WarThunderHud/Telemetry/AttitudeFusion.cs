@@ -84,6 +84,15 @@ public sealed class AttitudeFusion
 
     public AttitudeSolution Update(TelemetrySnapshot s)
     {
+        // The match-loading placeholder has no meaningful attitude data. Sampling it
+        // poisons the 60-sample vote (it used to flip the sign on entry).
+        if (IsPlaceholderVehicle(s.VehicleType))
+        {
+            _hdg.Clear();
+            _confidence = 0;
+            return new AttitudeSolution { Source = AttitudeSource.Unavailable, Confidence = 0 };
+        }
+
         if (!s.Valid || !s.InFlight)
         {
             _hdg.Clear();
@@ -167,6 +176,10 @@ public sealed class AttitudeFusion
         }
 
         // ---- synthetic path ----
+        // Estimated pitch has no native value to vote against. Apply the manual
+        // per-airframe pitch sign here as well; +1 keeps the normal convention,
+        // -1 fixes aircraft whose synthetic ladder comes out inverted.
+        if (ForcedPitchSign != 0) pitchSynth *= ForcedPitchSign;
         _pitchSmooth += (pitchSynth - _pitchSmooth) * _alpha;
 
         // Bank: integrate the roll rate for short-term fidelity (this is what makes roll
@@ -230,6 +243,20 @@ public sealed class AttitudeFusion
             Confidence = Math.Clamp(_confidence, 0, 1),
         };
     }
+
+    /// <summary>Restart the automatic pitch-sign vote (does not touch the forced value).</summary>
+    public void ResetPitchSignDetection()
+    {
+        _pitchDot = 0;
+        _pitchVotes = 0;
+        SignDecided = false;
+        _lastVehicle = "";
+        DetectedPitchSign = ForcedPitchSign != 0 ? ForcedPitchSign : 1;
+    }
+
+    private static bool IsPlaceholderVehicle(string? vehicle) =>
+        !string.IsNullOrWhiteSpace(vehicle)
+        && vehicle.Trim().StartsWith("dummy_plane", StringComparison.OrdinalIgnoreCase);
 
     private static void Normalize(ref double angle)
     {

@@ -14,10 +14,10 @@ public static class HudClockVariables
 
     public static bool Contains(string name) => KnownNames.Contains(name);
 
-    public static IReadOnlyDictionary<string, HudValue> Create()
+    public static IReadOnlyDictionary<string, HudValue> Create(double? accelMs2 = null)
     {
         var now = DateTime.Now;
-        return new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
+        var variables = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
         {
             ["clock"] = HudValue.FromText(now.ToString("HH:mm:ss", CultureInfo.InvariantCulture)),
             ["time"] = HudValue.FromText(now.ToString("HH:mm", CultureInfo.InvariantCulture)),
@@ -25,5 +25,7 @@ public static class HudClockVariables
             ["date"] = HudValue.FromText(now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
             ["utc"] = HudValue.FromText(now.ToUniversalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture)),
         };
+        if (accelMs2.HasValue) variables["accel"] = HudValue.FromNumber(accelMs2.Value);
+        return variables;
     }
 }

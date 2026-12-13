@@ -50,6 +50,18 @@ public static class HudCustomModuleTemplates
                 module.Parameters["lineWidth"] = 1.4;
                 module.Parameters["fontSize"] = 14;
                 break;
+            case "accelDial":
+                module.Slots["shape"].Text = new HudTextSpec { Literal = "ring" };
+                module.Slots["value"].Text = new HudTextSpec { Expression = "accel" };
+                module.Parameters["min"] = -10;
+                module.Parameters["max"] = 10;
+                module.Parameters["startAngle"] = -135;
+                module.Parameters["sweepAngle"] = 270;
+                module.Parameters["ticks"] = 10;
+                module.Parameters["radiusDeg"] = 3.2;
+                module.Parameters["lineWidth"] = 1.4;
+                module.Parameters["fontSize"] = 14;
+                break;
         }
         return module;
     }

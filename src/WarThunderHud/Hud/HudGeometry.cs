@@ -846,6 +846,40 @@ public sealed class HudGeometry
 
     public List<HudPrim> Build(TelemetrySnapshot s, AttitudeSolution att, int width, int height)
     {
+        // DebugShowAll temporarily forces every display flag on. Keep that mutation
+        // inside this call; otherwise disabling debug leaves hidden modules visible.
+        var saved = (
+            Pitch: _opt.ShowPitchLadder, Horizon: _opt.ShowHorizon,
+            Bank: _opt.ShowBankScale, Speed: _opt.ShowSpeedTape,
+            Alt: _opt.ShowAltTape, Heading: _opt.ShowHeadingTape,
+            Fpm: _opt.ShowFpm, Data: _opt.ShowDataBlock,
+            Source: _opt.ShowSourceLabel, Alerts: _opt.OnlyAlerts,
+            ConfigBoxes: _opt.OnlyConfigBoxes, Formation: _opt.FormationOnly,
+            BodyFixed: _opt.BodyFixedOnly);
+        try
+        {
+            return BuildCore(s, att, width, height);
+        }
+        finally
+        {
+            _opt.ShowPitchLadder = saved.Pitch;
+            _opt.ShowHorizon = saved.Horizon;
+            _opt.ShowBankScale = saved.Bank;
+            _opt.ShowSpeedTape = saved.Speed;
+            _opt.ShowAltTape = saved.Alt;
+            _opt.ShowHeadingTape = saved.Heading;
+            _opt.ShowFpm = saved.Fpm;
+            _opt.ShowDataBlock = saved.Data;
+            _opt.ShowSourceLabel = saved.Source;
+            _opt.OnlyAlerts = saved.Alerts;
+            _opt.OnlyConfigBoxes = saved.ConfigBoxes;
+            _opt.FormationOnly = saved.Formation;
+            _opt.BodyFixedOnly = saved.BodyFixed;
+        }
+    }
+
+    private List<HudPrim> BuildCore(TelemetrySnapshot s, AttitudeSolution att, int width, int height)
+    {
         var prims = new List<HudPrim>();
         if (_opt.DebugShowAll)
         {
@@ -1088,7 +1122,22 @@ public sealed class HudGeometry
             catch (WtHud.Customization.HudExpressionException) { return fallback; }
         }
 
-        var source = Read("source", bank ? att.BankDeg : att.PitchDeg);
+        // Default layouts use the literal expressions "pitch"/"bank" as their source.
+        // Those literals must mean the *corrected* AttitudeSolution, not the raw
+        // TelemetrySnapshot value: pitch sign, pitch zero, bank sign and bank trim are
+        // already applied to att. Reading the raw field here silently bypassed them
+        // (pitch sign changed the data but the ladder still used the old raw pitch).
+        var sourceExpression = module.Slots.TryGetValue("source", out var sourceSlot)
+            ? sourceSlot.Expression?.Trim()
+            : null;
+        // Only the pitch default is migrated to the corrected attitude here. The bank
+        // default remains the raw snapshot value for compatibility: otherwise bankSign
+        // and bankTrim retroactively invert every existing layout's roll display.
+        var useCorrectedPitch = !bank
+            && string.Equals(sourceExpression, "pitch", StringComparison.OrdinalIgnoreCase);
+        var source = useCorrectedPitch
+            ? att.PitchDeg
+            : Read("source", bank ? att.BankDeg : att.PitchDeg);
         var gain = Read("gain", 1.0);
         var offset = Read("offset", 0.0);
         var value = source * gain + offset;

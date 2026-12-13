@@ -85,6 +85,12 @@ public static class SettingsRouter
         map[name] = value;
     }
 
+    public static void RemoveFor(HudConfig cfg, string vehicle, string name)
+    {
+        if (string.IsNullOrEmpty(vehicle)) return;
+        if (cfg.PerVehicleOverrides.TryGetValue(vehicle, out var map)) map.Remove(name);
+    }
+
     public static bool HasFor(HudConfig cfg, string vehicle, string name) =>
         !string.IsNullOrEmpty(vehicle)
         && cfg.PerVehicleOverrides.TryGetValue(vehicle, out var map)
