@@ -986,8 +986,9 @@ public sealed class HudGeometry
                 Tag("bottomAlerts", () => AddFormationAssist(prims, s, cx, fcy, pxDeg, line, ffontSmall));
                 Tag("bottomAlerts", () => AddFormationGuidance(prims, s, cx, fcy, pxDeg, ffont, ffontSmall));
             }
-            // Formation-only readout stays on the old tape path for now; engine tapes are opt-in.
-            Tag("bottomAlerts", () => AddFormationReadout(prims, s, cx, fcy, pxDeg, line, ffont, ffontSmall));
+            // Formation-only readout: skip the old tapes when the engine tape path owns them.
+            if (!_opt.UseEngineTapes)
+                Tag("bottomAlerts", () => AddFormationReadout(prims, s, cx, fcy, pxDeg, line, ffont, ffontSmall));
             TagLastText("bottomAlerts", "terrain", () => AddTerrainAlerts(prims, cx, cy, pxDeg, font));
             TagLastText("speedAlerts", "text", () => AddOverspeedAlert(prims, cx, cy, pxDeg, font));
             TagLastText("speedAlerts", "text", () => AddStallAlert(prims, cx, cy, pxDeg, font));

@@ -6234,6 +6234,7 @@ public static partial class Program
         {
             ShowSpeed = opt.ShowSpeedTape,
             ShowAltitude = opt.ShowAltTape,
+            UseTas = opt.FormationOnly,
         };
         var units = new List<HudUnit>();
         feature.Collect(new HudFeatureContext

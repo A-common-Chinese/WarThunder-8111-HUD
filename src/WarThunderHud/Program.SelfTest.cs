@@ -3730,6 +3730,15 @@ public static partial class Program
             HudPrimSnapshot.Compute(tapePrims)
             == "096d33352aad3cf3e401820dda17722a12577f4265188dc9ff6ec70d4687780e");
 
+        var tasTapeUnits = new List<HudUnit>();
+        new EngineTapeFeature { UseTas = true, ShowAltitude = false }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true, IasKmh = 450, TasKmh = 500 },
+            Config = new HudConfig(),
+        }, tasTapeUnits);
+        Check("engine: formation-only tape uses TAS",
+            tasTapeUnits.Count == 1 && Math.Abs(tasTapeUnits[0].Data["value"].AsNumber() - 500) < 0.01);
+
         var builtinTapeUnits = new List<HudUnit>();
         new EngineTapeFeature().Collect(new HudFeatureContext
         {
