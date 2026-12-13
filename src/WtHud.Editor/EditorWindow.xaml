@@ -197,6 +197,7 @@
             </MenuItem>
             <MenuItem Header="视图">
                 <MenuItem Header="瞄准预览" IsCheckable="True" Click="OnAimPreviewMenu" />
+                <MenuItem Header="引擎单元…" Click="OnEngineUnits" />
             </MenuItem>
             <MenuItem Header="设置">
                 <MenuItem x:Name="UpdateCheckMenuItem" Header="启动时检查更新" IsCheckable="True" Click="OnToggleUpdateCheck" />
