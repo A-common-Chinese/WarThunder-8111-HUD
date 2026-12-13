@@ -201,6 +201,7 @@
             </MenuItem>
             <MenuItem Header="设置">
                 <MenuItem x:Name="UpdateCheckMenuItem" Header="启动时检查更新" IsCheckable="True" Click="OnToggleUpdateCheck" />
+                <MenuItem Header="引擎功能…" Click="OnEngineFeatures" />
             </MenuItem>
         </Menu>
 
