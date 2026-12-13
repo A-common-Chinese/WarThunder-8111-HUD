@@ -8,7 +8,7 @@ A military-style HUD overlay for **War Thunder**, driven entirely by the officia
 `http://127.0.0.1:8111`. Read-only: no injection, no memory reads, no file modification,
 no packet interception, no automation.
 
-**当前版本** 0.7.4 稳定版 · [Releases](../../releases) · [版本历史](CHANGELOG.md) · [使用教程](使用教程.md) · [编队速查卡](编队速查卡.md) · [AGPL-3.0](LICENSE)
+**当前稳定版** [![latest release](https://img.shields.io/github/v/release/A-common-Chinese/WarThunder-8111-HUD?label=release&color=green)](../../releases/latest) · [Releases](../../releases) · [版本历史](CHANGELOG.md) · [使用教程](使用教程.md) · [编队速查卡](编队速查卡.md) · [AGPL-3.0](LICENSE)
 
 ---
 
@@ -27,7 +27,7 @@ no packet interception, no automation.
 
 当前状态：
 
-- 最新稳定版：`v0.7.4`
+- 最新稳定版：以 [Releases](../../releases/latest) 为准
 - 旧稳定版：`v0.6.1`
 
 ### 两个程序包的区别
@@ -545,7 +545,7 @@ A military-style HUD overlay for **War Thunder**, driven entirely by the officia
 **Read-only by design**: no injection, no memory reads, no file modification, no packet
 interception, no automation. It never draws enemy positions (no ESP).
 
-**Current version** 0.7.4 stable · [Releases](../../releases) · [Version history](CHANGELOG.md) · [Tutorial](使用教程.md) · [Formation cheat sheet](编队速查卡.md) · [AGPL-3.0](LICENSE)
+**Current stable** [![latest release](https://img.shields.io/github/v/release/A-common-Chinese/WarThunder-8111-HUD?label=release&color=green)](../../releases/latest) · [Releases](../../releases) · [Version history](CHANGELOG.md) · [Tutorial](使用教程.md) · [Formation cheat sheet](编队速查卡.md) · [AGPL-3.0](LICENSE)
 
 > **The interface defaults to Chinese.** Press `F1` → `LANGUAGE` to switch the panel, the HUD and
 > the alerts to English — step-by-step with a screenshot under
@@ -564,7 +564,7 @@ Do **not** download the `Source code` archives; they are source, not a runnable 
 
 Current status:
 
-- Latest stable: `v0.7.4`
+- Latest stable: see [Releases](../../releases/latest)
 - Previous stable: `v0.6.1`
 
 ### Installer vs portable
