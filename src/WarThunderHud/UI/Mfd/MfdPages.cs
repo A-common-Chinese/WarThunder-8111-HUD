@@ -116,6 +116,37 @@ internal sealed class MfdItem
     public Func<HudConfig, string>? ValueOverride { get; init; }
 
     /// <summary>当前是否可用。绘制与命令分派都从这里取，避免两处判断不一致。</summary>
+    public MfdItem WithLabel(string labelKey, string? labelText) => new()
+    {
+        LabelKey = labelKey,
+        LabelText = labelText,
+        Kind = Kind,
+        Step = Step,
+        Min = Min,
+        Max = Max,
+        Unit = Unit,
+        Quantity = Quantity,
+        GetBool = GetBool,
+        SetBool = SetBool,
+        GetNumber = GetNumber,
+        SetNumber = SetNumber,
+        GetText = GetText,
+        SetText2 = SetText2,
+        GetPreset = GetPreset,
+        SetPreset = SetPreset,
+        Run = Run,
+        ToastAfterRun = ToastAfterRun,
+        Direct = Direct,
+        Choices = Choices,
+        GetChoice = GetChoice,
+        SetChoice = SetChoice,
+        EnabledWhen = EnabledWhen,
+        DisabledText = DisabledText,
+        SubPage = SubPage,
+        SubSummary = SubSummary,
+        ValueOverride = ValueOverride,
+    };
+
     public bool IsEnabled(HudConfig cfg) => EnabledWhen?.Invoke(cfg) ?? true;
 
     // ------------------------------------------------------------ 单位换算（显示 ↔ 公制）
@@ -285,6 +316,18 @@ internal sealed class MfdPage
 
     /// <summary>首页显示的数量：动态页面（如回归快照）用它替代 <see cref="Items"/>.Count。</summary>
     public Func<int>? LiveCount { get; init; }
+
+    public MfdPage WithItems(List<MfdItem> items) => new()
+    {
+        Key = Key,
+        TitleKey = TitleKey,
+        MenuKey = MenuKey,
+        MenuHintKey = MenuHintKey,
+        ParentTitleKey = ParentTitleKey,
+        NoCache = NoCache,
+        Items = items,
+        LiveCount = LiveCount,
+    };
 }
 
 internal static class MfdPages

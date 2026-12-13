@@ -68,9 +68,10 @@ edits page documents and never needs WinForms delegates.
 ## Migration stages
 
 1. **Schema + export** — done.
-2. **Binding/action registry** — map stable row ids to existing `MfdItem` delegates.
-3. **Runtime renderer from documents** — code pages become fallback and seed data.
-4. **Editor page tree** — edit label/order/kind/visibility; validate before save.
-5. **Live reload** — panel and editor consume the same saved page document.
+2. **Binding/action registry** — done (`MfdPageRegistry`).
+3. **Runtime overlay** — done for label/order/hide; code pages remain fallback and seed.
+4. **Editor document editing** — done for raw JSON validate/save; page tree is next.
+5. **Live reload** — panel loads the document when the panel is opened; later can add a live signal.
 
-Only after stage 3 should `mfd-pages.json` be considered authoritative for the panel.
+`mfd-pages.json` is now an overlay, not yet a complete behavior document: bindings and
+actions still resolve to the built-in code items by stable id.

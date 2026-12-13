@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 A-common-Chinese
+// This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
+
+using WtHud.Engine;
+
+namespace WtHud.UI.Mfd;
+
+/// <summary>Stable ids shared by the exported page document and the runtime registry.</summary>
+internal static class MfdPageIds
+{
+    public static string ItemId(string pageId, string labelKey, int index) =>
+        pageId + "." + labelKey + "." + index;
+
+    public static string SubPageId(string itemId) => itemId + ".sub";
+}
+
+/// <summary>
+/// Resolves serialized page rows back to the built-in delegate-bearing items. The page document
+/// stores ids only; this registry is the bridge to the existing MFD behavior.
+/// </summary>
+internal sealed class MfdPageRegistry
+{
+    private readonly Dictionary<string, MfdItem> _items = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Func<MfdPage>> _subPages = new(StringComparer.Ordinal);
+
+    public static MfdPageRegistry Build(IEnumerable<MfdPage> pages)
+    {
+        var registry = new MfdPageRegistry();
+        foreach (var page in pages)
+        {
+            var index = 0;
+            foreach (var item in page.Items)
+            {
+                var id = MfdPageIds.ItemId(page.CacheKey, item.LabelKey, index++);
+                registry._items[id] = item;
+                if (item.SubPage is { } subPage)
+                    registry._subPages[MfdPageIds.SubPageId(id)] = subPage;
+            }
+        }
+        return registry;
+    }
+
+    public bool TryGetItem(string id, out MfdItem item) => _items.TryGetValue(id, out item!);
+
+    public bool TryGetSubPage(string id, out Func<MfdPage> subPage) =>
+        _subPages.TryGetValue(id, out subPage!);
+
+    public int ItemCount => _items.Count;
+    public int SubPageCount => _subPages.Count;
+}

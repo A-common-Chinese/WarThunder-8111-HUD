@@ -4123,6 +4123,40 @@ public static partial class Program
             pageDocument.Pages.Count >= 10
             && pageDocument.Validate().Count == 0
             && pageDocument.Pages.Any(p => p.Id == "engine"));
+        var overlayDir = Path.Combine(Path.GetTempPath(), "wthud-mfd-overlay-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(overlayDir);
+        try
+        {
+            var overlayDocument = WtHud.UI.Mfd.MfdPageDocumentAdapter.Export(WtHud.UI.Mfd.MfdPages.Build());
+            var firstPage = overlayDocument.Pages[0];
+            var originalItemCount = firstPage.Items.Count;
+            firstPage.Items[0].LabelText = "OVERLAY";
+            firstPage.Items.RemoveAt(firstPage.Items.Count - 1);
+            overlayDocument.Save(Path.Combine(overlayDir, "mfd-pages.json"));
+            var effective = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(overlayDir);
+            Check("engine: mfd page overlay applies labels and order",
+                effective.Count == overlayDocument.Pages.Count
+                && effective[0].Items[0].Label == "OVERLAY"
+                && effective[0].Items.Count == originalItemCount - 1);
+        }
+        finally
+        {
+            Directory.Delete(overlayDir, true);
+        }
+        Check("engine: mfd page overlay falls back without file",
+            WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))).Count
+            == WtHud.UI.Mfd.MfdPages.Build().Count);
+
+        var pageRegistry = WtHud.UI.Mfd.MfdPageRegistry.Build(WtHud.UI.Mfd.MfdPages.Build());
+        var unresolved = pageDocument.Pages
+            .SelectMany(page => page.Items)
+            .Where(item => item.BindingKey is not null || item.ActionId is not null)
+            .Count(item => !pageRegistry.TryGetItem(item.Id, out _));
+        Check("engine: mfd page ids resolve through registry",
+            pageRegistry.ItemCount == pageDocument.Pages.Sum(p => p.Items.Count)
+            && unresolved == 0
+            && pageRegistry.SubPageCount > 0);
+
         var pageRoundTrip = HudPageDocument.FromJson(pageDocument.ToJson());
         Check("engine: mfd page document round-trip",
             pageRoundTrip is { SchemaVersion: 1 }

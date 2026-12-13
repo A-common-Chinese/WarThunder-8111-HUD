@@ -121,7 +121,7 @@ public sealed class MfdFrameForm : Form
         L10n.LoadFromConfig(_work.Language);
         MfdTheme.ApplyColors(_work.Mfd.InkColor, _work.Mfd.AccentColor);
 
-        _pages = MfdPages.Build();
+        _pages = MfdPageRenderer.BuildEffective(WtHud.AppPaths.DataDirectory);
         _geo = MfdGeometry.Load();
         _bezel = LoadBezel();
 

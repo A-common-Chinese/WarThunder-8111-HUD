@@ -30,23 +30,25 @@ internal static class MfdPageDocumentAdapter
             var index = 0;
             foreach (var item in page.Items)
             {
-                var kind = item.Kind.ToString();
+                var id = MfdPageIds.ItemId(pageId, item.LabelKey, index++);
+                var hasBinding = item.GetBool is not null || item.GetNumber is not null
+                                 || item.GetText is not null || item.GetChoice is not null
+                                 || item.GetPreset is not null;
+                var hasAction = item.Run is not null || item.SubPage is not null;
                 record.Items.Add(new HudPageItemRecord
                 {
-                    Id = pageId + "." + item.LabelKey + "." + index++,
+                    Id = id,
                     LabelKey = item.LabelKey,
                     LabelText = item.LabelText,
-                    Kind = kind,
+                    Kind = item.Kind.ToString(),
                     Unit = item.Unit,
                     Step = item.Step,
                     Min = item.Min == double.MinValue ? -1e9 : item.Min,
                     Max = item.Max == double.MaxValue ? 1e9 : item.Max,
                     Choices = item.Choices,
-                    BindingKey = kind is "Toggle" or "Number" or "Choice" or "Text"
-                        ? item.LabelKey
-                        : null,
-                    ActionId = kind is "Action" or "Submenu" ? item.LabelKey : null,
-                    SubPageId = item.SubPage is null ? null : pageId + "." + item.LabelKey + ".sub",
+                    BindingKey = hasBinding ? id : null,
+                    ActionId = hasAction ? id : null,
+                    SubPageId = item.SubPage is null ? null : MfdPageIds.SubPageId(id),
                 });
             }
             document.Pages.Add(record);
