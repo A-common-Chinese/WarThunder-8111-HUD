@@ -1013,10 +1013,8 @@ public sealed class HudGeometry
             if (_opt.ShowHeadingTape) Tag("heading", () => AddHeadingTape(prims, s, cx, cy, pxDeg, line, font, fontSmall));
             if (_opt.ShowFpm) Tag("fpm", () => AddFpm(prims, s, cx, cy, pxDeg, line));
             if (!_opt.UseEngineFormation)
-            {
                 Tag("bottomAlerts", () => AddFormationAssist(prims, s, cx, fcy, pxDeg, line, ffontSmall));
-                Tag("bottomAlerts", () => AddFormationGuidance(prims, s, cx, fcy, pxDeg, ffont, ffontSmall));
-            }
+            Tag("bottomAlerts", () => AddFormationGuidance(prims, s, cx, fcy, pxDeg, ffont, ffontSmall));
             // Formation-only readout: skip the old tapes when the engine tape path owns them.
             if (!_opt.UseEngineTapes)
                 Tag("bottomAlerts", () => AddFormationReadout(prims, s, cx, fcy, pxDeg, line, ffont, ffontSmall));

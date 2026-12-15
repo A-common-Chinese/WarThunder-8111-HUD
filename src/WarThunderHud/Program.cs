@@ -2688,7 +2688,7 @@ public static partial class Program
                 }
                 if (draw && engineFormation && opt.FormationAssist)
                 {
-                    prims.AddRange(BuildEngineFormationPrims(opt, snap, cfg, engineEval,
+                    prims.AddRange(BuildEngineFormationPrims(opt, snap, cal, cfg, engineEval,
                         w, h, cal.EffectivePxPerDeg(h)));
                 }
                 if (draw && engineTapes)
@@ -6331,7 +6331,7 @@ public static partial class Program
             prims, previewCustom, previewContext,
             previewCal.EffectivePxPerDeg(h), aimBlend: opt.ZoomBlend);
         if (previewEngineFormation && opt.FormationAssist)
-            prims.AddRange(BuildEngineFormationPrims(opt, snap, pcfg, previewContext, w, h,
+            prims.AddRange(BuildEngineFormationPrims(opt, snap, previewCal, pcfg, previewContext, w, h,
                 previewCal.EffectivePxPerDeg(h)));
         if (previewEngineTapes)
             prims.AddRange(BuildEngineTapePrims(opt, snap, previewCal, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
@@ -6768,19 +6768,17 @@ public static partial class Program
     }
 
     private static List<HudPrim> BuildEngineFormationPrims(HudOptions opt, TelemetrySnapshot snap,
-        HudConfig cfg, HudEvalContext? eval, int w, int h, double pxDeg)
+        HudCalibration cal, HudConfig cfg, HudEvalContext? eval, int w, int h, double pxDeg)
     {
-        var feature = new FormationUnitFeature
+        var feature = new LegacyFormationFeature
         {
             Contacts = opt.Friendlies,
-            IncludeGuidance = opt.FormationOnly,
-            GuidanceText = opt.FormationOnly
-                ? (opt.FormationHint.Length > 0 ? opt.FormationHint
-                    : opt.FormationLinkText.Length > 0 ? opt.FormationLinkText
-                    : opt.FormationNotice)
-                : "",
-            ReadoutMain = opt.FormationOnly ? opt.LeadStatusMain : "",
-            ReadoutSub = opt.FormationOnly ? opt.LeadStatusSub : "",
+            LengthUnit = opt.LengthUnit,
+            CenterOffsetXDeg = cal.CenterOffsetX / pxDeg,
+            CenterOffsetYDeg = cal.CenterOffsetY / pxDeg - cal.LayoutOffsetYDeg,
+            FormationOffsetY = opt.Layout.FormationOffsetY,
+            FormationScale = opt.Layout.FormationScale,
+            FriendlyColor = opt.FriendlyColor,
         };
         var units = new List<HudUnit>();
         feature.Collect(new HudFeatureContext
@@ -6801,7 +6799,7 @@ public static partial class Program
             PxPerDeg = pxDeg,
             Color = opt.FriendlyColor,
             LineWidth = Math.Max(1, 0.05 * pxDeg),
-            FontSize = Math.Max(8, 0.55 * pxDeg),
+            FontSize = 0.72 * pxDeg,
             AimMode = opt.ZoomLayout,
         }, prims);
         return prims;

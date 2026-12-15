@@ -570,3 +570,11 @@ The 1.0 goal is now:
   altitude (`RA`), unit caps labels and calibrated center/layout offsets.
 - `EngineTapeFeature` remains the generic `HudDraw.Tape` path for custom HUDs/examples.
 - Preview old-vs-engine: default, `all`, `ra10` are all `diff_pixels=0`.
+
+
+## Formation marker migration
+
+- `LegacyFormationFeature` mirrors `AddFormationAssist`: on-tape triangles, off-tape edge
+  arrows, range labels, lane collision assignment and above-tape placement.
+- Formation guidance and lead-speed readout still come from the legacy guidance path for
+  now; `formation` preview is pixel-identical (`diff_pixels=0`).

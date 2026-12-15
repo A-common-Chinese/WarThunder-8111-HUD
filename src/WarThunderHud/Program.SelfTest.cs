@@ -3756,6 +3756,30 @@ public static partial class Program
         Check("engine: radar altitude tape adds RA label",
             radarPrims.Any(p => p.Text == "RA"));
 
+        var legacyFormationUnits = new List<HudUnit>();
+        new LegacyFormationFeature
+        {
+            Contacts = new[]
+            {
+                new FriendlyContact(12, 420, "Fighter"),
+                new FriendlyContact(-38, 1800, "Fighter"),
+                new FriendlyContact(150, 5200, "Bomber"),
+            },
+        }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = new HudConfig(),
+            WidthPx = 1280,
+            HeightPx = 720,
+            PxPerDeg = 16,
+        }, legacyFormationUnits);
+        Check("engine: legacy formation markers emit arrows and ranges",
+            legacyFormationUnits.Count == 6
+            && legacyFormationUnits.Count(u => u.Primitive == HudUnitPrimitive.Polyline) == 3
+            && legacyFormationUnits.Any(u => u.Text == "420")
+            && legacyFormationUnits.Any(u => u.Text == "1.8km")
+            && legacyFormationUnits.Any(u => u.Text == "5.2km"));
+
         var legacyTapeUnits = new List<HudUnit>();
         new EngineLegacyTapeFeature
         {
