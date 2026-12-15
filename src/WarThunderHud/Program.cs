@@ -1129,6 +1129,7 @@ public static partial class Program
         bool engineCustom = FeatureOrEnv("WTHUD_ENGINE_CUSTOM", "custom");
         bool engineAlerts = FeatureOrEnv("WTHUD_ENGINE_ALERTS", "alerts");
         bool engineNavigation = FeatureOrEnv("WTHUD_ENGINE_NAV", "navigation");
+        bool engineHeading = FeatureOrEnv("WTHUD_ENGINE_HEADING", "heading");
         var customPackagesEnabled = engineFeatures.CustomFeatures.Any(f => f.Enabled);
         var loadCustom = engineCustom
                          || (Environment.GetEnvironmentVariable("WTHUD_ENGINE_CUSTOM") != "0"
@@ -2669,6 +2670,7 @@ public static partial class Program
                 opt.UseEngineData = engineData;
                 opt.UseEngineAlerts = engineAlerts;
                 opt.UseEngineNavigation = engineNavigation;
+                opt.UseEngineHeading = engineHeading;
                 var prims = draw ? geo.Build(snap, shown, w, h) : empty;
                 if (draw && CurrentCustomization?.EffectiveLayout is not null && customContext is not null)
                 {
@@ -2700,6 +2702,10 @@ public static partial class Program
                 if (draw && engineNavigation)
                 {
                     prims.AddRange(BuildEngineNavigationPrims(opt, cfg, w, h, cal.EffectivePxPerDeg(h)));
+                }
+                if (draw && engineHeading)
+                {
+                    prims.AddRange(BuildEngineHeadingPrims(opt, snap, cfg, w, h, cal.EffectivePxPerDeg(h)));
                 }
                 long b1 = perf ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                 overlay.Present(prims);
@@ -6002,11 +6008,13 @@ public static partial class Program
         var previewEngineData = Environment.GetEnvironmentVariable("WTHUD_ENGINE_DATA") == "1";
         var previewEngineAlerts = Environment.GetEnvironmentVariable("WTHUD_ENGINE_ALERTS") == "1";
         var previewEngineNav = Environment.GetEnvironmentVariable("WTHUD_ENGINE_NAV") == "1";
+        var previewEngineHeading = Environment.GetEnvironmentVariable("WTHUD_ENGINE_HEADING") == "1";
         opt.UseEngineFormation = previewEngineFormation;
         opt.UseEngineTapes = previewEngineTapes;
         opt.UseEngineData = previewEngineData;
         opt.UseEngineAlerts = previewEngineAlerts;
         opt.UseEngineNavigation = previewEngineNav;
+        opt.UseEngineHeading = previewEngineHeading;
         if (variant == "zoom") { opt.ZoomLayout = true; opt.ZoomBlend = 1.0; }
 
         // 单位样张：WT_PREVIEW_UNITS="kt,ft"。★ 必须在所有样张文本之前生效 ——
@@ -6299,6 +6307,8 @@ public static partial class Program
             prims.AddRange(BuildEngineAlertPrims(opt, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
         if (previewEngineNav)
             prims.AddRange(BuildEngineNavigationPrims(opt, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
+        if (previewEngineHeading)
+            prims.AddRange(BuildEngineHeadingPrims(opt, snap, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
 
         using var canvas = new HudCanvas(w, h);
         canvas.RenderFrame(18, 22, 26, 255, prims);
@@ -6333,6 +6343,30 @@ public static partial class Program
         feature.Collect(new HudFeatureContext
         {
             Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = cfg,
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+        }, units);
+        var prims = new List<HudPrim>();
+        new HudPresentationLayer().Present(units, new HudPresentationContext
+        {
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+            Color = opt.Color,
+            FontSize = Math.Max(8, 0.55 * pxDeg),
+        }, prims);
+        return prims;
+    }
+
+    private static List<HudPrim> BuildEngineHeadingPrims(HudOptions opt, TelemetrySnapshot snap,
+        HudConfig cfg, int w, int h, double pxDeg)
+    {
+        var units = new List<HudUnit>();
+        new EngineHeadingFeature { HeadingDeg = snap.HeadingDeg }.Collect(new HudFeatureContext
+        {
+            Snapshot = snap,
             Config = cfg,
             WidthPx = w,
             HeightPx = h,

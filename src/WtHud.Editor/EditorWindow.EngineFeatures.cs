@@ -55,6 +55,13 @@ public sealed partial class EditorWindow
             Foreground = EditorUi.Text,
             Margin = new Thickness(0, 0, 0, 16),
         };
+        var heading = new CheckBox
+        {
+            Content = "航向带：EngineHeadingFeature",
+            IsChecked = file.IsEnabled("heading"),
+            Foreground = EditorUi.Text,
+            Margin = new Thickness(0, 0, 0, 8),
+        };
         var navigation = new CheckBox
         {
             Content = "导航：EngineNavigationFeature",
@@ -79,6 +86,7 @@ public sealed partial class EditorWindow
         panel.Children.Add(formation);
         panel.Children.Add(tapes);
         panel.Children.Add(dataBlock);
+        panel.Children.Add(heading);
         panel.Children.Add(navigation);
         panel.Children.Add(alerts);
         panel.Children.Add(custom);
@@ -148,6 +156,7 @@ public sealed partial class EditorWindow
             file.Set("formation", formation.IsChecked == true);
             file.Set("tapes", tapes.IsChecked == true);
             file.Set("dataBlock", dataBlock.IsChecked == true);
+            file.Set("heading", heading.IsChecked == true);
             file.Set("navigation", navigation.IsChecked == true);
             file.Set("alerts", alerts.IsChecked == true);
             file.Set("custom", custom.IsChecked == true);

@@ -252,6 +252,7 @@
         "value": "275",
         "min": "0",
         "max": "360",
+        "wrap": "360",
         "tickStep": "5",
         "halfTickCount": "6",
         "majorEvery": "2",

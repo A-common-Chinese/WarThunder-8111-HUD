@@ -33,6 +33,7 @@ feature reaches visual parity.
 | `custom` | none | `StaticHudUnitFeature` (`hud-units.json`) |
 | `alerts` | `speedAlerts` / `bottomAlerts` | `EngineAlertFeature` |
 | `navigation` | `navFriendly` / `navUnits` / `edgeReturn` | `EngineNavigationFeature` |
+| `heading` | `AddHeadingTape` | `EngineHeadingFeature` (wrap 360) |
 
 ## Environment override
 

@@ -3977,6 +3977,28 @@ public static partial class Program
         }, groupPrims);
         Check("engine: group presents children once", groupPrims.Count == 2);
 
+        var wrapPrims = new List<HudPrim>();
+        HudDraw.Tape(wrapPrims, new HudTapeSpec
+        {
+            Value = 355, Min = 0, Max = 360, Wrap = 360,
+            TickStep = 5, HalfTickCount = 3, MajorEvery = 1,
+            Orientation = HudTapeOrientation.Horizontal,
+            CenterX = 200, CenterY = 100, HalfLengthPx = 100,
+        });
+        Check("engine: heading tape wraps labels at 360",
+            wrapPrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "0")
+            && wrapPrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "5"));
+        var headingUnits = new List<HudUnit>();
+        new EngineHeadingFeature { HeadingDeg = 355 }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true, HeadingDeg = 355 },
+            Config = new HudConfig(),
+        }, headingUnits);
+        Check("engine: heading feature emits wrap tape unit",
+            headingUnits.Count == 1
+            && Math.Abs(headingUnits[0].Data["value"].AsNumber() - 355) < 1e-9
+            && Math.Abs(headingUnits[0].Data["wrap"].AsNumber() - 360) < 1e-9);
+
         var gaugeUnit = new HudUnit
         {
             Id = "gauge.test",

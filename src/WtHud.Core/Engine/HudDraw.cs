@@ -22,6 +22,8 @@ public sealed class HudTapeSpec
     public required double Value { get; init; }
     public double Min { get; init; } = double.MinValue;
     public double Max { get; init; } = double.MaxValue;
+    /// <summary>If &gt; 0, tick labels wrap modulo this value (e.g. 360 for heading).</summary>
+    public double Wrap { get; init; }
     public double TickStep { get; init; } = 10;
     public int HalfTickCount { get; init; } = 5;
     public int MajorEvery { get; init; } = 5;
@@ -82,7 +84,16 @@ public static partial class HudDraw
         for (var i = -spec.HalfTickCount; i <= spec.HalfTickCount; i++)
         {
             var tickValue = spec.Value + i * spec.TickStep;
-            if (tickValue < spec.Min || tickValue > spec.Max) continue;
+            double labelValue;
+            if (spec.Wrap > 0)
+            {
+                labelValue = ((tickValue % spec.Wrap) + spec.Wrap) % spec.Wrap;
+            }
+            else
+            {
+                if (tickValue < spec.Min || tickValue > spec.Max) continue;
+                labelValue = tickValue;
+            }
 
             var offset = halfRange <= 0 ? 0 : (tickValue - spec.Value) / halfRange * spec.HalfLengthPx;
             var major = i == 0 || Math.Abs(i) % Math.Max(1, spec.MajorEvery) == 0;
@@ -104,7 +115,7 @@ public static partial class HudDraw
                         (spec.CenterX + tickLength, y),
                     },
                 });
-                AddLabel(prims, spec, tickValue, spec.CenterX + tickLength + 4, y, major, HudAlign.Left);
+                AddLabel(prims, spec, labelValue, spec.CenterX + tickLength + 4, y, major, HudAlign.Left);
             }
             else
             {
@@ -122,7 +133,7 @@ public static partial class HudDraw
                         (x, spec.CenterY + tickLength),
                     },
                 });
-                AddLabel(prims, spec, tickValue, x, spec.CenterY + tickLength + 3, major, HudAlign.Center);
+                AddLabel(prims, spec, labelValue, x, spec.CenterY + tickLength + 3, major, HudAlign.Center);
             }
         }
 

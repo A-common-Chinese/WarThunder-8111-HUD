@@ -185,6 +185,9 @@ public sealed class HudOptions
     /// <summary>0.8 engine experiment: friendly/nav readouts through HudUnits.</summary>
     public bool UseEngineNavigation { get; set; }
 
+    /// <summary>0.8 engine experiment: draw the heading tape through HudUnits.</summary>
+    public bool UseEngineHeading { get; set; }
+
     /// <summary>
     /// 编队状态提示（空 = 不显示）：到位时显示「编队完成」，解除时显示「编队已解除」。
     /// <para>只在事件发生后几秒内出现，不常驻 —— 常驻会变成噪音。</para>
@@ -816,7 +819,7 @@ public sealed class HudGeometry
             case "bankScale" when _opt.ShowBankScale && c.AttAlpha > 0.05:
                 AddBankScale(prims, c.Bank, c.Cx, c.Cy, c.PxDeg, c.Line, c.FontSmall, c.AttAlpha);
                 break;
-            case "heading" when _opt.ShowHeadingTape:
+            case "heading" when _opt.ShowHeadingTape && !_opt.UseEngineHeading:
                 AddHeadingTape(prims, c.Snapshot, c.Cx, c.Cy, c.PxDeg, c.Line, c.Font, c.FontSmall);
                 break;
             case "speedTape" when _opt.ShowSpeedTape && !_opt.UseEngineTapes:

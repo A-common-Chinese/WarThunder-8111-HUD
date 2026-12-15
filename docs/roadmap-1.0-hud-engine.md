@@ -469,3 +469,13 @@ The 1.0 goal is now:
   user variables.
 - Full visual migration of every legacy module through `HudDraw` is still in progress;
   default rendering remains the legacy path and keeps `default HUD parity OK`.
+
+
+## Heading tape migration
+
+- `EngineHeadingFeature` emits a wrapping horizontal heading tape (wrap = 360).
+- `HudDraw.Tape` supports `Wrap` for cyclic scales.
+- Old heading renderer remains default; `WTHUD_ENGINE_HEADING=1` or `heading` feature switch
+  selects the engine path.
+- Editor feature window exposes the `heading` switch.
+- Preview verified: heading tape 245..305 with 275 value box; default parity remains OK.

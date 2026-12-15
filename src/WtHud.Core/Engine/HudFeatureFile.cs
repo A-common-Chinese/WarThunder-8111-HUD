@@ -25,6 +25,7 @@ public sealed class HudFeatureFile
         ["custom"] = false,
         ["alerts"] = false,
         ["navigation"] = false,
+        ["heading"] = false,
     };
 
     /// <summary>Optional user HudUnit document, relative to the data directory.</summary>

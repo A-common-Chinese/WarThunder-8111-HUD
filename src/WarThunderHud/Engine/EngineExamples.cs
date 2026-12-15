@@ -157,6 +157,7 @@ internal static class EngineExamples
                     ["value"] = HudValue.FromNumber(275),
                     ["min"] = HudValue.FromNumber(0),
                     ["max"] = HudValue.FromNumber(360),
+                    ["wrap"] = HudValue.FromNumber(360),
                     ["tickStep"] = HudValue.FromNumber(5),
                     ["halfTickCount"] = HudValue.FromNumber(6),
                     ["majorEvery"] = HudValue.FromNumber(2),
