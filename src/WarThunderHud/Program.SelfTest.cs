@@ -3977,6 +3977,22 @@ public static partial class Program
         }, groupPrims);
         Check("engine: group presents children once", groupPrims.Count == 2);
 
+        var bankUnits = new List<HudUnit>();
+        new EngineBankScaleFeature { BankDeg = 0, AttAlpha = 1 }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = new HudConfig(),
+        }, bankUnits);
+        var bankPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(bankUnits, new HudPresentationContext
+        {
+            WidthPx = 1280, HeightPx = 720, PxPerDeg = 16, LineWidth = 1.0, FontSize = 8.8,
+        }, bankPrims);
+        Check("engine: bank scale emits ticks, labels and pointer",
+            bankUnits.Count >= 18
+            && bankPrims.Any(p => p.Kind == HudPrimKind.Polyline)
+            && bankPrims.Count(p => p.Kind == HudPrimKind.Text) >= 6);
+
         var fpmUnits = new List<HudUnit>();
         new EngineFpmFeature { AoaDeg = 5.2, AosDeg = 1.1, TrimDeg = 0 }.Collect(new HudFeatureContext
         {

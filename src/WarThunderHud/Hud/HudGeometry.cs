@@ -191,6 +191,9 @@ public sealed class HudOptions
     /// <summary>0.8 engine experiment: draw FPM through HudUnits.</summary>
     public bool UseEngineFpm { get; set; }
 
+    /// <summary>0.8 engine experiment: draw the bank scale through HudUnits.</summary>
+    public bool UseEngineBankScale { get; set; }
+
     /// <summary>
     /// 编队状态提示（空 = 不显示）：到位时显示「编队完成」，解除时显示「编队已解除」。
     /// <para>只在事件发生后几秒内出现，不常驻 —— 常驻会变成噪音。</para>
@@ -819,7 +822,7 @@ public sealed class HudGeometry
             case "horizon" when _opt.ShowPitchLadder && _opt.ShowHorizon && c.AttAlpha > 0.05:
                 AddHorizon(prims, c.Horizon, c.Cx, c.CyLadder, c.PxDeg, c.Line, c.AttAlpha);
                 break;
-            case "bankScale" when _opt.ShowBankScale && c.AttAlpha > 0.05:
+            case "bankScale" when _opt.ShowBankScale && c.AttAlpha > 0.05 && !_opt.UseEngineBankScale:
                 AddBankScale(prims, c.Bank, c.Cx, c.Cy, c.PxDeg, c.Line, c.FontSmall, c.AttAlpha);
                 break;
             case "heading" when _opt.ShowHeadingTape && !_opt.UseEngineHeading:

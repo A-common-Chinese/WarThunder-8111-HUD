@@ -27,6 +27,7 @@ public sealed class HudFeatureFile
         ["navigation"] = false,
         ["heading"] = false,
         ["fpm"] = false,
+        ["bankScale"] = false,
     };
 
     /// <summary>Optional user HudUnit document, relative to the data directory.</summary>

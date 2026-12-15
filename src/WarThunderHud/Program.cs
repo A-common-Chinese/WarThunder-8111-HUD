@@ -1131,6 +1131,7 @@ public static partial class Program
         bool engineNavigation = FeatureOrEnv("WTHUD_ENGINE_NAV", "navigation");
         bool engineHeading = FeatureOrEnv("WTHUD_ENGINE_HEADING", "heading");
         bool engineFpm = FeatureOrEnv("WTHUD_ENGINE_FPM", "fpm");
+        bool engineBankScale = FeatureOrEnv("WTHUD_ENGINE_BANK", "bankScale");
         var customPackagesEnabled = engineFeatures.CustomFeatures.Any(f => f.Enabled);
         var loadCustom = engineCustom
                          || (Environment.GetEnvironmentVariable("WTHUD_ENGINE_CUSTOM") != "0"
@@ -2673,6 +2674,7 @@ public static partial class Program
                 opt.UseEngineNavigation = engineNavigation;
                 opt.UseEngineHeading = engineHeading;
                 opt.UseEngineFpm = engineFpm;
+                opt.UseEngineBankScale = engineBankScale;
                 var prims = draw ? geo.Build(snap, shown, w, h) : empty;
                 if (draw && CurrentCustomization?.EffectiveLayout is not null && customContext is not null)
                 {
@@ -2711,7 +2713,12 @@ public static partial class Program
                 }
                 if (draw && engineFpm)
                 {
-                    prims.AddRange(BuildEngineFpmPrims(opt, snap, cfg, w, h, cal.EffectivePxPerDeg(h)));
+                    prims.AddRange(BuildEngineFpmPrims(opt, snap, cal, cfg, w, h, cal.EffectivePxPerDeg(h)));
+                }
+                if (draw && engineBankScale)
+                {
+                    prims.AddRange(BuildEngineBankScalePrims(opt, shown, snap, cal, cfg, w, h,
+                        cal.EffectivePxPerDeg(h)));
                 }
                 long b1 = perf ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                 overlay.Present(prims);
@@ -6016,6 +6023,7 @@ public static partial class Program
         var previewEngineNav = Environment.GetEnvironmentVariable("WTHUD_ENGINE_NAV") == "1";
         var previewEngineHeading = Environment.GetEnvironmentVariable("WTHUD_ENGINE_HEADING") == "1";
         var previewEngineFpm = Environment.GetEnvironmentVariable("WTHUD_ENGINE_FPM") == "1";
+        var previewEngineBank = Environment.GetEnvironmentVariable("WTHUD_ENGINE_BANK") == "1";
         opt.UseEngineFormation = previewEngineFormation;
         opt.UseEngineTapes = previewEngineTapes;
         opt.UseEngineData = previewEngineData;
@@ -6023,6 +6031,7 @@ public static partial class Program
         opt.UseEngineNavigation = previewEngineNav;
         opt.UseEngineHeading = previewEngineHeading;
         opt.UseEngineFpm = previewEngineFpm;
+        opt.UseEngineBankScale = previewEngineBank;
         if (variant == "zoom") { opt.ZoomLayout = true; opt.ZoomBlend = 1.0; }
 
         // 单位样张：WT_PREVIEW_UNITS="kt,ft"。★ 必须在所有样张文本之前生效 ——
@@ -6318,7 +6327,10 @@ public static partial class Program
         if (previewEngineHeading)
             prims.AddRange(BuildEngineHeadingPrims(opt, snap, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
         if (previewEngineFpm)
-            prims.AddRange(BuildEngineFpmPrims(opt, snap, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
+            prims.AddRange(BuildEngineFpmPrims(opt, snap, previewCal, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
+        if (previewEngineBank)
+            prims.AddRange(BuildEngineBankScalePrims(opt, att, snap, previewCal, pcfg, w, h,
+                previewCal.EffectivePxPerDeg(h)));
 
         using var canvas = new HudCanvas(w, h);
         canvas.RenderFrame(18, 22, 26, 255, prims);
@@ -6370,8 +6382,41 @@ public static partial class Program
         return prims;
     }
 
+    private static List<HudPrim> BuildEngineBankScalePrims(HudOptions opt, AttitudeSolution att,
+        TelemetrySnapshot snap, HudCalibration cal, HudConfig cfg, int w, int h, double pxDeg)
+    {
+        var units = new List<HudUnit>();
+        new EngineBankScaleFeature
+        {
+            BankDeg = snap.BankDeg ?? 0,
+            AttAlpha = att.Source == AttitudeSource.Unavailable ? 0 : Math.Clamp(att.Confidence, 0, 1),
+            CenterOffsetXDeg = cal.CenterOffsetX / pxDeg,
+            CenterOffsetYDeg = cal.CenterOffsetY / pxDeg - cal.LayoutOffsetYDeg,
+            Color = opt.Color,
+            WarnColor = opt.WarnColor,
+        }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = cfg,
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+        }, units);
+        var prims = new List<HudPrim>();
+        new HudPresentationLayer().Present(units, new HudPresentationContext
+        {
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+            Color = opt.Color,
+            LineWidth = Math.Max(1.0, 0.05 * pxDeg),
+            FontSize = 0.55 * pxDeg,
+        }, prims);
+        return prims;
+    }
+
     private static List<HudPrim> BuildEngineFpmPrims(HudOptions opt, TelemetrySnapshot snap,
-        HudConfig cfg, int w, int h, double pxDeg)
+        HudCalibration cal, HudConfig cfg, int w, int h, double pxDeg)
     {
         var units = new List<HudUnit>();
         new EngineFpmFeature
@@ -6380,6 +6425,8 @@ public static partial class Program
             AosDeg = snap.AosDeg,
             AosSign = opt.FpmAosSign,
             TrimDeg = opt.FpmTrimDeg,
+            CenterOffsetXDeg = cal.CenterOffsetX / pxDeg,
+            CenterOffsetYDeg = cal.CenterOffsetY / pxDeg - cal.LayoutOffsetYDeg,
             ShowFpm = opt.ShowFpm,
         }.Collect(new HudFeatureContext
         {

@@ -487,3 +487,13 @@ The 1.0 goal is now:
 - `HudPresentationLayer` now supports `Circle` and `Polyline` primitives.
 - Old FPM path remains default; `WTHUD_ENGINE_FPM=1` or `fpm` switch selects engine.
 - Editor feature window exposes the `fpm` switch.
+
+
+## Bank scale migration
+
+- `EngineBankScaleFeature` emits ticks/labels/pointer/value/sign units.
+- Engine path uses the legacy raw `snapshot.BankDeg ?? 0` source for compatibility.
+- Preview parity: old vs engine bank scale is pixel-identical (`diff_pixels=0`).
+- FPM migration is also pixel-identical after applying calibrated center offsets
+  (`CenterOffsetX/Y` and `LayoutOffsetYDeg`).
+- `WTHUD_ENGINE_BANK=1` or `bankScale` switch selects the engine path; old path remains default.

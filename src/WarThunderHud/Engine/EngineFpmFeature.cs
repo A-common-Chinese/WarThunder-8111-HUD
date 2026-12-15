@@ -14,6 +14,8 @@ internal sealed class EngineFpmFeature : IHudFeature
     public double AosDeg { get; set; }
     public double AosSign { get; set; } = 1;
     public double TrimDeg { get; set; }
+    public double CenterOffsetXDeg { get; set; }
+    public double CenterOffsetYDeg { get; set; }
     public bool ShowFpm { get; set; } = true;
 
     public string Id => "fpm";
@@ -21,8 +23,8 @@ internal sealed class EngineFpmFeature : IHudFeature
     public void Collect(HudFeatureContext context, ICollection<HudUnit> output)
     {
         if (!ShowFpm) return;
-        var fx = AosDeg * AosSign;
-        var fy = AoaDeg + TrimDeg;
+        var fx = AosDeg * AosSign + CenterOffsetXDeg;
+        var fy = AoaDeg + TrimDeg + CenterOffsetYDeg;
         const double r = 0.7;
         output.Add(Unit("engine.fpm.circle", fx, fy, HudUnitPrimitive.Circle,
             new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)

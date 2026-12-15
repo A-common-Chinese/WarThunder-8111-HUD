@@ -35,6 +35,7 @@ feature reaches visual parity.
 | `navigation` | `navFriendly` / `navUnits` / `edgeReturn` | `EngineNavigationFeature` |
 | `heading` | `AddHeadingTape` | `EngineHeadingFeature` (wrap 360) |
 | `fpm` | `AddFpm` | `EngineFpmFeature` |
+| `bankScale` | `AddBankScale` | `EngineBankScaleFeature` |
 
 ## Environment override
 
