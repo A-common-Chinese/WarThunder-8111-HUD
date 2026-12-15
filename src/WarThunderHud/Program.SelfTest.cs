@@ -3959,6 +3959,36 @@ public static partial class Program
             HudPrimSnapshot.Compute(gaugePrimsDirect)
             == "65a674af4316919ea7efff4284a17be1309cc4662ef50391d2998a856fc909f7");
 
+        var animatedUnit = new HudUnit
+        {
+            Id = "anim.blink", Source = "selftest.anim", Primitive = HudUnitPrimitive.Text,
+            Text = "BLINK", AnimationId = "blink-slow",
+        };
+        var animatedPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { animatedUnit }, new HudPresentationContext
+        {
+            WidthPx = 1000, HeightPx = 600, PxPerDeg = 10, AnimationTimeSeconds = 1.25,
+        }, animatedPrims);
+        Check("engine: blink animation fades unit prims",
+            animatedPrims.Count == 1 && animatedPrims[0].Color.A == 38);
+        var slideUnit = new HudUnit
+        {
+            Id = "anim.slide", Source = "selftest.anim", Primitive = HudUnitPrimitive.Text,
+            Text = "SLIDE", AnimationId = "slide-in",
+        };
+        var slideStart = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { slideUnit }, new HudPresentationContext
+        {
+            WidthPx = 1000, HeightPx = 600, PxPerDeg = 10, AnimationTimeSeconds = 0.0,
+        }, slideStart);
+        var slideMid = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { slideUnit }, new HudPresentationContext
+        {
+            WidthPx = 1000, HeightPx = 600, PxPerDeg = 10, AnimationTimeSeconds = 0.35,
+        }, slideMid);
+        Check("engine: keyframe animation hides at start and restores at keyframe",
+            slideStart.Count == 0 && slideMid.Count == 1);
+
         var groupUnit = new HudUnit
         {
             Id = "group.test", Source = "selftest.group", Primitive = HudUnitPrimitive.Group,
@@ -3976,6 +4006,13 @@ public static partial class Program
             PxPerDeg = 10,
         }, groupPrims);
         Check("engine: group presents children once", groupPrims.Count == 2);
+        groupUnit.AnimationId = "pulse-soft";
+        var groupAnimatedPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { groupUnit }, new HudPresentationContext
+        {
+            WidthPx = 1000, HeightPx = 600, PxPerDeg = 10, AnimationTimeSeconds = 0.25,
+        }, groupAnimatedPrims);
+        Check("engine: animated group presents children once", groupAnimatedPrims.Count == 2);
 
         var attitudeUnits = new List<HudUnit>();
         new EngineAttitudeFeature { PitchDeg = 8, BankDeg = 24, AttAlpha = 1 }.Collect(new HudFeatureContext

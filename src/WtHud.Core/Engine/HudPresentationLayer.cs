@@ -17,6 +17,7 @@ public sealed class HudPresentationContext
     public double FontSize { get; init; } = 14;
     public bool AimMode { get; init; }
     public HudEvalContext? Eval { get; init; }
+    public double? AnimationTimeSeconds { get; init; }
 }
 
 /// <summary>
@@ -62,40 +63,48 @@ public sealed class HudPresentationLayer
             ? unit
             : CloneWithPlacement(unit, placement);
         var (x, y) = ResolveAnchor(placement, context);
+        var isGroup = unit.Primitive == HudUnitPrimitive.Group;
+        ICollection<HudPrim> sink = isGroup ? output : new List<HudPrim>();
 
         switch (unit.Primitive)
         {
             case HudUnitPrimitive.Text:
-                output.Add(TextPrim(renderUnit, context, x, y));
+                sink.Add(TextPrim(renderUnit, context, x, y));
                 break;
             case HudUnitPrimitive.Bracket:
-                AddBracket(output, renderUnit, context, x, y);
+                AddBracket(sink, renderUnit, context, x, y);
                 break;
             case HudUnitPrimitive.Marker:
-                AddMarker(output, renderUnit, context, x, y);
+                AddMarker(sink, renderUnit, context, x, y);
                 break;
             case HudUnitPrimitive.Box:
-                AddBox(output, renderUnit, context, x, y);
+                AddBox(sink, renderUnit, context, x, y);
                 break;
             case HudUnitPrimitive.Line:
-                AddLine(output, renderUnit, context, x, y);
+                AddLine(sink, renderUnit, context, x, y);
                 break;
             case HudUnitPrimitive.Tape:
-                AddTape(output, renderUnit, context, x, y);
+                AddTape(sink, renderUnit, context, x, y);
                 break;
             case HudUnitPrimitive.Gauge:
-                AddGauge(output, renderUnit, context, x, y);
+                AddGauge(sink, renderUnit, context, x, y);
                 break;
             case HudUnitPrimitive.Circle:
-                AddCircle(output, renderUnit, context, x, y);
+                AddCircle(sink, renderUnit, context, x, y);
                 break;
             case HudUnitPrimitive.Polyline:
-                AddPolyline(output, renderUnit, context, x, y);
+                AddPolyline(sink, renderUnit, context, x, y);
                 break;
             case HudUnitPrimitive.Group:
                 foreach (var child in unit.Children)
                     PresentUnit(child, context, output);
                 break;
+        }
+
+        if (!isGroup && sink is List<HudPrim> local)
+        {
+            HudAnimate.Apply(local, unit, context);
+            foreach (var prim in local) output.Add(prim);
         }
     }
 

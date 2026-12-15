@@ -507,3 +507,11 @@ The 1.0 goal is now:
 - `WTHUD_ENGINE_ATTITUDE=1` / `attitude` switch selects the engine path.
 - Preview old-vs-engine difference is currently 624 pixels in the center area (text/parity
   still being tuned); default parity remains OK.
+
+
+## Engine animation
+
+- `HudAnimate` resolves `HudUnit.AnimationId` via shared presets (blink/pulse/keyframes).
+- Presentation applies per-unit alpha/offset/scale to that unit's primitives.
+- `HudPresentationContext.AnimationTimeSeconds` supports deterministic tests.
+- Group children animate independently; fixed the group+animation double-add crash.

@@ -135,7 +135,8 @@ internal static class EngineExamples
     {
         var units = new List<HudUnit>
         {
-            Text("showcase.title", "ENGINE SHOWCASE", HudAnchor.TopCenter, 0, 4, 1.6),
+            Text("showcase.title", "ENGINE SHOWCASE", HudAnchor.TopCenter, 0, 4, 1.6,
+                animationId: "pulse-soft"),
             Text("showcase.ias.label", "IAS", HudAnchor.TopLeft, 4, 6, 1.0),
             Text("showcase.ias.value", "", HudAnchor.TopLeft, 4, 8, 1.3,
                 expression: "ias"),
@@ -269,7 +270,7 @@ internal static class EngineExamples
     }
 
     private static HudUnit Text(string id, string text, HudAnchor anchor, double x, double y,
-                                double fontScale, string? expression = null)
+                                double fontScale, string? expression = null, string? animationId = null)
     {
         var unit = new HudUnit
         {
@@ -289,6 +290,8 @@ internal static class EngineExamples
         };
         if (!string.IsNullOrWhiteSpace(expression))
             unit.Data["textExpression"] = HudValue.FromText(expression);
+        if (!string.IsNullOrWhiteSpace(animationId))
+            unit.AnimationId = animationId;
         return unit;
     }
 }
