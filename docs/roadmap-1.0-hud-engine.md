@@ -515,3 +515,13 @@ The 1.0 goal is now:
 - Presentation applies per-unit alpha/offset/scale to that unit's primitives.
 - `HudPresentationContext.AnimationTimeSeconds` supports deterministic tests.
 - Group children animate independently; fixed the group+animation double-add crash.
+
+
+## Heading tape parity
+
+- `EngineHeadingFeature` now mirrors legacy tape geometry: axis, 10-degree ticks,
+  30-degree major labels (`00` style), current mark, 3-digit current heading and optional
+  target mark.
+- Preview old-vs-engine difference dropped from 2126 to 185 pixels (text antialias/rounding);
+  geometry and ticks match.
+- `HudDraw.Tape` keeps `Wrap` support for custom cyclic tapes.

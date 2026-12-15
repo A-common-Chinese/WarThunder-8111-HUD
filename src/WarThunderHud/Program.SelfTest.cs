@@ -4090,10 +4090,11 @@ public static partial class Program
             Snapshot = new TelemetrySnapshot { Valid = true, HeadingDeg = 355 },
             Config = new HudConfig(),
         }, headingUnits);
-        Check("engine: heading feature emits wrap tape unit",
-            headingUnits.Count == 1
-            && Math.Abs(headingUnits[0].Data["value"].AsNumber() - 355) < 1e-9
-            && Math.Abs(headingUnits[0].Data["wrap"].AsNumber() - 360) < 1e-9);
+        Check("engine: heading feature emits tape, ticks, mark and value",
+            headingUnits.Count >= 6
+            && headingUnits.Any(u => u.Id == "engine.heading.axis")
+            && headingUnits.Any(u => u.Id == "engine.heading.currentMark")
+            && headingUnits.Any(u => u.Id == "engine.heading.value" && u.Text == "355"));
 
         var gaugeUnit = new HudUnit
         {

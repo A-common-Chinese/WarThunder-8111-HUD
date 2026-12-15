@@ -2711,7 +2711,7 @@ public static partial class Program
                 }
                 if (draw && engineHeading)
                 {
-                    prims.AddRange(BuildEngineHeadingPrims(opt, snap, cfg, w, h, cal.EffectivePxPerDeg(h)));
+                    prims.AddRange(BuildEngineHeadingPrims(opt, snap, cal, cfg, w, h, cal.EffectivePxPerDeg(h)));
                 }
                 if (draw && engineFpm)
                 {
@@ -6334,7 +6334,7 @@ public static partial class Program
         if (previewEngineNav)
             prims.AddRange(BuildEngineNavigationPrims(opt, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
         if (previewEngineHeading)
-            prims.AddRange(BuildEngineHeadingPrims(opt, snap, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
+            prims.AddRange(BuildEngineHeadingPrims(opt, snap, previewCal, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
         if (previewEngineFpm)
             prims.AddRange(BuildEngineFpmPrims(opt, snap, previewCal, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
         if (previewEngineBank)
@@ -6504,10 +6504,20 @@ public static partial class Program
     }
 
     private static List<HudPrim> BuildEngineHeadingPrims(HudOptions opt, TelemetrySnapshot snap,
-        HudConfig cfg, int w, int h, double pxDeg)
+        HudCalibration cal, HudConfig cfg, int w, int h, double pxDeg)
     {
         var units = new List<HudUnit>();
-        new EngineHeadingFeature { HeadingDeg = snap.HeadingDeg }.Collect(new HudFeatureContext
+        new EngineHeadingFeature
+        {
+            HeadingDeg = snap.HeadingDeg,
+            TargetHeadingDeg = opt.TargetHeadingDeg,
+            CenterOffsetXDeg = cal.CenterOffsetX / pxDeg,
+            CenterOffsetYDeg = cal.CenterOffsetY / pxDeg - cal.LayoutOffsetYDeg
+                               - 12.5 - opt.Layout.HeadingOffsetY,
+            HeadingScale = opt.Layout.HeadingScale,
+            Color = opt.Color,
+            WarnColor = opt.WarnColor,
+        }.Collect(new HudFeatureContext
         {
             Snapshot = snap,
             Config = cfg,
