@@ -4258,9 +4258,10 @@ public static partial class Program
             Config = new HudConfig(),
         }, dataBlockUnits);
         Check("engine: data block becomes readout units",
-            dataBlockUnits.Count == 4
-            && dataBlockUnits.Any(u => u.Id == "engine.dataBlock.g")
-            && dataBlockUnits[0].Placement.Anchor == HudAnchor.BottomLeft);
+            dataBlockUnits.Count == 8
+            && dataBlockUnits.Any(u => u.Id == "engine.dataBlock.g.label")
+            && dataBlockUnits.Any(u => u.Id == "engine.dataBlock.g.value")
+            && dataBlockUnits[0].Placement.Anchor == HudAnchor.Center);
 
         var staticUnits = new List<HudUnit>();
         new StaticHudUnitFeature { Units = formationUnits }.Collect(new HudFeatureContext

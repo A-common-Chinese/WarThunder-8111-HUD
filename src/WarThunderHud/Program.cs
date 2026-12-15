@@ -2697,7 +2697,7 @@ public static partial class Program
                 }
                 if (draw && engineData && opt.ShowDataBlock)
                 {
-                    prims.AddRange(BuildEngineDataBlockPrims(opt, snap, cfg, w, h, cal.EffectivePxPerDeg(h)));
+                    prims.AddRange(BuildEngineDataBlockPrims(opt, snap, cal, cfg, w, h, cal.EffectivePxPerDeg(h)));
                 }
                 if (draw && customDocuments.Count > 0)
                 {
@@ -6336,7 +6336,7 @@ public static partial class Program
         if (previewEngineTapes)
             prims.AddRange(BuildEngineTapePrims(opt, snap, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
         if (previewEngineData && opt.ShowDataBlock)
-            prims.AddRange(BuildEngineDataBlockPrims(opt, snap, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
+            prims.AddRange(BuildEngineDataBlockPrims(opt, snap, previewCal, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
         if (previewEngineAlerts && !opt.OnlyAlerts)
             prims.AddRange(BuildEngineAlertPrims(opt, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
         if (previewEngineNav)
@@ -6656,10 +6656,27 @@ public static partial class Program
     }
 
     private static List<HudPrim> BuildEngineDataBlockPrims(HudOptions opt, TelemetrySnapshot snap,
-        HudConfig cfg, int w, int h, double pxDeg)
+        HudCalibration cal, HudConfig cfg, int w, int h, double pxDeg)
     {
+        var blend = opt.ZoomBlend <= 0 ? 0 : opt.ZoomBlend >= 1 ? 1 : opt.ZoomBlend * opt.ZoomBlend * (3 - 2 * opt.ZoomBlend);
         var units = new List<HudUnit>();
-        new EngineDataBlockFeature().Collect(new HudFeatureContext
+        new EngineDataBlockFeature
+        {
+            NyG = snap.NyG,
+            AoaDeg = snap.AoaDeg,
+            AltM = snap.AltM,
+            EnduranceSeconds = opt.EnduranceSeconds,
+            GridText = opt.GridText,
+            LengthUnit = opt.LengthUnit,
+            DataBlockScale = opt.Layout.DataBlockScale,
+            DataBlockOffsetY = opt.Layout.DataBlockOffsetY,
+            Blend = blend,
+            CenterOffsetXDeg = cal.CenterOffsetX / pxDeg,
+            CenterOffsetYDeg = cal.CenterOffsetY / pxDeg - cal.LayoutOffsetYDeg,
+            Color = opt.Color,
+            WarnColor = opt.WarnColor,
+            DangerColor = opt.DangerColor,
+        }.Collect(new HudFeatureContext
         {
             Snapshot = snap,
             Config = cfg,
@@ -6674,7 +6691,8 @@ public static partial class Program
             HeightPx = h,
             PxPerDeg = pxDeg,
             Color = opt.Color,
-            FontSize = Math.Max(8, 0.55 * pxDeg),
+            LineWidth = Math.Max(1.0, 0.05 * pxDeg),
+            FontSize = 0.72 * pxDeg,
         }, prims);
         return prims;
     }

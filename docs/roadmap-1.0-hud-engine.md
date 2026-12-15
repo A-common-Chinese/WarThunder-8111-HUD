@@ -534,3 +534,11 @@ The 1.0 goal is now:
 - `alerts` now only owns speed alerts; `status` owns `bottomAlerts` (avoids duplicate boxes).
 - Preview parity: `gear` variant `diff_pixels=0`; `cfg` variant `diff_pixels=0`.
 - `WTHUD_ENGINE_STATUS=1` / `status` switch selects the engine path.
+
+
+## Data block parity
+
+- `EngineDataBlockFeature` now mirrors legacy row layout: G / AOA / FUEL (endurance) / ALT /
+  optional GRID, label/value alignment, colors and row height.
+- Uses calibrated center + `DataBlockScale` / `DataBlockOffsetY` / blend.
+- Preview old-vs-engine data block is pixel-identical (`diff_pixels=0`).
