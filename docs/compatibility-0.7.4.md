@@ -44,3 +44,19 @@ after `Diag`, so existing page indices and preview shortcuts do not shift.
 The engine page writes `hud-features.json` immediately and displays `RESTART` because the
 engine switches are read when the overlay starts. Legacy MFD pages continue to save
 `hud-config.json` exactly as before.
+
+
+## MFD compatibility check
+
+Compared against the 0.7.4 portable binary with no `mfd-pages.json` present:
+
+| View | Result |
+|---|---|
+| MFD pages 0-10 (`显示` through `诊断`) | pixel-identical SHA256 |
+| Main menu page 1 | pixel-identical |
+| `help` / `shape` / `dl` / `diag` / `panelset` | pixel-identical |
+| Main menu page 2 | differs only because the new `HUD 引擎` page is appended after `诊断` |
+
+The 11 legacy pages keep their original indices. The new engine page is the 12th page and is
+the only intentional menu change. Removing `mfd-pages.json` makes the current binary use the
+code-built pages and match 0.7.4 output.
