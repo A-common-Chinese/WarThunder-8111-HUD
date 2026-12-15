@@ -542,3 +542,13 @@ The 1.0 goal is now:
   optional GRID, label/value alignment, colors and row height.
 - Uses calibrated center + `DataBlockScale` / `DataBlockOffsetY` / blend.
 - Preview old-vs-engine data block is pixel-identical (`diff_pixels=0`).
+
+
+## Alerts/status parity
+
+- `EngineAlertFeature` now mirrors legacy REDUCE SPEED / STALL boxes (fixed width, .92 font,
+  250/220 ms blink, tape-column positions).
+- `EngineStatusFeature` uses the 2-arg pixel box width for PULL UP / SINK RATE / NOTICE.
+- Debug early paths (`OnlyAlerts` / `OnlyConfigBoxes`) now honor engine alert/status flags.
+- Preview variants `speed`, `stall`, `stallaoa`, `pullup`, `pullupall`, `sink`, `bingo`,
+  `aoa`, `gear`, `cfg`: old-vs-engine `diff_pixels=0`.

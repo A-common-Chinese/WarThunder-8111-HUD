@@ -2703,9 +2703,9 @@ public static partial class Program
                 {
                     prims.AddRange(BuildEngineCustomPrims(customDocuments, opt, cfg, engineEval, w, h, cal.EffectivePxPerDeg(h)));
                 }
-                if (draw && engineAlerts && !opt.OnlyAlerts)
+                if (draw && engineAlerts)
                 {
-                    prims.AddRange(BuildEngineAlertPrims(opt, cfg, w, h, cal.EffectivePxPerDeg(h)));
+                    prims.AddRange(BuildEngineAlertPrims(opt, cal, cfg, w, h, cal.EffectivePxPerDeg(h)));
                 }
                 if (draw && engineNavigation)
                 {
@@ -2729,7 +2729,7 @@ public static partial class Program
                     prims.AddRange(BuildEngineAttitudePrims(opt, shown, cal, cfg, w, h,
                         cal.EffectivePxPerDeg(h)));
                 }
-                if (draw && engineStatus && !opt.OnlyConfigBoxes && !opt.OnlyAlerts)
+                if (draw && engineStatus)
                 {
                     prims.AddRange(BuildEngineStatusPrims(opt, cal, cfg, w, h, cal.EffectivePxPerDeg(h)));
                 }
@@ -6337,8 +6337,8 @@ public static partial class Program
             prims.AddRange(BuildEngineTapePrims(opt, snap, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
         if (previewEngineData && opt.ShowDataBlock)
             prims.AddRange(BuildEngineDataBlockPrims(opt, snap, previewCal, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
-        if (previewEngineAlerts && !opt.OnlyAlerts)
-            prims.AddRange(BuildEngineAlertPrims(opt, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
+        if (previewEngineAlerts)
+            prims.AddRange(BuildEngineAlertPrims(opt, previewCal, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
         if (previewEngineNav)
             prims.AddRange(BuildEngineNavigationPrims(opt, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
         if (previewEngineHeading)
@@ -6351,12 +6351,12 @@ public static partial class Program
         if (previewEngineAttitude)
             prims.AddRange(BuildEngineAttitudePrims(opt, att, previewCal, pcfg, w, h,
                 previewCal.EffectivePxPerDeg(h)));
-        if (previewEngineStatus && !opt.OnlyConfigBoxes && !opt.OnlyAlerts)
+        if (previewEngineStatus)
             prims.AddRange(BuildEngineStatusPrims(opt, previewCal, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
 
         if (Environment.GetEnvironmentVariable("WT_PREVIEW_DUMP") == "1")
         {
-            foreach (var p in prims.Where(p => p.ModuleId is "pitchLadder" or "horizon" or "attitude" or "heading" or "bottomAlerts" or "status"))
+            foreach (var p in prims.Where(p => p.ModuleId is "pitchLadder" or "horizon" or "attitude" or "heading" or "bottomAlerts" or "status" or "speedAlerts" or "alerts"))
                 Console.WriteLine($"PRIM|{p.ModuleId}|{p.Kind}|fs={p.FontSize:F3}|w={p.Width:F3}|al={p.Align}|t={p.Text}|" +
                     string.Join(";", p.Points.Select(q => $"{q.X:F2},{q.Y:F2}")));
         }
@@ -6369,12 +6369,16 @@ public static partial class Program
         return 0;
     }
 
-    private static List<HudPrim> BuildEngineAlertPrims(HudOptions opt, HudConfig cfg, int w, int h, double pxDeg)
+    private static List<HudPrim> BuildEngineAlertPrims(HudOptions opt, HudCalibration cal,
+        HudConfig cfg, int w, int h, double pxDeg)
     {
         var feature = new EngineAlertFeature
         {
             Overspeed = opt.OverspeedAlert,
-            Stall = opt.StallWarnLevel > 0,
+            StallLevel = opt.StallWarnLevel,
+            ForceTransitVisible = opt.ForceTransitVisible,
+            CenterOffsetXDeg = cal.CenterOffsetX / pxDeg,
+            CenterOffsetYDeg = cal.CenterOffsetY / pxDeg - cal.LayoutOffsetYDeg,
             WarnColor = opt.WarnColor,
             DangerColor = opt.DangerColor,
         };
@@ -6394,7 +6398,8 @@ public static partial class Program
             HeightPx = h,
             PxPerDeg = pxDeg,
             Color = opt.Color,
-            FontSize = Math.Max(8, 0.55 * pxDeg),
+            LineWidth = Math.Max(1.0, 0.05 * pxDeg),
+            FontSize = 0.72 * pxDeg,
         }, prims);
         return prims;
     }

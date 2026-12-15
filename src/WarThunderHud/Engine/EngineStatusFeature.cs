@@ -125,7 +125,7 @@ internal sealed class EngineStatusFeature : IHudFeature
         {
             var text = L10n.Get(LangScope.Alerts, "pullup");
             var fontT = 0.72 * px;
-            var width = BoxWidthDeg(text, fontT, px, 0);
+            var width = PixelBoxWidthDeg(text, fontT, px);
             Boxed("pullup", -width / 2, 2.6, width, text, fontT, DangerColor,
                 Math.Max(1.0, 0.05 * px));
         }
@@ -133,7 +133,7 @@ internal sealed class EngineStatusFeature : IHudFeature
         {
             var text = L10n.Get(LangScope.Alerts, "sinkrate");
             var fontT = 0.72 * px;
-            var width = BoxWidthDeg(text, fontT, px, 0);
+            var width = PixelBoxWidthDeg(text, fontT, px);
             Boxed("sinkrate", -width / 2, 4.8, width, text, fontT, WarnColor,
                 Math.Max(1.0, 0.05 * px));
         }
@@ -142,7 +142,7 @@ internal sealed class EngineStatusFeature : IHudFeature
         {
             var fontN = 0.72 * px * 0.92;
             var color = NoticeWarn ? WarnColor : Fade(Color, 0.95);
-            var width = BoxWidthDeg(NoticeText, fontN, px, 0);
+            var width = PixelBoxWidthDeg(NoticeText, fontN, px);
             Boxed("notice", -width / 2, 14.4 + 2.0 * Blend, width, NoticeText, fontN, color,
                 Math.Max(1.0, 0.045 * px));
         }
@@ -213,6 +213,12 @@ internal sealed class EngineStatusFeature : IHudFeature
         double w = 0;
         foreach (var ch in text) w += ch < 0x80 ? 0.62 : 1.0;
         return w;
+    }
+
+    private static double PixelBoxWidthDeg(string text, double fontSize, double pxDeg)
+    {
+        var widthPx = Math.Max(fontSize * 2.0, TextWidthEm(text) * fontSize + fontSize * 0.35);
+        return widthPx / Math.Max(1.0, pxDeg);
     }
 
     private static double BoxWidthDeg(string text, double fontSize, double pxDeg, double minimum)

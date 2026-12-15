@@ -4231,25 +4231,19 @@ public static partial class Program
         new EngineAlertFeature
         {
             Overspeed = true,
-            Stall = true,
-            PullUp = true,
-            SinkRate = true,
-            BingoFuel = true,
-            AoaWarn = true,
-            GearTransit = true,
-            GearText = "GEAR",
-            Notice = "NOTICE",
+            StallLevel = 2,
+            ForceTransitVisible = true,
+            NowTicks = 1000,
         }.Collect(new HudFeatureContext
         {
             Snapshot = new TelemetrySnapshot { Valid = true },
             Config = new HudConfig(),
+            PxPerDeg = 16,
         }, alertUnits);
-        Check("engine: alert feature emits warning units",
-            alertUnits.Count >= 8
-            && alertUnits.Any(u => u.Text == "OVERSPEED")
-            && alertUnits.Any(u => u.Text == "PULL UP")
-            && alertUnits.Any(u => u.Text == "GEAR")
-            && alertUnits.Any(u => u.Text == "NOTICE"));
+        Check("engine: alert feature emits speed warning boxes",
+            alertUnits.Count == 8
+            && alertUnits.Count(u => u.Primitive == HudUnitPrimitive.Box) == 4
+            && alertUnits.Count(u => u.Primitive == HudUnitPrimitive.Text) == 4);
 
         var dataBlockUnits = new List<HudUnit>();
         new EngineDataBlockFeature().Collect(new HudFeatureContext

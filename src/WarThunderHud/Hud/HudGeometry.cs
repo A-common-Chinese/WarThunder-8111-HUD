@@ -978,17 +978,24 @@ public sealed class HudGeometry
 
         if (_opt.OnlyAlerts)
         {
-            TagLastText("bottomAlerts", "gearFlaps", () => AddGearFlaps(prims, cx, cy, pxDeg, font));
-            TagLastText("bottomAlerts", "terrain", () => AddTerrainAlerts(prims, cx, cy, pxDeg, font));
-            TagLastText("speedAlerts", "text", () => AddStallAlert(prims, cx, cy, pxDeg, font));
-            TagLastText("speedAlerts", "text", () => AddOverspeedAlert(prims, cx, cy, pxDeg, font));
-            TagLastText("bottomAlerts", "notice", () => AddNotice(prims, cx, cy, pxDeg, font));
+            if (!_opt.UseEngineStatus)
+            {
+                TagLastText("bottomAlerts", "gearFlaps", () => AddGearFlaps(prims, cx, cy, pxDeg, font));
+                TagLastText("bottomAlerts", "terrain", () => AddTerrainAlerts(prims, cx, cy, pxDeg, font));
+                TagLastText("bottomAlerts", "notice", () => AddNotice(prims, cx, cy, pxDeg, font));
+            }
+            if (!_opt.UseEngineAlerts)
+            {
+                TagLastText("speedAlerts", "text", () => AddStallAlert(prims, cx, cy, pxDeg, font));
+                TagLastText("speedAlerts", "text", () => AddOverspeedAlert(prims, cx, cy, pxDeg, font));
+            }
             return prims;
         }
 
         if (_opt.OnlyConfigBoxes)
         {
-            TagLastText("bottomAlerts", "gearFlaps", () => AddGearFlaps(prims, cx, cy, pxDeg, font));
+            if (!_opt.UseEngineStatus)
+                TagLastText("bottomAlerts", "gearFlaps", () => AddGearFlaps(prims, cx, cy, pxDeg, font));
             return prims;
         }
 
