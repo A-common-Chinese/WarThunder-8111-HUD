@@ -100,6 +100,27 @@ public static class HudCustomizationRenderer
     }
 
     /// <summary>把 Group / Region / Module 的 aim 覆盖叠加到模块变换上。</summary>
+    /// <summary>
+    /// Apply only module visibility rules to engine prims. Engine features already place
+    /// themselves with layout offsets, so full transforms must not be applied twice.
+    /// </summary>
+    public static List<HudPrim> FilterVisible(List<HudPrim> prims, HudCustomizationSet? set,
+        HudEvalContext context, bool debugForceVisible = false)
+    {
+        if (set?.EffectiveLayout is null || prims.Count == 0) return prims;
+        var transforms = HudLayoutResolver.Resolve(set.EffectiveLayout, context);
+        if (transforms.Count == 0) return prims;
+        var result = new List<HudPrim>(prims.Count);
+        foreach (var prim in prims)
+        {
+            if (string.IsNullOrEmpty(prim.ModuleId)
+                || !transforms.TryGetValue(prim.ModuleId, out var transform)
+                || debugForceVisible || transform.Visible)
+                result.Add(prim);
+        }
+        return result;
+    }
+
     private static List<HudPrim> ApplySlotAnimations(List<HudPrim> prims, HudLayoutFile layout,
         HudEvalContext context, double pixelsPerDegree)
     {

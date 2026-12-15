@@ -43,7 +43,7 @@ internal sealed class EngineNavigationFeature : IHudFeature
         if (!string.IsNullOrEmpty(FriendlyText))
         {
             output.Add(Text("engine.nav.friendly", x, y, FriendlyText,
-                FontScale(0.55 * px * NavScale, px), Fade(Color, 0.85)));
+                FontScale(0.55 * px * NavScale, px), Fade(Color, 0.85), "left", "navFriendly"));
             y += 1.55;
         }
         if (EnemyLinePresent) y += 1.55;
@@ -52,7 +52,7 @@ internal sealed class EngineNavigationFeature : IHudFeature
         {
             if (string.IsNullOrEmpty(unit)) continue;
             output.Add(Text("engine.nav.unit." + output.Count, x, y, unit,
-                FontScale(0.55 * px * NavScale * 0.92, px), Fade(Color, 0.80)));
+                FontScale(0.55 * px * NavScale * 0.92, px), Fade(Color, 0.80), "left", "navUnits"));
             y += 1.45;
         }
 
@@ -69,7 +69,7 @@ internal sealed class EngineNavigationFeature : IHudFeature
         output.Add(new HudUnit
         {
             Id = "engine.nav.edge.box",
-            Source = Id,
+            Source = "edgeReturn",
             Role = HudUnitRole.Alert,
             Primitive = HudUnitPrimitive.Box,
             Placement = new HudUnitPlacement
@@ -86,14 +86,14 @@ internal sealed class EngineNavigationFeature : IHudFeature
             },
         });
         output.Add(Text("engine.nav.edge.text", 0, cy, text,
-            FontScale(edgeFont, px), DangerColor, "center"));
+            FontScale(edgeFont, px), DangerColor, "center", "edgeReturn"));
     }
 
     private HudUnit Text(string id, double x, double y, string text, double fontScale, HudColor color,
-                         string align = "left") => new()
+                         string align = "left", string moduleId = "navigation") => new()
     {
         Id = id,
-        Source = Id,
+        Source = moduleId,
         Role = HudUnitRole.Readout,
         Primitive = HudUnitPrimitive.Text,
         Text = text,

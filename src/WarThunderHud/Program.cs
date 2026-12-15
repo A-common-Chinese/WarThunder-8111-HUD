@@ -2707,7 +2707,7 @@ public static partial class Program
                 {
                     prims.AddRange(BuildEngineAlertPrims(opt, cal, cfg, w, h, cal.EffectivePxPerDeg(h)));
                 }
-                if (draw && engineNavigation)
+                if (draw && engineNavigation && !opt.FormationOnly)
                 {
                     prims.AddRange(BuildEngineNavigationPrims(opt, cal, cfg, w, h, cal.EffectivePxPerDeg(h)));
                 }
@@ -2733,6 +2733,9 @@ public static partial class Program
                 {
                     prims.AddRange(BuildEngineStatusPrims(opt, cal, cfg, w, h, cal.EffectivePxPerDeg(h)));
                 }
+                if (draw && CurrentCustomization?.EffectiveLayout is not null && customContext is not null)
+                    prims = WtHud.Customization.HudCustomizationRenderer.FilterVisible(
+                        prims, CurrentCustomization, customContext, cfg.DebugShowAll);
                 long b1 = perf ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                 overlay.Present(prims);
                 if (perf)
@@ -6339,7 +6342,7 @@ public static partial class Program
             prims.AddRange(BuildEngineDataBlockPrims(opt, snap, previewCal, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
         if (previewEngineAlerts)
             prims.AddRange(BuildEngineAlertPrims(opt, previewCal, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
-        if (previewEngineNav)
+        if (previewEngineNav && !opt.FormationOnly)
             prims.AddRange(BuildEngineNavigationPrims(opt, previewCal, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
         if (previewEngineHeading)
             prims.AddRange(BuildEngineHeadingPrims(opt, snap, previewCal, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
@@ -6353,6 +6356,9 @@ public static partial class Program
                 previewCal.EffectivePxPerDeg(h)));
         if (previewEngineStatus)
             prims.AddRange(BuildEngineStatusPrims(opt, previewCal, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
+
+        prims = WtHud.Customization.HudCustomizationRenderer.FilterVisible(
+            prims, previewCustom, previewContext);
 
         if (Environment.GetEnvironmentVariable("WT_PREVIEW_DUMP") == "1")
         {

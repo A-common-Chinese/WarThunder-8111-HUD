@@ -578,3 +578,13 @@ The 1.0 goal is now:
   arrows, range labels, lane collision assignment and above-tape placement.
 - Formation guidance and lead-speed readout still come from the legacy guidance path for
   now; `formation` preview is pixel-identical (`diff_pixels=0`).
+
+
+## Edge visibility + engine visibility filter
+
+- `HudCustomizationRenderer.FilterVisible` applies module visibility to engine prims without
+  re-applying layout transforms (engine features already place themselves).
+- Engine navigation tags friendly/units/edge prims with `navFriendly` / `navUnits` /
+  `edgeReturn` module ids; layout visibility (`edgeReturn: false`) now hides engine edge too.
+- `edge` preview is now `diff_pixels=0`; the earlier mismatch was the layout's visibility
+  expression, not a geometry difference.

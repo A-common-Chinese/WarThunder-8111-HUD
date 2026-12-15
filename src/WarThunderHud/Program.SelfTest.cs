@@ -3756,6 +3756,29 @@ public static partial class Program
         Check("engine: radar altitude tape adds RA label",
             radarPrims.Any(p => p.Text == "RA"));
 
+        var visLayout = WtHud.Customization.HudDefaults.CreateLayout();
+        visLayout.Modules["edgeReturn"].Visibility = new WtHud.Customization.HudVisibilitySpec
+        {
+            Expression = "false", Default = true,
+        };
+        var visSet = new WtHud.Customization.HudCustomizationSet
+        {
+            Layout = visLayout,
+            Text = WtHud.Customization.HudDefaults.CreateText(),
+            Theme = WtHud.Customization.HudDefaults.CreateTheme(),
+            BaseDirectory = "",
+            EffectiveLayout = visLayout,
+        };
+        var visPrims = new List<HudPrim>
+        {
+            new() { ModuleId = "edgeReturn", Kind = HudPrimKind.Text, Text = "RETURN" },
+            new() { ModuleId = "navFriendly", Kind = HudPrimKind.Text, Text = "AF" },
+        };
+        var visiblePrims = WtHud.Customization.HudCustomizationRenderer.FilterVisible(
+            visPrims, visSet, new WtHud.Customization.HudEvalContext { Snapshot = new TelemetrySnapshot { Valid = true } });
+        Check("engine: FilterVisible hides modules disabled by layout visibility",
+            visiblePrims.Count == 1 && visiblePrims[0].ModuleId == "navFriendly");
+
         var legacyFormationUnits = new List<HudUnit>();
         new LegacyFormationFeature
         {
