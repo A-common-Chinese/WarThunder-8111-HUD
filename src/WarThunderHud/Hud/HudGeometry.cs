@@ -194,6 +194,9 @@ public sealed class HudOptions
     /// <summary>0.8 engine experiment: draw the bank scale through HudUnits.</summary>
     public bool UseEngineBankScale { get; set; }
 
+    /// <summary>0.8 engine experiment: draw pitch ladder/horizon through HudUnits.</summary>
+    public bool UseEngineAttitude { get; set; }
+
     /// <summary>
     /// 编队状态提示（空 = 不显示）：到位时显示「编队完成」，解除时显示「编队已解除」。
     /// <para>只在事件发生后几秒内出现，不常驻 —— 常驻会变成噪音。</para>
@@ -816,10 +819,10 @@ public sealed class HudGeometry
     {
         switch (moduleId)
         {
-            case "pitchLadder" when _opt.ShowPitchLadder && c.AttAlpha > 0.05:
+            case "pitchLadder" when _opt.ShowPitchLadder && c.AttAlpha > 0.05 && !_opt.UseEngineAttitude:
                 AddPitchLadder(prims, c.Ladder, c.Cx, c.CyLadder, c.PxDeg, c.Line, c.Font, c.AttAlpha, c.LadderStep);
                 break;
-            case "horizon" when _opt.ShowPitchLadder && _opt.ShowHorizon && c.AttAlpha > 0.05:
+            case "horizon" when _opt.ShowPitchLadder && _opt.ShowHorizon && c.AttAlpha > 0.05 && !_opt.UseEngineAttitude:
                 AddHorizon(prims, c.Horizon, c.Cx, c.CyLadder, c.PxDeg, c.Line, c.AttAlpha);
                 break;
             case "bankScale" when _opt.ShowBankScale && c.AttAlpha > 0.05 && !_opt.UseEngineBankScale:

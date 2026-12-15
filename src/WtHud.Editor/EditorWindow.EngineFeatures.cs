@@ -55,6 +55,13 @@ public sealed partial class EditorWindow
             Foreground = EditorUi.Text,
             Margin = new Thickness(0, 0, 0, 16),
         };
+        var attitude = new CheckBox
+        {
+            Content = "姿态梯/地平线：EngineAttitudeFeature",
+            IsChecked = file.IsEnabled("attitude"),
+            Foreground = EditorUi.Text,
+            Margin = new Thickness(0, 0, 0, 8),
+        };
         var bankScale = new CheckBox
         {
             Content = "坡度盘：EngineBankScaleFeature",
@@ -100,6 +107,7 @@ public sealed partial class EditorWindow
         panel.Children.Add(formation);
         panel.Children.Add(tapes);
         panel.Children.Add(dataBlock);
+        panel.Children.Add(attitude);
         panel.Children.Add(bankScale);
         panel.Children.Add(fpm);
         panel.Children.Add(heading);
@@ -172,6 +180,7 @@ public sealed partial class EditorWindow
             file.Set("formation", formation.IsChecked == true);
             file.Set("tapes", tapes.IsChecked == true);
             file.Set("dataBlock", dataBlock.IsChecked == true);
+            file.Set("attitude", attitude.IsChecked == true);
             file.Set("bankScale", bankScale.IsChecked == true);
             file.Set("fpm", fpm.IsChecked == true);
             file.Set("heading", heading.IsChecked == true);

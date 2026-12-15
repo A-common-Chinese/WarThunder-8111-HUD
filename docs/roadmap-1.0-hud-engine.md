@@ -497,3 +497,13 @@ The 1.0 goal is now:
 - FPM migration is also pixel-identical after applying calibrated center offsets
   (`CenterOffsetX/Y` and `LayoutOffsetYDeg`).
 - `WTHUD_ENGINE_BANK=1` or `bankScale` switch selects the engine path; old path remains default.
+
+
+## Attitude migration
+
+- `EngineAttitudeFeature` emits pitch-ladder rungs/hooks/labels, horizon segments and
+  nose-reference lines as HudUnits.
+- `HudPresentationLayer` now honors text `align` and line `lineWidth` data.
+- `WTHUD_ENGINE_ATTITUDE=1` / `attitude` switch selects the engine path.
+- Preview old-vs-engine difference is currently 624 pixels in the center area (text/parity
+  still being tuned); default parity remains OK.

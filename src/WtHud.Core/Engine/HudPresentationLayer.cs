@@ -120,6 +120,12 @@ public sealed class HudPresentationLayer
             SlotId = unit.Id,
             Kind = HudPrimKind.Text,
             Text = text,
+            Align = UnitText(unit, "align", "center") switch
+            {
+                "left" => HudAlign.Left,
+                "right" => HudAlign.Right,
+                _ => HudAlign.Center,
+            },
             Points = { (x, y) },
             FontSize = context.FontSize * EffectiveScale(unit.Placement, context)
                        * UnitValue(unit, "fontScale", 1.0),

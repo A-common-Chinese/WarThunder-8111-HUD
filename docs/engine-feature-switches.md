@@ -36,6 +36,7 @@ feature reaches visual parity.
 | `heading` | `AddHeadingTape` | `EngineHeadingFeature` (wrap 360) |
 | `fpm` | `AddFpm` | `EngineFpmFeature` |
 | `bankScale` | `AddBankScale` | `EngineBankScaleFeature` |
+| `attitude` | `AddPitchLadder` / `AddHorizon` | `EngineAttitudeFeature` |
 
 ## Environment override
 

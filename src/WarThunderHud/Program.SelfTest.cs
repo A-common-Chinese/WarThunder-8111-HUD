@@ -3977,6 +3977,30 @@ public static partial class Program
         }, groupPrims);
         Check("engine: group presents children once", groupPrims.Count == 2);
 
+        var attitudeUnits = new List<HudUnit>();
+        new EngineAttitudeFeature { PitchDeg = 8, BankDeg = 24, AttAlpha = 1 }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = new HudConfig(),
+            PxPerDeg = 16,
+        }, attitudeUnits);
+        var attitudePrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(attitudeUnits, new HudPresentationContext
+        {
+            WidthPx = 1280, HeightPx = 720, PxPerDeg = 16, LineWidth = 1.0, FontSize = 11.52,
+        }, attitudePrims);
+        var hiddenAttitude = new List<HudUnit>();
+        new EngineAttitudeFeature { AttAlpha = 0 }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = new HudConfig(),
+        }, hiddenAttitude);
+        Check("engine: attitude feature emits ladder/horizon and honors alpha",
+            attitudeUnits.Count > 20
+            && attitudePrims.Any(p => p.Kind == HudPrimKind.Line)
+            && attitudePrims.Any(p => p.Kind == HudPrimKind.Text)
+            && hiddenAttitude.Count == 0);
+
         var bankUnits = new List<HudUnit>();
         new EngineBankScaleFeature { BankDeg = 0, AttAlpha = 1 }.Collect(new HudFeatureContext
         {
