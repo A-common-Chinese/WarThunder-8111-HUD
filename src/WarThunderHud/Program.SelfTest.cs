@@ -4036,6 +4036,8 @@ public static partial class Program
             attitudeUnits.Count > 20
             && attitudePrims.Any(p => p.Kind == HudPrimKind.Line)
             && attitudePrims.Any(p => p.Kind == HudPrimKind.Text)
+            && attitudePrims.Any(p => Math.Abs(p.Width - 1.7) < 0.01)
+            && attitudePrims.Any(p => Math.Abs(p.Width - 2.0) < 0.01)
             && hiddenAttitude.Count == 0);
 
         var bankUnits = new List<HudUnit>();

@@ -6344,6 +6344,13 @@ public static partial class Program
             prims.AddRange(BuildEngineAttitudePrims(opt, att, previewCal, pcfg, w, h,
                 previewCal.EffectivePxPerDeg(h)));
 
+        if (Environment.GetEnvironmentVariable("WT_PREVIEW_DUMP") == "1")
+        {
+            foreach (var p in prims.Where(p => p.ModuleId is "pitchLadder" or "horizon" or "attitude"))
+                Console.WriteLine($"PRIM|{p.ModuleId}|{p.Kind}|fs={p.FontSize:F3}|w={p.Width:F3}|al={p.Align}|t={p.Text}|" +
+                    string.Join(";", p.Points.Select(q => $"{q.X:F2},{q.Y:F2}")));
+        }
+
         using var canvas = new HudCanvas(w, h);
         canvas.RenderFrame(18, 22, 26, 255, prims);
         var rgba = canvas.ReadBackRgba();

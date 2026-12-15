@@ -505,8 +505,8 @@ The 1.0 goal is now:
   nose-reference lines as HudUnits.
 - `HudPresentationLayer` now honors text `align` and line `lineWidth` data.
 - `WTHUD_ENGINE_ATTITUDE=1` / `attitude` switch selects the engine path.
-- Preview old-vs-engine difference is currently 624 pixels in the center area (text/parity
-  still being tuned); default parity remains OK.
+- Preview old-vs-engine difference is now `diff_pixels=0` (nose ref/horizon line widths were
+  not applied by the presentation layer; fixed). Default parity remains OK.
 
 
 ## Engine animation
