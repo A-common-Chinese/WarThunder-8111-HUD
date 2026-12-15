@@ -525,3 +525,12 @@ The 1.0 goal is now:
 - Preview old-vs-engine difference is now `diff_pixels=0` after fixing the heading font
   context (`font=0.72*px`, `fontSmall=0.55*px`).
 - `HudDraw.Tape` keeps `Wrap` support for custom cyclic tapes.
+
+
+## Bottom status migration
+
+- `EngineStatusFeature` emits gear/flaps/airbrake boxes, BINGO/AOA, terrain boxes, notice and
+  config-debug lines as Box/Text units.
+- `alerts` now only owns speed alerts; `status` owns `bottomAlerts` (avoids duplicate boxes).
+- Preview parity: `gear` variant `diff_pixels=0`; `cfg` variant `diff_pixels=0`.
+- `WTHUD_ENGINE_STATUS=1` / `status` switch selects the engine path.

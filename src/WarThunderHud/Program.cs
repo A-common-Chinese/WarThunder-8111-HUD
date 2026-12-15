@@ -1133,6 +1133,7 @@ public static partial class Program
         bool engineFpm = FeatureOrEnv("WTHUD_ENGINE_FPM", "fpm");
         bool engineBankScale = FeatureOrEnv("WTHUD_ENGINE_BANK", "bankScale");
         bool engineAttitude = FeatureOrEnv("WTHUD_ENGINE_ATTITUDE", "attitude");
+        bool engineStatus = FeatureOrEnv("WTHUD_ENGINE_STATUS", "status");
         var customPackagesEnabled = engineFeatures.CustomFeatures.Any(f => f.Enabled);
         var loadCustom = engineCustom
                          || (Environment.GetEnvironmentVariable("WTHUD_ENGINE_CUSTOM") != "0"
@@ -2677,6 +2678,7 @@ public static partial class Program
                 opt.UseEngineFpm = engineFpm;
                 opt.UseEngineBankScale = engineBankScale;
                 opt.UseEngineAttitude = engineAttitude;
+                opt.UseEngineStatus = engineStatus;
                 var prims = draw ? geo.Build(snap, shown, w, h) : empty;
                 if (draw && CurrentCustomization?.EffectiveLayout is not null && customContext is not null)
                 {
@@ -2701,7 +2703,7 @@ public static partial class Program
                 {
                     prims.AddRange(BuildEngineCustomPrims(customDocuments, opt, cfg, engineEval, w, h, cal.EffectivePxPerDeg(h)));
                 }
-                if (draw && engineAlerts)
+                if (draw && engineAlerts && !opt.OnlyAlerts)
                 {
                     prims.AddRange(BuildEngineAlertPrims(opt, cfg, w, h, cal.EffectivePxPerDeg(h)));
                 }
@@ -2726,6 +2728,10 @@ public static partial class Program
                 {
                     prims.AddRange(BuildEngineAttitudePrims(opt, shown, cal, cfg, w, h,
                         cal.EffectivePxPerDeg(h)));
+                }
+                if (draw && engineStatus && !opt.OnlyConfigBoxes && !opt.OnlyAlerts)
+                {
+                    prims.AddRange(BuildEngineStatusPrims(opt, cal, cfg, w, h, cal.EffectivePxPerDeg(h)));
                 }
                 long b1 = perf ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                 overlay.Present(prims);
@@ -6032,6 +6038,7 @@ public static partial class Program
         var previewEngineFpm = Environment.GetEnvironmentVariable("WTHUD_ENGINE_FPM") == "1";
         var previewEngineBank = Environment.GetEnvironmentVariable("WTHUD_ENGINE_BANK") == "1";
         var previewEngineAttitude = Environment.GetEnvironmentVariable("WTHUD_ENGINE_ATTITUDE") == "1";
+        var previewEngineStatus = Environment.GetEnvironmentVariable("WTHUD_ENGINE_STATUS") == "1";
         opt.UseEngineFormation = previewEngineFormation;
         opt.UseEngineTapes = previewEngineTapes;
         opt.UseEngineData = previewEngineData;
@@ -6041,6 +6048,7 @@ public static partial class Program
         opt.UseEngineFpm = previewEngineFpm;
         opt.UseEngineBankScale = previewEngineBank;
         opt.UseEngineAttitude = previewEngineAttitude;
+        opt.UseEngineStatus = previewEngineStatus;
         if (variant == "zoom") { opt.ZoomLayout = true; opt.ZoomBlend = 1.0; }
 
         // 单位样张：WT_PREVIEW_UNITS="kt,ft"。★ 必须在所有样张文本之前生效 ——
@@ -6329,7 +6337,7 @@ public static partial class Program
             prims.AddRange(BuildEngineTapePrims(opt, snap, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
         if (previewEngineData && opt.ShowDataBlock)
             prims.AddRange(BuildEngineDataBlockPrims(opt, snap, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
-        if (previewEngineAlerts)
+        if (previewEngineAlerts && !opt.OnlyAlerts)
             prims.AddRange(BuildEngineAlertPrims(opt, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
         if (previewEngineNav)
             prims.AddRange(BuildEngineNavigationPrims(opt, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
@@ -6343,10 +6351,12 @@ public static partial class Program
         if (previewEngineAttitude)
             prims.AddRange(BuildEngineAttitudePrims(opt, att, previewCal, pcfg, w, h,
                 previewCal.EffectivePxPerDeg(h)));
+        if (previewEngineStatus && !opt.OnlyConfigBoxes && !opt.OnlyAlerts)
+            prims.AddRange(BuildEngineStatusPrims(opt, previewCal, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
 
         if (Environment.GetEnvironmentVariable("WT_PREVIEW_DUMP") == "1")
         {
-            foreach (var p in prims.Where(p => p.ModuleId is "pitchLadder" or "horizon" or "attitude" or "heading"))
+            foreach (var p in prims.Where(p => p.ModuleId is "pitchLadder" or "horizon" or "attitude" or "heading" or "bottomAlerts" or "status"))
                 Console.WriteLine($"PRIM|{p.ModuleId}|{p.Kind}|fs={p.FontSize:F3}|w={p.Width:F3}|al={p.Align}|t={p.Text}|" +
                     string.Join(";", p.Points.Select(q => $"{q.X:F2},{q.Y:F2}")));
         }
@@ -6365,20 +6375,8 @@ public static partial class Program
         {
             Overspeed = opt.OverspeedAlert,
             Stall = opt.StallWarnLevel > 0,
-            PullUp = opt.PullUpAlert,
-            SinkRate = opt.SinkRateAlert,
-            BingoFuel = opt.BingoFuelAlert,
-            AoaWarn = opt.AoaWarnAlert,
-            GearTransit = opt.GearTransitActive,
-            GearText = opt.GearTransitText,
-            FlapsTransit = opt.FlapsTransitActive,
-            FlapsText = opt.FlapsTransitText,
-            AirbrakeTransit = opt.AirbrakeTransitActive,
-            AirbrakeText = opt.AirbrakeTransitText,
-            Notice = opt.NoticeText,
             WarnColor = opt.WarnColor,
             DangerColor = opt.DangerColor,
-            NoticeColor = opt.WarnColor,
         };
         var units = new List<HudUnit>();
         feature.Collect(new HudFeatureContext
@@ -6499,6 +6497,65 @@ public static partial class Program
             PxPerDeg = pxDeg,
             Color = opt.Color,
             LineWidth = Math.Max(1, 0.05 * pxDeg),
+        }, prims);
+        return prims;
+    }
+
+    private static List<HudPrim> BuildEngineStatusPrims(HudOptions opt, HudCalibration cal,
+        HudConfig cfg, int w, int h, double pxDeg)
+    {
+        var blend = opt.ZoomBlend <= 0 ? 0 : opt.ZoomBlend >= 1 ? 1 : opt.ZoomBlend * opt.ZoomBlend * (3 - 2 * opt.ZoomBlend);
+        var units = new List<HudUnit>();
+        new EngineStatusFeature
+        {
+            GearTransitActive = opt.GearTransitActive,
+            GearTransitText = opt.GearTransitText,
+            GearConfirmActive = opt.GearConfirmActive,
+            GearConfirmText = opt.GearConfirmText,
+            GearDownSteady = opt.GearDownSteady,
+            FlapsTransitActive = opt.FlapsTransitActive,
+            FlapsTransitText = opt.FlapsTransitText,
+            FlapsDeployed = opt.FlapsDeployed,
+            FlapsSteadyText = opt.FlapsSteadyText,
+            AirbrakeTransitActive = opt.AirbrakeTransitActive,
+            AirbrakeTransitText = opt.AirbrakeTransitText,
+            AirbrakeDeployed = opt.AirbrakeDeployed,
+            AirbrakeSteadyText = opt.AirbrakeSteadyText,
+            DeceleronAirbrake = opt.DeceleronAirbrake,
+            BingoFuelAlert = opt.BingoFuelAlert,
+            AoaWarnAlert = opt.AoaWarnAlert,
+            PullUpAlert = opt.PullUpAlert,
+            SinkRateAlert = opt.SinkRateAlert,
+            ForceTransitVisible = opt.ForceTransitVisible,
+            NoticeText = opt.NoticeText,
+            NoticeUntilTicks = opt.NoticeUntilTicks,
+            NoticeWarn = opt.NoticeWarn,
+            ConfigDebug = opt.ConfigDebug,
+            ConfigDebugLines = opt.ConfigDebugLines,
+            TransitScale = opt.Layout.TransitScale,
+            TransitOffsetY = opt.Layout.TransitOffsetY,
+            Blend = blend,
+            CenterOffsetXDeg = cal.CenterOffsetX / pxDeg,
+            CenterOffsetYDeg = cal.CenterOffsetY / pxDeg - cal.LayoutOffsetYDeg,
+            Color = opt.Color,
+            WarnColor = opt.WarnColor,
+            DangerColor = opt.DangerColor,
+        }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = cfg,
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+        }, units);
+        var prims = new List<HudPrim>();
+        new HudPresentationLayer().Present(units, new HudPresentationContext
+        {
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+            Color = opt.Color,
+            FontSize = 0.72 * pxDeg,
         }, prims);
         return prims;
     }

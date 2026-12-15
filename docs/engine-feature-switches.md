@@ -37,6 +37,7 @@ feature reaches visual parity.
 | `fpm` | `AddFpm` | `EngineFpmFeature` |
 | `bankScale` | `AddBankScale` | `EngineBankScaleFeature` |
 | `attitude` | `AddPitchLadder` / `AddHorizon` | `EngineAttitudeFeature` |
+| `status` | `AddGearFlaps` / `AddConfigDebug` / `AddTerrainAlerts` / `AddNotice` | `EngineStatusFeature` |
 
 ## Environment override
 

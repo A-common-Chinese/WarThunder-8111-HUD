@@ -197,6 +197,9 @@ public sealed class HudOptions
     /// <summary>0.8 engine experiment: draw pitch ladder/horizon through HudUnits.</summary>
     public bool UseEngineAttitude { get; set; }
 
+    /// <summary>0.8 engine experiment: draw bottom status/notice/config through HudUnits.</summary>
+    public bool UseEngineStatus { get; set; }
+
     /// <summary>
     /// 编队状态提示（空 = 不显示）：到位时显示「编队完成」，解除时显示「编队已解除」。
     /// <para>只在事件发生后几秒内出现，不常驻 —— 常驻会变成噪音。</para>
@@ -855,7 +858,7 @@ public sealed class HudGeometry
             case "edgeReturn" when !_opt.UseEngineNavigation:
                 AddEdgeReturn(prims, c.Cx, c.Cy, c.PxDeg, c.Font);
                 break;
-            case "bottomAlerts" when !_opt.UseEngineAlerts:
+            case "bottomAlerts" when !_opt.UseEngineStatus:
                 AddGearFlaps(prims, c.Cx, c.Cy, c.PxDeg, c.Font);
                 AddConfigDebug(prims, c.Cx, c.Cy, c.PxDeg, c.FontSmall);
                 AddTerrainAlerts(prims, c.Cx, c.Cy, c.PxDeg, c.Font);

@@ -220,7 +220,7 @@ public sealed class HudPresentationLayer
             ModuleId = unit.Source,
             SlotId = unit.Id,
             Kind = HudPrimKind.Polyline,
-            Width = context.LineWidth,
+            Width = UnitValue(unit, "lineWidth", context.LineWidth),
             Color = EffectiveColor(unit, context),
             Points =
             {

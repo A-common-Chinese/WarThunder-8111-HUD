@@ -4014,6 +4014,28 @@ public static partial class Program
         }, groupAnimatedPrims);
         Check("engine: animated group presents children once", groupAnimatedPrims.Count == 2);
 
+        var statusUnits = new List<HudUnit>();
+        new EngineStatusFeature
+        {
+            GearDownSteady = true, FlapsDeployed = true, FlapsSteadyText = "50",
+            AirbrakeDeployed = true, AirbrakeSteadyText = "BRAKE",
+            BingoFuelAlert = true, AoaWarnAlert = true, ForceTransitVisible = true,
+            ConfigDebug = true, ConfigDebugLines = new[] { "LINE A", "LINE B" },
+            NoticeText = "NOTICE", NoticeUntilTicks = long.MaxValue, NoticeWarn = true,
+            NowTicks = 1000,
+        }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = new HudConfig(),
+            PxPerDeg = 16,
+        }, statusUnits);
+        Check("engine: status feature emits boxes, notice and config lines",
+            statusUnits.Count >= 16
+            && statusUnits.Any(u => u.Text == "GEAR DOWN")
+            && statusUnits.Any(u => u.Text == "NOTICE")
+            && statusUnits.Any(u => u.Text == "LINE A")
+            && statusUnits.Count(u => u.Primitive == HudUnitPrimitive.Box) >= 7);
+
         var attitudeUnits = new List<HudUnit>();
         new EngineAttitudeFeature { PitchDeg = 8, BankDeg = 24, AttAlpha = 1 }.Collect(new HudFeatureContext
         {
