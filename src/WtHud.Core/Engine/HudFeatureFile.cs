@@ -30,6 +30,7 @@ public sealed class HudFeatureFile
         ["bankScale"] = false,
         ["attitude"] = false,
         ["status"] = false,
+        ["legacyEngine"] = false,
     };
 
     /// <summary>Optional user HudUnit document, relative to the data directory.</summary>

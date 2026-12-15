@@ -55,6 +55,13 @@ public sealed partial class EditorWindow
             Foreground = EditorUi.Text,
             Margin = new Thickness(0, 0, 0, 16),
         };
+        var legacyEngine = new CheckBox
+        {
+            Content = "旧 HUD 全量引擎路径（legacyEngine）",
+            IsChecked = file.IsEnabled("legacyEngine"),
+            Foreground = EditorUi.Text,
+            Margin = new Thickness(0, 0, 0, 8),
+        };
         var status = new CheckBox
         {
             Content = "底部状态：EngineStatusFeature",
@@ -114,6 +121,7 @@ public sealed partial class EditorWindow
         panel.Children.Add(formation);
         panel.Children.Add(tapes);
         panel.Children.Add(dataBlock);
+        panel.Children.Add(legacyEngine);
         panel.Children.Add(status);
         panel.Children.Add(attitude);
         panel.Children.Add(bankScale);
@@ -188,6 +196,7 @@ public sealed partial class EditorWindow
             file.Set("formation", formation.IsChecked == true);
             file.Set("tapes", tapes.IsChecked == true);
             file.Set("dataBlock", dataBlock.IsChecked == true);
+            file.Set("legacyEngine", legacyEngine.IsChecked == true);
             file.Set("status", status.IsChecked == true);
             file.Set("attitude", attitude.IsChecked == true);
             file.Set("bankScale", bankScale.IsChecked == true);

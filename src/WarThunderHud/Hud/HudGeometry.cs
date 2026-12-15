@@ -1010,8 +1010,10 @@ public sealed class HudGeometry
             double fcy = cy + lay.FormationOffsetY * pxDeg;
             double ffont = font * lay.FormationScale;
             double ffontSmall = fontSmall * lay.FormationScale;
-            if (_opt.ShowHeadingTape) Tag("heading", () => AddHeadingTape(prims, s, cx, cy, pxDeg, line, font, fontSmall));
-            if (_opt.ShowFpm) Tag("fpm", () => AddFpm(prims, s, cx, cy, pxDeg, line));
+            if (_opt.ShowHeadingTape && !_opt.UseEngineHeading)
+                Tag("heading", () => AddHeadingTape(prims, s, cx, cy, pxDeg, line, font, fontSmall));
+            if (_opt.ShowFpm && !_opt.UseEngineFpm)
+                Tag("fpm", () => AddFpm(prims, s, cx, cy, pxDeg, line));
             if (!_opt.UseEngineFormation)
                 Tag("bottomAlerts", () => AddFormationAssist(prims, s, cx, fcy, pxDeg, line, ffontSmall));
             var engineWingman = _opt.UseEngineFormation

@@ -610,3 +610,14 @@ The 1.0 goal is now:
   `TurnAssistBand`, vertical cues (including priority/far-range) and hint/link lines.
 - Formation preview: `diff_pixels=4` (wingman guide circle antialias);
   `turnassist`: 47 px (accel pointer antialias); `lead` / `vertical`: 0.
+
+
+## Full legacy engine profile and acceptance
+
+- `legacyEngine` / `WTHUD_ENGINE_HUD=1` enables every migrated module; editor checkbox added.
+- Engine modules are gated to respect `OnlyAlerts`, `OnlyConfigBoxes`, `FormationOnly` and
+  `FormationAssist` early paths so debug/formation previews do not get duplicate modules.
+- `scripts/check-engine-parity.ps1` compares old vs full-engine previews across 16 variants:
+  default/edge/gear/cfg/speed/pullup/pullupall/sink/bingo/aoa/ra10/all = 0;
+  formation = 8, turnassist = 47, stall = 71, splash = 212 (anti-alias).
+- Acceptance checklist: `docs/1.0-acceptance.md`.

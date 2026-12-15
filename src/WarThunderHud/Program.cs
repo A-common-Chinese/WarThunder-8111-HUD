@@ -1123,17 +1123,18 @@ public static partial class Program
             if (env == "0") return false;
             return engineFeatures.IsEnabled(featureId);
         }
-        bool engineFormation = FeatureOrEnv("WTHUD_ENGINE_FORMATION", "formation");
-        bool engineTapes = FeatureOrEnv("WTHUD_ENGINE_TAPES", "tapes");
-        bool engineData = FeatureOrEnv("WTHUD_ENGINE_DATA", "dataBlock");
+        bool engineLegacy = FeatureOrEnv("WTHUD_ENGINE_HUD", "legacyEngine");
+        bool engineFormation = engineLegacy || FeatureOrEnv("WTHUD_ENGINE_FORMATION", "formation");
+        bool engineTapes = engineLegacy || FeatureOrEnv("WTHUD_ENGINE_TAPES", "tapes");
+        bool engineData = engineLegacy || FeatureOrEnv("WTHUD_ENGINE_DATA", "dataBlock");
         bool engineCustom = FeatureOrEnv("WTHUD_ENGINE_CUSTOM", "custom");
-        bool engineAlerts = FeatureOrEnv("WTHUD_ENGINE_ALERTS", "alerts");
-        bool engineNavigation = FeatureOrEnv("WTHUD_ENGINE_NAV", "navigation");
-        bool engineHeading = FeatureOrEnv("WTHUD_ENGINE_HEADING", "heading");
-        bool engineFpm = FeatureOrEnv("WTHUD_ENGINE_FPM", "fpm");
-        bool engineBankScale = FeatureOrEnv("WTHUD_ENGINE_BANK", "bankScale");
-        bool engineAttitude = FeatureOrEnv("WTHUD_ENGINE_ATTITUDE", "attitude");
-        bool engineStatus = FeatureOrEnv("WTHUD_ENGINE_STATUS", "status");
+        bool engineAlerts = engineLegacy || FeatureOrEnv("WTHUD_ENGINE_ALERTS", "alerts");
+        bool engineNavigation = engineLegacy || FeatureOrEnv("WTHUD_ENGINE_NAV", "navigation");
+        bool engineHeading = engineLegacy || FeatureOrEnv("WTHUD_ENGINE_HEADING", "heading");
+        bool engineFpm = engineLegacy || FeatureOrEnv("WTHUD_ENGINE_FPM", "fpm");
+        bool engineBankScale = engineLegacy || FeatureOrEnv("WTHUD_ENGINE_BANK", "bankScale");
+        bool engineAttitude = engineLegacy || FeatureOrEnv("WTHUD_ENGINE_ATTITUDE", "attitude");
+        bool engineStatus = engineLegacy || FeatureOrEnv("WTHUD_ENGINE_STATUS", "status");
         var customPackagesEnabled = engineFeatures.CustomFeatures.Any(f => f.Enabled);
         var loadCustom = engineCustom
                          || (Environment.GetEnvironmentVariable("WTHUD_ENGINE_CUSTOM") != "0"
@@ -2686,45 +2687,47 @@ public static partial class Program
                         prims, CurrentCustomization, customContext, cal.EffectivePxPerDeg(h),
                         debugForceVisible: cfg.DebugShowAll, aimBlend: opt.ZoomBlend);
                 }
-                if (draw && engineFormation && opt.FormationAssist)
+                var engineFull = !opt.OnlyAlerts && !opt.OnlyConfigBoxes;
+                var engineNonFormation = !opt.FormationOnly;
+                if (draw && engineFull && engineFormation && opt.FormationAssist)
                 {
                     prims.AddRange(BuildEngineFormationPrims(opt, snap, cal, cfg, engineEval,
                         w, h, cal.EffectivePxPerDeg(h)));
                 }
-                if (draw && engineTapes)
+                if (draw && engineFull && engineTapes)
                 {
                     prims.AddRange(BuildEngineTapePrims(opt, snap, cal, cfg, w, h, cal.EffectivePxPerDeg(h)));
                 }
-                if (draw && engineData && opt.ShowDataBlock)
+                if (draw && engineFull && engineNonFormation && engineData && opt.ShowDataBlock)
                 {
                     prims.AddRange(BuildEngineDataBlockPrims(opt, snap, cal, cfg, w, h, cal.EffectivePxPerDeg(h)));
                 }
-                if (draw && customDocuments.Count > 0)
+                if (draw && engineFull && customDocuments.Count > 0)
                 {
                     prims.AddRange(BuildEngineCustomPrims(customDocuments, opt, cfg, engineEval, w, h, cal.EffectivePxPerDeg(h)));
                 }
-                if (draw && engineAlerts)
+                if (draw && engineAlerts && !opt.OnlyConfigBoxes)
                 {
                     prims.AddRange(BuildEngineAlertPrims(opt, cal, cfg, w, h, cal.EffectivePxPerDeg(h)));
                 }
-                if (draw && engineNavigation && !opt.FormationOnly)
+                if (draw && engineFull && engineNavigation && engineNonFormation)
                 {
                     prims.AddRange(BuildEngineNavigationPrims(opt, cal, cfg, w, h, cal.EffectivePxPerDeg(h)));
                 }
-                if (draw && engineHeading)
+                if (draw && engineFull && engineHeading)
                 {
                     prims.AddRange(BuildEngineHeadingPrims(opt, snap, cal, cfg, w, h, cal.EffectivePxPerDeg(h)));
                 }
-                if (draw && engineFpm)
+                if (draw && engineFull && engineFpm)
                 {
                     prims.AddRange(BuildEngineFpmPrims(opt, snap, cal, cfg, w, h, cal.EffectivePxPerDeg(h)));
                 }
-                if (draw && engineBankScale)
+                if (draw && engineFull && engineNonFormation && engineBankScale)
                 {
                     prims.AddRange(BuildEngineBankScalePrims(opt, shown, snap, cal, cfg, w, h,
                         cal.EffectivePxPerDeg(h)));
                 }
-                if (draw && engineAttitude)
+                if (draw && engineFull && engineNonFormation && engineAttitude)
                 {
                     prims.AddRange(BuildEngineAttitudePrims(opt, shown, cal, cfg, w, h,
                         cal.EffectivePxPerDeg(h)));
@@ -6032,16 +6035,17 @@ public static partial class Program
         }
 
         var opt = new HudOptions();
-        var previewEngineFormation = Environment.GetEnvironmentVariable("WTHUD_ENGINE_FORMATION") == "1";
-        var previewEngineTapes = Environment.GetEnvironmentVariable("WTHUD_ENGINE_TAPES") == "1";
-        var previewEngineData = Environment.GetEnvironmentVariable("WTHUD_ENGINE_DATA") == "1";
-        var previewEngineAlerts = Environment.GetEnvironmentVariable("WTHUD_ENGINE_ALERTS") == "1";
-        var previewEngineNav = Environment.GetEnvironmentVariable("WTHUD_ENGINE_NAV") == "1";
-        var previewEngineHeading = Environment.GetEnvironmentVariable("WTHUD_ENGINE_HEADING") == "1";
-        var previewEngineFpm = Environment.GetEnvironmentVariable("WTHUD_ENGINE_FPM") == "1";
-        var previewEngineBank = Environment.GetEnvironmentVariable("WTHUD_ENGINE_BANK") == "1";
-        var previewEngineAttitude = Environment.GetEnvironmentVariable("WTHUD_ENGINE_ATTITUDE") == "1";
-        var previewEngineStatus = Environment.GetEnvironmentVariable("WTHUD_ENGINE_STATUS") == "1";
+        var previewEngineLegacy = Environment.GetEnvironmentVariable("WTHUD_ENGINE_HUD") == "1";
+        var previewEngineFormation = previewEngineLegacy || Environment.GetEnvironmentVariable("WTHUD_ENGINE_FORMATION") == "1";
+        var previewEngineTapes = previewEngineLegacy || Environment.GetEnvironmentVariable("WTHUD_ENGINE_TAPES") == "1";
+        var previewEngineData = previewEngineLegacy || Environment.GetEnvironmentVariable("WTHUD_ENGINE_DATA") == "1";
+        var previewEngineAlerts = previewEngineLegacy || Environment.GetEnvironmentVariable("WTHUD_ENGINE_ALERTS") == "1";
+        var previewEngineNav = previewEngineLegacy || Environment.GetEnvironmentVariable("WTHUD_ENGINE_NAV") == "1";
+        var previewEngineHeading = previewEngineLegacy || Environment.GetEnvironmentVariable("WTHUD_ENGINE_HEADING") == "1";
+        var previewEngineFpm = previewEngineLegacy || Environment.GetEnvironmentVariable("WTHUD_ENGINE_FPM") == "1";
+        var previewEngineBank = previewEngineLegacy || Environment.GetEnvironmentVariable("WTHUD_ENGINE_BANK") == "1";
+        var previewEngineAttitude = previewEngineLegacy || Environment.GetEnvironmentVariable("WTHUD_ENGINE_ATTITUDE") == "1";
+        var previewEngineStatus = previewEngineLegacy || Environment.GetEnvironmentVariable("WTHUD_ENGINE_STATUS") == "1";
         opt.UseEngineFormation = previewEngineFormation;
         opt.UseEngineTapes = previewEngineTapes;
         opt.UseEngineData = previewEngineData;
@@ -6333,25 +6337,27 @@ public static partial class Program
         prims = WtHud.Customization.HudCustomizationRenderer.Apply(
             prims, previewCustom, previewContext,
             previewCal.EffectivePxPerDeg(h), aimBlend: opt.ZoomBlend);
-        if (previewEngineFormation && opt.FormationAssist)
+        var previewEngineFull = !opt.OnlyAlerts && !opt.OnlyConfigBoxes;
+        var previewEngineNonFormation = !opt.FormationOnly;
+        if (previewEngineFull && previewEngineFormation && opt.FormationAssist)
             prims.AddRange(BuildEngineFormationPrims(opt, snap, previewCal, pcfg, previewContext, w, h,
                 previewCal.EffectivePxPerDeg(h)));
-        if (previewEngineTapes)
+        if (previewEngineFull && previewEngineTapes)
             prims.AddRange(BuildEngineTapePrims(opt, snap, previewCal, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
-        if (previewEngineData && opt.ShowDataBlock)
+        if (previewEngineFull && previewEngineNonFormation && previewEngineData && opt.ShowDataBlock)
             prims.AddRange(BuildEngineDataBlockPrims(opt, snap, previewCal, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
-        if (previewEngineAlerts)
+        if (!opt.OnlyConfigBoxes && previewEngineAlerts)
             prims.AddRange(BuildEngineAlertPrims(opt, previewCal, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
-        if (previewEngineNav && !opt.FormationOnly)
+        if (previewEngineFull && previewEngineNav && previewEngineNonFormation)
             prims.AddRange(BuildEngineNavigationPrims(opt, previewCal, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
-        if (previewEngineHeading)
+        if (previewEngineFull && previewEngineHeading)
             prims.AddRange(BuildEngineHeadingPrims(opt, snap, previewCal, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
-        if (previewEngineFpm)
+        if (previewEngineFull && previewEngineFpm)
             prims.AddRange(BuildEngineFpmPrims(opt, snap, previewCal, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
-        if (previewEngineBank)
+        if (previewEngineFull && previewEngineNonFormation && previewEngineBank)
             prims.AddRange(BuildEngineBankScalePrims(opt, att, snap, previewCal, pcfg, w, h,
                 previewCal.EffectivePxPerDeg(h)));
-        if (previewEngineAttitude)
+        if (previewEngineFull && previewEngineNonFormation && previewEngineAttitude)
             prims.AddRange(BuildEngineAttitudePrims(opt, att, previewCal, pcfg, w, h,
                 previewCal.EffectivePxPerDeg(h)));
         if (previewEngineStatus)
