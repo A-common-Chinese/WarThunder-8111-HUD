@@ -2,6 +2,8 @@
 // Copyright (C) 2026 A-common-Chinese
 // This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
 
+using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using WtHud.Engine;
@@ -269,6 +271,7 @@ public sealed partial class EditorWindow
         save.Foreground = EditorUi.Background;
         var open = ToolButton("打开…");
         var refresh = ToolButton("重载");
+        var bindingsBtn = ToolButton("绑定/动作…");
         var unitsNav = ToolButton("HUD 单元…");
         unitsNav.Click += (_, _) =>
         {
@@ -276,6 +279,132 @@ public sealed partial class EditorWindow
             OnEngineUnits(this, new RoutedEventArgs());
         };
 
+        bindingsBtn.Click += (_, _) =>
+        {
+            var bindings = new ObservableCollection<BindingRow>(document.Bindings.Select(b => new BindingRow
+            {
+                Key = b.Key, Variable = b.Variable, Kind = b.Kind,
+                Min = b.Min.ToString("0.###", CultureInfo.InvariantCulture),
+                Max = b.Max.ToString("0.###", CultureInfo.InvariantCulture),
+                Step = b.Step.ToString("0.###", CultureInfo.InvariantCulture),
+                Choices = string.Join(",", b.Choices ?? Array.Empty<string>()),
+            }));
+            var actions = new ObservableCollection<ActionRow>(document.Actions.Select(a => new ActionRow
+            {
+                Key = a.Key, Variable = a.Variable, Kind = a.Kind, Value = a.Value,
+            }));
+            var dialog = new Window
+            {
+                Owner = window,
+                Title = "用户绑定与动作",
+                Width = 980,
+                Height = 680,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Background = EditorUi.Background,
+            };
+            var root = new DockPanel { Margin = new Thickness(14) };
+            var toolbar2 = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
+            DataGrid MakeGrid<T>(ObservableCollection<T> source, params (string Header, string Path, double Width)[] cols)
+            {
+                var g = new DataGrid
+                {
+                    ItemsSource = source,
+                    AutoGenerateColumns = false,
+                    CanUserAddRows = false,
+                    Height = 220,
+                    Background = EditorUi.Input,
+                    Foreground = EditorUi.Text,
+                    RowBackground = EditorUi.Input,
+                    AlternatingRowBackground = EditorUi.Panel,
+                    BorderBrush = EditorUi.Border,
+                    GridLinesVisibility = DataGridGridLinesVisibility.Horizontal,
+                };
+                foreach (var (header, path, width) in cols)
+                {
+                    g.Columns.Add(new DataGridTextColumn
+                    {
+                        Header = header,
+                        Binding = new System.Windows.Data.Binding(path)
+                            { UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged },
+                        Width = width > 0 ? new DataGridLength(width) : new DataGridLength(1, DataGridLengthUnitType.Star),
+                    });
+                }
+                return g;
+            }
+            var bindingGrid = MakeGrid(bindings,
+                ("Key", nameof(BindingRow.Key), 0), ("Variable", nameof(BindingRow.Variable), 130),
+                ("Kind", nameof(BindingRow.Kind), 80), ("Min", nameof(BindingRow.Min), 60),
+                ("Max", nameof(BindingRow.Max), 60), ("Step", nameof(BindingRow.Step), 60),
+                ("Choices(逗号)", nameof(BindingRow.Choices), 130));
+            var actionGrid = MakeGrid(actions,
+                ("Key", nameof(ActionRow.Key), 0), ("Variable", nameof(ActionRow.Variable), 0),
+                ("Kind", nameof(ActionRow.Kind), 100), ("Value", nameof(ActionRow.Value), 120));
+            Button Btn(string text, bool accent = false) => new()
+            {
+                Content = text, Padding = new Thickness(9, 4, 9, 4),
+                Background = accent ? EditorUi.Accent : EditorUi.Panel,
+                Foreground = accent ? EditorUi.Background : EditorUi.Text,
+                BorderBrush = EditorUi.Border, Margin = new Thickness(0, 0, 6, 0),
+            };
+            var addBinding = Btn("添加绑定");
+            var delBinding = Btn("删除绑定");
+            var addAction = Btn("添加动作");
+            var delAction = Btn("删除动作");
+            var apply = Btn("应用", accent: true);
+            addBinding.Click += (_, _) => bindings.Add(new BindingRow { Key = "user.binding" + (bindings.Count + 1), Variable = "myVar", Kind = "Toggle", Min = "0", Max = "100", Step = "1" });
+            delBinding.Click += (_, _) => { if (bindingGrid.SelectedItem is BindingRow row) bindings.Remove(row); };
+            addAction.Click += (_, _) => actions.Add(new ActionRow { Key = "user.action" + (actions.Count + 1), Variable = "myVar", Kind = "Toggle", Value = "" });
+            delAction.Click += (_, _) => { if (actionGrid.SelectedItem is ActionRow row) actions.Remove(row); };
+            apply.Click += (_, _) =>
+            {
+                var nextBindings = new List<HudUserBindingRecord>();
+                foreach (var row in bindings)
+                {
+                    if (string.IsNullOrWhiteSpace(row.Key) || string.IsNullOrWhiteSpace(row.Variable)) continue;
+                    nextBindings.Add(new HudUserBindingRecord
+                    {
+                        Key = row.Key.Trim(), Variable = row.Variable.Trim(), Kind = row.Kind.Trim(),
+                        Min = double.TryParse(row.Min, NumberStyles.Any, CultureInfo.InvariantCulture, out var mn) ? mn : 0,
+                        Max = double.TryParse(row.Max, NumberStyles.Any, CultureInfo.InvariantCulture, out var mx) ? mx : 100,
+                        Step = double.TryParse(row.Step, NumberStyles.Any, CultureInfo.InvariantCulture, out var st) ? st : 1,
+                        Choices = string.IsNullOrWhiteSpace(row.Choices)
+                            ? null
+                            : row.Choices.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries),
+                    });
+                }
+                var nextActions = actions
+                    .Where(a => !string.IsNullOrWhiteSpace(a.Key) && !string.IsNullOrWhiteSpace(a.Variable))
+                    .Select(a => new HudUserActionRecord
+                    {
+                        Key = a.Key.Trim(), Variable = a.Variable.Trim(), Kind = a.Kind.Trim(), Value = a.Value,
+                    })
+                    .ToList();
+                document.Bindings = nextBindings;
+                document.Actions = nextActions;
+                var errors = bindingCatalog is null
+                    ? document.Validate()
+                    : document.Validate(bindingCatalog.KnownKeys);
+                if (errors.Count > 0)
+                {
+                    MessageBox.Show(dialog, string.Join(Environment.NewLine, errors), "绑定/动作校验失败",
+                        MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                dialog.Close();
+                status.Text = "绑定/动作已应用，尚未保存";
+            };
+            foreach (var b in new[] { addBinding, delBinding, addAction, delAction, apply }) toolbar2.Children.Add(b);
+            DockPanel.SetDock(toolbar2, Dock.Top);
+            var body = new StackPanel();
+            body.Children.Add(Label("Bindings（行 BindingKey 引用）"));
+            body.Children.Add(bindingGrid);
+            body.Children.Add(Label("Actions（行 ActionId 引用）"));
+            body.Children.Add(actionGrid);
+            root.Children.Add(toolbar2);
+            root.Children.Add(body);
+            dialog.Content = root;
+            dialog.ShowDialog();
+        };
         addPage.Click += (_, _) =>
         {
             var dialog = new Window
@@ -497,7 +626,7 @@ public sealed partial class EditorWindow
         foreach (var button in new[]
                  {
                      open, refresh, apply, save, addPage, removePage, pageMoveUp, pageMoveDown,
-                     itemMoveUp, itemMoveDown, duplicate, addRow, remove, unitsNav,
+                     itemMoveUp, itemMoveDown, duplicate, addRow, remove, bindingsBtn, unitsNav,
                  })
             toolbar.Children.Add(button);
         toolbar.Children.Add(status);
@@ -531,4 +660,24 @@ public sealed partial class EditorWindow
         Foreground = EditorUi.Text,
         Margin = new Thickness(0, 0, 0, 8),
     };
+}
+
+
+public sealed class BindingRow
+{
+    public string Key { get; set; } = "";
+    public string Variable { get; set; } = "";
+    public string Kind { get; set; } = "Toggle";
+    public string Min { get; set; } = "0";
+    public string Max { get; set; } = "100";
+    public string Step { get; set; } = "1";
+    public string Choices { get; set; } = "";
+}
+
+public sealed class ActionRow
+{
+    public string Key { get; set; } = "";
+    public string Variable { get; set; } = "";
+    public string Kind { get; set; } = "Toggle";
+    public string Value { get; set; } = "";
 }

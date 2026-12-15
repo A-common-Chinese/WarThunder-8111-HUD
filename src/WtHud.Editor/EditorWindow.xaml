@@ -207,6 +207,7 @@
             <MenuItem Header="引擎">
                 <MenuItem Header="HUD 单元…" Click="OnEngineUnits" />
                 <MenuItem Header="MFD 页面…" Click="OnMfdPages" />
+                <MenuItem Header="变量…" Click="OnEngineVariables" />
                 <MenuItem Header="引擎功能…" Click="OnEngineFeatures" />
             </MenuItem>
         </Menu>

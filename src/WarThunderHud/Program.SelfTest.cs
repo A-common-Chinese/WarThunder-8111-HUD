@@ -4314,11 +4314,59 @@ public static partial class Program
             stampDoc.Save(Path.Combine(stampDir, "mfd-pages.json"));
             var stampChanged = WtHud.UI.Mfd.MfdPageRenderer.GetStamp(stampDir);
             Check("engine: mfd page document stamp detects changes",
-                stampBefore == "" && stampAfter != "" && stampChanged != stampAfter);
+                stampBefore == "|" && stampAfter != stampBefore && stampChanged != stampAfter);
         }
         finally
         {
             Directory.Delete(stampDir, true);
+        }
+
+        var userDir = Path.Combine(Path.GetTempPath(), "wthud-mfd-userbind-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(userDir);
+        try
+        {
+            var userStore = new HudVariableStore();
+            userStore.SetValue("myFlag", HudValue.FromBool(false));
+            userStore.SetValue("count", HudValue.FromNumber(0));
+            userStore.Save(userDir);
+            var userDoc = new HudPageDocument();
+            var userPage = userDoc.AddPage("USER PAGE");
+            userPage.Items.Add(new HudPageItemRecord
+            {
+                Id = "user.toggle", LabelKey = "row.userToggle", LabelText = "User Toggle",
+                Kind = "Toggle", BindingKey = "user.flag",
+            });
+            userPage.Items.Add(new HudPageItemRecord
+            {
+                Id = "user.action", LabelKey = "row.userAction", LabelText = "Add One",
+                Kind = "Action", ActionId = "user.inc",
+            });
+            userDoc.Bindings.Add(new HudUserBindingRecord
+            {
+                Key = "user.flag", Variable = "myFlag", Kind = "Toggle",
+            });
+            userDoc.Actions.Add(new HudUserActionRecord
+            {
+                Key = "user.inc", Variable = "count", Kind = "Increment", Value = "1",
+            });
+            userDoc.Save(Path.Combine(userDir, "mfd-pages.json"));
+            var userEffective = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(userDir);
+            var renderedUserPage = userEffective.First(p => p.Key == userPage.Id);
+            var toggleItem = renderedUserPage.Items[0];
+            var actionItem = renderedUserPage.Items[1];
+            var before = toggleItem.GetBool!(new HudConfig());
+            toggleItem.SetBool!(new HudConfig(), true);
+            actionItem.Run!(new HudConfig());
+            var afterStore = HudVariableStore.Load(userDir);
+            Check("engine: mfd user binding/action writes variables",
+                userDoc.Validate().Count == 0
+                && !before
+                && afterStore.GetValue("myFlag").AsBool()
+                && Math.Abs(afterStore.GetValue("count").AsNumber() - 1) < 1e-9);
+        }
+        finally
+        {
+            Directory.Delete(userDir, true);
         }
 
         var pageRegistry = WtHud.UI.Mfd.MfdPageRegistry.Build(WtHud.UI.Mfd.MfdPages.Build());
@@ -4336,6 +4384,57 @@ public static partial class Program
             pageRoundTrip is { SchemaVersion: 1 }
             && pageRoundTrip.Pages.Count == pageDocument.Pages.Count
             && pageRoundTrip.Pages[0].Items.Count == pageDocument.Pages[0].Items.Count);
+
+        var variableStore = new HudVariableStore();
+        variableStore.SetValue("myGain", HudValue.FromNumber(2.5));
+        variableStore.SetValue("showExtra", HudValue.FromBool(true));
+        var variableRoundTrip = HudVariableStore.FromJson(variableStore.ToJson());
+        Check("engine: user variable store round-trip",
+            variableRoundTrip is not null
+            && Math.Abs(variableRoundTrip.GetValue("myGain").AsNumber() - 2.5) < 1e-9
+            && variableRoundTrip.GetValue("showExtra").AsBool()
+            && variableStore.Validate().Count == 0);
+        var variableEval = new HudEvalContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Variables = variableStore.Merge(WtHud.Customization.HudClockVariables.Create()),
+        };
+        var variableUnit = new HudUnit
+        {
+            Id = "expr.variable",
+            Source = "selftest.variable",
+            Primitive = HudUnitPrimitive.Text,
+            Text = "--",
+            Data = { ["textExpression"] = HudValue.FromText("myGain * 2") },
+        };
+        var variablePrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { variableUnit }, new HudPresentationContext
+        {
+            WidthPx = 1000,
+            HeightPx = 600,
+            PxPerDeg = 10,
+            Eval = variableEval,
+        }, variablePrims);
+        Check("engine: unit expression reads user variable",
+            variablePrims.Count == 1 && variablePrims[0].Text == "5");
+        var variableDocument = HudUnitDocument.FromUnits(new[]
+        {
+            new HudUnit
+            {
+                Id = "var.doc", Source = "selftest.var", Primitive = HudUnitPrimitive.Text,
+                Data = { ["textExpression"] = HudValue.FromText("myGain * 2") },
+            },
+        });
+        Check("engine: unit document validates user variables",
+            variableDocument.Validate().Count > 0
+            && variableDocument.Validate(new[] { "myGain" }).Count == 0);
+
+        var badVariableStore = new HudVariableStore();
+        badVariableStore.SetValue("ias", HudValue.FromNumber(1));
+        badVariableStore.SetValue("bad name", HudValue.FromText("x"));
+        Check("engine: variable validation rejects shadow/invalid names",
+            badVariableStore.Validate().Any(e => e.Contains("shadows", StringComparison.Ordinal))
+            && badVariableStore.Validate().Any(e => e.Contains("invalid variable name", StringComparison.Ordinal)));
 
         var featureFile = new HudFeatureFile();
         featureFile.Set("tapes", true);

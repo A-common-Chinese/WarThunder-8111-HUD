@@ -15,6 +15,8 @@ public sealed class HudPageDocument
 {
     public int SchemaVersion { get; set; } = 1;
     public List<HudPageRecord> Pages { get; set; } = new();
+    public List<HudUserBindingRecord> Bindings { get; set; } = new();
+    public List<HudUserActionRecord> Actions { get; set; } = new();
 
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -145,6 +147,36 @@ public sealed class HudPageDocument
         var known = knownBindings is null
             ? null
             : new HashSet<string>(knownBindings, StringComparer.Ordinal);
+        var userKeys = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var binding in Bindings)
+        {
+            if (string.IsNullOrWhiteSpace(binding.Key)) errors.Add("user binding key is empty");
+            else if (!userKeys.Add(binding.Key)) errors.Add("duplicate user binding key: " + binding.Key);
+            if (!HudVariableStore.IsValidName(binding.Variable))
+                errors.Add("user binding " + binding.Key + ": invalid variable name: " + binding.Variable);
+            if (binding.Kind is not ("Toggle" or "Number" or "Enum" or "Text"))
+                errors.Add("user binding " + binding.Key + ": unsupported kind: " + binding.Kind);
+            if (binding.Kind == "Number"
+                && (!double.IsFinite(binding.Step) || binding.Step <= 0
+                    || !double.IsFinite(binding.Min) || !double.IsFinite(binding.Max)
+                    || binding.Min > binding.Max))
+                errors.Add("user binding " + binding.Key + ": invalid number range");
+            if (binding.Kind == "Enum"
+                && (binding.Choices is null || binding.Choices.Length == 0
+                    || binding.Choices.Any(string.IsNullOrWhiteSpace)))
+                errors.Add("user binding " + binding.Key + ": Enum requires choices");
+            known?.Add(binding.Key);
+        }
+        foreach (var action in Actions)
+        {
+            if (string.IsNullOrWhiteSpace(action.Key)) errors.Add("user action key is empty");
+            else if (!userKeys.Add(action.Key)) errors.Add("duplicate user action key: " + action.Key);
+            if (!HudVariableStore.IsValidName(action.Variable))
+                errors.Add("user action " + action.Key + ": invalid variable name: " + action.Variable);
+            if (action.Kind is not ("Toggle" or "Set" or "Increment" or "Reset"))
+                errors.Add("user action " + action.Key + ": unsupported kind: " + action.Kind);
+            known?.Add(action.Key);
+        }
         var pageIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var page in Pages)
         {
@@ -276,4 +308,24 @@ public sealed class HudPageItemRecord
     public string? ActionId { get; set; }
     public string? SubPageId { get; set; }
     public string? EnabledWhen { get; set; }
+}
+
+
+public sealed class HudUserBindingRecord
+{
+    public string Key { get; set; } = "";
+    public string Variable { get; set; } = "";
+    public string Kind { get; set; } = "Toggle";
+    public double Min { get; set; } = 0;
+    public double Max { get; set; } = 100;
+    public double Step { get; set; } = 1;
+    public string[]? Choices { get; set; }
+}
+
+public sealed class HudUserActionRecord
+{
+    public string Key { get; set; } = "";
+    public string Variable { get; set; } = "";
+    public string Kind { get; set; } = "Set";
+    public string Value { get; set; } = "";
 }

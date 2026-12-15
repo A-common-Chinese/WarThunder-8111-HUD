@@ -99,21 +99,34 @@ public sealed class HudExpression
     }
 
     /// <summary>按源码缓存编译结果：HUD 每帧同一表达式不应重复解析。配置重载时用 ClearCache。</summary>
-    public static HudExpression CompileCached(string? source)
+    public static HudExpression CompileCached(string? source, IEnumerable<string>? extraFields = null)
     {
         var text = source ?? "";
         if (text.Length > MaxSourceLength) throw new HudExpressionException($"表达式过长（上限 {MaxSourceLength} 字符）");
-        return Cache.GetOrAdd(text, static s => Compile(s));
+        if (extraFields is null)
+            return Cache.GetOrAdd(text, static s => Compile(s));
+        var extras = extraFields
+            .Where(f => !string.IsNullOrWhiteSpace(f))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        if (extras.Length == 0)
+            return Cache.GetOrAdd(text, static s => Compile(s));
+        var key = text + "\u0001" + string.Join("\u0002", extras);
+        return Cache.GetOrAdd(key, _ => Compile(text, extras));
     }
 
     public static void ClearCache() => Cache.Clear();
 
-    public static HudExpression Compile(string? source)
+    public static HudExpression Compile(string? source, IEnumerable<string>? extraFields = null)
     {
         var text = source ?? "";
         if (text.Length > MaxSourceLength)
             throw new HudExpressionException($"表达式过长（上限 {MaxSourceLength} 字符）");
-        var parser = new Parser(text);
+        var extras = extraFields is null
+            ? null
+            : new HashSet<string>(extraFields.Where(f => !string.IsNullOrWhiteSpace(f)), StringComparer.OrdinalIgnoreCase);
+        var parser = new Parser(text, extras);
         return new HudExpression(text, parser.Parse());
     }
 
@@ -348,11 +361,16 @@ public sealed class HudExpression
     private sealed class Parser
     {
         private readonly List<Token> _tokens;
+        private readonly IReadOnlySet<string>? _extraFields;
         private int _index;
         private int _depth;
         private int _nodes;
 
-        public Parser(string text) => _tokens = Lex(text);
+        public Parser(string text, IReadOnlySet<string>? extraFields = null)
+        {
+            _tokens = Lex(text);
+            _extraFields = extraFields;
+        }
 
         public Node Parse()
         {
@@ -496,7 +514,9 @@ public sealed class HudExpression
                     if (token.Text.Equals("false", StringComparison.OrdinalIgnoreCase))
                         return Add(new BoolNode(false));
                     if (Match(TokenKind.LParen)) return ParseCall(token.Text);
-                    if (!HudFields.Contains(token.Text) && !HudClockVariables.Contains(token.Text) && !token.Text.Equals("accel", StringComparison.OrdinalIgnoreCase))
+                    if (!HudFields.Contains(token.Text) && !HudClockVariables.Contains(token.Text)
+                        && !token.Text.Equals("accel", StringComparison.OrdinalIgnoreCase)
+                        && _extraFields?.Contains(token.Text) != true)
                         throw Error("未知字段: " + token.Text, token.Pos);
                     return Add(new FieldNode(token.Text));
                 case TokenKind.LParen:

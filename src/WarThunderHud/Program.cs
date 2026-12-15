@@ -2627,13 +2627,17 @@ public static partial class Program
             {
                 // Build the symbology only for frames we actually submit.
                 long b0 = perf ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
-                var customContext = CurrentCustomization is null
-                    ? null
-                    : new WtHud.Customization.HudEvalContext
+                var needsEval = CurrentCustomization is not null
+                               || (engineCustom && customUnits is not null);
+                var engineEval = needsEval
+                    ? new WtHud.Customization.HudEvalContext
                     {
                         Snapshot = snap,
-                        Variables = WtHud.Customization.HudClockVariables.Create(accelMs2),
-                    };
+                        Variables = WtHud.Engine.HudVariableStore.Load(WtHud.AppPaths.DataDirectory)
+                            .Merge(WtHud.Customization.HudClockVariables.Create(accelMs2)),
+                    }
+                    : null;
+                var customContext = CurrentCustomization is null ? null : engineEval;
                 if (cfg.DebugShowAll) ApplyDebugPlaceholders(opt, snap);
                 else if (opt.NoticeUntilTicks == long.MaxValue)
                 {
@@ -2666,7 +2670,7 @@ public static partial class Program
                 }
                 if (draw && engineFormation && opt.FormationAssist)
                 {
-                    prims.AddRange(BuildEngineFormationPrims(opt, snap, cfg, customContext,
+                    prims.AddRange(BuildEngineFormationPrims(opt, snap, cfg, engineEval,
                         w, h, cal.EffectivePxPerDeg(h)));
                 }
                 if (draw && engineTapes)
@@ -2679,7 +2683,7 @@ public static partial class Program
                 }
                 if (draw && customUnits is not null)
                 {
-                    prims.AddRange(BuildEngineCustomPrims(customUnits, opt, cfg, customContext, w, h, cal.EffectivePxPerDeg(h)));
+                    prims.AddRange(BuildEngineCustomPrims(customUnits, opt, cfg, engineEval, w, h, cal.EffectivePxPerDeg(h)));
                 }
                 if (draw && engineAlerts)
                 {
@@ -6264,7 +6268,8 @@ public static partial class Program
         var previewContext = new WtHud.Customization.HudEvalContext
         {
             Snapshot = snap,
-            Variables = WtHud.Customization.HudClockVariables.Create(opt.AccelMs2),
+            Variables = WtHud.Engine.HudVariableStore.Load(WtHud.AppPaths.DataDirectory)
+                .Merge(WtHud.Customization.HudClockVariables.Create(opt.AccelMs2)),
         };
         var geo = new HudGeometry(opt, previewCal)
         {
@@ -6556,7 +6561,8 @@ public static partial class Program
         var path = args.Length > 1 ? args[1] : "mfd-pages.json";
         var document = WtHud.UI.Mfd.MfdPageDocumentAdapter.Export(WtHud.UI.Mfd.MfdPages.Build());
         document.Save(path);
-        var errors = document.Validate();
+        var errors = document.Validate(
+            HudVariableStore.Load(WtHud.AppPaths.DataDirectory).ToVariables().Keys.ToList());
         foreach (var error in errors) Console.Error.WriteLine("invalid: " + error);
         Console.WriteLine($"wrote {path}  pages={document.Pages.Count}  items={document.Pages.Sum(p => p.Items.Count)}");
         return errors.Count == 0 ? 0 : 3;
@@ -6577,7 +6583,8 @@ public static partial class Program
             Console.Error.WriteLine("invalid HudUnit document: " + source);
             return 2;
         }
-        var errors = document.Validate();
+        var errors = document.Validate(
+            HudVariableStore.Load(WtHud.AppPaths.DataDirectory).ToVariables().Keys.ToList());
         foreach (var error in errors) Console.Error.WriteLine("invalid: " + error);
         Console.WriteLine(errors.Count == 0
             ? $"OK: {document.Units.Count} units"
@@ -6601,7 +6608,8 @@ public static partial class Program
             Console.Error.WriteLine("invalid HudUnit document: " + source);
             return 2;
         }
-        var validationErrors = document.Validate();
+        var validationErrors = document.Validate(
+            HudVariableStore.Load(dataDir).ToVariables().Keys.ToList());
         if (validationErrors.Count > 0)
         {
             foreach (var error in validationErrors) Console.Error.WriteLine("invalid: " + error);
@@ -6728,6 +6736,12 @@ public static partial class Program
             HeightPx = h,
             PxPerDeg = h / 45.0,
             Color = new HudColor(112, 255, 136),
+            Eval = new WtHud.Customization.HudEvalContext
+            {
+                Snapshot = new TelemetrySnapshot { Valid = true },
+                Variables = WtHud.Engine.HudVariableStore.Load(WtHud.AppPaths.DataDirectory)
+                    .Merge(WtHud.Customization.HudClockVariables.Create()),
+            },
         }, prims);
         using var canvas = new HudCanvas(w, h);
         canvas.RenderFrame(18, 22, 26, 255, prims);

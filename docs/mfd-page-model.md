@@ -138,3 +138,13 @@ MFD 页面…
 
 The HUD unit window and MFD page window also have direct switch buttons. Both entries edit
 the same underlying engine documents; `hud-config.json` remains untouched.
+
+
+## User bindings and actions
+
+`HudPageDocument` now also carries `bindings[]` and `actions[]` that map stable keys to
+`hud-variables.json`. The editor exposes them through `MFD 页面… → 绑定/动作…`, and the
+runtime resolves rows whose binding/action ids are not in the built-in registry through
+`MfdUserBindingFactory`.
+
+See `docs/engine-user-variables.md` for the full flow: variable → MFD row → custom HudUnit.

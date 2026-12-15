@@ -218,7 +218,8 @@ public sealed partial class EditorWindow
         {
             var dataDir = WtHud.AppPaths.DataDirectory;
             var document = BuildDocument();
-            var validationErrors = document.Validate();
+            var validationErrors = document.Validate(
+                HudVariableStore.Load(dataDir).ToVariables().Keys.ToList());
             if (validationErrors.Count > 0)
             {
                 MessageBox.Show(window, string.Join(Environment.NewLine, validationErrors),

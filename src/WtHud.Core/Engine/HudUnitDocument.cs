@@ -34,18 +34,18 @@ public sealed class HudUnitDocument
     public IReadOnlyList<HudUnit> ToUnits() => Units.Select(u => u.ToUnit()).ToList();
 
     /// <summary>Structural and expression validation used before installing a package.</summary>
-    public IReadOnlyList<string> Validate()
+    public IReadOnlyList<string> Validate(IReadOnlyCollection<string>? extraFields = null)
     {
         var errors = new List<string>();
         if (SchemaVersion != 1) errors.Add("unsupported schemaVersion: " + SchemaVersion);
         if (Units.Count > 1024) errors.Add("too many units: " + Units.Count);
         var ids = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var unit in Units) ValidateUnit(unit, 0, ids, errors);
+        foreach (var unit in Units) ValidateUnit(unit, 0, ids, errors, extraFields);
         return errors;
     }
 
     private static void ValidateUnit(HudUnitRecord unit, int depth, HashSet<string> ids,
-                                     List<string> errors)
+                                     List<string> errors, IReadOnlyCollection<string>? extraFields)
     {
         if (depth > 4) errors.Add("unit nesting too deep: " + unit.Id);
         if (string.IsNullOrWhiteSpace(unit.Id)) errors.Add("unit id is empty");
@@ -61,14 +61,14 @@ public sealed class HudUnitDocument
                 continue;
             try
             {
-                HudExpression.CompileCached(expression);
+                HudExpression.CompileCached(expression, extraFields);
             }
             catch (HudExpressionException ex)
             {
                 errors.Add(unit.Id + "." + key + ": " + ex.Message);
             }
         }
-        foreach (var child in unit.Children) ValidateUnit(child, depth + 1, ids, errors);
+        foreach (var child in unit.Children) ValidateUnit(child, depth + 1, ids, errors, extraFields);
     }
 
     public string ToJson() => JsonSerializer.Serialize(this, Options);
