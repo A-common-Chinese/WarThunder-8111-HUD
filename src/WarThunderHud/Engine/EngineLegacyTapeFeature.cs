@@ -21,6 +21,7 @@ internal sealed class EngineLegacyTapeFeature : IHudFeature
     public bool UseTas { get; set; }
     public bool FormationOnly { get; set; }
     public bool Overspeed { get; set; }
+    public double? TargetSpeedKmh { get; set; }
     public bool AmberAccelZero { get; set; }
     public double AccelScale { get; set; } = 1.0;
     public double IasKmh { get; set; }
@@ -95,6 +96,23 @@ internal sealed class EngineLegacyTapeFeature : IHudFeature
         var boxWidth = BoxWidthDeg(speedText, font, px);
         var boxColor = overspeed ? DangerColor : col;
         Boxed(output, "speed.value", x - 0.6 - boxWidth, cy, boxWidth, speedText, font, boxColor, line);
+
+        if (TargetSpeedKmh is double tgt && tgt > 1)
+        {
+            var dvShow = Units.SpeedDelta(tgt - shownKmh, speedUnit);
+            if (dvShow != 0)
+            {
+                var boxLeft = x - 0.6 - boxWidth;
+                output.Add(Text("engine.speed.delta", boxLeft, cy + 1.55,
+                    (dvShow > 0 ? "+" : "-") + Math.Abs(dvShow).ToString(CultureInfo.InvariantCulture),
+                    fontSmall * 0.95, Fade(WarnColor, 0.9), "left"));
+            }
+            var tY = Math.Clamp((shownKmh - tgt) * 1.5 / 50.0, -span, span);
+            output.Add(Polyline("engine.speed.target", x, cy + tY, new[]
+            {
+                "-0.35,0", "-1.15,-0.5", "-1.15,0.5", "-0.35,0",
+            }, 2.0, WarnColor));
+        }
 
         var accText = "ACC " + AccelMs2.ToString("+0.0;-0.0", CultureInfo.InvariantCulture);
         if (FormationOnly) accText += " " + Units.AccelUnitLabel;
@@ -233,6 +251,17 @@ internal sealed class EngineLegacyTapeFeature : IHudFeature
         {
             ["dxDeg"] = HudValue.FromNumber(dx),
             ["dyDeg"] = HudValue.FromNumber(dy),
+            ["lineWidth"] = HudValue.FromNumber(width),
+        },
+    };
+
+    private HudUnit Polyline(string id, double x, double y, string[] points, double width, HudColor color) => new()
+    {
+        Id = id, Source = Id, Role = HudUnitRole.Decoration, Primitive = HudUnitPrimitive.Polyline,
+        Placement = Place(x, y), Color = color,
+        Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["points"] = HudValue.FromText(string.Join(";", points)),
             ["lineWidth"] = HudValue.FromNumber(width),
         },
     };

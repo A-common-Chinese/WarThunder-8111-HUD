@@ -3803,6 +3803,23 @@ public static partial class Program
             && legacyFormationUnits.Any(u => u.Text == "1.8km")
             && legacyFormationUnits.Any(u => u.Text == "5.2km"));
 
+        var guideUnits = new List<HudUnit>();
+        new LegacyFormationGuidanceFeature
+        {
+            Guide = new FormationLead(12, 820, 400, FormationAction.Decelerate, -90, CurrentKmh: 640),
+            AoaDeg = 5.2,
+        }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = new HudConfig(),
+            PxPerDeg = 16,
+        }, guideUnits);
+        Check("engine: wingman guidance emits turn/range/action",
+            guideUnits.Any(u => u.Text != null && u.Text.StartsWith("TURN R 12", StringComparison.Ordinal))
+            && guideUnits.Any(u => u.Text != null && u.Text.StartsWith("\u2192 "))
+            && guideUnits.Any(u => u.Text == "SLOW DOWN")
+            && guideUnits.Any(u => u.Primitive == HudUnitPrimitive.Circle));
+
         var legacyTapeUnits = new List<HudUnit>();
         new EngineLegacyTapeFeature
         {

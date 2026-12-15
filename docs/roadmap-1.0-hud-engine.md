@@ -588,3 +588,16 @@ The 1.0 goal is now:
   `edgeReturn` module ids; layout visibility (`edgeReturn: false`) now hides engine edge too.
 - `edge` preview is now `diff_pixels=0`; the earlier mismatch was the layout's visibility
   expression, not a geometry difference.
+
+
+## Wingman guidance migration
+
+- `LegacyFormationGuidanceFeature` migrates the wingman guidance path: guide circle, turn
+  direction, range/target range, throttle action, lead-rate/over-G, target bank, notice and
+  hint/link lines.
+- Engine tape supports `TargetSpeedKmh` (target triangle + delta text) and formation accel
+  width/amber zero.
+- Engine formation guidance sets `FormationTargetKmh` when the legacy readout still owns the
+  tapes.
+- Formation preview is `diff_pixels=4` (guide-circle antialias); lead-role status rows,
+  turn-assist band and vertical guidance remain on the legacy guidance path for now.

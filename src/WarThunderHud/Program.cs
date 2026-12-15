@@ -6728,6 +6728,10 @@ public static partial class Program
             FormationOnly = opt.FormationOnly,
             Overspeed = opt.OverspeedAlert,
             AmberAccelZero = opt.FormationOnly,
+            AccelScale = opt.FormationOnly ? 2.4 : 1.0,
+            TargetSpeedKmh = opt.FormationOnly && opt.Guide is { } guide
+                ? guide.CurrentKmh + guide.DeltaKmh
+                : opt.FormationTargetKmh,
             IasKmh = snap.IasKmh,
             TasKmh = snap.TasKmh,
             Mach = snap.Mach,
@@ -6797,6 +6801,35 @@ public static partial class Program
             PxPerDeg = pxDeg,
             AimMode = opt.ZoomLayout,
         }, units);
+        if (opt.Guide is not null && opt.Vertical is null && opt.TurnAssist is null)
+        {
+            new LegacyFormationGuidanceFeature
+            {
+                Guide = opt.Guide,
+                AoaDeg = snap.AoaDeg,
+                FpmTrimDeg = opt.FpmTrimDeg,
+                LeadTargetBankDeg = opt.LeadTargetBankDeg,
+                FormationNotice = opt.FormationNotice,
+                FormationHint = opt.FormationHint,
+                FormationLinkText = opt.FormationLinkText,
+                FormationLinkOk = opt.FormationLinkOk,
+                CenterOffsetXDeg = cal.CenterOffsetX / pxDeg,
+                CenterOffsetYDeg = cal.CenterOffsetY / pxDeg - cal.LayoutOffsetYDeg,
+                LengthUnit = opt.LengthUnit,
+                Color = opt.Color,
+                WarnColor = opt.WarnColor,
+                FriendlyColor = opt.FriendlyColor,
+            }.Collect(new HudFeatureContext
+            {
+                Snapshot = snap,
+                Config = cfg,
+                Eval = eval,
+                WidthPx = w,
+                HeightPx = h,
+                PxPerDeg = pxDeg,
+                AimMode = opt.ZoomLayout,
+            }, units);
+        }
         var prims = new List<HudPrim>();
         new HudPresentationLayer().Present(units, new HudPresentationContext
         {
