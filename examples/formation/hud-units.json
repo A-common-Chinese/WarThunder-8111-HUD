@@ -1,0 +1,206 @@
+{
+  "schemaVersion": 1,
+  "id": "example.formation",
+  "name": "Formation example",
+  "author": "",
+  "version": "1.0",
+  "description": "Built-in formation feature units; copy to customize markers, guidance and readouts.",
+  "units": [
+    {
+      "id": "formation.marker.0",
+      "source": "formation",
+      "role": "Marker",
+      "primitive": "Marker",
+      "placement": {
+        "anchor": "TopCenter",
+        "offsetXDeg": -4.32,
+        "offsetYDeg": 12,
+        "scale": 1,
+        "widthDeg": 1.2,
+        "heightDeg": 1.2,
+        "visibleInAim": true,
+        "aimOffsetXDeg": 0,
+        "aimOffsetYDeg": 0,
+        "aimScale": 1
+      },
+      "text": "",
+      "styleId": "",
+      "animationId": "",
+      "visible": true,
+      "color": null,
+      "data": {
+        "relBearingDeg": "-18",
+        "rangeM": "820",
+        "icon": "wing",
+        "onTape": "true",
+        "direction": "-1"
+      },
+      "children": [
+        {
+          "id": "formation.marker.0.range",
+          "source": "formation",
+          "role": "Readout",
+          "primitive": "Text",
+          "placement": {
+            "anchor": "TopCenter",
+            "offsetXDeg": -4.32,
+            "offsetYDeg": 13.6,
+            "scale": 1,
+            "widthDeg": 0,
+            "heightDeg": 0,
+            "visibleInAim": true,
+            "aimOffsetXDeg": 0,
+            "aimOffsetYDeg": 0,
+            "aimScale": 1
+          },
+          "text": "820m",
+          "styleId": "",
+          "animationId": "",
+          "visible": true,
+          "color": null,
+          "data": {},
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "formation.marker.1",
+      "source": "formation",
+      "role": "Marker",
+      "primitive": "Marker",
+      "placement": {
+        "anchor": "TopCenter",
+        "offsetXDeg": -0.96,
+        "offsetYDeg": 12,
+        "scale": 1,
+        "widthDeg": 1.2,
+        "heightDeg": 1.2,
+        "visibleInAim": true,
+        "aimOffsetXDeg": 0,
+        "aimOffsetYDeg": 0,
+        "aimScale": 1
+      },
+      "text": "",
+      "styleId": "",
+      "animationId": "",
+      "visible": true,
+      "color": null,
+      "data": {
+        "relBearingDeg": "-4",
+        "rangeM": "1650",
+        "icon": "wing",
+        "onTape": "true",
+        "direction": "-1"
+      },
+      "children": [
+        {
+          "id": "formation.marker.1.range",
+          "source": "formation",
+          "role": "Readout",
+          "primitive": "Text",
+          "placement": {
+            "anchor": "TopCenter",
+            "offsetXDeg": -0.96,
+            "offsetYDeg": 13.6,
+            "scale": 1,
+            "widthDeg": 0,
+            "heightDeg": 0,
+            "visibleInAim": true,
+            "aimOffsetXDeg": 0,
+            "aimOffsetYDeg": 0,
+            "aimScale": 1
+          },
+          "text": "1.7km",
+          "styleId": "",
+          "animationId": "",
+          "visible": true,
+          "color": null,
+          "data": {},
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "formation.marker.2",
+      "source": "formation",
+      "role": "Marker",
+      "primitive": "Marker",
+      "placement": {
+        "anchor": "TopCenter",
+        "offsetXDeg": 2.88,
+        "offsetYDeg": 12,
+        "scale": 1,
+        "widthDeg": 1.2,
+        "heightDeg": 1.2,
+        "visibleInAim": true,
+        "aimOffsetXDeg": 0,
+        "aimOffsetYDeg": 0,
+        "aimScale": 1
+      },
+      "text": "",
+      "styleId": "",
+      "animationId": "",
+      "visible": true,
+      "color": null,
+      "data": {
+        "relBearingDeg": "12",
+        "rangeM": "2400",
+        "icon": "wing",
+        "onTape": "true",
+        "direction": "1"
+      },
+      "children": [
+        {
+          "id": "formation.marker.2.range",
+          "source": "formation",
+          "role": "Readout",
+          "primitive": "Text",
+          "placement": {
+            "anchor": "TopCenter",
+            "offsetXDeg": 2.88,
+            "offsetYDeg": 13.6,
+            "scale": 1,
+            "widthDeg": 0,
+            "heightDeg": 0,
+            "visibleInAim": true,
+            "aimOffsetXDeg": 0,
+            "aimOffsetYDeg": 0,
+            "aimScale": 1
+          },
+          "text": "2.4km",
+          "styleId": "",
+          "animationId": "",
+          "visible": true,
+          "color": null,
+          "data": {},
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "formation.guidance",
+      "source": "formation",
+      "role": "Guidance",
+      "primitive": "Text",
+      "placement": {
+        "anchor": "Center",
+        "offsetXDeg": 0,
+        "offsetYDeg": 9,
+        "scale": 1,
+        "widthDeg": 0,
+        "heightDeg": 0,
+        "visibleInAim": true,
+        "aimOffsetXDeg": 0,
+        "aimOffsetYDeg": 0,
+        "aimScale": 1
+      },
+      "text": "FORMATION",
+      "styleId": "",
+      "animationId": "",
+      "visible": true,
+      "color": null,
+      "data": {},
+      "children": []
+    }
+  ]
+}

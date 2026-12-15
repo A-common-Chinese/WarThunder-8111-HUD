@@ -82,6 +82,8 @@ public static partial class Program
                 return MfdPageExport(args);
             case "mfdcatalog":
                 return MfdCatalog(args);
+            case "engineexamples":
+                return EngineExamplesCommand(args);
             case "dumpgeo":
                 return DumpGeometry(args);
             case "overlay":
@@ -93,7 +95,7 @@ public static partial class Program
             case "formationsim":
                 return FormationSim(args);
             default:
-                Console.WriteLine("usage: WtHud                       # start the HUD overlay (default)\n         WtHud overlay [seconds] [demo]\n         WtHud probe [seconds] | replay <file> [speed] | preview <out.png> [w] [h] [variant] | selftest | fusiontest | formationsim | dumpgeo | customdump [dir] [vehicle] | customedit | enginepreview <out.png> [w] [h] [units.json] | engineexport <units.json> [formation|tapes] | engineinstall <units.json> [dataDir] | enginevalidate <units.json> | mfdpageexport [mfd-pages.json] | mfdcatalog [mfd-catalog.json] | enginedump [legacy|formation|tapes]");
+                Console.WriteLine("usage: WtHud                       # start the HUD overlay (default)\n         WtHud overlay [seconds] [demo]\n         WtHud probe [seconds] | replay <file> [speed] | preview <out.png> [w] [h] [variant] | selftest | fusiontest | formationsim | dumpgeo | customdump [dir] [vehicle] | customedit | enginepreview <out.png> [w] [h] [units.json] | engineexport <units.json> [formation|tapes] | engineinstall <units.json> [dataDir] | enginevalidate <units.json> | mfdpageexport [mfd-pages.json] | mfdcatalog [mfd-catalog.json] | engineexamples [dir] | enginedump [legacy|formation|tapes]");
                 return 2;
         }
     }
@@ -6549,6 +6551,26 @@ public static partial class Program
         return 0;
     }
 
+    /// <summary>Generate editable engine example HUD documents.</summary>
+    private static int EngineExamplesCommand(string[] args)
+    {
+        var dir = args.Length > 1
+            ? args[1]
+            : Path.Combine(WtHud.AppPaths.DataDirectory, "examples");
+        var cfg = HudConfig.Load();
+        var custom = WtHud.Customization.HudCustomizationLoader.Load(WtHud.AppPaths.DataDirectory, cfg);
+        EngineExamples.Write(dir, cfg, custom);
+        var allErrors = 0;
+        foreach (var example in EngineExamples.Build(cfg, custom))
+        {
+            var errors = example.Document.Validate(new[] { "showExtra", "demoGain" });
+            foreach (var error in errors) Console.Error.WriteLine(example.Name + ": " + error);
+            allErrors += errors.Count;
+        }
+        Console.WriteLine($"wrote {dir}  examples=4");
+        return allErrors == 0 ? 0 : 3;
+    }
+
     /// <summary>Export reusable MFD bindings/actions to the global catalog.</summary>
     private static int MfdCatalog(string[] args)
     {
@@ -6703,6 +6725,11 @@ public static partial class Program
         var w = args.Length > 2 && int.TryParse(args[2], out var pw) ? pw : 1280;
         var h = args.Length > 3 && int.TryParse(args[3], out var ph) ? ph : 720;
         var cfg = HudConfig.Load();
+        var sampleSnapshot = new TelemetrySnapshot
+        {
+            Valid = true, IasKmh = 450, TasKmh = 510, AltM = 1200, VyMs = 8.0,
+            HeadingDeg = 275, AoaDeg = 4.5, NyG = 1.2, FuelKg = 2200,
+        };
         var units = new List<HudUnit>();
         var documentPath = args.Length > 4 ? args[4] : "";
         if (!string.IsNullOrWhiteSpace(documentPath))
@@ -6728,7 +6755,7 @@ public static partial class Program
             };
             feature.Collect(new HudFeatureContext
             {
-                Snapshot = new TelemetrySnapshot { Valid = true },
+                Snapshot = sampleSnapshot,
                 Config = cfg,
                 WidthPx = w,
                 HeightPx = h,
@@ -6744,7 +6771,7 @@ public static partial class Program
             Color = new HudColor(112, 255, 136),
             Eval = new WtHud.Customization.HudEvalContext
             {
-                Snapshot = new TelemetrySnapshot { Valid = true },
+                Snapshot = sampleSnapshot,
                 Variables = WtHud.Engine.HudVariableStore.Load(WtHud.AppPaths.DataDirectory)
                     .Merge(WtHud.Customization.HudClockVariables.Create()),
             },

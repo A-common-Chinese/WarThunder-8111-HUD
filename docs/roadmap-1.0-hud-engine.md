@@ -448,3 +448,24 @@ hud-text.json      文本覆盖
 - Action types: `Expression`, `OpenPage`, whitelisted `Command`
 - Behavior registry/sandbox documentation (`docs/engine-behavior-registry.md`)
 - Enemy boundary maintained (`docs/engine-boundary.md`)
+
+
+## 1.0 goal revision (user)
+
+The 1.0 goal is now:
+
+- a highly customizable HUD engine built on the provided skeleton
+- official built-ins must not display enemy positions
+- the default skeleton keeps the full current-version functionality
+- old HUD must also migrate into the engine framework and serve as customization examples
+
+### Migration progress
+
+- `HudLegacyModuleAdapter` now exports every legacy module as a semantic `HudUnit`
+  (kind/group/slot expressions/visibility/style/animation metadata, known screen placement,
+  module text labels).
+- `engineexamples` generates editable examples: legacy mapping, formation, tapes, showcase.
+- `showcase` is a complete editable starting HUD using all engine primitives, expressions and
+  user variables.
+- Full visual migration of every legacy module through `HudDraw` is still in progress;
+  default rendering remains the legacy path and keeps `default HUD parity OK`.

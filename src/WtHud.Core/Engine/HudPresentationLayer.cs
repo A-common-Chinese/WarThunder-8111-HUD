@@ -32,8 +32,9 @@ public sealed class HudPresentationLayer
         foreach (var unit in units)
         {
             if (!unit.Visible) continue;
-            foreach (var child in unit.Children)
-                PresentUnit(child, context, output);
+            if (unit.Primitive != HudUnitPrimitive.Group)
+                foreach (var child in unit.Children)
+                    PresentUnit(child, context, output);
             PresentUnit(unit, context, output);
         }
     }

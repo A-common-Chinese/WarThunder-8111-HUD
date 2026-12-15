@@ -1,0 +1,589 @@
+{
+  "schemaVersion": 1,
+  "id": "example.showcase",
+  "name": "Engine showcase",
+  "author": "",
+  "version": "1.0",
+  "description": "Editable sample using every engine primitive, expressions and user variables.",
+  "units": [
+    {
+      "id": "showcase.title",
+      "source": "showcase",
+      "role": "Readout",
+      "primitive": "Text",
+      "placement": {
+        "anchor": "TopCenter",
+        "offsetXDeg": 0,
+        "offsetYDeg": 4,
+        "scale": 1,
+        "widthDeg": 0,
+        "heightDeg": 0,
+        "visibleInAim": true,
+        "aimOffsetXDeg": 0,
+        "aimOffsetYDeg": 0,
+        "aimScale": 1
+      },
+      "text": "ENGINE SHOWCASE",
+      "styleId": "",
+      "animationId": "",
+      "visible": true,
+      "color": null,
+      "data": {
+        "fontScale": "1.6"
+      },
+      "children": []
+    },
+    {
+      "id": "showcase.ias.label",
+      "source": "showcase",
+      "role": "Readout",
+      "primitive": "Text",
+      "placement": {
+        "anchor": "TopLeft",
+        "offsetXDeg": 4,
+        "offsetYDeg": 6,
+        "scale": 1,
+        "widthDeg": 0,
+        "heightDeg": 0,
+        "visibleInAim": true,
+        "aimOffsetXDeg": 0,
+        "aimOffsetYDeg": 0,
+        "aimScale": 1
+      },
+      "text": "IAS",
+      "styleId": "",
+      "animationId": "",
+      "visible": true,
+      "color": null,
+      "data": {
+        "fontScale": "1"
+      },
+      "children": []
+    },
+    {
+      "id": "showcase.ias.value",
+      "source": "showcase",
+      "role": "Readout",
+      "primitive": "Text",
+      "placement": {
+        "anchor": "TopLeft",
+        "offsetXDeg": 4,
+        "offsetYDeg": 8,
+        "scale": 1,
+        "widthDeg": 0,
+        "heightDeg": 0,
+        "visibleInAim": true,
+        "aimOffsetXDeg": 0,
+        "aimOffsetYDeg": 0,
+        "aimScale": 1
+      },
+      "text": "",
+      "styleId": "",
+      "animationId": "",
+      "visible": true,
+      "color": null,
+      "data": {
+        "fontScale": "1.3",
+        "textExpression": "ias"
+      },
+      "children": []
+    },
+    {
+      "id": "showcase.alt.label",
+      "source": "showcase",
+      "role": "Readout",
+      "primitive": "Text",
+      "placement": {
+        "anchor": "TopLeft",
+        "offsetXDeg": 4,
+        "offsetYDeg": 10,
+        "scale": 1,
+        "widthDeg": 0,
+        "heightDeg": 0,
+        "visibleInAim": true,
+        "aimOffsetXDeg": 0,
+        "aimOffsetYDeg": 0,
+        "aimScale": 1
+      },
+      "text": "ALT",
+      "styleId": "",
+      "animationId": "",
+      "visible": true,
+      "color": null,
+      "data": {
+        "fontScale": "1"
+      },
+      "children": []
+    },
+    {
+      "id": "showcase.alt.value",
+      "source": "showcase",
+      "role": "Readout",
+      "primitive": "Text",
+      "placement": {
+        "anchor": "TopLeft",
+        "offsetXDeg": 4,
+        "offsetYDeg": 12,
+        "scale": 1,
+        "widthDeg": 0,
+        "heightDeg": 0,
+        "visibleInAim": true,
+        "aimOffsetXDeg": 0,
+        "aimOffsetYDeg": 0,
+        "aimScale": 1
+      },
+      "text": "",
+      "styleId": "",
+      "animationId": "",
+      "visible": true,
+      "color": null,
+      "data": {
+        "fontScale": "1.3",
+        "textExpression": "alt"
+      },
+      "children": []
+    },
+    {
+      "id": "showcase.extra",
+      "source": "showcase",
+      "role": "Readout",
+      "primitive": "Text",
+      "placement": {
+        "anchor": "TopLeft",
+        "offsetXDeg": 4,
+        "offsetYDeg": 14,
+        "scale": 1,
+        "widthDeg": 0,
+        "heightDeg": 0,
+        "visibleInAim": true,
+        "aimOffsetXDeg": 0,
+        "aimOffsetYDeg": 0,
+        "aimScale": 1
+      },
+      "text": "",
+      "styleId": "",
+      "animationId": "",
+      "visible": true,
+      "color": null,
+      "data": {
+        "fontScale": "1",
+        "textExpression": "showExtra ? \u0022EXTRA ON\u0022 : \u0022EXTRA OFF\u0022"
+      },
+      "children": []
+    },
+    {
+      "id": "showcase.gain",
+      "source": "showcase",
+      "role": "Readout",
+      "primitive": "Text",
+      "placement": {
+        "anchor": "TopLeft",
+        "offsetXDeg": 4,
+        "offsetYDeg": 16,
+        "scale": 1,
+        "widthDeg": 0,
+        "heightDeg": 0,
+        "visibleInAim": true,
+        "aimOffsetXDeg": 0,
+        "aimOffsetYDeg": 0,
+        "aimScale": 1
+      },
+      "text": "",
+      "styleId": "",
+      "animationId": "",
+      "visible": true,
+      "color": null,
+      "data": {
+        "fontScale": "1",
+        "textExpression": "\u0022GAIN \u0022 \u002B demoGain"
+      },
+      "children": []
+    },
+    {
+      "id": "showcase.footer",
+      "source": "showcase",
+      "role": "Readout",
+      "primitive": "Text",
+      "placement": {
+        "anchor": "BottomCenter",
+        "offsetXDeg": 0,
+        "offsetYDeg": -4,
+        "scale": 1,
+        "widthDeg": 0,
+        "heightDeg": 0,
+        "visibleInAim": true,
+        "aimOffsetXDeg": 0,
+        "aimOffsetYDeg": 0,
+        "aimScale": 1
+      },
+      "text": "Edit this document to build your own HUD",
+      "styleId": "",
+      "animationId": "",
+      "visible": true,
+      "color": null,
+      "data": {
+        "fontScale": "0.9"
+      },
+      "children": []
+    },
+    {
+      "id": "showcase.heading",
+      "source": "showcase",
+      "role": "Readout",
+      "primitive": "Tape",
+      "placement": {
+        "anchor": "TopCenter",
+        "offsetXDeg": 0,
+        "offsetYDeg": 9,
+        "scale": 1,
+        "widthDeg": 20,
+        "heightDeg": 0,
+        "visibleInAim": true,
+        "aimOffsetXDeg": 0,
+        "aimOffsetYDeg": 0,
+        "aimScale": 1
+      },
+      "text": "",
+      "styleId": "",
+      "animationId": "",
+      "visible": true,
+      "color": null,
+      "data": {
+        "value": "275",
+        "min": "0",
+        "max": "360",
+        "tickStep": "5",
+        "halfTickCount": "6",
+        "majorEvery": "2",
+        "orientation": "horizontal",
+        "showValueBox": "true",
+        "valueText": "275"
+      },
+      "children": []
+    },
+    {
+      "id": "showcase.gauge",
+      "source": "showcase",
+      "role": "Readout",
+      "primitive": "Gauge",
+      "placement": {
+        "anchor": "BottomRight",
+        "offsetXDeg": -12,
+        "offsetYDeg": -10,
+        "scale": 1,
+        "widthDeg": 8,
+        "heightDeg": 8,
+        "visibleInAim": true,
+        "aimOffsetXDeg": 0,
+        "aimOffsetYDeg": 0,
+        "aimScale": 1
+      },
+      "text": "",
+      "styleId": "",
+      "animationId": "",
+      "visible": true,
+      "color": null,
+      "data": {
+        "value": "7",
+        "min": "0",
+        "max": "12",
+        "startAngle": "-135",
+        "sweepAngle": "270",
+        "ticks": "12"
+      },
+      "children": []
+    },
+    {
+      "id": "showcase.box",
+      "source": "showcase",
+      "role": "Decoration",
+      "primitive": "Box",
+      "placement": {
+        "anchor": "TopRight",
+        "offsetXDeg": -8,
+        "offsetYDeg": 6,
+        "scale": 1,
+        "widthDeg": 7,
+        "heightDeg": 4,
+        "visibleInAim": true,
+        "aimOffsetXDeg": 0,
+        "aimOffsetYDeg": 0,
+        "aimScale": 1
+      },
+      "text": "",
+      "styleId": "",
+      "animationId": "",
+      "visible": true,
+      "color": null,
+      "data": {
+        "fill": "false"
+      },
+      "children": []
+    },
+    {
+      "id": "showcase.bracket",
+      "source": "showcase",
+      "role": "Decoration",
+      "primitive": "Bracket",
+      "placement": {
+        "anchor": "BottomLeft",
+        "offsetXDeg": 9,
+        "offsetYDeg": -8,
+        "scale": 1,
+        "widthDeg": 8,
+        "heightDeg": 4,
+        "visibleInAim": true,
+        "aimOffsetXDeg": 0,
+        "aimOffsetYDeg": 0,
+        "aimScale": 1
+      },
+      "text": "",
+      "styleId": "",
+      "animationId": "",
+      "visible": true,
+      "color": null,
+      "data": {},
+      "children": []
+    },
+    {
+      "id": "showcase.line.h",
+      "source": "showcase",
+      "role": "Decoration",
+      "primitive": "Line",
+      "placement": {
+        "anchor": "Center",
+        "offsetXDeg": 0,
+        "offsetYDeg": 0,
+        "scale": 1,
+        "widthDeg": 0,
+        "heightDeg": 0,
+        "visibleInAim": true,
+        "aimOffsetXDeg": 0,
+        "aimOffsetYDeg": 0,
+        "aimScale": 1
+      },
+      "text": "",
+      "styleId": "",
+      "animationId": "",
+      "visible": true,
+      "color": null,
+      "data": {
+        "dxDeg": "2",
+        "dyDeg": "0"
+      },
+      "children": []
+    },
+    {
+      "id": "showcase.line.v",
+      "source": "showcase",
+      "role": "Decoration",
+      "primitive": "Line",
+      "placement": {
+        "anchor": "Center",
+        "offsetXDeg": 0,
+        "offsetYDeg": 0,
+        "scale": 1,
+        "widthDeg": 0,
+        "heightDeg": 0,
+        "visibleInAim": true,
+        "aimOffsetXDeg": 0,
+        "aimOffsetYDeg": 0,
+        "aimScale": 1
+      },
+      "text": "",
+      "styleId": "",
+      "animationId": "",
+      "visible": true,
+      "color": null,
+      "data": {
+        "dxDeg": "0",
+        "dyDeg": "2"
+      },
+      "children": []
+    },
+    {
+      "id": "showcase.marker",
+      "source": "showcase",
+      "role": "Marker",
+      "primitive": "Marker",
+      "placement": {
+        "anchor": "Center",
+        "offsetXDeg": 0,
+        "offsetYDeg": 4,
+        "scale": 1,
+        "widthDeg": 0,
+        "heightDeg": 0,
+        "visibleInAim": true,
+        "aimOffsetXDeg": 0,
+        "aimOffsetYDeg": 0,
+        "aimScale": 1
+      },
+      "text": "",
+      "styleId": "",
+      "animationId": "",
+      "visible": true,
+      "color": null,
+      "data": {},
+      "children": []
+    },
+    {
+      "id": "showcase.group",
+      "source": "showcase",
+      "role": "Decoration",
+      "primitive": "Group",
+      "placement": {
+        "anchor": "MiddleRight",
+        "offsetXDeg": -8,
+        "offsetYDeg": 0,
+        "scale": 1,
+        "widthDeg": 0,
+        "heightDeg": 0,
+        "visibleInAim": true,
+        "aimOffsetXDeg": 0,
+        "aimOffsetYDeg": 0,
+        "aimScale": 1
+      },
+      "text": "",
+      "styleId": "",
+      "animationId": "",
+      "visible": true,
+      "color": null,
+      "data": {},
+      "children": [
+        {
+          "id": "showcase.group.a",
+          "source": "showcase",
+          "role": "Readout",
+          "primitive": "Text",
+          "placement": {
+            "anchor": "MiddleRight",
+            "offsetXDeg": -12,
+            "offsetYDeg": -1.6,
+            "scale": 1,
+            "widthDeg": 0,
+            "heightDeg": 0,
+            "visibleInAim": true,
+            "aimOffsetXDeg": 0,
+            "aimOffsetYDeg": 0,
+            "aimScale": 1
+          },
+          "text": "GROUP A",
+          "styleId": "",
+          "animationId": "",
+          "visible": true,
+          "color": null,
+          "data": {
+            "fontScale": "1"
+          },
+          "children": []
+        },
+        {
+          "id": "showcase.group.b",
+          "source": "showcase",
+          "role": "Readout",
+          "primitive": "Text",
+          "placement": {
+            "anchor": "MiddleRight",
+            "offsetXDeg": -12,
+            "offsetYDeg": 0,
+            "scale": 1,
+            "widthDeg": 0,
+            "heightDeg": 0,
+            "visibleInAim": true,
+            "aimOffsetXDeg": 0,
+            "aimOffsetYDeg": 0,
+            "aimScale": 1
+          },
+          "text": "GROUP B",
+          "styleId": "",
+          "animationId": "",
+          "visible": true,
+          "color": null,
+          "data": {
+            "fontScale": "1"
+          },
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "engine.speedTape",
+      "source": "tapes",
+      "role": "Readout",
+      "primitive": "Tape",
+      "placement": {
+        "anchor": "Center",
+        "offsetXDeg": -12,
+        "offsetYDeg": 0,
+        "scale": 1,
+        "widthDeg": 0,
+        "heightDeg": 12.4,
+        "visibleInAim": true,
+        "aimOffsetXDeg": 0,
+        "aimOffsetYDeg": 0,
+        "aimScale": 1
+      },
+      "text": "",
+      "styleId": "",
+      "animationId": "",
+      "visible": true,
+      "color": null,
+      "data": {
+        "value": "450",
+        "min": "0",
+        "max": "1500",
+        "tickStep": "50",
+        "halfTickCount": "4",
+        "majorEvery": "2",
+        "orientation": "vertical",
+        "showValueBox": "true",
+        "valueText": "450",
+        "valueBoxSide": "1",
+        "trendValue": "2",
+        "trendPxPerUnit": "0.5",
+        "trendMaxPx": "80"
+      },
+      "children": []
+    },
+    {
+      "id": "engine.altTape",
+      "source": "tapes",
+      "role": "Readout",
+      "primitive": "Tape",
+      "placement": {
+        "anchor": "Center",
+        "offsetXDeg": 12,
+        "offsetYDeg": 0,
+        "scale": 1,
+        "widthDeg": 0,
+        "heightDeg": 12.4,
+        "visibleInAim": true,
+        "aimOffsetXDeg": 0,
+        "aimOffsetYDeg": 0,
+        "aimScale": 1
+      },
+      "text": "",
+      "styleId": "",
+      "animationId": "",
+      "visible": true,
+      "color": null,
+      "data": {
+        "value": "1200",
+        "altIsRadar": "false",
+        "min": "0",
+        "max": "20000",
+        "tickStep": "100",
+        "halfTickCount": "4",
+        "majorEvery": "2",
+        "orientation": "vertical",
+        "showValueBox": "true",
+        "valueText": "1200",
+        "valueBoxSide": "-1",
+        "trendValue": "8",
+        "trendPxPerUnit": "0.05",
+        "trendMaxPx": "80"
+      },
+      "children": []
+    }
+  ]
+}

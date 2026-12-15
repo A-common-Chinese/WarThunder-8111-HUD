@@ -1,0 +1,1283 @@
+{
+  "schemaVersion": 2,
+  "groups": {
+    "top": {
+      "anchor": "TopCenter",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1,
+      "scaleMode": "Uniform",
+      "visibility": null,
+      "style": null,
+      "aim": null,
+      "regions": {
+        "left": {
+          "anchor": "Center",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "scaleMode": "Uniform",
+          "visibility": null,
+          "style": null,
+          "aim": null
+        },
+        "center": {
+          "anchor": "Center",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "scaleMode": "Uniform",
+          "visibility": null,
+          "style": null,
+          "aim": null
+        },
+        "right": {
+          "anchor": "Center",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "scaleMode": "Uniform",
+          "visibility": null,
+          "style": null,
+          "aim": null
+        }
+      }
+    },
+    "middle": {
+      "anchor": "Center",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1,
+      "scaleMode": "Uniform",
+      "visibility": null,
+      "style": null,
+      "aim": null,
+      "regions": {
+        "left": {
+          "anchor": "Center",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "scaleMode": "Uniform",
+          "visibility": null,
+          "style": null,
+          "aim": null
+        },
+        "center": {
+          "anchor": "Center",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "scaleMode": "Uniform",
+          "visibility": null,
+          "style": null,
+          "aim": null
+        },
+        "right": {
+          "anchor": "Center",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "scaleMode": "Uniform",
+          "visibility": null,
+          "style": null,
+          "aim": null
+        }
+      }
+    },
+    "bottom": {
+      "anchor": "BottomCenter",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1,
+      "scaleMode": "Uniform",
+      "visibility": null,
+      "style": null,
+      "aim": null,
+      "regions": {
+        "left": {
+          "anchor": "Center",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "scaleMode": "Uniform",
+          "visibility": null,
+          "style": null,
+          "aim": null
+        },
+        "center": {
+          "anchor": "Center",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "scaleMode": "Uniform",
+          "visibility": null,
+          "style": null,
+          "aim": null
+        },
+        "right": {
+          "anchor": "Center",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "scaleMode": "Uniform",
+          "visibility": null,
+          "style": null,
+          "aim": null
+        }
+      }
+    }
+  },
+  "modules": {
+    "bankScale": {
+      "id": "bankScale",
+      "kind": "AttitudeReference",
+      "group": "top.center",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1,
+      "space": "parent",
+      "anchor": null,
+      "visibility": null,
+      "style": null,
+      "slots": {
+        "source": {
+          "type": "Number",
+          "expression": "bank",
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        },
+        "gain": {
+          "type": "Number",
+          "expression": "1",
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        },
+        "offset": {
+          "type": "Number",
+          "expression": "0",
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        },
+        "smoothTau": {
+          "type": "Number",
+          "expression": "0.08",
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        }
+      },
+      "elements": {},
+      "enabled": true,
+      "order": 0,
+      "parameters": {},
+      "aim": null,
+      "animation": null
+    },
+    "heading": {
+      "id": "heading",
+      "kind": "ScaleTape",
+      "group": "top.center",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1,
+      "space": "parent",
+      "anchor": null,
+      "visibility": null,
+      "style": null,
+      "slots": {
+        "value": {
+          "type": "Number",
+          "expression": "heading",
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        },
+        "min": {
+          "type": "Number",
+          "expression": "0",
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        },
+        "max": {
+          "type": "Number",
+          "expression": "360",
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        },
+        "tick": {
+          "type": "Number",
+          "expression": "5",
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        },
+        "currentMark": {
+          "type": "Color",
+          "expression": null,
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        },
+        "targetMark": {
+          "type": "Color",
+          "expression": null,
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        }
+      },
+      "elements": {},
+      "enabled": true,
+      "order": 0,
+      "parameters": {},
+      "aim": null,
+      "animation": null
+    },
+    "speedTape": {
+      "id": "speedTape",
+      "kind": "ScaleTape",
+      "group": "middle.left",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1,
+      "space": "parent",
+      "anchor": null,
+      "visibility": null,
+      "style": null,
+      "slots": {
+        "value": {
+          "type": "Number",
+          "expression": "ias",
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        },
+        "min": {
+          "type": "Number",
+          "expression": "0",
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        },
+        "max": {
+          "type": "Number",
+          "expression": "1500",
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        },
+        "tick": {
+          "type": "Number",
+          "expression": "20",
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        }
+      },
+      "elements": {
+        "accel": {
+          "id": "accel",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "parameters": {},
+          "visibility": null,
+          "text": null,
+          "style": null,
+          "aim": null,
+          "animation": null,
+          "slots": {
+            "value": {
+              "type": "Number",
+              "expression": "0",
+              "text": null,
+              "visibility": null,
+              "style": null,
+              "offset": {
+                "x": 0,
+                "y": 0
+              },
+              "scale": 1,
+              "aim": null,
+              "animation": null
+            }
+          }
+        }
+      },
+      "enabled": true,
+      "order": 0,
+      "parameters": {},
+      "aim": null,
+      "animation": null
+    },
+    "pitchLadder": {
+      "id": "pitchLadder",
+      "kind": "AttitudeReference",
+      "group": "middle.center",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1,
+      "space": "parent",
+      "anchor": null,
+      "visibility": null,
+      "style": null,
+      "slots": {
+        "source": {
+          "type": "Number",
+          "expression": "pitch",
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        },
+        "gain": {
+          "type": "Number",
+          "expression": "1",
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        },
+        "offset": {
+          "type": "Number",
+          "expression": "0",
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        },
+        "smoothTau": {
+          "type": "Number",
+          "expression": "0.08",
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        }
+      },
+      "elements": {},
+      "enabled": true,
+      "order": 0,
+      "parameters": {},
+      "aim": null,
+      "animation": null
+    },
+    "horizon": {
+      "id": "horizon",
+      "kind": "AttitudeReference",
+      "group": "middle.center",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1,
+      "space": "parent",
+      "anchor": null,
+      "visibility": null,
+      "style": null,
+      "slots": {
+        "source": {
+          "type": "Number",
+          "expression": "pitch",
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        },
+        "gain": {
+          "type": "Number",
+          "expression": "1",
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        },
+        "offset": {
+          "type": "Number",
+          "expression": "0",
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        },
+        "smoothTau": {
+          "type": "Number",
+          "expression": "0.08",
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        }
+      },
+      "elements": {},
+      "enabled": true,
+      "order": 0,
+      "parameters": {},
+      "aim": null,
+      "animation": null
+    },
+    "fpm": {
+      "id": "fpm",
+      "kind": "AttitudeReference",
+      "group": "middle.center",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1,
+      "space": "parent",
+      "anchor": null,
+      "visibility": null,
+      "style": null,
+      "slots": {
+        "source": {
+          "type": "Number",
+          "expression": "pitch",
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        },
+        "gain": {
+          "type": "Number",
+          "expression": "1",
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        },
+        "offset": {
+          "type": "Number",
+          "expression": "0",
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        },
+        "smoothTau": {
+          "type": "Number",
+          "expression": "0.08",
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        }
+      },
+      "elements": {},
+      "enabled": true,
+      "order": 0,
+      "parameters": {},
+      "aim": null,
+      "animation": null
+    },
+    "noseRef": {
+      "id": "noseRef",
+      "kind": "AttitudeReference",
+      "group": "middle.center",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1,
+      "space": "parent",
+      "anchor": null,
+      "visibility": null,
+      "style": null,
+      "slots": {
+        "source": {
+          "type": "Number",
+          "expression": "pitch",
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        },
+        "gain": {
+          "type": "Number",
+          "expression": "1",
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        },
+        "offset": {
+          "type": "Number",
+          "expression": "0",
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        },
+        "smoothTau": {
+          "type": "Number",
+          "expression": "0.08",
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        }
+      },
+      "elements": {},
+      "enabled": true,
+      "order": 0,
+      "parameters": {},
+      "aim": null,
+      "animation": null
+    },
+    "speedAlerts": {
+      "id": "speedAlerts",
+      "kind": "StatusAlert",
+      "group": "middle.center",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1,
+      "space": "parent",
+      "anchor": null,
+      "visibility": null,
+      "style": null,
+      "slots": {
+        "condition": {
+          "type": "Number",
+          "expression": "ias \u003E 0",
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        },
+        "text": {
+          "type": "Text",
+          "expression": null,
+          "text": {
+            "literal": "STALL",
+            "expression": null,
+            "l10nKey": null,
+            "fit": "None"
+          },
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        }
+      },
+      "elements": {},
+      "enabled": true,
+      "order": 0,
+      "parameters": {},
+      "aim": null,
+      "animation": null
+    },
+    "altTape": {
+      "id": "altTape",
+      "kind": "ScaleTape",
+      "group": "middle.right",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1,
+      "space": "parent",
+      "anchor": null,
+      "visibility": null,
+      "style": null,
+      "slots": {
+        "value": {
+          "type": "Number",
+          "expression": "alt",
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        },
+        "min": {
+          "type": "Number",
+          "expression": "0",
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        },
+        "max": {
+          "type": "Number",
+          "expression": "20000",
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        },
+        "tick": {
+          "type": "Number",
+          "expression": "100",
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        }
+      },
+      "elements": {
+        "climbRate": {
+          "id": "climbRate",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "parameters": {},
+          "visibility": null,
+          "text": null,
+          "style": null,
+          "aim": null,
+          "animation": null,
+          "slots": {
+            "value": {
+              "type": "Number",
+              "expression": "vy",
+              "text": null,
+              "visibility": null,
+              "style": null,
+              "offset": {
+                "x": 0,
+                "y": 0
+              },
+              "scale": 1,
+              "aim": null,
+              "animation": null
+            }
+          }
+        }
+      },
+      "enabled": true,
+      "order": 0,
+      "parameters": {},
+      "aim": null,
+      "animation": null
+    },
+    "dataBlock": {
+      "id": "dataBlock",
+      "kind": "DataTable",
+      "group": "bottom.left",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1,
+      "space": "parent",
+      "anchor": null,
+      "visibility": null,
+      "style": null,
+      "slots": {},
+      "elements": {
+        "g": {
+          "id": "g",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "parameters": {},
+          "visibility": null,
+          "text": {
+            "literal": "G",
+            "expression": null,
+            "l10nKey": null,
+            "fit": "None"
+          },
+          "style": null,
+          "aim": null,
+          "animation": null,
+          "slots": {
+            "value": {
+              "type": "Number",
+              "expression": "ny",
+              "text": null,
+              "visibility": null,
+              "style": null,
+              "offset": {
+                "x": 0,
+                "y": 0
+              },
+              "scale": 1,
+              "aim": null,
+              "animation": null
+            }
+          }
+        },
+        "aoa": {
+          "id": "aoa",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "parameters": {},
+          "visibility": null,
+          "text": {
+            "literal": "AOA",
+            "expression": null,
+            "l10nKey": null,
+            "fit": "None"
+          },
+          "style": null,
+          "aim": null,
+          "animation": null,
+          "slots": {
+            "value": {
+              "type": "Number",
+              "expression": "aoa",
+              "text": null,
+              "visibility": null,
+              "style": null,
+              "offset": {
+                "x": 0,
+                "y": 0
+              },
+              "scale": 1,
+              "aim": null,
+              "animation": null
+            }
+          }
+        },
+        "fuel": {
+          "id": "fuel",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "parameters": {},
+          "visibility": null,
+          "text": {
+            "literal": "FUEL",
+            "expression": null,
+            "l10nKey": null,
+            "fit": "None"
+          },
+          "style": null,
+          "aim": null,
+          "animation": null,
+          "slots": {
+            "value": {
+              "type": "Number",
+              "expression": "fuel",
+              "text": null,
+              "visibility": null,
+              "style": null,
+              "offset": {
+                "x": 0,
+                "y": 0
+              },
+              "scale": 1,
+              "aim": null,
+              "animation": null
+            }
+          }
+        },
+        "alt": {
+          "id": "alt",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "parameters": {},
+          "visibility": null,
+          "text": {
+            "literal": "ALT",
+            "expression": null,
+            "l10nKey": null,
+            "fit": "None"
+          },
+          "style": null,
+          "aim": null,
+          "animation": null,
+          "slots": {
+            "value": {
+              "type": "Number",
+              "expression": "alt",
+              "text": null,
+              "visibility": null,
+              "style": null,
+              "offset": {
+                "x": 0,
+                "y": 0
+              },
+              "scale": 1,
+              "aim": null,
+              "animation": null
+            }
+          }
+        }
+      },
+      "enabled": true,
+      "order": 0,
+      "parameters": {},
+      "aim": null,
+      "animation": null
+    },
+    "bottomAlerts": {
+      "id": "bottomAlerts",
+      "kind": "StatusAlert",
+      "group": "bottom.center",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1,
+      "space": "parent",
+      "anchor": null,
+      "visibility": null,
+      "style": null,
+      "slots": {
+        "condition": {
+          "type": "Number",
+          "expression": "false",
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        }
+      },
+      "elements": {},
+      "enabled": true,
+      "order": 0,
+      "parameters": {},
+      "aim": null,
+      "animation": null
+    },
+    "edgeReturn": {
+      "id": "edgeReturn",
+      "kind": "TextNotice",
+      "group": "bottom.center",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1,
+      "space": "parent",
+      "anchor": null,
+      "visibility": {
+        "default": true,
+        "expression": "false",
+        "mode": "SkipDraw"
+      },
+      "style": null,
+      "slots": {
+        "value": {
+          "type": "Text",
+          "expression": null,
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        }
+      },
+      "elements": {},
+      "enabled": true,
+      "order": 0,
+      "parameters": {},
+      "aim": null,
+      "animation": null
+    },
+    "navFriendly": {
+      "id": "navFriendly",
+      "kind": "NavReadout",
+      "group": "bottom.right",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1,
+      "space": "parent",
+      "anchor": null,
+      "visibility": null,
+      "style": null,
+      "slots": {
+        "value": {
+          "type": "Text",
+          "expression": null,
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        }
+      },
+      "elements": {},
+      "enabled": true,
+      "order": 0,
+      "parameters": {},
+      "aim": null,
+      "animation": null
+    },
+    "navEnemy": {
+      "id": "navEnemy",
+      "kind": "NavReadout",
+      "group": "bottom.right",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1,
+      "space": "parent",
+      "anchor": null,
+      "visibility": null,
+      "style": null,
+      "slots": {
+        "value": {
+          "type": "Text",
+          "expression": null,
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        }
+      },
+      "elements": {},
+      "enabled": true,
+      "order": 0,
+      "parameters": {},
+      "aim": null,
+      "animation": null
+    },
+    "navUnits": {
+      "id": "navUnits",
+      "kind": "NavReadout",
+      "group": "bottom.right",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1,
+      "space": "parent",
+      "anchor": null,
+      "visibility": null,
+      "style": null,
+      "slots": {
+        "value": {
+          "type": "Text",
+          "expression": null,
+          "text": null,
+          "visibility": null,
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
+        }
+      },
+      "elements": {},
+      "enabled": true,
+      "order": 0,
+      "parameters": {},
+      "aim": null,
+      "animation": null
+    }
+  },
+  "profiles": [
+    {
+      "id": "default",
+      "match": [
+        "*"
+      ],
+      "theme": null,
+      "groups": {},
+      "modules": {}
+    }
+  ]
+}

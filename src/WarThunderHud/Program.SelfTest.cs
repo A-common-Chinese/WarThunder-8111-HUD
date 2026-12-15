@@ -3959,6 +3959,24 @@ public static partial class Program
             HudPrimSnapshot.Compute(gaugePrimsDirect)
             == "65a674af4316919ea7efff4284a17be1309cc4662ef50391d2998a856fc909f7");
 
+        var groupUnit = new HudUnit
+        {
+            Id = "group.test", Source = "selftest.group", Primitive = HudUnitPrimitive.Group,
+            Children =
+            {
+                new HudUnit { Id = "group.child1", Source = "selftest.group", Primitive = HudUnitPrimitive.Text, Text = "A" },
+                new HudUnit { Id = "group.child2", Source = "selftest.group", Primitive = HudUnitPrimitive.Text, Text = "B" },
+            },
+        };
+        var groupPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { groupUnit }, new HudPresentationContext
+        {
+            WidthPx = 1000,
+            HeightPx = 600,
+            PxPerDeg = 10,
+        }, groupPrims);
+        Check("engine: group presents children once", groupPrims.Count == 2);
+
         var gaugeUnit = new HudUnit
         {
             Id = "gauge.test",
@@ -4621,6 +4639,15 @@ public static partial class Program
             && roundTrip.Units.Count == formationUnits.Count
             && roundTrip.Units[0].Id == formationUnits[0].Id
             && roundTrip.Units[0].Children.Count == formationUnits[0].Children.Count);
+
+        var adaptedLayout = HudLegacyModuleAdapter.AdaptAll(HudDefaults.CreateLayout());
+        var adaptedSpeed = adaptedLayout.FirstOrDefault(u => u.Id == "speedTape");
+        var adaptedAlt = adaptedLayout.FirstOrDefault(u => u.Id == "altTape");
+        Check("engine: legacy adapter maps known screen placements and slot data",
+            adaptedSpeed is not null && adaptedSpeed.Placement.Anchor == HudAnchor.MiddleLeft
+            && adaptedAlt is not null && adaptedAlt.Placement.Anchor == HudAnchor.MiddleRight
+            && adaptedSpeed.Data.ContainsKey("slot.value.expression")
+            && adaptedSpeed.Text.Length > 0);
 
         var legacyUnits = HudLegacyModuleAdapter.AdaptAll(HudDefaults.CreateLayout());
         Check("engine: legacy layout modules adapt to units",
