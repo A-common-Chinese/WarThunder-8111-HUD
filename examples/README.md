@@ -10,8 +10,6 @@ the editor (`引擎 → HUD 单元… → 打开 / 导入 JSON…`).
 - `tapes`: speed/altitude tape units from the generic tape feature.
 - `showcase`: a complete sample using text, tapes, gauge, box, bracket, line,
   marker, group, expressions, user variables and animation.
-- `mission-clock`: a new data-driven module (local/UTC/date/elapsed) added without
-  C# code; copy it as a template for new modules.
 
 Enable one as a custom feature with `hud-features.json.customFeatures`, or copy
 and edit it in the editor. To run the whole old HUD through the engine feature layer,

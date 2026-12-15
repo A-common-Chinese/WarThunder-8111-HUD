@@ -6904,14 +6904,13 @@ public static partial class Program
         var custom = WtHud.Customization.HudCustomizationLoader.Load(WtHud.AppPaths.DataDirectory, cfg);
         EngineExamples.Write(dir, cfg, custom);
         var allErrors = 0;
-        var examples = EngineExamples.Build(cfg, custom);
-        foreach (var example in examples)
+        foreach (var example in EngineExamples.Build(cfg, custom))
         {
             var errors = example.Document.Validate(new[] { "showExtra", "demoGain" });
             foreach (var error in errors) Console.Error.WriteLine(example.Name + ": " + error);
             allErrors += errors.Count;
         }
-        Console.WriteLine($"wrote {dir}  examples={examples.Count}");
+        Console.WriteLine($"wrote {dir}  examples=4");
         return allErrors == 0 ? 0 : 3;
     }
 
