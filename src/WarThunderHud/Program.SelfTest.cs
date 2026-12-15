@@ -4159,6 +4159,26 @@ public static partial class Program
             && editPage.Items[0].Id.StartsWith(firstId, StringComparison.Ordinal)
             && editDoc.Validate().Count == 0);
 
+        var duplicateDir = Path.Combine(Path.GetTempPath(), "wthud-mfd-dup-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(duplicateDir);
+        try
+        {
+            var duplicateDocument = WtHud.UI.Mfd.MfdPageDocumentAdapter.Export(WtHud.UI.Mfd.MfdPages.Build());
+            var duplicatePage = duplicateDocument.Pages[0];
+            var sourceId = duplicatePage.Items[0].Id;
+            var copy = duplicateDocument.DuplicateItem(duplicatePage.Id, sourceId);
+            copy!.LabelText = "COPY-ROW";
+            duplicateDocument.Save(Path.Combine(duplicateDir, "mfd-pages.json"));
+            var duplicateEffective = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(duplicateDir);
+            Check("engine: mfd duplicate row resolves binding key",
+                duplicateEffective[0].Items.Any(i => i.Label == "COPY-ROW")
+                && duplicateEffective[0].Items.Count == duplicatePage.Items.Count);
+        }
+        finally
+        {
+            Directory.Delete(duplicateDir, true);
+        }
+
         var pageRegistry = WtHud.UI.Mfd.MfdPageRegistry.Build(WtHud.UI.Mfd.MfdPages.Build());
         var unresolved = pageDocument.Pages
             .SelectMany(page => page.Items)

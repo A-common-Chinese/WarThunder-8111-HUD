@@ -31,7 +31,8 @@ internal static class MfdPageRenderer
             var items = new List<MfdItem>();
             foreach (var itemRecord in pageRecord.Items)
             {
-                if (!registry.TryGetItem(itemRecord.Id, out var item)) continue;
+                var resolveId = itemRecord.BindingKey ?? itemRecord.ActionId ?? itemRecord.Id;
+                if (!registry.TryGetItem(resolveId, out var item)) continue;
                 if (itemRecord.LabelKey != item.LabelKey || itemRecord.LabelText != item.LabelText)
                     item = item.WithLabel(itemRecord.LabelKey, itemRecord.LabelText);
                 items.Add(item);

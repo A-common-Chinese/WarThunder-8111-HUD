@@ -77,4 +77,5 @@ Editor entry: `设置 → MFD 页面…`. It edits `mfd-pages.json` and does not
 `hud-config.json`.
 
 `mfd-pages.json` is now an overlay, not yet a complete behavior document: bindings and
-actions still resolve to the built-in code items by stable id.
+actions resolve to the built-in code items by `bindingKey` / `actionId`, falling back to the
+row id. Duplicated rows keep the source binding/action ids, so they render without new code.
