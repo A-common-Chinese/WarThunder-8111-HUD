@@ -46,7 +46,7 @@ public sealed class HudPresentationLayer
         {
             try
             {
-                if (!HudExpression.CompileCached(visibleExpr.AsText()).Evaluate(context.Eval).AsBool())
+                if (!HudExpression.CompileCached(visibleExpr.AsText(), context.Eval.Variables?.Keys).Evaluate(context.Eval).AsBool())
                     return;
             }
             catch (HudExpressionException)
@@ -100,7 +100,7 @@ public sealed class HudPresentationLayer
         {
             try
             {
-                text = HudExpression.CompileCached(expr.AsText()).Evaluate(context.Eval).AsText();
+                text = HudExpression.CompileCached(expr.AsText(), context.Eval.Variables?.Keys).Evaluate(context.Eval).AsText();
             }
             catch (HudExpressionException)
             {
@@ -347,7 +347,7 @@ public sealed class HudPresentationLayer
                 return fallback;
             try
             {
-                return HudExpression.CompileCached(value.AsText()).Evaluate(context.Eval).AsNumber();
+                return HudExpression.CompileCached(value.AsText(), context.Eval.Variables?.Keys).Evaluate(context.Eval).AsNumber();
             }
             catch (HudExpressionException)
             {
@@ -380,7 +380,7 @@ public sealed class HudPresentationLayer
         {
             try
             {
-                var text = HudExpression.CompileCached(expr.AsText()).Evaluate(context.Eval).AsText();
+                var text = HudExpression.CompileCached(expr.AsText(), context.Eval.Variables?.Keys).Evaluate(context.Eval).AsText();
                 if (TryParseColor(text, out var color)) return color;
             }
             catch (HudExpressionException)
