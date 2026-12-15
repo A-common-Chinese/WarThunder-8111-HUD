@@ -439,3 +439,12 @@ hud-text.json      文本覆盖
 - HudUnit static color / StyleId / AnimationId serialization + editor
 - Editor child-unit creation (`添加子单元`)
 - Enemy boundary documented in `docs/engine-boundary.md` and covered by selftest
+
+
+## Remaining-list completion
+
+- Multiple custom feature packages via `hud-features.json.customFeatures`
+- Binding expressions: `expression`, `condition`, `invert`, `ReadOnly`
+- Action types: `Expression`, `OpenPage`, whitelisted `Command`
+- Behavior registry/sandbox documentation (`docs/engine-behavior-registry.md`)
+- Enemy boundary maintained (`docs/engine-boundary.md`)

@@ -4,6 +4,7 @@
 
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using WtHud.Customization;
 
 namespace WtHud.Engine;
 
@@ -140,41 +141,85 @@ public sealed class HudPageDocument
         "Detail", "ReadOnly", "Submenu",
     };
 
-    public IReadOnlyList<string> Validate(IReadOnlyCollection<string>? knownBindings = null)
+    public IReadOnlyList<string> Validate(IReadOnlyCollection<string>? knownBindings = null,
+                                          IReadOnlyCollection<string>? knownVariables = null)
     {
         var errors = new List<string>();
         if (SchemaVersion != 1) errors.Add("unsupported schemaVersion: " + SchemaVersion);
         var known = knownBindings is null
             ? null
             : new HashSet<string>(knownBindings, StringComparer.Ordinal);
+        var knownVars = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (knownVariables is not null) knownVars.UnionWith(knownVariables);
+        foreach (var binding in Bindings)
+            if (!string.IsNullOrWhiteSpace(binding.Variable)) knownVars.Add(binding.Variable);
+        foreach (var action in Actions)
+            if (!string.IsNullOrWhiteSpace(action.Variable)) knownVars.Add(action.Variable);
+        void CheckExpression(string prefix, string? expression, bool required = false)
+        {
+            if (string.IsNullOrWhiteSpace(expression))
+            {
+                if (required) errors.Add(prefix + ": expression is required");
+                return;
+            }
+            try
+            {
+                HudExpression.CompileCached(expression, knownVars);
+            }
+            catch (HudExpressionException ex)
+            {
+                errors.Add(prefix + ": " + ex.Message);
+            }
+        }
+
         var userKeys = new HashSet<string>(StringComparer.Ordinal);
         foreach (var binding in Bindings)
         {
+            var prefix = "user binding " + binding.Key;
             if (string.IsNullOrWhiteSpace(binding.Key)) errors.Add("user binding key is empty");
             else if (!userKeys.Add(binding.Key)) errors.Add("duplicate user binding key: " + binding.Key);
-            if (!HudVariableStore.IsValidName(binding.Variable))
-                errors.Add("user binding " + binding.Key + ": invalid variable name: " + binding.Variable);
-            if (binding.Kind is not ("Toggle" or "Number" or "Enum" or "Text"))
-                errors.Add("user binding " + binding.Key + ": unsupported kind: " + binding.Kind);
+            var needsVariable = binding.Kind != "ReadOnly";
+            if ((needsVariable || !string.IsNullOrWhiteSpace(binding.Variable))
+                && !HudVariableStore.IsValidName(binding.Variable))
+                errors.Add(prefix + ": invalid variable name: " + binding.Variable);
+            if (binding.Kind is not ("Toggle" or "Number" or "Enum" or "Text" or "ReadOnly"))
+                errors.Add(prefix + ": unsupported kind: " + binding.Kind);
             if (binding.Kind == "Number"
                 && (!double.IsFinite(binding.Step) || binding.Step <= 0
                     || !double.IsFinite(binding.Min) || !double.IsFinite(binding.Max)
                     || binding.Min > binding.Max))
-                errors.Add("user binding " + binding.Key + ": invalid number range");
+                errors.Add(prefix + ": invalid number range");
             if (binding.Kind == "Enum"
                 && (binding.Choices is null || binding.Choices.Length == 0
                     || binding.Choices.Any(string.IsNullOrWhiteSpace)))
-                errors.Add("user binding " + binding.Key + ": Enum requires choices");
+                errors.Add(prefix + ": Enum requires choices");
+            if (binding.Kind == "ReadOnly"
+                && string.IsNullOrWhiteSpace(binding.Expression) && string.IsNullOrWhiteSpace(binding.Value))
+                errors.Add(prefix + ": ReadOnly requires expression or value");
+            CheckExpression(prefix + " expression", binding.Expression);
+            CheckExpression(prefix + " condition", binding.Condition);
             known?.Add(binding.Key);
         }
         foreach (var action in Actions)
         {
+            var prefix = "user action " + action.Key;
             if (string.IsNullOrWhiteSpace(action.Key)) errors.Add("user action key is empty");
             else if (!userKeys.Add(action.Key)) errors.Add("duplicate user action key: " + action.Key);
-            if (!HudVariableStore.IsValidName(action.Variable))
-                errors.Add("user action " + action.Key + ": invalid variable name: " + action.Variable);
-            if (action.Kind is not ("Toggle" or "Set" or "Increment" or "Reset"))
-                errors.Add("user action " + action.Key + ": unsupported kind: " + action.Kind);
+            var needsVariable = action.Kind is not ("OpenPage" or "Command");
+            if ((needsVariable || !string.IsNullOrWhiteSpace(action.Variable))
+                && !HudVariableStore.IsValidName(action.Variable))
+                errors.Add(prefix + ": invalid variable name: " + action.Variable);
+            if (action.Kind is not ("Toggle" or "Set" or "Increment" or "Reset"
+                or "Expression" or "OpenPage" or "Command"))
+                errors.Add(prefix + ": unsupported kind: " + action.Kind);
+            if (action.Kind == "OpenPage" && string.IsNullOrWhiteSpace(action.Value))
+                errors.Add(prefix + ": OpenPage requires a target page id in value");
+            if (action.Kind == "Command" && !HudUserCommands.Allowed.Contains(action.Value ?? ""))
+                errors.Add(prefix + ": unsupported command: " + action.Value);
+            CheckExpression(prefix + " condition", action.Condition);
+            CheckExpression(prefix + " valueExpression", action.ValueExpression);
+            if (action.Kind == "Expression" && string.IsNullOrWhiteSpace(action.ValueExpression))
+                errors.Add(prefix + ": Expression action requires valueExpression");
             known?.Add(action.Key);
         }
         var pageIds = new HashSet<string>(StringComparer.Ordinal);
@@ -320,6 +365,10 @@ public sealed class HudUserBindingRecord
     public double Max { get; set; } = 100;
     public double Step { get; set; } = 1;
     public string[]? Choices { get; set; }
+    public string? Expression { get; set; }
+    public string? Condition { get; set; }
+    public bool Invert { get; set; }
+    public string Value { get; set; } = "";
 }
 
 public sealed class HudUserActionRecord
@@ -328,4 +377,15 @@ public sealed class HudUserActionRecord
     public string Variable { get; set; } = "";
     public string Kind { get; set; } = "Set";
     public string Value { get; set; } = "";
+    public string? ValueExpression { get; set; }
+    public string? Condition { get; set; }
+}
+
+public static class HudUserCommands
+{
+    public static readonly IReadOnlySet<string> Allowed = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "open.customization",
+        "reload.config",
+    };
 }

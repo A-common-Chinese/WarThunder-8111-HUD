@@ -105,3 +105,50 @@ MFD 页面… → 绑定/动作…      define bindings/actions
 - `hud-variables.json` is optional; absent means no user variables.
 - Existing HUD/MFD output is unchanged when these files are absent.
 - Enemy position/target data is still not part of this layer.
+
+
+## Expression/condition/invert extensions
+
+Bindings may also use:
+
+```json
+{
+  "key": "user.inv",
+  "variable": "showExtra",
+  "kind": "Toggle",
+  "invert": true,
+  "condition": "count >= 3"
+}
+```
+
+Actions may use:
+
+```json
+{
+  "key": "user.set",
+  "variable": "count",
+  "kind": "Set",
+  "valueExpression": "count + 2",
+  "condition": "count < 10"
+}
+```
+
+Additional action kinds:
+
+```text
+Expression   set variable from valueExpression
+OpenPage     open a page by id (value)
+Command      whitelist: open.customization | reload.config
+```
+
+Read-only bindings:
+
+```json
+{
+  "key": "user.read",
+  "kind": "ReadOnly",
+  "expression": "count * 2"
+}
+```
+
+Editor: `MFD 页面… → 绑定/动作…` exposes these fields.

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 A-common-Chinese
 // This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
 
+using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
 using WtHud.Engine;
@@ -18,8 +19,8 @@ public sealed partial class EditorWindow
         {
             Owner = this,
             Title = "引擎功能开关 · hud-features.json",
-            Width = 560,
-            Height = 340,
+            Width = 820,
+            Height = 680,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Background = EditorUi.Background,
         };
@@ -82,6 +83,57 @@ public sealed partial class EditorWindow
         panel.Children.Add(alerts);
         panel.Children.Add(custom);
 
+        var featureRows = new ObservableCollection<CustomFeatureRow>(
+            file.CustomFeatures.Select(f => new CustomFeatureRow
+            {
+                Id = f.Id, Name = f.Name, File = f.File, Enabled = f.Enabled ? "true" : "false",
+            }));
+        var grid = new DataGrid
+        {
+            ItemsSource = featureRows,
+            AutoGenerateColumns = false,
+            CanUserAddRows = false,
+            Height = 190,
+            Background = EditorUi.Input,
+            Foreground = EditorUi.Text,
+            RowBackground = EditorUi.Input,
+            AlternatingRowBackground = EditorUi.Panel,
+            BorderBrush = EditorUi.Border,
+            GridLinesVisibility = DataGridGridLinesVisibility.Horizontal,
+            Margin = new Thickness(0, 6, 0, 6),
+        };
+        void AddCol(string header, string path, double width = 0) => grid.Columns.Add(new DataGridTextColumn
+        {
+            Header = header,
+            Binding = new System.Windows.Data.Binding(path)
+                { UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged },
+            Width = width > 0 ? new DataGridLength(width) : new DataGridLength(1, DataGridLengthUnitType.Star),
+        });
+        AddCol("Id", nameof(CustomFeatureRow.Id), 90);
+        AddCol("Name", nameof(CustomFeatureRow.Name), 150);
+        AddCol("File", nameof(CustomFeatureRow.File));
+        AddCol("Enabled", nameof(CustomFeatureRow.Enabled), 70);
+        panel.Children.Add(Label("自定义功能包（多个 HudUnit 文档，路径相对数据目录）"));
+        panel.Children.Add(grid);
+        var packageButtons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
+        Button PkgBtn(string text, bool accent = false) => new()
+        {
+            Content = text, Padding = new Thickness(10, 4, 10, 4),
+            Background = accent ? EditorUi.Accent : EditorUi.Panel,
+            Foreground = accent ? EditorUi.Background : EditorUi.Text,
+            BorderBrush = EditorUi.Border, Margin = new Thickness(0, 0, 6, 0),
+        };
+        var addPkg = PkgBtn("添加功能包");
+        var delPkg = PkgBtn("删除功能包");
+        addPkg.Click += (_, _) => featureRows.Add(new CustomFeatureRow
+        {
+            Id = "pkg" + (featureRows.Count + 1), Name = "新功能包", File = "features/pkg" + (featureRows.Count + 1) + ".json", Enabled = "true",
+        });
+        delPkg.Click += (_, _) => { if (grid.SelectedItem is CustomFeatureRow row) featureRows.Remove(row); };
+        packageButtons.Children.Add(addPkg);
+        packageButtons.Children.Add(delPkg);
+        panel.Children.Add(packageButtons);
+
         var save = new Button
         {
             Content = "保存",
@@ -99,6 +151,14 @@ public sealed partial class EditorWindow
             file.Set("navigation", navigation.IsChecked == true);
             file.Set("alerts", alerts.IsChecked == true);
             file.Set("custom", custom.IsChecked == true);
+            file.CustomFeatures = featureRows
+                .Where(r => !string.IsNullOrWhiteSpace(r.File))
+                .Select(r => new HudCustomFeatureRecord
+                {
+                    Id = r.Id.Trim(), Name = r.Name.Trim(), File = r.File.Trim(),
+                    Enabled = r.Enabled.Equals("true", StringComparison.OrdinalIgnoreCase),
+                })
+                .ToList();
             try
             {
                 file.Save(dataDir);
@@ -115,4 +175,12 @@ public sealed partial class EditorWindow
         window.Content = panel;
         window.ShowDialog();
     }
+}
+
+public sealed class CustomFeatureRow
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string File { get; set; } = "";
+    public string Enabled { get; set; } = "true";
 }

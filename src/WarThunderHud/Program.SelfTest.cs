@@ -4369,6 +4369,89 @@ public static partial class Program
             Directory.Delete(userDir, true);
         }
 
+        var exprDir = Path.Combine(Path.GetTempPath(), "wthud-mfd-exprbind-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(exprDir);
+        try
+        {
+            var exprStore = new HudVariableStore();
+            exprStore.SetValue("myFlag", HudValue.FromBool(false));
+            exprStore.SetValue("count", HudValue.FromNumber(5));
+            exprStore.Save(exprDir);
+            var exprDoc = new HudPageDocument();
+            var target = exprDoc.AddPage("TARGET");
+            var exprPage = exprDoc.AddPage("EXPR PAGE");
+            exprPage.Items.Add(new HudPageItemRecord
+            {
+                Id = "expr.inv", LabelKey = "row.inv", LabelText = "Invert", Kind = "Toggle",
+                BindingKey = "user.inv",
+            });
+            exprPage.Items.Add(new HudPageItemRecord
+            {
+                Id = "expr.read", LabelKey = "row.read", LabelText = "Read", Kind = "ReadOnly",
+                BindingKey = "user.read",
+            });
+            exprPage.Items.Add(new HudPageItemRecord
+            {
+                Id = "expr.set", LabelKey = "row.set", LabelText = "Set", Kind = "Action",
+                ActionId = "user.set",
+            });
+            exprPage.Items.Add(new HudPageItemRecord
+            {
+                Id = "expr.open", LabelKey = "row.open", LabelText = "Open", Kind = "Action",
+                ActionId = "user.open",
+            });
+            exprDoc.Bindings.Add(new HudUserBindingRecord
+            {
+                Key = "user.inv", Variable = "myFlag", Kind = "Toggle", Invert = true,
+                Condition = "count >= 3",
+            });
+            exprDoc.Bindings.Add(new HudUserBindingRecord
+            {
+                Key = "user.read", Kind = "ReadOnly", Expression = "count * 2",
+            });
+            exprDoc.Actions.Add(new HudUserActionRecord
+            {
+                Key = "user.set", Variable = "count", Kind = "Set", ValueExpression = "count + 2",
+            });
+            exprDoc.Actions.Add(new HudUserActionRecord
+            {
+                Key = "user.open", Kind = "OpenPage", Value = target.Id,
+            });
+            exprDoc.Actions.Add(new HudUserActionRecord
+            {
+                Key = "user.gated", Variable = "count", Kind = "Increment", Value = "100",
+                Condition = "count > 100",
+            });
+            exprDoc.Save(Path.Combine(exprDir, "mfd-pages.json"));
+            var exprEffective = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(exprDir);
+            var exprPageEff = exprEffective.First(p => p.Key == exprPage.Id);
+            var invItem = exprPageEff.Items[0];
+            var readItem = exprPageEff.Items[1];
+            var setItem = exprPageEff.Items[2];
+            var openItem = exprPageEff.Items[3];
+            Check("engine: binding expression supports invert/condition/readonly",
+                exprDoc.Validate().Count == 0
+                && invItem.GetBool!(new HudConfig())
+                && invItem.IsEnabled(new HudConfig())
+                && readItem.GetText!(new HudConfig()) == "10");
+            setItem.Run!(new HudConfig());
+            var afterSet = HudVariableStore.Load(exprDir).GetValue("count").AsNumber();
+            var opened = openItem.SubPage?.Invoke();
+            Check("engine: action expression and open-page work",
+                Math.Abs(afterSet - 7) < 1e-9 && opened is not null && opened.Key == target.Id);
+            var badActionDoc = new HudPageDocument();
+            badActionDoc.Actions.Add(new HudUserActionRecord
+            {
+                Key = "cmd.bad", Kind = "Command", Value = "evil.exec",
+            });
+            Check("engine: command action whitelist rejects unknown command",
+                badActionDoc.Validate().Any(e => e.Contains("unsupported command", StringComparison.Ordinal)));
+        }
+        finally
+        {
+            Directory.Delete(exprDir, true);
+        }
+
         var pageRegistry = WtHud.UI.Mfd.MfdPageRegistry.Build(WtHud.UI.Mfd.MfdPages.Build());
         var unresolved = pageDocument.Pages
             .SelectMany(page => page.Items)
@@ -4465,6 +4548,55 @@ public static partial class Program
         Check("engine: variable validation rejects shadow/invalid names",
             badVariableStore.Validate().Any(e => e.Contains("shadows", StringComparison.Ordinal))
             && badVariableStore.Validate().Any(e => e.Contains("invalid variable name", StringComparison.Ordinal)));
+
+        var packageDir = Path.Combine(Path.GetTempPath(), "wthud-custom-packages-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(packageDir);
+        try
+        {
+            HudUnitDocument.FromUnits(new[]
+            {
+                new HudUnit { Id = "pkg.legacy", Source = "pkg", Primitive = HudUnitPrimitive.Text, Text = "LEGACY" },
+            }).Save(Path.Combine(packageDir, "hud-units.json"));
+            HudUnitDocument.FromUnits(new[]
+            {
+                new HudUnit { Id = "pkg.a", Source = "pkg", Primitive = HudUnitPrimitive.Text, Text = "A" },
+            }).Save(Path.Combine(packageDir, "a.json"));
+            HudUnitDocument.FromUnits(new[]
+            {
+                new HudUnit { Id = "pkg.b", Source = "pkg", Primitive = HudUnitPrimitive.Text, Text = "B" },
+            }).Save(Path.Combine(packageDir, "b.json"));
+            var packageFeatures = new HudFeatureFile();
+            packageFeatures.Set("custom", true);
+            packageFeatures.CustomFeatures.Add(new HudCustomFeatureRecord
+            {
+                Id = "a", Name = "A", File = "a.json", Enabled = true,
+            });
+            packageFeatures.CustomFeatures.Add(new HudCustomFeatureRecord
+            {
+                Id = "b", Name = "B", File = "b.json", Enabled = true,
+            });
+            packageFeatures.CustomFeatures.Add(new HudCustomFeatureRecord
+            {
+                Id = "escape", Name = "Escape", File = "../outside.json", Enabled = true,
+            });
+            packageFeatures.CustomFeatures.Add(new HudCustomFeatureRecord
+            {
+                Id = "disabled", Name = "Disabled", File = "missing.json", Enabled = false,
+            });
+            var packages = HudCustomFeatureLoader.Load(packageFeatures, packageDir, out var packageErrors);
+            var packageUnits = HudCustomFeatureLoader.Units(packages);
+            Check("engine: multiple custom feature packages load",
+                packages.Count == 3
+                && packageUnits.Count == 3
+                && packageUnits.Any(u => u.Text == "LEGACY")
+                && packageUnits.Any(u => u.Text == "A")
+                && packageUnits.Any(u => u.Text == "B")
+                && packageErrors.Any(e => e.Contains("escapes", StringComparison.OrdinalIgnoreCase)));
+        }
+        finally
+        {
+            Directory.Delete(packageDir, true);
+        }
 
         var featureFile = new HudFeatureFile();
         featureFile.Set("tapes", true);

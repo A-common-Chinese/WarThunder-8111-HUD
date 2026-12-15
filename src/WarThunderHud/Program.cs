@@ -1127,11 +1127,17 @@ public static partial class Program
         bool engineCustom = FeatureOrEnv("WTHUD_ENGINE_CUSTOM", "custom");
         bool engineAlerts = FeatureOrEnv("WTHUD_ENGINE_ALERTS", "alerts");
         bool engineNavigation = FeatureOrEnv("WTHUD_ENGINE_NAV", "navigation");
-        HudUnitDocument? customUnits = null;
-        if (engineCustom)
+        var customPackagesEnabled = engineFeatures.CustomFeatures.Any(f => f.Enabled);
+        var loadCustom = engineCustom
+                         || (Environment.GetEnvironmentVariable("WTHUD_ENGINE_CUSTOM") != "0"
+                             && customPackagesEnabled);
+        var customDocuments = new List<HudUnitDocument>();
+        if (loadCustom)
         {
-            var customPath = Path.Combine(WtHud.AppPaths.DataDirectory, engineFeatures.CustomUnitFile);
-            customUnits = HudUnitDocument.Load(customPath);
+            customDocuments = WtHud.Engine.HudCustomFeatureLoader.Load(engineFeatures,
+                WtHud.AppPaths.DataDirectory, out var customLoadErrors);
+            foreach (var error in customLoadErrors)
+                Console.Error.WriteLine("custom feature: " + error);
         }
 
     // 正常退出（关窗/结束进程）时把记录器缓冲落盘；被强杀仍可能丢最后几行。
@@ -2628,7 +2634,7 @@ public static partial class Program
                 // Build the symbology only for frames we actually submit.
                 long b0 = perf ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                 var needsEval = CurrentCustomization is not null
-                               || (engineCustom && customUnits is not null);
+                               || (loadCustom && customDocuments.Count > 0);
                 var engineEval = needsEval
                     ? new WtHud.Customization.HudEvalContext
                     {
@@ -2681,9 +2687,9 @@ public static partial class Program
                 {
                     prims.AddRange(BuildEngineDataBlockPrims(opt, snap, cfg, w, h, cal.EffectivePxPerDeg(h)));
                 }
-                if (draw && customUnits is not null)
+                if (draw && customDocuments.Count > 0)
                 {
-                    prims.AddRange(BuildEngineCustomPrims(customUnits, opt, cfg, engineEval, w, h, cal.EffectivePxPerDeg(h)));
+                    prims.AddRange(BuildEngineCustomPrims(customDocuments, opt, cfg, engineEval, w, h, cal.EffectivePxPerDeg(h)));
                 }
                 if (draw && engineAlerts)
                 {
@@ -6375,11 +6381,11 @@ public static partial class Program
         return prims;
     }
 
-    private static List<HudPrim> BuildEngineCustomPrims(HudUnitDocument document, HudOptions opt,
-        HudConfig cfg, HudEvalContext? eval, int w, int h, double pxDeg)
+    private static List<HudPrim> BuildEngineCustomPrims(IReadOnlyList<HudUnitDocument> documents,
+        HudOptions opt, HudConfig cfg, HudEvalContext? eval, int w, int h, double pxDeg)
     {
         var units = new List<HudUnit>();
-        new StaticHudUnitFeature { Units = document.ToUnits() }
+        new StaticHudUnitFeature { Units = WtHud.Engine.HudCustomFeatureLoader.Units(documents) }
             .Collect(new HudFeatureContext
             {
                 Snapshot = new TelemetrySnapshot { Valid = true },

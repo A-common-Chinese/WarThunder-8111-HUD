@@ -46,6 +46,7 @@ public sealed partial class EditorWindow
 
         var catalogPath = System.IO.Path.Combine(WtHud.AppPaths.DataDirectory, "mfd-catalog.json");
         var bindingCatalog = HudBindingCatalog.Load(catalogPath);
+        var knownVariables = HudVariableStore.Load(WtHud.AppPaths.DataDirectory).ToVariables().Keys.ToList();
         var window = new Window
         {
             Owner = this,
@@ -288,17 +289,21 @@ public sealed partial class EditorWindow
                 Max = b.Max.ToString("0.###", CultureInfo.InvariantCulture),
                 Step = b.Step.ToString("0.###", CultureInfo.InvariantCulture),
                 Choices = string.Join(",", b.Choices ?? Array.Empty<string>()),
+                Expression = b.Expression ?? "",
+                Condition = b.Condition ?? "",
+                Invert = b.Invert ? "true" : "false",
             }));
             var actions = new ObservableCollection<ActionRow>(document.Actions.Select(a => new ActionRow
             {
                 Key = a.Key, Variable = a.Variable, Kind = a.Kind, Value = a.Value,
+                ValueExpression = a.ValueExpression ?? "", Condition = a.Condition ?? "",
             }));
             var dialog = new Window
             {
                 Owner = window,
                 Title = "用户绑定与动作",
-                Width = 980,
-                Height = 680,
+                Width = 1180,
+                Height = 720,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 Background = EditorUi.Background,
             };
@@ -338,7 +343,9 @@ public sealed partial class EditorWindow
                 ("Choices(逗号)", nameof(BindingRow.Choices), 130));
             var actionGrid = MakeGrid(actions,
                 ("Key", nameof(ActionRow.Key), 0), ("Variable", nameof(ActionRow.Variable), 0),
-                ("Kind", nameof(ActionRow.Kind), 100), ("Value", nameof(ActionRow.Value), 120));
+                ("Kind", nameof(ActionRow.Kind), 100), ("Value", nameof(ActionRow.Value), 110),
+                ("ValueExpression", nameof(ActionRow.ValueExpression), 160),
+                ("Condition", nameof(ActionRow.Condition), 140));
             Button Btn(string text, bool accent = false) => new()
             {
                 Content = text, Padding = new Thickness(9, 4, 9, 4),
@@ -351,7 +358,7 @@ public sealed partial class EditorWindow
             var addAction = Btn("添加动作");
             var delAction = Btn("删除动作");
             var apply = Btn("应用", accent: true);
-            addBinding.Click += (_, _) => bindings.Add(new BindingRow { Key = "user.binding" + (bindings.Count + 1), Variable = "myVar", Kind = "Toggle", Min = "0", Max = "100", Step = "1" });
+            addBinding.Click += (_, _) => bindings.Add(new BindingRow { Key = "user.binding" + (bindings.Count + 1), Variable = "myVar", Kind = "Toggle", Min = "0", Max = "100", Step = "1", Invert = "false" });
             delBinding.Click += (_, _) => { if (bindingGrid.SelectedItem is BindingRow row) bindings.Remove(row); };
             addAction.Click += (_, _) => actions.Add(new ActionRow { Key = "user.action" + (actions.Count + 1), Variable = "myVar", Kind = "Toggle", Value = "" });
             delAction.Click += (_, _) => { if (actionGrid.SelectedItem is ActionRow row) actions.Remove(row); };
@@ -370,6 +377,10 @@ public sealed partial class EditorWindow
                         Choices = string.IsNullOrWhiteSpace(row.Choices)
                             ? null
                             : row.Choices.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries),
+                        Expression = string.IsNullOrWhiteSpace(row.Expression) ? null : row.Expression.Trim(),
+                        Condition = string.IsNullOrWhiteSpace(row.Condition) ? null : row.Condition.Trim(),
+                        Invert = row.Invert.Equals("true", StringComparison.OrdinalIgnoreCase),
+                        Value = row.Value ?? "",
                     });
                 }
                 var nextActions = actions
@@ -377,13 +388,15 @@ public sealed partial class EditorWindow
                     .Select(a => new HudUserActionRecord
                     {
                         Key = a.Key.Trim(), Variable = a.Variable.Trim(), Kind = a.Kind.Trim(), Value = a.Value,
+                        ValueExpression = string.IsNullOrWhiteSpace(a.ValueExpression) ? null : a.ValueExpression.Trim(),
+                        Condition = string.IsNullOrWhiteSpace(a.Condition) ? null : a.Condition.Trim(),
                     })
                     .ToList();
                 document.Bindings = nextBindings;
                 document.Actions = nextActions;
                 var errors = bindingCatalog is null
-                    ? document.Validate()
-                    : document.Validate(bindingCatalog.KnownKeys);
+                    ? document.Validate(null, knownVariables)
+                    : document.Validate(bindingCatalog.KnownKeys, knownVariables);
                 if (errors.Count > 0)
                 {
                     MessageBox.Show(dialog, string.Join(Environment.NewLine, errors), "绑定/动作校验失败",
@@ -575,7 +588,9 @@ public sealed partial class EditorWindow
         save.Click += (_, _) =>
         {
             ApplyFields();
-            var errors = bindingCatalog is null ? document.Validate() : document.Validate(bindingCatalog.KnownKeys);
+            var errors = bindingCatalog is null
+                ? document.Validate(null, knownVariables)
+                : document.Validate(bindingCatalog.KnownKeys, knownVariables);
             if (errors.Count > 0)
             {
                 MessageBox.Show(window, string.Join(Environment.NewLine, errors), "MFD 页面校验失败",
@@ -592,6 +607,7 @@ public sealed partial class EditorWindow
             if (reloaded is null) return;
             document = reloaded;
             bindingCatalog = HudBindingCatalog.Load(catalogPath);
+            knownVariables = HudVariableStore.Load(WtHud.AppPaths.DataDirectory).ToVariables().Keys.ToList();
             selectedPageId = document.Pages.FirstOrDefault()?.Id;
             selectedItemId = null;
             RebuildTree(selectedPageId, null);
@@ -615,6 +631,7 @@ public sealed partial class EditorWindow
             path = dialog.FileName;
             document = loaded;
             bindingCatalog = HudBindingCatalog.Load(catalogPath);
+            knownVariables = HudVariableStore.Load(WtHud.AppPaths.DataDirectory).ToVariables().Keys.ToList();
             selectedPageId = document.Pages.FirstOrDefault()?.Id;
             selectedItemId = null;
             window.Title = "MFD 页面 · " + path;
@@ -672,6 +689,10 @@ public sealed class BindingRow
     public string Max { get; set; } = "100";
     public string Step { get; set; } = "1";
     public string Choices { get; set; } = "";
+    public string Expression { get; set; } = "";
+    public string Condition { get; set; } = "";
+    public string Invert { get; set; } = "false";
+    public string Value { get; set; } = "";
 }
 
 public sealed class ActionRow
@@ -680,4 +701,6 @@ public sealed class ActionRow
     public string Variable { get; set; } = "";
     public string Kind { get; set; } = "Toggle";
     public string Value { get; set; } = "";
+    public string ValueExpression { get; set; } = "";
+    public string Condition { get; set; } = "";
 }
