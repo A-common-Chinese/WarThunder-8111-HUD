@@ -4179,6 +4179,30 @@ public static partial class Program
             Directory.Delete(duplicateDir, true);
         }
 
+        var catalogDir = Path.Combine(Path.GetTempPath(), "wthud-mfd-catalog-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(catalogDir);
+        try
+        {
+            var catalogDocument = WtHud.UI.Mfd.MfdPageDocumentAdapter.Export(WtHud.UI.Mfd.MfdPages.Build());
+            var targetPage = catalogDocument.Pages[0];
+            var sourceRow = catalogDocument.Pages
+                .SelectMany(p => p.Items)
+                .First(i => (i.BindingKey is not null || i.ActionId is not null)
+                            && !targetPage.Items.Contains(i));
+            var added = catalogDocument.AddItemFrom(targetPage.Id, sourceRow.Id);
+            added!.LabelText = "ADDED-ROW";
+            catalogDocument.Save(Path.Combine(catalogDir, "mfd-pages.json"));
+            var catalogEffective = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(catalogDir);
+            Check("engine: mfd added row reuses binding from another page",
+                added is not null
+                && catalogDocument.Validate().Count == 0
+                && catalogEffective[0].Items.Any(i => i.Label == "ADDED-ROW"));
+        }
+        finally
+        {
+            Directory.Delete(catalogDir, true);
+        }
+
         var pageRegistry = WtHud.UI.Mfd.MfdPageRegistry.Build(WtHud.UI.Mfd.MfdPages.Build());
         var unresolved = pageDocument.Pages
             .SelectMany(page => page.Items)

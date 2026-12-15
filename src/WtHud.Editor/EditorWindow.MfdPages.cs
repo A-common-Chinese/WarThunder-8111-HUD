@@ -247,6 +247,7 @@ public sealed partial class EditorWindow
         var itemMoveUp = ToolButton("行上移");
         var itemMoveDown = ToolButton("行下移");
         var duplicate = ToolButton("复制行");
+        var addRow = ToolButton("新增行…");
         var remove = ToolButton("删除行");
         var apply = ToolButton("应用修改");
         var save = ToolButton("保存");
@@ -291,6 +292,60 @@ public sealed partial class EditorWindow
             if (copy is null) return;
             selectedItemId = copy.Id;
             RebuildTree(selectedPageId, selectedItemId);
+        };
+        addRow.Click += (_, _) =>
+        {
+            if (selectedPageId is not { } targetPageId) return;
+            var catalog = document.Pages
+                .SelectMany(p => p.Items)
+                .Where(i => i.BindingKey is not null || i.ActionId is not null || i.SubPageId is not null)
+                .ToList();
+            if (catalog.Count == 0) return;
+            var picker = new Window
+            {
+                Owner = window,
+                Title = "选择要复用的行",
+                Width = 520,
+                Height = 520,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Background = EditorUi.Background,
+            };
+            var pickerPanel = new DockPanel { Margin = new Thickness(14) };
+            var list = new ListBox
+            {
+                Background = EditorUi.Input,
+                Foreground = EditorUi.Text,
+                BorderBrush = EditorUi.Border,
+                ItemsSource = catalog.Select(i =>
+                    (i.LabelText ?? i.LabelKey) + "  [" + i.Kind + "]  " + i.Id).ToList(),
+            };
+            var ok = new Button
+            {
+                Content = "添加到当前页",
+                Padding = new Thickness(10, 4, 10, 4),
+                Background = EditorUi.Accent,
+                Foreground = EditorUi.Background,
+                BorderBrush = EditorUi.Border,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                Margin = new Thickness(0, 8, 0, 0),
+            };
+            ok.Click += (_, _) =>
+            {
+                if (list.SelectedIndex < 0) return;
+                var source = catalog[list.SelectedIndex];
+                var created = document.AddItemFrom(targetPageId, source.Id);
+                if (created is null) return;
+                created.LabelText = source.LabelText ?? source.LabelKey;
+                selectedPageId = targetPageId;
+                selectedItemId = created.Id;
+                picker.Close();
+                RebuildTree(selectedPageId, selectedItemId);
+            };
+            DockPanel.SetDock(ok, Dock.Bottom);
+            pickerPanel.Children.Add(ok);
+            pickerPanel.Children.Add(list);
+            picker.Content = pickerPanel;
+            picker.ShowDialog();
         };
         remove.Click += (_, _) =>
         {
@@ -352,7 +407,7 @@ public sealed partial class EditorWindow
         foreach (var button in new[]
                  {
                      open, refresh, apply, save, pageMoveUp, pageMoveDown,
-                     itemMoveUp, itemMoveDown, duplicate, remove,
+                     itemMoveUp, itemMoveDown, duplicate, addRow, remove,
                  })
             toolbar.Children.Add(button);
         toolbar.Children.Add(status);

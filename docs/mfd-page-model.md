@@ -70,7 +70,11 @@ edits page documents and never needs WinForms delegates.
 1. **Schema + export** — done.
 2. **Binding/action registry** — done (`MfdPageRegistry`).
 3. **Runtime overlay** — done for label/order/hide; code pages remain fallback and seed.
-4. **Editor page tree** — done: page/item selection, field editing, page/item move, duplicate/remove, validate/save, reload.
+4. **Editor page tree** — done: page/item selection, field editing, page/item move, duplicate/remove, add-row-from-catalog, validate/save, reload.
+
+   "新增行…" picks any row with a binding/action/subpage and appends a copy that keeps the
+   source `bindingKey`/`actionId` under a new row id. Runtime resolves the binding id first,
+   so the new row works without new code.
 5. **Live reload** — panel loads the document when the panel is opened; no live signal while the panel is open yet.
 
 Editor entry: `设置 → MFD 页面…`. It edits `mfd-pages.json` and does not touch

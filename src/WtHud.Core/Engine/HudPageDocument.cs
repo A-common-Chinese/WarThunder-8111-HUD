@@ -72,26 +72,42 @@ public sealed class HudPageDocument
         if (page is null) return null;
         var index = page.Items.FindIndex(i => string.Equals(i.Id, itemId, StringComparison.Ordinal));
         if (index < 0) return null;
-        var source = page.Items[index];
-        var copy = new HudPageItemRecord
-        {
-            Id = source.Id + ".copy." + Guid.NewGuid().ToString("N")[..6],
-            LabelKey = source.LabelKey,
-            LabelText = source.LabelText,
-            Kind = source.Kind,
-            Unit = source.Unit,
-            Step = source.Step,
-            Min = source.Min,
-            Max = source.Max,
-            Choices = source.Choices,
-            BindingKey = source.BindingKey,
-            ActionId = source.ActionId,
-            SubPageId = source.SubPageId,
-            EnabledWhen = source.EnabledWhen,
-        };
+        var copy = CloneItem(page.Items[index], page.Items[index].Id + ".copy." + Guid.NewGuid().ToString("N")[..6]);
         page.Items.Insert(index + 1, copy);
         return copy;
     }
+
+    /// <summary>Append a configured row by reusing another row's binding/action ids.</summary>
+    public HudPageItemRecord? AddItemFrom(string pageId, string sourceItemId)
+    {
+        var page = FindPage(pageId);
+        var source = FindItem(sourceItemId);
+        if (page is null || source is null) return null;
+        if (string.IsNullOrWhiteSpace(source.BindingKey) && string.IsNullOrWhiteSpace(source.ActionId)
+            && string.IsNullOrWhiteSpace(source.SubPageId))
+            return null;
+        var copy = CloneItem(source, pageId + ".custom." + Guid.NewGuid().ToString("N")[..8]);
+        if (string.IsNullOrWhiteSpace(copy.LabelText)) copy.LabelText = source.LabelKey;
+        page.Items.Add(copy);
+        return copy;
+    }
+
+    private static HudPageItemRecord CloneItem(HudPageItemRecord source, string id) => new()
+    {
+        Id = id,
+        LabelKey = source.LabelKey,
+        LabelText = source.LabelText,
+        Kind = source.Kind,
+        Unit = source.Unit,
+        Step = source.Step,
+        Min = source.Min,
+        Max = source.Max,
+        Choices = source.Choices,
+        BindingKey = source.BindingKey,
+        ActionId = source.ActionId,
+        SubPageId = source.SubPageId,
+        EnabledWhen = source.EnabledWhen,
+    };
 
     public IReadOnlyList<string> Validate()
     {
