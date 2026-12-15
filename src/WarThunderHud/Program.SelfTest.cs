@@ -4090,11 +4090,18 @@ public static partial class Program
             Snapshot = new TelemetrySnapshot { Valid = true, HeadingDeg = 355 },
             Config = new HudConfig(),
         }, headingUnits);
+        var headingPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(headingUnits, new HudPresentationContext
+        {
+            WidthPx = 1280, HeightPx = 720, PxPerDeg = 16, LineWidth = 1.0, FontSize = 11.52,
+        }, headingPrims);
         Check("engine: heading feature emits tape, ticks, mark and value",
             headingUnits.Count >= 6
             && headingUnits.Any(u => u.Id == "engine.heading.axis")
             && headingUnits.Any(u => u.Id == "engine.heading.currentMark")
-            && headingUnits.Any(u => u.Id == "engine.heading.value" && u.Text == "355"));
+            && headingUnits.Any(u => u.Id == "engine.heading.value" && u.Text == "355")
+            && headingPrims.Any(p => p.Text == "355" && Math.Abs(p.FontSize - 11.52) < 0.01)
+            && headingPrims.Any(p => p.Text == "00" && Math.Abs(p.FontSize - 8.8) < 0.01));
 
         var gaugeUnit = new HudUnit
         {

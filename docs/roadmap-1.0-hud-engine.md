@@ -522,6 +522,6 @@ The 1.0 goal is now:
 - `EngineHeadingFeature` now mirrors legacy tape geometry: axis, 10-degree ticks,
   30-degree major labels (`00` style), current mark, 3-digit current heading and optional
   target mark.
-- Preview old-vs-engine difference dropped from 2126 to 185 pixels (text antialias/rounding);
-  geometry and ticks match.
+- Preview old-vs-engine difference is now `diff_pixels=0` after fixing the heading font
+  context (`font=0.72*px`, `fontSmall=0.55*px`).
 - `HudDraw.Tape` keeps `Wrap` support for custom cyclic tapes.

@@ -6346,7 +6346,7 @@ public static partial class Program
 
         if (Environment.GetEnvironmentVariable("WT_PREVIEW_DUMP") == "1")
         {
-            foreach (var p in prims.Where(p => p.ModuleId is "pitchLadder" or "horizon" or "attitude"))
+            foreach (var p in prims.Where(p => p.ModuleId is "pitchLadder" or "horizon" or "attitude" or "heading"))
                 Console.WriteLine($"PRIM|{p.ModuleId}|{p.Kind}|fs={p.FontSize:F3}|w={p.Width:F3}|al={p.Align}|t={p.Text}|" +
                     string.Join(";", p.Points.Select(q => $"{q.X:F2},{q.Y:F2}")));
         }
@@ -6532,7 +6532,8 @@ public static partial class Program
             HeightPx = h,
             PxPerDeg = pxDeg,
             Color = opt.Color,
-            FontSize = Math.Max(8, 0.55 * pxDeg),
+            LineWidth = Math.Max(1.0, 0.05 * pxDeg),
+            FontSize = 0.72 * pxDeg * opt.Layout.HeadingScale,
         }, prims);
         return prims;
     }
