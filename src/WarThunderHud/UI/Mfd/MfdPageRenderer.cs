@@ -13,6 +13,15 @@ namespace WtHud.UI.Mfd;
 /// </summary>
 internal static class MfdPageRenderer
 {
+    public static string GetStamp(string dataDirectory)
+    {
+        var path = Path.Combine(dataDirectory, "mfd-pages.json");
+        if (!File.Exists(path)) return "";
+        var info = new FileInfo(path);
+        return info.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":"
+               + info.LastWriteTimeUtc.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    }
+
     public static List<MfdPage> BuildEffective(string dataDirectory)
     {
         var built = MfdPages.Build();

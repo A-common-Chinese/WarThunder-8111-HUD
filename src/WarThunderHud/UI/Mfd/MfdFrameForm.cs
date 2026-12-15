@@ -30,7 +30,9 @@ public sealed class MfdFrameForm : Form
     private readonly Bitmap _bezel;
     private readonly HudConfig _cfg;
     private readonly HudConfig _work;
-    private readonly List<MfdPage> _pages;
+    private List<MfdPage> _pages;
+    private string _pagesStamp = "";
+    private System.Windows.Forms.Timer? _pagesTimer;
     // 每个一级模块一个页面对象：绘制/命中/选中/翻页都在页面里，表单只留下「确认之后做什么」。
     // 与 _pages 同索引、同顺序。
     private readonly List<Pages.MfdItemsPage> _itemPages = new();
@@ -122,6 +124,10 @@ public sealed class MfdFrameForm : Form
         MfdTheme.ApplyColors(_work.Mfd.InkColor, _work.Mfd.AccentColor);
 
         _pages = MfdPageRenderer.BuildEffective(WtHud.AppPaths.DataDirectory);
+        _pagesStamp = MfdPageRenderer.GetStamp(WtHud.AppPaths.DataDirectory);
+        _pagesTimer = new System.Windows.Forms.Timer { Interval = 500 };
+        _pagesTimer.Tick += (_, _) => ReloadPagesIfChanged();
+        _pagesTimer.Start();
         _geo = MfdGeometry.Load();
         _bezel = LoadBezel();
 
@@ -2291,9 +2297,25 @@ public sealed class MfdFrameForm : Form
     }
 
     /// <summary>F1 反复开关时不让贝塞尔底图堆在 GC 队列里。</summary>
+    private void ReloadPagesIfChanged()
+    {
+        var stamp = MfdPageRenderer.GetStamp(WtHud.AppPaths.DataDirectory);
+        if (stamp == _pagesStamp) return;
+        _pagesStamp = stamp;
+        _pages = MfdPageRenderer.BuildEffective(WtHud.AppPaths.DataDirectory);
+        if (_page >= _pages.Count) _page = Math.Max(0, _pages.Count - 1);
+        Invalidate();
+    }
+
     protected override void Dispose(bool disposing)
     {
-        if (disposing) _bezel.Dispose();
+        if (disposing)
+        {
+            _pagesTimer?.Stop();
+            _pagesTimer?.Dispose();
+            _pagesTimer = null;
+            _bezel.Dispose();
+        }
         base.Dispose(disposing);
     }
 

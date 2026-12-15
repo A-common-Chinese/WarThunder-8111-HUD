@@ -42,6 +42,8 @@ public sealed partial class EditorWindow
             return;
         }
 
+        var catalogPath = System.IO.Path.Combine(WtHud.AppPaths.DataDirectory, "mfd-catalog.json");
+        var bindingCatalog = HudBindingCatalog.Load(catalogPath);
         var window = new Window
         {
             Owner = this,
@@ -267,6 +269,12 @@ public sealed partial class EditorWindow
         save.Foreground = EditorUi.Background;
         var open = ToolButton("打开…");
         var refresh = ToolButton("重载");
+        var unitsNav = ToolButton("HUD 单元…");
+        unitsNav.Click += (_, _) =>
+        {
+            window.Close();
+            OnEngineUnits(this, new RoutedEventArgs());
+        };
 
         addPage.Click += (_, _) =>
         {
@@ -355,11 +363,33 @@ public sealed partial class EditorWindow
         addRow.Click += (_, _) =>
         {
             if (selectedPageId is not { } targetPageId) return;
-            var catalog = document.Pages
-                .SelectMany(p => p.Items)
-                .Where(i => i.BindingKey is not null || i.ActionId is not null || i.SubPageId is not null)
+            var entries = bindingCatalog?.Entries
+                .Where(e => e.BindingKey is not null || e.ActionId is not null || e.SubPageId is not null)
                 .ToList();
-            if (catalog.Count == 0) return;
+            if (entries is null || entries.Count == 0)
+            {
+                entries = document.Pages
+                    .SelectMany(p => p.Items)
+                    .Where(i => i.BindingKey is not null || i.ActionId is not null || i.SubPageId is not null)
+                    .Select(i => new HudBindingEntry
+                    {
+                        Key = i.Id,
+                        PageId = document.Pages.FirstOrDefault(p => p.Items.Contains(i))?.Id ?? "",
+                        LabelKey = i.LabelKey,
+                        LabelText = i.LabelText,
+                        Kind = i.Kind,
+                        Unit = i.Unit,
+                        Step = i.Step,
+                        Min = i.Min,
+                        Max = i.Max,
+                        Choices = i.Choices,
+                        BindingKey = i.BindingKey,
+                        ActionId = i.ActionId,
+                        SubPageId = i.SubPageId,
+                    })
+                    .ToList();
+            }
+            if (entries.Count == 0) return;
             var picker = new Window
             {
                 Owner = window,
@@ -375,8 +405,8 @@ public sealed partial class EditorWindow
                 Background = EditorUi.Input,
                 Foreground = EditorUi.Text,
                 BorderBrush = EditorUi.Border,
-                ItemsSource = catalog.Select(i =>
-                    (i.LabelText ?? i.LabelKey) + "  [" + i.Kind + "]  " + i.Id).ToList(),
+                ItemsSource = entries.Select(i =>
+                    (i.LabelText ?? i.LabelKey) + "  [" + i.Kind + "]  " + i.Key).ToList(),
             };
             var ok = new Button
             {
@@ -391,10 +421,9 @@ public sealed partial class EditorWindow
             ok.Click += (_, _) =>
             {
                 if (list.SelectedIndex < 0) return;
-                var source = catalog[list.SelectedIndex];
-                var created = document.AddItemFrom(targetPageId, source.Id);
+                var entry = entries[list.SelectedIndex];
+                var created = document.AddItemFromCatalog(targetPageId, entry);
                 if (created is null) return;
-                created.LabelText = source.LabelText ?? source.LabelKey;
                 selectedPageId = targetPageId;
                 selectedItemId = created.Id;
                 picker.Close();
@@ -417,7 +446,7 @@ public sealed partial class EditorWindow
         save.Click += (_, _) =>
         {
             ApplyFields();
-            var errors = document.Validate();
+            var errors = bindingCatalog is null ? document.Validate() : document.Validate(bindingCatalog.KnownKeys);
             if (errors.Count > 0)
             {
                 MessageBox.Show(window, string.Join(Environment.NewLine, errors), "MFD 页面校验失败",
@@ -433,6 +462,7 @@ public sealed partial class EditorWindow
             var reloaded = HudPageDocument.Load(path);
             if (reloaded is null) return;
             document = reloaded;
+            bindingCatalog = HudBindingCatalog.Load(catalogPath);
             selectedPageId = document.Pages.FirstOrDefault()?.Id;
             selectedItemId = null;
             RebuildTree(selectedPageId, null);
@@ -455,6 +485,7 @@ public sealed partial class EditorWindow
             }
             path = dialog.FileName;
             document = loaded;
+            bindingCatalog = HudBindingCatalog.Load(catalogPath);
             selectedPageId = document.Pages.FirstOrDefault()?.Id;
             selectedItemId = null;
             window.Title = "MFD 页面 · " + path;
@@ -466,7 +497,7 @@ public sealed partial class EditorWindow
         foreach (var button in new[]
                  {
                      open, refresh, apply, save, addPage, removePage, pageMoveUp, pageMoveDown,
-                     itemMoveUp, itemMoveDown, duplicate, addRow, remove,
+                     itemMoveUp, itemMoveDown, duplicate, addRow, remove, unitsNav,
                  })
             toolbar.Children.Add(button);
         toolbar.Children.Add(status);

@@ -80,6 +80,8 @@ public static partial class Program
                 return EngineValidate(args);
             case "mfdpageexport":
                 return MfdPageExport(args);
+            case "mfdcatalog":
+                return MfdCatalog(args);
             case "dumpgeo":
                 return DumpGeometry(args);
             case "overlay":
@@ -91,7 +93,7 @@ public static partial class Program
             case "formationsim":
                 return FormationSim(args);
             default:
-                Console.WriteLine("usage: WtHud                       # start the HUD overlay (default)\n         WtHud overlay [seconds] [demo]\n         WtHud probe [seconds] | replay <file> [speed] | preview <out.png> [w] [h] [variant] | selftest | fusiontest | formationsim | dumpgeo | customdump [dir] [vehicle] | customedit | enginepreview <out.png> [w] [h] [units.json] | engineexport <units.json> [formation|tapes] | engineinstall <units.json> [dataDir] | enginevalidate <units.json> | mfdpageexport [mfd-pages.json] | enginedump [legacy|formation|tapes]");
+                Console.WriteLine("usage: WtHud                       # start the HUD overlay (default)\n         WtHud overlay [seconds] [demo]\n         WtHud probe [seconds] | replay <file> [speed] | preview <out.png> [w] [h] [variant] | selftest | fusiontest | formationsim | dumpgeo | customdump [dir] [vehicle] | customedit | enginepreview <out.png> [w] [h] [units.json] | engineexport <units.json> [formation|tapes] | engineinstall <units.json> [dataDir] | enginevalidate <units.json> | mfdpageexport [mfd-pages.json] | mfdcatalog [mfd-catalog.json] | enginedump [legacy|formation|tapes]");
                 return 2;
         }
     }
@@ -6534,6 +6536,18 @@ public static partial class Program
         document.Save(path);
         Console.WriteLine($"wrote {path}  units={document.Units.Count}");
         return 0;
+    }
+
+    /// <summary>Export reusable MFD bindings/actions to the global catalog.</summary>
+    private static int MfdCatalog(string[] args)
+    {
+        var path = args.Length > 1 ? args[1] : "mfd-catalog.json";
+        var catalog = WtHud.UI.Mfd.MfdBindingCatalogAdapter.Export(WtHud.UI.Mfd.MfdPages.Build());
+        catalog.Save(path);
+        var errors = catalog.Validate();
+        foreach (var error in errors) Console.Error.WriteLine("invalid: " + error);
+        Console.WriteLine($"wrote {path}  entries={catalog.Entries.Count}");
+        return errors.Count == 0 ? 0 : 3;
     }
 
     /// <summary>Export built-in MFD pages as a shared HudPageDocument.</summary>

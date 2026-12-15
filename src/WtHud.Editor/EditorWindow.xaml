@@ -204,6 +204,11 @@
                 <MenuItem Header="引擎功能…" Click="OnEngineFeatures" />
                 <MenuItem Header="MFD 页面…" Click="OnMfdPages" />
             </MenuItem>
+            <MenuItem Header="引擎">
+                <MenuItem Header="HUD 单元…" Click="OnEngineUnits" />
+                <MenuItem Header="MFD 页面…" Click="OnMfdPages" />
+                <MenuItem Header="引擎功能…" Click="OnEngineFeatures" />
+            </MenuItem>
         </Menu>
 
         <!-- Header: context + actions -->

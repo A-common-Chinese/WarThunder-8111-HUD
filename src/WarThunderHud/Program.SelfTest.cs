@@ -4228,6 +4228,99 @@ public static partial class Program
             Directory.Delete(customPageDir, true);
         }
 
+        var bindingCatalog = WtHud.UI.Mfd.MfdBindingCatalogAdapter.Export(WtHud.UI.Mfd.MfdPages.Build());
+        var catalogRoundTrip = HudBindingCatalog.FromJson(bindingCatalog.ToJson());
+        Check("engine: mfd binding catalog exports and validates",
+            bindingCatalog.Entries.Count > 100
+            && bindingCatalog.Validate().Count == 0
+            && catalogRoundTrip is not null
+            && catalogRoundTrip.Entries.Count == bindingCatalog.Entries.Count
+            && bindingCatalog.Entries.Any(e => e.Kind == "Toggle" && e.BindingKey is not null));
+
+        Check("engine: mfd page validates against binding catalog",
+            pageDocument.Validate(bindingCatalog.KnownKeys).Count == 0);
+        var invalidPage = new HudPageDocument
+        {
+            Pages =
+            {
+                new HudPageRecord
+                {
+                    Id = "bad.page",
+                    TitleKey = "page.bad",
+                    MenuKey = "page.bad",
+                    MenuHintKey = "page.bad",
+                    Items =
+                    {
+                        new HudPageItemRecord { Id = "i1", LabelKey = "row.bad1", Kind = "Toggle" },
+                        new HudPageItemRecord { Id = "i2", LabelKey = "row.bad2", Kind = "Number", Step = 0 },
+                        new HudPageItemRecord { Id = "i3", LabelKey = "row.bad3", Kind = "Enum" },
+                        new HudPageItemRecord { Id = "i4", LabelKey = "row.bad4", Kind = "Action" },
+                        new HudPageItemRecord { Id = "i5", LabelKey = "row.bad5", Kind = "UnknownKind" },
+                    },
+                },
+            },
+        };
+        var invalidPageErrors = invalidPage.Validate();
+        Check("engine: mfd page validates kind parameters",
+            invalidPageErrors.Any(e => e.Contains("Toggle requires bindingKey", StringComparison.Ordinal))
+            && invalidPageErrors.Any(e => e.Contains("Number step", StringComparison.Ordinal))
+            && invalidPageErrors.Any(e => e.Contains("Enum requires choices", StringComparison.Ordinal))
+            && invalidPageErrors.Any(e => e.Contains("Action requires actionId", StringComparison.Ordinal))
+            && invalidPageErrors.Any(e => e.Contains("unknown kind", StringComparison.Ordinal)));
+        var unknownBindingPage = new HudPageDocument
+        {
+            Pages =
+            {
+                new HudPageRecord
+                {
+                    Id = "p", TitleKey = "t", MenuKey = "m", MenuHintKey = "h",
+                    Items =
+                    {
+                        new HudPageItemRecord
+                        {
+                            Id = "i", LabelKey = "row.x", Kind = "Toggle", BindingKey = "missing.binding",
+                        },
+                    },
+                },
+            },
+        };
+        Check("engine: mfd page validates binding references",
+            unknownBindingPage.Validate(new[] { "known.binding" })
+                .Any(e => e.Contains("unknown bindingKey", StringComparison.Ordinal)));
+
+        var catalogDoc = new HudPageDocument();
+        var catalogPage = catalogDoc.AddPage("CATALOG TARGET");
+        var toggleEntry = bindingCatalog.Entries.First(e => e.Kind == "Toggle" && e.BindingKey is not null);
+        var catalogAdded = catalogDoc.AddItemFromCatalog(catalogPage.Id, toggleEntry);
+        var invalidEntry = new HudBindingEntry
+        {
+            Key = "bad.toggle", PageId = "p", LabelKey = "row.bad", Kind = "Toggle", BindingKey = null,
+        };
+        Check("engine: add row from catalog enforces kind constraints",
+            catalogAdded is not null
+            && catalogDoc.Validate().Count == 0
+            && catalogDoc.AddItemFromCatalog(catalogPage.Id, invalidEntry) is null);
+
+        var stampDir = Path.Combine(Path.GetTempPath(), "wthud-mfd-stamp-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(stampDir);
+        try
+        {
+            var stampBefore = WtHud.UI.Mfd.MfdPageRenderer.GetStamp(stampDir);
+            var stampDoc = WtHud.UI.Mfd.MfdPageDocumentAdapter.Export(WtHud.UI.Mfd.MfdPages.Build());
+            stampDoc.Save(Path.Combine(stampDir, "mfd-pages.json"));
+            var stampAfter = WtHud.UI.Mfd.MfdPageRenderer.GetStamp(stampDir);
+            Thread.Sleep(20);
+            stampDoc.Pages[0].Items[0].LabelText = "CHANGED";
+            stampDoc.Save(Path.Combine(stampDir, "mfd-pages.json"));
+            var stampChanged = WtHud.UI.Mfd.MfdPageRenderer.GetStamp(stampDir);
+            Check("engine: mfd page document stamp detects changes",
+                stampBefore == "" && stampAfter != "" && stampChanged != stampAfter);
+        }
+        finally
+        {
+            Directory.Delete(stampDir, true);
+        }
+
         var pageRegistry = WtHud.UI.Mfd.MfdPageRegistry.Build(WtHud.UI.Mfd.MfdPages.Build());
         var unresolved = pageDocument.Pages
             .SelectMany(page => page.Items)

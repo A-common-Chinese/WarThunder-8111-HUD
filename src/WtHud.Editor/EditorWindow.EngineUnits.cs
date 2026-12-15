@@ -91,6 +91,21 @@ public sealed partial class EditorWindow
             Margin = new Thickness(12, 12, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
         };
+        var mfdNav = new Button
+        {
+            Content = "MFD 页面…",
+            Padding = new Thickness(10, 4, 10, 4),
+            Background = EditorUi.Panel,
+            Foreground = EditorUi.Text,
+            BorderBrush = EditorUi.Border,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(8, 12, 0, 0),
+        };
+        mfdNav.Click += (_, _) =>
+        {
+            window.Close();
+            OnMfdPages(this, new RoutedEventArgs());
+        };
         var create = new Button
         {
             Content = "新建单元",
@@ -291,6 +306,7 @@ public sealed partial class EditorWindow
         };
         var toolbar = new DockPanel { Margin = new Thickness(12, 12, 12, 0) };
         DockPanel.SetDock(hint, Dock.Left);
+        DockPanel.SetDock(mfdNav, Dock.Right);
         DockPanel.SetDock(create, Dock.Right);
         DockPanel.SetDock(remove, Dock.Right);
         DockPanel.SetDock(metadata, Dock.Right);
@@ -299,6 +315,7 @@ public sealed partial class EditorWindow
         DockPanel.SetDock(import, Dock.Right);
         DockPanel.SetDock(export, Dock.Right);
         toolbar.Children.Add(hint);
+        toolbar.Children.Add(mfdNav);
         toolbar.Children.Add(create);
         toolbar.Children.Add(remove);
         toolbar.Children.Add(metadata);

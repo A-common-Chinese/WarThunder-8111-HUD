@@ -86,3 +86,55 @@ Editor entry: `设置 → MFD 页面…`. It edits `mfd-pages.json` and does not
 `mfd-pages.json` is now an overlay, not yet a complete behavior document: bindings and
 actions resolve to the built-in code items by `bindingKey` / `actionId`, falling back to the
 row id. Duplicated rows keep the source binding/action ids, so they render without new code.
+
+
+## Global binding catalog
+
+```powershell
+WtHud.exe mfdcatalog mfd-catalog.json
+```
+
+`mfd-catalog.json` lists every reusable row with its stable `key`, `kind`, `bindingKey`,
+`actionId`, `subPageId`, and parameter metadata. The editor reads
+`<data>\mfd-catalog.json` for "新增行…"; if the file is absent it falls back to the rows
+already in the current page document.
+
+Adding a row from the catalog creates a new row id and copies the catalog binding/action
+ids. Invalid kinds (for example a `Toggle` without `bindingKey`) are rejected before the row
+is appended.
+
+## Validation
+
+`HudPageDocument.Validate()` now checks:
+
+```text
+known kind
+Toggle/KeyBinding/Text/Preset -> bindingKey
+Number -> bindingKey, finite step > 0, finite min/max, min <= max
+Enum -> bindingKey, non-empty choices
+Action -> actionId
+Submenu -> subPageId
+```
+
+`Validate(catalog.KnownKeys)` additionally checks that every `bindingKey`, `actionId` and
+`subPageId` exists in the catalog. The editor uses this form when `mfd-catalog.json` is
+present.
+
+## Live refresh
+
+`MfdFrameForm` polls the `mfd-pages.json` file stamp every 500 ms. If the file changed, it
+rebuilds `_pages` through `MfdPageRenderer.BuildEffective` and invalidates the panel. This
+lets the editor save and the open MFD panel update without restarting.
+
+## Shared editor navigation
+
+The editor has a top-level `引擎` menu:
+
+```text
+HUD 单元…
+MFD 页面…
+引擎功能…
+```
+
+The HUD unit window and MFD page window also have direct switch buttons. Both entries edit
+the same underlying engine documents; `hud-config.json` remains untouched.

@@ -46,6 +46,9 @@ internal sealed class MfdPageRegistry
     public bool TryGetSubPage(string id, out Func<MfdPage> subPage) =>
         _subPages.TryGetValue(id, out subPage!);
 
+    public IReadOnlyCollection<string> Keys =>
+        _items.Keys.Concat(_subPages.Keys).ToHashSet(StringComparer.Ordinal);
+
     public int ItemCount => _items.Count;
     public int SubPageCount => _subPages.Count;
 }

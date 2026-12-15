@@ -109,6 +109,7 @@ public sealed class HudPageDocument
             && string.IsNullOrWhiteSpace(source.SubPageId))
             return null;
         var copy = CloneItem(source, pageId + ".custom." + Guid.NewGuid().ToString("N")[..8]);
+        if (ValidateItemShape(copy).Count > 0) return null;
         if (string.IsNullOrWhiteSpace(copy.LabelText)) copy.LabelText = source.LabelKey;
         page.Items.Add(copy);
         return copy;
@@ -131,23 +132,119 @@ public sealed class HudPageDocument
         EnabledWhen = source.EnabledWhen,
     };
 
-    public IReadOnlyList<string> Validate()
+    public static readonly IReadOnlySet<string> KnownKinds = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "Toggle", "Number", "Enum", "Action", "KeyBinding", "Text", "Preset",
+        "Detail", "ReadOnly", "Submenu",
+    };
+
+    public IReadOnlyList<string> Validate(IReadOnlyCollection<string>? knownBindings = null)
     {
         var errors = new List<string>();
         if (SchemaVersion != 1) errors.Add("unsupported schemaVersion: " + SchemaVersion);
+        var known = knownBindings is null
+            ? null
+            : new HashSet<string>(knownBindings, StringComparer.Ordinal);
         var pageIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var page in Pages)
         {
             if (string.IsNullOrWhiteSpace(page.Id)) errors.Add("page id is empty");
             else if (!pageIds.Add(page.Id)) errors.Add("duplicate page id: " + page.Id);
+            if (string.IsNullOrWhiteSpace(page.TitleKey)) errors.Add(page.Id + ": titleKey is empty");
+            if (string.IsNullOrWhiteSpace(page.MenuKey)) errors.Add(page.Id + ": menuKey is empty");
+            if (string.IsNullOrWhiteSpace(page.MenuHintKey)) errors.Add(page.Id + ": menuHintKey is empty");
             var itemIds = new HashSet<string>(StringComparer.Ordinal);
             foreach (var item in page.Items)
-            {
-                if (string.IsNullOrWhiteSpace(item.Id)) errors.Add(page.Id + ": item id is empty");
-                else if (!itemIds.Add(item.Id)) errors.Add(page.Id + ": duplicate item id: " + item.Id);
-            }
+                ValidateItem(page.Id, item, itemIds, known, errors);
         }
         return errors;
+    }
+
+    private static void ValidateItem(string pageId, HudPageItemRecord item, HashSet<string> itemIds,
+                                     HashSet<string>? known, List<string> errors)
+    {
+        var prefix = pageId + "." + (string.IsNullOrWhiteSpace(item.Id) ? "?" : item.Id);
+        if (string.IsNullOrWhiteSpace(item.Id)) errors.Add(pageId + ": item id is empty");
+        else if (!itemIds.Add(item.Id)) errors.Add(pageId + ": duplicate item id: " + item.Id);
+        if (string.IsNullOrWhiteSpace(item.LabelKey)) errors.Add(prefix + ": labelKey is empty");
+        foreach (var shapeError in ValidateItemShape(item))
+            errors.Add(prefix + ": " + shapeError);
+
+        if (known is null) return;
+        if (!string.IsNullOrWhiteSpace(item.BindingKey) && !known.Contains(item.BindingKey))
+            errors.Add(prefix + ": unknown bindingKey: " + item.BindingKey);
+        if (!string.IsNullOrWhiteSpace(item.ActionId) && !known.Contains(item.ActionId))
+            errors.Add(prefix + ": unknown actionId: " + item.ActionId);
+        if (!string.IsNullOrWhiteSpace(item.SubPageId) && !known.Contains(item.SubPageId))
+            errors.Add(prefix + ": unknown subPageId: " + item.SubPageId);
+    }
+
+    /// <summary>Kind-specific shape checks shared by page validation and row creation.</summary>
+    public static IReadOnlyList<string> ValidateItemShape(HudPageItemRecord item)
+    {
+        var errors = new List<string>();
+        if (!KnownKinds.Contains(item.Kind)) errors.Add("unknown kind: " + item.Kind);
+        switch (item.Kind)
+        {
+            case "Toggle":
+            case "KeyBinding":
+            case "Text":
+            case "Preset":
+                if (string.IsNullOrWhiteSpace(item.BindingKey))
+                    errors.Add(item.Kind + " requires bindingKey");
+                break;
+            case "Number":
+                if (string.IsNullOrWhiteSpace(item.BindingKey))
+                    errors.Add("Number requires bindingKey");
+                if (!double.IsFinite(item.Step) || item.Step <= 0)
+                    errors.Add("Number step must be finite and > 0");
+                if (!double.IsFinite(item.Min) || !double.IsFinite(item.Max) || item.Min > item.Max)
+                    errors.Add("Number min/max must be finite and min <= max");
+                break;
+            case "Enum":
+                if (string.IsNullOrWhiteSpace(item.BindingKey))
+                    errors.Add("Enum requires bindingKey");
+                if (item.Choices is null || item.Choices.Length == 0)
+                    errors.Add("Enum requires choices");
+                else if (item.Choices.Any(string.IsNullOrWhiteSpace))
+                    errors.Add("Enum choices contain an empty value");
+                break;
+            case "Action":
+                if (string.IsNullOrWhiteSpace(item.ActionId))
+                    errors.Add("Action requires actionId");
+                break;
+            case "Submenu":
+                if (string.IsNullOrWhiteSpace(item.SubPageId))
+                    errors.Add("Submenu requires subPageId");
+                break;
+        }
+        return errors;
+    }
+
+    /// <summary>Append a row from the global binding catalog, enforcing kind constraints.</summary>
+    public HudPageItemRecord? AddItemFromCatalog(string pageId, HudBindingEntry entry)
+    {
+        var page = FindPage(pageId);
+        if (page is null) return null;
+        var template = new HudPageItemRecord
+        {
+            Id = pageId + ".catalog." + Guid.NewGuid().ToString("N")[..8],
+            LabelKey = entry.LabelKey,
+            LabelText = entry.LabelText ?? entry.LabelKey,
+            Kind = entry.Kind,
+            Unit = entry.Unit,
+            Step = entry.Step,
+            Min = entry.Min,
+            Max = entry.Max,
+            Choices = entry.Choices,
+            BindingKey = entry.BindingKey,
+            ActionId = entry.ActionId,
+            SubPageId = entry.SubPageId,
+            EnabledWhen = entry.EnabledWhen,
+        };
+        if (ValidateItemShape(template).Count > 0) return null;
+        page.Items.Add(template);
+        return template;
     }
 }
 
