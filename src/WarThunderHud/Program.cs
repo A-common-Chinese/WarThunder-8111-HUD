@@ -1130,6 +1130,7 @@ public static partial class Program
         bool engineAlerts = FeatureOrEnv("WTHUD_ENGINE_ALERTS", "alerts");
         bool engineNavigation = FeatureOrEnv("WTHUD_ENGINE_NAV", "navigation");
         bool engineHeading = FeatureOrEnv("WTHUD_ENGINE_HEADING", "heading");
+        bool engineFpm = FeatureOrEnv("WTHUD_ENGINE_FPM", "fpm");
         var customPackagesEnabled = engineFeatures.CustomFeatures.Any(f => f.Enabled);
         var loadCustom = engineCustom
                          || (Environment.GetEnvironmentVariable("WTHUD_ENGINE_CUSTOM") != "0"
@@ -2671,6 +2672,7 @@ public static partial class Program
                 opt.UseEngineAlerts = engineAlerts;
                 opt.UseEngineNavigation = engineNavigation;
                 opt.UseEngineHeading = engineHeading;
+                opt.UseEngineFpm = engineFpm;
                 var prims = draw ? geo.Build(snap, shown, w, h) : empty;
                 if (draw && CurrentCustomization?.EffectiveLayout is not null && customContext is not null)
                 {
@@ -2706,6 +2708,10 @@ public static partial class Program
                 if (draw && engineHeading)
                 {
                     prims.AddRange(BuildEngineHeadingPrims(opt, snap, cfg, w, h, cal.EffectivePxPerDeg(h)));
+                }
+                if (draw && engineFpm)
+                {
+                    prims.AddRange(BuildEngineFpmPrims(opt, snap, cfg, w, h, cal.EffectivePxPerDeg(h)));
                 }
                 long b1 = perf ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                 overlay.Present(prims);
@@ -6009,12 +6015,14 @@ public static partial class Program
         var previewEngineAlerts = Environment.GetEnvironmentVariable("WTHUD_ENGINE_ALERTS") == "1";
         var previewEngineNav = Environment.GetEnvironmentVariable("WTHUD_ENGINE_NAV") == "1";
         var previewEngineHeading = Environment.GetEnvironmentVariable("WTHUD_ENGINE_HEADING") == "1";
+        var previewEngineFpm = Environment.GetEnvironmentVariable("WTHUD_ENGINE_FPM") == "1";
         opt.UseEngineFormation = previewEngineFormation;
         opt.UseEngineTapes = previewEngineTapes;
         opt.UseEngineData = previewEngineData;
         opt.UseEngineAlerts = previewEngineAlerts;
         opt.UseEngineNavigation = previewEngineNav;
         opt.UseEngineHeading = previewEngineHeading;
+        opt.UseEngineFpm = previewEngineFpm;
         if (variant == "zoom") { opt.ZoomLayout = true; opt.ZoomBlend = 1.0; }
 
         // 单位样张：WT_PREVIEW_UNITS="kt,ft"。★ 必须在所有样张文本之前生效 ——
@@ -6309,6 +6317,8 @@ public static partial class Program
             prims.AddRange(BuildEngineNavigationPrims(opt, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
         if (previewEngineHeading)
             prims.AddRange(BuildEngineHeadingPrims(opt, snap, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
+        if (previewEngineFpm)
+            prims.AddRange(BuildEngineFpmPrims(opt, snap, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
 
         using var canvas = new HudCanvas(w, h);
         canvas.RenderFrame(18, 22, 26, 255, prims);
@@ -6356,6 +6366,37 @@ public static partial class Program
             PxPerDeg = pxDeg,
             Color = opt.Color,
             FontSize = Math.Max(8, 0.55 * pxDeg),
+        }, prims);
+        return prims;
+    }
+
+    private static List<HudPrim> BuildEngineFpmPrims(HudOptions opt, TelemetrySnapshot snap,
+        HudConfig cfg, int w, int h, double pxDeg)
+    {
+        var units = new List<HudUnit>();
+        new EngineFpmFeature
+        {
+            AoaDeg = snap.AoaDeg,
+            AosDeg = snap.AosDeg,
+            AosSign = opt.FpmAosSign,
+            TrimDeg = opt.FpmTrimDeg,
+            ShowFpm = opt.ShowFpm,
+        }.Collect(new HudFeatureContext
+        {
+            Snapshot = snap,
+            Config = cfg,
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+        }, units);
+        var prims = new List<HudPrim>();
+        new HudPresentationLayer().Present(units, new HudPresentationContext
+        {
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+            Color = opt.Color,
+            LineWidth = Math.Max(1, 0.05 * pxDeg),
         }, prims);
         return prims;
     }

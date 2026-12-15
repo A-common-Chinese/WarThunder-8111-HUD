@@ -479,3 +479,11 @@ The 1.0 goal is now:
   selects the engine path.
 - Editor feature window exposes the `heading` switch.
 - Preview verified: heading tape 245..305 with 275 value box; default parity remains OK.
+
+
+## FPM migration
+
+- `EngineFpmFeature` emits circle + three line units.
+- `HudPresentationLayer` now supports `Circle` and `Polyline` primitives.
+- Old FPM path remains default; `WTHUD_ENGINE_FPM=1` or `fpm` switch selects engine.
+- Editor feature window exposes the `fpm` switch.

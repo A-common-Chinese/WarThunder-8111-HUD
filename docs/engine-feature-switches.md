@@ -34,6 +34,7 @@ feature reaches visual parity.
 | `alerts` | `speedAlerts` / `bottomAlerts` | `EngineAlertFeature` |
 | `navigation` | `navFriendly` / `navUnits` / `edgeReturn` | `EngineNavigationFeature` |
 | `heading` | `AddHeadingTape` | `EngineHeadingFeature` (wrap 360) |
+| `fpm` | `AddFpm` | `EngineFpmFeature` |
 
 ## Environment override
 

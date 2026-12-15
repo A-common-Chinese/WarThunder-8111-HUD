@@ -86,6 +86,12 @@ public sealed class HudPresentationLayer
             case HudUnitPrimitive.Gauge:
                 AddGauge(output, renderUnit, context, x, y);
                 break;
+            case HudUnitPrimitive.Circle:
+                AddCircle(output, renderUnit, context, x, y);
+                break;
+            case HudUnitPrimitive.Polyline:
+                AddPolyline(output, renderUnit, context, x, y);
+                break;
             case HudUnitPrimitive.Group:
                 foreach (var child in unit.Children)
                     PresentUnit(child, context, output);
@@ -279,6 +285,54 @@ public sealed class HudPresentationLayer
             ModuleId = unit.Source,
             SlotId = unit.Id,
         });
+    }
+
+    private static void AddCircle(ICollection<HudPrim> output, HudUnit unit,
+                                 HudPresentationContext context, double x, double y)
+    {
+        var radius = UnitValue(unit, "radiusDeg", unit.Placement.WidthDeg * 0.5)
+                     * context.PxPerDeg * EffectiveScale(unit.Placement, context);
+        if (radius <= 0) return;
+        output.Add(new HudPrim
+        {
+            ModuleId = unit.Source,
+            SlotId = unit.Id,
+            Kind = HudPrimKind.Circle,
+            Radius = radius,
+            Width = UnitValue(unit, "lineWidth", context.LineWidth),
+            Filled = unit.Data.TryGetValue("filled", out var filled) && filled.AsBool(),
+            Color = EffectiveColor(unit, context),
+            Points = { (x, y) },
+        });
+    }
+
+    private static void AddPolyline(ICollection<HudPrim> output, HudUnit unit,
+                                    HudPresentationContext context, double x, double y)
+    {
+        if (!unit.Data.TryGetValue("points", out var pointsValue)) return;
+        var text = pointsValue.AsText();
+        if (string.IsNullOrWhiteSpace(text)) return;
+        var prim = new HudPrim
+        {
+            ModuleId = unit.Source,
+            SlotId = unit.Id,
+            Kind = HudPrimKind.Polyline,
+            Width = UnitValue(unit, "lineWidth", context.LineWidth),
+            Filled = unit.Data.TryGetValue("filled", out var filled) && filled.AsBool(),
+            Color = EffectiveColor(unit, context),
+        };
+        foreach (var pair in text.Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = pair.Split(',', StringSplitOptions.TrimEntries);
+            if (parts.Length != 2) continue;
+            if (!double.TryParse(parts[0], System.Globalization.NumberStyles.Any,
+                    System.Globalization.CultureInfo.InvariantCulture, out var px) ||
+                !double.TryParse(parts[1], System.Globalization.NumberStyles.Any,
+                    System.Globalization.CultureInfo.InvariantCulture, out var py))
+                continue;
+            prim.Points.Add((x + px * context.PxPerDeg, y + py * context.PxPerDeg));
+        }
+        if (prim.Points.Count > 0) output.Add(prim);
     }
 
     private static void AddLine(ICollection<HudPrim> output, HudUnit unit,
