@@ -4864,6 +4864,52 @@ public static partial class Program
             Directory.Delete(packageDir, true);
         }
 
+        var clockLayout = WtHud.Customization.HudDefaults.CreateLayout();
+        var clockCustom = new WtHud.Customization.HudCustomizationSet
+        {
+            Layout = clockLayout,
+            Text = WtHud.Customization.HudDefaults.CreateText(),
+            Theme = WtHud.Customization.HudDefaults.CreateTheme(),
+            BaseDirectory = "",
+            EffectiveLayout = clockLayout,
+        };
+        var clockExample = EngineExamples.Build(new HudConfig(), clockCustom)
+            .First(e => e.Name == "mission-clock");
+        var clockErrors = clockExample.Document.Validate();
+        var elapsedRecord = clockExample.Document.Units.First(u => u.Id == "missionClock.elapsed");
+        var elapsedText = WtHud.Customization.HudExpression.CompileCached(
+            elapsedRecord.Data["textExpression"], null)
+            .Evaluate(new WtHud.Customization.HudEvalContext
+            {
+                Snapshot = new TelemetrySnapshot { Valid = true, ElapsedSeconds = 125 },
+            }).AsText();
+        Check("engine: mission clock module validates and formats elapsed",
+            clockErrors.Count == 0
+            && clockExample.Document.Units.Count == 5
+            && elapsedText == "T+02:05");
+
+        var clockDir = Path.Combine(Path.GetTempPath(), "wthud-clock-test-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(clockDir, "mission-clock"));
+            clockExample.Document.Save(Path.Combine(clockDir, "mission-clock", "hud-units.json"));
+            var clockFeatures = new HudFeatureFile();
+            clockFeatures.CustomFeatures.Add(new HudCustomFeatureRecord
+            {
+                Id = "mission-clock", Name = "Mission clock",
+                File = "mission-clock/hud-units.json", Enabled = true,
+            });
+            var clockPackages = HudCustomFeatureLoader.Load(clockFeatures, clockDir, out var clockLoadErrors);
+            Check("engine: mission clock loads as a custom feature package",
+                clockPackages.Count == 1
+                && HudCustomFeatureLoader.Units(clockPackages).Count == 5
+                && clockLoadErrors.Count == 0);
+        }
+        finally
+        {
+            if (Directory.Exists(clockDir)) Directory.Delete(clockDir, true);
+        }
+
         var featureFile = new HudFeatureFile();
         featureFile.Set("tapes", true);
         var parsedFeatures = HudFeatureFile.FromJson(featureFile.ToJson());

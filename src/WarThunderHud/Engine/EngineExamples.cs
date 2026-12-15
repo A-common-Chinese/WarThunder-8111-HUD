@@ -26,6 +26,7 @@ internal static class EngineExamples
         result.Add(Formation(cfg, width, height));
         result.Add(Tapes(cfg, width, height));
         result.Add(Showcase(cfg, width, height));
+        result.Add(MissionClock(cfg, width, height));
         return result;
     }
 
@@ -55,6 +56,8 @@ internal static class EngineExamples
             - `tapes`: speed/altitude tape units from the generic tape feature.
             - `showcase`: a complete sample using text, tapes, gauge, box, bracket, line,
               marker, group, expressions, user variables and animation.
+            - `mission-clock`: a new data-driven module (local/UTC/date/elapsed) added without
+              C# code; copy it as a template for new modules.
 
             Enable one as a custom feature with `hud-features.json.customFeatures`, or copy
             and edit it in the editor. To run the whole old HUD through the engine feature layer,
@@ -273,13 +276,37 @@ internal static class EngineExamples
         return new Example("showcase", "hud-units.json", doc);
     }
 
+    private static Example MissionClock(HudConfig cfg, int width, int height)
+    {
+        var units = new List<HudUnit>
+        {
+            Text("missionClock.title", "MISSION CLOCK", HudAnchor.TopRight, -4, 4, 1.0,
+                source: "mission-clock", align: "right"),
+            Text("missionClock.local", "LOCAL --:--:--", HudAnchor.TopRight, -4, 6.4, 0.9,
+                expression: "\"LOCAL \" + clock", source: "mission-clock", align: "right"),
+            Text("missionClock.utc", "UTC --:--:--", HudAnchor.TopRight, -4, 7.9, 0.9,
+                expression: "\"UTC \" + utc", source: "mission-clock", align: "right"),
+            Text("missionClock.date", "DATE ----", HudAnchor.TopRight, -4, 9.4, 0.9,
+                expression: "\"DATE \" + date", source: "mission-clock", align: "right"),
+            Text("missionClock.elapsed", "T+00:00", HudAnchor.TopRight, -4, 10.9, 0.9,
+                expression: "\"T+\" + if(floor(elapsed / 60) < 10, \"0\", \"\") + fmt(floor(elapsed / 60), 0) + \":\" + if(floor(elapsed % 60) < 10, \"0\", \"\") + fmt(floor(elapsed % 60), 0)",
+                source: "mission-clock", align: "right"),
+        };
+        var doc = HudUnitDocument.FromUnits(units);
+        doc.Id = "example.mission-clock";
+        doc.Name = "Mission clock (data-driven module)";
+        doc.Description = "A new module added without C# code: local/UTC/date plus mission elapsed time.";
+        return new Example("mission-clock", "hud-units.json", doc);
+    }
+
     private static HudUnit Text(string id, string text, HudAnchor anchor, double x, double y,
-                                double fontScale, string? expression = null, string? animationId = null)
+                                double fontScale, string? expression = null, string? animationId = null,
+                                string source = "showcase", string align = "center")
     {
         var unit = new HudUnit
         {
             Id = id,
-            Source = "showcase",
+            Source = source,
             Role = HudUnitRole.Readout,
             Primitive = HudUnitPrimitive.Text,
             Text = text,
@@ -290,6 +317,7 @@ internal static class EngineExamples
             Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
             {
                 ["fontScale"] = HudValue.FromNumber(fontScale),
+                ["align"] = HudValue.FromText(align),
             },
         };
         if (!string.IsNullOrWhiteSpace(expression))

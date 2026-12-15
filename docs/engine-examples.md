@@ -18,6 +18,7 @@ examples/
   showcase/
     hud-units.json
     hud-variables.json
+  mission-clock/hud-units.json
   README.md
 ```
 
@@ -32,6 +33,10 @@ examples/
   legacy-parity tape is `EngineLegacyTapeFeature` in the runtime.
 - `showcase`: a complete editable sample using every current engine primitive plus user
   variables/expressions and animation, suitable as a starting point for a custom HUD.
+- `mission-clock`: a **new module added without C# code** — local/UTC/date and mission
+  elapsed `T+MM:SS` via `clock`/`utc`/`date`/`elapsed` expressions. Copy it as a template for
+  new modules; validated with `enginevalidate`, previewed with `enginepreview`, and loaded as
+  a `customFeatures` package (`hud-features.json`).
 
 ## Old HUD on the engine
 
