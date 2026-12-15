@@ -561,3 +561,12 @@ The 1.0 goal is now:
 - Enemy airfield text is not emitted by the feature; only its row-offset effect is kept so
   the built-in hardcoded enemy path remains the sole owner of that text.
 - Default preview old-vs-engine is pixel-identical (`diff_pixels=0`).
+
+
+## Speed/altitude tape parity
+
+- `EngineLegacyTapeFeature` mirrors legacy `AddSpeedTape` / `AddAltTape`: aligned 50/100 km/h
+  ticks, 100/200 m ticks, center-label skip, boxed value, ACC/MACH, V/S, trend bars, radar
+  altitude (`RA`), unit caps labels and calibrated center/layout offsets.
+- `EngineTapeFeature` remains the generic `HudDraw.Tape` path for custom HUDs/examples.
+- Preview old-vs-engine: default, `all`, `ra10` are all `diff_pixels=0`.

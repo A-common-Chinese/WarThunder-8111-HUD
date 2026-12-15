@@ -3756,6 +3756,24 @@ public static partial class Program
         Check("engine: radar altitude tape adds RA label",
             radarPrims.Any(p => p.Text == "RA"));
 
+        var legacyTapeUnits = new List<HudUnit>();
+        new EngineLegacyTapeFeature
+        {
+            IasKmh = 912, Mach = 0.87, AltitudeM = 3520, VyMs = 12.4, AccelMs2 = 0,
+        }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = new HudConfig(),
+            PxPerDeg = 16,
+        }, legacyTapeUnits);
+        Check("engine: legacy tape mirrors speed/alt readouts and ticks",
+            legacyTapeUnits.Any(u => u.Id == "engine.speed.value.text" && u.Text == "912")
+            && legacyTapeUnits.Any(u => u.Id == "engine.alt.value.text" && u.Text == "3520")
+            && legacyTapeUnits.Any(u => u.Id == "engine.speed.label.800")
+            && legacyTapeUnits.Any(u => u.Id == "engine.speed.acc" && u.Text == "ACC +0.0")
+            && legacyTapeUnits.Any(u => u.Id == "engine.alt.vs" && u.Text == "V/S +12.4")
+            && legacyTapeUnits.Any(u => u.Id == "engine.speed.unit" && u.Text == "KM/H"));
+
         var trendTapeUnits = new List<HudUnit>();
         new EngineTapeFeature
         {

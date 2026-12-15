@@ -2693,7 +2693,7 @@ public static partial class Program
                 }
                 if (draw && engineTapes)
                 {
-                    prims.AddRange(BuildEngineTapePrims(opt, snap, cfg, w, h, cal.EffectivePxPerDeg(h)));
+                    prims.AddRange(BuildEngineTapePrims(opt, snap, cal, cfg, w, h, cal.EffectivePxPerDeg(h)));
                 }
                 if (draw && engineData && opt.ShowDataBlock)
                 {
@@ -6334,7 +6334,7 @@ public static partial class Program
             prims.AddRange(BuildEngineFormationPrims(opt, snap, pcfg, previewContext, w, h,
                 previewCal.EffectivePxPerDeg(h)));
         if (previewEngineTapes)
-            prims.AddRange(BuildEngineTapePrims(opt, snap, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
+            prims.AddRange(BuildEngineTapePrims(opt, snap, previewCal, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
         if (previewEngineData && opt.ShowDataBlock)
             prims.AddRange(BuildEngineDataBlockPrims(opt, snap, previewCal, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
         if (previewEngineAlerts)
@@ -6356,7 +6356,7 @@ public static partial class Program
 
         if (Environment.GetEnvironmentVariable("WT_PREVIEW_DUMP") == "1")
         {
-            foreach (var p in prims.Where(p => p.ModuleId is "pitchLadder" or "horizon" or "attitude" or "heading" or "bottomAlerts" or "status" or "speedAlerts" or "alerts" or "navFriendly" or "navUnits" or "edgeReturn" or "navigation"))
+            foreach (var p in prims.Where(p => p.ModuleId is "pitchLadder" or "horizon" or "attitude" or "heading" or "bottomAlerts" or "status" or "speedAlerts" or "alerts" or "navFriendly" or "navUnits" or "edgeReturn" or "navigation" or "altTape" or "tapes"))
                 Console.WriteLine($"PRIM|{p.ModuleId}|{p.Kind}|fs={p.FontSize:F3}|w={p.Width:F3}|al={p.Align}|t={p.Text}|" +
                     string.Join(";", p.Points.Select(q => $"{q.X:F2},{q.Y:F2}")));
         }
@@ -6712,21 +6712,38 @@ public static partial class Program
     }
 
     private static List<HudPrim> BuildEngineTapePrims(HudOptions opt, TelemetrySnapshot snap,
-        HudConfig cfg, int w, int h, double pxDeg)
+        HudCalibration cal, HudConfig cfg, int w, int h, double pxDeg)
     {
-        var feature = new EngineTapeFeature
+        var feature = new EngineLegacyTapeFeature
         {
             ShowSpeed = opt.ShowSpeedTape,
             ShowAltitude = opt.ShowAltTape,
             UseTas = opt.FormationOnly,
+            FormationOnly = opt.FormationOnly,
+            Overspeed = opt.OverspeedAlert,
+            AmberAccelZero = opt.FormationOnly,
+            IasKmh = snap.IasKmh,
+            TasKmh = snap.TasKmh,
+            Mach = snap.Mach,
+            AccelMs2 = opt.AccelMs2,
             AltitudeM = opt.AltTapeM,
             AltitudeIsRadar = opt.AltTapeIsRadar,
+            VyMs = snap.VyMs,
             DisplaySpeedUnit = opt.SpeedUnit,
             DisplayLengthUnit = opt.LengthUnit,
-            RadarColor = opt.WarnColor,
+            SpeedOffsetDeg = 12.0,
+            AltOffsetDeg = 12.0,
+            SpeedOffsetX = opt.Layout.SpeedOffsetX,
+            SpeedOffsetY = opt.Layout.SpeedOffsetY,
+            AltOffsetX = opt.Layout.AltOffsetX,
+            AltOffsetY = opt.Layout.AltOffsetY,
+            SpeedScale = opt.Layout.SpeedScale,
+            AltScale = opt.Layout.AltScale,
+            CenterOffsetXDeg = cal.CenterOffsetX / pxDeg,
+            CenterOffsetYDeg = cal.CenterOffsetY / pxDeg - cal.LayoutOffsetYDeg,
+            Color = opt.Color,
+            WarnColor = opt.WarnColor,
             DangerColor = opt.DangerColor,
-            SpeedTrendMs2 = opt.AccelMs2,
-            VerticalSpeedMs = snap.VyMs,
         };
         var units = new List<HudUnit>();
         feature.Collect(new HudFeatureContext
@@ -6736,7 +6753,6 @@ public static partial class Program
             WidthPx = w,
             HeightPx = h,
             PxPerDeg = pxDeg,
-            AimMode = opt.ZoomLayout,
         }, units);
         var prims = new List<HudPrim>();
         new HudPresentationLayer().Present(units, new HudPresentationContext
@@ -6746,8 +6762,7 @@ public static partial class Program
             PxPerDeg = pxDeg,
             Color = opt.Color,
             LineWidth = Math.Max(1, 0.05 * pxDeg),
-            FontSize = Math.Max(8, 0.55 * pxDeg),
-            AimMode = opt.ZoomLayout,
+            FontSize = 0.72 * pxDeg,
         }, prims);
         return prims;
     }
