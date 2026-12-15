@@ -6801,11 +6801,19 @@ public static partial class Program
             PxPerDeg = pxDeg,
             AimMode = opt.ZoomLayout,
         }, units);
-        if (opt.Guide is not null && opt.Vertical is null && opt.TurnAssist is null)
+        if (opt.Guide is not null || opt.LeadStatusMain.Length > 0)
         {
             new LegacyFormationGuidanceFeature
             {
                 Guide = opt.Guide,
+                Vertical = opt.Vertical,
+                LeadStatusMain = opt.LeadStatusMain,
+                LeadStatusSub = opt.LeadStatusSub,
+                LeadStatusWarn = opt.LeadStatusWarn,
+                LeadWingRows = opt.LeadWingRows,
+                LeadSpeedBar = opt.LeadSpeedBar,
+                TurnAssist = opt.TurnAssist,
+                SpeedUnit = opt.SpeedUnit,
                 AoaDeg = snap.AoaDeg,
                 FpmTrimDeg = opt.FpmTrimDeg,
                 LeadTargetBankDeg = opt.LeadTargetBankDeg,

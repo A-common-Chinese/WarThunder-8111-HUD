@@ -3803,6 +3803,26 @@ public static partial class Program
             && legacyFormationUnits.Any(u => u.Text == "1.8km")
             && legacyFormationUnits.Any(u => u.Text == "5.2km"));
 
+        var leadGuideUnits = new List<HudUnit>();
+        new LegacyFormationGuidanceFeature
+        {
+            LeadStatusMain = "FORMATION",
+            LeadStatusSub = "SET MACH 0.70",
+            LeadSpeedBar = (1044, 1099, 55),
+            TurnAssist = new TurnAssistCue(0, 35, 54, 12, 0.7, TurnAssistAction.BankMore, false),
+        }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = new HudConfig(),
+            PxPerDeg = 16,
+        }, leadGuideUnits);
+        Check("engine: lead guidance emits status, speed bars and turn assist",
+            leadGuideUnits.Any(u => u.Text == "FORMATION")
+            && leadGuideUnits.Any(u => u.Text == "SET MACH 0.70")
+            && leadGuideUnits.Any(u => u.Text == "BANK MORE")
+            && leadGuideUnits.Any(u => u.Text != null && u.Text.StartsWith("\u2192 ", StringComparison.Ordinal))
+            && leadGuideUnits.Count(u => u.Primitive == HudUnitPrimitive.Line) >= 12);
+
         var guideUnits = new List<HudUnit>();
         new LegacyFormationGuidanceFeature
         {

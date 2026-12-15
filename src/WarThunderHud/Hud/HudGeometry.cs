@@ -1014,8 +1014,8 @@ public sealed class HudGeometry
             if (_opt.ShowFpm) Tag("fpm", () => AddFpm(prims, s, cx, cy, pxDeg, line));
             if (!_opt.UseEngineFormation)
                 Tag("bottomAlerts", () => AddFormationAssist(prims, s, cx, fcy, pxDeg, line, ffontSmall));
-            var engineWingman = _opt.UseEngineFormation && _opt.Guide is not null
-                && _opt.Vertical is null && _opt.TurnAssist is null;
+            var engineWingman = _opt.UseEngineFormation
+                && (_opt.Guide is not null || _opt.LeadStatusMain.Length > 0);
             if (engineWingman && _opt.Guide is { } wg) _opt.FormationTargetKmh = wg.CurrentKmh + wg.DeltaKmh;
             if (!engineWingman)
                 Tag("bottomAlerts", () => AddFormationGuidance(prims, s, cx, fcy, pxDeg, ffont, ffontSmall));

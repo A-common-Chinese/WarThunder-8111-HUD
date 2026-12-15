@@ -601,3 +601,12 @@ The 1.0 goal is now:
   tapes.
 - Formation preview is `diff_pixels=4` (guide-circle antialias); lead-role status rows,
   turn-assist band and vertical guidance remain on the legacy guidance path for now.
+
+
+## Lead / turn-assist / vertical guidance migration
+
+- `LegacyFormationGuidanceFeature` now also covers lead status (`LeadStatusMain/Sub`),
+  `LeadWingRows`, lead speed bars (`FormationBarScale` speed/accel bars), target-bank line,
+  `TurnAssistBand`, vertical cues (including priority/far-range) and hint/link lines.
+- Formation preview: `diff_pixels=4` (wingman guide circle antialias);
+  `turnassist`: 47 px (accel pointer antialias); `lead` / `vertical`: 0.
