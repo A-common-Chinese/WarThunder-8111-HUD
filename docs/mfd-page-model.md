@@ -69,8 +69,11 @@ edits page documents and never needs WinForms delegates.
 
 1. **Schema + export** — done.
 2. **Binding/action registry** — done (`MfdPageRegistry`).
-3. **Runtime overlay** — done for label/order/hide; code pages remain fallback and seed.
-4. **Editor page tree** — done: page/item selection, field editing, page/item move, duplicate/remove, add-row-from-catalog, validate/save, reload.
+3. **Runtime overlay** — done for label/order/hide and document-only pages; code pages remain fallback and seed.
+4. **Editor page tree** — done: page/item selection, field editing, page/item move, duplicate/remove, add/remove page, add-row-from-catalog, validate/save, reload.
+
+   Document-only pages use `titleText` / `menuText` literals so they can appear in the menu
+   without new localization keys; rows resolve through binding/action ids from the built pages.
 
    "新增行…" picks any row with a binding/action/subpage and appends a copy that keeps the
    source `bindingKey`/`actionId` under a new row id. Runtime resolves the binding id first,

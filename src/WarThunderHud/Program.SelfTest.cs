@@ -4203,6 +4203,31 @@ public static partial class Program
             Directory.Delete(catalogDir, true);
         }
 
+        var customPageDir = Path.Combine(Path.GetTempPath(), "wthud-mfd-custompage-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(customPageDir);
+        try
+        {
+            var customDocument = WtHud.UI.Mfd.MfdPageDocumentAdapter.Export(WtHud.UI.Mfd.MfdPages.Build());
+            var newPage = customDocument.AddPage("CUSTOM PAGE");
+            var source = customDocument.Pages[0].Items.First(i => i.BindingKey is not null);
+            var newRow = customDocument.AddItemFrom(newPage.Id, source.Id);
+            newRow!.LabelText = "CUSTOM ROW";
+            customDocument.Save(Path.Combine(customPageDir, "mfd-pages.json"));
+            var customEffective = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(customPageDir);
+            var rendered = customEffective.FirstOrDefault(p => p.Key == newPage.Id);
+            Check("engine: mfd custom page renders from document",
+                rendered is not null
+                && rendered.TitleText == "CUSTOM PAGE"
+                && rendered.Items.Any(i => i.Label == "CUSTOM ROW")
+                && customDocument.Validate().Count == 0);
+            var removedPage = customDocument.RemovePage(newPage.Id);
+            Check("engine: mfd custom page can be removed", removedPage && customDocument.FindPage(newPage.Id) is null);
+        }
+        finally
+        {
+            Directory.Delete(customPageDir, true);
+        }
+
         var pageRegistry = WtHud.UI.Mfd.MfdPageRegistry.Build(WtHud.UI.Mfd.MfdPages.Build());
         var unresolved = pageDocument.Pages
             .SelectMany(page => page.Items)

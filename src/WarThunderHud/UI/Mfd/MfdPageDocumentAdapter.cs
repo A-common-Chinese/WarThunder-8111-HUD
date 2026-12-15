@@ -22,6 +22,8 @@ internal static class MfdPageDocumentAdapter
             {
                 Id = pageId,
                 TitleKey = page.TitleKey,
+                TitleText = page.TitleText,
+                MenuText = page.MenuText,
                 MenuKey = page.MenuKey,
                 MenuHintKey = page.MenuHintKey,
                 ParentTitleKey = page.ParentTitleKey,

@@ -137,6 +137,7 @@ public static class L10n
         ["page.camera"] = ("姿态与校准", "ATTITUDE"),
         ["page.engine"] = ("HUD 引擎", "HUD ENGINE"),
         ["menu.hint.engine"] = ("1.0 引擎功能开关；修改后重启生效", "1.0 ENGINE SWITCHES; RESTART TO APPLY"),
+        ["menu.hint.custompage"] = ("自定义 MFD 页面", "CUSTOM MFD PAGE"),
         ["row.engineFormation"] = ("编队引擎", "FORMATION ENGINE"),
         ["row.engineTapes"] = ("速度/高度引擎", "TAPE ENGINE"),
         ["row.engineData"] = ("数据块引擎", "DATA BLOCK ENGINE"),

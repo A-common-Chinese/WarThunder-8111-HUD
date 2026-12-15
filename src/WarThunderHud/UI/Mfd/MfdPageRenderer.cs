@@ -27,21 +27,48 @@ internal static class MfdPageRenderer
         var used = new HashSet<string>(StringComparer.Ordinal);
         foreach (var pageRecord in document.Pages)
         {
-            if (!byKey.TryGetValue(pageRecord.Id, out var page)) continue;
-            var items = new List<MfdItem>();
-            foreach (var itemRecord in pageRecord.Items)
+            var items = ResolveItems(pageRecord, registry);
+            if (byKey.TryGetValue(pageRecord.Id, out var page))
             {
-                var resolveId = itemRecord.BindingKey ?? itemRecord.ActionId ?? itemRecord.Id;
-                if (!registry.TryGetItem(resolveId, out var item)) continue;
-                if (itemRecord.LabelKey != item.LabelKey || itemRecord.LabelText != item.LabelText)
-                    item = item.WithLabel(itemRecord.LabelKey, itemRecord.LabelText);
-                items.Add(item);
+                result.Add(page.WithItems(items, pageRecord.TitleText, pageRecord.MenuText));
+                used.Add(pageRecord.Id);
             }
-            result.Add(page.WithItems(items));
-            used.Add(pageRecord.Id);
+            else
+            {
+                // A page created only in the document has no built-in special behavior; it still
+                // renders through the generic item page and resolves rows by binding/action id.
+                result.Add(new MfdPage
+                {
+                    Key = pageRecord.Id,
+                    TitleKey = string.IsNullOrWhiteSpace(pageRecord.TitleKey) ? pageRecord.Id : pageRecord.TitleKey,
+                    MenuKey = string.IsNullOrWhiteSpace(pageRecord.MenuKey) ? pageRecord.Id : pageRecord.MenuKey,
+                    MenuHintKey = string.IsNullOrWhiteSpace(pageRecord.MenuHintKey)
+                        ? "menu.hint.custompage"
+                        : pageRecord.MenuHintKey,
+                    TitleText = pageRecord.TitleText,
+                    MenuText = pageRecord.MenuText,
+                    ParentTitleKey = pageRecord.ParentTitleKey,
+                    NoCache = true,
+                    Items = items,
+                });
+            }
         }
         // New code pages not present in an old overlay stay available.
         result.AddRange(built.Where(page => !used.Contains(page.CacheKey)));
         return result;
+    }
+
+    private static List<MfdItem> ResolveItems(HudPageRecord record, MfdPageRegistry registry)
+    {
+        var items = new List<MfdItem>();
+        foreach (var itemRecord in record.Items)
+        {
+            var resolveId = itemRecord.BindingKey ?? itemRecord.ActionId ?? itemRecord.Id;
+            if (!registry.TryGetItem(resolveId, out var item)) continue;
+            if (itemRecord.LabelKey != item.LabelKey || itemRecord.LabelText != item.LabelText)
+                item = item.WithLabel(itemRecord.LabelKey, itemRecord.LabelText);
+            items.Add(item);
+        }
+        return items;
     }
 }

@@ -293,6 +293,8 @@ internal sealed class MfdPage
     public required string TitleKey { get; init; }
     public required string MenuKey { get; init; }
     public required string MenuHintKey { get; init; }
+    public string? TitleText { get; init; }
+    public string? MenuText { get; init; }
 
     /// <summary>页面标识，用于缓存渲染实例（保留选中位置）。空 = 用 TitleKey。</summary>
     public string Key { get; init; } = "";
@@ -317,12 +319,14 @@ internal sealed class MfdPage
     /// <summary>首页显示的数量：动态页面（如回归快照）用它替代 <see cref="Items"/>.Count。</summary>
     public Func<int>? LiveCount { get; init; }
 
-    public MfdPage WithItems(List<MfdItem> items) => new()
+    public MfdPage WithItems(List<MfdItem> items, string? titleText = null, string? menuText = null) => new()
     {
         Key = Key,
         TitleKey = TitleKey,
         MenuKey = MenuKey,
         MenuHintKey = MenuHintKey,
+        TitleText = titleText ?? TitleText,
+        MenuText = menuText ?? MenuText,
         ParentTitleKey = ParentTitleKey,
         NoCache = NoCache,
         Items = items,

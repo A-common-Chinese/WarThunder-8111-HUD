@@ -33,6 +33,28 @@ public sealed class HudPageDocument
     public static HudPageDocument? Load(string path) =>
         File.Exists(path) ? FromJson(File.ReadAllText(path)) : null;
 
+    public HudPageRecord AddPage(string titleText)
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..6];
+        var page = new HudPageRecord
+        {
+            Id = "custom." + suffix,
+            TitleKey = "page.custom." + suffix,
+            MenuKey = "page.custom." + suffix,
+            MenuHintKey = "menu.hint.custompage",
+            TitleText = titleText,
+            MenuText = titleText,
+        };
+        Pages.Add(page);
+        return page;
+    }
+
+    public bool RemovePage(string pageId)
+    {
+        if (Pages.Count <= 1) return false;
+        return Pages.RemoveAll(p => string.Equals(p.Id, pageId, StringComparison.Ordinal)) > 0;
+    }
+
     public HudPageRecord? FindPage(string pageId) =>
         Pages.FirstOrDefault(p => string.Equals(p.Id, pageId, StringComparison.Ordinal));
 
@@ -133,6 +155,8 @@ public sealed class HudPageRecord
 {
     public string Id { get; set; } = "";
     public string TitleKey { get; set; } = "";
+    public string? TitleText { get; set; }
+    public string? MenuText { get; set; }
     public string MenuKey { get; set; } = "";
     public string MenuHintKey { get; set; } = "";
     public string? ParentTitleKey { get; set; }

@@ -69,13 +69,19 @@ public sealed partial class EditorWindow
 
         var pagePanel = new StackPanel { Visibility = Visibility.Collapsed };
         var pageTitle = Field();
+        var pageTitleText = Field();
         var pageMenu = Field();
+        var pageMenuText = Field();
         var pageHint = Field();
         var pageParent = Field();
         pagePanel.Children.Add(Label("TitleKey"));
         pagePanel.Children.Add(pageTitle);
+        pagePanel.Children.Add(Label("TitleText（自定义页显示名，可空）"));
+        pagePanel.Children.Add(pageTitleText);
         pagePanel.Children.Add(Label("MenuKey"));
         pagePanel.Children.Add(pageMenu);
+        pagePanel.Children.Add(Label("MenuText（菜单显示名，可空）"));
+        pagePanel.Children.Add(pageMenuText);
         pagePanel.Children.Add(Label("MenuHintKey"));
         pagePanel.Children.Add(pageHint);
         pagePanel.Children.Add(Label("ParentTitleKey"));
@@ -139,7 +145,9 @@ public sealed partial class EditorWindow
                 var page = document.FindPage(pageId);
                 if (page is null) return;
                 page.TitleKey = pageTitle.Text.Trim();
+                page.TitleText = string.IsNullOrWhiteSpace(pageTitleText.Text) ? null : pageTitleText.Text.Trim();
                 page.MenuKey = pageMenu.Text.Trim();
+                page.MenuText = string.IsNullOrWhiteSpace(pageMenuText.Text) ? null : pageMenuText.Text.Trim();
                 page.MenuHintKey = pageHint.Text.Trim();
                 page.ParentTitleKey = string.IsNullOrWhiteSpace(pageParent.Text) ? null : pageParent.Text.Trim();
             }
@@ -162,7 +170,7 @@ public sealed partial class EditorWindow
             {
                 var pageNode = new TreeViewItem
                 {
-                    Header = $"{page.Id}  ·  {page.TitleKey}",
+                    Header = $"{page.Id}  ·  {page.TitleText ?? page.TitleKey}",
                     Tag = page,
                     IsExpanded = page.Id == selectPage,
                 };
@@ -205,7 +213,9 @@ public sealed partial class EditorWindow
                 var page = document.FindPage(pageId);
                 if (page is null) return;
                 pageTitle.Text = page.TitleKey;
+                pageTitleText.Text = page.TitleText ?? "";
                 pageMenu.Text = page.MenuKey;
+                pageMenuText.Text = page.MenuText ?? "";
                 pageHint.Text = page.MenuHintKey;
                 pageParent.Text = page.ParentTitleKey ?? "";
                 pagePanel.Visibility = Visibility.Visible;
@@ -242,6 +252,8 @@ public sealed partial class EditorWindow
             Margin = new Thickness(0, 0, 6, 0),
         };
 
+        var addPage = ToolButton("新增页…");
+        var removePage = ToolButton("删除页");
         var pageMoveUp = ToolButton("页上移");
         var pageMoveDown = ToolButton("页下移");
         var itemMoveUp = ToolButton("行上移");
@@ -256,6 +268,53 @@ public sealed partial class EditorWindow
         var open = ToolButton("打开…");
         var refresh = ToolButton("重载");
 
+        addPage.Click += (_, _) =>
+        {
+            var dialog = new Window
+            {
+                Owner = window,
+                Title = "新增 MFD 页面",
+                Width = 380,
+                Height = 160,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Background = EditorUi.Background,
+            };
+            var panel = new StackPanel { Margin = new Thickness(16) };
+            var name = Field();
+            name.Text = "自定义页面";
+            var ok = new Button
+            {
+                Content = "创建",
+                Padding = new Thickness(10, 4, 10, 4),
+                HorizontalAlignment = HorizontalAlignment.Right,
+                Background = EditorUi.Accent,
+                Foreground = EditorUi.Background,
+                BorderBrush = EditorUi.Border,
+            };
+            ok.Click += (_, _) =>
+            {
+                var title = string.IsNullOrWhiteSpace(name.Text) ? "自定义页面" : name.Text.Trim();
+                var created = document.AddPage(title);
+                selectedPageId = created.Id;
+                selectedItemId = null;
+                dialog.Close();
+                RebuildTree(selectedPageId, null);
+            };
+            panel.Children.Add(Label("页面名称"));
+            panel.Children.Add(name);
+            panel.Children.Add(ok);
+            dialog.Content = panel;
+            dialog.ShowDialog();
+        };
+        removePage.Click += (_, _) =>
+        {
+            if (selectedPageId is null) return;
+            ApplyFields();
+            if (!document.RemovePage(selectedPageId)) return;
+            selectedPageId = document.Pages.FirstOrDefault()?.Id;
+            selectedItemId = null;
+            RebuildTree(selectedPageId, null);
+        };
         apply.Click += (_, _) =>
         {
             ApplyFields();
@@ -406,7 +465,7 @@ public sealed partial class EditorWindow
         var toolbar = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
         foreach (var button in new[]
                  {
-                     open, refresh, apply, save, pageMoveUp, pageMoveDown,
+                     open, refresh, apply, save, addPage, removePage, pageMoveUp, pageMoveDown,
                      itemMoveUp, itemMoveDown, duplicate, addRow, remove,
                  })
             toolbar.Children.Add(button);

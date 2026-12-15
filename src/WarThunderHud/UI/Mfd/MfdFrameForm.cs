@@ -407,13 +407,16 @@ public sealed class MfdFrameForm : Form
 
         g.DrawString(L10n.Get(LangScope.Panel, "brand"), brand, green, left, glass.Top + 6 * s, StringFormat.GenericTypographic);
         // 标题由页面自己给（MfdPageBase.TitleKey）；表单只知道没有页面类的那几种。
+        var currentPage = CurrentPage;
         var titleKey = _mode switch
         {
             Mode.Menu => "menu",
             Mode.CaptureKey => _keyPage?.TitleKey ?? "capture.title",
-            _ => ActivePage?.TitleKey ?? CurrentPage?.TitleKey ?? "menu",
+            _ => ActivePage?.TitleKey ?? currentPage?.TitleKey ?? "menu",
         };
-        var title = L10n.Get(LangScope.Screen, titleKey);
+        var title = _mode != Mode.Menu && currentPage?.TitleText is { Length: > 0 } customTitle
+            ? customTitle
+            : L10n.Get(LangScope.Screen, titleKey);
         // 三级页标题显示「父 › 子」：只有一层箭头，但足够回答「我在哪」。
         if (_mode == Mode.Items && _subPage?.ParentTitleKey is { } parentKey)
             title = L10n.Get(LangScope.Screen, parentKey) + " › " + title;
@@ -512,7 +515,7 @@ public sealed class MfdFrameForm : Form
                 g.FillRectangle(mark, x, y + rowH / 2 - 5 * s, 9 * s, 9 * s);
             }
             var page = _pages[i];
-            g.DrawString(L10n.Get(LangScope.Screen, page.MenuKey), name, fgBrush, x + 16 * s, y + 5 * s,
+            g.DrawString(page.MenuText ?? L10n.Get(LangScope.Screen, page.MenuKey), name, fgBrush, x + 16 * s, y + 5 * s,
                          StringFormat.GenericTypographic);
             var countText = CountItems(page)
                             + (L10n.Screen == Lang.Zh ? " 项" : " ITEMS");
@@ -1474,7 +1477,7 @@ public sealed class MfdFrameForm : Form
             _menuPage.Buttons.Add(new VirtualButton($"menu{i}", VirtualButtonKind.Action)
             {
                 ParentId = "menu",
-                Text = () => L10n.Get(LangScope.Screen, _pages[index].MenuKey),
+                Text = () => _pages[index].MenuText ?? L10n.Get(LangScope.Screen, _pages[index].MenuKey),
                 Slot = row,
                 Column = column,
                 PageIndex = i / 10,
