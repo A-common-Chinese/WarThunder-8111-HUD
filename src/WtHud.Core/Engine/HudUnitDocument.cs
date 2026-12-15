@@ -5,6 +5,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using WtHud.Customization;
+using WtHud.Hud;
 
 namespace WtHud.Engine;
 
@@ -51,6 +52,8 @@ public sealed class HudUnitDocument
         if (string.IsNullOrWhiteSpace(unit.Id)) errors.Add("unit id is empty");
         else if (!ids.Add(unit.Id)) errors.Add("duplicate unit id: " + unit.Id);
         if (unit.Children.Count > 512) errors.Add("too many children on " + unit.Id);
+        if (!string.IsNullOrWhiteSpace(unit.Color) && !HudUnitRecord.TryParseColor(unit.Color, out _))
+            errors.Add(unit.Id + ": invalid color: " + unit.Color);
         foreach (var key in new[]
                  {
                      "textExpression", "offsetXExpression", "offsetYExpression",
@@ -93,6 +96,7 @@ public sealed class HudUnitRecord
     public string StyleId { get; set; } = "";
     public string AnimationId { get; set; } = "";
     public bool Visible { get; set; } = true;
+    public string? Color { get; set; }
     public Dictionary<string, string> Data { get; set; } = new();
     public List<HudUnitRecord> Children { get; set; } = new();
 
@@ -107,9 +111,28 @@ public sealed class HudUnitRecord
         StyleId = unit.StyleId,
         AnimationId = unit.AnimationId,
         Visible = unit.Visible,
+        Color = unit.Color is { } color
+            ? color.A == 255
+                ? $"#{color.R:X2}{color.G:X2}{color.B:X2}"
+                : $"#{color.A:X2}{color.R:X2}{color.G:X2}{color.B:X2}"
+            : null,
         Data = unit.Data.ToDictionary(p => p.Key, p => p.Value.AsText(), StringComparer.OrdinalIgnoreCase),
         Children = unit.Children.Select(From).ToList(),
     };
+
+    public static bool TryParseColor(string? text, out HudColor color)
+    {
+        color = default;
+        if (string.IsNullOrWhiteSpace(text)) return false;
+        var valueText = text.Trim();
+        if (valueText.StartsWith('#')) valueText = valueText[1..];
+        if (valueText.Length is not (6 or 8)) return false;
+        if (!uint.TryParse(valueText, System.Globalization.NumberStyles.HexNumber, null, out var value))
+            return false;
+        color = new HudColor((byte)(value >> 16), (byte)(value >> 8), (byte)value,
+            valueText.Length == 8 ? (byte)(value >> 24) : (byte)255);
+        return true;
+    }
 
     public HudUnit ToUnit()
     {
@@ -124,6 +147,7 @@ public sealed class HudUnitRecord
             StyleId = StyleId,
             AnimationId = AnimationId,
             Visible = Visible,
+            Color = TryParseColor(Color, out var parsedColor) ? parsedColor : null,
         };
         foreach (var pair in Data)
             unit.Data[pair.Key] = HudValue.FromText(pair.Value);

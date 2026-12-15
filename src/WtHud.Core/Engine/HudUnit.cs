@@ -20,10 +20,10 @@ public sealed class HudUnit
     public HudUnitPrimitive Primitive { get; set; } = HudUnitPrimitive.Text;
     public HudUnitPlacement Placement { get; set; } = new();
     public string Text { get; set; } = "";
-    public string StyleId { get; init; } = "";
-    public string AnimationId { get; init; } = "";
+    public string StyleId { get; set; } = "";
+    public string AnimationId { get; set; } = "";
     public bool Visible { get; set; } = true;
-    public HudColor? Color { get; init; }
+    public HudColor? Color { get; set; }
     public Dictionary<string, HudValue> Data { get; init; } = new(StringComparer.OrdinalIgnoreCase);
     public List<HudUnit> Children { get; init; } = new();
 

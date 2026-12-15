@@ -429,3 +429,13 @@ hud-text.json      文本覆盖
 - [x] golden geometry 快照（HudPrimSnapshot）
 - [x] 默认 HUD 与 0.7.4 的 PNG 对比脚本
 - [ ] golden image / PNG 回归
+
+
+## Recent user-build additions
+
+- `hud-variables.json` user state + editor (`引擎 → 变量…`)
+- MFD user bindings/actions + editor (`MFD 页面… → 绑定/动作…`)
+- HudUnit expressions can read user variables
+- HudUnit static color / StyleId / AnimationId serialization + editor
+- Editor child-unit creation (`添加子单元`)
+- Enemy boundary documented in `docs/engine-boundary.md` and covered by selftest

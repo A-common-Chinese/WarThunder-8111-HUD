@@ -91,6 +91,33 @@ public sealed partial class EditorWindow
             Margin = new Thickness(12, 12, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
         };
+        var addChild = new Button
+        {
+            Content = "添加子单元",
+            Padding = new Thickness(10, 4, 10, 4),
+            Background = EditorUi.Panel,
+            Foreground = EditorUi.Text,
+            BorderBrush = EditorUi.Border,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(8, 12, 0, 0),
+        };
+        addChild.Click += (_, _) =>
+        {
+            if ((tree.SelectedItem as TreeViewItem)?.Tag is not HudUnit parent) return;
+            var child = new HudUnit
+            {
+                Id = parent.Id + ".child." + Guid.NewGuid().ToString("N")[..6],
+                Source = "editor",
+                Role = HudUnitRole.Decoration,
+                Primitive = HudUnitPrimitive.Text,
+                Text = "TEXT",
+                Placement = new HudUnitPlacement { Anchor = HudAnchor.Center },
+            };
+            parent.Children.Add(child);
+            AddUnitNode(((TreeViewItem)tree.SelectedItem).Items, child);
+            ((TreeViewItem)tree.SelectedItem).IsExpanded = true;
+            details.Text = DescribeUnit(child);
+        };
         var mfdNav = new Button
         {
             Content = "MFD 页面…",
@@ -308,6 +335,7 @@ public sealed partial class EditorWindow
         var toolbar = new DockPanel { Margin = new Thickness(12, 12, 12, 0) };
         DockPanel.SetDock(hint, Dock.Left);
         DockPanel.SetDock(mfdNav, Dock.Right);
+        DockPanel.SetDock(addChild, Dock.Right);
         DockPanel.SetDock(create, Dock.Right);
         DockPanel.SetDock(remove, Dock.Right);
         DockPanel.SetDock(metadata, Dock.Right);
@@ -317,6 +345,7 @@ public sealed partial class EditorWindow
         DockPanel.SetDock(export, Dock.Right);
         toolbar.Children.Add(hint);
         toolbar.Children.Add(mfdNav);
+        toolbar.Children.Add(addChild);
         toolbar.Children.Add(create);
         toolbar.Children.Add(remove);
         toolbar.Children.Add(metadata);

@@ -65,6 +65,12 @@ public sealed partial class EditorWindow
         var offsetX = Field(unit.Placement.OffsetXDeg);
         var offsetY = Field(unit.Placement.OffsetYDeg);
         var scale = Field(unit.Placement.Scale);
+        var styleId = Field(0);
+        styleId.Text = unit.StyleId;
+        var animationId = Field(0);
+        animationId.Text = unit.AnimationId;
+        var colorText = Field(0);
+        colorText.Text = unit.Color is { } c ? $"#{c.R:X2}{c.G:X2}{c.B:X2}" : "";
         var text = new TextBox
         {
             Text = unit.Text,
@@ -94,6 +100,12 @@ public sealed partial class EditorWindow
         panel.Children.Add(scale);
         panel.Children.Add(Label("文字"));
         panel.Children.Add(text);
+        panel.Children.Add(Label("StyleId（可空）"));
+        panel.Children.Add(styleId);
+        panel.Children.Add(Label("AnimationId（可空）"));
+        panel.Children.Add(animationId);
+        panel.Children.Add(Label("Color（#RRGGBB，可空）"));
+        panel.Children.Add(colorText);
         panel.Children.Add(visible);
         panel.Children.Add(Label("Data"));
 
@@ -153,8 +165,19 @@ public sealed partial class EditorWindow
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
+            var colorValue = colorText.Text.Trim();
+            if (colorValue.Length > 0 && !HudUnitRecord.TryParseColor(colorValue, out _))
+            {
+                MessageBox.Show(window, "颜色格式应为 #RRGGBB 或 #AARRGGBB。", "编辑 HudUnit",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             unit.Role = role.SelectedItem is HudUnitRole r ? r : HudUnitRole.Decoration;
             unit.Primitive = primitive.SelectedItem is HudUnitPrimitive p ? p : HudUnitPrimitive.Text;
+            unit.StyleId = styleId.Text.Trim();
+            unit.AnimationId = animationId.Text.Trim();
+            unit.Color = colorValue.Length > 0 && HudUnitRecord.TryParseColor(colorValue, out var parsedColor)
+                ? parsedColor : null;
             unit.Placement = new HudUnitPlacement
             {
                 Anchor = anchor.SelectedItem is HudAnchor a ? a : HudAnchor.Center,

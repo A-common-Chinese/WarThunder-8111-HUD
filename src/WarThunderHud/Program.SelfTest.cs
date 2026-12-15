@@ -4417,6 +4417,36 @@ public static partial class Program
         }, variablePrims);
         Check("engine: unit expression reads user variable",
             variablePrims.Count == 1 && variablePrims[0].Text == "5");
+        var coloredUnit = new HudUnit
+        {
+            Id = "color.unit", Source = "selftest.color", Primitive = HudUnitPrimitive.Text,
+            Text = "C", Visible = true, Color = new HudColor(255, 0, 0),
+            StyleId = "style.test", AnimationId = "anim.test",
+        };
+        var coloredDoc = HudUnitDocument.FromUnits(new[] { coloredUnit });
+        var coloredDocRound = HudUnitDocument.FromJson(coloredDoc.ToJson());
+        Check("engine: unit color/style/animation round-trip",
+            coloredDocRound is not null
+            && coloredDocRound.Units[0].Color == "#FF0000"
+            && coloredDocRound.Units[0].StyleId == "style.test"
+            && coloredDocRound.Units[0].AnimationId == "anim.test"
+            && coloredDocRound.ToUnits()[0].Color is { R: 255, G: 0, B: 0 });
+        var badColorDoc = HudUnitDocument.FromUnits(new[]
+        {
+            new HudUnit
+            {
+                Id = "bad.color", Source = "selftest.color", Primitive = HudUnitPrimitive.Text,
+                Color = new HudColor(1, 2, 3),
+            },
+        });
+        badColorDoc.Units[0].Color = "#XYZ";
+        Check("engine: invalid unit color is rejected",
+            badColorDoc.Validate().Any(e => e.Contains("invalid color", StringComparison.Ordinal)));
+        var forbiddenFields = new[] { "enemy", "enemyPos", "target", "targetLock", "contact", "friendly", "hostile" };
+        Check("boundary: enemy position/target fields are not expression fields",
+            forbiddenFields.All(f => !WtHud.Customization.HudFields.Names.Contains(f, StringComparer.OrdinalIgnoreCase))
+            && forbiddenFields.All(f => !WtHud.Customization.HudClockVariables.Contains(f)));
+
         var variableDocument = HudUnitDocument.FromUnits(new[]
         {
             new HudUnit
