@@ -552,3 +552,12 @@ The 1.0 goal is now:
 - Debug early paths (`OnlyAlerts` / `OnlyConfigBoxes`) now honor engine alert/status flags.
 - Preview variants `speed`, `stall`, `stallaoa`, `pullup`, `pullupall`, `sink`, `bingo`,
   `aoa`, `gear`, `cfg`: old-vs-engine `diff_pixels=0`.
+
+
+## Navigation migration
+
+- `EngineNavigationFeature` mirrors legacy `NavLayout`: friendly row, enemy-row offset, unit
+  rows (font * 0.92, 1.45 deg spacing), and the edge-return box (pixel box width, 320 ms blink).
+- Enemy airfield text is not emitted by the feature; only its row-offset effect is kept so
+  the built-in hardcoded enemy path remains the sole owner of that text.
+- Default preview old-vs-engine is pixel-identical (`diff_pixels=0`).

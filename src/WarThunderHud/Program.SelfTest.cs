@@ -4218,6 +4218,8 @@ public static partial class Program
             FriendlyText = "AF 12 km",
             EdgeWarning = true,
             EdgeArrow = "↑",
+            ForceTransitVisible = true,
+            NowTicks = 1000,
         }.Collect(new HudFeatureContext
         {
             Snapshot = new TelemetrySnapshot { Valid = true },
@@ -4225,7 +4227,8 @@ public static partial class Program
         }, navUnits);
         Check("engine: navigation feature emits friendly/edge units",
             navUnits.Any(u => u.Text == "AF 12 km")
-            && navUnits.Any(u => u.Text == "↑"));
+            && navUnits.Any(u => u.Primitive == HudUnitPrimitive.Box)
+            && navUnits.Any(u => u.Text != null && u.Text.Contains("↑", StringComparison.Ordinal)));
 
         var alertUnits = new List<HudUnit>();
         new EngineAlertFeature

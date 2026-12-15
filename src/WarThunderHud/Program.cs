@@ -2709,7 +2709,7 @@ public static partial class Program
                 }
                 if (draw && engineNavigation)
                 {
-                    prims.AddRange(BuildEngineNavigationPrims(opt, cfg, w, h, cal.EffectivePxPerDeg(h)));
+                    prims.AddRange(BuildEngineNavigationPrims(opt, cal, cfg, w, h, cal.EffectivePxPerDeg(h)));
                 }
                 if (draw && engineHeading)
                 {
@@ -6340,7 +6340,7 @@ public static partial class Program
         if (previewEngineAlerts)
             prims.AddRange(BuildEngineAlertPrims(opt, previewCal, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
         if (previewEngineNav)
-            prims.AddRange(BuildEngineNavigationPrims(opt, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
+            prims.AddRange(BuildEngineNavigationPrims(opt, previewCal, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
         if (previewEngineHeading)
             prims.AddRange(BuildEngineHeadingPrims(opt, snap, previewCal, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
         if (previewEngineFpm)
@@ -6356,7 +6356,7 @@ public static partial class Program
 
         if (Environment.GetEnvironmentVariable("WT_PREVIEW_DUMP") == "1")
         {
-            foreach (var p in prims.Where(p => p.ModuleId is "pitchLadder" or "horizon" or "attitude" or "heading" or "bottomAlerts" or "status" or "speedAlerts" or "alerts"))
+            foreach (var p in prims.Where(p => p.ModuleId is "pitchLadder" or "horizon" or "attitude" or "heading" or "bottomAlerts" or "status" or "speedAlerts" or "alerts" or "navFriendly" or "navUnits" or "edgeReturn" or "navigation"))
                 Console.WriteLine($"PRIM|{p.ModuleId}|{p.Kind}|fs={p.FontSize:F3}|w={p.Width:F3}|al={p.Align}|t={p.Text}|" +
                     string.Join(";", p.Points.Select(q => $"{q.X:F2},{q.Y:F2}")));
         }
@@ -6600,17 +6600,26 @@ public static partial class Program
         return prims;
     }
 
-    private static List<HudPrim> BuildEngineNavigationPrims(HudOptions opt, HudConfig cfg, int w, int h, double pxDeg)
+    private static List<HudPrim> BuildEngineNavigationPrims(HudOptions opt, HudCalibration cal,
+        HudConfig cfg, int w, int h, double pxDeg)
     {
+        var blend = opt.ZoomBlend <= 0 ? 0 : opt.ZoomBlend >= 1 ? 1 : opt.ZoomBlend * opt.ZoomBlend * (3 - 2 * opt.ZoomBlend);
         var feature = new EngineNavigationFeature
         {
             FriendlyText = opt.NavFriendly,
             Unit1Text = opt.NavUnit1,
             Unit2Text = opt.NavUnit2,
+            EnemyLinePresent = !string.IsNullOrEmpty(opt.NavEnemy),
             EdgeWarning = opt.EdgeWarning,
             EdgeArrow = opt.EdgeArrow,
-            FriendlyColor = opt.FriendlyColor,
-            EdgeColor = opt.WarnColor,
+            ForceTransitVisible = opt.ForceTransitVisible,
+            CenterOffsetXDeg = cal.CenterOffsetX / pxDeg,
+            CenterOffsetYDeg = cal.CenterOffsetY / pxDeg - cal.LayoutOffsetYDeg,
+            NavScale = opt.Layout.NavScale,
+            NavOffsetY = opt.Layout.NavOffsetY,
+            Blend = blend,
+            Color = opt.Color,
+            DangerColor = opt.DangerColor,
         };
         var units = new List<HudUnit>();
         feature.Collect(new HudFeatureContext
@@ -6628,7 +6637,7 @@ public static partial class Program
             HeightPx = h,
             PxPerDeg = pxDeg,
             Color = opt.Color,
-            FontSize = Math.Max(8, 0.55 * pxDeg),
+            FontSize = 0.72 * pxDeg,
         }, prims);
         return prims;
     }
