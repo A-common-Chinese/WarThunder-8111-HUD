@@ -10,104 +10,299 @@ namespace WtHud.UI.EditorWpf;
 
 public sealed partial class EditorWindow
 {
+    private static readonly string[] PageItemKinds =
+    {
+        "Toggle", "Number", "Enum", "Action", "KeyBinding", "Text", "Preset",
+        "Detail", "ReadOnly", "Submenu",
+    };
+
     private void OnMfdPages(object sender, RoutedEventArgs e)
     {
         var path = System.IO.Path.Combine(WtHud.AppPaths.DataDirectory, "mfd-pages.json");
         if (!System.IO.File.Exists(path))
         {
-            var open = new Microsoft.Win32.OpenFileDialog
+            var openDialog = new Microsoft.Win32.OpenFileDialog
             {
                 Filter = "MFD 页面 (*.json)|*.json",
                 Title = "选择 mfd-pages.json",
             };
-            if (open.ShowDialog() != true)
+            if (openDialog.ShowDialog() != true)
             {
                 MessageBox.Show(this,
                     "还没有 mfd-pages.json。\n\n先运行：\nWtHud.exe mfdpageexport mfd-pages.json",
                     "MFD 页面", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
-            path = open.FileName;
+            path = openDialog.FileName;
+        }
+        var document = HudPageDocument.Load(path);
+        if (document is null)
+        {
+            MessageBox.Show(this, "无法读取：" + path, "MFD 页面", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
         }
 
         var window = new Window
         {
             Owner = this,
             Title = "MFD 页面 · " + path,
-            Width = 900,
+            Width = 980,
             Height = 720,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Background = EditorUi.Background,
         };
-        var panel = new DockPanel { Margin = new Thickness(16) };
-        var toolbar = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Margin = new Thickness(0, 0, 0, 8),
-        };
+        var root = new DockPanel { Margin = new Thickness(16) };
         var status = new TextBlock
         {
             Foreground = EditorUi.Muted,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(8, 0, 0, 0),
         };
-        var editor = new TextBox
+        var tree = new TreeView
         {
-            AcceptsReturn = true,
-            AcceptsTab = true,
-            FontFamily = new System.Windows.Media.FontFamily("Consolas"),
-            FontSize = 12,
             Background = EditorUi.Input,
             Foreground = EditorUi.Text,
             BorderBrush = EditorUi.Border,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            TextWrapping = TextWrapping.NoWrap,
+            Width = 360,
+            Margin = new Thickness(0, 0, 12, 0),
         };
-        try
+
+        var pagePanel = new StackPanel { Visibility = Visibility.Collapsed };
+        var pageTitle = Field();
+        var pageMenu = Field();
+        var pageHint = Field();
+        var pageParent = Field();
+        pagePanel.Children.Add(Label("TitleKey"));
+        pagePanel.Children.Add(pageTitle);
+        pagePanel.Children.Add(Label("MenuKey"));
+        pagePanel.Children.Add(pageMenu);
+        pagePanel.Children.Add(Label("MenuHintKey"));
+        pagePanel.Children.Add(pageHint);
+        pagePanel.Children.Add(Label("ParentTitleKey"));
+        pagePanel.Children.Add(pageParent);
+
+        var itemPanel = new StackPanel { Visibility = Visibility.Collapsed };
+        var itemLabelKey = Field();
+        var itemLabelText = Field();
+        var itemKind = new ComboBox
         {
-            editor.Text = System.IO.File.ReadAllText(path);
-            var document = HudPageDocument.FromJson(editor.Text);
-            status.Text = document is null ? "JSON 无效" :
-                $"{document.Pages.Count} 页面 / {document.Pages.Sum(p => p.Items.Count)} 行";
-        }
-        catch (Exception ex)
+            ItemsSource = PageItemKinds,
+            Background = EditorUi.Input,
+            Foreground = EditorUi.Text,
+            Margin = new Thickness(0, 0, 0, 8),
+        };
+        var itemBinding = Field();
+        var itemAction = Field();
+        var itemSubPage = Field();
+        itemPanel.Children.Add(Label("LabelKey"));
+        itemPanel.Children.Add(itemLabelKey);
+        itemPanel.Children.Add(Label("LabelText（可空）"));
+        itemPanel.Children.Add(itemLabelText);
+        itemPanel.Children.Add(Label("Kind"));
+        itemPanel.Children.Add(itemKind);
+        itemPanel.Children.Add(Label("BindingKey（可空）"));
+        itemPanel.Children.Add(itemBinding);
+        itemPanel.Children.Add(Label("ActionId（可空）"));
+        itemPanel.Children.Add(itemAction);
+        itemPanel.Children.Add(Label("SubPageId（可空）"));
+        itemPanel.Children.Add(itemSubPage);
+
+        var inspector = new StackPanel();
+        inspector.Children.Add(new TextBlock
         {
-            status.Text = "读取失败：" + ex.Message;
+            Text = "页面 / 行",
+            Foreground = EditorUi.Accent,
+            Margin = new Thickness(0, 0, 0, 8),
+        });
+        inspector.Children.Add(pagePanel);
+        inspector.Children.Add(itemPanel);
+
+        string? selectedPageId = null;
+        string? selectedItemId = null;
+
+        void ApplyFields()
+        {
+            if (selectedItemId is { } itemId)
+            {
+                var page = selectedPageId is null ? null : document.FindPage(selectedPageId);
+                var item = page?.Items.FirstOrDefault(i => i.Id == itemId);
+                if (page is null || item is null) return;
+                item.LabelKey = itemLabelKey.Text.Trim();
+                item.LabelText = string.IsNullOrWhiteSpace(itemLabelText.Text) ? null : itemLabelText.Text.Trim();
+                item.Kind = itemKind.SelectedItem as string ?? item.Kind;
+                item.BindingKey = string.IsNullOrWhiteSpace(itemBinding.Text) ? null : itemBinding.Text.Trim();
+                item.ActionId = string.IsNullOrWhiteSpace(itemAction.Text) ? null : itemAction.Text.Trim();
+                item.SubPageId = string.IsNullOrWhiteSpace(itemSubPage.Text) ? null : itemSubPage.Text.Trim();
+            }
+            else if (selectedPageId is { } pageId)
+            {
+                var page = document.FindPage(pageId);
+                if (page is null) return;
+                page.TitleKey = pageTitle.Text.Trim();
+                page.MenuKey = pageMenu.Text.Trim();
+                page.MenuHintKey = pageHint.Text.Trim();
+                page.ParentTitleKey = string.IsNullOrWhiteSpace(pageParent.Text) ? null : pageParent.Text.Trim();
+            }
         }
 
-        var format = new Button
+        TreeViewItem? FindNode(ItemCollection nodes, object tag)
         {
-            Content = "格式化",
-            Padding = new Thickness(10, 4, 10, 4),
+            foreach (var node in nodes.OfType<TreeViewItem>())
+            {
+                if (ReferenceEquals(node.Tag, tag)) return node;
+                if (FindNode(node.Items, tag) is { } child) return child;
+            }
+            return null;
+        }
+
+        void RebuildTree(string? selectPage, string? selectItem)
+        {
+            tree.Items.Clear();
+            foreach (var page in document.Pages)
+            {
+                var pageNode = new TreeViewItem
+                {
+                    Header = $"{page.Id}  ·  {page.TitleKey}",
+                    Tag = page,
+                    IsExpanded = page.Id == selectPage,
+                };
+                foreach (var item in page.Items)
+                {
+                    pageNode.Items.Add(new TreeViewItem
+                    {
+                        Header = (item.LabelText ?? item.LabelKey) + "  [" + item.Kind + "]",
+                        Tag = item,
+                    });
+                }
+                tree.Items.Add(pageNode);
+            }
+            var target = selectItem is not null
+                ? document.FindItem(selectItem) is { } foundItem ? FindNode(tree.Items, foundItem) : null
+                : selectPage is not null
+                    ? document.FindPage(selectPage) is { } foundPage ? FindNode(tree.Items, foundPage) : null
+                    : null;
+            if (target is not null) target.IsSelected = true;
+        }
+
+        void Populate()
+        {
+            pagePanel.Visibility = Visibility.Collapsed;
+            itemPanel.Visibility = Visibility.Collapsed;
+            if (selectedItemId is { } itemId)
+            {
+                var item = document.FindItem(itemId);
+                if (item is null) return;
+                itemLabelKey.Text = item.LabelKey;
+                itemLabelText.Text = item.LabelText ?? "";
+                itemKind.SelectedItem = item.Kind;
+                itemBinding.Text = item.BindingKey ?? "";
+                itemAction.Text = item.ActionId ?? "";
+                itemSubPage.Text = item.SubPageId ?? "";
+                itemPanel.Visibility = Visibility.Visible;
+            }
+            else if (selectedPageId is { } pageId)
+            {
+                var page = document.FindPage(pageId);
+                if (page is null) return;
+                pageTitle.Text = page.TitleKey;
+                pageMenu.Text = page.MenuKey;
+                pageHint.Text = page.MenuHintKey;
+                pageParent.Text = page.ParentTitleKey ?? "";
+                pagePanel.Visibility = Visibility.Visible;
+            }
+        }
+
+        tree.SelectedItemChanged += (_, args) =>
+        {
+            if ((args.NewValue as TreeViewItem)?.Tag is HudPageRecord page)
+            {
+                selectedPageId = page.Id;
+                selectedItemId = null;
+            }
+            else if ((args.NewValue as TreeViewItem)?.Tag is HudPageItemRecord item)
+            {
+                selectedItemId = item.Id;
+                selectedPageId = document.Pages.FirstOrDefault(p => p.Items.Contains(item))?.Id;
+            }
+            else
+            {
+                selectedPageId = null;
+                selectedItemId = null;
+            }
+            Populate();
+        };
+
+        Button ToolButton(string text) => new()
+        {
+            Content = text,
+            Padding = new Thickness(8, 3, 8, 3),
             Background = EditorUi.Panel,
             Foreground = EditorUi.Text,
             BorderBrush = EditorUi.Border,
+            Margin = new Thickness(0, 0, 6, 0),
         };
-        format.Click += (_, _) =>
+
+        var pageMoveUp = ToolButton("页上移");
+        var pageMoveDown = ToolButton("页下移");
+        var itemMoveUp = ToolButton("行上移");
+        var itemMoveDown = ToolButton("行下移");
+        var duplicate = ToolButton("复制行");
+        var remove = ToolButton("删除行");
+        var apply = ToolButton("应用修改");
+        var save = ToolButton("保存");
+        save.Background = EditorUi.Accent;
+        save.Foreground = EditorUi.Background;
+        var open = ToolButton("打开…");
+        var refresh = ToolButton("重载");
+
+        apply.Click += (_, _) =>
         {
-            var document = HudPageDocument.FromJson(editor.Text);
-            if (document is null) { status.Text = "JSON 无效"; return; }
-            editor.Text = document.ToJson();
-            status.Text = $"{document.Pages.Count} 页面 / {document.Pages.Sum(p => p.Items.Count)} 行";
+            ApplyFields();
+            RebuildTree(selectedPageId, selectedItemId);
+            status.Text = "已应用，尚未保存";
         };
-        var save = new Button
+        pageMoveUp.Click += (_, _) =>
         {
-            Content = "保存",
-            Padding = new Thickness(10, 4, 10, 4),
-            Background = EditorUi.Accent,
-            Foreground = EditorUi.Background,
-            BorderBrush = EditorUi.Border,
-            Margin = new Thickness(6, 0, 0, 0),
+            if (selectedPageId is not null && document.MovePage(selectedPageId, -1))
+                RebuildTree(selectedPageId, selectedItemId);
+        };
+        pageMoveDown.Click += (_, _) =>
+        {
+            if (selectedPageId is not null && document.MovePage(selectedPageId, 1))
+                RebuildTree(selectedPageId, selectedItemId);
+        };
+        itemMoveUp.Click += (_, _) =>
+        {
+            if (selectedPageId is not null && selectedItemId is not null
+                && document.MoveItem(selectedPageId, selectedItemId, -1))
+                RebuildTree(selectedPageId, selectedItemId);
+        };
+        itemMoveDown.Click += (_, _) =>
+        {
+            if (selectedPageId is not null && selectedItemId is not null
+                && document.MoveItem(selectedPageId, selectedItemId, 1))
+                RebuildTree(selectedPageId, selectedItemId);
+        };
+        duplicate.Click += (_, _) =>
+        {
+            if (selectedPageId is null || selectedItemId is null) return;
+            ApplyFields();
+            var copy = document.DuplicateItem(selectedPageId, selectedItemId);
+            if (copy is null) return;
+            selectedItemId = copy.Id;
+            RebuildTree(selectedPageId, selectedItemId);
+        };
+        remove.Click += (_, _) =>
+        {
+            if (selectedPageId is null || selectedItemId is null) return;
+            var pageId = selectedPageId;
+            document.RemoveItem(pageId, selectedItemId);
+            selectedItemId = null;
+            RebuildTree(pageId, null);
         };
         save.Click += (_, _) =>
         {
-            var document = HudPageDocument.FromJson(editor.Text);
-            if (document is null)
-            {
-                MessageBox.Show(window, "JSON 不能解析。", "MFD 页面", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
+            ApplyFields();
             var errors = document.Validate();
             if (errors.Count > 0)
             {
@@ -116,16 +311,79 @@ public sealed partial class EditorWindow
                 return;
             }
             document.Save(path);
-            editor.Text = document.ToJson();
+            RebuildTree(selectedPageId, selectedItemId);
             status.Text = "已保存：" + path;
         };
-        toolbar.Children.Add(format);
-        toolbar.Children.Add(save);
+        refresh.Click += (_, _) =>
+        {
+            var reloaded = HudPageDocument.Load(path);
+            if (reloaded is null) return;
+            document = reloaded;
+            selectedPageId = document.Pages.FirstOrDefault()?.Id;
+            selectedItemId = null;
+            RebuildTree(selectedPageId, null);
+            status.Text = "已重载";
+        };
+        open.Click += (_, _) =>
+        {
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Filter = "MFD 页面 (*.json)|*.json",
+                Title = "选择 mfd-pages.json",
+            };
+            if (dialog.ShowDialog() != true) return;
+            var loaded = HudPageDocument.Load(dialog.FileName);
+            if (loaded is null)
+            {
+                MessageBox.Show(window, "无法读取该文档。", "MFD 页面",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            path = dialog.FileName;
+            document = loaded;
+            selectedPageId = document.Pages.FirstOrDefault()?.Id;
+            selectedItemId = null;
+            window.Title = "MFD 页面 · " + path;
+            RebuildTree(selectedPageId, null);
+            status.Text = "已打开：" + path;
+        };
+
+        var toolbar = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
+        foreach (var button in new[]
+                 {
+                     open, refresh, apply, save, pageMoveUp, pageMoveDown,
+                     itemMoveUp, itemMoveDown, duplicate, remove,
+                 })
+            toolbar.Children.Add(button);
         toolbar.Children.Add(status);
+
+        var body = new Grid();
+        body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(380) });
+        body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var scrollInspector = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Content = inspector,
+        };
+        Grid.SetColumn(tree, 0);
+        Grid.SetColumn(scrollInspector, 1);
+        body.Children.Add(tree);
+        body.Children.Add(scrollInspector);
+
         DockPanel.SetDock(toolbar, Dock.Top);
-        panel.Children.Add(toolbar);
-        panel.Children.Add(editor);
-        window.Content = panel;
+        root.Children.Add(toolbar);
+        root.Children.Add(body);
+        window.Content = root;
+
+        selectedPageId = document.Pages.FirstOrDefault()?.Id;
+        RebuildTree(selectedPageId, null);
         window.ShowDialog();
     }
+
+    private static TextBox Field() => new()
+    {
+        Background = EditorUi.Input,
+        Foreground = EditorUi.Text,
+        Margin = new Thickness(0, 0, 0, 8),
+    };
 }

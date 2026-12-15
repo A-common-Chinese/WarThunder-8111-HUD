@@ -33,6 +33,66 @@ public sealed class HudPageDocument
     public static HudPageDocument? Load(string path) =>
         File.Exists(path) ? FromJson(File.ReadAllText(path)) : null;
 
+    public HudPageRecord? FindPage(string pageId) =>
+        Pages.FirstOrDefault(p => string.Equals(p.Id, pageId, StringComparison.Ordinal));
+
+    public HudPageItemRecord? FindItem(string itemId) =>
+        Pages.SelectMany(p => p.Items).FirstOrDefault(i => string.Equals(i.Id, itemId, StringComparison.Ordinal));
+
+    public bool MovePage(string pageId, int delta)
+    {
+        var index = Pages.FindIndex(p => string.Equals(p.Id, pageId, StringComparison.Ordinal));
+        var target = index + delta;
+        if (index < 0 || target < 0 || target >= Pages.Count) return false;
+        (Pages[index], Pages[target]) = (Pages[target], Pages[index]);
+        return true;
+    }
+
+    public bool MoveItem(string pageId, string itemId, int delta)
+    {
+        var page = FindPage(pageId);
+        if (page is null) return false;
+        var index = page.Items.FindIndex(i => string.Equals(i.Id, itemId, StringComparison.Ordinal));
+        var target = index + delta;
+        if (index < 0 || target < 0 || target >= page.Items.Count) return false;
+        (page.Items[index], page.Items[target]) = (page.Items[target], page.Items[index]);
+        return true;
+    }
+
+    public bool RemoveItem(string pageId, string itemId)
+    {
+        var page = FindPage(pageId);
+        if (page is null) return false;
+        return page.Items.RemoveAll(i => string.Equals(i.Id, itemId, StringComparison.Ordinal)) > 0;
+    }
+
+    public HudPageItemRecord? DuplicateItem(string pageId, string itemId)
+    {
+        var page = FindPage(pageId);
+        if (page is null) return null;
+        var index = page.Items.FindIndex(i => string.Equals(i.Id, itemId, StringComparison.Ordinal));
+        if (index < 0) return null;
+        var source = page.Items[index];
+        var copy = new HudPageItemRecord
+        {
+            Id = source.Id + ".copy." + Guid.NewGuid().ToString("N")[..6],
+            LabelKey = source.LabelKey,
+            LabelText = source.LabelText,
+            Kind = source.Kind,
+            Unit = source.Unit,
+            Step = source.Step,
+            Min = source.Min,
+            Max = source.Max,
+            Choices = source.Choices,
+            BindingKey = source.BindingKey,
+            ActionId = source.ActionId,
+            SubPageId = source.SubPageId,
+            EnabledWhen = source.EnabledWhen,
+        };
+        page.Items.Insert(index + 1, copy);
+        return copy;
+    }
+
     public IReadOnlyList<string> Validate()
     {
         var errors = new List<string>();

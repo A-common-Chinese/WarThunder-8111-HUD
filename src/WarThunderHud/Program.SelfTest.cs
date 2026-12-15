@@ -4147,6 +4147,18 @@ public static partial class Program
             WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))).Count
             == WtHud.UI.Mfd.MfdPages.Build().Count);
 
+        var editDoc = WtHud.UI.Mfd.MfdPageDocumentAdapter.Export(WtHud.UI.Mfd.MfdPages.Build());
+        var editPage = editDoc.Pages[0];
+        var firstId = editPage.Items[0].Id;
+        var secondId = editPage.Items[1].Id;
+        var pageMoved = editDoc.MoveItem(editPage.Id, secondId, -1);
+        var pageDuplicated = editDoc.DuplicateItem(editPage.Id, firstId);
+        var pageRemoved = editDoc.RemoveItem(editPage.Id, secondId);
+        Check("engine: mfd page document edits preserve validation",
+            pageMoved && pageDuplicated is not null && pageRemoved
+            && editPage.Items[0].Id.StartsWith(firstId, StringComparison.Ordinal)
+            && editDoc.Validate().Count == 0);
+
         var pageRegistry = WtHud.UI.Mfd.MfdPageRegistry.Build(WtHud.UI.Mfd.MfdPages.Build());
         var unresolved = pageDocument.Pages
             .SelectMany(page => page.Items)

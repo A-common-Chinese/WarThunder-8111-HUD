@@ -70,8 +70,11 @@ edits page documents and never needs WinForms delegates.
 1. **Schema + export** — done.
 2. **Binding/action registry** — done (`MfdPageRegistry`).
 3. **Runtime overlay** — done for label/order/hide; code pages remain fallback and seed.
-4. **Editor document editing** — done for raw JSON validate/save; page tree is next.
-5. **Live reload** — panel loads the document when the panel is opened; later can add a live signal.
+4. **Editor page tree** — done: page/item selection, field editing, page/item move, duplicate/remove, validate/save, reload.
+5. **Live reload** — panel loads the document when the panel is opened; no live signal while the panel is open yet.
+
+Editor entry: `设置 → MFD 页面…`. It edits `mfd-pages.json` and does not touch
+`hud-config.json`.
 
 `mfd-pages.json` is now an overlay, not yet a complete behavior document: bindings and
 actions still resolve to the built-in code items by stable id.
