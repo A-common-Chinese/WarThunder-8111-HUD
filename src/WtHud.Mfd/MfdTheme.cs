@@ -7,7 +7,7 @@ using System.Drawing.Drawing2D;
 namespace WtHud.UI.Mfd;
 
 /// <summary>Colors, fonts and small drawing helpers shared by the MFD panel.</summary>
-internal static class MfdTheme
+public static class MfdTheme
 {
     // 高亮色（原绿色部分）与正文色，可在面板里改
     public static Color Green { get; private set; } = Color.FromArgb(124, 255, 154);

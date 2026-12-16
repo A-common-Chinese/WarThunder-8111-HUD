@@ -20,7 +20,7 @@ namespace WtHud.UI.Mfd;
 /// <para>★ 所有失败都返回 <see cref="FlightLogError"/>，不向 UI 线程外抛异常 —— 面板是
 /// <c>OnPaint</c>/按键回调驱动的，一个未捕获异常就是整个面板消失。</para>
 /// </summary>
-internal static class FlightLogBridge
+public static class FlightLogBridge
 {
     /// <summary>进程超时。日志通常 &lt; 1 s，15 s 是给大文件/冷启动 PyInstaller 留的余量。</summary>
     internal const int TimeoutMs = 15000;

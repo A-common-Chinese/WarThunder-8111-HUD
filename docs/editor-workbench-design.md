@@ -130,17 +130,23 @@ Phase 1 的首个可用切片已落地：
   - 编辑器列出全部 12 项 + `legacyEngine`；
   - MFD `Engine()` 页使用 `Quick` 子集（6 项）；
   - 两边写同一份 `hud-features.json`。
-- **MFD 设置页复用运行时定义**：编辑器通过项目引用直接使用运行时的
-  `MfdPages` / `MfdItem`（同一份 `hud-config.json`、同一套 row id、同一套 `Get/Set`），
-  不在编辑器里复制页面定义；
-  - 这是一个过渡实现：先保证行为完全一致；
-  - 目标仍是把 `MfdPages` / `MfdItem` 抽到共享库/Core，编辑器不再引用运行时 exe 程序集。
+- **MFD 设置页已抽到共享项目 `WtHud.Mfd`**：
+  - `MfdPages` / `MfdItem` / `MfdTheme` 及 `AirframeDb`、`SettingsRouter`、`EditScope`、
+    `ConfigSnapshots`、`PodViewState`、`FormationProfile`、`FlightLogBridge`、`DiagProbe`
+    从 `WarThunderHud` 移到 `src/WtHud.Mfd/`；
+  - 运行时和编辑器都引用 `WtHud.Mfd`；编辑器不再引用 `WarThunderHud` exe 程序集；
+  - 运行时依赖通过 `MfdRuntimeHost` 注入（`Program.InitializeMfdRuntimeHost()`）；
+    编辑器默认 `RuntimeAvailable=false`，不会偷偷调用运行时单例。
 - 编辑器菜单：`引擎工作台 → 运行时设置（MFD）…`；
 - 覆盖 12 个 MFD 页面：显示、编队、数据链、姿态与校准、告警、按键、面板/语言、机型、
   回归快照、记录、诊断、HUD 引擎；
 - 设置值变更立即写 `hud-config.json`；HUD 引擎页写 `hud-features.json`；
-- 当前编辑范围固定为全局（`EditScope.UseGlobal()`）；机型覆盖、按键捕获、运行时动作文案
-  还需要后续完善；
+- 编辑范围：`全局（默认）` 或按机型覆盖（`EditScope.UseGlobal/UseVehicle`，
+  写 `perVehicleOverrides`）；
+- 按键行：文本编辑 + `捕获按键` 模态捕获（CTRL/SHIFT/ALT + 键名）；
+- 运行时动作：编辑器内标记为“游戏内动作（编辑器只读）”，不静默执行；
+- 冲突检测：800ms 轮询 `hud-config.json` / `hud-features.json` 时间戳，外部修改时提示
+  “重新载入”，保存前询问是否覆盖；
 - 只读/实时行（诊断、飞行日志、数据链状态）复用 MFD 自身取值，离线时显示为空/只读。
 
 ### 3.2 引擎开关归属
@@ -298,23 +304,24 @@ EditorDocument
 - 无 `mfd-pages.json` 时提供“新建 / 导入”选择；
 - 变量窗口和 MFD 页面窗口的 DPI 细节。
 
-### Phase 1：共享设置层 + 编辑器运行设置（进行中）
+### Phase 1：共享设置层 + 编辑器运行设置（已完成）
 
-已完成：
-
+- `WtHud.Mfd` 共享项目：`MfdPages` / `MfdItem` / `MfdTheme` + 运行时设置 helpers；
+  运行时与编辑器都引用，编辑器不再引用 `WarThunderHud` exe；
+- `MfdRuntimeHost` 注入运行时依赖；编辑器 `RuntimeAvailable=false`；
 - `HudFeatureSwitches` 共享引擎开关定义；MFD Quick 子集 + 编辑器全量；
-- 编辑器 `运行时设置（MFD）` 窗口，直接复用运行时 `MfdPages` / `MfdItem`，覆盖 12 个页面；
+- 编辑器 `运行时设置（MFD）` 窗口，覆盖 12 个页面；
 - 切换设置写 `hud-config.json`；HUD 引擎页写 `hud-features.json`；
-- 12 个页面均可在编辑器中打开，不崩溃。
+- 机型覆盖 scope；
+- 按键捕获；
+- 运行时动作标记 / 禁用；
+- 800ms 外部修改检测 + 重新载入 + 保存覆盖确认。
 
-待完成：
+后续增强（不阻塞 Phase 2）：
 
-- 把 `MfdPages` / `MfdItem` 从运行时项目抽到共享库/Core，移除编辑器对运行时 exe 程序集引用；
-- 机型覆盖 scope（当前固定全局）；
-- 按键捕获（当前键位行是可编辑文本）；
-- 运行时专有动作的离线语义（当前执行并捕获异常）；
-- 设置页重新载入/冲突检测、搜索、重置单项/整页；
-- 把引擎功能与功能包窗口并入运行时设置/统一壳。
+- 设置页搜索、重置单项/整页；
+- 实时行的“运行中查看”更明确提示；
+- 引擎功能与功能包窗口并入统一壳。
 
 ### Phase 2：单窗口壳
 

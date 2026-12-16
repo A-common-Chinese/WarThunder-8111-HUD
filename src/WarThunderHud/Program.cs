@@ -12,6 +12,7 @@ using WtHud.Customization;
 using WtHud.Engine;
 using WtHud.Graphics;
 using WtHud.Overlay;
+using WtHud.UI.Mfd;
 
 namespace WtHud;
 
@@ -29,6 +30,7 @@ public static partial class Program
     public static int Main(string[] args)
     {
         WtHud.AppPaths.EnsureInitialized();
+        InitializeMfdRuntimeHost();
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 
@@ -5640,21 +5642,6 @@ public static partial class Program
         => linkedHeading ?? ownHeading;
 
     /// <summary>8111 那半边服务到底给了什么。面板与日志共用这一个判断。</summary>
-    internal enum ApiHealth
-    {
-        /// <summary>还没采到第一帧。</summary>
-        Unknown,
-        /// <summary>该有的都有。</summary>
-        Ok,
-        /// <summary>不在对局里（机库、主菜单、地面停机）。</summary>
-        NotInBattle,
-        /// <summary>★ 8111 只起来一半：state 正常，indicators 与 map_obj 同时空。重启游戏才恢复。</summary>
-        HalfReady,
-        /// <summary>地图正常、仪表为空 —— 该机型本来就不提供航空电子数据（2.59 的部分新机）。</summary>
-        NoIndicatorsOnly,
-        /// <summary>仪表正常、地图为空 —— 看得到姿态但看不到友机。</summary>
-        NoMapOnly,
-    }
 
     /// <summary>
     /// 判断 8111 的健康度。抽成纯函数是为了能在 selftest 里把四种组合都断言一遍。

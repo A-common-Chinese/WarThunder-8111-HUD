@@ -8,7 +8,7 @@ using WtHud.UI;
 
 namespace WtHud.UI.Mfd;
 
-internal enum ItemKind
+public enum ItemKind
 {
     Toggle,
     Number,
@@ -30,7 +30,7 @@ internal enum ItemKind
 /// <para>之所以分 LengthM / LengthKm 两种：配置里写 km 的行（告警半径）在英制下该给 NM，
 /// 写 m 的行（编队间距）该给英尺。混成一种会让 12 km 变成 39370ft。</para>
 /// </summary>
-internal enum MfdQuantity
+public enum MfdQuantity
 {
     /// <summary>无量纲（°、%、G、px、ms、秒、倍数…）。不做任何换算。</summary>
     None,
@@ -49,7 +49,7 @@ internal enum MfdQuantity
 }
 
 /// <summary>One cell of a page (two columns x five rows, filled row-major).</summary>
-internal sealed class MfdItem
+public sealed class MfdItem
 {
     public required string LabelKey { get; init; }
 
@@ -288,7 +288,7 @@ internal sealed class MfdItem
     }
 }
 
-internal sealed class MfdPage
+public sealed class MfdPage
 {
     public required string TitleKey { get; init; }
     public required string MenuKey { get; init; }
@@ -334,7 +334,7 @@ internal sealed class MfdPage
     };
 }
 
-internal static class MfdPages
+public static class MfdPages
 {
     public static List<MfdPage> Build() => new()
     {
@@ -352,9 +352,9 @@ internal static class MfdPages
         Items =
         {
             ActionDirectMsg("row.customEditor",
-                c => WtHud.Program.OpenCustomizationEditor(c),
+                c => MfdRuntimeHost.OpenCustomizationEditor(c),
                 _ => null),
-            Info("row.customProfile", _ => WtHud.Program.CurrentCustomization?.ActiveProfileId ?? "default"),
+            Info("row.customProfile", _ => MfdRuntimeHost.CurrentCustomization?.ActiveProfileId ?? "default"),
         },
     };
 
@@ -571,7 +571,7 @@ internal static class MfdPages
                                    || !string.IsNullOrEmpty(WtHud.Hud.EditScope.ResolvedVehicle),
                 disabledKey: "hint.pitchNeedAirframe"),
             ActionDirectMsg("row.pitchSignRedetect",
-                c => WtHud.Program.RequestPitchSignRedetect(c),
+                c => MfdRuntimeHost.RequestPitchSignRedetect(c),
                 _ => WtHud.UI.L10n.Get(WtHud.UI.LangScope.Screen, "toast.pitchRedetect")),
             // AOA 指示器量纲（按机型，0.5.11）：默认 = 0–1 归一（旧行为）/ 度数 / 关闭。
             // 未自检的机型保持默认，行为与 0.5.10 完全一致；自检成功会自动把这一行写成结果。
@@ -732,8 +732,8 @@ internal static class MfdPages
             Info("row.keyFix3", _ => "CTRL+ALT+R"),
             // 从战雷导出的 controls .blk 导入（减速板 / 计分板）
             ActionDirectMsg("row.importWt",
-                c => WtHud.Input.WtControlsImport.PickAndApply(c),
-                _ => WtHud.Input.WtControlsImport.LastSummary),
+                c => MfdRuntimeHost.ImportWtControls(c),
+                _ => MfdRuntimeHost.WtImportSummary),
         },
     };
 
@@ -927,7 +927,7 @@ internal static class MfdPages
             Info("row.fSlant", c => Units.DistancePlainSpaced(WtHud.Hud.FormationGeometry.Station(c).RangeM, c.LengthUnits)),
             // 判定余量：完成门槛（斜距 × 完成%）对链路一拍的位移（TAS × 0.25 s）。
             // ★ 原来这里是「纵向」只读行，它和后距输入行是同一个数，占着一格没有新信息。
-            Info("row.fMargin", c => MarginText(c, WtHud.Program.FormationLatencyM)),
+            Info("row.fMargin", c => MarginText(c, MfdRuntimeHost.FormationLatencyM)),
             // 三个真正的输入：侧向/纵向/高度都带正负号；侧位由侧向符号自动判定（只读）
             Info("row.wingSide", c => SideText(c)),
             Number("row.fWingOffset", c => WtHud.Hud.FormationGeometry.LateralM(c),
@@ -965,10 +965,10 @@ internal static class MfdPages
             Number("row.turnG", c => c.FormationTurnTargetG, (c, v) => c.FormationTurnTargetG = v, 0.1, 1.2, 9.0, "G"),
             Number("row.turnTol", c => c.FormationTurnTolG, (c, v) => c.FormationTurnTolG = v, 0.05, 0.05, 1.50, "G"),
             Toggle("row.turnBcast", c => c.FormationTurnBroadcast, (c, v) => c.FormationTurnBroadcast = v),
-            Info("row.turnBank", c => WtHud.Program.TurnAssistTargets(c.FormationTurnTargetG, 0).BankDeg
+            Info("row.turnBank", c => MfdRuntimeHost.TurnAssistTargets(c.FormationTurnTargetG, 0).BankDeg
                                           .ToString("0") + "°"),
-            Info("row.turnStatus", _ => WtHud.Program.TurnAssistStatusText()),
-            Info("row.turnWing", _ => WtHud.Program.PartnerTurnBankText()),
+            Info("row.turnStatus", _ => MfdRuntimeHost.TurnAssistStatusText()),
+            Info("row.turnWing", _ => MfdRuntimeHost.PartnerTurnBankText()),
         },
     };
 
@@ -1052,14 +1052,14 @@ internal static class MfdPages
             Text("row.leadIcon", c => c.LeadIcon, (c, v) => c.LeadIcon = v),
             // 自己的呼号：长机表里显示，替掉 W1/W2/W3；空则退回编号
             Text("row.fCallsign", c => c.FormationCallsign,
-                 (c, v) => c.FormationCallsign = WtHud.Telemetry.DataLink.CleanCallsign(v)),
+                 (c, v) => c.FormationCallsign = MfdRuntimeHost.CleanCallsign(v)),
             // 长机节点 ID：0 = 自动。长机模式下强制 0（自己就是长机，这一项没意义）
             Number("row.dataLinkLeadId", c => c.LeadMode ? 0 : c.DataLinkLeadId,
-                   (c, v) => { c.DataLinkLeadId = (int)v; WtHud.Program.ApplyDataLinkPeers(c); },
+                   (c, v) => { c.DataLinkLeadId = (int)v; MfdRuntimeHost.ApplyDataLinkPeers(c); },
                    1, 0, 999999, ""),
             // 填了跟一行只读状态：ID 抄错了、对方还没开，当场能看出来 —— 不然飞行员只会看到
             // 「找不到长机」，分不清是填错还是对面没起来。
-            Info("row.dataLinkLeadState", c => WtHud.Program.DataLinkLeadStateText(c),
+            Info("row.dataLinkLeadState", c => MfdRuntimeHost.DataLinkLeadStateText(c),
                  c => !c.LeadMode && c.DataLinkEnabled),
 
             // ---- 站位判定：到位/保持/脱离三条线 ----
@@ -1128,7 +1128,7 @@ internal static class MfdPages
             Submenu("row.turnAssistMenu", () => TurnAssistPage(), c =>
                 c.FormationTurnTargetG.ToString("F1") + "G"),
             // 僚机自报的站位：谁掉队、掉多少。长机在 HUD 上也能看到同一份
-            Info("row.dataLinkWings", _ => WtHud.Program.DataLinkWingText(), c => c.DataLinkEnabled),
+            Info("row.dataLinkWings", _ => MfdRuntimeHost.DataLinkWingText(), c => c.DataLinkEnabled),
         },
     };
 
@@ -1155,7 +1155,7 @@ internal static class MfdPages
             // 数据链的收发包线程只在启动时建一次：运行中改这个开关要重启才生效，
             // 值列必须说出来（A4「成对字段靠约定同步」的收口）。
             Toggle("row.dataLinkOn", c => c.DataLinkEnabled, (c, v) => c.DataLinkEnabled = v,
-                   valueOverride: WtHud.Program.DataLinkStateText),
+                   valueOverride: MfdRuntimeHost.DataLinkStateText),
             // 地图判定：数据链认出的长机在地图上没显示时给不给水平引导（全真 1 km 外不显示友机）
             Toggle("row.fMapOnly", c => c.FormationMapOnly, (c, v) => c.FormationMapOnly = v,
                    c => !c.LeadMode, "hint.wingOnly"),
@@ -1166,17 +1166,17 @@ internal static class MfdPages
                 (c, v) =>
                 {
                     c.DataLinkPeers = HudConfig.TextToPeers(v);
-                    WtHud.Program.ApplyDataLinkPeers(c);
+                    MfdRuntimeHost.ApplyDataLinkPeers(c);
                 }),
             // 「发送目标」紧挨着地址：填完就能看实际发了几个，联调时这一步最常看
-            Info("row.dataLinkPeerNow", _ => WtHud.Program.DataLinkPeerText()),
+            Info("row.dataLinkPeerNow", _ => MfdRuntimeHost.DataLinkPeerText()),
             Info("row.dataLinkId", c => c.DataLinkId == 0 ? "-" : c.DataLinkId.ToString(),
                  c => c.DataLinkEnabled),
             // 这一行既是实时状态又是入口：改地址时不用跳页就能看通没通，
             // 想看节点和接口健康就按确认进去。★ 不要再单独放一行只读状态 ——
             // 名字一样的两行「链路状态」，一行能按一行不能按，是最容易点错的那种设计。
             Submenu("row.dlStatusMenu", () => DataLinkStatusPage("page.datalink"),
-                    _ => WtHud.Program.DataLinkStatusText()),
+                    _ => MfdRuntimeHost.DataLinkStatusText()),
             // 配置传递：广播/接收/导出/导入。紧挨状态入口 —— 联调时这两件事总是一起做
             Submenu("row.cfgMenu", () => ConfigMenuPage()),
         },
@@ -1195,14 +1195,14 @@ internal static class MfdPages
         MenuHintKey = "menu.hint.cfgMenu",
         Items =
         {
-            ActionDirectMsg("row.cfgBroadcast", c => WtHud.Program.BroadcastFormationConfig(c),
-                            _ => WtHud.Program.ConfigActionText),
+            ActionDirectMsg("row.cfgBroadcast", c => MfdRuntimeHost.BroadcastFormationConfig(c),
+                            _ => MfdRuntimeHost.ConfigActionText),
             // 这一行既是入口也是状态：收到包时摘要会写「● 1 个配置」，不用进去才知道
-            Submenu("row.cfgInbox", ConfigInboxPage, _ => WtHud.Program.ConfigInboxSummary()),
-            ActionDirectMsg("row.cfgExport", c => WtHud.Program.ExportFormationConfig(c),
-                            _ => WtHud.Program.ConfigActionText),
-            ActionDirectMsg("row.cfgImport", c => WtHud.Program.ImportFormationConfigFile(c),
-                            _ => WtHud.Program.ConfigActionText),
+            Submenu("row.cfgInbox", ConfigInboxPage, _ => MfdRuntimeHost.ConfigInboxSummary()),
+            ActionDirectMsg("row.cfgExport", c => MfdRuntimeHost.ExportFormationConfig(c),
+                            _ => MfdRuntimeHost.ConfigActionText),
+            ActionDirectMsg("row.cfgImport", c => MfdRuntimeHost.ImportFormationConfigFile(c),
+                            _ => MfdRuntimeHost.ConfigActionText),
         },
     };
 
@@ -1220,7 +1220,7 @@ internal static class MfdPages
             MenuHintKey = "menu.hint.cfgInbox",
         };
 
-        var offers = WtHud.Program.ConfigOffers();
+        var offers = MfdRuntimeHost.ConfigOffers();
         if (offers.Length == 0)
         {
             // 空列表必须说明「为什么空」，否则用户会以为是入口坏了
@@ -1266,8 +1266,8 @@ internal static class MfdPages
                 : string.Format(L10n.Get(LangScope.Screen, "opt.roleWingN"), offer.Profile.Slot + 1)),
             Info("row.cfgForm", _ => ProfileSummary(offer.Profile)),
             Info("row.cfgDiff", c => DiffText(c, offer.Profile)),
-            ActionDirectMsg("row.cfgApply", c => WtHud.Program.ApplyConfigOffer(c, offer),
-                            _ => WtHud.Program.ConfigActionText),
+            ActionDirectMsg("row.cfgApply", c => MfdRuntimeHost.ApplyConfigOffer(c, offer),
+                            _ => MfdRuntimeHost.ConfigActionText),
         },
     };
 
@@ -1344,18 +1344,18 @@ internal static class MfdPages
         MenuHintKey = "menu.hint.dataLinkStatus",
         Items =
         {
-            Info("row.apiHealth", _ => WtHud.Program.ApiHealthZh(WtHud.Program.ApiHealthNow)),
+            Info("row.apiHealth", _ => MfdRuntimeHost.ApiHealthZh(MfdRuntimeHost.ApiHealthNow)),
             // 本机角色：由「长机模式」推导，写进每一包，僚机端靠它认出谁是长机
             // ★ 这两个键在 Screen 表里，不在 Panel 表。用错作用域的表现就是屏幕上
             //   直接印出 "val.roleWing" 这个键名 —— 不会报错，只是没人看得懂。
             Info("row.dataLinkRole", c => WtHud.UI.L10n.Get(LangScope.Screen,
                      c.LeadMode ? "val.roleLead" : "val.roleWing"), c => c.DataLinkEnabled),
-            Info("row.dataLinkState", _ => WtHud.Program.DataLinkStatusText(), c => c.DataLinkEnabled),
-            Info("row.dataLinkNodes", _ => WtHud.Program.DataLinkNodeText(), c => c.DataLinkEnabled),
+            Info("row.dataLinkState", _ => MfdRuntimeHost.DataLinkStatusText(), c => c.DataLinkEnabled),
+            Info("row.dataLinkNodes", _ => MfdRuntimeHost.DataLinkNodeText(), c => c.DataLinkEnabled),
             // 异队过滤：机场锚点颜色对不上就丢包。数字一直是 0 说明网段里只有自己人
-            Info("row.dataLinkTeam", _ => WtHud.Program.DataLinkTeamText(), c => c.DataLinkEnabled),
+            Info("row.dataLinkTeam", _ => MfdRuntimeHost.DataLinkTeamText(), c => c.DataLinkEnabled),
             // 僚机自报的站位：谁掉队、掉多少。长机 HUD 也有同一份，这行用于复盘
-            Info("row.dataLinkWings", _ => WtHud.Program.DataLinkWingText(), c => c.DataLinkEnabled),
+            Info("row.dataLinkWings", _ => MfdRuntimeHost.DataLinkWingText(), c => c.DataLinkEnabled),
             Info("row.dataLinkPort", _ => "48017 / UDP"),
             Info("row.dataLinkDesc", _ => WtHud.UI.L10n.Get(LangScope.Screen, "val.dataLinkDesc")),
         },
@@ -1401,12 +1401,12 @@ internal static class MfdPages
             // 数据链状态：和数据链页里那一行打开的是同一份行定义（同一个状态页），
             // 标题按来路显示「诊断 › 链路状态」，返回也回到诊断页
             Submenu("row.dlStatusMenu", () => DataLinkStatusPage("page.diag"),
-                    _ => WtHud.Program.DataLinkStatusText()),
+                    _ => MfdRuntimeHost.DataLinkStatusText()),
             Info("row.diagState", _ => DiagProbe.StateText),
             Info("row.diagInd", _ => DiagProbe.IndicatorsText),
             Info("row.diagMap", _ => DiagProbe.MapText),
             Info("row.diagInfo", _ => DiagProbe.MapInfoText),
-            Info("row.version", _ => "v" + WtHud.Program.ShortVersion),
+            Info("row.version", _ => "v" + MfdRuntimeHost.ShortVersion),
             Info("row.mapFlip", c => c.MapYFlip ? "Y" : "N"),
             Info("row.stallMem", c => c.StallAoaByVehicle.Count + " veh"),
             Info("row.pitchMem", c => c.PerVehicleOverrides.Count + " veh"),
@@ -1431,11 +1431,11 @@ internal static class UpdateState
 
     public static void Start()
     {
-        var current = WtHud.Program.ShortVersion;
+        var current = MfdRuntimeHost.ShortVersion;
         Text = "…";
         _ = Task.Run(async () =>
         {
-            var r = await WtHud.Update.GitHubUpdater.CheckAsync(current, CancellationToken.None);
+            var r = await MfdRuntimeHost.CheckUpdateAsync(current, CancellationToken.None);
             Text = r.Message switch
             {
                 "newer" => L10n.Screen == Lang.Zh ? $"发现新版本 {r.LatestTag}" : $"NEW {r.LatestTag}",

@@ -12,6 +12,7 @@ using System.Net.Sockets;
 using System.Text;
 using WtHud.Telemetry;
 using WtHud.Hud;
+using WtHud.UI.Mfd;
 using WtHud.Graphics;
 using WtHud.Customization;
 using WtHud.Overlay;

@@ -14,7 +14,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\WtHud.Core\WtHud.Core.csproj" />
-    <ProjectReference Include="..\WarThunderHud\WarThunderHud.csproj" />
+    <ProjectReference Include="..\WtHud.Mfd\WtHud.Mfd.csproj" />
   </ItemGroup>
 
 </Project>

@@ -2,8 +2,10 @@
 // Copyright (C) 2026 A-common-Chinese
 // This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
 
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using WtHud.Hud;
 using WtHud.UI;
@@ -78,17 +80,46 @@ public sealed partial class EditorWindow
         root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(200) });
         root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        var header = new TextBlock
+        var headerPanel = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
+        headerPanel.Children.Add(new TextBlock
         {
             Text = "这里直接操作游戏内 MFD 的设置页：与游戏内 MFD 共用同一套定义、row id 和 hud-config.json。\n" +
                    "编辑器显示全部设置；游戏内 MFD 是同一套设置的快捷入口。",
             Foreground = EditorUi.Muted,
             TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 0, 0, 12),
+        });
+        var scope = new ComboBox
+        {
+            Width = 220,
+            Background = Brushes.White,
+            Foreground = Brushes.Black,
+            BorderBrush = EditorUi.Border,
+            HorizontalAlignment = HorizontalAlignment.Left,
         };
-        Grid.SetColumnSpan(header, 2);
-        Grid.SetRow(header, 0);
-        root.Children.Add(header);
+        scope.Items.Add("全局（默认）");
+        WtHud.Hud.AirframeDb.EnsureLoaded();
+        foreach (var vehicle in WtHud.Hud.AirframeDb.All.Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase))
+            scope.Items.Add(vehicle);
+        var scopeRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+        scopeRow.Children.Add(new TextBlock
+        {
+            Text = "编辑范围：",
+            Foreground = EditorUi.Muted,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 8, 0),
+        });
+        scopeRow.Children.Add(scope);
+        scopeRow.Children.Add(new TextBlock
+        {
+            Text = "全局或按机型覆盖，对应 MFD 机型设置；写回同一份 hud-config.json",
+            Foreground = EditorUi.Muted,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(10, 0, 0, 0),
+        });
+        headerPanel.Children.Add(scopeRow);
+        Grid.SetColumnSpan(headerPanel, 2);
+        Grid.SetRow(headerPanel, 0);
+        root.Children.Add(headerPanel);
 
         Grid.SetRow(pageList, 1);
         Grid.SetColumn(pageList, 0);
@@ -132,10 +163,36 @@ public sealed partial class EditorWindow
             status.Text = text;
         }
 
+        var configPath = System.IO.Path.Combine(WtHud.AppPaths.DataDirectory, "hud-config.json");
+        var featurePath = System.IO.Path.Combine(WtHud.AppPaths.DataDirectory, "hud-features.json");
+        string Stamp(string path) => File.Exists(path)
+            ? $"{File.GetLastWriteTimeUtc(path).Ticks}:{new FileInfo(path).Length}"
+            : "";
+        var knownConfig = Stamp(configPath);
+        var knownFeatures = Stamp(featurePath);
+        var externalChanged = false;
+
         void SaveConfig()
         {
+            if (externalChanged || (Stamp(configPath).Length > 0 && Stamp(configPath) != knownConfig))
+            {
+                var overwrite = MessageBox.Show(window,
+                    "检测到 hud-config.json 已被外部修改（例如游戏内 MFD）。\n继续保存会覆盖外部修改，是否继续？",
+                    "运行时设置", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                if (overwrite != MessageBoxResult.Yes)
+                {
+                    SetStatus("未保存：配置已被外部修改，请点击“重新载入”。", true);
+                    return;
+                }
+            }
             var result = cfg.Save();
-            if (result.Ok) SetStatus("已保存到 " + System.IO.Path.Combine(WtHud.AppPaths.DataDirectory, "hud-config.json"));
+            if (result.Ok)
+            {
+                knownConfig = Stamp(configPath);
+                knownFeatures = Stamp(featurePath);
+                externalChanged = false;
+                SetStatus("已保存到 " + configPath);
+            }
             else SetStatus("保存失败：" + result.Detail, error: true);
         }
 
@@ -168,18 +225,58 @@ public sealed partial class EditorWindow
         {
             if (pageList.SelectedItem is MfdPage page) RenderPage(page);
         };
+
+        var scopeLoading = true;
+        scope.SelectedIndex = 0;
+        scope.SelectionChanged += (_, _) =>
+        {
+            if (scopeLoading || scope.SelectedIndex < 0) return;
+            if (scope.SelectedIndex == 0)
+            {
+                EditScope.UseGlobal();
+                SetStatus("编辑范围：全局");
+            }
+            else
+            {
+                EditScope.UseVehicle(scope.SelectedItem?.ToString() ?? "");
+                SetStatus("编辑范围：" + EditScope.HeaderText);
+            }
+            if (pageList.SelectedItem is MfdPage page) RenderPage(page);
+        };
+        scopeLoading = false;
+
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) };
+        timer.Tick += (_, _) =>
+        {
+            if (externalChanged) return;
+            var currentConfig = Stamp(configPath);
+            var currentFeatures = Stamp(featurePath);
+            if ((currentConfig.Length > 0 && currentConfig != knownConfig)
+                || (currentFeatures.Length > 0 && currentFeatures != knownFeatures))
+            {
+                externalChanged = true;
+                SetStatus("检测到外部修改（游戏内 MFD 或其他程序）。请点击“重新载入”；继续保存会询问是否覆盖。", true);
+            }
+        };
+        timer.Start();
+        window.Closed += (_, _) => timer.Stop();
+
         reload.Click += (_, _) =>
         {
             try
             {
-                EditScope.UseGlobal();
                 cfg = HudConfig.Load();
                 pages = MfdPages.Build();
+                var selectedKey = (pageList.SelectedItem as MfdPage)?.Key;
                 pageList.ItemsSource = null;
                 pageList.ItemsSource = pages;
-                pageList.DisplayMemberPath = "TitleKey";
-                pageList.SelectedIndex = 0;
-                SetStatus("已重新载入 " + System.IO.Path.Combine(WtHud.AppPaths.DataDirectory, "hud-config.json"));
+                pageList.ItemTemplate = BuildPageTemplate();
+                var index = pages.FindIndex(p => p.Key == selectedKey);
+                pageList.SelectedIndex = index >= 0 ? index : 0;
+                knownConfig = Stamp(configPath);
+                knownFeatures = Stamp(featurePath);
+                externalChanged = false;
+                SetStatus("已重新载入 " + configPath);
             }
             catch (Exception ex)
             {
@@ -454,9 +551,33 @@ public sealed partial class EditorWindow
                 valuePanel.Children.Add(text);
                 if (item.Kind == ItemKind.KeyBinding)
                 {
+                    var capture = new Button
+                    {
+                        Content = "捕获按键",
+                        IsEnabled = enabled,
+                        Padding = new Thickness(10, 4, 10, 4),
+                        Margin = new Thickness(8, 0, 0, 0),
+                        Background = EditorUi.Panel,
+                        Foreground = EditorUi.Text,
+                        BorderBrush = EditorUi.Border,
+                    };
+                    capture.Click += (_, _) =>
+                    {
+                        try
+                        {
+                            var captured = CaptureKey(owner);
+                            if (captured is null) return;
+                            item.SetText2?.Invoke(cfg, captured);
+                            save();
+                            renderPage(page);
+                            setStatus("已捕获按键：" + captured, false);
+                        }
+                        catch (Exception ex) { setStatus("按键捕获失败：" + ex.Message, true); }
+                    };
+                    valuePanel.Children.Add(capture);
                     valuePanel.Children.Add(new TextBlock
                     {
-                        Text = "按键文本",
+                        Text = "也可直接编辑文本",
                         Foreground = EditorUi.Muted,
                         Margin = new Thickness(8, 0, 0, 0),
                         VerticalAlignment = VerticalAlignment.Center,
@@ -498,6 +619,17 @@ public sealed partial class EditorWindow
                     }
                 };
                 valuePanel.Children.Add(button);
+                if (!MfdRuntimeHost.RuntimeAvailable)
+                {
+                    button.IsEnabled = false;
+                    valuePanel.Children.Add(new TextBlock
+                    {
+                        Text = "游戏内动作（编辑器只读）",
+                        Foreground = EditorUi.Muted,
+                        Margin = new Thickness(8, 0, 0, 0),
+                        VerticalAlignment = VerticalAlignment.Center,
+                    });
+                }
                 break;
             }
             default:
@@ -530,6 +662,108 @@ public sealed partial class EditorWindow
         }
         row.Child = grid;
         parent.Children.Add(row);
+    }
+
+    private static string? CaptureKey(Window owner)
+    {
+        string? result = null;
+        var window = new Window
+        {
+            Owner = owner,
+            Title = "捕获按键",
+            Width = 360,
+            Height = 150,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ResizeMode = ResizeMode.NoResize,
+            Background = EditorUi.Background,
+            Foreground = EditorUi.Text,
+        };
+        window.Content = new StackPanel
+        {
+            Margin = new Thickness(20),
+            Children =
+            {
+                new TextBlock
+                {
+                    Text = "按下新的按键（可带 CTRL / SHIFT / ALT）",
+                    Foreground = EditorUi.Text,
+                    Margin = new Thickness(0, 0, 0, 8),
+                },
+                new TextBlock
+                {
+                    Text = "Esc 取消；捕获后自动写回当前按键行。",
+                    Foreground = EditorUi.Muted,
+                },
+            },
+        };
+        window.Loaded += (_, _) => window.Focus();
+        window.KeyDown += (_, e) =>
+        {
+            var key = e.Key == Key.System ? e.SystemKey : e.Key;
+            if (IsModifierKey(key)) return;
+            if (key == Key.Escape)
+            {
+                result = null;
+                window.Close();
+                return;
+            }
+            var mods = Keyboard.Modifiers;
+            var prefix = mods.HasFlag(ModifierKeys.Control) ? "CTRL+"
+                : mods.HasFlag(ModifierKeys.Shift) ? "SHIFT+"
+                : mods.HasFlag(ModifierKeys.Alt) ? "ALT+"
+                : "";
+            result = prefix + KeyName(key);
+            e.Handled = true;
+            window.Close();
+        };
+        window.ShowDialog();
+        return result;
+    }
+
+    private static bool IsModifierKey(Key key) => key is Key.LeftCtrl or Key.RightCtrl
+        or Key.LeftShift or Key.RightShift or Key.LeftAlt or Key.RightAlt
+        or Key.LWin or Key.RWin or Key.System;
+
+    private static string KeyName(Key key)
+    {
+        if (key >= Key.D0 && key <= Key.D9) return ((int)(key - Key.D0)).ToString();
+        if (key >= Key.NumPad0 && key <= Key.NumPad9) return "NUM" + ((int)(key - Key.NumPad0));
+        if (key >= Key.A && key <= Key.Z) return key.ToString();
+        if (key >= Key.F1 && key <= Key.F24) return key.ToString();
+        return key switch
+        {
+            Key.Space => "SPACE",
+            Key.Return => "ENTER",
+            Key.Tab => "TAB",
+            Key.Back => "BACK",
+            Key.Delete => "DELETE",
+            Key.Insert => "INSERT",
+            Key.Home => "HOME",
+            Key.End => "END",
+            Key.PageUp => "PGUP",
+            Key.PageDown => "PGDN",
+            Key.Left => "LEFT",
+            Key.Right => "RIGHT",
+            Key.Up => "UP",
+            Key.Down => "DOWN",
+            Key.OemPlus => "=",
+            Key.OemMinus => "-",
+            Key.OemComma => ",",
+            Key.OemPeriod => ".",
+            Key.OemQuestion => "/",
+            Key.Oem1 => ";",
+            Key.Oem3 => "`",
+            Key.Oem4 => "[",
+            Key.Oem6 => "]",
+            Key.Oem5 => "\\",
+            Key.Oem7 => "'",
+            Key.Add => "NUM+",
+            Key.Subtract => "NUM-",
+            Key.Multiply => "NUM*",
+            Key.Divide => "NUM/",
+            Key.Decimal => "NUM.",
+            _ => key.ToString().ToUpperInvariant(),
+        };
     }
 
     private static T Safe<T>(Func<T> get, T fallback)

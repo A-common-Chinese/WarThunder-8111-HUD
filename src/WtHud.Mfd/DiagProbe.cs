@@ -12,7 +12,7 @@ namespace WtHud.UI.Mfd;
 /// Background probe for the DIAG page: measures latency and validity of the local 8111 endpoints.
 /// Read-only, only runs while the DIAG page is visible.
 /// </summary>
-internal static class DiagProbe
+public static class DiagProbe
 {
     private sealed record Snapshot(
         string State, string Indicators, string Map, string MapInfo, string Error, DateTime At);
