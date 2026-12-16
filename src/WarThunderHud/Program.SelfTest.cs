@@ -4934,6 +4934,7 @@ public static partial class Program
         var wAt15 = RollPrims(15).First(p => p.ModuleId == "test.w" && p.Kind == HudPrimKind.Polyline);
         Check("roll dial: W polyline rotation follows bank expression",
             Math.Abs(wAt0.Points[0].X - wAt15.Points[0].X) + Math.Abs(wAt0.Points[0].Y - wAt15.Points[0].Y) > 10);
+        Check("roll dial: W polyline stays open (no closing diagonal)", !wAt0.Closed && !wAt15.Closed);
         Check("roll dial: bank 15 aligns the 15 mark with the center index",
             rollAt15.Any(x => Math.Abs(x - 640) < 2)
             && rollAt0.Any(x => Math.Abs(x - 400) < 2)

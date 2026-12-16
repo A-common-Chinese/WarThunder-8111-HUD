@@ -88,7 +88,7 @@ public sealed class HudDrawer : IDisposable
         sink.BeginFigure(new System.Numerics.Vector2((float)p.Points[0].X, (float)p.Points[0].Y), FigureBegin.Hollow);
         for (int i = 1; i < p.Points.Count; i++)
             sink.AddLine(new System.Numerics.Vector2((float)p.Points[i].X, (float)p.Points[i].Y));
-        sink.EndFigure(FigureEnd.Closed);
+        sink.EndFigure(p.Closed ? FigureEnd.Closed : FigureEnd.Open);
         sink.Close();
         Target.DrawGeometry(geometry, _brush, (float)p.Width);
     }

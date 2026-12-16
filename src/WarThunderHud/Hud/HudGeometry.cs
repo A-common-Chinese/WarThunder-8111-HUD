@@ -734,7 +734,7 @@ public sealed class HudGeometry
                 var end = Math.Min(length, at + dashPx);
                 Add(new HudPrim
                 {
-                    Kind = HudPrimKind.Polyline, Width = lw, Color = color,
+                    Kind = HudPrimKind.Polyline, Width = lw, Color = color, Closed = false,
                     Points = { (x1 + ux * at, y1 + uy * at), (x1 + ux * end, y1 + uy * end) },
                 }, slot);
             }
@@ -753,7 +753,7 @@ public sealed class HudGeometry
                 }
                 return;
             }
-            var prim = new HudPrim { Kind = HudPrimKind.Polyline, Width = lw, Color = color };
+            var prim = new HudPrim { Kind = HudPrimKind.Polyline, Width = lw, Color = color, Closed = closed };
             foreach (var (x, y) in points)
             {
                 var (rx, ry) = Rot(x, y);

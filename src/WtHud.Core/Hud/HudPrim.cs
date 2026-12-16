@@ -40,6 +40,8 @@ public sealed class HudPrim
     public HudTextStyle TextStyle { get; init; } = HudTextStyle.Plain;
     public HudColor Color { get; set; }
     public bool Filled { get; init; }
+    /// <summary>Polyline: close the last point back to the first (default true keeps legacy shapes closed).</summary>
+    public bool Closed { get; init; } = true;
 
     public HudPrim Clone()
     {
@@ -61,6 +63,7 @@ public sealed class HudPrim
             TextStyle = TextStyle,
             Color = Color,
             Filled = Filled,
+            Closed = Closed,
         };
         copy.Points.AddRange(Points);
         return copy;

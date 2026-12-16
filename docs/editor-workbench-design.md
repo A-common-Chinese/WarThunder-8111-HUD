@@ -395,6 +395,7 @@ EditorDocument
 - `heading` 可配置：`labelEveryDeg/tickEveryDeg/showValue/valueTens/showCurrentMark/labelFontScale`；
 - `bankScale` 可配置为真实滚转刻度盘：`linear`（线性/弧形）、`horizontalScale`、`rotateWithBank`（刻度随滚转滑动/固定）、`tickEveryDeg/labelEveryDeg/tickSpanDeg/tickLenScale/labelFontScale`、`showPointer/showReadout`；
 - 自定义图元/元素新增 `rotation` 表达式槽（如 `bank`），W 折线随滚转转动；编辑器的模块级/元素级 Inspector 均可编辑；
+- 折线开放/闭合可控：`HudPrim.Closed`，自定义 `polyline` 默认开放、`closed=1` 才闭合；修复 W 旋转后被强制闭合的问题；
 - `preview` 样例数据注入：`WT_PREVIEW_IAS/TAS/MACH/ALT/HDG/G/AOA/VY/FUEL`，以及 `WT_PREVIEW_ATT="pitch,bank"`；
 - 滚转指示器验证：`bank=0` 两侧 15 固定、W 水平；`bank=+15` W 顺时针转 15°；`bank=-20` W 逆时针转 20°（见 `editor-shots/target-roll-strip.png`）；`rotateWithBank=1` 的滑刻度模式保留；
 - 编辑器：新图元字段、`复制图元`、`阵列…`、`折线（W 形）` 与 `刻度带` 模板；

@@ -41,7 +41,8 @@ text | line | circle | box | cross | ring | polyline | tape
 ```
 
 - `points` 是 `x,y;x,y;...`，单位为度，x 向右、y 向下；
-- 可选 `closed=1` 闭合；
+- **默认是开放折线**（不会自动闭合）；只有 `closed=1` 才闭合；
+- 底层 `HudPrim.Closed` 控制是否闭合：旧内置折线默认 `Closed=true` 保持原行为，自定义 `polyline`/虚线按 `closed` 设置；
 - 支持 `rotationDeg`、`dashDeg/gapDeg`、`lineWidth`；
 - 可实现 W 形、斜线、虚线十字、任意折线。
 
@@ -142,7 +143,7 @@ text | line | circle | box | cross | ring | polyline | tape
   - 设 `showPointer=1, showReadout=1` 可额外得到顶部索引三角 + 数字滚转读数。
 
 参考图验证：bank=0 时两侧 `15` 固定、W 水平；bank=+15 时 W 顺时针转 15°；bank=-20 时 W 逆时针转 20°。
-`editor-shots/target-roll-strip.png` 为 0°/+15°/-20° 对照。
+`editor-shots/target-roll-strip.png` 为 0°/+15°/-20° 对照；W 是开放双 V 折线（无顶边闭合线）。
 预览用 `WT_PREVIEW_ATT="pitch,bank"` 控制样例姿态（例如 `"8,0"`、`"8,15"`、`"8,-20"`）。
 
 ## 3. 预览样例数据注入

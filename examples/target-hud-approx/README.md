@@ -16,7 +16,7 @@
   - `rotateWithBank=0`：15/5° 刻度固定，作为滚转参考；
   - `showPointer=0`、`showReadout=0`：参考图无三角指针/读数；
 - 滚转指示器 W（`target.w`）：
-  - `polyline` 双 V 折线；`rotation` 槽表达式 `bank`，随滚转转动，提示飞机姿态；
+  - 开放的双 V `polyline` 折线（无顶边闭合线）；`rotation` 槽表达式 `bank`，随滚转转动，提示飞机姿态；
   - bank=0 时 W 水平；bank=+15 时 W 顺时针转 15°；bank=-20 时逆时针转 20°；
   - 若想让刻度盘也随滚转滑动、W 固定，把 `bankScale.rotateWithBank` 设为 1 并移除 W 的 `rotation` 表达式；
   - 若想要指针+数字读数，把 `showPointer/showReadout` 改为 1；若想要弧形刻度盘，把 `linear` 改为 0；
