@@ -1052,7 +1052,7 @@
             "value": {
               "type": "Text",
               "text": {
-                "expression": "fmt(tas,1)"
+                "expression": "fmt(radioAlt,1)"
               }
             }
           }
@@ -1267,238 +1267,6 @@
               "type": "Text",
               "text": {
                 "literal": "0,-1.0; 0,1.0"
-              }
-            }
-          }
-        }
-      }
-    },
-    "target.aoa": {
-      "id": "target.aoa",
-      "kind": "Custom",
-      "group": "middle.center",
-      "offset": {
-        "x": 0,
-        "y": 0
-      },
-      "scale": 1.0,
-      "space": "screen",
-      "anchor": "MiddleLeft",
-      "enabled": true,
-      "order": 304,
-      "parameters": {
-        "xDeg": 16.2,
-        "yDeg": 0.0,
-        "fontSize": 18,
-        "widthDeg": 6,
-        "heightDeg": 2,
-        "radiusDeg": 2,
-        "lineWidth": 2
-      },
-      "slots": {
-        "shape": {
-          "type": "Text",
-          "text": {
-            "literal": "text"
-          }
-        },
-        "value": {
-          "type": "Text",
-          "text": {
-            "literal": ""
-          }
-        }
-      },
-      "elements": {
-        "aoa": {
-          "id": "aoa",
-          "offset": {
-            "x": 0,
-            "y": 0
-          },
-          "scale": 1.0,
-          "parameters": {
-            "fontSize": 22,
-            "lineWidth": 2
-          },
-          "slots": {
-            "shape": {
-              "type": "Text",
-              "text": {
-                "literal": "text"
-              }
-            },
-            "value": {
-              "type": "Text",
-              "text": {
-                "expression": "\"+0\"+fmt(aoa,0)"
-              }
-            }
-          }
-        },
-        "line": {
-          "id": "line",
-          "offset": {
-            "x": 0,
-            "y": 0.6
-          },
-          "scale": 1.0,
-          "parameters": {
-            "fontSize": 22,
-            "lineWidth": 2,
-            "widthDeg": 2.2
-          },
-          "slots": {
-            "shape": {
-              "type": "Text",
-              "text": {
-                "literal": "line"
-              }
-            },
-            "value": {
-              "type": "Text",
-              "text": {}
-            }
-          }
-        },
-        "a": {
-          "id": "a",
-          "offset": {
-            "x": 0,
-            "y": 1.15
-          },
-          "scale": 1.0,
-          "parameters": {
-            "fontSize": 22,
-            "lineWidth": 2
-          },
-          "slots": {
-            "shape": {
-              "type": "Text",
-              "text": {
-                "literal": "text"
-              }
-            },
-            "value": {
-              "type": "Text",
-              "text": {
-                "literal": "A"
-              }
-            }
-          }
-        }
-      }
-    },
-    "target.href": {
-      "id": "target.href",
-      "kind": "Custom",
-      "group": "middle.center",
-      "offset": {
-        "x": 0,
-        "y": 0
-      },
-      "scale": 1.0,
-      "space": "screen",
-      "anchor": "MiddleRight",
-      "enabled": true,
-      "order": 305,
-      "parameters": {
-        "xDeg": -16.5,
-        "yDeg": 0.6,
-        "fontSize": 18,
-        "widthDeg": 6,
-        "heightDeg": 2,
-        "radiusDeg": 2,
-        "lineWidth": 2
-      },
-      "slots": {
-        "shape": {
-          "type": "Text",
-          "text": {
-            "literal": "text"
-          }
-        },
-        "value": {
-          "type": "Text",
-          "text": {
-            "literal": ""
-          }
-        }
-      },
-      "elements": {
-        "v": {
-          "id": "v",
-          "offset": {
-            "x": 0,
-            "y": 0
-          },
-          "scale": 1.0,
-          "parameters": {
-            "fontSize": 22,
-            "lineWidth": 2
-          },
-          "slots": {
-            "shape": {
-              "type": "Text",
-              "text": {
-                "literal": "text"
-              }
-            },
-            "value": {
-              "type": "Text",
-              "text": {
-                "expression": "\"+66\""
-              }
-            }
-          }
-        },
-        "line": {
-          "id": "line",
-          "offset": {
-            "x": 0,
-            "y": 0.6
-          },
-          "scale": 1.0,
-          "parameters": {
-            "fontSize": 22,
-            "lineWidth": 2,
-            "widthDeg": 2.2
-          },
-          "slots": {
-            "shape": {
-              "type": "Text",
-              "text": {
-                "literal": "line"
-              }
-            },
-            "value": {
-              "type": "Text",
-              "text": {}
-            }
-          }
-        },
-        "h": {
-          "id": "h",
-          "offset": {
-            "x": 0,
-            "y": 1.15
-          },
-          "scale": 1.0,
-          "parameters": {
-            "fontSize": 22,
-            "lineWidth": 2
-          },
-          "slots": {
-            "shape": {
-              "type": "Text",
-              "text": {
-                "literal": "text"
-              }
-            },
-            "value": {
-              "type": "Text",
-              "text": {
-                "literal": "H"
               }
             }
           }
@@ -1779,6 +1547,238 @@
               "type": "Text",
               "text": {
                 "literal": ""
+              }
+            }
+          }
+        }
+      }
+    },
+    "target.accel": {
+      "id": "target.accel",
+      "kind": "Custom",
+      "group": "middle.center",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1.0,
+      "space": "screen",
+      "anchor": "MiddleLeft",
+      "enabled": true,
+      "order": 304,
+      "parameters": {
+        "xDeg": 16.2,
+        "yDeg": 0.0,
+        "fontSize": 18,
+        "widthDeg": 6,
+        "heightDeg": 2,
+        "radiusDeg": 2,
+        "lineWidth": 2
+      },
+      "slots": {
+        "shape": {
+          "type": "Text",
+          "text": {
+            "literal": "text"
+          }
+        },
+        "value": {
+          "type": "Text",
+          "text": {
+            "literal": ""
+          }
+        }
+      },
+      "elements": {
+        "accel": {
+          "id": "accel",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1.0,
+          "parameters": {
+            "fontSize": 22,
+            "lineWidth": 2
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "text"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {
+                "expression": "if(ny - 1 >= 0, \"+0\", \"-0\") + fmt(abs(ny - 1), 0)"
+              }
+            }
+          }
+        },
+        "line": {
+          "id": "line",
+          "offset": {
+            "x": 0,
+            "y": 0.6
+          },
+          "scale": 1.0,
+          "parameters": {
+            "fontSize": 22,
+            "lineWidth": 2,
+            "widthDeg": 2.2
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "line"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {}
+            }
+          }
+        },
+        "a": {
+          "id": "a",
+          "offset": {
+            "x": 0,
+            "y": 1.15
+          },
+          "scale": 1.0,
+          "parameters": {
+            "fontSize": 22,
+            "lineWidth": 2
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "text"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {
+                "literal": "A"
+              }
+            }
+          }
+        }
+      }
+    },
+    "target.vy": {
+      "id": "target.vy",
+      "kind": "Custom",
+      "group": "middle.center",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1.0,
+      "space": "screen",
+      "anchor": "MiddleRight",
+      "enabled": true,
+      "order": 305,
+      "parameters": {
+        "xDeg": -16.5,
+        "yDeg": 0.6,
+        "fontSize": 18,
+        "widthDeg": 6,
+        "heightDeg": 2,
+        "radiusDeg": 2,
+        "lineWidth": 2
+      },
+      "slots": {
+        "shape": {
+          "type": "Text",
+          "text": {
+            "literal": "text"
+          }
+        },
+        "value": {
+          "type": "Text",
+          "text": {
+            "literal": ""
+          }
+        }
+      },
+      "elements": {
+        "v": {
+          "id": "v",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1.0,
+          "parameters": {
+            "fontSize": 22,
+            "lineWidth": 2
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "text"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {
+                "expression": "if(vy >= 0, \"+\", \"\") + fmt(abs(vy), 0)"
+              }
+            }
+          }
+        },
+        "line": {
+          "id": "line",
+          "offset": {
+            "x": 0,
+            "y": 0.6
+          },
+          "scale": 1.0,
+          "parameters": {
+            "fontSize": 22,
+            "lineWidth": 2,
+            "widthDeg": 2.2
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "line"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {}
+            }
+          }
+        },
+        "h": {
+          "id": "h",
+          "offset": {
+            "x": 0,
+            "y": 1.15
+          },
+          "scale": 1.0,
+          "parameters": {
+            "fontSize": 22,
+            "lineWidth": 2
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "text"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {
+                "literal": "H"
               }
             }
           }

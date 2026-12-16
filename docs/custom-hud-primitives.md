@@ -154,7 +154,8 @@ text | line | circle | box | cross | ring | polyline | tape
 WT_PREVIEW_IAS   指示空速 km/h
 WT_PREVIEW_TAS   真空速 km/h
 WT_PREVIEW_MACH  Mach
-WT_PREVIEW_ALT   高度 m
+WT_PREVIEW_ALT   海拔高度 m
+WT_PREVIEW_RALT  雷达高度 m（radioAlt）
 WT_PREVIEW_HDG   航向 deg
 WT_PREVIEW_G     法向过载 G
 WT_PREVIEW_AOA   迎角 deg
@@ -167,8 +168,8 @@ WT_PREVIEW_ATT   姿态 "pitch,bank"（如 "8,0" / "8,15" / "8,-20"）
 
 ```powershell
 $env:WTHUD_DATA_DIR = "$PWD\examples\target-hud-approx"
-$env:WT_PREVIEW_HDG="230"; $env:WT_PREVIEW_IAS="1050"; $env:WT_PREVIEW_ALT="5250"
-$env:WT_PREVIEW_G="1.1"; $env:WT_PREVIEW_MACH="1.1"; $env:WT_PREVIEW_TAS="1360"; $env:WT_PREVIEW_AOA="0"; $env:WT_PREVIEW_ATT="8,0"
+$env:WT_PREVIEW_HDG="230"; $env:WT_PREVIEW_IAS="1050"; $env:WT_PREVIEW_ALT="5250"; $env:WT_PREVIEW_RALT="760"; $env:WT_PREVIEW_VY="66"
+$env:WT_PREVIEW_G="1.1"; $env:WT_PREVIEW_MACH="1.1"; $env:WT_PREVIEW_TAS="1360"; $env:WT_PREVIEW_ATT="8,0"
 .\src\WarThunderHud\bin\Release\net8.0-windows\WtHud.exe preview .\preview-check.png 1280 720 est
 ```
 

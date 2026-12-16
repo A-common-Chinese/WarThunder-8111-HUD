@@ -26,7 +26,12 @@
 - 自定义 `polyline` 图元：
   - `target.w`：真正的双 V 折线，`rotation=bank`，随滚转转动；
   - `target.reticle` 下方虚线十字：`dashDeg/gapDeg`；
-- 自定义文本：`target.dataTL`（G/M/TS）、`target.dataTR`（H/TAS）、`target.aoa`、`target.href`、`target.is`、`target.b`；
+- 自定义文本与数据绑定：
+  - `target.dataTL`：G（`ny`）、M（`mach`）、TS（`tas`）；
+  - `target.dataTR`：`H` = 海拔高度（`alt`）；`760.0` = 雷达高度（`radioAlt`）；
+  - `target.accel`：`A +00` = 法向加速度余量（`ny - 1`，单位 g，显示两位整数）；
+  - `target.vy`：`+66 H` = 垂直速度（`vy`，带正负号）；
+  - `target.is` / `target.b`：IS / B 标签；
 - 预览样例数据注入：`WT_PREVIEW_*`、`WT_PREVIEW_ATT`。
 
 ## 预览
@@ -37,12 +42,13 @@
 $env:WTHUD_DATA_DIR = "$PWD\examples\target-hud-approx"
 $env:WT_PREVIEW_HDG  = "230"
 $env:WT_PREVIEW_IAS  = "1050"
-$env:WT_PREVIEW_ALT  = "5250"
-$env:WT_PREVIEW_G    = "1.1"
+$env:WT_PREVIEW_ALT  = "5250"     # 海拔高度 -> H5250 / 高度带 05.5/05.0
+$env:WT_PREVIEW_RALT = "760"      # 雷达高度 -> 760.0
+$env:WT_PREVIEW_VY   = "66"       # 垂直速度 -> +66 H
+$env:WT_PREVIEW_G    = "1.1"      # 过载 -> G1.1；A 显示 (ny-1)=0.1 -> +00
 $env:WT_PREVIEW_MACH = "1.1"
 $env:WT_PREVIEW_TAS  = "1360"
-$env:WT_PREVIEW_AOA  = "0"
-$env:WT_PREVIEW_ATT  = "8,0"       # pitch,bank；改 "8,15" / "8,-20" 看滚转刻度盘转动
+$env:WT_PREVIEW_ATT  = "8,0"       # pitch,bank；改 "8,15" / "8,-20" 看 W 随滚转转动
 .\src\WarThunderHud\bin\Release\net8.0-windows\WtHud.exe preview .\preview-check.png 1280 720 est
 ```
 
@@ -57,10 +63,8 @@ $env:WTHUD_DATA_DIR = "$PWD\examples\target-hud-approx"
 
 ## 与参考图的差异
 
-- 参考图 `H4914 / 760.0` 与当前 `H5250 / 1360.0` 不一致：这两个字段在参考图中的语义不确定
-  （可能是高度/指示空速等不同字段），当前示例分别绑定 `alt` 和 `tas`；
-  可在 `target.dataTR` 中改成别的表达式或字段。
-- `+66 H` 的 `+66` 在参考图中的数据源不确定，当前是字面量；可在 `target.href` 中改成真实表达式/变量。
+- 语义已对齐：`H` = 海拔（`alt`）、`760.0` = 雷达高度（`radioAlt`）、`+66 H` = 垂直速度（`vy`）、`A +00` = 法向加速度余量（`ny - 1`）；
+- 参考图 `H4914` 是目标飞行状态下的海拔；本示例注入 `ALT=5250` 时显示 `H5250`、高度带 `05.5/05.0`；雷达高度注入 `RALT=760` 显示 `760.0`；数值随真实数据变化，不再写死；
 - 参考图有辉光/粗体字效；当前渲染是纯绿色 Consolas，无发光。
 - 滚转指示器按参考图采用**线性 15/5° 刻度（固定）+ W 随滚转转动**；内置弧形刻度盘仍可用（`linear=0`）。
 

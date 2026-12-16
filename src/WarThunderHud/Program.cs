@@ -6017,6 +6017,8 @@ public static partial class Program
             TasKmh = EnvPreview("WT_PREVIEW_TAS", 1044),
             Mach = EnvPreview("WT_PREVIEW_MACH", 0.87),
             AltM = EnvPreview("WT_PREVIEW_ALT", 3520),
+            RadioAltM = Environment.GetEnvironmentVariable("WT_PREVIEW_RALT") is { Length: > 0 }
+                ? EnvPreview("WT_PREVIEW_RALT", 760.0) : null,
             VyMs = EnvPreview("WT_PREVIEW_VY", 12.4),
             AoaDeg = EnvPreview("WT_PREVIEW_AOA", 5.2),
             AosDeg = 1.1,
