@@ -22,6 +22,19 @@ public sealed partial class EditorWindow
 {
     private void OnRuntimeSettings(object sender, RoutedEventArgs e)
     {
+        EnsureRuntimeSettingsHost();
+        WorkspaceTabs.SelectedIndex = 1;
+    }
+
+    private void EnsureRuntimeSettingsHost()
+    {
+        if (RuntimeSettingsHost.Content is null)
+            RuntimeSettingsHost.Content = BuildRuntimeSettingsView();
+    }
+
+    private FrameworkElement BuildRuntimeSettingsView()
+    {
+        var owner = Window.GetWindow(this) ?? this;
         HudConfig cfg;
         List<MfdPage> pages;
         try
@@ -32,23 +45,15 @@ public sealed partial class EditorWindow
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, "无法载入 MFD 设置：\n" + ex.Message, "运行时设置",
-                MessageBoxButton.OK, MessageBoxImage.Error);
-            return;
+            SetProblems(new[] { "无法载入 MFD 设置：" + ex.Message });
+            return new TextBlock
+            {
+                Text = "无法载入 MFD 设置：" + ex.Message,
+                Foreground = EditorUi.Warning,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(12),
+            };
         }
-
-        var window = new Window
-        {
-            Owner = this,
-            Title = "MFD 运行时设置 · 编辑器内操作（与游戏内 MFD 同一套设置）",
-            Width = 1260,
-            Height = 840,
-            MinWidth = 860,
-            MinHeight = 560,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Background = EditorUi.Background,
-            Foreground = EditorUi.Text,
-        };
 
         var status = new TextBlock
         {
@@ -133,13 +138,13 @@ public sealed partial class EditorWindow
         Grid.SetColumnSpan(footer, 2);
         var close = new Button
         {
-            Content = "关闭",
+            Content = "返回布局",
             Padding = new Thickness(14, 6, 14, 6),
             Background = EditorUi.Panel,
             Foreground = EditorUi.Text,
             BorderBrush = EditorUi.Border,
         };
-        close.Click += (_, _) => window.Close();
+        close.Click += (_, _) => WorkspaceTabs.SelectedIndex = 0;
         var reload = new Button
         {
             Content = "重新载入",
@@ -155,7 +160,6 @@ public sealed partial class EditorWindow
         footer.Children.Add(status);
         root.Children.Add(footer);
 
-        window.Content = root;
 
         void SetStatus(string text, bool error = false)
         {
@@ -176,7 +180,7 @@ public sealed partial class EditorWindow
         {
             if (externalChanged || (Stamp(configPath).Length > 0 && Stamp(configPath) != knownConfig))
             {
-                var overwrite = MessageBox.Show(window,
+                var overwrite = MessageBox.Show(owner,
                     "检测到 hud-config.json 已被外部修改（例如游戏内 MFD）。\n继续保存会覆盖外部修改，是否继续？",
                     "运行时设置", MessageBoxButton.YesNo, MessageBoxImage.Warning);
                 if (overwrite != MessageBoxResult.Yes)
@@ -218,7 +222,7 @@ public sealed partial class EditorWindow
                     Margin = new Thickness(0, 0, 0, 12),
                 });
             }
-            foreach (var item in page.Items) AddItem(itemsPanel, item, cfg, page, RenderPage, SaveConfig, SetStatus, window);
+            foreach (var item in page.Items) AddItem(itemsPanel, item, cfg, page, RenderPage, SaveConfig, SetStatus, owner);
         }
 
         pageList.SelectionChanged += (_, _) =>
@@ -259,7 +263,8 @@ public sealed partial class EditorWindow
             }
         };
         timer.Start();
-        window.Closed += (_, _) => timer.Stop();
+        root.Loaded += (_, _) => timer.Start();
+        root.Unloaded += (_, _) => timer.Stop();
 
         reload.Click += (_, _) =>
         {
@@ -288,7 +293,7 @@ public sealed partial class EditorWindow
         pageList.ItemsSource = pages;
         pageList.ItemTemplate = BuildPageTemplate();
         pageList.SelectedIndex = 0;
-        window.ShowDialog();
+        return root;
     }
 
     private static DataTemplate BuildPageTemplate()

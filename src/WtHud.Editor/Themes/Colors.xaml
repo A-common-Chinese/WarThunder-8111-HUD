@@ -25,6 +25,7 @@
     <Color x:Key="AccentColor">#8DEBFF</Color>
     <Color x:Key="AccentHoverColor">#B3F4FF</Color>
     <Color x:Key="AccentPressedColor">#5CC8E8</Color>
+    <Color x:Key="SuccessColor">#7CE38B</Color>
     <Color x:Key="WarningColor">#FFD166</Color>
     <Color x:Key="DangerColor">#FF6B6B</Color>
     <Color x:Key="InfoColor">#C6E3FF</Color>
@@ -51,6 +52,7 @@
     <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
     <SolidColorBrush x:Key="AccentHoverBrush" Color="{StaticResource AccentHoverColor}" />
     <SolidColorBrush x:Key="AccentPressedBrush" Color="{StaticResource AccentPressedColor}" />
+    <SolidColorBrush x:Key="SuccessBrush" Color="{StaticResource SuccessColor}" />
     <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource WarningColor}" />
     <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource DangerColor}" />
     <SolidColorBrush x:Key="InfoBrush" Color="{StaticResource InfoColor}" />

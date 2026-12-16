@@ -24,6 +24,7 @@ public sealed partial class EditorWindow : System.Windows.Window
         BuildTree();
         InitInlineTabs();
         InitModuleDragDrop();
+        InitWorkbench();
         ProfileText.Text = "当前配置档 " + (_set.ActiveProfileId ?? "default");
         if (Environment.GetEnvironmentVariable("WTHUD_EDITOR_TOOL") == "runtime")
         {
@@ -121,6 +122,7 @@ public sealed partial class EditorWindow : System.Windows.Window
     {
         if (error is not null)
         {
+            SetProblems(new[] { "保存失败：" + error });
             System.Windows.MessageBox.Show(error, "保存失败", MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
@@ -129,6 +131,8 @@ public sealed partial class EditorWindow : System.Windows.Window
         DirtyText.Foreground = (Brush)FindResource("SuccessBrush");
         StatusText.Text = ok;
         WtHud.Customization.HudReloadSignal.Notify();
+        SetProblems(Array.Empty<string>());
+        RefreshPreview();
     }
 
     private void OnExportConfig(object sender, RoutedEventArgs e)
@@ -892,6 +896,7 @@ public sealed partial class EditorWindow : System.Windows.Window
         var error = _set.SaveAll();
         if (error is not null)
         {
+            SetProblems(new[] { "保存失败：" + error });
             System.Windows.MessageBox.Show(error, "保存失败", MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
