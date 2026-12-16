@@ -318,7 +318,7 @@
                             </DockPanel>
                             <Border Grid.Row="1" Background="#050C08" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
                                 <Viewbox Stretch="Uniform">
-                                    <Canvas x:Name="CanvasHost" Width="1280" Height="720" Background="#07130B" MouseMove="OnCanvasMouseMove" MouseLeftButtonUp="OnCanvasMouseUp" MouseLeave="OnCanvasMouseUp" />
+                                    <Canvas x:Name="CanvasHost" Width="1280" Height="720" Background="#07130B" MouseLeftButtonDown="OnCanvasBackgroundMouseDown" MouseMove="OnCanvasMouseMove" MouseLeftButtonUp="OnCanvasMouseUp" MouseLeave="OnCanvasMouseUp" />
                                 </Viewbox>
                             </Border>
                         </Grid>

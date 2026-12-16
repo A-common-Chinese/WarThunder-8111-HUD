@@ -92,7 +92,7 @@ public sealed partial class EditorWindow
                     RefreshPreview(useUnsaved: _dirty);
                 }
                 break;
-            case 1: RefreshCanvas(); break;
+            case 1: RefreshCanvasData(useUnsaved: _dirty); break;
             case 2: EnsureRuntimeSettingsHost(); break;
             case 3:
                 if (EngineUnitsHost.Content is null) EngineUnitsHost.Content = BuildEngineUnitsView();
@@ -242,6 +242,7 @@ public sealed partial class EditorWindow
             _set.Theme = snapshot.Theme;
             _set.Color = snapshot.Color;
             _set.EffectiveLayout = _set.BuildEffectiveLayout(null);
+            _canvasBoxes.Clear();
             BuildTree();
             InitInlineTabs();
             InspectorBody.Children.Clear();
@@ -252,6 +253,7 @@ public sealed partial class EditorWindow
             DirtyText.Foreground = (System.Windows.Media.Brush)FindResource("WarningBrush");
             StatusText.Text = status;
             SetProblems(Array.Empty<string>());
+            if (WorkspaceTabs.SelectedIndex == 1) RefreshCanvasData(useUnsaved: true);
             SchedulePreviewRefresh();
         }
         finally

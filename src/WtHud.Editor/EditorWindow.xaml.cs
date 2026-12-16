@@ -774,7 +774,16 @@ public sealed partial class EditorWindow : System.Windows.Window
             return;
         }
 
-        _canvasSelectedModuleId = model is HudModuleDef selectedModule ? selectedModule.Id : null;
+        _canvasSelection.Clear();
+        if (model is HudModuleDef selectedModule)
+        {
+            _canvasSelection.Add(selectedModule.Id);
+            _canvasSelectedModuleId = selectedModule.Id;
+        }
+        else
+        {
+            _canvasSelectedModuleId = null;
+        }
         HighlightCanvasSelection();
 
         switch (model)

@@ -6321,6 +6321,7 @@ public static partial class Program
             CustomContext = previewContext,
         };
         var prims = geo.Build(snap, att, w, h);
+        var rawPrims = prims.ToList();
         prims = WtHud.Customization.HudCustomizationRenderer.Apply(
             prims, previewCustom, previewContext,
             previewCal.EffectivePxPerDeg(h), aimBlend: opt.ZoomBlend);
@@ -6352,6 +6353,11 @@ public static partial class Program
 
         prims = WtHud.Customization.HudCustomizationRenderer.FilterVisible(
             prims, previewCustom, previewContext);
+
+        var previewBoxesPath = args.Length > 5 ? args[5] : null;
+        if (!string.IsNullOrEmpty(previewBoxesPath))
+            WritePreviewBoxes(previewBoxesPath, previewCustom, previewContext,
+                rawPrims, prims, previewCal.EffectivePxPerDeg(h), w, h);
 
         if (Environment.GetEnvironmentVariable("WT_PREVIEW_DUMP") == "1")
         {
