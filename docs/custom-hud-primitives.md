@@ -102,6 +102,35 @@ text | line | circle | box | cross | ring | polyline | tape
 
 配合模块自身的 `scale`（纵向/整体缩放）和 `offset`，可以做到“纵向拉大、括号收窄”。
 
+### `bankScale`（滚转刻度盘）
+
+内置 `bankScale` 现在既可做默认的“弧形刻度 + 指针/读数”，也可做参考图那种“线性刻度 + 固定索引”。
+
+| 参数 | 说明 | 默认 |
+| --- | --- | --- |
+| `linear` | `1` 线性滚转刻度 / `0` 弧形刻度 | 0 |
+| `horizontalScale` | 线性刻度横向倍率（每度像素） | 1 |
+| `rotateWithBank` | `1` 刻度随滚转滑动（固定索引） / `0` 刻度固定、指针移动 | 0 |
+| `tickSpanDeg` | 刻度范围 ±度 | 60 |
+| `tickEveryDeg` | 刻度间隔（度） | 10 |
+| `labelEveryDeg` | 数字间隔（度） | 30 |
+| `tickLenScale` | 刻度长度倍率 | 1 |
+| `labelGapDeg` | 弧形标签与刻度间距（度） | 1.2 |
+| `labelFontScale` | 标签字号倍率 | 1 |
+| `showPointer` | 显示指针/索引三角（1/0） | 1 |
+| `showReadout` | 显示滚转读数（1/0） | 1 |
+
+用法说明：
+
+- **默认弧形模式**（`linear=0`）：`radiusDeg` 决定弧半径，刻度固定，指针指向当前滚转，附数字读数；
+- **弧形随滚转模式**（`linear=0, rotateWithBank=1`）：刻度随滚转旋转，指针固定在顶部作为索引；
+- **线性随滚转模式**（`linear=1, rotateWithBank=1`）：刻度条横向滑动，中央固定符号（如 `polyline` W）作为索引；
+  - 设 `showPointer=0, showReadout=0` 可得到参考图那种只有 15 标记 + 刻度的干净盘面；
+  - 设 `showPointer=1, showReadout=1` 可额外得到顶部索引三角 + 数字滚转读数。
+
+参考图验证：bank=0 时两侧 `15`；bank=+15 时 `15` 标记滑动到中央 W；bank=-20 时反向滑动，W 保持固定。
+预览用 `WT_PREVIEW_ATT="pitch,bank"` 控制样例姿态（例如 `"8,0"`、`"8,15"`、`"8,-20"`）。
+
 ## 3. 预览样例数据注入
 
 `WtHud.exe preview` 支持环境变量覆盖样例遥测，用于对照参考图状态：
@@ -116,6 +145,7 @@ WT_PREVIEW_G     法向过载 G
 WT_PREVIEW_AOA   迎角 deg
 WT_PREVIEW_VY    升降速度 m/s
 WT_PREVIEW_FUEL  燃油 kg
+WT_PREVIEW_ATT   姿态 "pitch,bank"（如 "8,0" / "8,15" / "8,-20"）
 ```
 
 示例：
@@ -123,7 +153,7 @@ WT_PREVIEW_FUEL  燃油 kg
 ```powershell
 $env:WTHUD_DATA_DIR = "$PWD\examples\target-hud-approx"
 $env:WT_PREVIEW_HDG="230"; $env:WT_PREVIEW_IAS="1050"; $env:WT_PREVIEW_ALT="5250"
-$env:WT_PREVIEW_G="1.1"; $env:WT_PREVIEW_MACH="1.1"; $env:WT_PREVIEW_TAS="1360"; $env:WT_PREVIEW_AOA="0"
+$env:WT_PREVIEW_G="1.1"; $env:WT_PREVIEW_MACH="1.1"; $env:WT_PREVIEW_TAS="1360"; $env:WT_PREVIEW_AOA="0"; $env:WT_PREVIEW_ATT="8,0"
 .\src\WarThunderHud\bin\Release\net8.0-windows\WtHud.exe preview .\preview-check.png 1280 720 est
 ```
 
@@ -141,4 +171,4 @@ $env:WT_PREVIEW_G="1.1"; $env:WT_PREVIEW_MACH="1.1"; $env:WT_PREVIEW_TAS="1360";
 
 ## 5. 示例
 
-`examples/target-hud-approx/` 是用上述能力拼出的参考图近似布局，见其中 `README.md` 与 `preview.png`。
+`examples/target-hud-approx/` 是用上述能力拼出的参考图近似布局（含真实滚转刻度盘），见其中 `README.md`、`preview.png`，以及 `editor-shots/target-roll-strip.png` 的 0°/+15°/-20° 动态对照。

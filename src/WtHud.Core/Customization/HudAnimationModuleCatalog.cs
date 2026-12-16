@@ -58,6 +58,16 @@ public static class HudAnimationModuleCatalog
                 new("aimRadiusDeg", "瞄准半径", 17.2),
                 new("tickSpanDeg", "刻度范围", 60.0),
                 new("aimCenterUpDeg", "瞄准上移", 0.5),
+                new("tickEveryDeg", "刻度间隔（度）", 10.0),
+                new("labelEveryDeg", "数字间隔（度）", 30.0),
+                new("tickLenScale", "刻度长度倍率", 1.0),
+                new("labelGapDeg", "标签间距（度）", 1.2),
+                new("labelFontScale", "标签字号倍率", 1.0),
+                new("showPointer", "显示当前滚转指针（1/0）", 1.0),
+                new("showReadout", "显示滚转读数（1/0）", 1.0),
+                new("rotateWithBank", "随滚转旋转刻度盘（1/0）", 0.0),
+                new("linear", "线性滚转刻度（1=线性 / 0=弧形）", 0.0),
+                new("horizontalScale", "线性刻度横向倍率", 1.0),
             ],
         };
 

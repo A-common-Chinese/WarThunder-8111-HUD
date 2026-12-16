@@ -393,7 +393,9 @@ EditorDocument
 - `tape` 可配置滚动刻度带（数值表达式、标签格式、刻度/标签步长、像素/单位、当前值框/单位/次级读数开关）；
 - `pitchLadder` 独立横向倍率：`bracketScale/gapScale/labelGapScale/hookScale/labelFontScale/maxRungDeg`；
 - `heading` 可配置：`labelEveryDeg/tickEveryDeg/showValue/valueTens/showCurrentMark/labelFontScale`；
-- `preview` 样例数据注入：`WT_PREVIEW_IAS/TAS/MACH/ALT/HDG/G/AOA/VY/FUEL`；
+- `bankScale` 可配置为真实滚转刻度盘：`linear`（线性/弧形）、`horizontalScale`、`rotateWithBank`（刻度随滚转滑动、固定索引）、`tickEveryDeg/labelEveryDeg/tickSpanDeg/tickLenScale/labelFontScale`、`showPointer/showReadout`；
+- `preview` 样例数据注入：`WT_PREVIEW_IAS/TAS/MACH/ALT/HDG/G/AOA/VY/FUEL`，以及 `WT_PREVIEW_ATT="pitch,bank"`；
+- 滚转刻度盘验证：`bank=0` 两侧 15；`bank=+15` 的 15 标记对齐中央 W；`bank=-20` 反向滑动，W 固定（见 `editor-shots/target-roll-strip.png`）；
 - 编辑器：新图元字段、`复制图元`、`阵列…`、`折线（W 形）` 与 `刻度带` 模板；
 - 校验器接受新图元；
 - 验证示例：`examples/target-hud-approx/`（对比图 `editor-shots/target-layout-compare.png`）。
@@ -404,7 +406,8 @@ EditorDocument
 - 多选对齐按选区外接框，不是吸附网格/参考线；
 - HUD 单元编辑仍是动作弹窗，未内联到 Inspector；
 - 画布与机型配置档覆盖层尚未联动；
-- 无辉光/粗体字效；参考图 `H4914/760.0` 的字段语义未定，示例用 `alt/tas` 绑定。
+- 无辉光/粗体字效；参考图 `H4914/760.0` 的字段语义未定，示例用 `alt/tas` 绑定；`+66 H` 的 `+66` 为字面量；
+- 参考图 15 标记已实现为真实滚转刻度盘（`bankScale` 线性随滚转 + W 固定索引），不是静态文字。
 
 ### Phase 4：自定义页面、变量与功能（已完成）
 

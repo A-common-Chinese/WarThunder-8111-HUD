@@ -5985,26 +5985,6 @@ public static partial class Program
                 && double.TryParse(raw, NumberStyles.Any, CultureInfo.InvariantCulture, out var value)
                 && double.IsFinite(value) ? value : fallback;
         }
-        var snap = new TelemetrySnapshot
-        {
-            Valid = true,
-            InFlight = true,
-            VehicleType = "j_16",
-            IasKmh = EnvPreview("WT_PREVIEW_IAS", 912),
-            TasKmh = EnvPreview("WT_PREVIEW_TAS", 1044),
-            Mach = EnvPreview("WT_PREVIEW_MACH", 0.87),
-            AltM = EnvPreview("WT_PREVIEW_ALT", 3520),
-            VyMs = EnvPreview("WT_PREVIEW_VY", 12.4),
-            AoaDeg = EnvPreview("WT_PREVIEW_AOA", 5.2),
-            AosDeg = 1.1,
-            NyG = EnvPreview("WT_PREVIEW_G", 2.4),
-            RollRateDegS = 0,
-            HeadingDeg = EnvPreview("WT_PREVIEW_HDG", 275),
-            FuelKg = EnvPreview("WT_PREVIEW_FUEL", 4100),
-            Fuel0Kg = 9400,
-            Caps = new Capabilities { IndicatorKeyCount = 29 },
-        };
-
         AttitudeSolution att = variant switch
         {
             "game" => new AttitudeSolution { PitchDeg = 8.0, BankDeg = 24.0, Source = AttitudeSource.Game, Confidence = 1 },
@@ -6027,6 +6007,28 @@ public static partial class Program
                 Confidence = 1,
             };
         }
+
+        var snap = new TelemetrySnapshot
+        {
+            Valid = true,
+            InFlight = true,
+            VehicleType = "j_16",
+            IasKmh = EnvPreview("WT_PREVIEW_IAS", 912),
+            TasKmh = EnvPreview("WT_PREVIEW_TAS", 1044),
+            Mach = EnvPreview("WT_PREVIEW_MACH", 0.87),
+            AltM = EnvPreview("WT_PREVIEW_ALT", 3520),
+            VyMs = EnvPreview("WT_PREVIEW_VY", 12.4),
+            AoaDeg = EnvPreview("WT_PREVIEW_AOA", 5.2),
+            AosDeg = 1.1,
+            NyG = EnvPreview("WT_PREVIEW_G", 2.4),
+            RollRateDegS = 0,
+            HeadingDeg = EnvPreview("WT_PREVIEW_HDG", 275),
+            PitchDeg = envAtt is { Length: > 0 } ? att.PitchDeg : null,
+            BankDeg = envAtt is { Length: > 0 } ? att.BankDeg : null,
+            FuelKg = EnvPreview("WT_PREVIEW_FUEL", 4100),
+            Fuel0Kg = 9400,
+            Caps = new Capabilities { IndicatorKeyCount = 29 },
+        };
 
         var opt = new HudOptions();
         var previewEngineLegacy = Environment.GetEnvironmentVariable("WTHUD_ENGINE_HUD") == "1";

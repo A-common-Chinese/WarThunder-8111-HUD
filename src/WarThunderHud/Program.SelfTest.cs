@@ -4872,6 +4872,59 @@ public static partial class Program
         Check("custom shapes: polyline and tape accepted",
             shapeErrors.All(e => !e.Contains("未知图元")));
 
+        // Roll scale: the linear roll dial slides with bank while the index stays fixed.
+        var rollLayout = WtHud.Customization.HudDefaults.CreateLayout();
+        var rollModule = rollLayout.Modules["bankScale"];
+        rollModule.Enabled = true;
+        rollModule.Offset = new WtHud.Customization.HudOffset(0, -14.9);
+        rollModule.Parameters["linear"] = 1;
+        rollModule.Parameters["rotateWithBank"] = 1;
+        rollModule.Parameters["tickSpanDeg"] = 15;
+        rollModule.Parameters["tickEveryDeg"] = 5;
+        rollModule.Parameters["labelEveryDeg"] = 15;
+        rollModule.Parameters["showPointer"] = 0;
+        rollModule.Parameters["showReadout"] = 0;
+        var rollSet = new WtHud.Customization.HudCustomizationSet
+        {
+            Layout = rollLayout,
+            Text = WtHud.Customization.HudDefaults.CreateText(),
+            Theme = WtHud.Customization.HudDefaults.CreateTheme(),
+            BaseDirectory = Environment.CurrentDirectory,
+            EffectiveLayout = rollLayout,
+        };
+        var rollSnap = new TelemetrySnapshot
+        {
+            Valid = true, InFlight = true, HeadingDeg = 230, IasKmh = 1050, TasKmh = 1360,
+            Mach = 1.1, AltM = 5250, NyG = 1.1, AoaDeg = 0,
+        };
+        var rollGeo = new HudGeometry(new HudOptions(), new HudCalibration { VerticalFovDeg = 45 })
+        {
+            Customization = rollSet,
+            CustomContext = new WtHud.Customization.HudEvalContext { Snapshot = rollSnap },
+        };
+        List<HudPrim> RollPrims(double bank)
+        {
+            var snap = new TelemetrySnapshot
+            {
+                Valid = true, InFlight = true, HeadingDeg = 230, IasKmh = 1050, TasKmh = 1360,
+                Mach = 1.1, AltM = 5250, NyG = 1.1, AoaDeg = 0, PitchDeg = 8, BankDeg = bank,
+            };
+            rollGeo.CustomContext = new WtHud.Customization.HudEvalContext { Snapshot = snap };
+            return rollGeo.Build(snap,
+                new AttitudeSolution { PitchDeg = 8, BankDeg = bank, Source = AttitudeSource.Estimated, Confidence = 1 },
+                1280, 720);
+        }
+        static List<double> RollLabelX(List<HudPrim> prims) => prims
+            .Where(p => p.ModuleId == "bankScale" && p.Kind == HudPrimKind.Text && p.Text == "15")
+            .Select(p => p.Points[0].X).ToList();
+        var rollAt0 = RollLabelX(RollPrims(0));
+        var rollAt15 = RollLabelX(RollPrims(15));
+        Check("roll dial: bank 15 aligns the 15 mark with the center index",
+            rollAt15.Any(x => Math.Abs(x - 640) < 2)
+            && rollAt0.Any(x => Math.Abs(x - 400) < 2)
+            && rollAt0.Any(x => Math.Abs(x - 880) < 2)
+            && rollAt0.All(x => Math.Abs(x - 640) > 100));
+
         var featureDefaults = new HudFeatureFile();
         var mfdEnginePage = WtHud.UI.Mfd.MfdPages.Build().First(p => p.Key == "engine");
         Check("engine: shared feature switches match feature file and MFD quick subset",

@@ -1,23 +1,30 @@
-﻿# Target HUD 近似布局示例
+# Target HUD 近似布局示例
 
-这是用当前引擎/编辑器的**自定义图元**搓出来的参考图近似布局。
+这是用当前引擎/编辑器的**自定义图元 + 可配置内置模块**拼出的参考图近似布局，包含真实可用的滚转刻度盘。
 
 ![preview](preview.png)
 
-对比图见仓库 `editor-shots/target-layout-compare.png`。
+对比图见 `editor-shots/target-layout-compare.png`；滚转刻度盘 0° / +15° / -20° 动态对照见
+`editor-shots/target-roll-strip.png`。
 
 ## 用到的能力
 
 - 内置 `heading`：`labelEveryDeg=10`、`tickEveryDeg=5`、`showValue=0`、`showCurrentMark=0`，得到 22/23/24 式 2 位航向条；
 - 内置 `pitchLadder`：`bracketScale/gapScale/labelGapScale/hookScale` 独立压缩括号，`maxRungDeg=10` 只保留 10/5 梯级；
+- 内置 `bankScale` 滚转刻度盘（本示例的核心）：
+  - `linear=1`：线性滚转刻度，`tickSpanDeg=15`、`tickEveryDeg=5`、`labelEveryDeg=15`，两侧 15 标记 + 5° 刻度；
+  - `rotateWithBank=1`：刻度盘随滚转滑动，中央 W 折线为**固定基准**；
+  - `showPointer=0`、`showReadout=0`：参考图无三角指针/读数，用 W 作为固定索引；
+  - bank=0 时 15 在两侧；bank=+15 时 15 标记对齐 W；bank=-20 时刻度盘反向滑动；
+  - 若想要指针+数字读数，把 `showPointer/showReadout` 改为 1；若想要弧形刻度盘，把 `linear` 改为 0；
 - 自定义 `tape` 图元：
   - `target.speedTape`：`value=ias/10`，标签 110/105/100，`labelFormat=0`；
   - `target.altTape`：`value=alt/1000`，标签 05.5/05.0，`labelFormat=00.0`；
 - 自定义 `polyline` 图元：
-  - `target.w`：真正的双 V 折线；
+  - `target.w`：真正的双 V 折线（滚转刻度盘固定索引）；
   - `target.reticle` 下方虚线十字：`dashDeg/gapDeg`；
-- 自定义文本：`target.dataTL`（G/M/TS）、`target.dataTR`（H/TAS）、`target.aoa`、`target.href`、`target.is`、`target.b`、`target.bank15`；
-- 预览样例数据注入：`WT_PREVIEW_*`。
+- 自定义文本：`target.dataTL`（G/M/TS）、`target.dataTR`（H/TAS）、`target.aoa`、`target.href`、`target.is`、`target.b`；
+- 预览样例数据注入：`WT_PREVIEW_*`、`WT_PREVIEW_ATT`。
 
 ## 预览
 
@@ -32,6 +39,7 @@ $env:WT_PREVIEW_G    = "1.1"
 $env:WT_PREVIEW_MACH = "1.1"
 $env:WT_PREVIEW_TAS  = "1360"
 $env:WT_PREVIEW_AOA  = "0"
+$env:WT_PREVIEW_ATT  = "8,0"       # pitch,bank；改 "8,15" / "8,-20" 看滚转刻度盘转动
 .\src\WarThunderHud\bin\Release\net8.0-windows\WtHud.exe preview .\preview-check.png 1280 720 est
 ```
 
@@ -42,16 +50,16 @@ $env:WTHUD_DATA_DIR = "$PWD\examples\target-hud-approx"
 .\src\WtHud.Editor\bin\Release\net8.0-windows\WtHud.Editor.exe
 ```
 
-编辑器会自动生成 `hud-project.json`；树中可以看到 `target.*` 自定义模块，可直接改偏移、参数、图元表达式，画布可拖拽，预览/校验/撤销均可用。
+编辑器会自动生成 `hud-project.json`；树中可以看到 `target.*` 自定义模块与 `bankScale`，可直接改偏移、参数、图元表达式，画布可拖拽，预览/校验/撤销均可用。
 
 ## 与参考图的差异
 
-- 参考图 `H4914` / `760.0` 与当前 `H5250` / `1360.0` 不一致：这两个字段在参考图中的语义不确定
+- 参考图 `H4914 / 760.0` 与当前 `H5250 / 1360.0` 不一致：这两个字段在参考图中的语义不确定
   （可能是高度/指示空速等不同字段），当前示例分别绑定 `alt` 和 `tas`；
   可在 `target.dataTR` 中改成别的表达式或字段。
+- `+66 H` 的 `+66` 在参考图中的数据源不确定，当前是字面量；可在 `target.href` 中改成真实表达式/变量。
 - 参考图有辉光/粗体字效；当前渲染是纯绿色 Consolas，无发光。
-- 参考图 15 标记在两侧；本示例用 `target.bank15` 文字 + 短刻度实现，未实现真正的滚转刻度盘。
-- 参考图准星下方虚线十字用 `polyline + dashDeg/gapDeg` 近似。
+- 滚转刻度盘按参考图采用**线性**刻度 + W 固定索引；内置弧形刻度盘仍可用（`linear=0`）。
 
 ## 能力文档
 

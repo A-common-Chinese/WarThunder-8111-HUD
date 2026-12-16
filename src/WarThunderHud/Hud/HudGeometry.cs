@@ -1428,12 +1428,93 @@ public sealed class HudGeometry
         // screen instead of sitting near the boresight.
         double cy = cyIn - _bankCenterUpPx;
         double r = _bankRadiusDeg * pxDeg;
-        int bankSpan = (int)Math.Round(ModuleParam("bankScale", "tickSpanDeg", 60.0));
-        for (int a = -bankSpan; a <= bankSpan; a += 10)
+        double tickSpan = Math.Max(1, ModuleParam("bankScale", "tickSpanDeg", 60.0));
+        double tickEvery = Math.Max(1, ModuleParam("bankScale", "tickEveryDeg", 10.0));
+        double labelEvery = Math.Max(tickEvery, ModuleParam("bankScale", "labelEveryDeg", 30.0));
+        double tickLenScale = Math.Max(0.05, ModuleParam("bankScale", "tickLenScale", 1.0));
+        double labelGapDeg = Math.Max(0, ModuleParam("bankScale", "labelGapDeg", 1.2));
+        double labelFont = font * Math.Max(0.2, ModuleParam("bankScale", "labelFontScale", 1.0));
+        double showPointer = ModuleParam("bankScale", "showPointer", 1.0);
+        double showReadout = ModuleParam("bankScale", "showReadout", 1.0);
+        // Rotating roll scale: the ticks/labels turn with the aircraft while a fixed index
+        // (e.g. a W/waterline glyph at the top) marks the current bank.
+        double rotateWithBank = ModuleParam("bankScale", "rotateWithBank", 0.0);
+        double linear = ModuleParam("bankScale", "linear", 0.0);
+        double horizontalScale = Math.Max(0.05, ModuleParam("bankScale", "horizontalScale", 1.0));
+        double scaleRotation = rotateWithBank > 0.5 ? att.BankDeg : 0.0;
+        // When the scale rotates, keep the pointer fixed at the top as the index.
+        double pointerAngle = rotateWithBank > 0.5
+            ? 0.0
+            : Math.Clamp(att.BankDeg, -tickSpan, tickSpan);
+
+        if (linear > 0.5)
         {
-            double ang = (-90 + a) * Deg2Rad;
-            bool major = a == 0 || Math.Abs(a) == 30 || Math.Abs(a) == 60;
-            double len = (major ? 1.0 : 0.55) * pxDeg;
+            // Linear roll scale: a horizontal bar of ticks/labels that slides with bank.
+            // Useful with a fixed index glyph (e.g. a W/waterline) below it.
+            for (double a = -tickSpan; a <= tickSpan + 1e-9; a += tickEvery)
+            {
+                double x = cx + (a - scaleRotation) * pxDeg * horizontalScale;
+                bool labeled = Math.Abs(a % labelEvery) < 0.01;
+                bool major = a == 0 || labeled;
+                double len = (major ? 1.15 : 0.70) * pxDeg * tickLenScale;
+                prims.Add(new HudPrim
+                {
+                    Kind = HudPrimKind.Line,
+                    Width = line,
+                    Color = Fade(_opt.Color, alpha * (major ? 1.0 : 0.65)),
+                    Points = { (x, cy - len / 2), (x, cy + len / 2) },
+                });
+                if (labeled && Math.Abs(a) > 0.001)
+                {
+                    prims.Add(new HudPrim
+                    {
+                        Kind = HudPrimKind.Text,
+                        Text = Math.Abs(a).ToString("0"),
+                        Align = HudAlign.Center,
+                        FontSize = labelFont,
+                        Color = Fade(_opt.Color, alpha * 0.8),
+                        Points = { (x, cy) },
+                    });
+                }
+            }
+            if (showPointer > 0.5)
+            {
+                double tri = 0.8 * pxDeg;
+                prims.Add(new HudPrim
+                {
+                    Kind = HudPrimKind.Polyline,
+                    Width = line,
+                    Color = Fade(_opt.WarnColor, alpha),
+                    Points =
+                    {
+                        (cx, cy + tri * 1.6),
+                        (cx - tri, cy + tri * 0.4),
+                        (cx + tri, cy + tri * 0.4),
+                        (cx, cy + tri * 1.6),
+                    },
+                });
+                if (showReadout > 0.5)
+                {
+                    prims.Add(new HudPrim
+                    {
+                        Kind = HudPrimKind.Text,
+                        Text = Math.Round(Math.Abs(att.BankDeg)).ToString("0"),
+                        Align = HudAlign.Center,
+                        FontSize = font * 0.78,
+                        Color = Fade(_opt.WarnColor, alpha),
+                        Points = { (cx, cy + tri * 2.8) },
+                    });
+                }
+            }
+            return;
+        }
+
+        for (double a = -tickSpan; a <= tickSpan + 1e-9; a += tickEvery)
+        {
+            double ang = (-90 + a - scaleRotation) * Deg2Rad;
+            bool labeled = Math.Abs(a % labelEvery) < 0.01;
+            bool major = a == 0 || labeled;
+            double len = (major ? 1.0 : 0.55) * pxDeg * tickLenScale;
             prims.Add(new HudPrim
             {
                 Kind = HudPrimKind.Line,
@@ -1445,23 +1526,25 @@ public sealed class HudGeometry
                     (cx + Math.Cos(ang) * (r + len), cy + Math.Sin(ang) * (r + len)),
                 },
             });
-            if (major && a != 0)
+            if (labeled && Math.Abs(a) > 0.001)
             {
-                double tr = r + len + 1.2 * pxDeg;
+                double tr = r + len + labelGapDeg * pxDeg;
                 prims.Add(new HudPrim
                 {
                     Kind = HudPrimKind.Text,
-                    Text = Math.Abs(a).ToString(),
+                    Text = Math.Abs(a).ToString("0"),
                     Align = HudAlign.Center,
-                    FontSize = font,
+                    FontSize = labelFont,
                     Color = Fade(_opt.Color, alpha * 0.8),
                     Points = { (cx + Math.Cos(ang) * tr, cy + Math.Sin(ang) * tr) },
                 });
             }
         }
 
+        if (showPointer <= 0.5) return;
+
         // current bank pointer
-        double pa = (-90 + Math.Clamp(att.BankDeg, -60, 60)) * Deg2Rad;   // clamped bank pointer (as before)
+        double pa = (-90 + pointerAngle) * Deg2Rad;
         double tipR = r - 1.6 * pxDeg;
         double baseR = r - 3.9 * pxDeg;
         double hw = 0.9 * pxDeg;
@@ -1475,6 +1558,8 @@ public sealed class HudGeometry
             Color = Fade(_opt.WarnColor, alpha),
             Points = { (tx, ty), (bx + px, by + py), (bx - px, by - py), (tx, ty) },
         });
+
+        if (showReadout <= 0.5) return;
 
         // Bank pointer interior: full roll magnitude on top, upright/inverted sign underneath.
         // "+" = belly down (normal), "-" = belly up (inverted).
