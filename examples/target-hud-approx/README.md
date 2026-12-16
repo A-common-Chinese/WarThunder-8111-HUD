@@ -15,6 +15,9 @@
   - `linear=1`：线性滚转刻度，`tickSpanDeg=15`、`tickEveryDeg=5`、`labelEveryDeg=15`，两侧 15 标记 + 5° 刻度；
   - `rotateWithBank=0`：15/5° 刻度固定，作为滚转参考；
   - `showPointer=0`、`showReadout=0`：参考图无三角指针/读数；
+- 飞行矢量标志 FPM（内置 `fpm`）：
+  - 圆环 + 两侧短翼 + 上方短刻度；随 `AoS` 横向、`AoA` 纵向偏移；
+  - 不使用固定十字准星；若想放大，可调 `fpm` 的 `scale`；
 - 滚转指示器 W（`target.w`）：
   - 开放的双 V `polyline` 折线（无顶边闭合线）；`rotation` 槽表达式 `bank`，随滚转转动，提示飞机姿态；
   - bank=0 时 W 水平；bank=+15 时 W 顺时针转 15°；bank=-20 时逆时针转 20°；
@@ -25,7 +28,6 @@
   - `target.altTape`：`value=alt/1000`，标签 05.5/05.0，`labelFormat=00.0`；
 - 自定义 `polyline` 图元：
   - `target.w`：真正的双 V 折线，`rotation=bank`，随滚转转动；
-  - `target.reticle` 下方虚线十字：`dashDeg/gapDeg`；
 - 自定义文本与数据绑定：
   - `target.dataTL`：G（`ny`）、M（`mach`）、TS（`tas`）；
   - `target.dataTR`：`H` = 海拔高度（`alt`）；`760.0` = 雷达高度（`radioAlt`）；
