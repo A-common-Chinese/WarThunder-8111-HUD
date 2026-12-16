@@ -21,7 +21,7 @@ public sealed partial class EditorWindow
     private void OnMfdPages(object sender, RoutedEventArgs e)
     {
         MfdPagesHost.Content = BuildMfdPagesView();
-        WorkspaceTabs.SelectedIndex = 3;
+        WorkspaceTabs.SelectedIndex = 4;
     }
 
     private FrameworkElement BuildMfdPagesView()

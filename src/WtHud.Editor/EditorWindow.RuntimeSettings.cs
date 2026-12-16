@@ -23,7 +23,7 @@ public sealed partial class EditorWindow
     private void OnRuntimeSettings(object sender, RoutedEventArgs e)
     {
         EnsureRuntimeSettingsHost();
-        WorkspaceTabs.SelectedIndex = 1;
+        WorkspaceTabs.SelectedIndex = 2;
     }
 
     private void EnsureRuntimeSettingsHost()

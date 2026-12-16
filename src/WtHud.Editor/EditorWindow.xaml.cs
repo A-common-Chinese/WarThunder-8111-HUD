@@ -706,14 +706,16 @@ public sealed partial class EditorWindow : System.Windows.Window
         StatusText.Text = "已添加模块：" + ModuleName(moduleId) + " → " + module.Group;
     }
 
-    private void SelectModule(string moduleId)
+    private TreeViewItem? SelectModule(string moduleId)
     {
+        TreeViewItem? found = null;
         bool Visit(ItemCollection items)
         {
             foreach (TreeViewItem item in items)
             {
                 if (item.Tag is HudModuleDef module && module.Id == moduleId)
                 {
+                    found = item;
                     item.IsSelected = true;
                     item.BringIntoView();
                     return true;
@@ -727,6 +729,7 @@ public sealed partial class EditorWindow : System.Windows.Window
             return false;
         }
         Visit(Tree.Items);
+        return found;
     }
 
     private void BuildTree()
@@ -759,6 +762,7 @@ public sealed partial class EditorWindow : System.Windows.Window
             Tree.Items.Add(groupItem);
         }
         ApplyTreeFilter();
+        RefreshCanvas();
     }
 
     private void OnTreeSelected(object sender, RoutedPropertyChangedEventArgs<object> e)
@@ -769,6 +773,9 @@ public sealed partial class EditorWindow : System.Windows.Window
             InspectorTitle.Text = "选择一个节点";
             return;
         }
+
+        _canvasSelectedModuleId = model is HudModuleDef selectedModule ? selectedModule.Id : null;
+        HighlightCanvasSelection();
 
         switch (model)
         {

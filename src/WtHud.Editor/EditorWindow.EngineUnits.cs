@@ -14,7 +14,7 @@ public sealed partial class EditorWindow
     private void OnEngineUnits(object sender, RoutedEventArgs e)
     {
         EngineUnitsHost.Content = BuildEngineUnitsView();
-        WorkspaceTabs.SelectedIndex = 2;
+        WorkspaceTabs.SelectedIndex = 3;
     }
 
     private FrameworkElement BuildEngineUnitsView()

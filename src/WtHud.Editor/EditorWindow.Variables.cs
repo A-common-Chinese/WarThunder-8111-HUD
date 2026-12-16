@@ -21,7 +21,7 @@ public sealed partial class EditorWindow
     private void OnEngineVariables(object sender, RoutedEventArgs e)
     {
         VariablesHost.Content = BuildVariablesView();
-        WorkspaceTabs.SelectedIndex = 4;
+        WorkspaceTabs.SelectedIndex = 5;
     }
 
     private FrameworkElement BuildVariablesView()

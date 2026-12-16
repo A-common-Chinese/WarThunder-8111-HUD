@@ -76,14 +76,13 @@ public sealed partial class EditorWindow
     {
         if (!ReferenceEquals(e.Source, WorkspaceTabs) || InspectorPanel is null) return;
         var index = WorkspaceTabs.SelectedIndex;
-        var preview = index == 0;
-        // Tool tabs (runtime settings, units, MFD pages, variables, features) bring their own
-        // content; give them the full width and hide the layout Inspector.
-        InspectorPanel.Visibility = preview ? Visibility.Visible : Visibility.Collapsed;
-        InspectorSplitter.Visibility = preview ? Visibility.Visible : Visibility.Collapsed;
-        InspectorColumn.Width = preview ? new GridLength(320) : new GridLength(0);
-        InspectorColumn.MinWidth = preview ? 260 : 0;
-        InspectorColumn.MaxWidth = preview ? 520 : 0;
+        var inspect = index is 0 or 1;
+        // Preview and canvas keep the Inspector; tool tabs bring their own content.
+        InspectorPanel.Visibility = inspect ? Visibility.Visible : Visibility.Collapsed;
+        InspectorSplitter.Visibility = inspect ? Visibility.Visible : Visibility.Collapsed;
+        InspectorColumn.Width = inspect ? new GridLength(320) : new GridLength(0);
+        InspectorColumn.MinWidth = inspect ? 260 : 0;
+        InspectorColumn.MaxWidth = inspect ? 520 : 0;
         switch (index)
         {
             case 0:
@@ -93,17 +92,18 @@ public sealed partial class EditorWindow
                     RefreshPreview(useUnsaved: _dirty);
                 }
                 break;
-            case 1: EnsureRuntimeSettingsHost(); break;
-            case 2:
+            case 1: RefreshCanvas(); break;
+            case 2: EnsureRuntimeSettingsHost(); break;
+            case 3:
                 if (EngineUnitsHost.Content is null) EngineUnitsHost.Content = BuildEngineUnitsView();
                 break;
-            case 3:
+            case 4:
                 if (MfdPagesHost.Content is null) OnMfdPages(this, new RoutedEventArgs());
                 break;
-            case 4:
+            case 5:
                 if (VariablesHost.Content is null) VariablesHost.Content = BuildVariablesView();
                 break;
-            case 5:
+            case 6:
                 if (EngineFeaturesHost.Content is null) EngineFeaturesHost.Content = BuildEngineFeaturesView();
                 break;
         }

@@ -296,6 +296,33 @@
                             </Border>
                         </Grid>
                     </TabItem>
+                    <TabItem Header="HUD 画布">
+                        <Grid Margin="12">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="左对齐" Tag="left" Click="OnCanvasAlign" Margin="0,0,6,0" Padding="8,4" />
+                                    <Button Content="水平居中" Tag="hcenter" Click="OnCanvasAlign" Margin="0,0,6,0" Padding="8,4" />
+                                    <Button Content="右对齐" Tag="right" Click="OnCanvasAlign" Margin="0,0,6,0" Padding="8,4" />
+                                    <Button Content="顶对齐" Tag="top" Click="OnCanvasAlign" Margin="0,0,6,0" Padding="8,4" />
+                                    <Button Content="垂直居中" Tag="vcenter" Click="OnCanvasAlign" Margin="0,0,6,0" Padding="8,4" />
+                                    <Button Content="底对齐" Tag="bottom" Click="OnCanvasAlign" Margin="0,0,6,0" Padding="8,4" />
+                                    <Button Content="复制模块" Click="OnCanvasDuplicate" Margin="0,0,6,0" Padding="8,4" />
+                                    <Button Content="显示/隐藏" Click="OnCanvasToggleVisible" Margin="0,0,6,0" Padding="8,4" />
+                                    <ComboBox x:Name="CanvasGroupCombo" Width="160" Margin="0,0,6,0" SelectionChanged="OnCanvasGroupChanged" />
+                                    <Button Content="重置偏移" Click="OnCanvasResetOffset" Padding="8,4" />
+                                </StackPanel>
+                            </DockPanel>
+                            <Border Grid.Row="1" Background="#050C08" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
+                                <Viewbox Stretch="Uniform">
+                                    <Canvas x:Name="CanvasHost" Width="1280" Height="720" Background="#07130B" MouseMove="OnCanvasMouseMove" MouseLeftButtonUp="OnCanvasMouseUp" MouseLeave="OnCanvasMouseUp" />
+                                </Viewbox>
+                            </Border>
+                        </Grid>
+                    </TabItem>
                     <TabItem Header="运行时设置（MFD）">
                         <ContentControl x:Name="RuntimeSettingsHost" Margin="12" />
                     </TabItem>

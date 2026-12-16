@@ -15,7 +15,7 @@ public sealed partial class EditorWindow
     private void OnEngineFeatures(object sender, RoutedEventArgs e)
     {
         EngineFeaturesHost.Content = BuildEngineFeaturesView();
-        WorkspaceTabs.SelectedIndex = 5;
+        WorkspaceTabs.SelectedIndex = 6;
     }
 
     private FrameworkElement BuildEngineFeaturesView()
