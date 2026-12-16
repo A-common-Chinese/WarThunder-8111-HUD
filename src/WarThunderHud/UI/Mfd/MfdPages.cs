@@ -626,13 +626,9 @@ internal static class MfdPages
         MenuKey = "page.engine",
         MenuHintKey = "menu.hint.engine",
         Items =
-        {
-            EngineToggle("row.engineFormation", "formation"),
-            EngineToggle("row.engineTapes", "tapes"),
-            EngineToggle("row.engineData", "dataBlock"),
-            EngineToggle("row.engineAlerts", "alerts"),
-            EngineToggle("row.engineNavigation", "navigation"),
-            EngineToggle("row.engineCustom", "custom"),
+        [
+            // Quick in-game subset from the shared switch list; the editor shows all of them.
+            .. HudFeatureSwitches.Quick.Select(s => EngineToggle(s.MfdLabelKey, s.Id)),
             Info("row.engineState", _ =>
             {
                 var file = HudFeatureFile.Load(WtHud.AppPaths.DataDirectory);
@@ -640,7 +636,7 @@ internal static class MfdPages
                 return $"{count} ON / RESTART";
             }),
             Info("row.engineFile", _ => HudFeatureFile.FileName),
-        },
+        ],
     };
 
     private static MfdItem EngineToggle(string label, string featureId) =>

@@ -202,6 +202,7 @@
                 <MenuItem x:Name="UpdateCheckMenuItem" Header="启动时检查更新" IsCheckable="True" Click="OnToggleUpdateCheck" />
             </MenuItem>
             <MenuItem Header="引擎工作台">
+                <MenuItem Header="运行时设置（MFD）…" Click="OnRuntimeSettings" />
                 <MenuItem Header="HUD 单元…" Click="OnEngineUnits" />
                 <MenuItem Header="MFD 自定义页面…" Click="OnMfdPages" />
                 <MenuItem Header="变量…" Click="OnEngineVariables" />

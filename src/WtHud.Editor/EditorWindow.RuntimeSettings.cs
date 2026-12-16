@@ -1,0 +1,540 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 A-common-Chinese
+// This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
+
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using WtHud.Hud;
+using WtHud.UI;
+using WtHud.UI.Mfd;
+
+namespace WtHud.UI.EditorWpf;
+
+/// <summary>
+/// Runtime MFD settings operated from the desktop editor. It reuses the exact MfdPages/MfdItem
+/// definitions that drive the in-game MFD, so values/IDs/choices and save targets stay identical.
+/// The editor shows every setting; MFD remains the in-game quick surface.
+/// </summary>
+public sealed partial class EditorWindow
+{
+    private void OnRuntimeSettings(object sender, RoutedEventArgs e)
+    {
+        HudConfig cfg;
+        List<MfdPage> pages;
+        try
+        {
+            EditScope.UseGlobal();
+            cfg = HudConfig.Load();
+            pages = MfdPages.Build();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "无法载入 MFD 设置：\n" + ex.Message, "运行时设置",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+
+        var window = new Window
+        {
+            Owner = this,
+            Title = "MFD 运行时设置 · 编辑器内操作（与游戏内 MFD 同一套设置）",
+            Width = 1260,
+            Height = 840,
+            MinWidth = 860,
+            MinHeight = 560,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = EditorUi.Background,
+            Foreground = EditorUi.Text,
+        };
+
+        var status = new TextBlock
+        {
+            Foreground = EditorUi.Muted,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(12, 0, 0, 0),
+            TextWrapping = TextWrapping.Wrap,
+        };
+
+        var pageList = new ListBox
+        {
+            Background = EditorUi.Panel,
+            Foreground = EditorUi.Text,
+            BorderBrush = EditorUi.Border,
+            Margin = new Thickness(0, 0, 12, 0),
+        };
+        var scroll = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        };
+        var itemsPanel = new StackPanel { Margin = new Thickness(4, 0, 10, 16) };
+        scroll.Content = itemsPanel;
+
+        var root = new Grid { Margin = new Thickness(16) };
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(200) });
+        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        var header = new TextBlock
+        {
+            Text = "这里直接操作游戏内 MFD 的设置页：与游戏内 MFD 共用同一套定义、row id 和 hud-config.json。\n" +
+                   "编辑器显示全部设置；游戏内 MFD 是同一套设置的快捷入口。",
+            Foreground = EditorUi.Muted,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 12),
+        };
+        Grid.SetColumnSpan(header, 2);
+        Grid.SetRow(header, 0);
+        root.Children.Add(header);
+
+        Grid.SetRow(pageList, 1);
+        Grid.SetColumn(pageList, 0);
+        root.Children.Add(pageList);
+        Grid.SetRow(scroll, 1);
+        Grid.SetColumn(scroll, 1);
+        root.Children.Add(scroll);
+
+        var footer = new DockPanel { Margin = new Thickness(0, 12, 0, 0) };
+        Grid.SetRow(footer, 2);
+        Grid.SetColumnSpan(footer, 2);
+        var close = new Button
+        {
+            Content = "关闭",
+            Padding = new Thickness(14, 6, 14, 6),
+            Background = EditorUi.Panel,
+            Foreground = EditorUi.Text,
+            BorderBrush = EditorUi.Border,
+        };
+        close.Click += (_, _) => window.Close();
+        var reload = new Button
+        {
+            Content = "重新载入",
+            Padding = new Thickness(14, 6, 14, 6),
+            Margin = new Thickness(0, 0, 8, 0),
+            Background = EditorUi.Panel,
+            Foreground = EditorUi.Text,
+            BorderBrush = EditorUi.Border,
+        };
+        DockPanel.SetDock(close, Dock.Right);
+        footer.Children.Add(close);
+        footer.Children.Add(reload);
+        footer.Children.Add(status);
+        root.Children.Add(footer);
+
+        window.Content = root;
+
+        void SetStatus(string text, bool error = false)
+        {
+            status.Foreground = error ? EditorUi.Warning : EditorUi.Muted;
+            status.Text = text;
+        }
+
+        void SaveConfig()
+        {
+            var result = cfg.Save();
+            if (result.Ok) SetStatus("已保存到 " + System.IO.Path.Combine(WtHud.AppPaths.DataDirectory, "hud-config.json"));
+            else SetStatus("保存失败：" + result.Detail, error: true);
+        }
+
+        void RenderPage(MfdPage page)
+        {
+            itemsPanel.Children.Clear();
+            var title = page.TitleText ?? L10n.Get(LangScope.Screen, page.TitleKey);
+            itemsPanel.Children.Add(new TextBlock
+            {
+                Text = title,
+                FontSize = 20,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = EditorUi.Text,
+                Margin = new Thickness(0, 0, 0, 4),
+            });
+            if (!string.IsNullOrEmpty(page.MenuHintKey))
+            {
+                itemsPanel.Children.Add(new TextBlock
+                {
+                    Text = L10n.Get(LangScope.Screen, page.MenuHintKey),
+                    Foreground = EditorUi.Muted,
+                    TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(0, 0, 0, 12),
+                });
+            }
+            foreach (var item in page.Items) AddItem(itemsPanel, item, cfg, page, RenderPage, SaveConfig, SetStatus, window);
+        }
+
+        pageList.SelectionChanged += (_, _) =>
+        {
+            if (pageList.SelectedItem is MfdPage page) RenderPage(page);
+        };
+        reload.Click += (_, _) =>
+        {
+            try
+            {
+                EditScope.UseGlobal();
+                cfg = HudConfig.Load();
+                pages = MfdPages.Build();
+                pageList.ItemsSource = null;
+                pageList.ItemsSource = pages;
+                pageList.DisplayMemberPath = "TitleKey";
+                pageList.SelectedIndex = 0;
+                SetStatus("已重新载入 " + System.IO.Path.Combine(WtHud.AppPaths.DataDirectory, "hud-config.json"));
+            }
+            catch (Exception ex)
+            {
+                SetStatus("重新载入失败：" + ex.Message, error: true);
+            }
+        };
+
+        // Display names require localizing the page keys; show them via a simple item template.
+        pageList.ItemsSource = pages;
+        pageList.ItemTemplate = BuildPageTemplate();
+        pageList.SelectedIndex = 0;
+        window.ShowDialog();
+    }
+
+    private static DataTemplate BuildPageTemplate()
+    {
+        var template = new DataTemplate();
+        var text = new FrameworkElementFactory(typeof(TextBlock));
+        text.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding("TitleKey")
+        {
+            Converter = new PageTitleConverter(),
+        });
+        text.SetValue(TextBlock.ForegroundProperty, EditorUi.Text);
+        text.SetValue(TextBlock.MarginProperty, new Thickness(8, 6, 8, 6));
+        template.VisualTree = text;
+        return template;
+    }
+
+    private sealed class PageTitleConverter : System.Windows.Data.IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) =>
+            value is string key ? L10n.Get(LangScope.Screen, key) : (value?.ToString() ?? "");
+
+        public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) =>
+            throw new NotSupportedException();
+    }
+
+    private static void AddItem(Panel parent, MfdItem item, HudConfig cfg, MfdPage page,
+        Action<MfdPage> renderPage, Action save, Action<string, bool> setStatus, Window owner)
+    {
+        if (item.Kind == ItemKind.Submenu)
+        {
+            if (item.SubPage is null) return;
+            var expander = new Expander
+            {
+                Header = Safe(() => item.Label, item.LabelKey),
+                Foreground = EditorUi.Text,
+                Margin = new Thickness(0, 2, 0, 2),
+                IsExpanded = false,
+            };
+            var childPanel = new StackPanel { Margin = new Thickness(12, 4, 0, 4) };
+            var built = false;
+            expander.Expanded += (_, _) =>
+            {
+                if (built) return;
+                built = true;
+                try
+                {
+                    var sub = item.SubPage();
+                    foreach (var child in sub.Items)
+                        AddItem(childPanel, child, cfg, sub, renderPage, save, setStatus, owner);
+                }
+                catch (Exception ex)
+                {
+                    childPanel.Children.Add(new TextBlock
+                    {
+                        Text = "子页载入失败：" + ex.Message,
+                        Foreground = EditorUi.Warning,
+                        TextWrapping = TextWrapping.Wrap,
+                    });
+                }
+            };
+            expander.Content = childPanel;
+            parent.Children.Add(expander);
+            return;
+        }
+
+        var row = new Border
+        {
+            BorderBrush = EditorUi.Border,
+            BorderThickness = new Thickness(0, 0, 0, 1),
+            Padding = new Thickness(0, 7, 0, 7),
+        };
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(270) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var enabled = Safe(() => item.IsEnabled(cfg), true);
+        var label = new TextBlock
+        {
+            Text = Safe(() => item.Label, item.LabelKey),
+            Foreground = enabled ? EditorUi.Text : EditorUi.Muted,
+            TextWrapping = TextWrapping.Wrap,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        Grid.SetColumn(label, 0);
+        grid.Children.Add(label);
+
+        var valuePanel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        Grid.SetColumn(valuePanel, 1);
+        grid.Children.Add(valuePanel);
+
+        switch (item.Kind)
+        {
+            case ItemKind.Toggle:
+            {
+                var box = new CheckBox
+                {
+                    IsChecked = Safe(() => item.GetBool?.Invoke(cfg) == true, false),
+                    IsEnabled = enabled,
+                    Foreground = EditorUi.Text,
+                    VerticalAlignment = VerticalAlignment.Center,
+                };
+                void ApplyToggle()
+                {
+                    try
+                    {
+                        item.SetBool?.Invoke(cfg, box.IsChecked == true);
+                        save();
+                        renderPage(page);
+                    }
+                    catch (Exception ex) { setStatus("设置失败：" + ex.Message, true); }
+                }
+                box.Checked += (_, _) => ApplyToggle();
+                box.Unchecked += (_, _) => ApplyToggle();
+                valuePanel.Children.Add(box);
+                break;
+            }
+            case ItemKind.Number:
+            {
+                var text = new TextBox
+                {
+                    Width = 78,
+                    Background = EditorUi.Input,
+                    Foreground = EditorUi.Text,
+                    BorderBrush = EditorUi.Border,
+                    IsEnabled = enabled,
+                    Text = Safe(() => item.NumberText(cfg), ""),
+                };
+                var unit = new TextBlock
+                {
+                    Text = Safe(() => item.DisplayUnit(cfg), item.Unit),
+                    Foreground = EditorUi.Muted,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(6, 0, 8, 0),
+                };
+                Button Step(string label, int delta) => new()
+                {
+                    Content = label,
+                    Width = 28,
+                    Height = 26,
+                    Margin = new Thickness(0, 0, 4, 0),
+                    Background = EditorUi.Panel,
+                    Foreground = EditorUi.Text,
+                    BorderBrush = EditorUi.Border,
+                    IsEnabled = enabled,
+                };
+                var minus = Step("−", -1);
+                var plus = Step("+", 1);
+                minus.Click += (_, _) => { try { item.Activate(cfg, -1); save(); renderPage(page); } catch (Exception ex) { setStatus("设置失败：" + ex.Message, true); } };
+                plus.Click += (_, _) => { try { item.Activate(cfg, 1); save(); renderPage(page); } catch (Exception ex) { setStatus("设置失败：" + ex.Message, true); } };
+                void Commit()
+                {
+                    if (!item.TryParseNumber(cfg, text.Text, out var metric))
+                    {
+                        text.Text = Safe(() => item.NumberText(cfg), "");
+                        setStatus("无效数字：" + text.Text, true);
+                        return;
+                    }
+                    try
+                    {
+                        item.SetNumber?.Invoke(cfg, metric);
+                        save();
+                        renderPage(page);
+                    }
+                    catch (Exception ex) { setStatus("设置失败：" + ex.Message, true); }
+                }
+                text.LostFocus += (_, _) => Commit();
+                text.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) { Commit(); e.Handled = true; } };
+                valuePanel.Children.Add(minus);
+                valuePanel.Children.Add(text);
+                valuePanel.Children.Add(unit);
+                valuePanel.Children.Add(plus);
+                break;
+            }
+            case ItemKind.Enum:
+            {
+                var combo = new ComboBox
+                {
+                    Width = 220,
+                    IsEnabled = enabled,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    Background = Brushes.White,
+                    Foreground = Brushes.Black,
+                    BorderBrush = EditorUi.Border,
+                };
+                var choices = item.Choices ?? Array.Empty<string>();
+                var labels = choices.Select(c => L10n.Get(LangScope.Screen, c)).ToArray();
+                foreach (var labelText in labels) combo.Items.Add(labelText);
+                combo.SelectedIndex = Math.Clamp(Safe(() => item.GetChoice?.Invoke(cfg) ?? 0, 0), 0, Math.Max(0, labels.Length - 1));
+                var loading = true;
+                combo.SelectionChanged += (_, _) =>
+                {
+                    if (loading || combo.SelectedIndex < 0) return;
+                    try
+                    {
+                        item.SetChoice?.Invoke(cfg, combo.SelectedIndex);
+                        save();
+                        renderPage(page);
+                    }
+                    catch (Exception ex) { setStatus("设置失败：" + ex.Message, true); }
+                };
+                loading = false;
+                valuePanel.Children.Add(combo);
+                break;
+            }
+            case ItemKind.Preset:
+            {
+                var combo = new ComboBox
+                {
+                    Width = 220,
+                    IsEnabled = enabled,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    Background = Brushes.White,
+                    Foreground = Brushes.Black,
+                    BorderBrush = EditorUi.Border,
+                };
+                var keys = MfdTheme.Presets.Select(p => p.Key).ToArray();
+                foreach (var key in keys) combo.Items.Add(L10n.Get(LangScope.Screen, "color." + key));
+                var current = Safe(() => item.GetPreset?.Invoke(cfg) ?? "", "");
+                var idx = Array.IndexOf(keys, current);
+                combo.SelectedIndex = idx >= 0 ? idx : 0;
+                var loading = true;
+                combo.SelectionChanged += (_, _) =>
+                {
+                    if (loading || combo.SelectedIndex < 0 || combo.SelectedIndex >= keys.Length) return;
+                    try
+                    {
+                        item.SetPreset?.Invoke(cfg, keys[combo.SelectedIndex]);
+                        save();
+                        renderPage(page);
+                    }
+                    catch (Exception ex) { setStatus("设置失败：" + ex.Message, true); }
+                };
+                loading = false;
+                valuePanel.Children.Add(combo);
+                break;
+            }
+            case ItemKind.Text:
+            case ItemKind.KeyBinding:
+            {
+                var text = new TextBox
+                {
+                    Width = 240,
+                    IsEnabled = enabled,
+                    Background = EditorUi.Input,
+                    Foreground = EditorUi.Text,
+                    BorderBrush = EditorUi.Border,
+                    Text = Safe(() => item.GetText?.Invoke(cfg) ?? "", ""),
+                };
+                void Commit()
+                {
+                    try
+                    {
+                        item.SetText2?.Invoke(cfg, text.Text);
+                        save();
+                        renderPage(page);
+                    }
+                    catch (Exception ex) { setStatus("设置失败：" + ex.Message, true); }
+                }
+                text.LostFocus += (_, _) => Commit();
+                text.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) { Commit(); e.Handled = true; } };
+                valuePanel.Children.Add(text);
+                if (item.Kind == ItemKind.KeyBinding)
+                {
+                    valuePanel.Children.Add(new TextBlock
+                    {
+                        Text = "按键文本",
+                        Foreground = EditorUi.Muted,
+                        Margin = new Thickness(8, 0, 0, 0),
+                        VerticalAlignment = VerticalAlignment.Center,
+                    });
+                }
+                break;
+            }
+            case ItemKind.Action:
+            {
+                var button = new Button
+                {
+                    Content = "执行",
+                    IsEnabled = enabled,
+                    Padding = new Thickness(12, 4, 12, 4),
+                    Background = EditorUi.Panel,
+                    Foreground = EditorUi.Text,
+                    BorderBrush = EditorUi.Border,
+                };
+                button.Click += (_, _) =>
+                {
+                    try
+                    {
+                        if (!item.Direct)
+                        {
+                            var confirm = MessageBox.Show(owner,
+                                "确定执行“" + Safe(() => item.Label, item.LabelKey) + "”？",
+                                "MFD 设置", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                            if (confirm != MessageBoxResult.Yes) return;
+                        }
+                        item.Run?.Invoke(cfg);
+                        save();
+                        renderPage(page);
+                        var toast = item.ToastAfterRun?.Invoke(cfg);
+                        if (!string.IsNullOrEmpty(toast)) setStatus(toast, false);
+                    }
+                    catch (Exception ex)
+                    {
+                        setStatus("操作失败：" + ex.Message, true);
+                    }
+                };
+                valuePanel.Children.Add(button);
+                break;
+            }
+            default:
+            {
+                var value = Safe(() => item.ValueText(cfg), "");
+                valuePanel.Children.Add(new TextBlock
+                {
+                    Text = string.IsNullOrEmpty(value) ? "—" : value,
+                    Foreground = enabled ? EditorUi.Text : EditorUi.Muted,
+                    TextWrapping = TextWrapping.Wrap,
+                    VerticalAlignment = VerticalAlignment.Center,
+                });
+                break;
+            }
+        }
+
+        if (!enabled)
+        {
+            var reason = Safe(() => item.DisabledText?.Invoke(cfg), "");
+            if (!string.IsNullOrEmpty(reason))
+            {
+                valuePanel.Children.Add(new TextBlock
+                {
+                    Text = reason,
+                    Foreground = EditorUi.Muted,
+                    Margin = new Thickness(8, 0, 0, 0),
+                    VerticalAlignment = VerticalAlignment.Center,
+                });
+            }
+        }
+        row.Child = grid;
+        parent.Children.Add(row);
+    }
+
+    private static T Safe<T>(Func<T> get, T fallback)
+    {
+        try { return get(); }
+        catch { return fallback; }
+    }
+}

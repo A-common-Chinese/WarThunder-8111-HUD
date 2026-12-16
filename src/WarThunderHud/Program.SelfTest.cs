@@ -4864,6 +4864,14 @@ public static partial class Program
             Directory.Delete(packageDir, true);
         }
 
+        var featureDefaults = new HudFeatureFile();
+        var mfdEnginePage = WtHud.UI.Mfd.MfdPages.Build().First(p => p.Key == "engine");
+        Check("engine: shared feature switches match feature file and MFD quick subset",
+            HudFeatureSwitches.All.Count == 12
+            && HudFeatureSwitches.All.All(s => featureDefaults.Features.ContainsKey(s.Id))
+            && HudFeatureSwitches.Quick.Count() == 6
+            && mfdEnginePage.Items.Count == 8);
+
         var featureFile = new HudFeatureFile();
         featureFile.Set("tapes", true);
         var parsedFeatures = HudFeatureFile.FromJson(featureFile.ToJson());

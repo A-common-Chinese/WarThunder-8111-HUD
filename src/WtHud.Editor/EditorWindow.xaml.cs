@@ -25,6 +25,18 @@ public sealed partial class EditorWindow : System.Windows.Window
         InitInlineTabs();
         InitModuleDragDrop();
         ProfileText.Text = "当前配置档 " + (_set.ActiveProfileId ?? "default");
+        if (Environment.GetEnvironmentVariable("WTHUD_EDITOR_TOOL") == "runtime")
+        {
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                try { OnRuntimeSettings(this, new RoutedEventArgs()); }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(this, "运行时设置打开失败：" + ex.Message, "运行时设置",
+                        MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        }
     }
 
     private void OnAimPreviewMenu(object sender, RoutedEventArgs e)

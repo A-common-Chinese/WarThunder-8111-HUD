@@ -35,102 +35,19 @@ public sealed partial class EditorWindow
             Margin = new Thickness(0, 0, 0, 16),
         });
 
-        var formation = new CheckBox
+        var toggles = new Dictionary<string, CheckBox>(StringComparer.OrdinalIgnoreCase);
+        foreach (var sw in HudFeatureSwitches.All)
         {
-            Content = "编队标记/引导：LegacyFormationFeature",
-            IsChecked = file.IsEnabled("formation"),
-            Foreground = EditorUi.Text,
-            Margin = new Thickness(0, 0, 0, 8),
-        };
-        var tapes = new CheckBox
-        {
-            Content = "速度/高度带：EngineLegacyTapeFeature",
-            IsChecked = file.IsEnabled("tapes"),
-            Foreground = EditorUi.Text,
-            Margin = new Thickness(0, 0, 0, 8),
-        };
-        var dataBlock = new CheckBox
-        {
-            Content = "数据块：EngineDataBlockFeature",
-            IsChecked = file.IsEnabled("dataBlock"),
-            Foreground = EditorUi.Text,
-            Margin = new Thickness(0, 0, 0, 16),
-        };
-        var legacyEngine = new CheckBox
-        {
-            Content = "旧 HUD 全量引擎路径（legacyEngine）",
-            IsChecked = file.IsEnabled("legacyEngine"),
-            Foreground = EditorUi.Text,
-            Margin = new Thickness(0, 0, 0, 8),
-        };
-        var status = new CheckBox
-        {
-            Content = "底部状态：EngineStatusFeature",
-            IsChecked = file.IsEnabled("status"),
-            Foreground = EditorUi.Text,
-            Margin = new Thickness(0, 0, 0, 8),
-        };
-        var attitude = new CheckBox
-        {
-            Content = "姿态梯/地平线：EngineAttitudeFeature",
-            IsChecked = file.IsEnabled("attitude"),
-            Foreground = EditorUi.Text,
-            Margin = new Thickness(0, 0, 0, 8),
-        };
-        var bankScale = new CheckBox
-        {
-            Content = "坡度盘：EngineBankScaleFeature",
-            IsChecked = file.IsEnabled("bankScale"),
-            Foreground = EditorUi.Text,
-            Margin = new Thickness(0, 0, 0, 8),
-        };
-        var fpm = new CheckBox
-        {
-            Content = "FPM：EngineFpmFeature",
-            IsChecked = file.IsEnabled("fpm"),
-            Foreground = EditorUi.Text,
-            Margin = new Thickness(0, 0, 0, 8),
-        };
-        var heading = new CheckBox
-        {
-            Content = "航向带：EngineHeadingFeature",
-            IsChecked = file.IsEnabled("heading"),
-            Foreground = EditorUi.Text,
-            Margin = new Thickness(0, 0, 0, 8),
-        };
-        var navigation = new CheckBox
-        {
-            Content = "导航：EngineNavigationFeature",
-            IsChecked = file.IsEnabled("navigation"),
-            Foreground = EditorUi.Text,
-            Margin = new Thickness(0, 0, 0, 8),
-        };
-        var alerts = new CheckBox
-        {
-            Content = "告警：EngineAlertFeature",
-            IsChecked = file.IsEnabled("alerts"),
-            Foreground = EditorUi.Text,
-            Margin = new Thickness(0, 0, 0, 8),
-        };
-        var custom = new CheckBox
-        {
-            Content = "用户单元：hud-units.json（自定义 feature 包见下方）",
-            IsChecked = file.IsEnabled("custom"),
-            Foreground = EditorUi.Text,
-            Margin = new Thickness(0, 0, 0, 16),
-        };
-        panel.Children.Add(formation);
-        panel.Children.Add(tapes);
-        panel.Children.Add(dataBlock);
-        panel.Children.Add(legacyEngine);
-        panel.Children.Add(status);
-        panel.Children.Add(attitude);
-        panel.Children.Add(bankScale);
-        panel.Children.Add(fpm);
-        panel.Children.Add(heading);
-        panel.Children.Add(navigation);
-        panel.Children.Add(alerts);
-        panel.Children.Add(custom);
+            var toggle = new CheckBox
+            {
+                Content = sw.EditorLabel,
+                IsChecked = file.IsEnabled(sw.Id),
+                Foreground = EditorUi.Text,
+                Margin = new Thickness(0, 0, 0, 8),
+            };
+            toggles[sw.Id] = toggle;
+            panel.Children.Add(toggle);
+        }
 
         var featureRows = new ObservableCollection<CustomFeatureRow>(
             file.CustomFeatures.Select(f => new CustomFeatureRow
@@ -209,18 +126,8 @@ public sealed partial class EditorWindow
         };
         save.Click += (_, _) =>
         {
-            file.Set("formation", formation.IsChecked == true);
-            file.Set("tapes", tapes.IsChecked == true);
-            file.Set("dataBlock", dataBlock.IsChecked == true);
-            file.Set("legacyEngine", legacyEngine.IsChecked == true);
-            file.Set("status", status.IsChecked == true);
-            file.Set("attitude", attitude.IsChecked == true);
-            file.Set("bankScale", bankScale.IsChecked == true);
-            file.Set("fpm", fpm.IsChecked == true);
-            file.Set("heading", heading.IsChecked == true);
-            file.Set("navigation", navigation.IsChecked == true);
-            file.Set("alerts", alerts.IsChecked == true);
-            file.Set("custom", custom.IsChecked == true);
+            foreach (var sw in HudFeatureSwitches.All)
+                file.Set(sw.Id, toggles.TryGetValue(sw.Id, out var toggle) && toggle.IsChecked == true);
             file.CustomFeatures = featureRows
                 .Where(r => !string.IsNullOrWhiteSpace(r.File))
                 .Select(r => new HudCustomFeatureRecord
