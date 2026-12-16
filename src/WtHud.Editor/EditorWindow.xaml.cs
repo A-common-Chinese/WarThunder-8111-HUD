@@ -2,7 +2,9 @@
 // Copyright (C) 2026 A-common-Chinese
 // This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
 
+using System.Globalization;
 using System.IO;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -1024,7 +1026,7 @@ public sealed partial class EditorWindow : System.Windows.Window
         shapeSlot.Text ??= new HudTextSpec { Literal = "text" };
         var combo = new ComboBox
         {
-            ItemsSource = new[] { "text", "line", "circle", "box", "cross", "ring" },
+            ItemsSource = new[] { "text", "line", "circle", "box", "cross", "ring", "polyline", "tape" },
             SelectedItem = shapeSlot.Text.Literal ?? "text",
             Width = 180,
             HorizontalAlignment = HorizontalAlignment.Left,
@@ -1041,6 +1043,20 @@ public sealed partial class EditorWindow : System.Windows.Window
             }
         };
         AddRow("图元", combo);
+        if (shapeSlot.Text?.Literal == "polyline")
+        {
+            if (!module.Slots.TryGetValue("points", out var pointsSlot))
+            {
+                pointsSlot = new HudSlotDef { Type = HudSlotType.Text };
+                module.Slots["points"] = pointsSlot;
+            }
+            TextField("点列（x,y; x,y … 单位：度）", pointsSlot.Text?.Literal ?? "", v =>
+            {
+                pointsSlot.Text ??= new HudTextSpec();
+                pointsSlot.Text.Literal = v;
+                MarkDirty();
+            }, mono: true);
+        }
         var addPart = new Button { Content = "添加图元", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 0) };
         addPart.Click += (_, _) => AddCustomPart(module);
         AddRow("多图元", addPart);
@@ -1235,7 +1251,7 @@ public sealed partial class EditorWindow : System.Windows.Window
         shapeSlot.Text ??= new HudTextSpec { Literal = "text" };
         var combo = new ComboBox
         {
-            ItemsSource = new[] { "text", "line", "circle", "box", "cross", "ring" },
+            ItemsSource = new[] { "text", "line", "circle", "box", "cross", "ring", "polyline", "tape" },
             SelectedItem = shapeSlot.Text.Literal ?? "text",
             Width = 180,
             HorizontalAlignment = HorizontalAlignment.Left,
@@ -1263,6 +1279,155 @@ public sealed partial class EditorWindow : System.Windows.Window
         PartParam("radiusDeg", "半径", 1.8);
         PartParam("lineWidth", "线宽", 1.2);
         PartParam("fontSize", "字号", 16);
+        PartParam("rotationDeg", "旋转（度）", 0);
+        PartParam("dashDeg", "虚线长（度，0=实线）", 0);
+        PartParam("gapDeg", "虚线间隔（度）", 0);
+        var currentShape = shapeSlot.Text?.Literal ?? "text";
+        if (currentShape == "polyline")
+        {
+            if (!element.Slots.TryGetValue("points", out var pointsSlot))
+            {
+                pointsSlot = new HudSlotDef { Type = HudSlotType.Text };
+                element.Slots["points"] = pointsSlot;
+            }
+            TextField("点列（x,y; x,y … 单位：度）", pointsSlot.Text?.Literal ?? "", v =>
+            {
+                pointsSlot.Text ??= new HudTextSpec();
+                pointsSlot.Text.Literal = v;
+                MarkDirty();
+            }, mono: true);
+            PartParam("closed", "闭合（1/0）", 0);
+        }
+        if (!element.Slots.TryGetValue("value", out var valueSlot))
+        {
+            valueSlot = new HudSlotDef { Type = HudSlotType.Text };
+            element.Slots["value"] = valueSlot;
+        }
+        valueSlot.Text ??= new HudTextSpec();
+        TextField("值固定文字", valueSlot.Text.Literal ?? "", v =>
+        {
+            valueSlot.Text.Literal = v;
+            MarkDirty();
+        });
+        TextField("值表达式", valueSlot.Text.Expression ?? "", v =>
+        {
+            valueSlot.Text.Expression = string.IsNullOrWhiteSpace(v) ? null : v;
+            MarkDirty();
+        }, mono: true);
+        if (currentShape == "tape")
+        {
+            void TapeSlot(string key, string label, string fallback)
+            {
+                if (!element.Slots.TryGetValue(key, out var slot))
+                {
+                    slot = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Literal = fallback } };
+                    element.Slots[key] = slot;
+                }
+                slot.Text ??= new HudTextSpec { Literal = fallback };
+                TextField(label, slot.Text.Literal ?? "", v =>
+                {
+                    slot.Text.Literal = v;
+                    MarkDirty();
+                }, mono: key == "labelFormat");
+            }
+            TapeSlot("labelFormat", "标签格式（如 0 / 00.0）", "0.##");
+            TapeSlot("unit", "单位文字", "");
+            TapeSlot("secondary", "次级读数文字/表达式", "");
+            PartParam("tickStep", "刻度步长", 1);
+            PartParam("labelStep", "标签步长", 5);
+            PartParam("pixelsPerUnit", "每单位像素", 30);
+            PartParam("heightDeg", "带高（度）", 25);
+            PartParam("tickLenDeg", "刻度长度（度）", 0.9);
+            PartParam("labelGapDeg", "标签间距（度）", 0.5);
+            PartParam("tickDir", "刻度方向（-1 左 / 1 右）", -1);
+            PartParam("min", "最小值", 0);
+            PartParam("max", "最大值", 1000);
+            PartParam("showCurrent", "显示当前值框（1/0）", 0);
+            PartParam("showUnit", "显示单位（1/0）", 0);
+            PartParam("showSecondary", "显示次级读数（1/0）", 0);
+        }
+
+        // ---- element copy / array ---------------------------------------------------------
+        HudElementDef CloneElement()
+        {
+            var json = JsonSerializer.Serialize(element, HudCustomizationLoader.JsonOptions);
+            var copy = JsonSerializer.Deserialize<HudElementDef>(json, HudCustomizationLoader.JsonOptions)
+                ?? new HudElementDef();
+            var baseId = element.Id + ".copy";
+            var id = baseId;
+            for (var n = 2; module.Elements.ContainsKey(id); n++) id = baseId + n;
+            copy.Id = id;
+            return copy;
+        }
+        void AddElements(IEnumerable<HudElementDef> clones)
+        {
+            var added = false;
+            foreach (var clone in clones)
+            {
+                module.Elements[clone.Id] = clone;
+                added = true;
+            }
+            if (!added) return;
+            BuildTree();
+            MarkDirty();
+        }
+        var copyPanel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
+        var copyBtn = new Button { Content = "复制图元", Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(0, 0, 6, 0) };
+        copyBtn.Click += (_, _) =>
+        {
+            var copy = CloneElement();
+            copy.Offset = new HudOffset(element.Offset.X + 1, element.Offset.Y + 1);
+            AddElements(new[] { copy });
+        };
+        var arrayBtn = new Button { Content = "阵列…", Padding = new Thickness(8, 3, 8, 3) };
+        arrayBtn.Click += (_, _) =>
+        {
+            var owner = Window.GetWindow(this) ?? this;
+            var dialog = new Window
+            {
+                Owner = owner,
+                Title = "生成图元阵列",
+                Width = 320,
+                Height = 250,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Background = EditorUi.Background,
+                Foreground = EditorUi.Text,
+            };
+            var dp = new StackPanel { Margin = new Thickness(16) };
+            TextBox Num(string label, string value)
+            {
+                dp.Children.Add(new TextBlock { Text = label, Foreground = EditorUi.Muted, Margin = new Thickness(0, 0, 0, 4) });
+                var box = new TextBox { Text = value, Background = EditorUi.Input, Foreground = EditorUi.Text, Margin = new Thickness(0, 0, 0, 8) };
+                dp.Children.Add(box);
+                return box;
+            }
+            var countBox = Num("数量（不含原图元）", "5");
+            var dxBox = Num("每份 X 步进（度）", "0.5");
+            var dyBox = Num("每份 Y 步进（度）", "0");
+            var ok = new Button { Content = "生成", Padding = new Thickness(12, 4, 12, 4), HorizontalAlignment = HorizontalAlignment.Right };
+            ok.Click += (_, _) =>
+            {
+                var count = int.TryParse(countBox.Text, out var c) ? Math.Clamp(c, 1, 200) : 5;
+                var dx = double.TryParse(dxBox.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out var x) ? x : 0.5;
+                var dy = double.TryParse(dyBox.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out var y) ? y : 0;
+                var clones = new List<HudElementDef>();
+                for (var i = 1; i <= count; i++)
+                {
+                    var copy = CloneElement();
+                    copy.Id = element.Id + ".arr" + i + "." + Guid.NewGuid().ToString("N")[..4];
+                    copy.Offset = new HudOffset(element.Offset.X + dx * i, element.Offset.Y + dy * i);
+                    clones.Add(copy);
+                }
+                AddElements(clones);
+                dialog.Close();
+            };
+            dp.Children.Add(ok);
+            dialog.Content = dp;
+            dialog.ShowDialog();
+        };
+        copyPanel.Children.Add(copyBtn);
+        copyPanel.Children.Add(arrayBtn);
+        AddRow("图元操作", copyPanel);
         CustomPartAnimationFields(element);
     }
 

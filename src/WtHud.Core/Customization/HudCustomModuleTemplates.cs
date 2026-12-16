@@ -15,6 +15,8 @@ public static class HudCustomModuleTemplates
         new("crosshair", "准星"),
         new("targetBox", "目标框"),
         new("scaleLine", "刻度线"),
+        new("polyline", "折线（W 形）"),
+        new("tape", "刻度带"),
     ];
 
     public static HudModuleDef Create(string moduleId, string templateId)
@@ -38,6 +40,50 @@ public static class HudCustomModuleTemplates
                 module.Elements["label"] = Part("label", "text", 0, 1.6, width: 0, height: 0);
                 module.Elements["label"].Slots["value"].Text = new HudTextSpec { Literal = "10" };
                 break;
+            case "polyline":
+            {
+                var part = Part("path", "polyline", 0, 0, lineWidth: 2.0);
+                part.Slots["points"] = new HudSlotDef
+                {
+                    Type = HudSlotType.Text,
+                    Text = new HudTextSpec { Literal = "-4.6,0; -2.3,2.1; 0,0.2; 2.3,2.1; 4.6,0" },
+                };
+                part.Slots["value"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Literal = "" } };
+                part.Parameters["rotationDeg"] = 0;
+                part.Parameters["dashDeg"] = 0;
+                part.Parameters["gapDeg"] = 0;
+                module.Elements["path"] = part;
+                break;
+            }
+            case "tape":
+            {
+                var part = Part("tape", "tape", 0, 0, lineWidth: 2.0);
+                part.Slots["value"] = new HudSlotDef
+                {
+                    Type = HudSlotType.Text,
+                    Text = new HudTextSpec { Expression = "ias/10" },
+                };
+                part.Slots["labelFormat"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Literal = "0" } };
+                part.Slots["unit"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Literal = "KM/H" } };
+                part.Slots["secondary"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Literal = "" } };
+                part.Parameters["tickStep"] = 1;
+                part.Parameters["labelStep"] = 5;
+                part.Parameters["pixelsPerUnit"] = 30;
+                part.Parameters["heightDeg"] = 25;
+                part.Parameters["tickLenDeg"] = 0.9;
+                part.Parameters["labelGapDeg"] = 0.5;
+                part.Parameters["tickDir"] = -1;
+                part.Parameters["min"] = 0;
+                part.Parameters["max"] = 1000;
+                part.Parameters["showCurrent"] = 0;
+                part.Parameters["showUnit"] = 0;
+                part.Parameters["showSecondary"] = 0;
+                part.Parameters["rotationDeg"] = 0;
+                part.Parameters["dashDeg"] = 0;
+                part.Parameters["gapDeg"] = 0;
+                module.Elements["tape"] = part;
+                break;
+            }
             case "ringDial":
                 module.Slots["shape"].Text = new HudTextSpec { Literal = "ring" };
                 module.Slots["value"].Text = new HudTextSpec { Expression = "ias" };

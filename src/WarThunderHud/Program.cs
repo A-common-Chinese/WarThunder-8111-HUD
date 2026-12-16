@@ -5978,22 +5978,29 @@ public static partial class Program
         int h = args.Length > 3 ? int.Parse(args[3], CultureInfo.InvariantCulture) : 1080;
         string variant = args.Length > 4 ? args[4].ToLowerInvariant() : "est";
 
+        double EnvPreview(string name, double fallback)
+        {
+            var raw = Environment.GetEnvironmentVariable(name);
+            return !string.IsNullOrWhiteSpace(raw)
+                && double.TryParse(raw, NumberStyles.Any, CultureInfo.InvariantCulture, out var value)
+                && double.IsFinite(value) ? value : fallback;
+        }
         var snap = new TelemetrySnapshot
         {
             Valid = true,
             InFlight = true,
             VehicleType = "j_16",
-            IasKmh = 912,
-            TasKmh = 1044,
-            Mach = 0.87,
-            AltM = 3520,
-            VyMs = 12.4,
-            AoaDeg = 5.2,
+            IasKmh = EnvPreview("WT_PREVIEW_IAS", 912),
+            TasKmh = EnvPreview("WT_PREVIEW_TAS", 1044),
+            Mach = EnvPreview("WT_PREVIEW_MACH", 0.87),
+            AltM = EnvPreview("WT_PREVIEW_ALT", 3520),
+            VyMs = EnvPreview("WT_PREVIEW_VY", 12.4),
+            AoaDeg = EnvPreview("WT_PREVIEW_AOA", 5.2),
             AosDeg = 1.1,
-            NyG = 2.4,
+            NyG = EnvPreview("WT_PREVIEW_G", 2.4),
             RollRateDegS = 0,
-            HeadingDeg = 275,
-            FuelKg = 4100,
+            HeadingDeg = EnvPreview("WT_PREVIEW_HDG", 275),
+            FuelKg = EnvPreview("WT_PREVIEW_FUEL", 4100),
             Fuel0Kg = 9400,
             Caps = new Capabilities { IndicatorKeyCount = 29 },
         };

@@ -2,6 +2,8 @@
 // Copyright (C) 2026 A-common-Chinese
 // This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3.0 or later.
 
+using System.Globalization;
+using WtHud.Customization;
 using WtHud.Telemetry;
 
 using WtHud.UI;
@@ -677,28 +679,195 @@ public sealed class HudGeometry
             prims.Add(prim);
         }
 
+        string? SlotText(string key)
+        {
+            if (element?.Slots.TryGetValue(key, out var es) == true) return es.Text?.Literal;
+            return module.Slots.TryGetValue(key, out var ms) ? ms.Text?.Literal : null;
+        }
+        string? SlotResolved(string key)
+        {
+            HudTextSpec? spec = element?.Slots.TryGetValue(key, out var es) == true ? es.Text
+                : module.Slots.TryGetValue(key, out var ms) ? ms.Text : null;
+            if (spec is null) return null;
+            return CustomContext is null ? spec.Literal : HudTextResolver.Resolve(spec, CustomContext, spec.Literal ?? "");
+        }
+        var rotationDeg = Param("rotationDeg", 0);
+        var rot = rotationDeg * Math.PI / 180.0;
+        var rcos = Math.Cos(rot);
+        var rsin = Math.Sin(rot);
+        (double X, double Y) Rot(double x, double y)
+        {
+            if (Math.Abs(rotationDeg) < 1e-9) return (x, y);
+            var dx = x - px;
+            var dy = y - py;
+            return (px + dx * rcos - dy * rsin, py + dx * rsin + dy * rcos);
+        }
+        var dashPx = Math.Max(0, Param("dashDeg", 0)) * c.PxDeg;
+        var gapPx = Math.Max(0, Param("gapDeg", 0)) * c.PxDeg;
+        void AddDashLine(double x1, double y1, double x2, double y2, double lw, string slot = "shape")
+        {
+            (x1, y1) = Rot(x1, y1);
+            (x2, y2) = Rot(x2, y2);
+            if (dashPx <= 0.01 || gapPx <= 0.01)
+            {
+                Add(new HudPrim { Kind = HudPrimKind.Line, Width = lw, Color = color, Points = { (x1, y1), (x2, y2) } }, slot);
+                return;
+            }
+            var dx = x2 - x1;
+            var dy = y2 - y1;
+            var length = Math.Sqrt(dx * dx + dy * dy);
+            if (length <= 0.001) return;
+            var ux = dx / length;
+            var uy = dy / length;
+            for (var at = 0.0; at < length; at += dashPx + gapPx)
+            {
+                var end = Math.Min(length, at + dashPx);
+                Add(new HudPrim
+                {
+                    Kind = HudPrimKind.Polyline, Width = lw, Color = color,
+                    Points = { (x1 + ux * at, y1 + uy * at), (x1 + ux * end, y1 + uy * end) },
+                }, slot);
+            }
+        }
+        void AddPolylinePoints(IReadOnlyList<(double X, double Y)> points, double lw, bool closed, string slot = "shape")
+        {
+            if (points.Count < 2) return;
+            if (dashPx > 0.01 && gapPx > 0.01)
+            {
+                var count = closed ? points.Count : points.Count - 1;
+                for (var i = 0; i < count; i++)
+                {
+                    var a = points[i];
+                    var b = points[(i + 1) % points.Count];
+                    AddDashLine(a.X, a.Y, b.X, b.Y, lw, slot);
+                }
+                return;
+            }
+            var prim = new HudPrim { Kind = HudPrimKind.Polyline, Width = lw, Color = color };
+            foreach (var (x, y) in points)
+            {
+                var (rx, ry) = Rot(x, y);
+                prim.Points.Add((rx, ry));
+            }
+            if (closed && prim.Points.Count > 0) prim.Points.Add(prim.Points[0]);
+            Add(prim, slot);
+        }
+        List<(double X, double Y)> ParsePointList(string? raw)
+        {
+            var result = new List<(double X, double Y)>();
+            if (string.IsNullOrWhiteSpace(raw)) return result;
+            foreach (var token in raw.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                var parts = token.Split(',', StringSplitOptions.TrimEntries);
+                if (parts.Length < 2) continue;
+                if (double.TryParse(parts[0], NumberStyles.Any, CultureInfo.InvariantCulture, out var x)
+                    && double.TryParse(parts[1], NumberStyles.Any, CultureInfo.InvariantCulture, out var y))
+                    result.Add((px + x * c.PxDeg, py + y * c.PxDeg));
+            }
+            return result;
+        }
+
         switch (shape)
         {
             case "line":
-                Add(new HudPrim { Kind = HudPrimKind.Line, Width = lineWidth, Color = color,
-                    Points = { (px - width / 2, py), (px + width / 2, py) } }, "shape");
+                AddDashLine(px - width / 2, py, px + width / 2, py, lineWidth);
                 break;
             case "circle":
                 Add(new HudPrim { Kind = HudPrimKind.Circle, Radius = radius, Width = lineWidth,
                     Color = color, Points = { (px, py) } }, "shape");
                 break;
             case "cross":
-                Add(new HudPrim { Kind = HudPrimKind.Line, Width = lineWidth, Color = color,
-                    Points = { (px - width / 2, py), (px + width / 2, py) } }, "shape");
-                Add(new HudPrim { Kind = HudPrimKind.Line, Width = lineWidth, Color = color,
-                    Points = { (px, py - height / 2), (px, py + height / 2) } }, "shape");
+                AddDashLine(px - width / 2, py, px + width / 2, py, lineWidth);
+                AddDashLine(px, py - height / 2, px, py + height / 2, lineWidth);
                 break;
             case "box":
-                Add(new HudPrim { Kind = HudPrimKind.Polyline, Width = lineWidth, Color = color,
-                    Points = { (px - width / 2, py - height / 2), (px + width / 2, py - height / 2),
-                               (px + width / 2, py + height / 2), (px - width / 2, py + height / 2),
-                               (px - width / 2, py - height / 2) } }, "shape");
+                AddPolylinePoints(new[]
+                {
+                    (px - width / 2, py - height / 2), (px + width / 2, py - height / 2),
+                    (px + width / 2, py + height / 2), (px - width / 2, py + height / 2),
+                }, lineWidth, closed: true);
                 break;
+            case "polyline":
+            {
+                var pts = ParsePointList(SlotText("points"));
+                var closed = Param("closed", 0) > 0.5;
+                AddPolylinePoints(pts, lineWidth, closed);
+                break;
+            }
+            case "tape":
+            {
+                var value = EvalNumber(textSpec);
+                var minValue = Param("min", -1e9);
+                var maxValue = Param("max", 1e9);
+                var tickStep = Math.Max(0.0001, Param("tickStep", 1));
+                var labelStep = Math.Max(tickStep, Param("labelStep", 5));
+                var pxPerUnit = Math.Max(0.01, Param("pixelsPerUnit", 30));
+                var halfHeight = Math.Max(10, Param("heightDeg", 25) * c.PxDeg / 2);
+                var tickLen = Math.Max(0, Param("tickLenDeg", 0.9)) * c.PxDeg;
+                var tickDir = Param("tickDir", -1) >= 0 ? 1 : -1;
+                var labelGapPx = Math.Max(0, Param("labelGapDeg", 0.35)) * c.PxDeg;
+                var labelFormat = SlotText("labelFormat") ?? "0.##";
+                var unit = SlotResolved("unit");
+                var secondary = SlotResolved("secondary");
+                var showCurrent = Param("showCurrent", 0) > 0.5;
+                var showUnit = Param("showUnit", 0) > 0.5;
+                var showSecondary = Param("showSecondary", 0) > 0.5;
+                var tapeFont = fontSize;
+                AddDashLine(px, py - halfHeight, px, py + halfHeight, lineWidth);
+                var first = Math.Ceiling((value - halfHeight / pxPerUnit) / tickStep) * tickStep;
+                for (var t = first; t <= value + halfHeight / pxPerUnit + 1e-9; t += tickStep)
+                {
+                    if (t < minValue - 1e-9 || t > maxValue + 1e-9) continue;
+                    var y = py + (value - t) * pxPerUnit;
+                    if (y < py - halfHeight - 0.5 || y > py + halfHeight + 0.5) continue;
+                    var labeled = Math.Abs(t / labelStep - Math.Round(t / labelStep)) < 0.01;
+                    var len = labeled ? tickLen * 1.6 : tickLen;
+                    AddDashLine(px, y, px + tickDir * len, y, lineWidth);
+                    if (!labeled) continue;
+                    var label = t.ToString(labelFormat, CultureInfo.InvariantCulture);
+                    Add(new HudPrim
+                    {
+                        Kind = HudPrimKind.Text, Text = label,
+                        Align = tickDir < 0 ? HudAlign.Right : HudAlign.Left,
+                        FontSize = tapeFont, Color = color,
+                        Points = { (px + tickDir * (len + labelGapPx), y) },
+                    }, "ticks");
+                }
+                if (showCurrent)
+                {
+                    var bw = 6.0 * c.PxDeg;
+                    var bh = 2.0 * c.PxDeg;
+                    AddPolylinePoints(new[]
+                    {
+                        (px - bw / 2, py - bh / 2), (px + bw / 2, py - bh / 2),
+                        (px + bw / 2, py + bh / 2), (px - bw / 2, py + bh / 2),
+                    }, lineWidth, closed: true);
+                    Add(new HudPrim
+                    {
+                        Kind = HudPrimKind.Text, Text = value.ToString(labelFormat, CultureInfo.InvariantCulture),
+                        Align = HudAlign.Center, FontSize = tapeFont, Color = color, Points = { (px, py) },
+                    }, "value");
+                }
+                if (showUnit && !string.IsNullOrWhiteSpace(unit))
+                {
+                    Add(new HudPrim
+                    {
+                        Kind = HudPrimKind.Text, Text = unit!, Align = HudAlign.Center,
+                        FontSize = tapeFont * 0.8, Color = Fade(color, 0.7),
+                        Points = { (px, py + halfHeight + 1.2 * c.PxDeg) },
+                    }, "unit");
+                }
+                if (showSecondary && !string.IsNullOrWhiteSpace(secondary))
+                {
+                    Add(new HudPrim
+                    {
+                        Kind = HudPrimKind.Text, Text = secondary!, Align = HudAlign.Center,
+                        FontSize = tapeFont * 0.8, Color = Fade(color, 0.7),
+                        Points = { (px + 3.0 * c.PxDeg, py + halfHeight * 0.5) },
+                    }, "secondary");
+                }
+                break;
+            }
             case "ring":
             {
                 var dialRadius = Math.Max(4, Param("radiusDeg", 3.2) * c.PxDeg);
@@ -1198,17 +1367,24 @@ public sealed class HudGeometry
         double theta = -att.BankDeg * _cal.RollCoupling * Deg2Rad;
         double cos = Math.Cos(theta), sin = Math.Sin(theta);
         var col = Fade(_opt.Color, alpha);
-        double gap = LadderGapDeg * pxDeg;
-        double hook = LadderHookDeg * pxDeg;
-        double labelGap = LadderLabelGapDeg * pxDeg;
+        double bracketScale = Math.Max(0.05, ModuleParam("pitchLadder", "bracketScale", 1.0));
+        double gapScale = Math.Max(0.05, ModuleParam("pitchLadder", "gapScale", 1.0));
+        double labelGapScale = Math.Max(0.05, ModuleParam("pitchLadder", "labelGapScale", 1.0));
+        double hookScale = Math.Max(0.05, ModuleParam("pitchLadder", "hookScale", 1.0));
+        double labelFont = font * Math.Max(0.2, ModuleParam("pitchLadder", "labelFontScale", 1.0));
+        double maxRung = Math.Max(1, ModuleParam("pitchLadder", "maxRungDeg", 90));
+        double gap = LadderGapDeg * pxDeg * gapScale;
+        double hook = LadderHookDeg * pxDeg * hookScale;
+        double labelGap = LadderLabelGapDeg * pxDeg * labelGapScale;
 
         for (double p = -90; p <= 90; p += stepDeg)
         {
             if (p == 0) continue;
+            if (Math.Abs(p) > maxRung + 0.001) continue;
             double dy = (att.PitchDeg - p) * pxDeg;
             if (Math.Abs(dy) > 7.0 * pxDeg) continue;
 
-            double half = (Math.Abs(p) <= 10 ? LadderWideHalfDeg : LadderNarrowHalfDeg) * pxDeg;
+            double half = (Math.Abs(p) <= 10 ? LadderWideHalfDeg : LadderNarrowHalfDeg) * pxDeg * bracketScale;
             bool dashed = p < 0;
             AddRotatedSegment(prims, cx, cy, -half, dy, -gap, dy, cos, sin, line, col, dashed);
             AddRotatedSegment(prims, cx, cy, gap, dy, half, dy, cos, sin, line, col, dashed);
@@ -1219,8 +1395,8 @@ public sealed class HudGeometry
             AddRotatedSegment(prims, cx, cy, -half, dy, -half, dy + tickDir * hook, cos, sin, line, col, dashed);
 
             double lx = half + labelGap;
-            AddRotatedText(prims, cx, cy, lx, dy, p.ToString("0.#"), font, HudAlign.Left, cos, sin, Fade(_opt.Color, alpha * 0.95));
-            AddRotatedText(prims, cx, cy, -lx, dy, p.ToString("0.#"), font, HudAlign.Right, cos, sin, Fade(_opt.Color, alpha * 0.95));
+            AddRotatedText(prims, cx, cy, lx, dy, p.ToString("0.#"), labelFont, HudAlign.Left, cos, sin, Fade(_opt.Color, alpha * 0.95));
+            AddRotatedText(prims, cx, cy, -lx, dy, p.ToString("0.#"), labelFont, HudAlign.Right, cos, sin, Fade(_opt.Color, alpha * 0.95));
         }
 
         // 机头基准短线：固定在俯仰梯锚点高度、不随坡度旋转。梯子移动时，这两段线对准的刻度
@@ -2355,17 +2531,24 @@ public sealed class HudGeometry
         double y = cy - (_headingOffsetDeg + lay.HeadingOffsetY) * pxDeg;
         double span = ModuleParam("heading", "spanDeg", HeadingHalfSpanDeg) * pxDeg;
         double pxPer10Deg = ModuleParam("heading", "pixelsPer10Deg", 2.4) * pxDeg;
+        double labelEvery = Math.Max(1, ModuleParam("heading", "labelEveryDeg", 30));
+        double tickEvery = Math.Max(1, ModuleParam("heading", "tickEveryDeg", 10));
+        double showValue = ModuleParam("heading", "showValue", 1);
+        double valueTens = ModuleParam("heading", "valueTens", 0);
+        double showCurrent = ModuleParam("heading", "showCurrentMark", 1);
+        double labelFont = fontSmall * Math.Max(0.2, ModuleParam("heading", "labelFontScale", 1));
         var col = _opt.Color;
 
         prims.Add(new HudPrim { Kind = HudPrimKind.Line, Width = line, Color = col, Points = { (cx - span, y), (cx + span, y) } });
 
         double hdg = s.HeadingDeg;
-        double first = Math.Ceiling((hdg - HeadingHalfSpanDeg * 10 / 2.4) / 10) * 10;
-        for (double d = first; d <= hdg + HeadingHalfSpanDeg * 10 / 2.4; d += 10)
+        double rangeDeg = span / Math.Max(0.001, pxPer10Deg / 10.0);
+        double first = Math.Ceiling((hdg - rangeDeg) / tickEvery) * tickEvery;
+        for (double d = first; d <= hdg + rangeDeg; d += tickEvery)
         {
             double x = cx + (d - hdg) * pxPer10Deg / 10.0;
             if (Math.Abs(x - cx) > span) continue;
-            bool major = Math.Abs(d % 30) < 0.01;
+            bool major = Math.Abs(d % labelEvery) < 0.01;
             prims.Add(new HudPrim
             {
                 Kind = HudPrimKind.Line, Width = line, Color = Fade(col, 0.8),
@@ -2377,29 +2560,38 @@ public sealed class HudGeometry
                 prims.Add(new HudPrim
                 {
                     Kind = HudPrimKind.Text, Text = (label / 10).ToString("00"),
-                    Align = HudAlign.Center, FontSize = fontSmall, Color = Fade(col, 0.8),
+                    Align = HudAlign.Center, FontSize = labelFont, Color = Fade(col, 0.8),
                     Points = { (x, y - 0.9 * pxDeg) },
                 });
             }
         }
 
-        prims.Add(new HudPrim
+        if (showCurrent > 0.5)
         {
-            Kind = HudPrimKind.Polyline, Width = line, Color = col, SlotId = "currentMark",
-            Points =
+            prims.Add(new HudPrim
             {
-                (cx - 0.7 * pxDeg, y + 1.6 * pxDeg),
-                (cx, y + 0.35 * pxDeg),
-                (cx + 0.7 * pxDeg, y + 1.6 * pxDeg),
-            },
-        });
-        prims.Add(new HudPrim
+                Kind = HudPrimKind.Polyline, Width = line, Color = col, SlotId = "currentMark",
+                Points =
+                {
+                    (cx - 0.7 * pxDeg, y + 1.6 * pxDeg),
+                    (cx, y + 0.35 * pxDeg),
+                    (cx + 0.7 * pxDeg, y + 1.6 * pxDeg),
+                },
+            });
+        }
+        if (showValue > 0.5)
         {
-            Kind = HudPrimKind.Text, Text = ((int)Math.Round(hdg) % 360).ToString("000"),
-            SlotId = "value",
-            Align = HudAlign.Center, FontSize = font, Color = col,
-            Points = { (cx, y + 2.3 * pxDeg) },
-        });
+            prims.Add(new HudPrim
+            {
+                Kind = HudPrimKind.Text,
+                Text = valueTens > 0.5
+                    ? (((int)Math.Round(hdg / 10) % 36 + 36) % 36).ToString("00")
+                    : ((int)Math.Round(hdg) % 360).ToString("000"),
+                SlotId = "value",
+                Align = HudAlign.Center, FontSize = font, Color = col,
+                Points = { (cx, y + 2.3 * pxDeg) },
+            });
+        }
 
         // ---- 目标航向：琥珀色三角（绿色三角 = 我现在朝哪，琥珀 = 系统希望我朝哪）----
         // 画在带上方、标签下方那一窄条：不压刻度数字，也不会和当前航向三角混在一起。

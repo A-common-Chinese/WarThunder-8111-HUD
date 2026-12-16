@@ -385,12 +385,26 @@ EditorDocument
 - 自定义功能包管理保留在 `引擎功能` 标签；
 - 新建模块入口保留（`添加模块`）。
 
-已知边界（不阻塞 Phase 4）：
+### 自定义图元增强（目标 HUD 验证后补齐）
+
+为把参考图搓到接近 1:1，补齐了：
+
+- `polyline` 自定义图元 + 点列 + `rotationDeg` + `dashDeg/gapDeg` + `closed`；
+- `tape` 可配置滚动刻度带（数值表达式、标签格式、刻度/标签步长、像素/单位、当前值框/单位/次级读数开关）；
+- `pitchLadder` 独立横向倍率：`bracketScale/gapScale/labelGapScale/hookScale/labelFontScale/maxRungDeg`；
+- `heading` 可配置：`labelEveryDeg/tickEveryDeg/showValue/valueTens/showCurrentMark/labelFontScale`；
+- `preview` 样例数据注入：`WT_PREVIEW_IAS/TAS/MACH/ALT/HDG/G/AOA/VY/FUEL`；
+- 编辑器：新图元字段、`复制图元`、`阵列…`、`折线（W 形）` 与 `刻度带` 模板；
+- 校验器接受新图元；
+- 验证示例：`examples/target-hud-approx/`（对比图 `editor-shots/target-layout-compare.png`）。
+
+仍保留的边界：
 
 - 预览中未生成的模块（如部分告警/边缘/单位模块）仍用锚点示意 fan-out；
 - 多选对齐按选区外接框，不是吸附网格/参考线；
 - HUD 单元编辑仍是动作弹窗，未内联到 Inspector；
-- 画布与机型配置档覆盖层尚未联动。
+- 画布与机型配置档覆盖层尚未联动；
+- 无辉光/粗体字效；参考图 `H4914/760.0` 的字段语义未定，示例用 `alt/tas` 绑定。
 
 ### Phase 4：自定义页面、变量与功能（已完成）
 

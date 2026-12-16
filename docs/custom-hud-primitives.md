@@ -1,0 +1,144 @@
+﻿# 自定义 HUD 图元与可配置带子
+
+这轮补齐了把参考图“搓出来”所需要的底层能力：折线/旋转/虚线、独立俯仰梯参数、可配置 tape、2 位航向、预览数据注入，以及编辑器里的图元复制/阵列。
+
+## 1. 自定义图元 `shape`
+
+自定义模块的元素（或模块本身，无元素时）通过 `slots.shape` 选择图元：
+
+```text
+text | line | circle | box | cross | ring | polyline | tape
+```
+
+通用参数（元素 `parameters` 优先，否则模块 `parameters`）：
+
+| 参数 | 说明 |
+| --- | --- |
+| `fontSize` | 文字字号 |
+| `widthDeg` / `heightDeg` | 线/框/十字的宽高（度） |
+| `radiusDeg` | 圆/环半径（度） |
+| `lineWidth` | 线宽 |
+| `rotationDeg` | 图元旋转（度），绕图元锚点旋转 |
+| `dashDeg` / `gapDeg` | 虚线长度/间隔（度）；`dashDeg=0` 为实线 |
+| `xDeg` / `yDeg` | 屏幕锚点下的偏移（`space=screen`） |
+
+### 1.1 `polyline`
+
+```json
+{
+  "shape": { "type": "Text", "text": { "literal": "polyline" } },
+  "points": { "type": "Text", "text": { "literal": "-5.2,0; -2.6,2.4; 0,0.25; 2.6,2.4; 5.2,0" } }
+}
+```
+
+- `points` 是 `x,y;x,y;...`，单位为度，x 向右、y 向下；
+- 可选 `closed=1` 闭合；
+- 支持 `rotationDeg`、`dashDeg/gapDeg`、`lineWidth`；
+- 可实现 W 形、斜线、虚线十字、任意折线。
+
+### 1.2 `tape`（滚动刻度带）
+
+```json
+{
+  "shape": { "type": "Text", "text": { "literal": "tape" } },
+  "value": { "type": "Text", "text": { "expression": "ias/10" } },
+  "labelFormat": { "type": "Text", "text": { "literal": "0" } },
+  "unit": { "type": "Text", "text": { "literal": "KM/H" } },
+  "secondary": { "type": "Text", "text": { "literal": "" } }
+}
+```
+
+参数：
+
+| 参数 | 说明 | 默认 |
+| --- | --- | --- |
+| `tickStep` | 刻度步长（显示单位） | 1 |
+| `labelStep` | 标签步长 | 5 |
+| `pixelsPerUnit` | 每单位像素 | 30 |
+| `heightDeg` | 带子总高（度） | 25 |
+| `tickLenDeg` | 刻度长度（度） | 0.9 |
+| `labelGapDeg` | 标签与刻度间距（度） | 0.5 |
+| `tickDir` | `-1` 向左 / `1` 向右 | -1 |
+| `min` / `max` | 标签范围 | -1e9 / 1e9 |
+| `showCurrent` | 显示中央当前值框（1/0） | 0 |
+| `showUnit` | 显示单位（1/0） | 0 |
+| `showSecondary` | 显示次级读数（1/0） | 0 |
+
+行为：
+
+- `value` 表达式给出当前显示值（如 `ias/10`、`alt/1000`）；
+- 刻度/标签以当前值为中心滚动；
+- `labelFormat` 是 .NET 数字格式（`0`、`00.0`、`0.##`）；
+- 可选当前值框、单位、次级读数；
+- 默认不显示当前值框/单位/次级读数，适合参考图那种“干净刻度带”。
+
+注意：`tape` 的刻度标签使用 `ticks` slot，不会触发元素 `value` 的文本覆盖。
+
+## 2. 内置模块的可配置项
+
+### `heading`
+
+| 参数 | 说明 | 默认 |
+| --- | --- | --- |
+| `labelEveryDeg` | 数字间隔（度） | 30 |
+| `tickEveryDeg` | 刻度间隔（度） | 10 |
+| `showValue` | 显示中央 3 位数值 | 1 |
+| `valueTens` | 中央数值改为 2 位十位（1/0） | 0 |
+| `showCurrentMark` | 显示当前航向三角 | 1 |
+| `labelFontScale` | 标签字号倍率 | 1 |
+
+`labelEveryDeg=10` 时标签为 22/23/24 这种 2 位数；配合 `showValue=0`、`showCurrentMark=0` 得到参考图的纯航向条。
+
+### `pitchLadder`
+
+| 参数 | 说明 | 默认 |
+| --- | --- | --- |
+| `bracketScale` | 括号横向宽度倍率 | 1 |
+| `gapScale` | 中央间隙倍率 | 1 |
+| `labelGapScale` | 标签与括号间距倍率 | 1 |
+| `hookScale` | 端钩长度倍率 | 1 |
+| `labelFontScale` | 标签字号倍率 | 1 |
+| `maxRungDeg` | 最高梯级（度），例如 10 只画 5/10 | 90 |
+
+配合模块自身的 `scale`（纵向/整体缩放）和 `offset`，可以做到“纵向拉大、括号收窄”。
+
+## 3. 预览样例数据注入
+
+`WtHud.exe preview` 支持环境变量覆盖样例遥测，用于对照参考图状态：
+
+```text
+WT_PREVIEW_IAS   指示空速 km/h
+WT_PREVIEW_TAS   真空速 km/h
+WT_PREVIEW_MACH  Mach
+WT_PREVIEW_ALT   高度 m
+WT_PREVIEW_HDG   航向 deg
+WT_PREVIEW_G     法向过载 G
+WT_PREVIEW_AOA   迎角 deg
+WT_PREVIEW_VY    升降速度 m/s
+WT_PREVIEW_FUEL  燃油 kg
+```
+
+示例：
+
+```powershell
+$env:WTHUD_DATA_DIR = "$PWD\examples\target-hud-approx"
+$env:WT_PREVIEW_HDG="230"; $env:WT_PREVIEW_IAS="1050"; $env:WT_PREVIEW_ALT="5250"
+$env:WT_PREVIEW_G="1.1"; $env:WT_PREVIEW_MACH="1.1"; $env:WT_PREVIEW_TAS="1360"; $env:WT_PREVIEW_AOA="0"
+.\src\WarThunderHud\bin\Release\net8.0-windows\WtHud.exe preview .\preview-check.png 1280 720 est
+```
+
+## 4. 编辑器支持
+
+- 自定义模块图元下拉新增 `polyline`、`tape`；
+- 元素 Inspector 新增：
+  - 点列、闭合、旋转、虚线长/间隔；
+  - 值固定文字/表达式；
+  - tape 标签格式、单位、次级读数、刻度/标签步长、每单位像素、带高、刻度方向、范围、当前值框/单位/次级读数开关；
+  - `复制图元` 与 `阵列…`（数量 + X/Y 步进）；
+- 自定义模块模板新增：`折线（W 形）`、`刻度带`；
+- 画布真实包围盒包含新图元；
+- 校验器 `HudLayoutValidator` 接受 `polyline` / `tape`。
+
+## 5. 示例
+
+`examples/target-hud-approx/` 是用上述能力拼出的参考图近似布局，见其中 `README.md` 与 `preview.png`。

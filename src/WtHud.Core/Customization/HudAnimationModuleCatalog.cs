@@ -34,11 +34,23 @@ public static class HudAnimationModuleCatalog
                 new("aimOffsetDeg", "瞄准高度", 19.5),
                 new("spanDeg", "半宽", 6.0),
                 new("pixelsPer10Deg", "每 10° 像素", 2.4),
+                new("labelEveryDeg", "数字间隔（度）", 30.0),
+                new("tickEveryDeg", "刻度间隔（度）", 10.0),
+                new("showValue", "显示中央数值（1/0）", 1.0),
+                new("valueTens", "中央数值取十位（1/0）", 0.0),
+                new("showCurrentMark", "显示当前航向三角（1/0）", 1.0),
+                new("labelFontScale", "标签字号倍率", 1.0),
             ],
             ["pitchLadder"] =
             [
                 new("rungStepDeg", "梯级间隔", 5.0),
                 new("aimDropDeg", "瞄准下压", 5.0),
+                new("bracketScale", "括号宽度倍率", 1.0),
+                new("gapScale", "中央间隙倍率", 1.0),
+                new("labelGapScale", "标签间距倍率", 1.0),
+                new("hookScale", "端钩长度倍率", 1.0),
+                new("labelFontScale", "标签字号倍率", 1.0),
+                new("maxRungDeg", "最高梯级（度）", 90.0),
             ],
             ["bankScale"] =
             [

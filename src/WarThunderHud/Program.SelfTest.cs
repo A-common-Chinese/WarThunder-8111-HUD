@@ -4865,6 +4865,13 @@ public static partial class Program
             Directory.Delete(packageDir, true);
         }
 
+        var shapeLayout = WtHud.Customization.HudDefaults.CreateLayout();
+        shapeLayout.Modules["test.poly"] = WtHud.Customization.HudCustomModuleTemplates.Create("test.poly", "polyline");
+        shapeLayout.Modules["test.tape"] = WtHud.Customization.HudCustomModuleTemplates.Create("test.tape", "tape");
+        var shapeErrors = WtHud.Customization.HudLayoutValidator.Validate(shapeLayout);
+        Check("custom shapes: polyline and tape accepted",
+            shapeErrors.All(e => !e.Contains("未知图元")));
+
         var featureDefaults = new HudFeatureFile();
         var mfdEnginePage = WtHud.UI.Mfd.MfdPages.Build().First(p => p.Key == "engine");
         Check("engine: shared feature switches match feature file and MFD quick subset",

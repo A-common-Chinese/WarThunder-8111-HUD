@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "themes": {
+    "default": {
+      "fontFamily": "Consolas",
+      "fontSize": 16,
+      "fontWeight": "Normal",
+      "italic": false,
+      "colors": {
+        "ink": "#E6F4FF",
+        "accent": "#8FC6E8",
+        "muted": "#9CC8E6",
+        "warn": "#FFB347",
+        "danger": "#FF5A3C"
+      }
+    }
+  }
+}
