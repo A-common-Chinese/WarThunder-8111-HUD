@@ -62,6 +62,7 @@ public sealed partial class EditorWindow
         {
             if (PreviewImage.Source is null) RefreshPreview();
         };
+        InitProject();
         UpdateUndoButtons();
     }
 
@@ -108,6 +109,7 @@ public sealed partial class EditorWindow
                 if (EngineFeaturesHost.Content is null) EngineFeaturesHost.Content = BuildEngineFeaturesView();
                 break;
         }
+        if (!_restoringProject) SaveProjectState();
     }
 
     private void OnRefreshPreview(object sender, RoutedEventArgs e) => RefreshPreview(useUnsaved: _dirty);
@@ -143,18 +145,10 @@ public sealed partial class EditorWindow
 
     private void OnValidate(object sender, RoutedEventArgs e)
     {
-        var errors = new List<string>();
-        try
-        {
-            errors.AddRange(HudLayoutValidator.Validate(_set.Layout));
-        }
-        catch (Exception ex)
-        {
-            errors.Add("布局校验异常：" + ex.Message);
-        }
+        var errors = CollectProjectProblems();
         SetProblems(errors);
         StatusText.Text = errors.Count == 0
-            ? "校验通过：布局无错误"
+            ? "校验通过：项目文件 / 布局 / 变量 / MFD 页面 / 单元 / 功能包无错误"
             : $"校验发现 {errors.Count} 个问题，见底部问题面板";
     }
 

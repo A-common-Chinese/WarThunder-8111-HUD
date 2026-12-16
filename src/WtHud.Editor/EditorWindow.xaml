@@ -176,6 +176,10 @@
         <Menu Grid.Row="0" Background="{DynamicResource HeaderBrush}" Foreground="{DynamicResource TextBrush}"
               BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1" Padding="4,0">
             <MenuItem Header="文件">
+                <MenuItem Header="项目信息…" Click="OnProjectInfo" />
+                <MenuItem Header="保存项目" Click="OnSaveProject" />
+                <MenuItem Header="打开项目…" Click="OnOpenProject" />
+                <Separator />
                 <MenuItem Header="读取配置…" Click="OnImportConfig" />
                 <MenuItem Header="导出配置">
                     <MenuItem Header="完整配置…" Click="OnExportBundleFull" />

@@ -27,6 +27,8 @@ public sealed partial class EditorWindow
 {
     private Action<string, string?>? _mfdNavigate;
     private Action? _variableUsageRefresh;
+    private string? _mfdSelectedPageId;
+    private string? _mfdSelectedItemId;
 
     private static bool VariableMentioned(string? text, string variable)
     {

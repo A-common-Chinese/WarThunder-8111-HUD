@@ -262,6 +262,8 @@ public sealed partial class EditorWindow
 
         void Populate()
         {
+            _mfdSelectedPageId = selectedPageId;
+            _mfdSelectedItemId = selectedItemId;
             pagePanel.Visibility = Visibility.Collapsed;
             itemPanel.Visibility = Visibility.Collapsed;
             if (selectedItemId is { } itemId)

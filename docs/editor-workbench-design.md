@@ -432,13 +432,47 @@ EditorDocument
 - 目录选择器在缺少 `mfd-catalog.json` 时只能用当前文档的已有条目；
 - 表达式中的变量引用按标识符 token 识别，字符串字面量里的同名文本也会被计为引用。
 
-### Phase 5：项目化与收尾### Phase 5：项目化与收尾
+### Phase 5：项目化与收尾（已完成）
 
-- 项目入口 `hud-project.json`；
-- 保存全部 / 校验 / 问题面板；
-- 迁移旧文件；
-- 清理旧模态窗口；
-- 截图、文档与回归测试。
+已完成：
+
+- **项目入口 `hud-project.json`**：
+  - 数据目录根下的项目文件；记录 `name`、`description`、`dataDirectory`、`activeTab`、
+    `selectedModuleId`、`selectedMfdPageId/ItemId`、`selectedVariable`、`files` 清单、
+    `updatedUtc`；
+  - 首次打开旧数据目录时自动从现有文件迁移生成（`hud-project.json`），不移动旧文件；
+  - 启动时恢复上次标签、画布模块、MFD 页面/行、变量选择；
+  - 关闭、保存全部、保存项目、切换标签时更新项目状态；
+  - `文件 → 项目信息…` 编辑名称/说明；`保存项目`；`打开项目…`（同目录直接加载，
+    不同目录重新启动编辑器并切换 `WTHUD_DATA_DIR`）；
+  - 底部状态栏显示 `当前配置档 … · 项目 <name>`。
+- **保存全部**：
+  - `保存至本机设置` 保存布局/文本/颜色 + 项目状态，并刷新预览；
+  - 工具标签（MFD 页面 / 单元 / 变量 / 功能）仍各自保存自己的文件。
+- **全量校验 / 问题面板**：
+  - 工具栏 `校验` 调 `CollectProjectProblems()`：
+    - 项目必需文件（layout/text/theme/config；color 可选）；
+    - 布局 `HudLayoutValidator`；
+    - 变量 `HudVariableStore.Validate`；
+    - MFD 页面 `HudPageDocument.Validate` + catalog；
+    - HUD 单元 `hud-units.json`；
+    - 自定义功能包文件；
+  - 所有错误进入底部问题面板，状态栏显示通过/问题数。
+- **迁移旧文件**：
+  - 兼容旧数据目录：无 `hud-project.json` 时自动创建并登记已有文件；
+  - 旧/不完整项目缺字段时补齐 `schemaVersion/dataDirectory/files`；
+  - 不重命名、不移动现有 `hud-*.json` 文件。
+- **清理旧模态窗口**：
+  - 主工具窗（运行时设置 / HUD 单元 / MFD 页面 / 变量 / 引擎功能）均已内联为工作区标签；
+  - 保留的模态窗仅是动作/选择对话框（文件选择、添加页面/行、绑定/动作编辑、单元编辑、
+    按键捕获、项目信息、目录选择、帮助/确认）。
+
+已知边界：
+
+- `保存全部` 不自动触发 MFD 页面 / 单元 / 变量 / 功能包内部未保存表单的保存；
+- 跨数据目录 `打开项目…` 会重启编辑器；
+- 项目清单只登记根目录的已知 JSON 文件，不包含 presets/recordings 等目录；
+- 单元编辑仍是动作弹窗。
 
 ## 9. 验收标准
 

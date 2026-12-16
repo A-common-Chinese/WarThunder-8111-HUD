@@ -104,6 +104,7 @@ public sealed partial class EditorWindow
         DirtyText.Text = "● 已保存";
         DirtyText.Foreground = (System.Windows.Media.Brush)FindResource("SuccessBrush");
         StatusText.Text = okMessage;
+        SaveProjectState(force: true);
         WtHud.Customization.HudReloadSignal.Notify();
         RefreshPreview();
     }

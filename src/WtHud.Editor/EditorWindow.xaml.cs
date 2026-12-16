@@ -50,6 +50,7 @@ public sealed partial class EditorWindow : System.Windows.Window
 
     protected override void OnClosed(EventArgs e)
     {
+        SaveProjectState(force: true);
         WtHud.Customization.HudAimPreviewSignal.SetPreview(false);
         base.OnClosed(e);
     }
@@ -132,6 +133,7 @@ public sealed partial class EditorWindow : System.Windows.Window
         DirtyText.Text = "● 已保存";
         DirtyText.Foreground = (Brush)FindResource("SuccessBrush");
         StatusText.Text = ok;
+        SaveProjectState(force: true);
         WtHud.Customization.HudReloadSignal.Notify();
         SetProblems(Array.Empty<string>());
         RefreshPreview();
@@ -922,8 +924,11 @@ public sealed partial class EditorWindow : System.Windows.Window
         _dirty = false;
         DirtyText.Text = "● 已保存";
         DirtyText.Foreground = (Brush)FindResource("SuccessBrush");
-        StatusText.Text = "已保存至 " + _set.BaseDirectory;
+        StatusText.Text = "已保存至 " + _set.BaseDirectory + "（布局/文本/颜色 + 项目）";
+        SaveProjectState(force: true);
         WtHud.Customization.HudReloadSignal.Notify();
+        SetProblems(Array.Empty<string>());
+        RefreshPreview();
     }
 
     private void MarkDirty()

@@ -143,6 +143,7 @@ public sealed partial class EditorWindow
         void RefreshUsages()
         {
             var name = (grid.SelectedItem as VariableRow)?.Name.Trim() ?? "";
+            _selectedVariable = name.Length == 0 ? null : name;
             usageItems = name.Length == 0 ? new List<VariableUsage>() : CollectVariableUsages(name);
             usageList.ItemsSource = usageItems.Select(u => $"{u.Source} · {u.Location}").ToList();
             usageTitle.Text = name.Length == 0
@@ -233,7 +234,12 @@ public sealed partial class EditorWindow
         Grid.SetColumn(right, 1);
         root.Children.Add(left);
         root.Children.Add(right);
-        if (rows.Count > 0) grid.SelectedIndex = 0;
+        if (rows.Count > 0)
+        {
+            var preferred = _project?.SelectedVariable;
+            var match = preferred is null ? null : rows.FirstOrDefault(r => r.Name == preferred);
+            grid.SelectedItem = match ?? rows[0];
+        }
         RefreshUsages();
         return root;
     }
