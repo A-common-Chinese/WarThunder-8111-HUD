@@ -18,9 +18,18 @@ text | line | circle | box | cross | ring | polyline | tape
 | `widthDeg` / `heightDeg` | 线/框/十字的宽高（度） |
 | `radiusDeg` | 圆/环半径（度） |
 | `lineWidth` | 线宽 |
-| `rotationDeg` | 图元旋转（度），绕图元锚点旋转 |
+| `rotationDeg` | 静态旋转角度（度），绕图元锚点旋转；固定表达式 0 |
 | `dashDeg` / `gapDeg` | 虚线长度/间隔（度）；`dashDeg=0` 为实线 |
 | `xDeg` / `yDeg` | 屏幕锚点下的偏移（`space=screen`） |
+
+**表达式旋转**：元素或模块可加 `rotation` 槽（文字槽），表达式结果作为旋转角度（度），优先于
+`rotationDeg`；例如让折线随滚转转动：
+
+```json
+"rotation": { "type": "Text", "text": { "expression": "bank" } }
+```
+
+这样 W 形折线可以成为真正的滚转指示器/姿态符号；`bank=15` 时顺时针转 15°。
 
 ### 1.1 `polyline`
 
@@ -104,7 +113,7 @@ text | line | circle | box | cross | ring | polyline | tape
 
 ### `bankScale`（滚转刻度盘）
 
-内置 `bankScale` 现在既可做默认的“弧形刻度 + 指针/读数”，也可做参考图那种“线性刻度 + 固定索引”。
+内置 `bankScale` 现在既可做默认的“弧形刻度 + 指针/读数”，也可做参考图那种“线性固定刻度 + 旋转 W 姿态符号”。
 
 | 参数 | 说明 | 默认 |
 | --- | --- | --- |
@@ -124,11 +133,16 @@ text | line | circle | box | cross | ring | polyline | tape
 
 - **默认弧形模式**（`linear=0`）：`radiusDeg` 决定弧半径，刻度固定，指针指向当前滚转，附数字读数；
 - **弧形随滚转模式**（`linear=0, rotateWithBank=1`）：刻度随滚转旋转，指针固定在顶部作为索引；
+- **线性固定刻度 + 旋转 W**（参考图示例；`linear=1, rotateWithBank=0`）：
+  - `15` / 5° 刻度固定，作为滚转参考；
+  - W 折线用 `rotation` 表达式 `bank` 随滚转转动，提示飞机姿态；
+  - `showPointer=0, showReadout=0` 得到只有 15 标记 + 刻度的干净盘面；
 - **线性随滚转模式**（`linear=1, rotateWithBank=1`）：刻度条横向滑动，中央固定符号（如 `polyline` W）作为索引；
-  - 设 `showPointer=0, showReadout=0` 可得到参考图那种只有 15 标记 + 刻度的干净盘面；
+  - 设 `showPointer=0, showReadout=0` 也可得到只有 15 标记 + 刻度的盘面；
   - 设 `showPointer=1, showReadout=1` 可额外得到顶部索引三角 + 数字滚转读数。
 
-参考图验证：bank=0 时两侧 `15`；bank=+15 时 `15` 标记滑动到中央 W；bank=-20 时反向滑动，W 保持固定。
+参考图验证：bank=0 时两侧 `15` 固定、W 水平；bank=+15 时 W 顺时针转 15°；bank=-20 时 W 逆时针转 20°。
+`editor-shots/target-roll-strip.png` 为 0°/+15°/-20° 对照。
 预览用 `WT_PREVIEW_ATT="pitch,bank"` 控制样例姿态（例如 `"8,0"`、`"8,15"`、`"8,-20"`）。
 
 ## 3. 预览样例数据注入
@@ -161,7 +175,7 @@ $env:WT_PREVIEW_G="1.1"; $env:WT_PREVIEW_MACH="1.1"; $env:WT_PREVIEW_TAS="1360";
 
 - 自定义模块图元下拉新增 `polyline`、`tape`；
 - 元素 Inspector 新增：
-  - 点列、闭合、旋转、虚线长/间隔；
+  - 点列、闭合、旋转（角度/表达式）、虚线长/间隔；
   - 值固定文字/表达式；
   - tape 标签格式、单位、次级读数、刻度/标签步长、每单位像素、带高、刻度方向、范围、当前值框/单位/次级读数开关；
   - `复制图元` 与 `阵列…`（数量 + X/Y 步进）；
@@ -171,4 +185,4 @@ $env:WT_PREVIEW_G="1.1"; $env:WT_PREVIEW_MACH="1.1"; $env:WT_PREVIEW_TAS="1360";
 
 ## 5. 示例
 
-`examples/target-hud-approx/` 是用上述能力拼出的参考图近似布局（含真实滚转刻度盘），见其中 `README.md`、`preview.png`，以及 `editor-shots/target-roll-strip.png` 的 0°/+15°/-20° 动态对照。
+`examples/target-hud-approx/` 是用上述能力拼出的参考图近似布局（含真实滚转刻度盘：固定 15/5° 刻度 + W 随滚转转动），见其中 `README.md`、`preview.png`，以及 `editor-shots/target-roll-strip.png` 的 0°/+15°/-20° 动态对照。

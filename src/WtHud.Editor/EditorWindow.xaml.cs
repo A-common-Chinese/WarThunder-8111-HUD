@@ -1057,6 +1057,17 @@ public sealed partial class EditorWindow : System.Windows.Window
                 MarkDirty();
             }, mono: true);
         }
+        if (!module.Slots.TryGetValue("rotation", out var moduleRotationSlot))
+        {
+            moduleRotationSlot = new HudSlotDef { Type = HudSlotType.Text };
+            module.Slots["rotation"] = moduleRotationSlot;
+        }
+        moduleRotationSlot.Text ??= new HudTextSpec();
+        TextField("旋转表达式（模块级，如 bank）", moduleRotationSlot.Text.Expression ?? "", v =>
+        {
+            moduleRotationSlot.Text.Expression = string.IsNullOrWhiteSpace(v) ? null : v;
+            MarkDirty();
+        }, mono: true);
         var addPart = new Button { Content = "添加图元", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 0) };
         addPart.Click += (_, _) => AddCustomPart(module);
         AddRow("多图元", addPart);
@@ -1280,6 +1291,17 @@ public sealed partial class EditorWindow : System.Windows.Window
         PartParam("lineWidth", "线宽", 1.2);
         PartParam("fontSize", "字号", 16);
         PartParam("rotationDeg", "旋转（度）", 0);
+        if (!element.Slots.TryGetValue("rotation", out var elementRotationSlot))
+        {
+            elementRotationSlot = new HudSlotDef { Type = HudSlotType.Text };
+            element.Slots["rotation"] = elementRotationSlot;
+        }
+        elementRotationSlot.Text ??= new HudTextSpec();
+        TextField("旋转表达式（如 bank，覆盖旋转角度）", elementRotationSlot.Text.Expression ?? "", v =>
+        {
+            elementRotationSlot.Text.Expression = string.IsNullOrWhiteSpace(v) ? null : v;
+            MarkDirty();
+        }, mono: true);
         PartParam("dashDeg", "虚线长（度，0=实线）", 0);
         PartParam("gapDeg", "虚线间隔（度）", 0);
         var currentShape = shapeSlot.Text?.Literal ?? "text";

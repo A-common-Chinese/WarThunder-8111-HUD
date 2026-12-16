@@ -4884,6 +4884,17 @@ public static partial class Program
         rollModule.Parameters["labelEveryDeg"] = 15;
         rollModule.Parameters["showPointer"] = 0;
         rollModule.Parameters["showReadout"] = 0;
+        // W is part of the roll indicator: its polyline rotation is driven by the bank expression.
+        var wModule = WtHud.Customization.HudCustomModuleTemplates.Create("test.w", "polyline");
+        wModule.Space = "screen";
+        wModule.Anchor = WtHud.Customization.HudAnchor.Center;
+        wModule.Offset = new WtHud.Customization.HudOffset(0, -11.0);
+        wModule.Slots["rotation"] = new WtHud.Customization.HudSlotDef
+        {
+            Type = WtHud.Customization.HudSlotType.Text,
+            Text = new WtHud.Customization.HudTextSpec { Expression = "bank" },
+        };
+        rollLayout.Modules["test.w"] = wModule;
         var rollSet = new WtHud.Customization.HudCustomizationSet
         {
             Layout = rollLayout,
@@ -4919,6 +4930,10 @@ public static partial class Program
             .Select(p => p.Points[0].X).ToList();
         var rollAt0 = RollLabelX(RollPrims(0));
         var rollAt15 = RollLabelX(RollPrims(15));
+        var wAt0 = RollPrims(0).First(p => p.ModuleId == "test.w" && p.Kind == HudPrimKind.Polyline);
+        var wAt15 = RollPrims(15).First(p => p.ModuleId == "test.w" && p.Kind == HudPrimKind.Polyline);
+        Check("roll dial: W polyline rotation follows bank expression",
+            Math.Abs(wAt0.Points[0].X - wAt15.Points[0].X) + Math.Abs(wAt0.Points[0].Y - wAt15.Points[0].Y) > 10);
         Check("roll dial: bank 15 aligns the 15 mark with the center index",
             rollAt15.Any(x => Math.Abs(x - 640) < 2)
             && rollAt0.Any(x => Math.Abs(x - 400) < 2)

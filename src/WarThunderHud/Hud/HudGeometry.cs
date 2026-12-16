@@ -691,7 +691,17 @@ public sealed class HudGeometry
             if (spec is null) return null;
             return CustomContext is null ? spec.Literal : HudTextResolver.Resolve(spec, CustomContext, spec.Literal ?? "");
         }
-        var rotationDeg = Param("rotationDeg", 0);
+        double ResolveRotation()
+        {
+            WtHud.Customization.HudTextSpec? spec = element?.Slots.TryGetValue("rotation", out var es) == true
+                ? es.Text
+                : module.Slots.TryGetValue("rotation", out var ms) ? ms.Text : null;
+            if (spec is not null
+                && (!string.IsNullOrWhiteSpace(spec.Expression) || !string.IsNullOrWhiteSpace(spec.Literal)))
+                return EvalNumber(spec);
+            return Param("rotationDeg", 0);
+        }
+        var rotationDeg = ResolveRotation();
         var rot = rotationDeg * Math.PI / 180.0;
         var rcos = Math.Cos(rot);
         var rsin = Math.Sin(rot);

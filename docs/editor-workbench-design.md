@@ -393,9 +393,10 @@ EditorDocument
 - `tape` 可配置滚动刻度带（数值表达式、标签格式、刻度/标签步长、像素/单位、当前值框/单位/次级读数开关）；
 - `pitchLadder` 独立横向倍率：`bracketScale/gapScale/labelGapScale/hookScale/labelFontScale/maxRungDeg`；
 - `heading` 可配置：`labelEveryDeg/tickEveryDeg/showValue/valueTens/showCurrentMark/labelFontScale`；
-- `bankScale` 可配置为真实滚转刻度盘：`linear`（线性/弧形）、`horizontalScale`、`rotateWithBank`（刻度随滚转滑动、固定索引）、`tickEveryDeg/labelEveryDeg/tickSpanDeg/tickLenScale/labelFontScale`、`showPointer/showReadout`；
+- `bankScale` 可配置为真实滚转刻度盘：`linear`（线性/弧形）、`horizontalScale`、`rotateWithBank`（刻度随滚转滑动/固定）、`tickEveryDeg/labelEveryDeg/tickSpanDeg/tickLenScale/labelFontScale`、`showPointer/showReadout`；
+- 自定义图元/元素新增 `rotation` 表达式槽（如 `bank`），W 折线随滚转转动；编辑器的模块级/元素级 Inspector 均可编辑；
 - `preview` 样例数据注入：`WT_PREVIEW_IAS/TAS/MACH/ALT/HDG/G/AOA/VY/FUEL`，以及 `WT_PREVIEW_ATT="pitch,bank"`；
-- 滚转刻度盘验证：`bank=0` 两侧 15；`bank=+15` 的 15 标记对齐中央 W；`bank=-20` 反向滑动，W 固定（见 `editor-shots/target-roll-strip.png`）；
+- 滚转指示器验证：`bank=0` 两侧 15 固定、W 水平；`bank=+15` W 顺时针转 15°；`bank=-20` W 逆时针转 20°（见 `editor-shots/target-roll-strip.png`）；`rotateWithBank=1` 的滑刻度模式保留；
 - 编辑器：新图元字段、`复制图元`、`阵列…`、`折线（W 形）` 与 `刻度带` 模板；
 - 校验器接受新图元；
 - 验证示例：`examples/target-hud-approx/`（对比图 `editor-shots/target-layout-compare.png`）。
@@ -407,7 +408,7 @@ EditorDocument
 - HUD 单元编辑仍是动作弹窗，未内联到 Inspector；
 - 画布与机型配置档覆盖层尚未联动；
 - 无辉光/粗体字效；参考图 `H4914/760.0` 的字段语义未定，示例用 `alt/tas` 绑定；`+66 H` 的 `+66` 为字面量；
-- 参考图 15 标记已实现为真实滚转刻度盘（`bankScale` 线性随滚转 + W 固定索引），不是静态文字。
+- 参考图 15/5° 刻度已实现为真实 `bankScale` 固定滚转刻度；W 已实现为随滚转转动的姿态/滚转指示符号，均非静态文字。
 
 ### Phase 4：自定义页面、变量与功能（已完成）
 

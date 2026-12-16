@@ -13,15 +13,18 @@
 - 内置 `pitchLadder`：`bracketScale/gapScale/labelGapScale/hookScale` 独立压缩括号，`maxRungDeg=10` 只保留 10/5 梯级；
 - 内置 `bankScale` 滚转刻度盘（本示例的核心）：
   - `linear=1`：线性滚转刻度，`tickSpanDeg=15`、`tickEveryDeg=5`、`labelEveryDeg=15`，两侧 15 标记 + 5° 刻度；
-  - `rotateWithBank=1`：刻度盘随滚转滑动，中央 W 折线为**固定基准**；
-  - `showPointer=0`、`showReadout=0`：参考图无三角指针/读数，用 W 作为固定索引；
-  - bank=0 时 15 在两侧；bank=+15 时 15 标记对齐 W；bank=-20 时刻度盘反向滑动；
+  - `rotateWithBank=0`：15/5° 刻度固定，作为滚转参考；
+  - `showPointer=0`、`showReadout=0`：参考图无三角指针/读数；
+- 滚转指示器 W（`target.w`）：
+  - `polyline` 双 V 折线；`rotation` 槽表达式 `bank`，随滚转转动，提示飞机姿态；
+  - bank=0 时 W 水平；bank=+15 时 W 顺时针转 15°；bank=-20 时逆时针转 20°；
+  - 若想让刻度盘也随滚转滑动、W 固定，把 `bankScale.rotateWithBank` 设为 1 并移除 W 的 `rotation` 表达式；
   - 若想要指针+数字读数，把 `showPointer/showReadout` 改为 1；若想要弧形刻度盘，把 `linear` 改为 0；
 - 自定义 `tape` 图元：
   - `target.speedTape`：`value=ias/10`，标签 110/105/100，`labelFormat=0`；
   - `target.altTape`：`value=alt/1000`，标签 05.5/05.0，`labelFormat=00.0`；
 - 自定义 `polyline` 图元：
-  - `target.w`：真正的双 V 折线（滚转刻度盘固定索引）；
+  - `target.w`：真正的双 V 折线，`rotation=bank`，随滚转转动；
   - `target.reticle` 下方虚线十字：`dashDeg/gapDeg`；
 - 自定义文本：`target.dataTL`（G/M/TS）、`target.dataTR`（H/TAS）、`target.aoa`、`target.href`、`target.is`、`target.b`；
 - 预览样例数据注入：`WT_PREVIEW_*`、`WT_PREVIEW_ATT`。
@@ -59,7 +62,7 @@ $env:WTHUD_DATA_DIR = "$PWD\examples\target-hud-approx"
   可在 `target.dataTR` 中改成别的表达式或字段。
 - `+66 H` 的 `+66` 在参考图中的数据源不确定，当前是字面量；可在 `target.href` 中改成真实表达式/变量。
 - 参考图有辉光/粗体字效；当前渲染是纯绿色 Consolas，无发光。
-- 滚转刻度盘按参考图采用**线性**刻度 + W 固定索引；内置弧形刻度盘仍可用（`linear=0`）。
+- 滚转指示器按参考图采用**线性 15/5° 刻度（固定）+ W 随滚转转动**；内置弧形刻度盘仍可用（`linear=0`）。
 
 ## 能力文档
 
