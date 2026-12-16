@@ -102,6 +102,7 @@ public sealed partial class EditorWindow
                 break;
             case 5:
                 if (VariablesHost.Content is null) VariablesHost.Content = BuildVariablesView();
+                else _variableUsageRefresh?.Invoke();
                 break;
             case 6:
                 if (EngineFeaturesHost.Content is null) EngineFeaturesHost.Content = BuildEngineFeaturesView();

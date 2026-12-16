@@ -392,14 +392,47 @@ EditorDocument
 - HUD 单元编辑仍是动作弹窗，未内联到 Inspector；
 - 画布与机型配置档覆盖层尚未联动。
 
-### Phase 4：自定义页面、变量与功能### Phase 4：自定义页面、变量与功能### Phase 4：自定义页面、变量与功能
+### Phase 4：自定义页面、变量与功能（已完成）
 
-- 自定义页面 docket 编辑；
-- 变量面板与使用位置；
-- catalog 选择器；
-- 跨面板跳转。
+已完成：
 
-### Phase 5：项目化与收尾
+- **变量面板与使用位置**：
+  - 保留变量 Name / Type / Value 编辑、添加/删除/保存；
+  - 选中变量后扫描并列出使用位置：
+    - `mfd-pages.json`：bindings / actions 的 Variable、Expression、Condition，
+      page item 的 EnabledWhen；
+    - 当前布局：模块槽位/元素的 Expression、Text、Visibility；
+    - `hud-units.json`：单元 Text 与 Data 表达式（textExpression / visibleExpression 等）；
+    - 自定义功能包：功能包文件中的 HudUnit 文本/Data 表达式；
+  - 使用位置列表显示来源 + 位置 + 详情；双击或 `跳转到使用位置` 切换面板：
+    - MFD 页面 → 切到 MFD 页面并选中对应 page/item；
+    - 布局 → 切到 HUD 画布并选中模块；
+    - HUD 单元 / 功能包 → 切到对应工具标签；
+  - 变量保存校验错误进入底部问题面板。
+- **自定义页面 docket 编辑**：
+  - MFD 页面行补齐字段：Id、Unit、Step、Min、Max、Choices、EnabledWhen；
+  - 页面补齐 NoCache；
+  - 保存校验错误改为底部问题面板 + 状态栏，不再弹模态 MessageBox；
+  - 修复 Min/Max 默认 double.MinValue/MaxValue 被格式化成超大数字/Infinity，
+    导致保存 JSON 序列化崩溃的问题（空值恢复默认边界）。
+- **catalog 选择器**：
+  - 行 BindingKey / ActionId / SubPageId 右侧新增 `目录…` 按钮；
+  - 弹出目录选择器：列表 + 过滤框，展示 label/kind/key；
+  - 优先用 `mfd-catalog.json`；缺失时回退到当前文档已有 binding/action/subpage；
+- **跨面板跳转**：
+  - 变量使用位置 → 布局 / MFD 页面（精确选中）/ HUD 单元 / 功能包；
+  - MFD 页面内部 `HUD 单元…` 仍可跳转；
+- 自定义功能包管理（引擎功能标签）、新建模块入口保留。
+
+已知边界：
+
+- 变量使用位置扫描读的是磁盘上的 `mfd-pages.json` / `hud-units.json` / 功能包文件，
+  未保存的 MFD/单元修改在保存前不会出现在使用位置中；
+- 变量重命名不会自动改写已有表达式引用；
+- 目录选择器在缺少 `mfd-catalog.json` 时只能用当前文档的已有条目；
+- 表达式中的变量引用按标识符 token 识别，字符串字面量里的同名文本也会被计为引用。
+
+### Phase 5：项目化与收尾### Phase 5：项目化与收尾
 
 - 项目入口 `hud-project.json`；
 - 保存全部 / 校验 / 问题面板；

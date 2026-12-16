@@ -77,6 +77,12 @@ public sealed partial class EditorWindow
         var pageMenuText = Field();
         var pageHint = Field();
         var pageParent = Field();
+        var pageNoCache = new CheckBox
+        {
+            Content = "NoCache（不缓存页面）",
+            Foreground = EditorUi.Text,
+            Margin = new Thickness(0, 0, 0, 8),
+        };
         pagePanel.Children.Add(Label("TitleKey"));
         pagePanel.Children.Add(pageTitle);
         pagePanel.Children.Add(Label("TitleText（自定义页显示名，可空）"));
@@ -89,6 +95,7 @@ public sealed partial class EditorWindow
         pagePanel.Children.Add(pageHint);
         pagePanel.Children.Add(Label("ParentTitleKey"));
         pagePanel.Children.Add(pageParent);
+        pagePanel.Children.Add(pageNoCache);
 
         var itemPanel = new StackPanel { Visibility = Visibility.Collapsed };
         var itemLabelKey = Field();
@@ -103,18 +110,54 @@ public sealed partial class EditorWindow
         var itemBinding = Field();
         var itemAction = Field();
         var itemSubPage = Field();
+        var itemIdField = Field();
+        var itemUnit = Field();
+        var itemStep = Field();
+        var itemMin = Field();
+        var itemMax = Field();
+        var itemChoices = Field();
+        var itemEnabledWhen = Field();
+        StackPanel PickerRow(TextBox field, string property)
+        {
+            field.Margin = new Thickness(0, 0, 6, 8);
+            field.Width = 300;
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 0) };
+            var pick = ToolButton("目录…");
+            pick.Click += (_, _) =>
+            {
+                var picked = PickCatalogKey(window, bindingCatalog, document, property);
+                if (picked is not null) field.Text = picked;
+            };
+            row.Children.Add(field);
+            row.Children.Add(pick);
+            return row;
+        }
         itemPanel.Children.Add(Label("LabelKey"));
         itemPanel.Children.Add(itemLabelKey);
         itemPanel.Children.Add(Label("LabelText（可空）"));
         itemPanel.Children.Add(itemLabelText);
         itemPanel.Children.Add(Label("Kind"));
         itemPanel.Children.Add(itemKind);
-        itemPanel.Children.Add(Label("BindingKey（可空）"));
-        itemPanel.Children.Add(itemBinding);
-        itemPanel.Children.Add(Label("ActionId（可空）"));
-        itemPanel.Children.Add(itemAction);
-        itemPanel.Children.Add(Label("SubPageId（可空）"));
-        itemPanel.Children.Add(itemSubPage);
+        itemPanel.Children.Add(Label("BindingKey（可空，可从目录选择）"));
+        itemPanel.Children.Add(PickerRow(itemBinding, "BindingKey"));
+        itemPanel.Children.Add(Label("ActionId（可空，可从目录选择）"));
+        itemPanel.Children.Add(PickerRow(itemAction, "ActionId"));
+        itemPanel.Children.Add(Label("SubPageId（可空，可从目录选择）"));
+        itemPanel.Children.Add(PickerRow(itemSubPage, "SubPageId"));
+        itemPanel.Children.Add(Label("Id（唯一）"));
+        itemPanel.Children.Add(itemIdField);
+        itemPanel.Children.Add(Label("Unit（单位，可空）"));
+        itemPanel.Children.Add(itemUnit);
+        itemPanel.Children.Add(Label("Step（步进）"));
+        itemPanel.Children.Add(itemStep);
+        itemPanel.Children.Add(Label("Min"));
+        itemPanel.Children.Add(itemMin);
+        itemPanel.Children.Add(Label("Max"));
+        itemPanel.Children.Add(itemMax);
+        itemPanel.Children.Add(Label("Choices（逗号分隔，Enum 用）"));
+        itemPanel.Children.Add(itemChoices);
+        itemPanel.Children.Add(Label("EnabledWhen（表达式，可空）"));
+        itemPanel.Children.Add(itemEnabledWhen);
 
         var inspector = new StackPanel();
         inspector.Children.Add(new TextBlock
@@ -136,12 +179,33 @@ public sealed partial class EditorWindow
                 var page = selectedPageId is null ? null : document.FindPage(selectedPageId);
                 var item = page?.Items.FirstOrDefault(i => i.Id == itemId);
                 if (page is null || item is null) return;
+                var newItemId = itemIdField.Text.Trim();
+                if (newItemId.Length > 0 && newItemId != item.Id)
+                {
+                    item.Id = newItemId;
+                    selectedItemId = newItemId;
+                }
                 item.LabelKey = itemLabelKey.Text.Trim();
                 item.LabelText = string.IsNullOrWhiteSpace(itemLabelText.Text) ? null : itemLabelText.Text.Trim();
                 item.Kind = itemKind.SelectedItem as string ?? item.Kind;
                 item.BindingKey = string.IsNullOrWhiteSpace(itemBinding.Text) ? null : itemBinding.Text.Trim();
                 item.ActionId = string.IsNullOrWhiteSpace(itemAction.Text) ? null : itemAction.Text.Trim();
                 item.SubPageId = string.IsNullOrWhiteSpace(itemSubPage.Text) ? null : itemSubPage.Text.Trim();
+                item.Unit = itemUnit.Text.Trim();
+                if (double.TryParse(itemStep.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out var step)
+                    && double.IsFinite(step) && step > 0) item.Step = step;
+                item.Min = string.IsNullOrWhiteSpace(itemMin.Text)
+                    ? double.MinValue
+                    : double.TryParse(itemMin.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out var min)
+                        && double.IsFinite(min) ? min : double.MinValue;
+                item.Max = string.IsNullOrWhiteSpace(itemMax.Text)
+                    ? double.MaxValue
+                    : double.TryParse(itemMax.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out var max)
+                        && double.IsFinite(max) ? max : double.MaxValue;
+                item.Choices = string.IsNullOrWhiteSpace(itemChoices.Text)
+                    ? null
+                    : itemChoices.Text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+                item.EnabledWhen = string.IsNullOrWhiteSpace(itemEnabledWhen.Text) ? null : itemEnabledWhen.Text.Trim();
             }
             else if (selectedPageId is { } pageId)
             {
@@ -153,6 +217,7 @@ public sealed partial class EditorWindow
                 page.MenuText = string.IsNullOrWhiteSpace(pageMenuText.Text) ? null : pageMenuText.Text.Trim();
                 page.MenuHintKey = pageHint.Text.Trim();
                 page.ParentTitleKey = string.IsNullOrWhiteSpace(pageParent.Text) ? null : pageParent.Text.Trim();
+                page.NoCache = pageNoCache.IsChecked == true;
             }
         }
 
@@ -209,6 +274,13 @@ public sealed partial class EditorWindow
                 itemBinding.Text = item.BindingKey ?? "";
                 itemAction.Text = item.ActionId ?? "";
                 itemSubPage.Text = item.SubPageId ?? "";
+                itemIdField.Text = item.Id;
+                itemUnit.Text = item.Unit;
+                itemStep.Text = item.Step.ToString("0.###", CultureInfo.InvariantCulture);
+                itemMin.Text = item.Min <= -1e300 ? "" : item.Min.ToString("0.###", CultureInfo.InvariantCulture);
+                itemMax.Text = item.Max >= 1e300 ? "" : item.Max.ToString("0.###", CultureInfo.InvariantCulture);
+                itemChoices.Text = item.Choices is null ? "" : string.Join(",", item.Choices);
+                itemEnabledWhen.Text = item.EnabledWhen ?? "";
                 itemPanel.Visibility = Visibility.Visible;
             }
             else if (selectedPageId is { } pageId)
@@ -221,6 +293,7 @@ public sealed partial class EditorWindow
                 pageMenuText.Text = page.MenuText ?? "";
                 pageHint.Text = page.MenuHintKey;
                 pageParent.Text = page.ParentTitleKey ?? "";
+                pageNoCache.IsChecked = page.NoCache;
                 pagePanel.Visibility = Visibility.Visible;
             }
         }
@@ -587,10 +660,12 @@ public sealed partial class EditorWindow
                 : document.Validate(bindingCatalog.KnownKeys, knownVariables);
             if (errors.Count > 0)
             {
-                MessageBox.Show(window, string.Join(Environment.NewLine, errors), "MFD 页面校验失败",
-                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                SetProblems(errors);
+                status.Foreground = EditorUi.Warning;
+                status.Text = "校验失败：" + errors.Count + " 项（见底部问题面板）";
                 return;
             }
+            SetProblems(Array.Empty<string>());
             document.Save(path);
             RebuildTree(selectedPageId, selectedItemId);
             status.Text = "已保存：" + path;
@@ -661,6 +736,12 @@ public sealed partial class EditorWindow
 
         selectedPageId = document.Pages.FirstOrDefault()?.Id;
         RebuildTree(selectedPageId, null);
+        _mfdNavigate = (pageId, itemId) =>
+        {
+            selectedPageId = pageId;
+            selectedItemId = itemId;
+            RebuildTree(pageId, itemId);
+        };
         return root;
     }
 
