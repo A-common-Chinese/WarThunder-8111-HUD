@@ -127,6 +127,8 @@ public sealed partial class EditorWindow : System.Windows.Window
             return;
         }
         _dirty = false;
+        _lastSnapshot = CaptureSnapshot();
+        _previewNeedsRefresh = false;
         DirtyText.Text = "● 已保存";
         DirtyText.Foreground = (Brush)FindResource("SuccessBrush");
         StatusText.Text = ok;
@@ -756,6 +758,7 @@ public sealed partial class EditorWindow : System.Windows.Window
             }
             Tree.Items.Add(groupItem);
         }
+        ApplyTreeFilter();
     }
 
     private void OnTreeSelected(object sender, RoutedPropertyChangedEventArgs<object> e)
@@ -909,9 +912,11 @@ public sealed partial class EditorWindow : System.Windows.Window
 
     private void MarkDirty()
     {
+        RecordUndoSnapshot();
         _dirty = true;
         DirtyText.Text = "● 已修改";
         DirtyText.Foreground = (Brush)FindResource("WarningBrush");
+        SchedulePreviewRefresh();
     }
 
     private void OffsetFields(HudOffset offset, Action<HudOffset> apply)

@@ -9,6 +9,7 @@
         Foreground="{DynamicResource TextBrush}"
         FontFamily="{DynamicResource UiFontFamily}"
         FontSize="{DynamicResource BodyFontSize}"
+        PreviewKeyDown="OnWindowPreviewKeyDown"
         >
     <Window.Resources>
         <ResourceDictionary>
@@ -192,6 +193,9 @@
                 <MenuItem Header="退出" Click="OnExit" />
             </MenuItem>
             <MenuItem Header="编辑">
+                <MenuItem Header="撤销" Click="OnUndo" />
+                <MenuItem Header="重做" Click="OnRedo" />
+                <Separator />
                 <MenuItem Header="添加模块…" Click="OnAddModule" />
                 <MenuItem Header="添加区块…" Click="OnAddGroup" />
                 <MenuItem Header="恢复默认布局…" Click="OnResetLayout" />
@@ -229,6 +233,8 @@
 
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="UndoButton" Style="{StaticResource SecondaryButton}" Content="撤销" Margin="0,0,6,0" Click="OnUndo" IsEnabled="False" />
+                    <Button x:Name="RedoButton" Style="{StaticResource SecondaryButton}" Content="重做" Margin="0,0,8,0" Click="OnRedo" IsEnabled="False" />
                     <Button Style="{StaticResource SecondaryButton}" Content="刷新预览" Margin="0,0,8,0" Click="OnRefreshPreview" />
                     <Button Style="{StaticResource SecondaryButton}" Content="校验" Margin="0,0,8,0" Click="OnValidate" />
                     <Button Style="{StaticResource SecondaryButton}" Content="运行时设置" Margin="0,0,8,0" Click="OnRuntimeSettings" />
@@ -260,9 +266,10 @@
                         <Button x:Name="AddGroupButton" Style="{StaticResource SecondaryButton}" Content="添加区块" FontSize="11" Padding="8,5" Click="OnAddGroup" />
                         <Button x:Name="ResetLayoutButton" Style="{StaticResource SecondaryButton}" Content="恢复默认" FontSize="11" Padding="8,5" Click="OnResetLayout" />
                     </WrapPanel>
-                    <Border Grid.Row="1" Background="{DynamicResource InputBrush}" BorderBrush="{DynamicResource BorderStrongBrush}" BorderThickness="1" CornerRadius="6" Margin="16,10,16,10" Height="38">
-                        <TextBlock Text="搜索模块 / 槽位..." Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="12,0" />
-                    </Border>
+                    <Grid Grid.Row="1" Margin="16,10,16,10" Height="34">
+                        <TextBox x:Name="TreeSearchBox" Background="{DynamicResource InputBrush}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource BorderStrongBrush}" BorderThickness="1" VerticalContentAlignment="Center" Padding="10,0" ToolTip="搜索模块 / 槽位..." TextChanged="OnTreeSearchChanged" />
+                        <TextBlock x:Name="TreeSearchHint" Text="搜索模块 / 槽位..." Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="12,0" IsHitTestVisible="False" />
+                    </Grid>
                     <TreeView x:Name="Tree" Grid.Row="2" Background="Transparent" BorderThickness="0" Margin="10,0,10,10" Foreground="{DynamicResource TextBrush}" SelectedItemChanged="OnTreeSelected" />
                 </Grid>
             </Border>
@@ -291,6 +298,18 @@
                     </TabItem>
                     <TabItem Header="运行时设置（MFD）">
                         <ContentControl x:Name="RuntimeSettingsHost" Margin="12" />
+                    </TabItem>
+                    <TabItem Header="HUD 单元">
+                        <ContentControl x:Name="EngineUnitsHost" Margin="12" />
+                    </TabItem>
+                    <TabItem Header="MFD 页面">
+                        <ContentControl x:Name="MfdPagesHost" Margin="12" />
+                    </TabItem>
+                    <TabItem Header="变量">
+                        <ContentControl x:Name="VariablesHost" Margin="12" />
+                    </TabItem>
+                    <TabItem Header="引擎功能">
+                        <ContentControl x:Name="EngineFeaturesHost" Margin="12" />
                     </TabItem>
                 </TabControl>
             </Border>

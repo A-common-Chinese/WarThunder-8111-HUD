@@ -13,15 +13,13 @@ public sealed partial class EditorWindow
 {
     private void OnEngineUnits(object sender, RoutedEventArgs e)
     {
-        var window = new Window
-        {
-            Owner = this,
-            Title = "HUD 单元 · HudUnit 树",
-            Width = 760,
-            Height = 680,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Background = EditorUi.Background,
-        };
+        EngineUnitsHost.Content = BuildEngineUnitsView();
+        WorkspaceTabs.SelectedIndex = 2;
+    }
+
+    private FrameworkElement BuildEngineUnitsView()
+    {
+        var window = Window.GetWindow(this) ?? this;
 
         var tree = new TreeView
         {
@@ -128,11 +126,7 @@ public sealed partial class EditorWindow
             HorizontalAlignment = HorizontalAlignment.Right,
             Margin = new Thickness(8, 12, 0, 0),
         };
-        mfdNav.Click += (_, _) =>
-        {
-            window.Close();
-            OnMfdPages(this, new RoutedEventArgs());
-        };
+        mfdNav.Click += (_, _) => OnMfdPages(this, new RoutedEventArgs());
         var create = new Button
         {
             Content = "新建单元",
@@ -366,8 +360,7 @@ public sealed partial class EditorWindow
         DockPanel.SetDock(toolbar, Dock.Top);
         root.Children.Add(toolbar);
         root.Children.Add(split);
-        window.Content = root;
-        window.ShowDialog();
+        return root;
     }
 
     private static TextBox MetaField(string value) => new()

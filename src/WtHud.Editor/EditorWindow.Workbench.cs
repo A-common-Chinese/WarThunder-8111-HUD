@@ -5,27 +5,64 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using WtHud.Customization;
 
 namespace WtHud.UI.EditorWpf;
 
 /// <summary>
 /// Single-window workbench pieces: 3-pane shell, HUD preview via the runtime preview command,
-/// and the bottom validation/problem panel.
+/// bottom validation/problem panel, tree filter, and the lightweight EditorDocument
+/// (snapshot-based undo/redo + unsaved preview).
 /// </summary>
 public sealed partial class EditorWindow
 {
+    private sealed class DocumentSnapshot
+    {
+        public HudLayoutFile Layout { get; set; } = new();
+        public HudTextFile Text { get; set; } = new();
+        public HudThemeFile Theme { get; set; } = new();
+        public HudColorFile Color { get; set; } = new();
+    }
+
     private readonly ObservableCollection<string> _problems = new();
+    private readonly List<string> _undoStack = new();
+    private readonly List<string> _redoStack = new();
+    private DispatcherTimer? _previewTimer;
+    private string _lastSnapshot = "";
+    private bool _previewNeedsRefresh;
+    private bool _restoring;
 
     private void InitWorkbench()
     {
         ProblemsList.ItemsSource = _problems;
+        DirtyText.Text = "● 未修改";
+        DirtyText.Foreground = (System.Windows.Media.Brush)FindResource("TextMutedBrush");
+        _lastSnapshot = CaptureSnapshot();
+        _previewTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
+        _previewTimer.Tick += (_, _) =>
+        {
+            _previewTimer.Stop();
+            if (WorkspaceTabs.SelectedIndex == 0)
+            {
+                _previewNeedsRefresh = false;
+                RefreshPreview(useUnsaved: _dirty);
+            }
+            else
+            {
+                _previewNeedsRefresh = true;
+            }
+        };
         Loaded += (_, _) =>
         {
             if (PreviewImage.Source is null) RefreshPreview();
         };
+        UpdateUndoButtons();
     }
 
     private void SetProblems(IEnumerable<string> messages)
@@ -38,24 +75,77 @@ public sealed partial class EditorWindow
     private void OnWorkspaceTabChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!ReferenceEquals(e.Source, WorkspaceTabs) || InspectorPanel is null) return;
-        var runtime = WorkspaceTabs.SelectedIndex == 1;
-        if (runtime) EnsureRuntimeSettingsHost();
-        // Runtime settings bring their own page list + form; give the workspace the full width.
-        InspectorPanel.Visibility = runtime ? Visibility.Collapsed : Visibility.Visible;
-        InspectorSplitter.Visibility = runtime ? Visibility.Collapsed : Visibility.Visible;
-        InspectorColumn.Width = runtime ? new GridLength(0) : new GridLength(320);
-        InspectorColumn.MinWidth = runtime ? 0 : 260;
-        InspectorColumn.MaxWidth = runtime ? 0 : 520;
+        var index = WorkspaceTabs.SelectedIndex;
+        var preview = index == 0;
+        // Tool tabs (runtime settings, units, MFD pages, variables, features) bring their own
+        // content; give them the full width and hide the layout Inspector.
+        InspectorPanel.Visibility = preview ? Visibility.Visible : Visibility.Collapsed;
+        InspectorSplitter.Visibility = preview ? Visibility.Visible : Visibility.Collapsed;
+        InspectorColumn.Width = preview ? new GridLength(320) : new GridLength(0);
+        InspectorColumn.MinWidth = preview ? 260 : 0;
+        InspectorColumn.MaxWidth = preview ? 520 : 0;
+        switch (index)
+        {
+            case 0:
+                if (PreviewImage.Source is null || _previewNeedsRefresh)
+                {
+                    _previewNeedsRefresh = false;
+                    RefreshPreview(useUnsaved: _dirty);
+                }
+                break;
+            case 1: EnsureRuntimeSettingsHost(); break;
+            case 2:
+                if (EngineUnitsHost.Content is null) EngineUnitsHost.Content = BuildEngineUnitsView();
+                break;
+            case 3:
+                if (MfdPagesHost.Content is null) OnMfdPages(this, new RoutedEventArgs());
+                break;
+            case 4:
+                if (VariablesHost.Content is null) VariablesHost.Content = BuildVariablesView();
+                break;
+            case 5:
+                if (EngineFeaturesHost.Content is null) EngineFeaturesHost.Content = BuildEngineFeaturesView();
+                break;
+        }
     }
 
-    private void OnRefreshPreview(object sender, RoutedEventArgs e) => RefreshPreview();
+    private void OnRefreshPreview(object sender, RoutedEventArgs e) => RefreshPreview(useUnsaved: _dirty);
+
+    private void OnTreeSearchChanged(object sender, TextChangedEventArgs e)
+    {
+        if (TreeSearchHint is not null)
+            TreeSearchHint.Visibility = string.IsNullOrEmpty(TreeSearchBox.Text) ? Visibility.Visible : Visibility.Collapsed;
+        ApplyTreeFilter();
+    }
+
+    private void ApplyTreeFilter()
+    {
+        if (TreeSearchBox is null) return;
+        var query = TreeSearchBox.Text.Trim();
+        Visit(Tree.Items, query);
+
+        bool Visit(ItemCollection items, string q)
+        {
+            var any = false;
+            foreach (TreeViewItem item in items)
+            {
+                var child = Visit(item.Items, q);
+                var self = q.Length == 0
+                    || (item.Header?.ToString()?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false);
+                item.Visibility = self || child ? Visibility.Visible : Visibility.Collapsed;
+                if (q.Length > 0 && (self || child)) item.IsExpanded = true;
+                any |= self || child;
+            }
+            return any;
+        }
+    }
 
     private void OnValidate(object sender, RoutedEventArgs e)
     {
         var errors = new List<string>();
         try
         {
-            errors.AddRange(WtHud.Customization.HudLayoutValidator.Validate(_set.Layout));
+            errors.AddRange(HudLayoutValidator.Validate(_set.Layout));
         }
         catch (Exception ex)
         {
@@ -67,7 +157,129 @@ public sealed partial class EditorWindow
             : $"校验发现 {errors.Count} 个问题，见底部问题面板";
     }
 
-    private void RefreshPreview()
+    // ---- lightweight EditorDocument: snapshot undo/redo -------------------------------------
+
+    private string CaptureSnapshot() =>
+        JsonSerializer.Serialize(new DocumentSnapshot
+        {
+            Layout = _set.Layout,
+            Text = _set.Text,
+            Theme = _set.Theme,
+            Color = _set.Color,
+        }, HudCustomizationLoader.JsonOptions);
+
+    private void RecordUndoSnapshot()
+    {
+        if (_restoring) return;
+        var current = CaptureSnapshot();
+        if (string.IsNullOrEmpty(_lastSnapshot))
+        {
+            _lastSnapshot = current;
+            return;
+        }
+        if (current == _lastSnapshot) return;
+        _undoStack.Add(_lastSnapshot);
+        if (_undoStack.Count > 50) _undoStack.RemoveAt(0);
+        _redoStack.Clear();
+        _lastSnapshot = current;
+        UpdateUndoButtons();
+    }
+
+    private void UpdateUndoButtons()
+    {
+        if (UndoButton is not null) UndoButton.IsEnabled = _undoStack.Count > 0;
+        if (RedoButton is not null) RedoButton.IsEnabled = _redoStack.Count > 0;
+    }
+
+    private void SchedulePreviewRefresh()
+    {
+        if (_previewTimer is null) return;
+        _previewNeedsRefresh = true;
+        _previewTimer.Stop();
+        _previewTimer.Start();
+    }
+
+    private void OnUndo(object sender, RoutedEventArgs e) => Undo();
+    private void OnRedo(object sender, RoutedEventArgs e) => Redo();
+
+    private void Undo()
+    {
+        if (_undoStack.Count == 0) return;
+        var snapshot = _undoStack[^1];
+        _undoStack.RemoveAt(_undoStack.Count - 1);
+        _redoStack.Add(CaptureSnapshot());
+        RestoreSnapshot(snapshot, "已撤销");
+    }
+
+    private void Redo()
+    {
+        if (_redoStack.Count == 0) return;
+        var snapshot = _redoStack[^1];
+        _redoStack.RemoveAt(_redoStack.Count - 1);
+        _undoStack.Add(CaptureSnapshot());
+        RestoreSnapshot(snapshot, "已重做");
+    }
+
+    private void RestoreSnapshot(string json, string status)
+    {
+        DocumentSnapshot? snapshot;
+        try
+        {
+            snapshot = JsonSerializer.Deserialize<DocumentSnapshot>(json, HudCustomizationLoader.JsonOptions);
+        }
+        catch (Exception ex)
+        {
+            SetProblems(new[] { "撤销/重做失败：" + ex.Message });
+            return;
+        }
+        if (snapshot is null) return;
+
+        _restoring = true;
+        try
+        {
+            _set.Layout = snapshot.Layout;
+            _set.Text = snapshot.Text;
+            _set.Theme = snapshot.Theme;
+            _set.Color = snapshot.Color;
+            _set.EffectiveLayout = _set.BuildEffectiveLayout(null);
+            BuildTree();
+            InitInlineTabs();
+            InspectorBody.Children.Clear();
+            InspectorTitle.Text = "选择一个节点";
+            _lastSnapshot = json;
+            _dirty = true;
+            DirtyText.Text = "● 已修改";
+            DirtyText.Foreground = (System.Windows.Media.Brush)FindResource("WarningBrush");
+            StatusText.Text = status;
+            SetProblems(Array.Empty<string>());
+            SchedulePreviewRefresh();
+        }
+        finally
+        {
+            _restoring = false;
+            UpdateUndoButtons();
+        }
+    }
+
+    private void OnWindowPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if ((Keyboard.Modifiers & ModifierKeys.Control) == 0) return;
+        if (Keyboard.FocusedElement is TextBox) return;
+        if (e.Key == Key.Z)
+        {
+            Undo();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Y)
+        {
+            Redo();
+            e.Handled = true;
+        }
+    }
+
+    // ---- HUD preview -----------------------------------------------------------------------
+
+    private void RefreshPreview(bool useUnsaved = false)
     {
         var exe = FindRuntimeExe();
         if (exe is null)
@@ -79,8 +291,27 @@ public sealed partial class EditorWindow
         }
 
         var png = Path.Combine(Path.GetTempPath(), "wthud-editor-preview-" + Guid.NewGuid().ToString("N") + ".png");
+        string? tempDataDir = null;
         try
         {
+            var previewDataDir = WtHud.AppPaths.DataDirectory;
+            if (useUnsaved)
+            {
+                tempDataDir = Path.Combine(Path.GetTempPath(), "wthud-editor-data-" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(tempDataDir);
+                foreach (var file in Directory.GetFiles(previewDataDir, "*.json"))
+                    File.Copy(file, Path.Combine(tempDataDir, Path.GetFileName(file)), overwrite: true);
+                File.WriteAllText(Path.Combine(tempDataDir, HudCustomizationLoader.LayoutFileName),
+                    JsonSerializer.Serialize(_set.Layout, HudCustomizationLoader.JsonOptions));
+                File.WriteAllText(Path.Combine(tempDataDir, HudCustomizationLoader.TextFileName),
+                    JsonSerializer.Serialize(_set.Text, HudCustomizationLoader.JsonOptions));
+                File.WriteAllText(Path.Combine(tempDataDir, HudCustomizationLoader.ThemeFileName),
+                    JsonSerializer.Serialize(_set.Theme, HudCustomizationLoader.JsonOptions));
+                File.WriteAllText(Path.Combine(tempDataDir, HudCustomizationLoader.ColorFileName),
+                    JsonSerializer.Serialize(_set.Color, HudCustomizationLoader.JsonOptions));
+                previewDataDir = tempDataDir;
+            }
+
             PreviewPlaceholder.Text = "正在生成预览…";
             PreviewPlaceholder.Visibility = Visibility.Visible;
             var psi = new ProcessStartInfo
@@ -96,7 +327,7 @@ public sealed partial class EditorWindow
             psi.ArgumentList.Add(png);
             psi.ArgumentList.Add("1280");
             psi.ArgumentList.Add("720");
-            psi.Environment["WTHUD_DATA_DIR"] = WtHud.AppPaths.DataDirectory;
+            psi.Environment["WTHUD_DATA_DIR"] = previewDataDir;
             using var process = Process.Start(psi);
             if (process is null)
             {
@@ -128,7 +359,7 @@ public sealed partial class EditorWindow
             PreviewImage.Source = bitmap;
             PreviewPlaceholder.Visibility = Visibility.Collapsed;
             SetProblems(Array.Empty<string>());
-            StatusText.Text = "预览已刷新（基于已保存配置）";
+            StatusText.Text = "预览已刷新（" + (useUnsaved ? "未保存编辑" : "已保存配置") + "）";
         }
         catch (Exception ex)
         {
@@ -139,6 +370,10 @@ public sealed partial class EditorWindow
         finally
         {
             try { if (File.Exists(png)) File.Delete(png); } catch { }
+            if (tempDataDir is not null)
+            {
+                try { Directory.Delete(tempDataDir, recursive: true); } catch { }
+            }
         }
     }
 

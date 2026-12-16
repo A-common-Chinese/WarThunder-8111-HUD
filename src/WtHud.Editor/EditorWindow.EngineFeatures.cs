@@ -14,17 +14,15 @@ public sealed partial class EditorWindow
 {
     private void OnEngineFeatures(object sender, RoutedEventArgs e)
     {
+        EngineFeaturesHost.Content = BuildEngineFeaturesView();
+        WorkspaceTabs.SelectedIndex = 5;
+    }
+
+    private FrameworkElement BuildEngineFeaturesView()
+    {
         var dataDir = WtHud.AppPaths.DataDirectory;
         var file = HudFeatureFile.Load(dataDir);
-        var window = new Window
-        {
-            Owner = this,
-            Title = "引擎功能与功能包 · hud-features.json",
-            Width = 860,
-            Height = 780,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Background = EditorUi.Background,
-        };
+        var owner = Window.GetWindow(this) ?? this;
 
         var panel = new StackPanel { Margin = new Thickness(20) };
         panel.Children.Add(new TextBlock
@@ -153,13 +151,12 @@ public sealed partial class EditorWindow
         footer.Children.Add(save);
         footer.Children.Add(saveStatus);
         panel.Children.Add(footer);
-        window.Content = new ScrollViewer
+        return new ScrollViewer
         {
             Content = panel,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
         };
-        window.ShowDialog();
     }
 }
 

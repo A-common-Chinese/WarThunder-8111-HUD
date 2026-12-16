@@ -20,6 +20,12 @@ public sealed partial class EditorWindow
 
     private void OnEngineVariables(object sender, RoutedEventArgs e)
     {
+        VariablesHost.Content = BuildVariablesView();
+        WorkspaceTabs.SelectedIndex = 4;
+    }
+
+    private FrameworkElement BuildVariablesView()
+    {
         var dataDir = WtHud.AppPaths.DataDirectory;
         var store = HudVariableStore.Load(dataDir);
         var rows = new ObservableCollection<VariableRow>(
@@ -30,15 +36,7 @@ public sealed partial class EditorWindow
                 Value = p.Value.Value,
             }));
 
-        var window = new Window
-        {
-            Owner = this,
-            Title = "用户变量 · " + HudVariableStore.FileName,
-            Width = 620,
-            Height = 520,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Background = EditorUi.Background,
-        };
+        var owner = Window.GetWindow(this) ?? this;
         var panel = new DockPanel { Margin = new Thickness(16) };
         var grid = new DataGrid
         {
@@ -115,7 +113,7 @@ public sealed partial class EditorWindow
             var errors = next.Validate();
             if (errors.Count > 0)
             {
-                MessageBox.Show(window, string.Join(Environment.NewLine, errors), "变量校验失败",
+                MessageBox.Show(owner, string.Join(Environment.NewLine, errors), "变量校验失败",
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
@@ -129,7 +127,6 @@ public sealed partial class EditorWindow
         DockPanel.SetDock(buttons, Dock.Top);
         panel.Children.Add(buttons);
         panel.Children.Add(grid);
-        window.Content = panel;
-        window.ShowDialog();
+        return panel;
     }
 }

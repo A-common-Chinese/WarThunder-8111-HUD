@@ -20,6 +20,12 @@ public sealed partial class EditorWindow
 
     private void OnMfdPages(object sender, RoutedEventArgs e)
     {
+        MfdPagesHost.Content = BuildMfdPagesView();
+        WorkspaceTabs.SelectedIndex = 3;
+    }
+
+    private FrameworkElement BuildMfdPagesView()
+    {
         var path = System.IO.Path.Combine(WtHud.AppPaths.DataDirectory, "mfd-pages.json");
         if (!System.IO.File.Exists(path))
         {
@@ -33,7 +39,7 @@ public sealed partial class EditorWindow
                 MessageBox.Show(this,
                     "还没有 mfd-pages.json。\n\n先运行：\nWtHud.exe mfdpageexport mfd-pages.json",
                     "MFD 页面", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
+                return new TextBlock { Text = "未选择 mfd-pages.json", Foreground = EditorUi.Muted, Margin = new Thickness(12) };
             }
             path = openDialog.FileName;
         }
@@ -41,21 +47,13 @@ public sealed partial class EditorWindow
         if (document is null)
         {
             MessageBox.Show(this, "无法读取：" + path, "MFD 页面", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
+            return new TextBlock { Text = "无法读取：" + path, Foreground = EditorUi.Warning, Margin = new Thickness(12) };
         }
 
         var catalogPath = System.IO.Path.Combine(WtHud.AppPaths.DataDirectory, "mfd-catalog.json");
         var bindingCatalog = HudBindingCatalog.Load(catalogPath);
         var knownVariables = HudVariableStore.Load(WtHud.AppPaths.DataDirectory).ToVariables().Keys.ToList();
-        var window = new Window
-        {
-            Owner = this,
-            Title = "MFD 自定义页面 · " + path,
-            Width = 980,
-            Height = 720,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Background = EditorUi.Background,
-        };
+        var window = Window.GetWindow(this) ?? this;
         var root = new DockPanel { Margin = new Thickness(16) };
         var status = new TextBlock
         {
@@ -274,11 +272,7 @@ public sealed partial class EditorWindow
         var refresh = ToolButton("重载");
         var bindingsBtn = ToolButton("绑定/动作…");
         var unitsNav = ToolButton("HUD 单元…");
-        unitsNav.Click += (_, _) =>
-        {
-            window.Close();
-            OnEngineUnits(this, new RoutedEventArgs());
-        };
+        unitsNav.Click += (_, _) => OnEngineUnits(this, new RoutedEventArgs());
 
         bindingsBtn.Click += (_, _) =>
         {
@@ -664,11 +658,10 @@ public sealed partial class EditorWindow
         DockPanel.SetDock(toolbar, Dock.Top);
         root.Children.Add(toolbar);
         root.Children.Add(body);
-        window.Content = root;
 
         selectedPageId = document.Pages.FirstOrDefault()?.Id;
         RebuildTree(selectedPageId, null);
-        window.ShowDialog();
+        return root;
     }
 
     private static TextBox Field() => new()
