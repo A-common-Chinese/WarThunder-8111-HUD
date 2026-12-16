@@ -16,7 +16,7 @@ public sealed partial class EditorWindow
         var window = new Window
         {
             Owner = this,
-            Title = "引擎单元 · HudUnit 树",
+            Title = "HUD 单元 · HudUnit 树",
             Width = 760,
             Height = 680,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
@@ -120,7 +120,7 @@ public sealed partial class EditorWindow
         };
         var mfdNav = new Button
         {
-            Content = "MFD 页面…",
+            Content = "MFD 自定义页面…",
             Padding = new Thickness(10, 4, 10, 4),
             Background = EditorUi.Panel,
             Foreground = EditorUi.Text,

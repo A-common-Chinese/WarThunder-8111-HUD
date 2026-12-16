@@ -48,6 +48,7 @@ internal static class EditorUi
     public static readonly Brush Text = new SolidColorBrush(Color.FromRgb(0xE6, 0xED, 0xF3));
     public static readonly Brush Muted = new SolidColorBrush(Color.FromRgb(0x8B, 0x98, 0xA9));
     public static readonly Brush Accent = new SolidColorBrush(Color.FromRgb(0x55, 0xD6, 0xA2));
+        public static readonly Brush Warning = new SolidColorBrush(Color.FromRgb(0xF0, 0x9A, 0x4A));
 
     public static Button Button(string text) => new()
     {

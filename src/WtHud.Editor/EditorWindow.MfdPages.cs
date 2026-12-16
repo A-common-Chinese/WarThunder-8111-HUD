@@ -50,7 +50,7 @@ public sealed partial class EditorWindow
         var window = new Window
         {
             Owner = this,
-            Title = "MFD 页面 · " + path,
+            Title = "MFD 自定义页面 · " + path,
             Width = 980,
             Height = 720,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
@@ -634,7 +634,7 @@ public sealed partial class EditorWindow
             knownVariables = HudVariableStore.Load(WtHud.AppPaths.DataDirectory).ToVariables().Keys.ToList();
             selectedPageId = document.Pages.FirstOrDefault()?.Id;
             selectedItemId = null;
-            window.Title = "MFD 页面 · " + path;
+            window.Title = "MFD 自定义页面 · " + path;
             RebuildTree(selectedPageId, null);
             status.Text = "已打开：" + path;
         };

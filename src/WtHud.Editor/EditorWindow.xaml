@@ -197,18 +197,15 @@
             </MenuItem>
             <MenuItem Header="视图">
                 <MenuItem Header="瞄准预览" IsCheckable="True" Click="OnAimPreviewMenu" />
-                <MenuItem Header="引擎单元…" Click="OnEngineUnits" />
             </MenuItem>
             <MenuItem Header="设置">
                 <MenuItem x:Name="UpdateCheckMenuItem" Header="启动时检查更新" IsCheckable="True" Click="OnToggleUpdateCheck" />
-                <MenuItem Header="引擎功能…" Click="OnEngineFeatures" />
-                <MenuItem Header="MFD 页面…" Click="OnMfdPages" />
             </MenuItem>
-            <MenuItem Header="引擎">
+            <MenuItem Header="引擎工作台">
                 <MenuItem Header="HUD 单元…" Click="OnEngineUnits" />
-                <MenuItem Header="MFD 页面…" Click="OnMfdPages" />
+                <MenuItem Header="MFD 自定义页面…" Click="OnMfdPages" />
                 <MenuItem Header="变量…" Click="OnEngineVariables" />
-                <MenuItem Header="引擎功能…" Click="OnEngineFeatures" />
+                <MenuItem Header="引擎功能与功能包…" Click="OnEngineFeatures" />
             </MenuItem>
         </Menu>
 

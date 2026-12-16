@@ -5,6 +5,7 @@
 using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using WtHud.Engine;
 
 namespace WtHud.UI.EditorWpf;
@@ -18,9 +19,9 @@ public sealed partial class EditorWindow
         var window = new Window
         {
             Owner = this,
-            Title = "引擎功能开关 · hud-features.json",
-            Width = 820,
-            Height = 680,
+            Title = "引擎功能与功能包 · hud-features.json",
+            Width = 860,
+            Height = 780,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Background = EditorUi.Background,
         };
@@ -36,14 +37,14 @@ public sealed partial class EditorWindow
 
         var formation = new CheckBox
         {
-            Content = "编队：FormationUnitFeature",
+            Content = "编队标记/引导：LegacyFormationFeature",
             IsChecked = file.IsEnabled("formation"),
             Foreground = EditorUi.Text,
             Margin = new Thickness(0, 0, 0, 8),
         };
         var tapes = new CheckBox
         {
-            Content = "速度/高度带：EngineTapeFeature",
+            Content = "速度/高度带：EngineLegacyTapeFeature",
             IsChecked = file.IsEnabled("tapes"),
             Foreground = EditorUi.Text,
             Margin = new Thickness(0, 0, 0, 8),
@@ -113,7 +114,7 @@ public sealed partial class EditorWindow
         };
         var custom = new CheckBox
         {
-            Content = "用户单元：hud-units.json",
+            Content = "用户单元：hud-units.json（自定义 feature 包见下方）",
             IsChecked = file.IsEnabled("custom"),
             Foreground = EditorUi.Text,
             Margin = new Thickness(0, 0, 0, 16),
@@ -150,6 +151,15 @@ public sealed partial class EditorWindow
             GridLinesVisibility = DataGridGridLinesVisibility.Horizontal,
             Margin = new Thickness(0, 6, 0, 6),
         };
+        var headerStyle = new Style(typeof(DataGridColumnHeader));
+        headerStyle.Setters.Add(new Setter(Control.BackgroundProperty, EditorUi.Panel));
+        headerStyle.Setters.Add(new Setter(Control.ForegroundProperty, EditorUi.Text));
+        headerStyle.Setters.Add(new Setter(Control.BorderBrushProperty, EditorUi.Border));
+        headerStyle.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(0, 0, 1, 1)));
+        headerStyle.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(6, 4, 6, 4)));
+        headerStyle.Setters.Add(new Setter(Control.FontWeightProperty, FontWeights.SemiBold));
+        headerStyle.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Left));
+        grid.ColumnHeaderStyle = headerStyle;
         void AddCol(string header, string path, double width = 0) => grid.Columns.Add(new DataGridTextColumn
         {
             Header = header,
@@ -186,10 +196,16 @@ public sealed partial class EditorWindow
         {
             Content = "保存",
             Padding = new Thickness(14, 6, 14, 6),
-            HorizontalAlignment = HorizontalAlignment.Right,
             Background = EditorUi.Accent,
             Foreground = EditorUi.Background,
             BorderBrush = EditorUi.Border,
+        };
+        var saveStatus = new TextBlock
+        {
+            Foreground = EditorUi.Muted,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(12, 0, 0, 0),
+            TextWrapping = TextWrapping.Wrap,
         };
         save.Click += (_, _) =>
         {
@@ -216,17 +232,26 @@ public sealed partial class EditorWindow
             try
             {
                 file.Save(dataDir);
-                MessageBox.Show(window, "已保存到：\n" + System.IO.Path.Combine(dataDir, HudFeatureFile.FileName),
-                    "引擎功能", MessageBoxButton.OK, MessageBoxImage.Information);
+                saveStatus.Foreground = EditorUi.Muted;
+                saveStatus.Text = "已保存到 " + System.IO.Path.Combine(dataDir, HudFeatureFile.FileName);
             }
             catch (Exception ex)
             {
-                MessageBox.Show(window, "保存失败：" + ex.Message, "引擎功能",
-                    MessageBoxButton.OK, MessageBoxImage.Error);
+                saveStatus.Foreground = EditorUi.Warning;
+                saveStatus.Text = "保存失败：" + ex.Message;
             }
         };
-        panel.Children.Add(save);
-        window.Content = panel;
+        var footer = new DockPanel { Margin = new Thickness(0, 4, 0, 0) };
+        DockPanel.SetDock(save, Dock.Right);
+        footer.Children.Add(save);
+        footer.Children.Add(saveStatus);
+        panel.Children.Add(footer);
+        window.Content = new ScrollViewer
+        {
+            Content = panel,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        };
         window.ShowDialog();
     }
 }
