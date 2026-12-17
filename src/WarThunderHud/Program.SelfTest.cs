@@ -5141,6 +5141,38 @@ public static partial class Program
             HudProjectStore.DetectFileKind(customNamePath) == "layout"
             && HudProjectStore.LoadLayoutFile(customNamePath)?.Placements.Count == bridgeReloaded.Layout.Placements.Count);
 
+        // Target pitch ladder pivots on the fixed nose datum: the nose-ref bars must not be
+        // dragged by rung bbox changes, and rung spacing must stay linear with pitch.
+        List<HudUnit> LadderUnits(double pitch, double bank)
+        {
+            var list = new List<HudUnit>();
+            new EngineAttitudeFeature
+            {
+                PitchDeg = pitch, BankDeg = bank, AttAlpha = 1.0, RollCoupling = 0.0,
+                CenterOffsetXDeg = 0, CenterOffsetYDeg = 4.8,
+                BaseCenterYDeg = 1.235 - 4.8,
+                TargetStyle = true, GeometryScale = 3.6, TargetLineWidth = 3.6,
+                ShowHorizon = false, ShowNoseRef = true, MaxRungDeg = 30, RungClipDeg = 6.5,
+                LadderStepDeg = 5, PresentationFontSize = 16,
+                Color = new HudColor(60, 255, 110, 255),
+            }.Collect(new HudFeatureContext { Snapshot = new TelemetrySnapshot { Valid = true }, Config = new HudConfig(), PxPerDeg = 16 }, list);
+            return list;
+        }
+        double UnitY(List<HudUnit> units, string id) => units.First(u => u.Id == id).Placement.OffsetYDeg;
+        var ladder2 = LadderUnits(2, 0);
+        var ladder8 = LadderUnits(8, 0);
+        var ladder10 = LadderUnits(10, 0);
+        var ladderBank = LadderUnits(8, 15);
+        var noseY = UnitY(ladder8, "engine.attitude.noseRef.l");
+        var rung5At2 = UnitY(ladder2, "engine.attitude.ladder.5.0");
+        var rung5At8 = UnitY(ladder8, "engine.attitude.ladder.5.0");
+        Check("engine: target pitch ladder pivots on fixed nose datum (no bbox jump)",
+            Math.Abs(UnitY(ladder2, "engine.attitude.noseRef.l") - noseY) < 1e-9
+            && Math.Abs(UnitY(ladder10, "engine.attitude.noseRef.l") - noseY) < 1e-9
+            && Math.Abs(UnitY(ladderBank, "engine.attitude.noseRef.l") - noseY) < 1e-9
+            && Math.Abs((rung5At8 - rung5At2) - 6.0 * 3.6) < 1e-6
+            && Math.Abs(UnitY(ladder8, "engine.attitude.ladder.10.0") - (noseY - 2.0 * 3.6)) < 1e-6);
+
         // A-10 deceleron airbrake follows the key, shows steady "AIR BRAKE", never transit/blink.
         var a10Options = new HudOptions
         {

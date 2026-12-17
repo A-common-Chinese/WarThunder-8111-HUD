@@ -155,7 +155,8 @@
             "hookScale": 0.65,
             "labelFontScale": 1.1,
             "maxRungDeg": 30,
-            "rungClipDeg": 6.5
+            "rungClipDeg": 6.5,
+            "noseOffsetDeg": 1.235
           },
           "units": []
         },

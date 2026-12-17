@@ -244,7 +244,8 @@ replaces the text overrides (text belongs to modules). Built-in files in the dat
 - target example migrated to `*.hudlayout / *.hudmodules / *.hudcolor`; `legacy-v1/` keeps the old package;
 - resolution adaptation: 1280x720 design canvas; custom-unit fonts, `pixelsPerUnit`/`halfLengthPx`/`trend*` and line widths follow the screen height; feature text/lines use `PxPerDeg`; live overlay derives the reference from FOV instead of `PxReferenceHeight`;
 - layout `uiScale` (default 1.0, target 0.65): uniform scale of the whole HUD around the screen centre, preserved by the editor/export; 1.0 is the reference calibration size;
-- target calibration: at `uiScale: 1.0` reference preview vs 1.0 engine render = **0 differing pixels** (pitch 8/bank 0); bank +15/-20 = 4 anti-alias pixels; current example ships `uiScale: 0.65` for live readability; replay frames use the project renderer (alert state from recording);
+- target calibration: at `uiScale: 1.0` reference preview vs 1.0 engine render = **0 differing pixels** (pitch 8/bank 0); current example ships `uiScale: 0.65` for live readability; replay frames use the project renderer (alert state from recording);
+- target pitch ladder pivots on the fixed nose datum (`noseOffsetDeg: 1.235`), not the visible rung bbox; nose-reference bars (`engine.attitude.noseRef.*`) stay fixed and rungs move linearly with pitch, so rungs entering/leaving the clip window or bank changes no longer shift the ladder; reference state remains pixel-identical;
 - live overlay, `preview`, `replaypreview` auto-detect a new package and render through the project renderer;
 - editor loads new projects through `HudProjectBridge` (new -> legacy UI model), saves only the three new files, auto-converts old packages, exports with custom names / three files / `.wthudpkg`, imports by extension/package;
 - `AppPaths` no longer seeds legacy `hud-theme.json` / `hud-text.json` into a new project directory;

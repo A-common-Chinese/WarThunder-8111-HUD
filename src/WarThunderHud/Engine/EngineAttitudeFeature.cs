@@ -111,10 +111,11 @@ internal sealed class EngineAttitudeFeature : IHudFeature
     }
 
     /// <summary>
-    /// Target-layout pitch ladder. Mirrors the legacy module transform:
-    /// base geometry is rotated around the base screen centre, its visible bbox (rungs, hooks,
-    /// labels, nose-ref) is measured, scaled around that bbox centre, then shifted by the module
-    /// placement offset. Keeps the ladder aligned for every pitch/bank.
+    /// Target-layout pitch ladder. Geometry is rotated and scaled around the fixed nose datum
+    /// (BaseCenterYDeg) and then shifted by the module placement offset. The old legacy transform
+    /// scaled around the *visible* bbox, so rungs entering/leaving the clip window or bank changes
+    /// shifted the whole ladder and dragged the nose-ref bars around; pivoting on the fixed nose
+    /// datum keeps the ladder stable (no position jump).
     /// </summary>
     private void CollectTarget(HudFeatureContext context, ICollection<HudUnit> output)
     {
@@ -138,21 +139,6 @@ internal sealed class EngineAttitudeFeature : IHudFeature
         (double X, double Y) RotBase(double x, double yRel) =>
             (x * cos - yRel * sin, BaseCenterYDeg + x * sin + yRel * cos);
 
-        double minX = double.MaxValue, minY = double.MaxValue;
-        double maxX = double.MinValue, maxY = double.MinValue;
-        void Grow(double x, double y)
-        {
-            minX = Math.Min(minX, x);
-            minY = Math.Min(minY, y);
-            maxX = Math.Max(maxX, x);
-            maxY = Math.Max(maxY, y);
-        }
-
-        // Nose-ref is not rotated around the base centre in the legacy ladder (drawn at cy);
-        // include its endpoints so the bbox matches the legacy module transform.
-        Grow(-NoseRefOuterDeg, BaseCenterYDeg);
-        Grow(NoseRefOuterDeg, BaseCenterYDeg);
-
         var rungs = new List<(double P, double Y, double Half, bool Dashed)>();
         for (var p = -90.0; p <= 90.0; p += step)
         {
@@ -162,28 +148,12 @@ internal sealed class EngineAttitudeFeature : IHudFeature
             if (Math.Abs(dy) > RungClipDeg + 0.001) continue;
             var half = Math.Abs(p) <= 10 ? baseHalfWide : baseHalfNarrow;
             rungs.Add((p, dy, half, p < 0));
-            var hookDir = p > 0 ? 1 : -1;
-            foreach (var (bx, by) in new[]
-                     {
-                         (-half, dy), (half, dy), (-baseGap, dy), (baseGap, dy),
-                         (half, dy + hookDir * baseHook), (-half, dy + hookDir * baseHook),
-                     })
-            {
-                var (rx, ry) = RotBase(bx, by);
-                Grow(rx, ry);
-            }
-            var lx = half + baseLabelGap;
-            foreach (var bx in new[] { lx, -lx })
-            {
-                var (rx, ry) = RotBase(bx, dy);
-                Grow(rx, ry);
-            }
         }
-        var bboxCx = (minX + maxX) * 0.5;
-        var bboxCy = (minY + maxY) * 0.5;
+        // Fixed pivot at the nose datum: X uses CentOffsetX; Y is anchored at BaseCenterYDeg.
+        // Nose-ref bars stay at the datum and do not rotate; rungs rotate/translate around it.
         (double X, double Y) Final(double x, double y) =>
-            (bboxCx + (x - bboxCx) * scale + CenterOffsetXDeg,
-             bboxCy + (y - bboxCy) * scale + CenterOffsetYDeg);
+            (CenterOffsetXDeg + x * scale,
+             BaseCenterYDeg + (y - BaseCenterYDeg) * scale + CenterOffsetYDeg);
         (double X, double Y) FinalRot(double bx, double by)
         {
             var (rx, ry) = RotBase(bx, by);

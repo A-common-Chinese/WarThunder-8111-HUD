@@ -112,6 +112,22 @@ the three dedicated-extension files. `导出配置 → 完整配置…` asks for
 Text overrides are saved inside the modules file; the color file only carries colors/theme.
 Old packages are auto-converted when opened.
 
+## Pitch ladder and nose-reference bars
+
+The two short thick bars at the left/right of the ladder (near the `+00 A` / `+66 H`
+readouts) are the **nose-reference bars** (`engine.attitude.noseRef.l/.r`), i.e. the fixed
+aircraft-nose datum. They are not speed/alt tape pointers and not the accel/vy underlines
+(those are `target.accel.line` / `target.vy.line` right next to `+00` / `+66`).
+
+The target ladder pivots around this fixed nose datum; its position is set by the pitch-ladder
+module parameter `noseOffsetDeg` (1.235 deg from screen centre, calibrated to the reference).
+Previously the target transform scaled/translated around the *visible* rung bbox (a mirror of
+the legacy custom-module transform): when rungs entered/left the clip window or bank changed,
+the bbox centre moved, so the whole ladder jumped and the nose bars were dragged around.
+Now the nose bars stay fixed (relative to the HUD centre), rung spacing is linear in pitch and
+no rung enter/leave can shift the ladder; the reference state (pitch 8/bank 0) still matches
+the old render pixel-for-pixel (`uiScale=1.0` calibration: 0 differing pixels).
+
 ## Known boundaries
 
 - `horizon` / `noseRef` stay disabled by design; attitude is carried by pitch ladder + FPM + roll

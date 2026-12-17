@@ -564,3 +564,13 @@ EditorDocument
 - 修复实时 overlay 仍调用旧 `HudCustomizationLoader` 生成旧文件的问题：新工程走 `HudProjectBridge`
   桥接，不再写入 `hud-layout.json` / `hud-theme.json` / `hud-text.json`；
 - 目标示例预览/回放/告警图按 `uiScale 0.65` 重新生成；1.0 为参考图校准态。
+
+
+### 俯仰梯固定机头基准
+
+- 目标 pitchLadder 不再按可见 rung bbox 缩放/平移（旧自定义模块变换会随 rung 进出裁剪或滚转
+  改变 bbox 中心，导致整体跳位并拖动 noseRef 粗短横线）；
+- 改为绕固定机头基准 `BaseCenterYDeg` 旋转/缩放；模块参数 `noseOffsetDeg` 决定机头基准相对屏幕
+  中心的位置（目标 1.235°）；`engine.attitude.noseRef.l/.r` 水平固定，rung 间距 = `GeometryScale`×度数；
+- 参考态仍与旧渲染 0 像素差异；新增 selftest（pitch 变化机头线不动、rung 线性、bank 不动机头线）；
+- 编辑器通过 `HudProjectBridge` 保留 `noseOffsetDeg` 参数。

@@ -269,7 +269,10 @@ internal static class HudProjectRenderer
                 RollCoupling = cal.RollCoupling,
                 CenterOffsetXDeg = origin.X,
                 CenterOffsetYDeg = origin.Y,
-                BaseCenterYDeg = -cal.LayoutOffsetYDeg,
+                // Nose datum offset (deg from screen centre). Default keeps the old formula
+                // origin.Y - LayoutOffset; the target layout stores 1.235 deg, which is the
+                // reference nose-ref position with a stable pivot instead of the bbox shift.
+                BaseCenterYDeg = P("noseOffsetDeg", origin.Y - cal.LayoutOffsetYDeg) - origin.Y,
                 TargetStyle = true,
                 GeometryScale = placement.Scale,
                 BracketScale = P("bracketScale", 1.0),
