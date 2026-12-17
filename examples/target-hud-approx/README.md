@@ -10,7 +10,7 @@
 ## 用到的能力
 
 - 内置 `heading`：`labelEveryDeg=10`、`tickEveryDeg=5`、`showValue=0`、`showCurrentMark=0`，得到 22/23/24 式 2 位航向条；
-- 内置 `pitchLadder`：`bracketScale/gapScale/labelGapScale/hookScale` 独立压缩括号，`maxRungDeg=10` 只保留 10/5 梯级；
+- 内置 `pitchLadder`：`bracketScale/gapScale/labelGapScale/hookScale` 独立压缩括号，`maxRungDeg=30` + `rungClipDeg=6.5`：参考姿态 pitch≈8 时只显示 10/5，高俯仰时自动出现 15/20/25；
 - 内置 `bankScale` 滚转刻度盘（本示例的核心）：
   - `linear=1`：线性滚转刻度，`tickSpanDeg=15`、`tickEveryDeg=5`、`labelEveryDeg=15`，两侧 15 标记 + 5° 刻度；
   - `rotateWithBank=0`：15/5° 刻度固定，作为滚转参考；
@@ -63,11 +63,46 @@ $env:WTHUD_DATA_DIR = "$PWD\examples\target-hud-approx"
 
 编辑器会自动生成 `hud-project.json`；树中可以看到 `target.*` 自定义模块与 `bankScale`，可直接改偏移、参数、图元表达式，画布可拖拽，预览/校验/撤销均可用。
 
+
+## 历史录像回放（离线模拟）
+
+`replaypreview` 读取 `recordings/*.jsonl`（当前 schema 2 `type:"sample"`，兼容旧 `state/ind` 格式），把每个采样解析为遥测 + 姿态，再用当前数据目录里的布局/主题渲染 PNG 帧，不需要开游戏。
+
+```powershell
+$env:WTHUD_DATA_DIR = "$PWD\examples\target-hud-approx"
+.\src\WarThunderHud\bin\Release\net8.0-windows\WtHud.exe replaypreview `
+  "D:\Documents\deepseek-harness\default-workspace\wt-hud-test\data\recordings\wtlog-20261215-213839-j_11b.jsonl" `
+  .\replay-out 1280 720 8 4198 4400
+```
+
+参数：`replaypreview <record.jsonl> <outDir> [w] [h] [count] [t0] [t1]`；`t0/t1` 为录像时间戳（秒），帧在区间内按时间均匀取样。
+
+实测 `wtlog-20261215-213839-j_11b.jsonl`（t=4198–4400s，8 帧，见 `editor-shots/replay-j11b-contact.png`）：
+
+```text
+IAS  778 → 1251 → 704        ALT  10871 → 6149
+HDG  188 → 349 → 30          pitch 4.6 → 20.6 → -7.9
+bank -128 → +74              G     8.4 → 0.4 → 7.5
+```
+
+回放中可以看到：
+
+- 航向 34/35/36（360° 正确显示 36，不再出现 00）；
+- 速度带、高度带按 `ias/10`、`alt/1000` 滚动；
+- `H` 跟随海拔，`--` 表示录像没有雷达高度字段；
+- `+151 H` 跟随垂直速度，`A` 跟随 `ny-1`（过载低于 1G 时为负，如 `-01`）；
+- W 随 bank 转动；15/5° 滚转刻度固定；俯仰梯随 bank 旋转；FPM 随 AoS/AoA 偏移。
+
+回放采用配置里的 `rollCouplingMode=auto`（→1.0），所以俯仰梯会随滚转倾斜；`preview` 仍使用 45° 标定、rollCoupling=0 的静态参考姿态。
+
+已知现象：极端的 bank/pitch 下，旋转后的俯仰梯可能与两侧 A/H、速度/高度带标签交叠（当前没有 HUD 遮罩/裁剪）；这是目标布局的覆盖范围边界，不是数据错误。
+
 ## 与参考图的差异
 
 - 语义已对齐：`H` = 海拔（`alt`）、`760.0` = 雷达高度（`radioAlt`）、`+66 H` = 垂直速度（`vy`）、`A +00` = 法向加速度余量（`ny - 1`）；
 - 参考图 `H4914` 是目标飞行状态下的海拔；本示例注入 `ALT=5250` 时显示 `H5250`、高度带 `05.5/05.0`；雷达高度注入 `RALT=760` 显示 `760.0`；数值随真实数据变化，不再写死；
-- 参考图有辉光/粗体字效；当前渲染是纯绿色 Consolas，无发光。
+- 参考图有辉光/粗体字效；当前渲染是纯绿色 Consolas，无发光；
+- `H`/`760.0`/`+66 H`/`A` 在真实录像中都有数据；雷达高度字段缺失时显示 `--`。
 - 滚转指示器按参考图采用**线性 15/5° 刻度（固定）+ W 随滚转转动**；内置弧形刻度盘仍可用（`linear=0`）。
 
 ## 能力文档

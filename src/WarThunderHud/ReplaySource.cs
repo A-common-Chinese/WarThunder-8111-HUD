@@ -1,6 +1,6 @@
 ﻿// SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 A-common-Chinese
-// This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3.0 or later.
+// This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
 
 using System.Globalization;
 using System.Text.Json;
@@ -8,13 +8,17 @@ using WtHud.Telemetry;
 
 namespace WtHud;
 
+/// <summary>A recording frame decoded into telemetry + attitude.</summary>
+public readonly record struct ReplayFrame(double T, TelemetrySnapshot Snap, AttitudeSolution Att);
+
 /// <summary>
-/// Replays a captured .jsonl recording (the sampler format: one JSON object per line
-/// with optional "state" and "ind" sub objects) at its original timing.
+/// Replays captured .jsonl recordings. Supports both the current sampler format
+/// (<c>type:"sample"</c> flattened fields, schema 2) and the older raw
+/// <c>state</c>/<c>ind</c> payload format.
 /// </summary>
 public static class ReplaySource
 {
-    public static IEnumerable<(double t, string? stateJson, string? indJson)> Read(string path)
+    public static IEnumerable<ReplayFrame> ReadFrames(string path)
     {
         foreach (var line in File.ReadLines(path))
         {
@@ -24,23 +28,123 @@ public static class ReplaySource
             using (doc)
             {
                 var root = doc.RootElement;
-                if (!root.TryGetProperty("t", out var tEl)) continue;
+                if (root.ValueKind != JsonValueKind.Object) continue;
+                if (root.TryGetProperty("type", out var typeEl)
+                    && typeEl.ValueKind == JsonValueKind.String
+                    && string.Equals(typeEl.GetString(), "meta", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (!root.TryGetProperty("t", out var tEl) || tEl.ValueKind != JsonValueKind.Number) continue;
                 double t = tEl.GetDouble();
+
+                if (root.TryGetProperty("ias_kmh", out _) || root.TryGetProperty("type", out var kind)
+                    && kind.ValueKind == JsonValueKind.String
+                    && string.Equals(kind.GetString(), "sample", StringComparison.OrdinalIgnoreCase))
+                {
+                    var att = ReadAttitude(root);
+                    var snap = ReadSample(root, t, att);
+                    yield return new ReplayFrame(t, snap, att);
+                    continue;
+                }
+
+                // Older raw recording: optional "state" / "ind" payloads.
                 string? state = root.TryGetProperty("state", out var s) && s.ValueKind == JsonValueKind.Object ? s.GetRawText() : null;
                 string? ind = root.TryGetProperty("ind", out var i) && i.ValueKind == JsonValueKind.Object ? i.GetRawText() : null;
-
-                // Legacy recordings (first sampler version) stored a flattened subset instead of raw payloads.
                 if (state == null && ind == null && root.TryGetProperty("ias", out _))
                 {
                     state = BuildLegacyState(root);
                     ind = BuildLegacyIndicators(root);
                 }
-
                 if (state == null && ind == null) continue;
-                yield return (t, state, ind);
+                var legacySnap = TelemetryParser.Parse(state, ind, TimeSpan.FromSeconds(t), DateTime.UtcNow);
+                var legacyAtt = new AttitudeSolution
+                {
+                    PitchDeg = legacySnap.PitchDeg ?? 0,
+                    BankDeg = legacySnap.BankDeg ?? 0,
+                    Source = legacySnap.PitchDeg.HasValue || legacySnap.BankDeg.HasValue
+                        ? AttitudeSource.Estimated : AttitudeSource.Unavailable,
+                    Confidence = legacySnap.PitchDeg.HasValue || legacySnap.BankDeg.HasValue ? 1 : 0,
+                };
+                yield return new ReplayFrame(t, legacySnap, legacyAtt);
             }
         }
     }
+
+    private static TelemetrySnapshot ReadSample(JsonElement r, double t, AttitudeSolution att)
+    {
+        return new TelemetrySnapshot
+        {
+            Valid = Bool(r, "valid", true),
+            InFlight = Bool(r, "inflight", false),
+            VehicleType = Str(r, "vehicle", ""),
+            ElapsedSeconds = t,
+            IasKmh = Num(r, "ias_kmh", 0),
+            TasKmh = Num(r, "tas_kmh", 0),
+            Mach = Num(r, "mach", 0),
+            AltM = Num(r, "alt_m", 0),
+            RadioAltM = OptionalNum(r, "radio_alt_m"),
+            VyMs = Num(r, "vy_ms", 0),
+            AoaDeg = Num(r, "aoa_deg", 0),
+            AosDeg = Num(r, "aos_deg", 0),
+            NyG = Num(r, "ny_g", 1),
+            RollRateDegS = Num(r, "roll_rate_dps", 0),
+            HeadingDeg = Num(r, "hdg_deg", 0),
+            HasHeading = Bool(r, "has_hdg", true),
+            PitchDeg = att.PitchDeg,
+            BankDeg = att.BankDeg,
+            GearPercent = Num(r, "gear_pct", 0),
+            FlapsPercent = Num(r, "flaps_pct", 0),
+            AirbrakePercent = Num(r, "airbrake_pct", 0),
+            AileronPercent = OptionalNum(r, "aileron_pct"),
+            ElevatorPercent = OptionalNum(r, "elevator_pct"),
+            RudderPercent = OptionalNum(r, "rudder_pct"),
+            Trimmer = OptionalNum(r, "trimmer"),
+            StickAilerons = OptionalNum(r, "stick_ailerons"),
+            StickElevator = OptionalNum(r, "stick_elevator"),
+            Pedals = OptionalNum(r, "pedals"),
+            FuelKg = Num(r, "fuel_kg", 0),
+            Fuel0Kg = Num(r, "fuel0_kg", 0),
+            Caps = new Capabilities
+            {
+                IndicatorKeyCount = (int)Num(r, "indicator_keys", 0),
+            },
+        };
+    }
+
+    private static AttitudeSolution ReadAttitude(JsonElement r)
+    {
+        var src = Str(r, "att_src", "");
+        var source = src.ToLowerInvariant() switch
+        {
+            "game" => AttitudeSource.Game,
+            "unavailable" => AttitudeSource.Unavailable,
+            "estimated" => AttitudeSource.Estimated,
+            _ => AttitudeSource.Estimated,
+        };
+        var conf = Num(r, "att_conf", source == AttitudeSource.Unavailable ? 0 : 1);
+        return new AttitudeSolution
+        {
+            PitchDeg = Num(r, "pitch_deg", 0),
+            BankDeg = Num(r, "bank_deg", 0),
+            Source = source,
+            Confidence = Math.Clamp(conf, 0, 1),
+        };
+    }
+
+    private static double Num(JsonElement r, string name, double fallback) =>
+        r.TryGetProperty(name, out var e) && e.ValueKind == JsonValueKind.Number && e.TryGetDouble(out var v)
+            ? v : fallback;
+
+    private static double? OptionalNum(JsonElement r, string name) =>
+        r.TryGetProperty(name, out var e) && e.ValueKind == JsonValueKind.Number && e.TryGetDouble(out var v)
+            ? v : null;
+
+    private static bool Bool(JsonElement r, string name, bool fallback) =>
+        r.TryGetProperty(name, out var e) && (e.ValueKind == JsonValueKind.True || e.ValueKind == JsonValueKind.False)
+            ? e.GetBoolean() : fallback;
+
+    private static string Str(JsonElement r, string name, string fallback) =>
+        r.TryGetProperty(name, out var e) && e.ValueKind == JsonValueKind.String
+            ? e.GetString() ?? fallback : fallback;
 
     private static string BuildLegacyState(JsonElement r)
     {
@@ -78,27 +182,23 @@ public static class ReplaySource
 
     public static void Play(string path, double speed = 1.0, bool verbose = true)
     {
-        var records = Read(path).ToList();
-        if (records.Count == 0)
+        var frames = ReadFrames(path).ToList();
+        if (frames.Count == 0)
         {
             Console.WriteLine($"no usable frames in {path}");
             return;
         }
-
-        Console.WriteLine($"replaying {records.Count} frames from {Path.GetFileName(path)} at {speed:0.##}x");
-        double t0 = records[0].t;
+        Console.WriteLine($"replaying {frames.Count} frames from {Path.GetFileName(path)} at {speed:0.##}x");
+        double t0 = frames[0].T;
         var clock = System.Diagnostics.Stopwatch.StartNew();
         double lastWall = -1;
-
-        foreach (var rec in records)
+        foreach (var f in frames)
         {
-            double target = (rec.t - t0) / Math.Max(0.01, speed);
+            double target = (f.T - t0) / Math.Max(0.01, speed);
             double wait = target - (lastWall < 0 ? 0 : clock.Elapsed.TotalSeconds);
             if (wait > 0) Thread.Sleep(TimeSpan.FromSeconds(wait));
             lastWall = clock.Elapsed.TotalSeconds;
-
-            var snap = TelemetryParser.Parse(rec.stateJson, rec.indJson, TimeSpan.FromSeconds(rec.t - t0), DateTime.UtcNow);
-            if (verbose) Console.WriteLine(snap.ToString() + "  caps: " + snap.Caps);
+            if (verbose) Console.WriteLine(f.Snap.ToString() + "  caps: " + f.Snap.Caps);
         }
     }
 }

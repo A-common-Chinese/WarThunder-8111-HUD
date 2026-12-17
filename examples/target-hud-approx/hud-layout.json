@@ -381,7 +381,8 @@
         "labelGapScale": 0.65,
         "hookScale": 0.65,
         "labelFontScale": 1.1,
-        "maxRungDeg": 10
+        "maxRungDeg": 30,
+        "rungClipDeg": 6.5
       }
     },
     "horizon": {
@@ -1052,7 +1053,7 @@
             "value": {
               "type": "Text",
               "text": {
-                "expression": "fmt(radioAlt,1)"
+                "expression": "if(radioAlt, fmt(radioAlt,1), \"--\")"
               }
             }
           }

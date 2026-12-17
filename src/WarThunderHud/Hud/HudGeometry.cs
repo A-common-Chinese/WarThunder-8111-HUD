@@ -1383,6 +1383,7 @@ public sealed class HudGeometry
         double hookScale = Math.Max(0.05, ModuleParam("pitchLadder", "hookScale", 1.0));
         double labelFont = font * Math.Max(0.2, ModuleParam("pitchLadder", "labelFontScale", 1.0));
         double maxRung = Math.Max(1, ModuleParam("pitchLadder", "maxRungDeg", 90));
+        double rungClip = Math.Max(1, ModuleParam("pitchLadder", "rungClipDeg", 7.0));
         double gap = LadderGapDeg * pxDeg * gapScale;
         double hook = LadderHookDeg * pxDeg * hookScale;
         double labelGap = LadderLabelGapDeg * pxDeg * labelGapScale;
@@ -1392,7 +1393,7 @@ public sealed class HudGeometry
             if (p == 0) continue;
             if (Math.Abs(p) > maxRung + 0.001) continue;
             double dy = (att.PitchDeg - p) * pxDeg;
-            if (Math.Abs(dy) > 7.0 * pxDeg) continue;
+            if (Math.Abs(dy) > rungClip * pxDeg) continue;
 
             double half = (Math.Abs(p) <= 10 ? LadderWideHalfDeg : LadderNarrowHalfDeg) * pxDeg * bracketScale;
             bool dashed = p < 0;
@@ -2652,9 +2653,12 @@ public sealed class HudGeometry
             if (major)
             {
                 int label = ((int)Math.Round(d) % 360 + 360) % 360;
+                // 2-digit heading labels (e.g. every 10 deg) wrap 360 to "36", not "00".
+                var labelText = (label / 10).ToString("00");
+                if (label == 0 && Math.Abs(d) > 0.5 && labelEvery < 29.9) labelText = "36";
                 prims.Add(new HudPrim
                 {
-                    Kind = HudPrimKind.Text, Text = (label / 10).ToString("00"),
+                    Kind = HudPrimKind.Text, Text = labelText,
                     Align = HudAlign.Center, FontSize = labelFont, Color = Fade(col, 0.8),
                     Points = { (x, y - 0.9 * pxDeg) },
                 });

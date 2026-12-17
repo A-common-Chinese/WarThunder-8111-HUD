@@ -70,6 +70,16 @@ public static partial class Program
                 return ScopeTest();
             case "preview":
                 return Preview(args);
+            case "replay":
+                if (args.Length < 2)
+                {
+                    Console.WriteLine("usage: WtHud replay <record.jsonl> [speed]");
+                    return 2;
+                }
+                ReplaySource.Play(args[1], args.Length > 2 ? double.Parse(args[2], CultureInfo.InvariantCulture) : 1.0);
+                return 0;
+            case "replaypreview":
+                return ReplayPreview(args);
             case "enginepreview":
                 return EnginePreview(args);
             case "enginedump":
@@ -97,7 +107,7 @@ public static partial class Program
             case "formationsim":
                 return FormationSim(args);
             default:
-                Console.WriteLine("usage: WtHud                       # start the HUD overlay (default)\n         WtHud overlay [seconds] [demo]\n         WtHud probe [seconds] | replay <file> [speed] | preview <out.png> [w] [h] [variant] | selftest | fusiontest | formationsim | dumpgeo | customdump [dir] [vehicle] | customedit | enginepreview <out.png> [w] [h] [units.json] | engineexport <units.json> [formation|tapes] | engineinstall <units.json> [dataDir] | enginevalidate <units.json> | mfdpageexport [mfd-pages.json] | mfdcatalog [mfd-catalog.json] | engineexamples [dir] | enginedump [legacy|formation|tapes]");
+                Console.WriteLine("usage: WtHud                       # start the HUD overlay (default)\n         WtHud overlay [seconds] [demo]\n         WtHud probe [seconds] | replay <file> [speed] | replaypreview <file> <outDir> [w] [h] [count] [t0] [t1] | preview <out.png> [w] [h] [variant] | selftest | fusiontest | formationsim | dumpgeo | customdump [dir] [vehicle] | customedit | enginepreview <out.png> [w] [h] [units.json] | engineexport <units.json> [formation|tapes] | engineinstall <units.json> [dataDir] | enginevalidate <units.json> | mfdpageexport [mfd-pages.json] | mfdcatalog [mfd-catalog.json] | engineexamples [dir] | enginedump [legacy|formation|tapes]");
                 return 2;
         }
     }
@@ -6382,6 +6392,128 @@ public static partial class Program
         var rgba = canvas.ReadBackRgba();
         PngWriter.Write(outPath, w, h, rgba);
         Console.WriteLine($"wrote {outPath}  {w}x{h}  prims={prims.Count}  attitude={att}");
+        return 0;
+    }
+
+    /// <summary>
+    /// Render historical recording frames through the current HUD layout/engine.
+    /// Outputs frame-000.png ... + frames.json into outDir; no live game required.
+    /// </summary>
+    private static int ReplayPreview(string[] args)
+    {
+        if (args.Length < 3)
+        {
+            Console.WriteLine("usage: WtHud replaypreview <record.jsonl> <outDir> [w] [h] [count] [t0] [t1]");
+            return 2;
+        }
+        string file = args[1];
+        string outDir = args[2];
+        int w = args.Length > 3 ? int.Parse(args[3], CultureInfo.InvariantCulture) : 1280;
+        int h = args.Length > 4 ? int.Parse(args[4], CultureInfo.InvariantCulture) : 720;
+        int count = args.Length > 5 ? Math.Clamp(int.Parse(args[5], CultureInfo.InvariantCulture), 1, 24) : 6;
+        List<ReplayFrame> all;
+        try
+        {
+            all = ReplaySource.ReadFrames(file).Where(f => f.Snap.Valid).ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Console.WriteLine($"cannot read recording {file}: {ex.Message}");
+            return 1;
+        }
+        if (all.Count == 0)
+        {
+            Console.WriteLine($"no usable frames in {file}");
+            return 1;
+        }
+        double t0 = args.Length > 6 ? double.Parse(args[6], CultureInfo.InvariantCulture) : all[0].T;
+        double t1 = args.Length > 7 ? double.Parse(args[7], CultureInfo.InvariantCulture) : all[^1].T;
+        if (t1 < t0) (t0, t1) = (t1, t0);
+        var pool = all.Where(f => f.T >= t0 && f.T <= t1).ToList();
+        if (pool.Count == 0) pool = all;
+
+        var selected = new List<ReplayFrame>();
+        for (int i = 0; i < count; i++)
+        {
+            double target = count == 1
+                ? (pool[0].T + pool[^1].T) / 2.0
+                : pool[0].T + (pool[^1].T - pool[0].T) * i / (count - 1.0);
+            selected.Add(pool.OrderBy(f => Math.Abs(f.T - target)).First());
+        }
+
+        var pcfg = HudConfig.Load();
+        WtHud.UI.L10n.LoadFromConfig(pcfg.Language);
+        var envAlerts = Environment.GetEnvironmentVariable("WT_MFD_ALERTS");
+        if (!string.IsNullOrEmpty(envAlerts))
+            WtHud.UI.L10n.Alerts = envAlerts == "zh" ? WtHud.UI.Lang.Zh : WtHud.UI.Lang.En;
+        var custom = WtHud.Customization.HudCustomizationLoader.Load(
+            WtHud.AppPaths.DataDirectory, pcfg, createIfMissing: true);
+        Directory.CreateDirectory(outDir);
+        var manifest = new List<Dictionary<string, object?>>();
+        var framesOut = new List<string>();
+        for (int i = 0; i < selected.Count; i++)
+        {
+            var frame = selected[i];
+            var snap = frame.Snap;
+            var att = frame.Att;
+            custom.BuildEffectiveLayout(snap.VehicleType);
+            var theme = custom.ResolveTheme();
+            var opt = new HudOptions
+            {
+                Color = WtHud.Customization.HudStyleResolver.ResolveColor("hud", theme),
+                WarnColor = WtHud.Customization.HudStyleResolver.ResolveColor("warn", theme),
+                DangerColor = WtHud.Customization.HudStyleResolver.ResolveColor("danger", theme),
+            };
+            double coupling = pcfg.RollCouplingMode == "auto" ? 1.0
+                : pcfg.RollCouplingMode == "on" ? 1.0
+                : pcfg.RollCouplingMode == "off" ? 0.0
+                : pcfg.RollCoupling;
+            var cal = new HudCalibration { VerticalFovDeg = 45, RollCoupling = coupling };
+            var context = new WtHud.Customization.HudEvalContext
+            {
+                Snapshot = snap,
+                Variables = WtHud.Engine.HudVariableStore.Load(WtHud.AppPaths.DataDirectory)
+                    .Merge(WtHud.Customization.HudClockVariables.Create(0)),
+            };
+            var geo = new HudGeometry(opt, cal)
+            {
+                Customization = custom,
+                CustomContext = context,
+            };
+            var prims = geo.Build(snap, att, w, h);
+            prims = WtHud.Customization.HudCustomizationRenderer.Apply(
+                prims, custom, context, cal.EffectivePxPerDeg(h), aimBlend: 0);
+            prims = WtHud.Customization.HudCustomizationRenderer.FilterVisible(prims, custom, context);
+            using var canvas = new HudCanvas(w, h);
+            canvas.RenderFrame(18, 22, 26, 255, prims);
+            var rgba = canvas.ReadBackRgba();
+            string name = $"frame-{i:000}.png";
+            PngWriter.Write(Path.Combine(outDir, name), w, h, rgba);
+            framesOut.Add(name);
+            manifest.Add(new Dictionary<string, object?>
+            {
+                ["file"] = name,
+                ["t"] = Math.Round(frame.T, 3),
+                ["vehicle"] = snap.VehicleType,
+                ["inflight"] = snap.InFlight,
+                ["iasKmh"] = Math.Round(snap.IasKmh, 1),
+                ["altM"] = Math.Round(snap.AltM, 1),
+                ["hdgDeg"] = Math.Round(snap.HeadingDeg, 1),
+                ["pitchDeg"] = Math.Round(att.PitchDeg, 2),
+                ["bankDeg"] = Math.Round(att.BankDeg, 2),
+                ["prims"] = prims.Count,
+            });
+            Console.WriteLine($"frame {i:000}  t={frame.T:F2}s  {snap.VehicleType}  IAS={snap.IasKmh:F0}  ALT={snap.AltM:F0}  HDG={snap.HeadingDeg:F0}  pitch={att.PitchDeg:F1}  bank={att.BankDeg:F1}  prims={prims.Count}");
+        }
+        File.WriteAllText(Path.Combine(outDir, "frames.json"),
+            System.Text.Json.JsonSerializer.Serialize(new
+            {
+                recording = Path.GetFileName(file),
+                width = w,
+                height = h,
+                frames = manifest,
+            }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+        Console.WriteLine($"wrote {framesOut.Count} frames + frames.json to {outDir}");
         return 0;
     }
 

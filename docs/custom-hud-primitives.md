@@ -108,7 +108,8 @@ text | line | circle | box | cross | ring | polyline | tape
 | `labelGapScale` | 标签与括号间距倍率 | 1 |
 | `hookScale` | 端钩长度倍率 | 1 |
 | `labelFontScale` | 标签字号倍率 | 1 |
-| `maxRungDeg` | 最高梯级（度），例如 10 只画 5/10 | 90 |
+| `maxRungDeg` | 最高梯级（度），例如 10 只画 5/10、30 可画到 25 | 90 |
+| `rungClipDeg` | 梯级纵向裁剪（度，缩放前） | 7 |
 
 配合模块自身的 `scale`（纵向/整体缩放）和 `offset`，可以做到“纵向拉大、括号收窄”。
 
@@ -144,6 +145,18 @@ text | line | circle | box | cross | ring | polyline | tape
 
 参考图验证：bank=0 时两侧 `15` 固定、W 水平；bank=+15 时 W 顺时针转 15°；bank=-20 时 W 逆时针转 20°。
 `editor-shots/target-roll-strip.png` 为 0°/+15°/-20° 对照；W 是开放双 V 折线（无顶边闭合线）。
+
+## 2.4 历史录像离线回放
+
+```powershell
+WtHud.exe replaypreview <record.jsonl> <outDir> [w] [h] [count] [t0] [t1]
+```
+
+- 读取 `recordings/*.jsonl`（schema 2 `type:"sample"`，兼容旧 `state/ind`）；
+- 解析 `ias_kmh / alt_m / hdg_deg / pitch_deg / bank_deg / ...` 为遥测 + 姿态；
+- 用当前 `WTHUD_DATA_DIR` 的布局、主题、变量渲染帧，输出 `frame-000.png`… + `frames.json`；
+- 回放使用配置的 roll coupling（auto→1.0），所以俯仰梯随滚转倾斜；`preview` 仍为静态参考姿态；
+- 录像缺少 `radio_alt_m` 时，雷达高度表达式可写 `if(radioAlt, fmt(radioAlt,1), "--")` 显示 `--`。
 预览用 `WT_PREVIEW_ATT="pitch,bank"` 控制样例姿态（例如 `"8,0"`、`"8,15"`、`"8,-20"`）。
 
 ## 3. 预览样例数据注入

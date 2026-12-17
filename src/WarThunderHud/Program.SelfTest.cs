@@ -4941,6 +4941,60 @@ public static partial class Program
             && rollAt0.Any(x => Math.Abs(x - 880) < 2)
             && rollAt0.All(x => Math.Abs(x - 640) > 100));
 
+        // Historical recording (schema 2 per-sample) parses into telemetry + attitude for replay.
+        var replayTmp = Path.Combine(Path.GetTempPath(), "wthud-replay-" + Guid.NewGuid().ToString("N") + ".jsonl");
+        try
+        {
+            File.WriteAllLines(replayTmp, new[]
+            {
+                "{\"type\":\"meta\",\"schema\":2,\"vehicle\":\"j_11b\"}",
+                "{\"type\":\"sample\",\"t\":10.5,\"valid\":true,\"inflight\":true,\"vehicle\":\"j_11b\",\"ias_kmh\":973,\"tas_kmh\":1050,\"mach\":0.87,\"alt_m\":1572,\"vy_ms\":0.5,\"aoa_deg\":-0.3,\"aos_deg\":-0.7,\"ny_g\":0.98,\"roll_rate_dps\":-3,\"hdg_deg\":201.8,\"has_hdg\":true,\"pitch_deg\":-0.17,\"bank_deg\":-0.13,\"att_src\":\"Game\",\"att_conf\":1,\"fuel_kg\":6582,\"fuel0_kg\":9400}",
+            });
+            var replayFrames = ReplaySource.ReadFrames(replayTmp).ToList();
+            Check("replay parser: sample schema yields telemetry + attitude",
+                replayFrames.Count == 1 && replayFrames[0].Snap.Valid && replayFrames[0].Snap.InFlight
+                && Math.Abs(replayFrames[0].Snap.IasKmh - 973) < 0.01
+                && Math.Abs(replayFrames[0].Snap.AltM - 1572) < 0.01
+                && Math.Abs(replayFrames[0].Att.BankDeg + 0.13) < 0.01
+                && replayFrames[0].Att.Source == AttitudeSource.Game);
+        }
+        finally
+        {
+            if (File.Exists(replayTmp)) File.Delete(replayTmp);
+        }
+
+        // 2-digit heading labels at 349.5 deg must show 34 / 35 / 36, never a wrapped "00".
+        var headLayout = WtHud.Customization.HudDefaults.CreateLayout();
+        var headModule = headLayout.Modules["heading"];
+        headModule.Enabled = true;
+        headModule.Parameters["labelEveryDeg"] = 10;
+        headModule.Parameters["tickEveryDeg"] = 5;
+        headModule.Parameters["showValue"] = 0;
+        headModule.Parameters["showCurrentMark"] = 0;
+        headModule.Parameters["spanDeg"] = 14;
+        headModule.Parameters["pixelsPer10Deg"] = 10;
+        var headSet = new WtHud.Customization.HudCustomizationSet
+        {
+            Layout = headLayout,
+            Text = WtHud.Customization.HudDefaults.CreateText(),
+            Theme = WtHud.Customization.HudDefaults.CreateTheme(),
+            BaseDirectory = Environment.CurrentDirectory,
+            EffectiveLayout = headLayout,
+        };
+        var headSnap = new TelemetrySnapshot { Valid = true, InFlight = true, HeadingDeg = 349.5, AltM = 5000, IasKmh = 900 };
+        var headGeo = new HudGeometry(new HudOptions(), new HudCalibration { VerticalFovDeg = 45 })
+        {
+            Customization = headSet,
+            CustomContext = new WtHud.Customization.HudEvalContext { Snapshot = headSnap },
+        };
+        var headPrims = headGeo.Build(headSnap,
+            new AttitudeSolution { PitchDeg = 8, BankDeg = 0, Source = AttitudeSource.Estimated, Confidence = 1 }, 1280, 720);
+        var headLabels = headPrims.Where(p => p.ModuleId == "heading" && p.Kind == HudPrimKind.Text)
+            .Select(p => p.Text).ToList();
+        Check("heading 349.5 shows 34/35/36 (no 00 wrap)",
+            headLabels.Contains("34") && headLabels.Contains("35") && headLabels.Contains("36")
+            && !headLabels.Contains("00"));
+
         var featureDefaults = new HudFeatureFile();
         var mfdEnginePage = WtHud.UI.Mfd.MfdPages.Build().First(p => p.Key == "engine");
         Check("engine: shared feature switches match feature file and MFD quick subset",

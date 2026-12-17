@@ -51,6 +51,7 @@ public static class HudAnimationModuleCatalog
                 new("hookScale", "端钩长度倍率", 1.0),
                 new("labelFontScale", "标签字号倍率", 1.0),
                 new("maxRungDeg", "最高梯级（度）", 90.0),
+                new("rungClipDeg", "梯级纵向裁剪（度）", 7.0),
             ],
             ["bankScale"] =
             [
