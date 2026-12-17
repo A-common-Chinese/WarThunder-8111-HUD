@@ -242,6 +242,7 @@ public sealed partial class EditorWindow
             InitInlineTabs();
             InspectorBody.Children.Clear();
             InspectorTitle.Text = "选择一个节点";
+            UpdateSelectionBreadcrumb(null);
             _lastSnapshot = json;
             _dirty = true;
             DirtyText.Text = "● 已修改";

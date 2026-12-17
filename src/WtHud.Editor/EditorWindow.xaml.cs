@@ -1039,6 +1039,7 @@ public sealed partial class EditorWindow : System.Windows.Window
         if (e.NewValue is not TreeViewItem item || item.Tag is not object model)
         {
             InspectorTitle.Text = "选择一个节点";
+            UpdateSelectionBreadcrumb(null);
             return;
         }
 
@@ -1058,6 +1059,7 @@ public sealed partial class EditorWindow : System.Windows.Window
         {
             case HudGroupDef group:
                 InspectorTitle.Text = "区块 · " + GroupName(FindGroupId(group));
+                UpdateSelectionBreadcrumb(group);
                 AnchorField(group.Anchor, v => { group.Anchor = v; MarkDirty(); });
                 NumberField("缩放", group.Scale, v => { group.Scale = v; MarkDirty(); });
                 OffsetFields(group.Offset, v => { group.Offset = v; MarkDirty(); });
@@ -1080,6 +1082,7 @@ public sealed partial class EditorWindow : System.Windows.Window
                 break;
             case HudRegionDef region:
                 InspectorTitle.Text = "区域";
+                UpdateSelectionBreadcrumb(region);
                 AnchorField(region.Anchor, v => { region.Anchor = v; MarkDirty(); });
                 NumberField("缩放", region.Scale, v => { region.Scale = v; MarkDirty(); });
                 OffsetFields(region.Offset, v => { region.Offset = v; MarkDirty(); });
@@ -1100,6 +1103,7 @@ public sealed partial class EditorWindow : System.Windows.Window
                 break;
             case HudModuleDef module:
                 InspectorTitle.Text = "模块 · " + ModuleName(module.Id);
+                UpdateSelectionBreadcrumb(module);
                 ReadOnlyLine("类型", module.Kind.ToString());
                 BoolField("启用模块", module.Enabled, v => { module.Enabled = v; MarkDirty(); });
                 NumberField("绘制顺序", module.Order, v => { module.Order = (int)Math.Round(v); MarkDirty(); });
@@ -1145,6 +1149,7 @@ public sealed partial class EditorWindow : System.Windows.Window
                 break;
             case HudElementDef element:
                 InspectorTitle.Text = "元素 · " + ElementName(element.Id);
+                UpdateSelectionBreadcrumb(element);
                 TextField("行标签", element.Text?.Literal ?? "", v =>
                 {
                     element.Text ??= new HudTextSpec();
@@ -1158,6 +1163,7 @@ public sealed partial class EditorWindow : System.Windows.Window
                 break;
             case HudSlotDef slot:
                 InspectorTitle.Text = "槽位";
+                UpdateSelectionBreadcrumb(slot);
                 ReadOnlyLine("类型", slot.Type.ToString());
                 OffsetFields(slot.Offset, v => { slot.Offset = v; MarkDirty(); });
                 NumberField("缩放微调", slot.Scale, v => { slot.Scale = v; MarkDirty(); });
@@ -1443,11 +1449,13 @@ public sealed partial class EditorWindow : System.Windows.Window
 
     private void KeyframeEditor(HudModuleDef module)
     {
-        module.Animation ??= new HudAnimationSpec();
-        KeyframeEditor(module.Animation);
+        // Do not attach an empty animation just because the module was selected: that mutated
+        // the document (and marked it dirty) on a plain click. Attach only when a keyframe is added.
+        var animation = module.Animation ?? new HudAnimationSpec();
+        KeyframeEditor(animation, () => module.Animation ??= animation);
     }
 
-    private void KeyframeEditor(HudAnimationSpec animation)
+    private void KeyframeEditor(HudAnimationSpec animation, Action? attach = null)
     {
         var frames = animation.Keyframes;
         var grid = new DataGrid
@@ -1482,6 +1490,7 @@ public sealed partial class EditorWindow : System.Windows.Window
         {
             double next = frames.Count == 0 ? 0 : frames.Max(f => f.Time) + 1;
             frames.Add(new HudKeyframe { Time = next, X = 0, Y = 0, Scale = 1, Opacity = 1, Easing = "linear" });
+            attach?.Invoke();
             grid.ItemsSource = null;
             grid.ItemsSource = frames;
             MarkDirty();
@@ -1492,6 +1501,7 @@ public sealed partial class EditorWindow : System.Windows.Window
             if (grid.SelectedItem is HudKeyframe frame)
             {
                 frames.Remove(frame);
+                attach?.Invoke();
                 grid.ItemsSource = null;
                 grid.ItemsSource = frames;
                 MarkDirty();
@@ -2018,6 +2028,82 @@ public sealed partial class EditorWindow : System.Windows.Window
     {
         foreach (var (id, value) in _set.Layout.Groups) if (ReferenceEquals(value, group)) return id;
         return "";
+    }
+
+    private static (string Group, string Region) SplitGroupId(string? group)
+    {
+        if (string.IsNullOrWhiteSpace(group)) return ("", "");
+        var dot = group.IndexOf('.');
+        return dot > 0 ? (group[..dot], group[(dot + 1)..]) : (group, "");
+    }
+
+    private HudModuleDef? ModuleOfElement(HudElementDef element) =>
+        _set.Layout.Modules.Values.FirstOrDefault(m => m.Elements.Values.Any(e => ReferenceEquals(e, element)));
+
+    private (HudModuleDef? Module, HudElementDef? Element, string? SlotId) ParentOfSlot(HudSlotDef slot)
+    {
+        foreach (var module in _set.Layout.Modules.Values)
+        {
+            foreach (var (slotId, value) in module.Slots)
+                if (ReferenceEquals(value, slot)) return (module, null, slotId);
+            foreach (var element in module.Elements.Values)
+            foreach (var (slotId, value) in element.Slots)
+                if (ReferenceEquals(value, slot)) return (module, element, slotId);
+        }
+        return (null, null, null);
+    }
+
+    /// <summary>Update the fixed inspector breadcrumb to reflect the current selection.</summary>
+    private void UpdateSelectionBreadcrumb(object? model)
+    {
+        if (SelectionBreadcrumb is null) return;
+        string? groupId = null, regionId = null, moduleId = null, elementId = null, slotId = null;
+        switch (model)
+        {
+            case HudGroupDef group:
+                groupId = FindGroupId(group);
+                break;
+            case HudRegionDef region:
+                if (FindRegionIds(region) is { } regionIds)
+                {
+                    groupId = regionIds.Group;
+                    regionId = regionIds.Region;
+                }
+                break;
+            case HudModuleDef module:
+                (groupId, regionId) = SplitGroupId(module.Group);
+                moduleId = module.Id;
+                break;
+            case HudElementDef element:
+                var elementModule = ModuleOfElement(element);
+                if (elementModule is not null)
+                {
+                    (groupId, regionId) = SplitGroupId(elementModule.Group);
+                    moduleId = elementModule.Id;
+                }
+                elementId = element.Id;
+                break;
+            case HudSlotDef slot:
+                var parent = ParentOfSlot(slot);
+                if (parent.Module is not null)
+                {
+                    (groupId, regionId) = SplitGroupId(parent.Module.Group);
+                    moduleId = parent.Module.Id;
+                }
+                elementId = parent.Element?.Id;
+                slotId = parent.SlotId;
+                break;
+        }
+        var parts = new List<string>();
+        if (!string.IsNullOrEmpty(groupId))
+        {
+            parts.Add("区块 · " + GroupName(groupId));
+            if (!string.IsNullOrEmpty(regionId)) parts.Add("区域 · " + RegionName(regionId));
+            if (!string.IsNullOrEmpty(moduleId)) parts.Add("模块 · " + ModuleName(moduleId));
+            if (!string.IsNullOrEmpty(elementId)) parts.Add("元素 · " + ElementName(elementId));
+            if (!string.IsNullOrEmpty(slotId)) parts.Add("槽位 · " + SlotName(slotId));
+        }
+        SelectionBreadcrumb.Text = parts.Count == 0 ? "未选择节点" : string.Join("  ›  ", parts);
     }
 
     private static string GroupName(string id) => id switch { "top" => "上方", "middle" => "中央", "bottom" => "下方", _ => id };

@@ -615,3 +615,19 @@ EditorDocument
   `clipBottomDeg`（`maxRungDeg`/`rungClipDeg` 已在参数目录）；
 - target.gauges：Gauge ↔ 旧 `ring` 形状往返，可编辑位置/角度/量程/刻度/半径；文字单位可编辑；
 - 保存仍写新三件套；目标经编辑器保存后普通/瞄准预览 diff 0。
+
+
+### 画布防误触与面包屑修复
+
+- 「HUD 画布」工具栏右侧新增 **拖动位置** 开关（默认关闭）：
+  - 关闭：点击模块只选中；点击空白只清空选择；不启动拖动、不启动框选；
+  - 开启：可拖动已选模块（3px 死区，点击不位移）、空白拖动框选、Ctrl 多选；
+  - 选择高亮不再改变边框厚度（原 1px→2px 会让内容位移 1px），改为固定 1px 边框 + 背景/描边高亮；
+  - 拖动结束仅在真正移动时 RefreshCanvas/MarkDirty；普通点击不再重建画布，修复“选中后自己动”。
+- 右侧检查器顶部面包屑由硬编码「G 值行」改为动态 `区块 › 区域 › 模块 › 元素 › 槽位`，
+  随树选择/画布选中/框选/清空/撤销更新。
+- 项目模式下 `ReloadCustomization` 走项目桥接而不是旧加载器，避免把旧 `hud-layout.json` /
+  `hud-text.json` / `hud-theme.json` 写回 1.0 目录。
+- 选中模块不再自动挂空 `Animation`（原 `KeyframeEditor` 无条件 `module.Animation ??= new` 会让
+  点击后保存多出 `animation: none`）；只有添加关键帧时才挂载。验证：点选 target.dataTL 后保存，
+  三个工程文件与保存前 SHA-256 完全一致。

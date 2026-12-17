@@ -18,6 +18,18 @@ public static partial class Program
 
     internal static void ReloadCustomization(HudConfig cfg, string? vehicle = null)
     {
+        // A 1.0 project must never be reloaded through the legacy loader: that would seed
+        // hud-layout.json / hud-text.json / hud-theme.json back into the project directory.
+        if (WtHud.Engine.HudProjectStore.IsNewPackage(WtHud.AppPaths.DataDirectory))
+        {
+            var project = WtHud.Engine.HudProjectStore.Load(WtHud.AppPaths.DataDirectory, persistConverted: false);
+            CurrentCustomization = WtHud.Engine.HudProjectBridge.ToLegacySet(
+                project, WtHud.AppPaths.DataDirectory);
+            CurrentCustomization.EffectiveLayout = CurrentCustomization.BuildEffectiveLayout(null);
+            foreach (var warning in project.Warnings) Log.Warn("项目布局：" + warning);
+            foreach (var warning in CurrentCustomization.Warnings) Log.Warn("自定义配置：" + warning);
+            return;
+        }
         CurrentCustomization = HudCustomizationLoader.Load(
             WtHud.AppPaths.DataDirectory, cfg, vehicle ?? CurrentVehicleType, createIfMissing: true);
         foreach (var warning in CurrentCustomization.Warnings) Log.Warn("自定义配置：" + warning);

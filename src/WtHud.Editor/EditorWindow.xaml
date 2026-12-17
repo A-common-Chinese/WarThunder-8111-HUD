@@ -307,7 +307,10 @@
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="*" />
                             </Grid.RowDefinitions>
-                            <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                            <DockPanel Grid.Row="0" Margin="0,0,0,8" LastChildFill="True">
+                                <ToggleButton x:Name="CanvasDragToggle" DockPanel.Dock="Right" Content="拖动位置"
+                                              Margin="8,0,0,0" Padding="12,4" ToolTip="按下后才能拖动模块；未按下时点击只选中，不会移动"
+                                              Checked="OnCanvasDragToggleChanged" Unchecked="OnCanvasDragToggleChanged" />
                                 <StackPanel Orientation="Horizontal">
                                     <Button Content="左对齐" Tag="left" Click="OnCanvasAlign" Margin="0,0,6,0" Padding="8,4" />
                                     <Button Content="水平居中" Tag="hcenter" Click="OnCanvasAlign" Margin="0,0,6,0" Padding="8,4" />
@@ -354,7 +357,8 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <TextBlock Grid.Row="0" Text="区块 · 下方  ›  区域 · 左  ›  核心数据块  ›  元素 · G 值行"
+                    <TextBlock x:Name="SelectionBreadcrumb" Grid.Row="0" Text="未选择节点"
+                               TextTrimming="CharacterEllipsis" ToolTip="当前选中的层级路径：区块 › 区域 › 模块 › 元素 › 槽位"
                                Foreground="{DynamicResource TextSecondaryBrush}" FontSize="{DynamicResource CaptionFontSize}" Margin="0,0,0,12" />
 
                     <TabControl Grid.Row="1" Background="Transparent" BorderThickness="0">

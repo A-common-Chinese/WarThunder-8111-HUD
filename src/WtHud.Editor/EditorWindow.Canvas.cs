@@ -58,6 +58,8 @@ public sealed partial class EditorWindow
     private Rectangle? _canvasMarquee;
     private Point _canvasMarqueeStart;
     private bool _canvasMarqueeAdd;
+    private bool _canvasDragEnabled;
+    private bool _canvasDragActive;
 
     private void RefreshCanvasData(bool useUnsaved)
     {
@@ -336,7 +338,7 @@ public sealed partial class EditorWindow
             CornerRadius = new CornerRadius(4),
             Padding = new Thickness(5, 3, 5, 2),
             Tag = module,
-            ToolTip = module.Id + " · 拖动修改偏移；Ctrl 点击多选；空白拖动框选",
+            ToolTip = module.Id + " · 点击选中；开启「拖动位置」后可拖动/框选；Ctrl 点击多选",
             Opacity = module.Enabled ? 1.0 : 0.4,
             Child = panel,
             ClipToBounds = true,
@@ -361,13 +363,30 @@ public sealed partial class EditorWindow
         {
             var selected = _canvasSelection.Contains(id);
             var module = _set.Layout.Modules.TryGetValue(id, out var m) ? m : null;
+            // Keep the border thickness fixed so selecting never reflows or shifts the
+            // marker content (the old 1px -> 2px change made items look like they moved).
+            marker.BorderThickness = new Thickness(1);
             marker.BorderBrush = selected
                 ? new SolidColorBrush(Color.FromRgb(0xFF, 0xD1, 0x66))
                 : new SolidColorBrush(Color.FromArgb(0xAA, 0x4A, 0x8A, 0x5A));
-            marker.BorderThickness = new Thickness(selected ? 2 : 1);
+            marker.Background = selected
+                ? new SolidColorBrush(Color.FromArgb(0xEC, 0x1A, 0x33, 0x20))
+                : new SolidColorBrush(Color.FromArgb(0xD8, 0x0E, 0x1B, 0x12));
             marker.Opacity = module is { Enabled: false } ? 0.4 : 1.0;
             Panel.SetZIndex(marker, selected ? 20 : 10);
         }
+    }
+
+    private void OnCanvasDragToggleChanged(object sender, RoutedEventArgs e)
+    {
+        _canvasDragEnabled = CanvasDragToggle?.IsChecked == true;
+        if (CanvasHost is not null)
+            CanvasHost.Cursor = _canvasDragEnabled ? Cursors.SizeAll : Cursors.Arrow;
+        if (!_canvasDragEnabled && (_canvasDragModules.Count > 0 || _canvasMarquee is not null))
+            EndCanvasInteraction();
+        StatusText.Text = _canvasDragEnabled
+            ? "拖动位置：已开启（按住模块拖动 / 空白拖动框选；再次按下关闭）"
+            : "拖动位置：已关闭（点击只选中，不会移动）";
     }
 
     private void OnCanvasMarkerMouseDown(HudModuleDef module, MouseButtonEventArgs e)
@@ -392,33 +411,56 @@ public sealed partial class EditorWindow
             _canvasSelection.Add(module.Id);
         }
         _canvasSelectedModuleId = module.Id;
-        if (ctrl || _canvasSelection.Count <= 1)
-            SelectCanvasModuleInInspector(module);
-        else
-            SelectCanvasModuleInInspector(module);
+        // Preserve the other members when Ctrl-clicking / dragging a multi-selection.
+        SelectCanvasModuleInInspector(module, preserveSelection: ctrl || _canvasSelection.Count > 1);
         HighlightCanvasSelection();
 
         _canvasDragModules.Clear();
         _canvasDragStarts.Clear();
         _canvasDragStartRects.Clear();
-        foreach (var selected in SelectedCanvasModules())
+        _canvasDragActive = false;
+        // Position dragging is opt-in: without the 「拖动位置」 toggle a click only selects.
+        if (_canvasDragEnabled)
         {
-            _canvasDragModules.Add(selected);
-            _canvasDragStarts[selected.Id] = (selected.Offset.X, selected.Offset.Y);
-            _canvasDragStartRects[selected.Id] = ModuleCanvasRect(selected);
+            foreach (var selected in SelectedCanvasModules())
+            {
+                _canvasDragModules.Add(selected);
+                _canvasDragStarts[selected.Id] = (selected.Offset.X, selected.Offset.Y);
+                _canvasDragStartRects[selected.Id] = ModuleCanvasRect(selected);
+            }
+            _canvasDragStartPoint = e.GetPosition(CanvasHost);
+            CanvasHost.CaptureMouse();
         }
-        _canvasDragStartPoint = e.GetPosition(CanvasHost);
-        CanvasHost.CaptureMouse();
         e.Handled = true;
     }
 
     private void OnCanvasBackgroundMouseDown(object sender, MouseButtonEventArgs e)
     {
         _canvasMarqueeAdd = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
+        if (!_canvasDragEnabled)
+        {
+            // Without 「拖动位置」 a background click only clears the selection; it never starts
+            // a marquee drag, so an accidental press cannot select/move anything.
+            if (!_canvasMarqueeAdd)
+            {
+                _canvasSelection.Clear();
+                _canvasSelectedModuleId = null;
+                InspectorTitle.Text = "选择一个节点";
+                InspectorBody.Children.Clear();
+                UpdateSelectionBreadcrumb(null);
+                HighlightCanvasSelection();
+            }
+            StatusText.Text = "点击只选中；要拖动/框选请先按下「拖动位置」";
+            e.Handled = true;
+            return;
+        }
         if (!_canvasMarqueeAdd)
         {
             _canvasSelection.Clear();
             _canvasSelectedModuleId = null;
+            InspectorTitle.Text = "选择一个节点";
+            InspectorBody.Children.Clear();
+            UpdateSelectionBreadcrumb(null);
             HighlightCanvasSelection();
         }
         _canvasMarqueeStart = e.GetPosition(CanvasHost);
@@ -448,8 +490,19 @@ public sealed partial class EditorWindow
         var p = e.GetPosition(CanvasHost);
         if (_canvasDragModules.Count > 0)
         {
+            if (!_canvasDragEnabled)
+            {
+                EndCanvasInteraction();
+                return;
+            }
             var dx = p.X - _canvasDragStartPoint.X;
             var dy = p.Y - _canvasDragStartPoint.Y;
+            // Dead zone: a click (or a few pixels of jitter) must never nudge a module.
+            if (!_canvasDragActive)
+            {
+                if (Math.Abs(dx) < 3 && Math.Abs(dy) < 3) return;
+                _canvasDragActive = true;
+            }
             foreach (var module in _canvasDragModules)
             {
                 var start = _canvasDragStarts[module.Id];
@@ -501,18 +554,21 @@ public sealed partial class EditorWindow
         if (_canvasDragModules.Count > 0)
         {
             var modules = _canvasDragModules.ToList();
-            var moved = modules.Any(m =>
+            var moved = _canvasDragActive && modules.Any(m =>
                 Math.Abs(m.Offset.X - _canvasDragStarts[m.Id].X) > 0.001
                 || Math.Abs(m.Offset.Y - _canvasDragStarts[m.Id].Y) > 0.001);
             _canvasDragModules.Clear();
             _canvasDragStarts.Clear();
             _canvasDragStartRects.Clear();
+            _canvasDragActive = false;
             CanvasHost.ReleaseMouseCapture();
+            // A plain selection click ends here: no canvas rebuild / re-selection, so the
+            // markers cannot jump on mouse-up. Only a real move refreshes and marks dirty.
+            if (!moved) return;
             RefreshCanvas();
             if (_canvasSelectedModuleId is not null
                 && _set.Layout.Modules.TryGetValue(_canvasSelectedModuleId, out var last))
-                SelectCanvasModuleInInspector(last);
-            if (!moved) return;
+                SelectCanvasModuleInInspector(last, preserveSelection: _canvasSelection.Count > 1);
             MarkDirty();
             var one = modules.Count == 1 ? modules[0] : null;
             StatusText.Text = one is not null
@@ -534,19 +590,28 @@ public sealed partial class EditorWindow
             _canvasSelectedModuleId = _canvasSelection.LastOrDefault();
             HighlightCanvasSelection();
             var last = SelectedCanvasModules().LastOrDefault();
-            if (last is not null) SelectCanvasModuleInInspector(last);
+            if (last is not null) SelectCanvasModuleInInspector(last, preserveSelection: _canvasSelection.Count > 1);
             StatusText.Text = _canvasSelection.Count == 0
                 ? "框选：未选中模块"
                 : $"框选：已选中 {_canvasSelection.Count} 个模块";
         }
     }
 
-    private void SelectCanvasModuleInInspector(HudModuleDef module)
+    private void SelectCanvasModuleInInspector(HudModuleDef module, bool preserveSelection = false)
     {
+        var keep = preserveSelection ? _canvasSelection.ToList() : null;
         _canvasSelectedModuleId = module.Id;
         var item = SelectModule(module.Id);
         if (item is not null)
             OnTreeSelected(Tree, new RoutedPropertyChangedEventArgs<object>(item, item));
+        if (keep is not null)
+        {
+            // OnTreeSelected narrows the canvas selection to the module; restore the rest.
+            _canvasSelection.Clear();
+            foreach (var id in keep) _canvasSelection.Add(id);
+            _canvasSelection.Add(module.Id);
+            _canvasSelectedModuleId = module.Id;
+        }
         HighlightCanvasSelection();
     }
 
