@@ -116,7 +116,20 @@ never fail validation.
 ## Editor
 
 The editor loads new projects through `HudProjectBridge` (new ↔ legacy UI model) and saves only
-the three dedicated-extension files. `导出配置 → 完整配置…` asks for a custom base name (e.g.
+the three dedicated-extension files. UI entry points for the newer features:
+
+- **项目信息**：`HUD 整体缩放 uiScale`（1 = 参考校准，当前 0.65）；保存后写回 layout；
+- **模块「瞄准覆盖」**（heading / bankScale / pitchLadder / target.w / target.speedTape /
+  target.altTape / target.dataTL / target.dataTR / target.gauges / target.splash）：瞄准偏移 X/Y、
+  缩放、瞄准时隐藏——对应 placement 的 `aim`；
+- **pitchLadder 模块参数**：`maxRungDeg`（90）、`rungClipDeg`（6.5）、`noseOffsetDeg`（1.235）、
+  `noseRefInnerDeg/OuterDeg`（3.5/5.1）、`clipTopDeg/clipBottomDeg`（-15.87/18.37）已加到参数面板；
+- **target.gauges**：作为自定义模块按 `ring`（Gauge）露出，可调圆环位置、半径、量程、刻度、
+  起止角与数值表达式；文字单位（AOA/IAS/FUEL 标签和读数）也可编辑；
+- **target.splash**：显示位置/瞄准偏移可调（模块偏移 + 瞄准覆盖）；字体大小目前由
+  `target.splash.parameters.fontScale` 保留，需在 JSON 改；
+- 编辑后「保存至本机设置」写回 `hud-layout.hudlayout` / `hud-modules.hudmodules` /
+  `hud-color.hudcolor`；目标预览（含瞄准模式）与实际渲染一致。 `导出配置 → 完整配置…` asks for a custom base name (e.g.
 `布局1`) and writes `布局1.hudlayout` / `布局1.hudmodules` / `布局1.hudcolor`;
 `导出配置 → 单文件包…` writes a `.wthudpkg`. Import filters by extension and accepts old `.json`.
 Text overrides are saved inside the modules file; the color file only carries colors/theme.

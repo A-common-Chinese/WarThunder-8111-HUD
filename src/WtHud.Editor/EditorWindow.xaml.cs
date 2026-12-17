@@ -1249,6 +1249,14 @@ public sealed partial class EditorWindow : System.Windows.Window
         }
         foreach (var parameter in HudAnimationModuleCatalog.For(module.Id))
             ParamField(module, parameter.Key, parameter.Label, parameter.Default);
+        if (module.Id == "pitchLadder")
+        {
+            ParamField(module, "noseOffsetDeg", "机头基准偏移(度)", 1.235);
+            ParamField(module, "noseRefInnerDeg", "机头基准内端(度)", 3.5);
+            ParamField(module, "noseRefOuterDeg", "机头基准外端(度)", 5.1);
+            ParamField(module, "clipTopDeg", "俯仰梯裁剪上界(度)", -15.87);
+            ParamField(module, "clipBottomDeg", "俯仰梯裁剪下界(度)", 18.37);
+        }
     }
 
     private void CustomSpaceField(HudModuleDef module)

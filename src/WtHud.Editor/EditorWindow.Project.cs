@@ -241,6 +241,28 @@ public sealed partial class EditorWindow
         panel.Children.Add(name);
         panel.Children.Add(new TextBlock { Text = "说明", Foreground = EditorUi.Muted, Margin = new Thickness(0, 0, 0, 4) });
         panel.Children.Add(desc);
+        var uiScaleBox = new TextBox
+        {
+            Text = _set.UiScale.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture),
+            Background = EditorUi.Input,
+            Foreground = EditorUi.Text,
+            BorderBrush = EditorUi.Border,
+            Margin = new Thickness(0, 0, 0, 10),
+        };
+        panel.Children.Add(new TextBlock
+        {
+            Text = "HUD 整体缩放 uiScale（1 = 参考校准，0.65 = 当前实际比例）",
+            Foreground = EditorUi.Muted,
+            Margin = new Thickness(0, 0, 0, 4),
+        });
+        panel.Children.Add(uiScaleBox);
+        panel.Children.Add(new TextBlock
+        {
+            Text = "瞄准模式请到模块/布局项的「瞄准覆盖」字段里改（瞄准偏移 X/Y、缩放、隐藏）。\n俯仰梯裁剪带/机头基准/90° 范围在 pitchLadder 模块参数里。",
+            Foreground = EditorUi.Muted,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 10),
+        });
         panel.Children.Add(new TextBlock
         {
             Text = "数据目录：" + _project.DataDirectory + "\n文件清单：" + string.Join(", ", _project.Files.Keys),
@@ -261,10 +283,20 @@ public sealed partial class EditorWindow
         {
             _project.Name = string.IsNullOrWhiteSpace(name.Text) ? new DirectoryInfo(_project.DataDirectory).Name : name.Text.Trim();
             _project.Description = desc.Text.Trim();
+            if (double.TryParse(uiScaleBox.Text.Trim(), System.Globalization.NumberStyles.Any,
+                    System.Globalization.CultureInfo.InvariantCulture, out var uiScale) && uiScale > 0)
+            {
+                _set.UiScale = uiScale;
+                var saveError = _set.SaveLayout();
+                if (saveError is not null)
+                    System.Windows.MessageBox.Show("保存 HUD 缩放失败：" + saveError, "项目信息",
+                        MessageBoxButton.OK, MessageBoxImage.Error);
+            }
             SaveProjectState(force: true);
             UpdateProjectLabel();
             window.Close();
             StatusText.Text = "项目信息已保存：" + _project.Name;
+            RefreshPreview();
         };
         panel.Children.Add(ok);
         window.Content = panel;

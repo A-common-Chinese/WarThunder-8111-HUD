@@ -605,3 +605,13 @@ EditorDocument
   `EngineAttitudeFeature.ClipTopYDeg/ClipBottomYDeg` 对主梯级做整条丢弃、对跨边界线/钩裁剪、标签按字形框
   收缩；机头基准线带内才画；裁带屏幕固定，aim 下梯子下移。
 - 参考态 pitch 8 与裁剪前 diff 0；`WT_PREVIEW_ATT="45,0"` / `"85,0"` / `"-20,0"` 可验证。
+
+
+### 新功能在编辑器里的入口
+
+- 项目信息：`HUD 整体缩放 uiScale`（写回 layout）；提示瞄准/俯仰梯参数位置；
+- 模块「瞄准覆盖」：旧 `HudAimOverride` 字段直接映射 placement.aim（target 的 10 个模块可编辑）；
+- pitchLadder 参数面板补充：`noseOffsetDeg`、`noseRefInnerDeg`、`noseRefOuterDeg`、`clipTopDeg`、
+  `clipBottomDeg`（`maxRungDeg`/`rungClipDeg` 已在参数目录）；
+- target.gauges：Gauge ↔ 旧 `ring` 形状往返，可编辑位置/角度/量程/刻度/半径；文字单位可编辑；
+- 保存仍写新三件套；目标经编辑器保存后普通/瞄准预览 diff 0。
