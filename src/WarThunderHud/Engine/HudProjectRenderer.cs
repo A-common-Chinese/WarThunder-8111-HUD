@@ -404,6 +404,8 @@ internal static class HudProjectRenderer
                 ShowNoseRef = true,
                 NoseRefInnerDeg = P("noseRefInnerDeg", 7.4),
                 NoseRefOuterDeg = P("noseRefOuterDeg", 8.8),
+                ClipTopYDeg = P("clipTopDeg", double.NaN),
+                ClipBottomYDeg = P("clipBottomDeg", double.NaN),
                 LadderStepDeg = P("rungStepDeg", 5.0),
                 PresentationFontSize = fontSize,
                 Color = hudColor,

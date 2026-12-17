@@ -597,3 +597,11 @@ EditorDocument
   splash 上移 7°；A/H、告警、导航保持；
 - `HudProjectBridge` + 转换器双向映射旧 `Aim` 与 `placement.aim`；编辑器保存保留；
 - 修复 pitchLadder 在 aim 下被 `BaseCenterYDeg` 抵消的问题；`preview ... zoom` 可验证。
+
+
+### 俯仰梯裁带与 90° 范围
+
+- target `pitchLadder`：`maxRungDeg=90`、`clipTopDeg=-15.87`、`clipBottomDeg=18.37`（屏幕中心相对的基础度数）；
+  `EngineAttitudeFeature.ClipTopYDeg/ClipBottomYDeg` 对主梯级做整条丢弃、对跨边界线/钩裁剪、标签按字形框
+  收缩；机头基准线带内才画；裁带屏幕固定，aim 下梯子下移。
+- 参考态 pitch 8 与裁剪前 diff 0；`WT_PREVIEW_ATT="45,0"` / `"85,0"` / `"-20,0"` 可验证。

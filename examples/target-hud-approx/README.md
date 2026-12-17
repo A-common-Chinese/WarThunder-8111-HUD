@@ -171,6 +171,29 @@ Target aim layout (`hud-layout.hudlayout`):
 
 `editor-shots/target-aim-compare.png` shows normal vs aim; `target-aim-mode.png` is aim alone.
 
+## Pitch-ladder display range (red-line clip)
+
+The target ladder is limited to a vertical band so it cannot cover the heading / W above or the
+three rings below (the two red lines in the screenshot):
+
+```json
+"maxRungDeg": 90.0,
+"rungClipDeg": 6.5,
+"clipTopDeg": -15.87,
+"clipBottomDeg": 18.37
+```
+
+- `clipTopDeg` / `clipBottomDeg` are **screen-centre-relative degrees in the pre-uiScale render
+  space**; at 1280×720, uiScale 0.65 they land at final y ≈ 195 / 551 (the red lines). The band
+  is fixed on screen in aim mode while the ladder drops 5°, so lower rungs clip sooner.
+- Rungs whose main line is outside the band are dropped whole (no stray hooks at the edge);
+  hooks crossing the boundary are clipped exactly; labels are hidden when their glyph box would
+  cross the band.
+- `maxRungDeg` is 90 so the ladder covers ±90° (rungs 35..90 appear at steep pitch, e.g. 85° at
+  pitch 85, 90 at 88); `rungClipDeg` still limits rungs to ±6.5° around the current pitch.
+- `editor-shots/target-ladder-clip.png` shows pitch 45°/85°/−20° and aim mode with the band marked;
+  `WT_PREVIEW_ATT="45,0"` etc. reproduce them.
+
 ## Known boundaries
 
 - `horizon` / `noseRef` stay disabled by design; attitude is carried by pitch ladder + FPM + roll

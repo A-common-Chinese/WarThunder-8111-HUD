@@ -48,6 +48,9 @@ internal sealed class EngineAttitudeFeature : IHudFeature
     /// <summary>Nose-reference bar span in degrees (before GeometryScale). Defaults match the old ladder.</summary>
     public double NoseRefInnerDeg { get; set; } = 7.4;
     public double NoseRefOuterDeg { get; set; } = 8.8;
+    /// <summary>Optional vertical clip band (degrees relative to screen centre, pre-uiScale) for the target ladder.</summary>
+    public double ClipTopYDeg { get; set; } = double.NaN;
+    public double ClipBottomYDeg { get; set; } = double.NaN;
 
     public void Collect(HudFeatureContext context, ICollection<HudUnit> output)
     {
@@ -161,30 +164,44 @@ internal sealed class EngineAttitudeFeature : IHudFeature
             return Final(rx, ry);
         }
 
+        var clipTop = ClipTopYDeg;
+        var clipBottom = ClipBottomYDeg;
+        var clipped = double.IsFinite(clipTop) && double.IsFinite(clipBottom) && clipBottom > clipTop;
+        void EmitClipped(string id, (double X, double Y) a, (double X, double Y) b, bool dashed)
+        {
+            var x1 = a.X; var y1 = a.Y; var x2 = b.X; var y2 = b.Y;
+            if (clipped && !ClipSegmentY(ref x1, ref y1, ref x2, ref y2, clipTop, clipBottom)) return;
+            TargetSegment(output, id, x1, y1, x2, y2, line, col, dashed, px);
+        }
+        // Labels are hidden near the clip boundary so their glyph box does not cross the red lines.
+        var labelHalf = 0.62 * font / Math.Max(1e-6, px);
+        bool LabelVisible(double y) => !clipped || (y >= clipTop + labelHalf && y <= clipBottom - labelHalf);
+
         foreach (var (p, dy, half, dashed) in rungs)
         {
             var hookDir = p > 0 ? 1 : -1;
-            var a = FinalRot(-half, dy);
-            var b = FinalRot(-baseGap, dy);
-            TargetSegment(output, $"engine.attitude.ladder.{p:0.#}.0", a.X, a.Y, b.X, b.Y, line, col, dashed, px);
-            a = FinalRot(baseGap, dy);
-            b = FinalRot(half, dy);
-            TargetSegment(output, $"engine.attitude.ladder.{p:0.#}.1", a.X, a.Y, b.X, b.Y, line, col, dashed, px);
-            a = FinalRot(half, dy);
-            b = FinalRot(half, dy + hookDir * baseHook);
-            TargetSegment(output, $"engine.attitude.ladder.{p:0.#}.2", a.X, a.Y, b.X, b.Y, line, col, dashed, px);
-            a = FinalRot(-half, dy);
-            b = FinalRot(-half, dy + hookDir * baseHook);
-            TargetSegment(output, $"engine.attitude.ladder.{p:0.#}.3", a.X, a.Y, b.X, b.Y, line, col, dashed, px);
+            if (clipped)
+            {
+                var centerY = FinalRot(0, dy).Y;
+                // A rung whose main line is outside the band is dropped entirely, so its hooks
+                // cannot peek in as stray fragments at the clip boundary.
+                if (centerY < clipTop || centerY > clipBottom) continue;
+            }
+            EmitClipped($"engine.attitude.ladder.{p:0.#}.0", FinalRot(-half, dy), FinalRot(-baseGap, dy), dashed);
+            EmitClipped($"engine.attitude.ladder.{p:0.#}.1", FinalRot(baseGap, dy), FinalRot(half, dy), dashed);
+            EmitClipped($"engine.attitude.ladder.{p:0.#}.2", FinalRot(half, dy), FinalRot(half, dy + hookDir * baseHook), false);
+            EmitClipped($"engine.attitude.ladder.{p:0.#}.3", FinalRot(-half, dy), FinalRot(-half, dy + hookDir * baseHook), false);
 
             var label = p.ToString("0.#", CultureInfo.InvariantCulture);
             var lx = half + baseLabelGap;
             var lp = FinalRot(lx, dy);
-            output.Add(TextUnit("engine.attitude.ladder.label.l." + label, lp.X, lp.Y,
-                label, "left", labelFontScale, Fade(Color, AttAlpha * 0.95)));
+            if (LabelVisible(lp.Y))
+                output.Add(TextUnit("engine.attitude.ladder.label.l." + label, lp.X, lp.Y,
+                    label, "left", labelFontScale, Fade(Color, AttAlpha * 0.95)));
             var rp = FinalRot(-lx, dy);
-            output.Add(TextUnit("engine.attitude.ladder.label.r." + label, rp.X, rp.Y,
-                label, "right", labelFontScale, Fade(Color, AttAlpha * 0.95)));
+            if (LabelVisible(rp.Y))
+                output.Add(TextUnit("engine.attitude.ladder.label.r." + label, rp.X, rp.Y,
+                    label, "right", labelFontScale, Fade(Color, AttAlpha * 0.95)));
         }
 
         if (ShowNoseRef)
@@ -195,9 +212,31 @@ internal sealed class EngineAttitudeFeature : IHudFeature
             var li = Final(-NoseRefInnerDeg, BaseCenterYDeg);
             var ri = Final(NoseRefInnerDeg, BaseCenterYDeg);
             var ro = Final(NoseRefOuterDeg, BaseCenterYDeg);
-            output.Add(LineUnit("engine.attitude.noseRef.l", lo.X, lo.Y, li.X - lo.X, li.Y - lo.Y, refW, refCol));
-            output.Add(LineUnit("engine.attitude.noseRef.r", ri.X, ri.Y, ro.X - ri.X, ro.Y - ri.Y, refW, refCol));
+            if (!clipped || (lo.Y >= clipTop && lo.Y <= clipBottom))
+            {
+                output.Add(LineUnit("engine.attitude.noseRef.l", lo.X, lo.Y, li.X - lo.X, li.Y - lo.Y, refW, refCol));
+                output.Add(LineUnit("engine.attitude.noseRef.r", ri.X, ri.Y, ro.X - ri.X, ro.Y - ri.Y, refW, refCol));
+            }
         }
+    }
+
+    private static bool ClipSegmentY(ref double x1, ref double y1, ref double x2, ref double y2,
+        double top, double bottom)
+    {
+        var dx = x2 - x1;
+        var dy = y2 - y1;
+        if (Math.Abs(dy) < 1e-12) return y1 >= top && y1 <= bottom;
+        var a = (top - y1) / dy;
+        var b = (bottom - y1) / dy;
+        if (a > b) (a, b) = (b, a);
+        var t0 = Math.Max(0.0, a);
+        var t1 = Math.Min(1.0, b);
+        if (t0 > t1) return false;
+        var ox = x1;
+        var oy = y1;
+        x1 = ox + dx * t0; y1 = oy + dy * t0;
+        x2 = ox + dx * t1; y2 = oy + dy * t1;
+        return true;
     }
 
     private static void TargetSegment(ICollection<HudUnit> output, string id, double x1, double y1,

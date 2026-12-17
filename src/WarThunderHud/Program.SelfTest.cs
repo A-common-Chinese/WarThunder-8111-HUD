@@ -5227,6 +5227,46 @@ public static partial class Program
             && WtHud.Customization.HudTextResolver.Resolve(
                 new WtHud.Customization.HudTextSpec { Expression = "airbrake_transit_text" }, runtimeCtx) == "AIR BRAKE OUT");
 
+        List<HudUnit> LadderClipUnits(double pitch, bool aim = false)
+        {
+            var list = new List<HudUnit>();
+            var originY = aim ? 9.8 : 4.8;
+            new EngineAttitudeFeature
+            {
+                PitchDeg = pitch, BankDeg = 0, AttAlpha = 1.0, RollCoupling = 0.0,
+                CenterOffsetXDeg = 0, CenterOffsetYDeg = originY,
+                BaseCenterYDeg = 1.235 - 4.8,
+                TargetStyle = true, GeometryScale = 3.6, TargetLineWidth = 3.6,
+                ShowHorizon = false, ShowNoseRef = true, MaxRungDeg = 90, RungClipDeg = 6.5,
+                LadderStepDeg = 5, PresentationFontSize = 16,
+                NoseRefInnerDeg = 3.5, NoseRefOuterDeg = 5.1,
+                ClipTopYDeg = -15.87, ClipBottomYDeg = 18.37,
+                Color = new HudColor(60, 255, 110, 255),
+            }.Collect(new HudFeatureContext
+            {
+                Snapshot = new TelemetrySnapshot { Valid = true }, Config = new HudConfig(), PxPerDeg = 16,
+            }, list);
+            return list;
+        }
+        var clip0 = LadderClipUnits(0);
+        var clip8 = LadderClipUnits(8);
+        var clip88 = LadderClipUnits(88);
+        var clipAim0 = LadderClipUnits(0, aim: true);
+        var ladderLineUnits = clip8.Where(u => u.Primitive == HudUnitPrimitive.Line
+            && u.Id.StartsWith("engine.attitude.ladder.", StringComparison.Ordinal)).ToList();
+        Check("engine: target ladder clips to the red band and covers up to 90 degrees",
+            !clip0.Any(u => u.Id.StartsWith("engine.attitude.ladder.", StringComparison.Ordinal))
+            && clip8.Any(u => u.Id == "engine.attitude.ladder.10.0")
+            && clip8.Any(u => u.Id == "engine.attitude.ladder.5.0")
+            && clip88.Any(u => u.Id == "engine.attitude.ladder.90.0")
+            && clip88.Any(u => u.Id == "engine.attitude.ladder.85.0")
+            && ladderLineUnits.Count > 0
+            && ladderLineUnits.All(u => u.Placement.OffsetYDeg >= -15.87 - 1e-6
+                && u.Placement.OffsetYDeg <= 18.37 + 1e-6
+                && u.Placement.OffsetYDeg + u.Data["dyDeg"].AsNumber() >= -15.87 - 1e-6
+                && u.Placement.OffsetYDeg + u.Data["dyDeg"].AsNumber() <= 18.37 + 1e-6)
+            && clipAim0.Any(u => u.Id == "engine.attitude.ladder.5.0"));
+
         var fuelState = new WtHud.Customization.HudRuntimeState
         {
             FuelTimeSeconds = 1439,
