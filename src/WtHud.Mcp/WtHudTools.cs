@@ -236,6 +236,14 @@ internal sealed class WtHudTools
         }
         var dk = new JsonObject();
         foreach (var (p, set) in dataKeys.OrderBy(p => p.Key)) dk[p] = new JsonArray(set.Select(x => (JsonNode?)x).ToArray());
+        foreach (var (primitive, keys) in DraftStore.KnownDataKeys.OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            var merged = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (dk[primitive] is JsonArray existing)
+                foreach (var n in existing) if (n is not null) merged.Add(n.GetValue<string>());
+            foreach (var k in keys) merged.Add(k);
+            dk[primitive] = new JsonArray(merged.Select(x => (JsonNode?)x).ToArray());
+        }
         var catalog = new
         {
             ok = true,
@@ -274,6 +282,8 @@ internal sealed class WtHudTools
                 "坐标单位为度；placement 的 offset 是相对 group 锚点的偏移；unit 的 placement 是相对模块原点的度偏移。",
                 "布局2 以 feature 模块（heading/bankScale/pitchLadder/tapes/dataBlock/...）和 units 模块（target.*）为主；参考图可直接改 placements 的 offset/scale/enabled/aim，也可以新增 kind=units 的自定义模块。",
                 "不要添加或启用 navEnemy/navUnits 模块；只做本机遥测仪表、装饰与官方已有的导航文本。",
+                "重要：项目渲染时 unit.placement.anchor 会被归一化为 Center；unit 的 offsetXDeg/offsetYDeg 是相对模块 placement 原点的度偏移。要贴四角，请把 layout placement.anchor 设为 BottomLeft/TopRight 等，或给 unit 足够的 offset。",
+                "曲线：Arc 画任意弧；ArcTape 画弧+径向刻度+标签+当前值框+中心 caret；labelDirection/tickDirection/centerMarkerDirection 可分别设 +1（外）/-1（内）。glow=true 用于任意线状图元（Line/Polyline/Circle/Arc/ArcTape/Gauge）自动叠宽柔光，glowWidth/glowAlpha 可调。",
             },
         };
         return ToolOutcome.Ok(JsonSerializer.Serialize(catalog, JsonDefaults.Indented));
@@ -389,8 +399,7 @@ internal sealed class WtHudTools
         var id = RequireStr(args, "draftId");
         var dir = _store.RequireDir(id);
         var project = HudProjectStore.Load(dir, false);
-        var errors = HudProjectStore.Validate(project);
-        errors.AddRange(DraftStore.PolicyErrors(project));
+        var errors = DraftStore.ValidateProject(project);
         var summary = BuildSummary(id, dir, project);
         summary["validationErrors"] = new JsonArray(errors.Select(e => (JsonNode?)e).ToArray());
         summary["ok"] = errors.Count == 0;
@@ -643,14 +652,14 @@ internal sealed class WtHudTools
         var id = RequireStr(args, "draftId");
         var dir = _store.RequireDir(id);
         var project = HudProjectStore.Load(dir, false);
-        var errors = HudProjectStore.Validate(project);
-        errors.AddRange(DraftStore.PolicyErrors(project));
+        var errors = DraftStore.ValidateProject(project);
+        var dataWarnings = DraftStore.UnknownDataWarnings(project);
         return ToolOutcome.Ok(JsonDefaults.Pretty(new JsonObject
         {
             ["ok"] = errors.Count == 0,
             ["draftId"] = id,
             ["errors"] = new JsonArray(errors.Select(e => (JsonNode?)e).ToArray()),
-            ["warnings"] = new JsonArray(project.Warnings.Select(e => (JsonNode?)e).ToArray()),
+            ["warnings"] = new JsonArray(project.Warnings.Concat(dataWarnings).Select(e => (JsonNode?)e).ToArray()),
             ["missingModules"] = new JsonArray(project.MissingModules.Select(e => (JsonNode?)e).ToArray()),
             ["placements"] = project.Layout.Placements.Count,
             ["modules"] = project.Modules.Modules.Count,
@@ -670,8 +679,7 @@ internal sealed class WtHudTools
         var width = Math.Clamp(Int(args, "width") ?? 1280, 320, 3840);
         var height = Math.Clamp(Int(args, "height") ?? 720, 240, 2160);
         var project = HudProjectStore.Load(dir, false);
-        var errors = HudProjectStore.Validate(project);
-        errors.AddRange(DraftStore.PolicyErrors(project));
+        var errors = DraftStore.ValidateProject(project);
         if (errors.Count > 0)
             return ToolOutcome.Ok(JsonDefaults.Pretty(new JsonObject
             {
@@ -784,8 +792,7 @@ internal sealed class WtHudTools
         var id = RequireStr(args, "draftId");
         var dir = _store.RequireDir(id);
         var project = HudProjectStore.Load(dir, false);
-        var errors = HudProjectStore.Validate(project);
-        errors.AddRange(DraftStore.PolicyErrors(project));
+        var errors = DraftStore.ValidateProject(project);
         if (errors.Count > 0)
             return ToolOutcome.Ok(JsonDefaults.Pretty(new JsonObject { ["ok"] = false, ["errors"] = new JsonArray(errors.Select(e => (JsonNode?)e).ToArray()), ["note"] = "校验失败，未导出。" }));
         var overwrite = Bool(args, "overwrite", false);
@@ -835,8 +842,7 @@ internal sealed class WtHudTools
         var confirm = Bool(args, "confirm", false);
         var dir = _store.RequireDir(id);
         var project = HudProjectStore.Load(dir, false);
-        var errors = HudProjectStore.Validate(project);
-        errors.AddRange(DraftStore.PolicyErrors(project));
+        var errors = DraftStore.ValidateProject(project);
         if (errors.Count > 0)
             return ToolOutcome.Ok(JsonDefaults.Pretty(new JsonObject { ["ok"] = false, ["errors"] = new JsonArray(errors.Select(e => (JsonNode?)e).ToArray()), ["note"] = "校验失败，未应用。" }));
         if (!confirm)

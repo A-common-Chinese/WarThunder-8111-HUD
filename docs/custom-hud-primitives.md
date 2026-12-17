@@ -1,4 +1,4 @@
-﻿# 自定义 HUD 图元与可配置带子
+# 自定义 HUD 图元与可配置带子
 
 这轮补齐了把参考图“搓出来”所需要的底层能力：折线/旋转/虚线、独立俯仰梯参数、可配置 tape、2 位航向、预览数据注入，以及编辑器里的图元复制/阵列。
 
@@ -239,3 +239,41 @@ $env:WT_PREVIEW_G="1.1"; $env:WT_PREVIEW_MACH="1.1"; $env:WT_PREVIEW_TAS="1360";
 ## 5. 示例
 
 `examples/target-hud-approx/` 是用上述能力拼出的参考图近似布局（含真实滚转刻度盘：固定 15/5° 刻度 + W 随滚转转动），见其中 `README.md`、`preview.png`，以及 `editor-shots/target-roll-strip.png` 的 0°/+15°/-20° 动态对照。
+
+## 6. 1.0 `units` 的曲线图元（Arc / ArcTape）与 glow
+
+1.0 的 `kind:"units"` 模块在 `HudUnitPrimitive` 中新增：
+
+- **`Arc`**：自由弧。data：`radiusDeg`、`startAngle`、`sweepAngle`（度；0=右，90=下，-90=上；正 sweep 顺时针）、`lineWidth`、`color`、`opacity`、`glow`、`glowWidth`、`glowAlpha`、`glowLayers`。适合角落弧、准星局部弧、俯仰梯弧段。
+- **`ArcTape`**：弧形带 = 弧 + 径向刻度 + 数字标签 + 当前值框 + 中心 caret。当前值位于 `centerAngleDeg`，刻度沿弧滚动。
+  - 几何：`radiusDeg`、`centerAngleDeg`、`sweepAngleDeg`、`anglePerUnitDeg`（正=数值增大顺时针；左侧带/顶部航向用正，右侧带用负）、`anglePower`（1 线性；<1 两端压缩、中间展开）、`wrap`（航向 = 36/360；0 不循环）、`min`/`max`。
+  - 刻度/标签：`tickStep`、`labelStep`、`majorTickStep`、`tickLenDeg`、`majorTickLenDeg`、`tickDirection`（+1 外 / -1 内）、`labelDirection`、`labelGapDeg`、`labelAlign`、`labelFormat`、`fontScale`、`fadeEnds`。
+  - 值框/caret：`showValue`、`valueBox`、`hideCenterLabels`、`valueGapDeg`、`valueDirection`、`valueFontScale`、`valueBoxLineWidth`、`showCenterMarker`、`centerMarkerSizeDeg`、`centerMarkerGapDeg`、`centerMarkerDirection`。
+  - 通用：`color`、`opacity`、`glow`、`glowWidth`、`glowAlpha`、`glowLayers`、`visibleExpression`、动画键。
+- **`glow`**：任意线状 primitive（Line/Polyline/Circle/Arc/ArcTape/Gauge）的 data 加 `glow:"true"`，`AddWithGlow` 自动叠宽低 alpha 副本，`glowWidth`（默认 4.2 倍线宽）、`glowAlpha`（默认 0.16）、`glowLayers`（1–4）。文字不发光。
+- **项目锚点**：`HudProjectRenderer.ApplyPlacement` 会把 `unit.placement.anchor` 归一化为 `Center`；unit offset 相对模块 placement 原点。贴四角请用 layout placement 的 `anchor`（BottomLeft 等）或大 offset。
+- MCP 的 `get_guide`/`get_catalog` 已包含这些键与示例；`validate_draft` 对未知 data 键 warning；表达式校验包含 `valueExpression`/`rotationExpression`。
+
+最小示例（顶部弧形航向带；完整见 `src/WtHud.Mcp/guide.md` 4.1）：
+
+```json
+{
+  "id": "sci.heading.tape", "source": "sci.heading", "role": "Readout",
+  "primitive": "ArcTape",
+  "placement": { "anchor": "Center", "offsetXDeg": 0, "offsetYDeg": 28, "scale": 1 },
+  "color": "#D88FF8E6",
+  "data": {
+    "radiusDeg": "46", "centerAngleDeg": "-90", "sweepAngleDeg": "56",
+    "anglePerUnitDeg": "3.5", "anglePower": "0.72",
+    "valueExpression": "heading/10-6.5", "wrap": "36",
+    "tickStep": "0.25", "labelStep": "3", "majorTickStep": "3",
+    "tickLenDeg": "0.55", "majorTickLenDeg": "1.1",
+    "tickDirection": "-1", "labelDirection": "1", "labelGapDeg": "0.9",
+    "showArc": "false", "showValue": "false", "showCenterMarker": "true",
+    "centerMarkerDirection": "-1", "fadeEnds": "0.65",
+    "glow": "true", "glowWidth": "4.2", "glowAlpha": "0.18"
+  }
+}
+```
+
+验证：`selftest` 的 `curves:` 3 条断言；`wt-hud-test/reference-input/scifi-sunset-hud.png` 的 MCP 草稿近似（顶弧航向 15..27、左右浅弧带、准星、±10/±20 弧梯、角弧）。

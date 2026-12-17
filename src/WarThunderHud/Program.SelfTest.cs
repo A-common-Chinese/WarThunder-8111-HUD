@@ -5054,6 +5054,85 @@ public static partial class Program
             && AxisX(tapeOff, "engine.speed.axis") - AxisX(tapeOn, "engine.speed.axis") > 100.0
             && AxisY(dataOn, "engine.dataBlock.g.label") - AxisY(dataOff, "engine.dataBlock.g.label") > 25.0);
 
+        // Curved primitives: Arc (free arc + glow) and ArcTape (arc + ticks + labels + glow/caret).
+        var arcCtx = new HudPresentationContext { WidthPx = 1280, HeightPx = 720, PxPerDeg = 16, LineWidth = 1.0, FontSize = 14 };
+        var arcUnit = new HudUnit
+        {
+            Id = "selftest.arc", Source = "selftest.arc", Primitive = HudUnitPrimitive.Arc,
+            Color = new HudColor(174, 248, 241, 216),
+            Placement = new HudUnitPlacement { Anchor = HudAnchor.Center, OffsetXDeg = 10, OffsetYDeg = -5 },
+            Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["radiusDeg"] = HudValue.FromNumber(10), ["startAngle"] = HudValue.FromNumber(-90),
+                ["sweepAngle"] = HudValue.FromNumber(120), ["lineWidth"] = HudValue.FromNumber(2),
+                ["glow"] = HudValue.FromBool(true), ["glowWidth"] = HudValue.FromNumber(4), ["glowAlpha"] = HudValue.FromNumber(0.18),
+            },
+        };
+        var arcPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { arcUnit }, arcCtx, arcPrims);
+        var arcMain = arcPrims.FirstOrDefault(p => p.Kind == HudPrimKind.Arc && p.Color.A == 216);
+        Check("curves: Arc primitive emits radius/angles and glow halo",
+            arcMain is not null && Math.Abs(arcMain.Radius - 160) < 0.01 && Math.Abs(arcMain.StartDeg + 90) < 0.01
+            && Math.Abs(arcMain.SweepDeg - 120) < 0.01
+            && arcPrims.Any(p => p.Kind == HudPrimKind.Arc && p.Width > arcMain.Width && p.Color.A < 216));
+
+        var arcTapeUnit = new HudUnit
+        {
+            Id = "selftest.arctape", Source = "selftest.arctape", Primitive = HudUnitPrimitive.ArcTape,
+            Color = new HudColor(174, 248, 241, 216),
+            Placement = new HudUnitPlacement { Anchor = HudAnchor.Center, OffsetYDeg = 28 },
+            Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["radiusDeg"] = HudValue.FromNumber(46), ["centerAngleDeg"] = HudValue.FromNumber(-90),
+                ["sweepAngleDeg"] = HudValue.FromNumber(56), ["anglePerUnitDeg"] = HudValue.FromNumber(3.5),
+                ["anglePower"] = HudValue.FromNumber(0.72), ["value"] = HudValue.FromNumber(21),
+                ["wrap"] = HudValue.FromNumber(36), ["tickStep"] = HudValue.FromNumber(0.25),
+                ["labelStep"] = HudValue.FromNumber(3), ["majorTickStep"] = HudValue.FromNumber(3),
+                ["tickLenDeg"] = HudValue.FromNumber(0.55), ["majorTickLenDeg"] = HudValue.FromNumber(1.1),
+                ["tickDirection"] = HudValue.FromNumber(-1), ["labelDirection"] = HudValue.FromNumber(1),
+                ["labelGapDeg"] = HudValue.FromNumber(0.9), ["fontScale"] = HudValue.FromNumber(1.15),
+                ["lineWidth"] = HudValue.FromNumber(2.4), ["tickLineWidth"] = HudValue.FromNumber(1.5),
+                ["showArc"] = HudValue.FromBool(false), ["showValue"] = HudValue.FromBool(false),
+                ["showCenterMarker"] = HudValue.FromBool(true), ["centerMarkerDirection"] = HudValue.FromNumber(-1),
+                ["centerMarkerGapDeg"] = HudValue.FromNumber(0.3), ["fadeEnds"] = HudValue.FromNumber(0.65),
+                ["glow"] = HudValue.FromBool(true), ["glowWidth"] = HudValue.FromNumber(4.2), ["glowAlpha"] = HudValue.FromNumber(0.18),
+            },
+        };
+        var arcTapePrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { arcTapeUnit }, arcCtx, arcTapePrims);
+        var labelTexts = arcTapePrims.Where(p => p.Kind == HudPrimKind.Text).Select(p => p.Text).ToHashSet();
+        Check("curves: ArcTape emits ticks, labels 15..27, inward caret and no spine",
+            new[] { "15", "18", "21", "24", "27" }.All(labelTexts.Contains)
+            && arcTapePrims.Count(p => p.Kind == HudPrimKind.Line) >= 20
+            && arcTapePrims.Any(p => p.Kind == HudPrimKind.Polyline && !p.Closed)
+            && !arcTapePrims.Any(p => p.Kind == HudPrimKind.Arc && p.Color.A == 216)
+            && arcTapePrims.Where(p => p.Kind == HudPrimKind.Line).Any(p => p.Width > 2.4));
+
+        var speedUnit = new HudUnit
+        {
+            Id = "selftest.speedarc", Source = "selftest.speedarc", Primitive = HudUnitPrimitive.ArcTape,
+            Color = new HudColor(174, 248, 241, 216),
+            Placement = new HudUnitPlacement { Anchor = HudAnchor.Center, OffsetXDeg = 23, OffsetYDeg = 0.4 },
+            Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["radiusDeg"] = HudValue.FromNumber(45.6), ["centerAngleDeg"] = HudValue.FromNumber(180),
+                ["sweepAngleDeg"] = HudValue.FromNumber(40), ["anglePerUnitDeg"] = HudValue.FromNumber(0.8),
+                ["value"] = HudValue.FromNumber(912), ["tickStep"] = HudValue.FromNumber(1),
+                ["labelStep"] = HudValue.FromNumber(10), ["majorTickStep"] = HudValue.FromNumber(10),
+                ["tickDirection"] = HudValue.FromNumber(-1), ["labelDirection"] = HudValue.FromNumber(1),
+                ["valueDirection"] = HudValue.FromNumber(1), ["valueGapDeg"] = HudValue.FromNumber(3.2),
+                ["showValue"] = HudValue.FromBool(true), ["valueBox"] = HudValue.FromBool(true),
+                ["lineWidth"] = HudValue.FromNumber(2.4), ["tickLineWidth"] = HudValue.FromNumber(1.5),
+            },
+        };
+        var speedPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { speedUnit }, arcCtx, speedPrims);
+        Check("curves: ArcTape value box and inward ticks on side arc",
+            speedPrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "912")
+            && speedPrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "900")
+            && speedPrims.Any(p => p.Kind == HudPrimKind.Polyline && p.Closed)
+            && speedPrims.Where(p => p.Kind == HudPrimKind.Line).All(p => Math.Abs(p.Width - 1.5) < 0.01));
+
         var shapeLayout = WtHud.Customization.HudDefaults.CreateLayout();
         shapeLayout.Modules["test.poly"] = WtHud.Customization.HudCustomModuleTemplates.Create("test.poly", "polyline");
         shapeLayout.Modules["test.tape"] = WtHud.Customization.HudCustomModuleTemplates.Create("test.tape", "tape");

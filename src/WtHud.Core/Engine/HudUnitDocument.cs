@@ -56,8 +56,8 @@ public sealed class HudUnitDocument
             errors.Add(unit.Id + ": invalid color: " + unit.Color);
         foreach (var key in new[]
                  {
-                     "textExpression", "offsetXExpression", "offsetYExpression",
-                     "scaleExpression", "visibleExpression", "colorExpression",
+                     "textExpression", "valueExpression", "offsetXExpression", "offsetYExpression",
+                     "scaleExpression", "visibleExpression", "colorExpression", "rotationExpression",
                  })
         {
             if (!unit.Data.TryGetValue(key, out var expression) || string.IsNullOrWhiteSpace(expression))

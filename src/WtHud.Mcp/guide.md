@@ -136,10 +136,12 @@
 }
 ```
 
-图元 `primitive` 可用：`Text`、`Line`、`Polyline`、`Box`、`Bracket`、`Marker`、`Circle`、`Tape`、`Gauge`、`Group`。
+图元 `primitive` 可用：`Text`、`Line`、`Polyline`、`Box`、`Bracket`、`Marker`、`Circle`、`Arc`、`ArcTape`、`Tape`、`Gauge`、`Group`。
 角色 `role`：`Decoration`、`Marker`、`Guidance`、`Readout`、`Status`、`Alert`。
 `placement.anchor` 可用：`TopLeft`、`TopCenter`、`TopRight`、`MiddleLeft`、`Center`、`MiddleRight`、`BottomLeft`、`BottomCenter`、`BottomRight`。
 `data` 的值必须是**字符串**（数字也写成 `"12.5"`）；`color` 是 `#RRGGBB` 或 `#AARRGGBB`（省略则用主题色）。
+
+> **锚点注意（项目渲染器）**：`layout.placements[].anchor` 决定模块原点（如 `BottomLeft` 表示贴左下角）；而模块内 `unit.placement.anchor` 在项目渲染时会被归一化为 `Center`，unit 的 `offsetXDeg/offsetYDeg` 是相对模块原点的度偏移。要贴四角，请把 layout placement 的 `anchor` 设为四角，或给 unit 足够大的 offset。`Arc`/`ArcTape` 的圆心就是 unit 的位置（模块原点 + offset）。
 
 常见 data 键（布局2 实际使用过的）：
 
@@ -147,9 +149,96 @@
 - `Line`：`dxDeg`、`dyDeg`、`lineWidth`
 - `Polyline`：`points`（`"x,y; x,y; ..."`，单位度）、`closed`（`"true"/"false"`）、`lineWidth`、`rotationExpression`
 - `Circle`：`radiusDeg`、`lineWidth`（可选填充/颜色等；以实际校验为准）
+- `Arc`（自由弧，圆心 = unit 位置）：`radiusDeg`、`startAngle`、`sweepAngle`（度；0=右，90=下，-90=上；正 sweep 顺时针）、`lineWidth`、`color`、`glow`、`opacity`
+- `ArcTape`（弧带）：见下节
 - `Tape`：`orientation`（`vertical|horizontal`）、`valueExpression`、`tickStep`、`labelStep`、`pixelsPerUnit`、`heightDeg`、`min`、`max`、`lineWidth`、`fontScale`、`labelFormat`、`showUnit`、`showCurrent`、`showSecondary`、`tickLenDeg`、`tickDir`、`labelGapDeg`
 - `Gauge`：`valueExpression`、`min`、`max`、`startAngle`、`sweepAngle`、`ticks`、`radiusDeg`、`lineWidth`、`fontScale`、`showNeedle`、`showValue`
 - 所有表达式字段：`textExpression`、`offsetXExpression`、`offsetYExpression`、`scaleExpression`、`visibleExpression`、`colorExpression`
+
+### 4.1 曲线图元：`Arc` 与 `ArcTape`
+
+`Arc` 画任意圆弧（没有刻度/标签）；适合底部角落弧、内圈装饰、准星局部弧等：
+
+```json
+{
+  "id": "my.corner",
+  "source": "my.corners",
+  "role": "Decoration",
+  "primitive": "Arc",
+  "placement": { "anchor": "Center", "offsetXDeg": -33, "offsetYDeg": 17, "scale": 1 },
+  "color": "#D88FF8E6",
+  "data": { "radiusDeg": "7", "startAngle": "100", "sweepAngle": "45", "lineWidth": "2.0", "glow": "true", "glowWidth": "4.2", "glowAlpha": "0.18" }
+}
+```
+
+`ArcTape` 是弯曲的 `Tape`：**当前值位于 `centerAngleDeg`，刻度沿弧滚动**；自动画弧/径向刻度/数字标签/当前值框/中心 caret。适合弧形航向带、弧形速度带、弧形高度带，比手摆几十个 Line 稳定得多。
+
+```json
+{
+  "id": "sci.heading.tape",
+  "source": "sci.heading",
+  "role": "Readout",
+  "primitive": "ArcTape",
+  "placement": { "anchor": "Center", "offsetXDeg": 0, "offsetYDeg": 28, "scale": 1 },
+  "color": "#D88FF8E6",
+  "data": {
+    "radiusDeg": "46",
+    "centerAngleDeg": "-90",
+    "sweepAngleDeg": "56",
+    "anglePerUnitDeg": "3.5",
+    "anglePower": "0.72",
+    "valueExpression": "heading/10-6.5",
+    "wrap": "36",
+    "tickStep": "0.25", "labelStep": "3", "majorTickStep": "3",
+    "tickLenDeg": "0.55", "majorTickLenDeg": "1.1", "tickDirection": "-1",
+    "labelGapDeg": "0.9", "labelDirection": "1", "labelAlign": "center",
+    "fontScale": "1.15",
+    "showArc": "false", "showValue": "false",
+    "showCenterMarker": "true", "centerMarkerDirection": "-1", "centerMarkerGapDeg": "0.3",
+    "fadeEnds": "0.65",
+    "lineWidth": "2.4", "tickLineWidth": "1.5",
+    "glow": "true", "glowWidth": "4.2", "glowAlpha": "0.18"
+  }
+}
+```
+
+`ArcTape` data 键（全部是字符串值；带 * 的常用）：
+
+- 几何：`radiusDeg`*、`centerAngleDeg`*（当前值所在的方位：`-90`=顶部，`180`=左侧，`0`=右侧，`90`=底部）、`sweepAngleDeg`*（总弧长，度）、`anglePerUnitDeg`*（1 单位值对应多少度；**正数 = 数值增大沿顺时针，负数 = 逆时针**。左侧/右侧带要“数值越大越靠上”：左带用正、右带用负）、`anglePower`（1=线性；<1 表示两端刻度压缩、中间展开，类似真实 HUD 的非线性间距）
+- 值：`valueExpression`（如 `heading/10-6.5`、`ias`、`alt`）或 `value`（字面量）；`valueExpression` 优先。`min`/`max` 可选钳制；`wrap`（如航向用 36/360，0=不循环）
+- 刻度：`tickStep`*、`labelStep`*、`majorTickStep`*、`tickLenDeg`、`majorTickLenDeg`、`tickLineWidth`、`tickDirection`（`1` 向外、`-1` 向内）、`labelDirection`（`1` 向外、`-1` 向内；默认=tickDirection）、`labelGapDeg`（长刻度末端到标签中心的额外距离）、`labelAlign`（center/left/right）、`labelFormat`、`fontScale`
+- 标签避让：`hideCenterLabels`（默认 true；当前值框显示时，跳过会被值框盖住的中心附近标签）
+- 开关：`showArc`（默认 true；参考图顶部航向带可设 false，只要刻度）、`showTicks`、`showLabels`、`showValue`（默认 true）、`fadeEnds`（0..1，刻度/标签两端渐隐）
+- 当前值框：`valueBox`（默认 true；false=只画文字）、`valueText`（覆盖文字）、`valueGapDeg`（弧到值框中心的距离，沿 `valueDirection`；默认同 tickDirection，可显式设 `1` 向外）、`valueFontScale`、`valueBoxLineWidth`
+- 中心 caret：`showCenterMarker`（默认 false）、`centerMarkerSizeDeg`、`centerMarkerGapDeg`、`centerMarkerDirection`
+- 通用：`color`、`opacity`、`glow`、`glowWidth`、`glowAlpha`、`glowLayers`
+
+`ArcTape` 示例（左侧速度带，圆心偏右、弧很浅；刻度朝内、标签/值框朝外）：
+
+```json
+{
+  "primitive": "ArcTape",
+  "placement": { "anchor": "Center", "offsetXDeg": 23, "offsetYDeg": 0.4, "scale": 1 },
+  "color": "#D88FF8E6",
+  "data": {
+    "radiusDeg": "45.6", "centerAngleDeg": "180", "sweepAngleDeg": "40",
+    "anglePerUnitDeg": "0.67", "valueExpression": "ias",
+    "tickStep": "1", "labelStep": "10", "majorTickStep": "10",
+    "tickLenDeg": "0.85", "majorTickLenDeg": "1.7",
+    "tickDirection": "-1", "labelDirection": "1", "valueDirection": "1",
+    "labelGapDeg": "0.55", "labelAlign": "right", "fontScale": "1.25",
+    "showValue": "true", "valueBox": "true", "valueGapDeg": "3.2", "valueFontScale": "1.7",
+    "lineWidth": "2.4", "tickLineWidth": "1.5",
+    "glow": "true", "glowWidth": "4.2", "glowAlpha": "0.18"
+  }
+}
+```
+
+右侧高度带镜像：`offsetXDeg: -23`、`centerAngleDeg: 0`、`anglePerUnitDeg: -0.066`（数值越大越靠上）、`labelAlign: left`、`valueDirection: 1`。`valueExpression` 用 `alt` 时预览数值约 2700–3800（参考图是 500–1100 的另一种单位/刻度；按实际数据改 `valueExpression`/`anglePerUnitDeg` 即可）。
+
+**glow**：任意线状图元（`Line`/`Polyline`/`Circle`/`Arc`/`ArcTape`/`Gauge` 等）设置 `glow:true` 会自动在背后叠 1–2 层更宽的低透明度副本；`glowWidth`（默认 4.2 倍线宽）、`glowAlpha`（默认 0.16）、`glowLayers`（1–4）。文字不发光；粗主线的 glow 会更明显。`fadeEnds` 只作用于 ArcTape 的刻度/标签。
+
+> 参考图是非 16:9（1391×1049）；`import_reference` 默认等比适配到 1280×720 会左右留黑边（HUD 占中间约 74% 宽）。做模板时按 1280×720 的 HUD 设计画幅重新排布/放宽，不要直接照搬黑边后的像素；可用 `crop` 只裁 HUD 区域再归一化。
 
 布局2 的 `target.*` 模块是真实样例（`target.gauges` 12 个 Gauge、`target.dataTL` 文本、`target.w` 的 Polyline、`target.altTape` 的 Tape）。写之前用 `read_draft_file` 读一个相似模块照结构改，最稳。
 

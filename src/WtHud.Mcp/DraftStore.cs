@@ -141,8 +141,7 @@ internal sealed class DraftStore
         {
             WriteWrapped(path, file, data);
             var project = HudProjectStore.Load(dir, false);
-            var errors = HudProjectStore.Validate(project);
-            errors.AddRange(PolicyErrors(project));
+            var errors = ValidateProject(project);
             if (errors.Count > 0)
             {
                 Restore(path, existed, old);
@@ -169,9 +168,65 @@ internal sealed class DraftStore
     {
         project = HudProjectStore.Load(dir, false);
         warnings = project.Warnings.ToList();
+        return ValidateProject(project);
+    }
+
+    /// <summary>
+    /// Full MCP validation: structural errors + content policy + load problems. A project whose
+    /// modules file failed to parse can otherwise look "valid" (empty modules + missing refs), so
+    /// warnings/missing modules must fail the draft instead of being silently reported as OK.
+    /// </summary>
+    public static List<string> ValidateProject(HudProject project)
+    {
         var errors = HudProjectStore.Validate(project);
         errors.AddRange(PolicyErrors(project));
+        foreach (var missing in project.MissingModules)
+        {
+            var msg = $"缺少模块: {missing}（布局项引用的模块无法解析或不存在；请检查 modules JSON 与 placement.module）";
+            if (!errors.Contains(msg)) errors.Add(msg);
+        }
+        foreach (var warning in project.Warnings)
+        {
+            var msg = "加载问题: " + warning;
+            if (!errors.Contains(msg)) errors.Add(msg);
+        }
         return errors;
+    }
+
+    /// <summary>Documented data keys per primitive (also merged into get_catalog). Unknown keys produce warnings, not errors.</summary>
+    public static readonly Dictionary<string, string[]> KnownDataKeys = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Text"] = new[] { "textExpression", "fontScale", "align", "fontWeight", "fontFamily", "italic", "color", "visibleExpression", "opacity", "glow", "glowWidth", "glowAlpha", "glowLayers", "animationMode", "animationSpeed", "animationMin", "animationMax", "animationCondition" },
+        ["Line"] = new[] { "dxDeg", "dyDeg", "lineWidth", "color", "visibleExpression", "opacity", "glow", "glowWidth", "glowAlpha", "glowLayers" },
+        ["Polyline"] = new[] { "points", "closed", "lineWidth", "rotationExpression", "dashDeg", "gapDeg", "filled", "color", "visibleExpression", "opacity", "glow", "glowWidth", "glowAlpha", "glowLayers" },
+        ["Circle"] = new[] { "radiusDeg", "lineWidth", "filled", "color", "visibleExpression", "opacity", "glow", "glowWidth", "glowAlpha", "glowLayers" },
+        ["Box"] = new[] { "halfWidthDeg", "halfHeightDeg", "lineWidth", "color", "visibleExpression", "opacity", "glow", "glowWidth", "glowAlpha", "glowLayers" },
+        ["Bracket"] = new[] { "halfWidthDeg", "halfHeightDeg", "lineWidth", "color", "visibleExpression", "opacity", "glow", "glowWidth", "glowAlpha", "glowLayers" },
+        ["Marker"] = new[] { "onTape", "direction", "color", "visibleExpression", "opacity", "glow", "glowWidth", "glowAlpha", "glowLayers" },
+        ["Tape"] = new[] { "orientation", "valueExpression", "value", "tickStep", "labelStep", "halfTickCount", "majorEvery", "pixelsPerUnit", "heightDeg", "min", "max", "lineWidth", "fontScale", "labelFormat", "labelGapDeg", "showUnit", "showCurrent", "showSecondary", "tickLenDeg", "tickDir", "halfLengthPx", "showValueBox", "valueText", "valueBoxSide", "trendValue", "trendPxPerUnit", "trendMaxPx", "altIsRadar", "color", "visibleExpression", "opacity", "glow", "glowWidth", "glowAlpha", "glowLayers" },
+        ["Gauge"] = new[] { "valueExpression", "value", "min", "max", "startAngle", "sweepAngle", "ticks", "radiusDeg", "lineWidth", "fontScale", "showNeedle", "showValue", "color", "visibleExpression", "opacity", "glow", "glowWidth", "glowAlpha", "glowLayers" },
+        ["Arc"] = new[] { "radiusDeg", "startAngle", "sweepAngle", "lineWidth", "color", "visibleExpression", "opacity", "glow", "glowWidth", "glowAlpha", "glowLayers" },
+        ["ArcTape"] = new[] { "radiusDeg", "centerAngleDeg", "sweepAngleDeg", "anglePerUnitDeg", "anglePower", "valueExpression", "value", "min", "max", "wrap", "tickStep", "labelStep", "majorTickStep", "tickLenDeg", "majorTickLenDeg", "tickDirection", "labelDirection", "valueDirection", "centerMarkerDirection", "labelGapDeg", "fontScale", "labelFormat", "labelAlign", "lineWidth", "tickLineWidth", "showArc", "showTicks", "showLabels", "showValue", "valueBox", "hideCenterLabels", "valueText", "valueGapDeg", "valueFontScale", "valueBoxLineWidth", "showCenterMarker", "centerMarkerSizeDeg", "centerMarkerGapDeg", "fadeEnds", "color", "visibleExpression", "opacity", "glow", "glowWidth", "glowAlpha", "glowLayers", "animationMode", "animationSpeed", "animationMin", "animationMax", "animationCondition" },
+        ["Group"] = new[] { "color", "visibleExpression", "opacity" },
+    };
+
+    public static List<string> UnknownDataWarnings(HudProject project)
+    {
+        var warnings = new List<string>();
+        void Walk(HudUnitRecord u)
+        {
+            var keys = KnownDataKeys.TryGetValue(u.Primitive.ToString(), out var known) ? known : Array.Empty<string>();
+            foreach (var key in u.Data.Keys)
+            {
+                if (Array.IndexOf(keys, key) >= 0) continue;
+                warnings.Add($"未知 data 键（可能被忽略）: {u.Id} [{u.Primitive}] .{key}；参考 get_catalog.dataKeysByPrimitive 或 get_guide。");
+            }
+            foreach (var c in u.Children) Walk(c);
+        }
+        foreach (var m in project.Modules.Modules.Values)
+            if (m.Kind == HudModuleKinds.Units)
+                foreach (var u in m.Units) Walk(u);
+        return warnings;
     }
 
     /// <summary>MCP-level content policy: never add or enable enemy-unit positions (8111 provides own-ship telemetry; official HUD hides enemy positions).</summary>

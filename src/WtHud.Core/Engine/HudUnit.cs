@@ -53,6 +53,10 @@ public enum HudUnitPrimitive
     Bracket,
     Marker,
     Circle,
+    /// <summary>Free arc: radiusDeg + startAngle + sweepAngle (degrees; 0 = right, 90 = down).</summary>
+    Arc,
+    /// <summary>Curved tape: arc + radial ticks + labels + current value box/caret (see HudArcTapeSpec).</summary>
+    ArcTape,
     Tape,
     Gauge,
     Group,

@@ -96,6 +96,12 @@ public sealed class HudPresentationLayer
             case HudUnitPrimitive.Circle:
                 AddCircle(sink, renderUnit, context, x, y);
                 break;
+            case HudUnitPrimitive.Arc:
+                AddArc(sink, renderUnit, context, x, y);
+                break;
+            case HudUnitPrimitive.ArcTape:
+                AddArcTape(sink, renderUnit, context, x, y);
+                break;
             case HudUnitPrimitive.Polyline:
                 AddPolyline(sink, renderUnit, context, x, y);
                 break;
@@ -108,7 +114,7 @@ public sealed class HudPresentationLayer
         if (!isGroup && sink is List<HudPrim> local)
         {
             HudAnimate.Apply(local, unit, context);
-            foreach (var prim in local) output.Add(prim);
+            AddWithGlow(output, local, unit);
         }
     }
 
@@ -358,7 +364,7 @@ public sealed class HudPresentationLayer
     }
 
     private static void AddCircle(ICollection<HudPrim> output, HudUnit unit,
-                                 HudPresentationContext context, double x, double y)
+                                  HudPresentationContext context, double x, double y)
     {
         var radius = UnitValue(unit, "radiusDeg", unit.Placement.WidthDeg * 0.5)
                      * context.PxPerDeg * EffectiveScale(unit.Placement, context);
@@ -374,6 +380,132 @@ public sealed class HudPresentationLayer
             Color = EffectiveColor(unit, context),
             Points = { (x, y) },
         });
+    }
+
+    private static void AddArc(ICollection<HudPrim> output, HudUnit unit,
+                               HudPresentationContext context, double x, double y)
+    {
+        var radius = UnitValue(unit, "radiusDeg", unit.Placement.WidthDeg * 0.5)
+                     * context.PxPerDeg * EffectiveScale(unit.Placement, context);
+        if (radius <= 0) return;
+        HudDraw.Arc(output, new HudArcSpec
+        {
+            CenterX = x,
+            CenterY = y,
+            RadiusPx = radius,
+            StartDeg = UnitValue(unit, "startAngle", -90),
+            SweepDeg = UnitValue(unit, "sweepAngle", 90),
+            LineWidth = UnitValue(unit, "lineWidth", context.LineWidth),
+            Color = EffectiveColor(unit, context),
+            ModuleId = unit.Source,
+            SlotId = unit.Id,
+        });
+    }
+
+    private static void AddArcTape(ICollection<HudPrim> output, HudUnit unit,
+                                   HudPresentationContext context, double x, double y)
+    {
+        var px = context.PxPerDeg;
+        var radius = UnitValue(unit, "radiusDeg", unit.Placement.WidthDeg * 0.5)
+                     * px * EffectiveScale(unit.Placement, context);
+        if (radius <= 0) return;
+        var value = UnitValue(unit, "value", 0);
+        if (unit.Data.TryGetValue("valueExpression", out var valueExpr) && context.Eval is not null
+            && !string.IsNullOrWhiteSpace(valueExpr.AsText()))
+        {
+            try
+            {
+                value = HudExpression.CompileCached(valueExpr.AsText(), context.Eval.Variables?.Keys)
+                    .Evaluate(context.Eval).AsNumber();
+            }
+            catch (HudExpressionException) { }
+        }
+        var labelStep = UnitValue(unit, "labelStep", 3);
+        var majorStep = UnitValue(unit, "majorTickStep", labelStep);
+        var labelAlign = UnitText(unit, "labelAlign", "center").ToLowerInvariant() switch
+        {
+            "left" => HudAlign.Left,
+            "right" => HudAlign.Right,
+            _ => HudAlign.Center,
+        };
+        var tickDirection = UnitValue(unit, "tickDirection", 1) >= 0 ? 1 : -1;
+        var lineWidth = UnitValue(unit, "lineWidth", context.LineWidth);
+        HudDraw.ArcTape(output, new HudArcTapeSpec
+        {
+            Value = value,
+            Min = UnitValue(unit, "min", double.MinValue),
+            Max = UnitValue(unit, "max", double.MaxValue),
+            Wrap = UnitValue(unit, "wrap", 0),
+            CenterX = x,
+            CenterY = y,
+            RadiusPx = radius,
+            CenterAngleDeg = UnitValue(unit, "centerAngleDeg", -90),
+            SweepAngleDeg = UnitValue(unit, "sweepAngleDeg", 120),
+            AnglePerUnitDeg = UnitValue(unit, "anglePerUnitDeg", 4),
+            AnglePower = UnitValue(unit, "anglePower", 1.0),
+            TickStep = UnitValue(unit, "tickStep", 1),
+            LabelStep = labelStep,
+            MajorTickStep = majorStep,
+            TickLenPx = UnitValue(unit, "tickLenDeg", 0.6) * px,
+            MajorTickLenPx = UnitValue(unit, "majorTickLenDeg", 1.2) * px,
+            TickDirection = tickDirection,
+            LabelDirection = (int)Math.Round(UnitValue(unit, "labelDirection", 0)),
+            ValueDirection = (int)Math.Round(UnitValue(unit, "valueDirection", 0)),
+            CenterMarkerDirection = (int)Math.Round(UnitValue(unit, "centerMarkerDirection", 0)),
+            FadeEnds = UnitValue(unit, "fadeEnds", 0),
+            LabelGapPx = UnitValue(unit, "labelGapDeg", 0.65) * px,
+            FontSize = context.FontSize * UnitValue(unit, "fontScale", 1.0),
+            LabelFormat = UnitText(unit, "labelFormat", "0"),
+            LabelAlign = labelAlign,
+            LineWidth = lineWidth,
+            TickLineWidth = UnitValue(unit, "tickLineWidth", lineWidth * 0.85),
+            Color = EffectiveColor(unit, context),
+            ModuleId = unit.Source,
+            SlotId = unit.Id,
+            ShowArc = !unit.Data.TryGetValue("showArc", out var showArc) || showArc.AsBool(),
+            ShowTicks = !unit.Data.TryGetValue("showTicks", out var showTicks) || showTicks.AsBool(),
+            ShowLabels = !unit.Data.TryGetValue("showLabels", out var showLabels) || showLabels.AsBool(),
+            ShowValue = !unit.Data.TryGetValue("showValue", out var showValue) || showValue.AsBool(),
+            ValueBox = !unit.Data.TryGetValue("valueBox", out var valueBox) || valueBox.AsBool(),
+            HideCenterLabels = !unit.Data.TryGetValue("hideCenterLabels", out var hideCenter) || hideCenter.AsBool(),
+            ValueText = UnitText(unit, "valueText", ""),
+            ValueGapPx = UnitValue(unit, "valueGapDeg", 4.0) * px,
+            ValueFontSize = context.FontSize * UnitValue(unit, "valueFontScale", 1.3),
+            ValueBoxLineWidth = UnitValue(unit, "valueBoxLineWidth", lineWidth * 1.15),
+            ShowCenterMarker = unit.Data.TryGetValue("showCenterMarker", out var marker) && marker.AsBool(),
+            CenterMarkerSizePx = UnitValue(unit, "centerMarkerSizeDeg", 0.7) * px,
+            CenterMarkerGapPx = UnitValue(unit, "centerMarkerGapDeg", 0.5) * px,
+        });
+    }
+
+    /// <summary>Cheap faux glow: wider translucent copies behind line-like primitives when data.glow=true.</summary>
+    private static void AddWithGlow(ICollection<HudPrim> output, List<HudPrim> local, HudUnit unit)
+    {
+        var glow = unit.Data.TryGetValue("glow", out var glowValue) && glowValue.AsBool();
+        if (!glow)
+        {
+            foreach (var prim in local) output.Add(prim);
+            return;
+        }
+        var widthMult = Math.Clamp(UnitValue(unit, "glowWidth", 4.2), 1.2, 12.0);
+        var glowAlpha = Math.Clamp(UnitValue(unit, "glowAlpha", 0.16), 0.01, 0.8);
+        var layers = Math.Clamp((int)Math.Round(UnitValue(unit, "glowLayers", 2)), 1, 4);
+        for (var layer = layers; layer >= 1; layer--)
+        {
+            var t = layer / (double)layers;
+            var factor = 1.0 + (widthMult - 1.0) * t;
+            foreach (var prim in local)
+            {
+                if (prim.Kind is HudPrimKind.Text || prim.Filled) continue;
+                var g = prim.Clone();
+                g.Width = Math.Max(0.5, prim.Width * factor);
+                var pc = prim.Color;
+                g.Color = new HudColor(pc.R, pc.G, pc.B,
+                    (byte)Math.Clamp(pc.A * glowAlpha * (layer == layers ? 0.55 : 1.0), 0, 255));
+                output.Add(g);
+            }
+        }
+        foreach (var prim in local) output.Add(prim);
     }
 
     private static void AddPolyline(ICollection<HudPrim> output, HudUnit unit,

@@ -145,7 +145,16 @@ python scripts\mcp-smoke.py
 当前结果：**30/30 PASS**。  
 DSH 实机：当前 `desktop` profile 已连接 `wthud`，本会话实际调用 `list_styles`、`create_draft`、`import_reference`（返回图片）、`render_preview`（返回图片）、`compare_reference`（返回并排图）均成功。
 
-其它回归：`WtHud.exe selftest` 仍为 796/796；WtHud 编辑器/HUD 未受 MCP 改动影响（MCP 独立项目、独立发布目录）。
+其它回归：`WtHud.exe selftest` 仍为 799/799；WtHud 编辑器/HUD 未受 MCP 改动影响（MCP 独立项目、独立发布目录）。
+
+## 7.1 曲线图元（v0.1.1）
+
+- 新 primitive：**`Arc`**（任意弧：`radiusDeg/startAngle/sweepAngle/lineWidth`）与 **`ArcTape`**（弧形带：弧 + 径向刻度 + 数字标签 + 当前值框 + 中心 caret）。
+- `ArcTape` 支持：`anglePower` 非线性间距（两端压缩）、`tickDirection`/`labelDirection`/`valueDirection`/`centerMarkerDirection` 分离、`fadeEnds` 端部渐隐、`hideCenterLabels` 避让值框、`showArc` 可关脊线、`wrap`（航向）、`min/max`。
+- **`glow`** 通用样式：任意线状图元（Line/Polyline/Circle/Arc/ArcTape/Gauge）设置 `glow:true` 自动叠宽低 alpha 柔光（`glowWidth`/`glowAlpha`/`glowLayers`），不用手工复制 3 个 unit。
+- 项目渲染时 `unit.placement.anchor` 会归一化为 Center；unit 的 offset 是相对模块 placement 原点的度偏移；贴四角请用 layout placement 的 anchor。
+- `get_catalog` 现在补齐 Circle/Box/Bracket/Marker/Group/Arc/ArcTape 的 data 键；`validate_draft` 对未知 data 键给 warning（不阻断）；`valueExpression`/`rotationExpression` 纳入表达式校验。
+- 参考图 4:3 → 1280×720 归一化会留黑边（HUD 占中间约 74%）；模板按 16:9 重排/放宽，或先 `crop`。详见 `guide.md` 与 `docs/custom-hud-primitives.md`。
 
 ## 8. 已知限制
 
@@ -153,6 +162,7 @@ DSH 实机：当前 `desktop` profile 已连接 `wthud`，本会话实际调用 
 - 单张参考图无法推断动态行为（告警逻辑、击落播报、不同机型）；复用现有 feature/units 行为，不生成脚本。
 - `feature` 模块内部参数没有完整机器目录；优先改 placement，或新增 `units` 模块（`Circle/Gauge/Text/Polyline/Line/Tape/...`）。
 - `get_catalog` 的 `dataKeysByPrimitive` 来自布局2实际使用；不是完整的 schema。未知 data 键可能被静默忽略。
+- 曲线图元第一版：`ArcTape` 不画弧上弧形文字/旋转标签；基数为线性或 `anglePower` 幂函数；无逐刻度独立长度（只有 minor/major 两档）；未内置三角形值框指针/值框上下 accent。
 - 没有自动撤销栈；回滚靠 `apply_draft` 的备份与草稿历史文件（草稿会保留 `previews`/`comparisons`）。
 - 多状态/多机型/多分辨率批量生成、自动几何拟合（弧线/刻度优化）还没做；第一版靠模型 + 预览对照 + 人。
 - 内置 OpenAI-compatible 接口与共享服务层的 UI 面板尚未实现；本版只交付 MCP + DSH 接入。

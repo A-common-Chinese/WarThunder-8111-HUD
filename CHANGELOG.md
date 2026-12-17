@@ -1,3 +1,13 @@
+## Unreleased — 曲线图元 Arc / ArcTape + glow（参考图科幻 HUD 实验）
+
+- **新增 `Arc` primitive**：`radiusDeg/startAngle/sweepAngle/lineWidth` 任意弧；可用于底部角落弧、准星局部弧、俯仰梯弧段。
+- **新增 `ArcTape` primitive**：弧形带 = 弧 + 径向刻度 + 数字标签 + 当前值框（可关）+ 中心 caret；支持 `wrap/min/max`、正负 `anglePerUnitDeg`（左带正/右带负，数值越大越靠上）、`anglePower` 非线性间距（两端压缩）、`tickDirection`/`labelDirection`/`valueDirection`/`centerMarkerDirection` 分离（参考图：刻度朝内、标签/值框朝外）、`fadeEnds` 端部渐隐、`hideCenterLabels` 避让值框、`showArc` 关脊线、`labelAlign/labelFormat/fontScale/tickLineWidth/...`。
+- **通用 `glow`**：Line/Polyline/Circle/Arc/ArcTape/Gauge 等线状图元 `glow:true` 自动叠宽低 alpha 柔光；`glowWidth/glowAlpha/glowLayers` 可调，不需要手工复制 3 个 unit。
+- **MCP/校验**：`get_catalog.dataKeysByPrimitive` 补齐 Circle/Box/Bracket/Marker/Group/Arc/ArcTape；`validate_draft` 未知 data 键给 warning；`valueExpression`/`rotationExpression` 纳入表达式校验；验证会把 modules 解析失败/缺失模块当作错误（此前可能误报 ok）。
+- **测试**：自检 796 → **799/799**（Arc 半径/角度/glow、ArcTape 刻度/标签 15..27/朝内 caret/无脊线、速度值框+朝内刻度）；MCP 冒烟 30/30。
+- **实测**：参考图 `scifi-sunset-hud.png`（4:3 科幻 HUD）→ 1280×720 草图：顶部弧航向 15..27（刻度朝内、labels 朝外、caret）、左右浅弧速度/高度带（圆心 ±23°、R≈45.6°、值框）、中央准星、弧形俯仰梯 ±10/±20、底部角落弧、青绿 glow。数值使用真实字段（ias/alt/heading），因此与参考图示意数字不同；样式/结构可辨识。
+- 参考图几何标定、子代理探针与最终草稿：`wt-hud-test/mcp-drafts/...`（不随仓库提交）；文档更新 `docs/mcp.md` §7.1、`docs/custom-hud-primitives.md`、`guide.md`。
+
 ## Unreleased — MCP / AI 草稿（DSH 接入）
 
 - **新增 `WtHud.Mcp`**（`src/WtHud.Mcp`，独立 stdio MCP 服务，不调用模型/不存 Key/不联网）：
@@ -5,7 +15,7 @@
 - **参考图 → 可编辑草稿**：导入 PNG/JPEG/BMP/GIF（≤40MB）→ 归一化 1280×720（等比适配、可 crop）→ 草稿沙箱（`mcp-drafts`）→ JSON Patch 小步改 → `HudProjectStore.Validate` + MCP 策略校验 → `WtHud.exe preview`（est/aim/...）返回图片 → 并排/叠加对照 → 导出或确认应用。
 - **安全**：只写草稿；`apply_draft` 必须 `confirm:true`，自动备份 `data/hud-*/mfd-*`、保留 `hud-config.json`；拒绝启用 `navEnemy`/`navUnits` 敌情模块；`target.nav` 官方导航文本保留。
 - **DeepSeek Harness 接入**：`integrations/dsh/wthud-mcp`（`@local/wthud-mcp` 配置型 bundle，插入 `@deepseek-ai/dsh-mcp-client`，`serverName=wthud`，stdio，`failOnStartupError:true`）；已在本机 DSH 0.3.0-rc.4 desktop profile 安装并实测调用（`list_styles`、`create_draft`、`import_reference`、`render_preview`、`compare_reference` 返回图片成功）。
-- **测试/文档**：`scripts/mcp-smoke.py` 30/30 PASS（临时 data）；`docs/mcp.md`、`integrations/dsh/README.md`、bundle 的 locale/icon/详情；`build-release.ps1` 便携包增加 `mcp/` 子目录；`WtHud.Mcp` 加入解决方案。WtHud selftest 仍 796/796。
+- **测试/文档**：`scripts/mcp-smoke.py` 30/30 PASS（临时 data）；`docs/mcp.md`、`integrations/dsh/README.md`、bundle 的 locale/icon/详情；`build-release.ps1` 便携包增加 `mcp/` 子目录；`WtHud.Mcp` 加入解决方案。WtHud selftest 仍 799/799。
 
 ## Unreleased — 1.0 官方风格
 

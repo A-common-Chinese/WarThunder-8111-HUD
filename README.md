@@ -205,6 +205,7 @@ MCP 本身**不调用模型、不保存 API Key、不联网**；多模态识别�
 - 当前机器已安装 DSH bundle `@local/wthud-mcp`，工具名为 `mcp__wthud__*`（16 个）。
 - 详细说明：[docs/mcp.md](docs/mcp.md)；DSH 接入：[integrations/dsh/README.md](integrations/dsh/README.md)。
 - 冒烟测试：`python scripts/mcp-smoke.py`（使用临时 data 副本，30 项检查，不碰活跃数据）。
+- 1.0 新增曲线图元：`Arc`（自由弧）与 `ArcTape`（弧+径向刻度+标签+当前值框+中心 caret），以及通用 `glow` 柔光、`anglePower` 非线性间距、`fadeEnds` 端部渐隐；参考图那种科幻弧形 HUD 的可辨识近似已可用 MCP 草稿复现。
 - 定位是「可编辑草稿」，不是一键完美复刻；精确刻度/弧线/字距仍靠预览对照与编辑器人工微调。
 - 内置 OpenAI-compatible 接口与共享服务层 UI 是下一步；本版只交付 MCP + DSH 接入。
 
