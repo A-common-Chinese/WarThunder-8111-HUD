@@ -1,0 +1,15 @@
+# 官方风格（1.0）
+
+自本次起，官方风格统一放在 `configs/styles/`，随发布包一起分发。**只发独立配置文件，不发
+`.wthudpkg` 整包**；旧版经典风格的三套颜色仍单独保存。过时的俄式风格预览已移除。
+
+| 风格 | 形态 | 文件 | 预览 |
+|---|---|---|---|
+| 目标风格 | 1.0 工程三件套（新引擎） | `目标风格/hud-layout.hudlayout`、`hud-modules.hudmodules`、`hud-color.hudcolor` | `目标风格/preview.png` |
+| 经典风格（引擎迁移） | 旧版布局 + `legacyEngine` 全量引擎路径 | `经典风格/hud-layout.json`、`hud-features.json`、`colors/经典 {绿色,紫色,黄色}.wthud-color.json` | `经典风格/preview-{绿色,紫色,黄色}.png` |
+
+- 目标风格：新三件套，含三环、击落播报、瞄准布局、俯仰梯裁剪、镜像条带；`uiScale 0.65`。
+- 经典风格：老 HUD 现役布局，走 `legacyEngine`；与旧渲染器 diff 0；保留旧版完整功能与旧三套颜色。
+- 两套形态不同，**不要混放**：目标风格是 1.0 数据目录；经典风格是旧版数据目录。
+- `hud-config.json`（按键/玩家名/击落播报开关）不属于风格文件，不会被覆盖。
+- 具体导入步骤见各风格目录的 `README.md`。

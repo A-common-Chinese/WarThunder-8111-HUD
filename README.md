@@ -108,36 +108,48 @@ Windows 已保护你的电脑
 
 ---
 
-## 俄式风格布局（预览版）
+## 官方风格（1.0）
 
-一套使用现有动态模块的俄式风格配置：
+官方风格统一放在 `configs/styles/`，随发布包一起分发。**只发独立配置文件，不发 `.wthudpkg`
+整包**；旧版经典风格的三套颜色仍单独保存。过时的俄式风格预览已移除。
 
-![俄式风格 HUD](docs/screenshots/russian-hud-style.png)
+### 目标风格
 
-包含：
+![目标风格 HUD](configs/styles/目标风格/preview.png)
 
-- 荧光绿单色主题
-- 动态航向带 / 俯仰梯 / 速度带 / 高度带
-- G、AoA、加速度环形仪表
-- 底部起落架 / 襟翼 / 减速板状态
-- 中央告警模块保留
-- 不包含目标锁定、目标距离、挂架编号等 8111 无法提供的数据
-
-配置文件：
+目标参考布局（1.0 工程三件套）：三环 AOA / IAS / FUEL、击落播报、瞄准模式（Z / 右键）、
+俯仰梯裁剪与 ±90°、镜像条带、A/H 居中、`uiScale 0.65`。
 
 ```text
-configs/layouts/俄式风格.wthud-layout.json
-configs/colors/俄式荧光绿.wthud-color.json
-configs/俄式风格.wthud-config.json
+configs/styles/目标风格/hud-layout.hudlayout
+configs/styles/目标风格/hud-modules.hudmodules
+configs/styles/目标风格/hud-color.hudcolor
 ```
 
-导入方式：
+使用：把三个文件放进全新 1.0 数据目录，或在编辑器 `文件 → 读取配置` 分别导入；
+`hud-config.json`（按键、玩家名、击落播报开关）保留本机设置，不随风格覆盖。
+详见 [目标风格说明](configs/styles/目标风格/README.md)。
+
+### 经典风格（引擎迁移）
+
+![经典风格-绿色](configs/styles/经典风格/preview-绿色.png)
+
+老 HUD 现役布局通过引擎 `legacyEngine` 全量路径迁移；与旧渲染器逐像素一致，保留旧版完整功能。
+三套旧颜色仍然单独保存：
 
 ```text
-编辑器 → 文件 → 读取配置 → 选择 .wthud-config.json
+configs/styles/经典风格/hud-layout.json
+configs/styles/经典风格/hud-features.json
+configs/styles/经典风格/colors/经典 绿色.wthud-color.json
+configs/styles/经典风格/colors/经典 紫色.wthud-color.json
+configs/styles/经典风格/colors/经典 黄色.wthud-color.json
 ```
 
-也可以只导入布局或颜色文件。
+经典风格是旧版数据目录（`hud-layout.json` + `hud-features.json` + 选一套颜色复制为
+`hud-color.json`），不要与 1.0 三件套混放；编辑器方式见
+[经典风格说明](configs/styles/经典风格/README.md)。
+
+完整风格清单与说明：[configs/styles/README.md](configs/styles/README.md)。
 
 ## 效果截图
 

@@ -1,3 +1,20 @@
+## Unreleased — 1.0 官方风格
+
+### 新增
+- 官方风格目录 `configs/styles/`（只发独立配置文件，不发 `.wthudpkg` 整包）：
+  - **目标风格**：`configs/styles/目标风格/`（`hud-layout.hudlayout` + `hud-modules.hudmodules` +
+    `hud-color.hudcolor`）；三环 AOA/IAS/FUEL、击落播报、瞄准布局、俯仰梯裁剪/±90°、镜像条带、
+    `uiScale 0.65`。
+  - **经典风格（引擎迁移）**：`configs/styles/经典风格/`（`hud-layout.json` + `hud-features.json` +
+    `colors/经典 {绿色,紫色,黄色}.wthud-color.json`）；旧 0.7.4 布局走 `legacyEngine` 全量引擎路径，
+    与旧渲染器 diff 0；旧三套颜色仍单独保存。
+- 风格说明：`configs/styles/README.md`、各风格目录 `README.md`；README 增加“官方风格（1.0）”。
+
+### 移除
+- 过时的俄式风格预览：`configs/俄式风格.wthud-config.json`、
+  `configs/layouts/俄式风格.wthud-layout.json`、`configs/colors/俄式荧光绿.wthud-color.json`、
+  `docs/screenshots/russian-hud-style.png` 与 README 对应段落（历史 v0.7.4 记录保留）。
+
 ## v0.7.4 — 稳定版修复与俄式布局
 
 ### 修复

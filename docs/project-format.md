@@ -42,6 +42,14 @@ between extension and shell format is reported. Old `.json` names (`hud-layout.j
 legacy single-file package is auto-converted. `hud-config.json`, `hud-variables.json`,
 `hud-units.json`, `mfd-pages.json`, `hud-features.json` remain separate runtime/engine files.
 
+## Official styles
+
+Official 1.0 styles are distributed as separate config files under `configs/styles/` (no
+`.wthudpkg`): `目标风格/` is a 1.0 project (`hud-layout.hudlayout` + `hud-modules.hudmodules` +
+`hud-color.hudcolor`); `经典风格/` is the old 0.7.4 layout + `hud-features.json`
+(`legacyEngine: true`) + three separate old color files (`colors/经典 绿色/紫色/黄色.wthud-color.json`).
+See `configs/styles/README.md`.
+
 ## 1. `hud-layout.hudlayout` (schemaVersion 2, kind `wthud-layout`)
 
 ```json

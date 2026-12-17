@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "groups": {
     "top": {
       "anchor": "TopCenter",
@@ -11,6 +11,7 @@
       "scaleMode": "Uniform",
       "visibility": null,
       "style": null,
+      "aim": null,
       "regions": {
         "left": {
           "anchor": "Center",
@@ -21,7 +22,8 @@
           "scale": 1,
           "scaleMode": "Uniform",
           "visibility": null,
-          "style": null
+          "style": null,
+          "aim": null
         },
         "center": {
           "anchor": "Center",
@@ -32,7 +34,8 @@
           "scale": 1,
           "scaleMode": "Uniform",
           "visibility": null,
-          "style": null
+          "style": null,
+          "aim": null
         },
         "right": {
           "anchor": "Center",
@@ -43,7 +46,8 @@
           "scale": 1,
           "scaleMode": "Uniform",
           "visibility": null,
-          "style": null
+          "style": null,
+          "aim": null
         }
       }
     },
@@ -57,6 +61,7 @@
       "scaleMode": "Uniform",
       "visibility": null,
       "style": null,
+      "aim": null,
       "regions": {
         "left": {
           "anchor": "Center",
@@ -67,7 +72,8 @@
           "scale": 1,
           "scaleMode": "Uniform",
           "visibility": null,
-          "style": null
+          "style": null,
+          "aim": null
         },
         "center": {
           "anchor": "Center",
@@ -78,7 +84,8 @@
           "scale": 1,
           "scaleMode": "Uniform",
           "visibility": null,
-          "style": null
+          "style": null,
+          "aim": null
         },
         "right": {
           "anchor": "Center",
@@ -89,7 +96,8 @@
           "scale": 1,
           "scaleMode": "Uniform",
           "visibility": null,
-          "style": null
+          "style": null,
+          "aim": null
         }
       }
     },
@@ -103,6 +111,7 @@
       "scaleMode": "Uniform",
       "visibility": null,
       "style": null,
+      "aim": null,
       "regions": {
         "left": {
           "anchor": "Center",
@@ -113,7 +122,8 @@
           "scale": 1,
           "scaleMode": "Uniform",
           "visibility": null,
-          "style": null
+          "style": null,
+          "aim": null
         },
         "center": {
           "anchor": "Center",
@@ -124,7 +134,8 @@
           "scale": 1,
           "scaleMode": "Uniform",
           "visibility": null,
-          "style": null
+          "style": null,
+          "aim": null
         },
         "right": {
           "anchor": "Center",
@@ -135,53 +146,8 @@
           "scale": 1,
           "scaleMode": "Uniform",
           "visibility": null,
-          "style": null
-        }
-      }
-    },
-    "sovietHud": {
-      "anchor": "Center",
-      "offset": {
-        "x": 0,
-        "y": 0
-      },
-      "scale": 1,
-      "scaleMode": "Uniform",
-      "visibility": null,
-      "style": null,
-      "regions": {
-        "left": {
-          "anchor": "Center",
-          "offset": {
-            "x": 0,
-            "y": 0
-          },
-          "scale": 1,
-          "scaleMode": "Uniform",
-          "visibility": null,
-          "style": null
-        },
-        "center": {
-          "anchor": "Center",
-          "offset": {
-            "x": 0,
-            "y": 0
-          },
-          "scale": 1,
-          "scaleMode": "Uniform",
-          "visibility": null,
-          "style": null
-        },
-        "right": {
-          "anchor": "Center",
-          "offset": {
-            "x": 0,
-            "y": 0
-          },
-          "scale": 1,
-          "scaleMode": "Uniform",
-          "visibility": null,
-          "style": null
+          "style": null,
+          "aim": null
         }
       }
     }
@@ -196,6 +162,8 @@
         "y": 0
       },
       "scale": 1,
+      "space": "parent",
+      "anchor": null,
       "visibility": null,
       "style": null,
       "slots": {
@@ -204,33 +172,64 @@
           "expression": "bank",
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         },
         "gain": {
           "type": "Number",
           "expression": "1",
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         },
         "offset": {
           "type": "Number",
           "expression": "0",
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         },
         "smoothTau": {
           "type": "Number",
           "expression": "0.08",
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         }
       },
       "elements": {},
       "enabled": true,
-      "order": 20
+      "order": 0,
+      "parameters": {},
+      "aim": null,
+      "animation": null
     },
     "heading": {
       "id": "heading",
@@ -241,6 +240,8 @@
         "y": 0
       },
       "scale": 1,
+      "space": "parent",
+      "anchor": null,
       "visibility": null,
       "style": null,
       "slots": {
@@ -249,47 +250,92 @@
           "expression": "heading",
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         },
         "min": {
           "type": "Number",
           "expression": "0",
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         },
         "max": {
           "type": "Number",
           "expression": "360",
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         },
         "tick": {
           "type": "Number",
           "expression": "5",
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         },
         "currentMark": {
           "type": "Color",
           "expression": null,
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         },
         "targetMark": {
           "type": "Color",
           "expression": null,
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         }
       },
       "elements": {},
       "enabled": true,
-      "order": 10
+      "order": 0,
+      "parameters": {},
+      "aim": null,
+      "animation": null
     },
     "speedTape": {
       "id": "speedTape",
@@ -300,6 +346,8 @@
         "y": 0
       },
       "scale": 1,
+      "space": "parent",
+      "anchor": null,
       "visibility": null,
       "style": null,
       "slots": {
@@ -308,28 +356,56 @@
           "expression": "ias",
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         },
         "min": {
           "type": "Number",
           "expression": "0",
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         },
         "max": {
           "type": "Number",
           "expression": "1500",
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         },
         "tick": {
           "type": "Number",
           "expression": "20",
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         }
       },
       "elements": {
@@ -340,24 +416,35 @@
             "y": 0
           },
           "scale": 1,
-          "visibility": {
-            "expression": "false"
-          },
+          "parameters": {},
+          "visibility": null,
           "text": null,
           "style": null,
+          "aim": null,
+          "animation": null,
           "slots": {
             "value": {
               "type": "Number",
               "expression": "0",
               "text": null,
               "visibility": null,
-              "style": null
+              "style": null,
+              "offset": {
+                "x": 0,
+                "y": 0
+              },
+              "scale": 1,
+              "aim": null,
+              "animation": null
             }
           }
         }
       },
       "enabled": true,
-      "order": 50
+      "order": 0,
+      "parameters": {},
+      "aim": null,
+      "animation": null
     },
     "pitchLadder": {
       "id": "pitchLadder",
@@ -368,6 +455,8 @@
         "y": 0
       },
       "scale": 1,
+      "space": "parent",
+      "anchor": null,
       "visibility": null,
       "style": null,
       "slots": {
@@ -376,33 +465,64 @@
           "expression": "pitch",
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         },
         "gain": {
           "type": "Number",
           "expression": "1",
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         },
         "offset": {
           "type": "Number",
           "expression": "0",
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         },
         "smoothTau": {
           "type": "Number",
           "expression": "0.08",
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         }
       },
       "elements": {},
       "enabled": true,
-      "order": 30
+      "order": 0,
+      "parameters": {},
+      "aim": null,
+      "animation": null
     },
     "horizon": {
       "id": "horizon",
@@ -413,6 +533,8 @@
         "y": 0
       },
       "scale": 1,
+      "space": "parent",
+      "anchor": null,
       "visibility": null,
       "style": null,
       "slots": {
@@ -421,33 +543,64 @@
           "expression": "pitch",
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         },
         "gain": {
           "type": "Number",
           "expression": "1",
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         },
         "offset": {
           "type": "Number",
           "expression": "0",
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         },
         "smoothTau": {
           "type": "Number",
           "expression": "0.08",
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         }
       },
       "elements": {},
       "enabled": true,
-      "order": 35
+      "order": 0,
+      "parameters": {},
+      "aim": null,
+      "animation": null
     },
     "fpm": {
       "id": "fpm",
@@ -458,6 +611,8 @@
         "y": 0
       },
       "scale": 1,
+      "space": "parent",
+      "anchor": null,
       "visibility": null,
       "style": null,
       "slots": {
@@ -466,33 +621,64 @@
           "expression": "pitch",
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         },
         "gain": {
           "type": "Number",
           "expression": "1",
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         },
         "offset": {
           "type": "Number",
           "expression": "0",
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         },
         "smoothTau": {
           "type": "Number",
           "expression": "0.08",
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         }
       },
       "elements": {},
       "enabled": true,
-      "order": 40
+      "order": 0,
+      "parameters": {},
+      "aim": null,
+      "animation": null
     },
     "noseRef": {
       "id": "noseRef",
@@ -503,6 +689,8 @@
         "y": 0
       },
       "scale": 1,
+      "space": "parent",
+      "anchor": null,
       "visibility": null,
       "style": null,
       "slots": {
@@ -511,33 +699,64 @@
           "expression": "pitch",
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         },
         "gain": {
           "type": "Number",
           "expression": "1",
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         },
         "offset": {
           "type": "Number",
           "expression": "0",
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         },
         "smoothTau": {
           "type": "Number",
           "expression": "0.08",
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         }
       },
       "elements": {},
-      "enabled": false,
-      "order": 900
+      "enabled": true,
+      "order": 0,
+      "parameters": {},
+      "aim": null,
+      "animation": null
     },
     "speedAlerts": {
       "id": "speedAlerts",
@@ -548,15 +767,24 @@
         "y": 0
       },
       "scale": 1,
+      "space": "parent",
+      "anchor": null,
       "visibility": null,
       "style": null,
       "slots": {
         "condition": {
           "type": "Number",
-          "expression": "ias > 0",
+          "expression": "ias \u003E 0",
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         },
         "text": {
           "type": "Text",
@@ -568,12 +796,22 @@
             "fit": "None"
           },
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         }
       },
       "elements": {},
       "enabled": true,
-      "order": 70
+      "order": 0,
+      "parameters": {},
+      "aim": null,
+      "animation": null
     },
     "altTape": {
       "id": "altTape",
@@ -584,6 +822,8 @@
         "y": 0
       },
       "scale": 1,
+      "space": "parent",
+      "anchor": null,
       "visibility": null,
       "style": null,
       "slots": {
@@ -592,28 +832,56 @@
           "expression": "alt",
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         },
         "min": {
           "type": "Number",
           "expression": "0",
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         },
         "max": {
           "type": "Number",
           "expression": "20000",
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         },
         "tick": {
           "type": "Number",
           "expression": "100",
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         }
       },
       "elements": {
@@ -624,22 +892,35 @@
             "y": 0
           },
           "scale": 1,
+          "parameters": {},
           "visibility": null,
           "text": null,
           "style": null,
+          "aim": null,
+          "animation": null,
           "slots": {
             "value": {
               "type": "Number",
               "expression": "vy",
               "text": null,
               "visibility": null,
-              "style": null
+              "style": null,
+              "offset": {
+                "x": 0,
+                "y": 0
+              },
+              "scale": 1,
+              "aim": null,
+              "animation": null
             }
           }
         }
       },
       "enabled": true,
-      "order": 60
+      "order": 0,
+      "parameters": {},
+      "aim": null,
+      "animation": null
     },
     "dataBlock": {
       "id": "dataBlock",
@@ -650,6 +931,8 @@
         "y": 0
       },
       "scale": 1,
+      "space": "parent",
+      "anchor": null,
       "visibility": null,
       "style": null,
       "slots": {},
@@ -661,6 +944,7 @@
             "y": 0
           },
           "scale": 1,
+          "parameters": {},
           "visibility": null,
           "text": {
             "literal": "G",
@@ -669,13 +953,22 @@
             "fit": "None"
           },
           "style": null,
+          "aim": null,
+          "animation": null,
           "slots": {
             "value": {
               "type": "Number",
               "expression": "ny",
               "text": null,
               "visibility": null,
-              "style": null
+              "style": null,
+              "offset": {
+                "x": 0,
+                "y": 0
+              },
+              "scale": 1,
+              "aim": null,
+              "animation": null
             }
           }
         },
@@ -686,6 +979,7 @@
             "y": 0
           },
           "scale": 1,
+          "parameters": {},
           "visibility": null,
           "text": {
             "literal": "AOA",
@@ -694,13 +988,22 @@
             "fit": "None"
           },
           "style": null,
+          "aim": null,
+          "animation": null,
           "slots": {
             "value": {
               "type": "Number",
               "expression": "aoa",
               "text": null,
               "visibility": null,
-              "style": null
+              "style": null,
+              "offset": {
+                "x": 0,
+                "y": 0
+              },
+              "scale": 1,
+              "aim": null,
+              "animation": null
             }
           }
         },
@@ -711,6 +1014,7 @@
             "y": 0
           },
           "scale": 1,
+          "parameters": {},
           "visibility": null,
           "text": {
             "literal": "FUEL",
@@ -719,13 +1023,22 @@
             "fit": "None"
           },
           "style": null,
+          "aim": null,
+          "animation": null,
           "slots": {
             "value": {
               "type": "Number",
               "expression": "fuel",
               "text": null,
               "visibility": null,
-              "style": null
+              "style": null,
+              "offset": {
+                "x": 0,
+                "y": 0
+              },
+              "scale": 1,
+              "aim": null,
+              "animation": null
             }
           }
         },
@@ -736,6 +1049,7 @@
             "y": 0
           },
           "scale": 1,
+          "parameters": {},
           "visibility": null,
           "text": {
             "literal": "ALT",
@@ -744,19 +1058,31 @@
             "fit": "None"
           },
           "style": null,
+          "aim": null,
+          "animation": null,
           "slots": {
             "value": {
               "type": "Number",
               "expression": "alt",
               "text": null,
               "visibility": null,
-              "style": null
+              "style": null,
+              "offset": {
+                "x": 0,
+                "y": 0
+              },
+              "scale": 1,
+              "aim": null,
+              "animation": null
             }
           }
         }
       },
-      "enabled": false,
-      "order": 900
+      "enabled": true,
+      "order": 0,
+      "parameters": {},
+      "aim": null,
+      "animation": null
     },
     "bottomAlerts": {
       "id": "bottomAlerts",
@@ -767,6 +1093,8 @@
         "y": 0
       },
       "scale": 1,
+      "space": "parent",
+      "anchor": null,
       "visibility": null,
       "style": null,
       "slots": {
@@ -775,12 +1103,22 @@
           "expression": "false",
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         }
       },
       "elements": {},
       "enabled": true,
-      "order": 80
+      "order": 0,
+      "parameters": {},
+      "aim": null,
+      "animation": null
     },
     "edgeReturn": {
       "id": "edgeReturn",
@@ -791,6 +1129,8 @@
         "y": 0
       },
       "scale": 1,
+      "space": "parent",
+      "anchor": null,
       "visibility": {
         "default": true,
         "expression": "false",
@@ -803,12 +1143,22 @@
           "expression": null,
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         }
       },
       "elements": {},
-      "enabled": false,
-      "order": 900
+      "enabled": true,
+      "order": 0,
+      "parameters": {},
+      "aim": null,
+      "animation": null
     },
     "navFriendly": {
       "id": "navFriendly",
@@ -819,6 +1169,8 @@
         "y": 0
       },
       "scale": 1,
+      "space": "parent",
+      "anchor": null,
       "visibility": null,
       "style": null,
       "slots": {
@@ -827,12 +1179,22 @@
           "expression": null,
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         }
       },
       "elements": {},
-      "enabled": false,
-      "order": 900
+      "enabled": true,
+      "order": 0,
+      "parameters": {},
+      "aim": null,
+      "animation": null
     },
     "navEnemy": {
       "id": "navEnemy",
@@ -843,6 +1205,8 @@
         "y": 0
       },
       "scale": 1,
+      "space": "parent",
+      "anchor": null,
       "visibility": null,
       "style": null,
       "slots": {
@@ -851,12 +1215,22 @@
           "expression": null,
           "text": null,
           "visibility": null,
-          "style": null
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         }
       },
       "elements": {},
-      "enabled": false,
-      "order": 900
+      "enabled": true,
+      "order": 0,
+      "parameters": {},
+      "aim": null,
+      "animation": null
     },
     "navUnits": {
       "id": "navUnits",
@@ -867,6 +1241,8 @@
         "y": 0
       },
       "scale": 1,
+      "space": "parent",
+      "anchor": null,
       "visibility": null,
       "style": null,
       "slots": {
@@ -875,378 +1251,22 @@
           "expression": null,
           "text": null,
           "visibility": null,
-          "style": null
-        }
-      },
-      "elements": {},
-      "enabled": false,
-      "order": 900
-    },
-    "ruGaugeG": {
-      "id": "ruGaugeG",
-      "kind": "Custom",
-      "group": "sovietHud.center",
-      "space": "screen",
-      "anchor": "TopLeft",
-      "offset": {
-        "x": 11,
-        "y": 20
-      },
-      "scale": 1,
-      "visibility": null,
-      "style": null,
-      "slots": {
-        "shape": {
-          "type": "Text",
-          "text": {
-            "literal": "ring"
-          }
-        },
-        "value": {
-          "type": "Text",
-          "text": {
-            "expression": "ny"
-          }
+          "style": null,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "aim": null,
+          "animation": null
         }
       },
       "elements": {},
       "enabled": true,
-      "order": 100,
-      "parameters": {
-        "min": 0,
-        "max": 12,
-        "startAngle": -135,
-        "sweepAngle": 270,
-        "ticks": 12,
-        "radiusDeg": 3.0,
-        "lineWidth": 1.2,
-        "fontSize": 12
-      },
-      "aim": {
-        "visible": false
-      }
-    },
-    "ruGaugeAoa": {
-      "id": "ruGaugeAoa",
-      "kind": "Custom",
-      "group": "sovietHud.center",
-      "space": "screen",
-      "anchor": "TopRight",
-      "offset": {
-        "x": -11,
-        "y": 20
-      },
-      "scale": 1,
-      "visibility": null,
-      "style": null,
-      "slots": {
-        "shape": {
-          "type": "Text",
-          "text": {
-            "literal": "ring"
-          }
-        },
-        "value": {
-          "type": "Text",
-          "text": {
-            "expression": "aoa"
-          }
-        }
-      },
-      "elements": {},
-      "enabled": true,
-      "order": 101,
-      "parameters": {
-        "min": 0,
-        "max": 30,
-        "startAngle": -135,
-        "sweepAngle": 270,
-        "ticks": 10,
-        "radiusDeg": 3.0,
-        "lineWidth": 1.2,
-        "fontSize": 12
-      },
-      "aim": {
-        "visible": false
-      }
-    },
-    "ruGaugeAccel": {
-      "id": "ruGaugeAccel",
-      "kind": "Custom",
-      "group": "sovietHud.center",
-      "space": "screen",
-      "anchor": "BottomLeft",
-      "offset": {
-        "x": 11,
-        "y": -6
-      },
-      "scale": 1,
-      "visibility": null,
-      "style": null,
-      "slots": {
-        "shape": {
-          "type": "Text",
-          "text": {
-            "literal": "ring"
-          }
-        },
-        "value": {
-          "type": "Text",
-          "text": {
-            "expression": "accel"
-          }
-        }
-      },
-      "elements": {},
-      "enabled": true,
-      "order": 102,
-      "parameters": {
-        "min": -10,
-        "max": 10,
-        "startAngle": -135,
-        "sweepAngle": 270,
-        "ticks": 10,
-        "radiusDeg": 3.0,
-        "lineWidth": 1.2,
-        "fontSize": 12
-      },
-      "aim": {
-        "visible": false
-      }
-    },
-    "ruLabelG": {
-      "id": "ruLabelG",
-      "kind": "Custom",
-      "group": "sovietHud.center",
-      "space": "screen",
-      "anchor": "TopLeft",
-      "offset": {
-        "x": 11,
-        "y": 25.3
-      },
-      "scale": 1,
-      "visibility": null,
-      "style": null,
-      "slots": {
-        "shape": {
-          "type": "Text",
-          "text": {
-            "literal": "text"
-          }
-        },
-        "value": {
-          "type": "Text",
-          "text": {
-            "literal": "ПЕРЕГРУЗКА"
-          }
-        }
-      },
-      "elements": {},
-      "enabled": true,
-      "order": 110,
-      "parameters": {
-        "fontSize": 11,
-        "xDeg": 0,
-        "yDeg": 0
-      },
-      "aim": {
-        "visible": false
-      }
-    },
-    "ruLabelAoa": {
-      "id": "ruLabelAoa",
-      "kind": "Custom",
-      "group": "sovietHud.center",
-      "space": "screen",
-      "anchor": "TopRight",
-      "offset": {
-        "x": -11,
-        "y": 25.3
-      },
-      "scale": 1,
-      "visibility": null,
-      "style": null,
-      "slots": {
-        "shape": {
-          "type": "Text",
-          "text": {
-            "literal": "text"
-          }
-        },
-        "value": {
-          "type": "Text",
-          "text": {
-            "literal": "УГОЛ АТАКИ"
-          }
-        }
-      },
-      "elements": {},
-      "enabled": true,
-      "order": 111,
-      "parameters": {
-        "fontSize": 11,
-        "xDeg": 0,
-        "yDeg": 0
-      },
-      "aim": {
-        "visible": false
-      }
-    },
-    "ruLabelAccel": {
-      "id": "ruLabelAccel",
-      "kind": "Custom",
-      "group": "sovietHud.center",
-      "space": "screen",
-      "anchor": "BottomLeft",
-      "offset": {
-        "x": 11,
-        "y": -11
-      },
-      "scale": 1,
-      "visibility": null,
-      "style": null,
-      "slots": {
-        "shape": {
-          "type": "Text",
-          "text": {
-            "literal": "text"
-          }
-        },
-        "value": {
-          "type": "Text",
-          "text": {
-            "literal": "УСКОРЕНИЕ"
-          }
-        }
-      },
-      "elements": {},
-      "enabled": true,
-      "order": 112,
-      "parameters": {
-        "fontSize": 11,
-        "xDeg": 0,
-        "yDeg": 0
-      },
-      "aim": {
-        "visible": false
-      }
-    },
-    "ruGear": {
-      "id": "ruGear",
-      "kind": "Custom",
-      "group": "sovietHud.center",
-      "space": "screen",
-      "anchor": "BottomCenter",
-      "offset": {
-        "x": -9,
-        "y": -4.8
-      },
-      "scale": 1,
-      "visibility": null,
-      "style": null,
-      "slots": {
-        "shape": {
-          "type": "Text",
-          "text": {
-            "literal": "text"
-          }
-        },
-        "value": {
-          "type": "Text",
-          "text": {
-            "expression": "'ШАССИ ' + fmt(gear, 0)"
-          }
-        }
-      },
-      "elements": {},
-      "enabled": true,
-      "order": 120,
-      "parameters": {
-        "fontSize": 12,
-        "xDeg": 0,
-        "yDeg": 0
-      },
-      "aim": {
-        "visible": false
-      }
-    },
-    "ruFlaps": {
-      "id": "ruFlaps",
-      "kind": "Custom",
-      "group": "sovietHud.center",
-      "space": "screen",
-      "anchor": "BottomCenter",
-      "offset": {
-        "x": 0,
-        "y": -4.8
-      },
-      "scale": 1,
-      "visibility": null,
-      "style": null,
-      "slots": {
-        "shape": {
-          "type": "Text",
-          "text": {
-            "literal": "text"
-          }
-        },
-        "value": {
-          "type": "Text",
-          "text": {
-            "expression": "'ЗАКР ' + fmt(flaps, 0)"
-          }
-        }
-      },
-      "elements": {},
-      "enabled": true,
-      "order": 121,
-      "parameters": {
-        "fontSize": 12,
-        "xDeg": 0,
-        "yDeg": 0
-      },
-      "aim": {
-        "visible": false
-      }
-    },
-    "ruBrake": {
-      "id": "ruBrake",
-      "kind": "Custom",
-      "group": "sovietHud.center",
-      "space": "screen",
-      "anchor": "BottomCenter",
-      "offset": {
-        "x": 9,
-        "y": -4.8
-      },
-      "scale": 1,
-      "visibility": null,
-      "style": null,
-      "slots": {
-        "shape": {
-          "type": "Text",
-          "text": {
-            "literal": "text"
-          }
-        },
-        "value": {
-          "type": "Text",
-          "text": {
-            "expression": "'ТОРМ ' + fmt(airbrake, 0)"
-          }
-        }
-      },
-      "elements": {},
-      "enabled": true,
-      "order": 122,
-      "parameters": {
-        "fontSize": 12,
-        "xDeg": 0,
-        "yDeg": 0
-      },
-      "aim": {
-        "visible": false
-      }
+      "order": 0,
+      "parameters": {},
+      "aim": null,
+      "animation": null
     }
   },
   "profiles": [

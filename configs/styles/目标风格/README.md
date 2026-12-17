@@ -1,0 +1,37 @@
+# 官方风格 · 目标风格
+
+目标参考风格（1.0 工程三件套）。以 `examples/target-hud-approx` 为源，按配置文件发放，不打整包。
+
+![目标风格](preview.png)
+
+包含：
+
+- `uiScale: 0.65`，1280×720 设计基准，4K 等比放大；
+- 三环仪表：AOA（-10..30°）/ IAS（0..1600 km/h）/ FUEL（剩余油量比例 + `hh:mm` 油量时间）；
+- 击落播报 `target.splash`（SPLASH / 击落）；
+- 瞄准模式（`Z` / 按住右键）：航向/坡度/W 上移 7°，俯仰梯下移 5°，左右条带与数据块外移 7°，
+  三环下移 4°，击落播报上移 7°；
+- 俯仰梯裁剪带（720p y≈195..551，对应参考图红线）、±90° 范围、机头基准线在 A/H 内侧；
+- 左右条带与数据块镜像、A/H 短线居中；
+- 不含敌方位置/目标锁定等 8111 无法提供的数据。
+
+## 文件（均为独立配置，不含 `.wthudpkg`）
+
+```text
+configs/styles/目标风格/
+  hud-layout.hudlayout      布局（含 uiScale、aim、落位）
+  hud-modules.hudmodules    模块/单位/文本/参数
+  hud-color.hudcolor        颜色主题
+```
+
+`hud-config.json`（按键、击落播报开关、玩家名等）属于本机设置，**不随风格发放**；需要击落播报时
+在设置里启用并填写玩家名即可，不会覆盖你的按键。
+
+## 使用
+
+1. 全新 1.0 数据目录：把三个文件复制进去（文件名保持 `hud-layout.hudlayout` /
+   `hud-modules.hudmodules` / `hud-color.hudcolor`），启动 HUD；
+2. 或编辑器：`文件 → 读取配置` 分别导入三个文件（布局/模块/颜色），校验后「保存至本机设置」；
+3. 不要与旧版 `hud-layout.json` 混放；1.0 目录里有 `.hudlayout` 时以工程模式为准。
+
+来源：`examples/target-hud-approx`（校验：`placements=30 modules=30 missing=0 errors=0`）。
