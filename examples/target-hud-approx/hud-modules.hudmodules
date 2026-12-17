@@ -743,22 +743,94 @@
             }
           ]
         },
-        "target.fuelClock": {
-          "id": "target.fuelClock",
-          "name": "target.fuelClock",
+        "target.gauges": {
+          "id": "target.gauges",
+          "name": "target.gauges",
           "description": "",
           "kind": "units",
           "feature": "",
           "parameters": {},
           "units": [
             {
-              "id": "target.fuelClock.dial",
-              "source": "target.fuelClock",
+              "id": "target.gauges.aoa.dial",
+              "source": "target.gauges",
+              "role": "Readout",
+              "primitive": "Gauge",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": -10,
+                "offsetYDeg": 0,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "valueExpression": "aoa",
+                "min": "-10",
+                "max": "30",
+                "startAngle": "-90",
+                "sweepAngle": "360",
+                "ticks": "12",
+                "radiusDeg": "4",
+                "lineWidth": "1.6",
+                "fontScale": "1",
+                "showNeedle": "true",
+                "showValue": "false"
+              },
+              "children": []
+            },
+            {
+              "id": "target.gauges.ias.dial",
+              "source": "target.gauges",
               "role": "Readout",
               "primitive": "Gauge",
               "placement": {
                 "anchor": "Center",
                 "offsetXDeg": 0,
+                "offsetYDeg": 0,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "valueExpression": "ias",
+                "min": "0",
+                "max": "1600",
+                "startAngle": "-90",
+                "sweepAngle": "360",
+                "ticks": "12",
+                "radiusDeg": "4",
+                "lineWidth": "1.6",
+                "fontScale": "1",
+                "showNeedle": "true",
+                "showValue": "false"
+              },
+              "children": []
+            },
+            {
+              "id": "target.gauges.fuel.dial",
+              "source": "target.gauges",
+              "role": "Readout",
+              "primitive": "Gauge",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 10,
                 "offsetYDeg": 0,
                 "scale": 1,
                 "widthDeg": 0,
@@ -779,8 +851,8 @@
                 "startAngle": "-90",
                 "sweepAngle": "360",
                 "ticks": "12",
-                "radiusDeg": "5",
-                "lineWidth": "1.8",
+                "radiusDeg": "4",
+                "lineWidth": "1.6",
                 "fontScale": "1",
                 "showNeedle": "true",
                 "showValue": "false"
@@ -788,14 +860,14 @@
               "children": []
             },
             {
-              "id": "target.fuelClock.fuelLabel",
-              "source": "target.fuelClock",
+              "id": "target.gauges.aoa.label",
+              "source": "target.gauges",
               "role": "Readout",
               "primitive": "Text",
               "placement": {
                 "anchor": "Center",
-                "offsetXDeg": 0,
-                "offsetYDeg": -2.35,
+                "offsetXDeg": -10,
+                "offsetYDeg": -5.5,
                 "scale": 1,
                 "widthDeg": 0,
                 "heightDeg": 0,
@@ -809,21 +881,135 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "textExpression": "\u0022FUEL TIME\u0022",
-                "fontScale": "0.85",
+                "textExpression": "\u0022AOA\u0022",
+                "fontScale": "0.8",
                 "align": "center"
               },
               "children": []
             },
             {
-              "id": "target.fuelClock.time",
-              "source": "target.fuelClock",
+              "id": "target.gauges.ias.label",
+              "source": "target.gauges",
               "role": "Readout",
               "primitive": "Text",
               "placement": {
                 "anchor": "Center",
                 "offsetXDeg": 0,
-                "offsetYDeg": -0.55,
+                "offsetYDeg": -5.5,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "\u0022IAS\u0022",
+                "fontScale": "0.8",
+                "align": "center"
+              },
+              "children": []
+            },
+            {
+              "id": "target.gauges.fuel.label",
+              "source": "target.gauges",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 10,
+                "offsetYDeg": -5.5,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "\u0022FUEL\u0022",
+                "fontScale": "0.8",
+                "align": "center"
+              },
+              "children": []
+            },
+            {
+              "id": "target.gauges.aoa.value",
+              "source": "target.gauges",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": -10,
+                "offsetYDeg": 0,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "fontWeight": "Bold",
+                "textExpression": "fmt(aoa, 1) \u002B \u0022\u00B0\u0022",
+                "fontScale": "1.45",
+                "align": "center"
+              },
+              "children": []
+            },
+            {
+              "id": "target.gauges.ias.value",
+              "source": "target.gauges",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 0,
+                "offsetYDeg": 0,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "fontWeight": "Bold",
+                "textExpression": "fmt(ias, 0)",
+                "fontScale": "1.45",
+                "align": "center"
+              },
+              "children": []
+            },
+            {
+              "id": "target.gauges.fuel.value",
+              "source": "target.gauges",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 10,
+                "offsetYDeg": 0,
                 "scale": 1,
                 "widthDeg": 0,
                 "heightDeg": 0,
@@ -839,20 +1025,20 @@
               "data": {
                 "fontWeight": "Bold",
                 "textExpression": "fuel_time_text",
-                "fontScale": "2",
+                "fontScale": "1.45",
                 "align": "center"
               },
               "children": []
             },
             {
-              "id": "target.fuelClock.aoa",
-              "source": "target.fuelClock",
+              "id": "target.gauges.aoa.unit",
+              "source": "target.gauges",
               "role": "Readout",
               "primitive": "Text",
               "placement": {
                 "anchor": "Center",
-                "offsetXDeg": 0,
-                "offsetYDeg": 1.35,
+                "offsetXDeg": -10,
+                "offsetYDeg": 1.95,
                 "scale": 1,
                 "widthDeg": 0,
                 "heightDeg": 0,
@@ -866,21 +1052,21 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "textExpression": "\u0022AOA \u0022 \u002B fmt(aoa, 1) \u002B \u0022\u00B0\u0022",
-                "fontScale": "1",
+                "textExpression": "\u0022DEG\u0022",
+                "fontScale": "0.62",
                 "align": "center"
               },
               "children": []
             },
             {
-              "id": "target.fuelClock.ias",
-              "source": "target.fuelClock",
+              "id": "target.gauges.ias.unit",
+              "source": "target.gauges",
               "role": "Readout",
               "primitive": "Text",
               "placement": {
                 "anchor": "Center",
                 "offsetXDeg": 0,
-                "offsetYDeg": 2.55,
+                "offsetYDeg": 1.95,
                 "scale": 1,
                 "widthDeg": 0,
                 "heightDeg": 0,
@@ -894,8 +1080,36 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "textExpression": "\u0022IAS \u0022 \u002B fmt(ias, 0)",
-                "fontScale": "1",
+                "textExpression": "\u0022KM/H\u0022",
+                "fontScale": "0.62",
+                "align": "center"
+              },
+              "children": []
+            },
+            {
+              "id": "target.gauges.fuel.unit",
+              "source": "target.gauges",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 10,
+                "offsetYDeg": 1.95,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "fmt(fuelFrac * 100, 0) \u002B \u0022%\u0022",
+                "fontScale": "0.62",
                 "align": "center"
               },
               "children": []

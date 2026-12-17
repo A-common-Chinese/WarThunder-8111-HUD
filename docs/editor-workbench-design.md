@@ -576,13 +576,13 @@ EditorDocument
 - 编辑器通过 `HudProjectBridge` 保留 `noseOffsetDeg` 参数。
 
 
-### 燃油钟、击落播报与编辑器桥接补充
+### 三环仪表、击落播报与编辑器桥接补充
 
-- Gauge 支持 `valueExpression` / `showNeedle` / `showValue`；燃油钟 `target.fuelClock` 用
-  `fuelFrac * 100` 驱动指针，中心 `fuel_time_text`（新增运行时变量 `fuel_time` /
-  `fuel_time_text`），并显示 AoA / IAS；
+- Gauge 支持 `valueExpression` / `showNeedle` / `showValue`；三环仪表 `target.gauges` 横向排布
+  AOA / IAS / FUEL：AOA 用 `aoa`、IAS 用 `ias`、FUEL 用 `fuelFrac * 100` 驱动指针，中心分别显示
+  `fmt(aoa,1)°` / `fmt(ias,0)` / `fuel_time_text`（新增运行时变量 `fuel_time` / `fuel_time_text`）；
 - 击落播报 `target.splash` 由工程渲染器按旧 SPLASH 风格绘制（`opt.SplashMain/Sub/Alpha`），
   位置由布局 placement 决定（目标：顶部中央 -23°）；live `/hudmsg` 触发；
 - 编辑器桥接新增 Gauge ↔ 旧 `ring` 形状，`showNeedle/showValue` 通过参数往返，目标工程保存后
-  燃油钟/击落播报/机头基准参数均保留；
+  三环仪表/击落播报/机头基准参数均保留；
 - 目标布局微调：A/H 短线居中对齐数字；机头基准线内移（`noseRefInnerDeg/OuterDeg`）。

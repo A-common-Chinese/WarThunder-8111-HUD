@@ -88,9 +88,10 @@ WtHud.exe replaypreview recordings\wtlog-20261215-213839-j_11b.jsonl replay-j11b
   - `target.notice` — one-shot notice green/amber
   - `target.nav` — right-bottom nav lines
   - `target.edge` — `edge_arrow + EDGE`
-  - `target.fuelClock` — ring clock (Gauge, full 360°/12 ticks, needle = remaining fuel fraction)
-    at the bottom centre/right (screen-centre offset +4.8°, +25.3°); centre `23:59` fuel time
-    from `fuel_time_text`, plus `AOA 5.2°` and `IAS 934`
+  - `target.gauges` — three ring gauges (each Gauge: 360°/12 ticks/needle) laid out horizontally
+    in the bottom-centre area (screen-centre offset +4.8°, +23.6°):
+    `AOA` (range -10..30, centre `5.2°`), `IAS` (0..1600 km/h, centre `1050`),
+    `FUEL` (0..100%, needle = remaining fuel fraction, centre `23:59` fuel time, small `67%`)
   - `target.splash` — own-kill announcement (`SPLASH` / `击落` solid green box + target name),
     rendered by the project renderer from `opt.SplashMain/Sub/Alpha` at the top-centre
     (offset -23°); works in live overlay (`/hudmsg` + player name) and `preview ... splash`

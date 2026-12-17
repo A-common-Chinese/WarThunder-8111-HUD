@@ -520,8 +520,8 @@
           "enabled": true
         },
         {
-          "id": "target.fuelClock",
-          "module": "target.fuelClock",
+          "id": "target.gauges",
+          "module": "target.gauges",
           "group": "middle.center",
           "space": "screen",
           "anchor": "Center",
@@ -529,7 +529,7 @@
           "heightDeg": 0,
           "offset": {
             "x": 4.8,
-            "y": 25.3
+            "y": 23.6
           },
           "scale": 1,
           "order": 330,
