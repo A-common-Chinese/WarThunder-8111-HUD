@@ -71,9 +71,5 @@ public static partial class Program
         return errors.Count == 0 ? 0 : 3;
     }
 
-    private static int ProjectPreview(string[] args)
-    {
-        Console.Error.WriteLine("projectpreview: engine project renderer is not wired yet");
-        return 2;
-    }
+
 }

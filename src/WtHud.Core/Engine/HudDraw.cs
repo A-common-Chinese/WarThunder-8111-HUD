@@ -27,6 +27,14 @@ public sealed class HudTapeSpec
     public double TickStep { get; init; } = 10;
     public int HalfTickCount { get; init; } = 5;
     public int MajorEvery { get; init; } = 5;
+    /// <summary>Target-style tape: ticks anchored at absolute multiples of TickStep.</summary>
+    public bool Anchored { get; init; }
+    public double LabelStep { get; init; }
+    public double PixelsPerUnit { get; init; }
+    public int TickDirection { get; init; }
+    public double TickLenPx { get; init; }
+    public double LabelGapPx { get; init; } = 4;
+    public string LabelFormat { get; init; } = "0";
     public HudTapeOrientation Orientation { get; init; } = HudTapeOrientation.Vertical;
     public double CenterX { get; init; }
     public double CenterY { get; init; }
@@ -80,6 +88,11 @@ public static partial class HudDraw
             });
         }
 
+        if (spec.Anchored)
+        {
+            DrawAnchoredTape(prims, spec);
+            return;
+        }
         var halfRange = spec.TickStep * spec.HalfTickCount;
         for (var i = -spec.HalfTickCount; i <= spec.HalfTickCount; i++)
         {
@@ -231,6 +244,45 @@ public static partial class HudDraw
         prims.Add(triangle);
     }
 
+    /// <summary>
+    /// Target-style vertical tape: ticks are anchored at absolute multiples of TickStep (so 05.0 /
+    /// 05.5 stay on their values while the current value sits between them), drawn on one side
+    /// with labels beyond the tick. Matches the legacy custom tape geometry.
+    /// </summary>
+    private static void DrawAnchoredTape(ICollection<HudPrim> prims, HudTapeSpec spec)
+    {
+        var pxPerUnit = spec.PixelsPerUnit > 0
+            ? spec.PixelsPerUnit
+            : spec.HalfLengthPx / Math.Max(1e-6, spec.TickStep * spec.HalfTickCount);
+        var halfRange = spec.HalfLengthPx / pxPerUnit;
+        var first = Math.Ceiling((spec.Value - halfRange) / spec.TickStep) * spec.TickStep;
+        var labelStep = spec.LabelStep > 0 ? spec.LabelStep : spec.TickStep * Math.Max(1, spec.MajorEvery);
+        for (var t = first; t <= spec.Value + halfRange + 1e-9; t += spec.TickStep)
+        {
+            if (t < spec.Min - 1e-9 || t > spec.Max + 1e-9) continue;
+            var y = spec.CenterY + (spec.Value - t) * pxPerUnit;
+            if (y < spec.CenterY - spec.HalfLengthPx - 0.5 || y > spec.CenterY + spec.HalfLengthPx + 0.5)
+                continue;
+            var labeled = Math.Abs(t / labelStep - Math.Round(t / labelStep)) < 0.01;
+            var len = labeled ? spec.TickLenPx * 1.6 : spec.TickLenPx;
+            var dir = spec.TickDirection >= 0 ? 1 : -1;
+            var x2 = spec.CenterX + dir * len;
+            prims.Add(new HudPrim
+            {
+                ModuleId = spec.ModuleId,
+                SlotId = spec.SlotId,
+                Kind = HudPrimKind.Line,
+                Width = spec.LineWidth,
+                Color = spec.Color,
+                Points = { (spec.CenterX, y), (x2, y) },
+            });
+            if (!labeled) continue;
+            var labelX = x2 + dir * spec.LabelGapPx;
+            AddLabel(prims, spec, t, labelX, y, true,
+                dir < 0 ? HudAlign.Right : HudAlign.Left);
+        }
+    }
+
     private static void AddLabel(ICollection<HudPrim> prims, HudTapeSpec spec, double value,
                                  double x, double y, bool major, HudAlign align)
     {
@@ -240,7 +292,7 @@ public static partial class HudDraw
             ModuleId = spec.ModuleId,
             SlotId = spec.SlotId,
             Kind = HudPrimKind.Text,
-            Text = value.ToString("0", CultureInfo.InvariantCulture),
+            Text = value.ToString(spec.LabelFormat, CultureInfo.InvariantCulture),
             Align = align,
             FontSize = spec.FontSize,
             Color = spec.Color,

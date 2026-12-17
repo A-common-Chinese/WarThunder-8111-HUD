@@ -529,7 +529,8 @@ hud-color.json     主题、样式覆盖、文本覆盖
 ```
 
 布局按模块 id 引用；导入时模块缺失只会提示并忽略对应布局项，不报错。旧版
-`hud-layout.json`（模块体内联）在加载/转换时自动拆分并备份到 `legacy-v1/`。详见
+`hud-layout.json`（模块体内联）在加载/转换时自动拆分并备份到 `legacy-v1/`。每个文件带一层
+`wthud` 壳子（`format` + `version` + `data`），一眼可辨认。详见
 [docs/project-format.md](docs/project-format.md)。
 
 ```powershell

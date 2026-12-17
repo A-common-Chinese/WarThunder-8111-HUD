@@ -24,6 +24,15 @@ internal sealed class EngineHeadingFeature : IHudFeature
     public double HeadingHalfSpanDeg { get; set; } = 6.0;
     public double PixelsPer10Deg { get; set; } = 2.4;
     public bool ShowHeading { get; set; } = true;
+    /// <summary>Target layout: label every N degrees (default 30 = legacy 00/03/06...).</summary>
+    public double LabelEveryDeg { get; set; } = 30.0;
+    public double TickEveryDeg { get; set; } = 10.0;
+    public bool ShowValue { get; set; } = true;
+    public bool ValueTens { get; set; }
+    public bool ShowCurrentMark { get; set; } = true;
+    public double LabelFontScale { get; set; } = 1.0;
+    public double TickLenScale { get; set; } = 1.0;
+    public double PresentationFontSize { get; set; }
     public HudColor Color { get; set; } = new(255, 255, 255);
     public HudColor WarnColor { get; set; } = new(255, 190, 60);
 
@@ -43,46 +52,66 @@ internal sealed class EngineHeadingFeature : IHudFeature
         output.Add(Line("engine.heading.axis", CenterOffsetXDeg - span, CenterOffsetYDeg,
             span * 2, 0, line, Color));
 
+        var tickEvery = Math.Max(1.0, TickEveryDeg);
+        var labelEvery = Math.Max(tickEvery, LabelEveryDeg);
         var halfRange = HeadingHalfSpanDeg * 10 / PixelsPer10Deg;
-        var first = Math.Ceiling((hdg - halfRange) / 10) * 10;
-        for (var d = first; d <= hdg + halfRange; d += 10)
+        var first = Math.Ceiling((hdg - halfRange) / tickEvery) * tickEvery;
+        var presentationFont = PresentationFontSize > 0
+            ? PresentationFontSize
+            : 0.72 * pxPerDeg * HeadingScale;
+        var labelFontScale = 0.55 * pxPerDeg * HeadingScale * LabelFontScale
+                             / Math.Max(0.01, presentationFont);
+        for (var d = first; d <= hdg + halfRange; d += tickEvery)
         {
             var localX = (d - hdg) * pxPer10 / 10.0;
             if (Math.Abs(localX) > span) continue;
-            var major = Math.Abs(d % 30) < 0.01;
-            output.Add(Line("engine.heading.tick." + d.ToString("0", CultureInfo.InvariantCulture),
+            var major = Math.Abs(d / labelEvery - Math.Round(d / labelEvery)) < 0.01;
+            output.Add(Line("engine.heading.tick." + d.ToString("0.##", CultureInfo.InvariantCulture),
                 CenterOffsetXDeg + localX, CenterOffsetYDeg,
-                0, major ? 0.9 : 0.5, line, Fade(Color, 0.8)));
+                0, (major ? 0.9 : 0.5) * TickLenScale, line, Fade(Color, 0.8)));
             if (major)
             {
                 var label = ((int)Math.Round(d) % 360 + 360) % 360;
+                var twoDigitWrap = labelEvery < 29.9 && label == 0;
+                var text = twoDigitWrap
+                    ? "36"
+                    : (label / 10).ToString("00", CultureInfo.InvariantCulture);
                 output.Add(Text("engine.heading.label." + label,
                     CenterOffsetXDeg + localX, CenterOffsetYDeg - 0.9,
-                    (label / 10).ToString("00", CultureInfo.InvariantCulture),
-                    fontSmall / (0.72 * pxPerDeg * HeadingScale),
+                    text,
+                    labelFontScale,
                     Fade(Color, 0.8)));
             }
         }
 
-        output.Add(new HudUnit
+        if (ShowCurrentMark)
         {
-            Id = "engine.heading.currentMark",
-            Source = Id,
-            Role = HudUnitRole.Marker,
-            Primitive = HudUnitPrimitive.Polyline,
-            Placement = Place(CenterOffsetXDeg, CenterOffsetYDeg),
-            Color = Color,
-            Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
+            output.Add(new HudUnit
             {
-                ["points"] = HudValue.FromText("-0.7,1.6;0,0.35;0.7,1.6"),
-                ["lineWidth"] = HudValue.FromNumber(line),
-            },
-        });
-        output.Add(Text("engine.heading.value", CenterOffsetXDeg, CenterOffsetYDeg + 2.3,
-            ((int)Math.Round(hdg) % 360 + 360) % 360 == 0
-                ? "000"
-                : (((int)Math.Round(hdg) % 360 + 360) % 360).ToString("000", CultureInfo.InvariantCulture),
-            1.0, Color));
+                Id = "engine.heading.currentMark",
+                Source = Id,
+                Role = HudUnitRole.Marker,
+                Primitive = HudUnitPrimitive.Polyline,
+                Placement = Place(CenterOffsetXDeg, CenterOffsetYDeg),
+                Color = Color,
+                Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["points"] = HudValue.FromText("-0.7,1.6;0,0.35;0.7,1.6"),
+                    ["lineWidth"] = HudValue.FromNumber(line),
+                },
+            });
+        }
+        if (ShowValue)
+        {
+            var valueHeading = ((int)Math.Round(hdg) % 360 + 360) % 360;
+            var valueText = ValueTens
+                ? (valueHeading / 10).ToString("00", CultureInfo.InvariantCulture)
+                : valueHeading == 0
+                    ? "000"
+                    : valueHeading.ToString("000", CultureInfo.InvariantCulture);
+            output.Add(Text("engine.heading.value", CenterOffsetXDeg, CenterOffsetYDeg + 2.3,
+                valueText, 1.0, Color));
+        }
 
         if (TargetHeadingDeg is double target)
         {

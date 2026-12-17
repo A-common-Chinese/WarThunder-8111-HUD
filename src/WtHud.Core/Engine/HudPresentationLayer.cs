@@ -18,6 +18,8 @@ public sealed class HudPresentationContext
     public bool AimMode { get; init; }
     public HudEvalContext? Eval { get; init; }
     public double? AnimationTimeSeconds { get; init; }
+    public HudThemeTokens? Theme { get; init; }
+    public string FontFamily { get; init; } = "";
 }
 
 /// <summary>
@@ -136,6 +138,9 @@ public sealed class HudPresentationLayer
                 _ => HudAlign.Center,
             },
             Points = { (x, y) },
+            FontFamily = UnitText(unit, "fontFamily", context.FontFamily),
+            FontWeight = UnitText(unit, "fontWeight", "Normal"),
+            Italic = string.Equals(UnitText(unit, "italic", "false"), "true", StringComparison.OrdinalIgnoreCase),
             FontSize = context.FontSize * EffectiveScale(unit.Placement, context)
                        * UnitValue(unit, "fontScale", 1.0),
             Color = EffectiveColor(unit, context),
@@ -239,14 +244,40 @@ public sealed class HudPresentationLayer
             StringComparison.OrdinalIgnoreCase);
         var halfLength = UnitValue(unit, "halfLengthPx",
             (horizontal ? unit.Placement.WidthDeg : unit.Placement.HeightDeg) * 0.5 * context.PxPerDeg);
+        var value = UnitValue(unit, "value", 0);
+        if (unit.Data.TryGetValue("valueExpression", out var valueExpr) && context.Eval is not null
+            && !string.IsNullOrWhiteSpace(valueExpr.AsText()))
+        {
+            try
+            {
+                value = HudExpression.CompileCached(valueExpr.AsText(), context.Eval.Variables?.Keys)
+                    .Evaluate(context.Eval).AsNumber();
+            }
+            catch (HudExpressionException) { }
+        }
+        var anchored = unit.Data.TryGetValue("tickStep", out _)
+                       && unit.Data.TryGetValue("labelStep", out _)
+                       && unit.Data.TryGetValue("pixelsPerUnit", out _);
+        var heightDeg = UnitValue(unit, "heightDeg", 0);
+        var tickLenDeg = UnitValue(unit, "tickLenDeg", 0.9);
+        var labelGapDeg = UnitValue(unit, "labelGapDeg", 0.35);
+        var tickDir = (int)Math.Round(UnitValue(unit, "tickDir", 0));
+        var fontScale = UnitValue(unit, "fontScale", 1.0);
         HudDraw.Tape(output, new HudTapeSpec
         {
-            Value = UnitValue(unit, "value", 0),
+            Value = value,
             Min = UnitValue(unit, "min", double.MinValue),
             Max = UnitValue(unit, "max", double.MaxValue),
             TickStep = Math.Max(0.001, UnitValue(unit, "tickStep", 10)),
             HalfTickCount = Math.Max(1, (int)Math.Round(UnitValue(unit, "halfTickCount", 5))),
             MajorEvery = Math.Max(1, (int)Math.Round(UnitValue(unit, "majorEvery", 5))),
+            LabelStep = Math.Max(0.0001, UnitValue(unit, "labelStep", 0)),
+            Anchored = anchored,
+            PixelsPerUnit = UnitValue(unit, "pixelsPerUnit", 0),
+            TickDirection = tickDir,
+            TickLenPx = tickLenDeg * context.PxPerDeg,
+            LabelGapPx = labelGapDeg * context.PxPerDeg,
+            LabelFormat = UnitText(unit, "labelFormat", "0"),
             ShowValueBox = unit.Data.TryGetValue("showValueBox", out var showBox) && showBox.AsBool(),
             ValueText = UnitText(unit, "valueText", ""),
             ValueBoxSide = UnitValue(unit, "valueBoxSide", 1),
@@ -257,9 +288,11 @@ public sealed class HudPresentationLayer
             Orientation = horizontal ? HudTapeOrientation.Horizontal : HudTapeOrientation.Vertical,
             CenterX = x,
             CenterY = y,
-            HalfLengthPx = Math.Max(1, halfLength),
-            LineWidth = context.LineWidth,
-            FontSize = context.FontSize,
+            HalfLengthPx = Math.Max(1, anchored && heightDeg > 0
+                ? heightDeg * 0.5 * context.PxPerDeg * EffectiveScale(unit.Placement, context)
+                : halfLength),
+            LineWidth = UnitValue(unit, "lineWidth", context.LineWidth),
+            FontSize = context.FontSize * fontScale,
             Color = EffectiveColor(unit, context),
             ModuleId = unit.Source,
             SlotId = unit.Id,
@@ -327,15 +360,25 @@ public sealed class HudPresentationLayer
         if (!unit.Data.TryGetValue("points", out var pointsValue)) return;
         var text = pointsValue.AsText();
         if (string.IsNullOrWhiteSpace(text)) return;
-        var prim = new HudPrim
+        double rotationDeg = UnitValue(unit, "rotationDeg", 0);
+        if (unit.Data.TryGetValue("rotationExpression", out var rotationExpr) && context.Eval is not null
+            && !string.IsNullOrWhiteSpace(rotationExpr.AsText()))
         {
-            ModuleId = unit.Source,
-            SlotId = unit.Id,
-            Kind = HudPrimKind.Polyline,
-            Width = UnitValue(unit, "lineWidth", context.LineWidth),
-            Filled = unit.Data.TryGetValue("filled", out var filled) && filled.AsBool(),
-            Color = EffectiveColor(unit, context),
-        };
+            try
+            {
+                rotationDeg = HudExpression.CompileCached(rotationExpr.AsText(), context.Eval.Variables?.Keys)
+                    .Evaluate(context.Eval).AsNumber();
+            }
+            catch (HudExpressionException) { }
+        }
+        var rotation = rotationDeg * Math.PI / 180.0;
+        var cos = Math.Cos(rotation);
+        var sin = Math.Sin(rotation);
+        // Legacy HudPrim polylines default to closed; only an explicit closed=false opens them.
+        var closed = !unit.Data.TryGetValue("closed", out var closedValue) || closedValue.AsBool();
+        var dashDeg = UnitValue(unit, "dashDeg", 0);
+        var gapDeg = UnitValue(unit, "gapDeg", 0);
+        var points = new List<(double X, double Y)>();
         foreach (var pair in text.Split(';', StringSplitOptions.RemoveEmptyEntries))
         {
             var parts = pair.Split(',', StringSplitOptions.TrimEntries);
@@ -345,9 +388,56 @@ public sealed class HudPresentationLayer
                 !double.TryParse(parts[1], System.Globalization.NumberStyles.Any,
                     System.Globalization.CultureInfo.InvariantCulture, out var py))
                 continue;
-            prim.Points.Add((x + px * context.PxPerDeg, y + py * context.PxPerDeg));
+            var rx = px * context.PxPerDeg;
+            var ry = py * context.PxPerDeg;
+            points.Add((x + rx * cos - ry * sin, y + rx * sin + ry * cos));
         }
-        if (prim.Points.Count > 0) output.Add(prim);
+        if (points.Count == 0) return;
+        var width = UnitValue(unit, "lineWidth", context.LineWidth);
+        var color = EffectiveColor(unit, context);
+        if (dashDeg > 0.01 && gapDeg > 0.01)
+        {
+            var dashPx = dashDeg * context.PxPerDeg;
+            var gapPx = gapDeg * context.PxPerDeg;
+            var count = closed ? points.Count : points.Count - 1;
+            for (var i = 0; i < count; i++)
+            {
+                var a = points[i];
+                var b = points[(i + 1) % points.Count];
+                var dx = b.X - a.X;
+                var dy = b.Y - a.Y;
+                var length = Math.Sqrt(dx * dx + dy * dy);
+                if (length <= 0.001) continue;
+                var ux = dx / length;
+                var uy = dy / length;
+                for (var at = 0.0; at < length; at += dashPx + gapPx)
+                {
+                    var end = Math.Min(length, at + dashPx);
+                    output.Add(new HudPrim
+                    {
+                        ModuleId = unit.Source,
+                        SlotId = unit.Id,
+                        Kind = HudPrimKind.Line,
+                        Width = width,
+                        Color = color,
+                        Points = { (a.X + ux * at, a.Y + uy * at), (a.X + ux * end, a.Y + uy * end) },
+                    });
+                }
+            }
+            return;
+        }
+        var prim = new HudPrim
+        {
+            ModuleId = unit.Source,
+            SlotId = unit.Id,
+            Kind = HudPrimKind.Polyline,
+            Width = width,
+            Filled = unit.Data.TryGetValue("filled", out var filled) && filled.AsBool(),
+            Closed = closed,
+            Color = color,
+        };
+        foreach (var point in points) prim.Points.Add(point);
+        output.Add(prim);
     }
 
     private static void AddLine(ICollection<HudPrim> output, HudUnit unit,
@@ -444,21 +534,39 @@ public sealed class HudPresentationLayer
 
     private static HudColor EffectiveColor(HudUnit unit, HudPresentationContext context)
     {
-        if (unit.Color is { } fixedColor) return fixedColor;
-        if (context.Eval is not null && unit.Data.TryGetValue("colorExpression", out var expr)
+        HudColor color;
+        if (unit.Color is { } fixedColor)
+        {
+            color = fixedColor;
+        }
+        else if (unit.Data.TryGetValue("color", out var token) && !string.IsNullOrWhiteSpace(token.AsText()))
+        {
+            color = HudStyleResolver.ResolveColor(token.AsText(), context.Theme ?? new HudThemeTokens());
+        }
+        else if (context.Eval is not null && unit.Data.TryGetValue("colorExpression", out var expr)
             && !string.IsNullOrWhiteSpace(expr.AsText()))
         {
+            color = context.Color;
             try
             {
                 var text = HudExpression.CompileCached(expr.AsText(), context.Eval.Variables?.Keys).Evaluate(context.Eval).AsText();
-                if (TryParseColor(text, out var color)) return color;
+                if (TryParseColor(text, out var parsed)) color = parsed;
             }
             catch (HudExpressionException)
             {
                 // Keep the context color.
             }
         }
-        return context.Color;
+        else
+        {
+            color = context.Color;
+        }
+        if (unit.Data.TryGetValue("opacity", out var opacityValue))
+        {
+            var opacity = Math.Clamp(opacityValue.AsNumber(), 0, 1);
+            color = new HudColor(color.R, color.G, color.B, (byte)Math.Clamp((int)(color.A * opacity), 0, 255));
+        }
+        return color;
     }
 
     private static bool TryParseColor(string text, out HudColor color)

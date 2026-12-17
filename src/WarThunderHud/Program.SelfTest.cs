@@ -5061,10 +5061,19 @@ public static partial class Program
             && convertedProject.Modules.Modules["demo.w"].Units[0].Primitive == HudUnitPrimitive.Polyline
             && convertedProject.Modules.Modules["demo.w"].Units[0].Data["rotationExpression"] == "bank"
             && convertedFiles
+            && File.ReadAllText(Path.Combine(projectDir, HudProjectFiles.LayoutFileName)).Contains("\"wthud\"")
+            && File.ReadAllText(Path.Combine(projectDir, HudProjectFiles.ModulesFileName)).Contains("\"format\": \"modules\"")
+            && File.ReadAllText(Path.Combine(projectDir, HudProjectFiles.ColorFileName)).Contains("\"format\": \"color\"")
             && HudProjectStore.Validate(convertedProject).Count == 0);
         // Remove one referenced module; loading must warn + skip, never error.
         var modulesPath = Path.Combine(projectDir, HudProjectFiles.ModulesFileName);
-        var modulesDoc = System.Text.Json.JsonSerializer.Deserialize<HudModulesFile>(File.ReadAllText(modulesPath), HudProjectFiles.JsonOptions)!;
+        HudModulesFile modulesDoc;
+        using (var shellDoc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(modulesPath)))
+        {
+            var payload = shellDoc.RootElement.TryGetProperty("wthud", out var shell)
+                ? shell.GetProperty("data") : shellDoc.RootElement;
+            modulesDoc = System.Text.Json.JsonSerializer.Deserialize<HudModulesFile>(payload.GetRawText(), HudProjectFiles.JsonOptions)!;
+        }
         modulesDoc.Modules.Remove("heading");
         File.WriteAllText(modulesPath, System.Text.Json.JsonSerializer.Serialize(modulesDoc, HudProjectFiles.JsonOptions));
         var partialProject = HudProjectStore.Load(projectDir, persistConverted: false);
@@ -5074,6 +5083,33 @@ public static partial class Program
             && partialProject.ResolvePlacements().All(p => p.Module != "heading")
             && partialProject.Layout.Placements.Any(p => p.Module == "heading")
             && HudProjectStore.Validate(partialProject).Count == 0);
+
+        // Editor bridge: new project -> legacy editor model -> new project; saves use the three
+        // files and old packages auto-convert on load.
+        var bridgeDir = Path.Combine(Path.GetTempPath(), "wthud-bridge-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(bridgeDir);
+        File.WriteAllText(Path.Combine(bridgeDir, HudProjectFiles.LayoutFileName),
+            System.Text.Json.JsonSerializer.Serialize(oldProjectLayout, HudProjectFiles.JsonOptions));
+        File.WriteAllText(Path.Combine(bridgeDir, "hud-theme.json"),
+            System.Text.Json.JsonSerializer.Serialize(new HudThemeFile
+            {
+                Themes = { ["default"] = new HudThemeTokens { FontFamily = "Consolas", FontSize = 16 } },
+            }, HudProjectFiles.JsonOptions));
+        File.WriteAllText(Path.Combine(bridgeDir, "hud-text.json"),
+            System.Text.Json.JsonSerializer.Serialize(new HudTextFile(), HudProjectFiles.JsonOptions));
+        var bridgeSet = HudProjectBridge.LoadEditorSet(bridgeDir);
+        bridgeSet.Layout.Modules["heading"].Parameters["labelEveryDeg"] = 12;
+        var bridgeSaveError = bridgeSet.SaveAll();
+        var bridgeReloaded = HudProjectStore.Load(bridgeDir, persistConverted: false);
+        Check("engine project: editor bridge round-trips through legacy model",
+            bridgeSaveError is null
+            && bridgeSet.ProjectMode
+            && bridgeSet.Layout.Modules.ContainsKey("demo.w")
+            && Math.Abs(bridgeReloaded.Modules.Modules["heading"].Parameters["labelEveryDeg"] - 12) < 1e-9
+            && bridgeReloaded.Modules.Modules["demo.w"].Units[0].Data["rotationExpression"] == "bank"
+            && !File.Exists(Path.Combine(bridgeDir, "hud-theme.json"))
+            && !File.Exists(Path.Combine(bridgeDir, "hud-text.json"))
+            && HudProjectStore.Validate(bridgeReloaded).Count == 0);
 
         // A-10 deceleron airbrake follows the key, shows steady "AIR BRAKE", never transit/blink.
         var a10Options = new HudOptions

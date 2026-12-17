@@ -15,6 +15,9 @@ public sealed class HudCustomizationSet
     public required HudThemeFile Theme { get; set; }
     public HudColorFile Color { get; set; } = new();
     public required string BaseDirectory { get; init; }
+    /// <summary>True when the editor loaded a 1.0 layout/modules/color project; saves go to the three new files.</summary>
+    public bool ProjectMode { get; set; }
+    public string? ProjectDirectory { get; set; }
     public List<string> Warnings { get; } = new();
 
     /// <summary>按当前机型匹配到的配置档 id；没有 profiles 时为 null。</summary>
@@ -52,6 +55,7 @@ public sealed class HudCustomizationSet
     /// <summary>保存三个独立 JSON；返回 null = 成功，否则是中文错误。</summary>
     public string? SaveAll()
     {
+        if (ProjectMode) return WtHud.Engine.HudProjectBridge.SaveFromSet(this);
         var error = SaveLayout();
         if (error is not null) return error;
         error = SaveColor();

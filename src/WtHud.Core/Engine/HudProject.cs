@@ -26,6 +26,10 @@ public static class HudProjectFiles
     public const string ModulesKind = "wthud-modules";
     public const string ColorKind = "wthud-color";
     public const string LegacyBackupDirectory = "legacy-v1";
+    public const string ShellKey = "wthud";
+    public const string ShellFormatLayout = "layout";
+    public const string ShellFormatModules = "modules";
+    public const string ShellFormatColor = "color";
 
     public static readonly JsonSerializerOptions JsonOptions = new()
     {

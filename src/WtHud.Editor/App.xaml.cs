@@ -18,8 +18,7 @@ public partial class App : System.Windows.Application
                 if (string.Equals(args[i], "--dir", StringComparison.OrdinalIgnoreCase))
                     dir = args[i + 1];
 
-            var set = WtHud.Customization.HudCustomizationLoader.Load(
-                dir, WtHud.Hud.HudConfig.Load(), createIfMissing: true);
+            var set = WtHud.Engine.HudProjectBridge.LoadEditorSet(dir, WtHud.Hud.HudConfig.Load());
             var window = new WtHud.UI.EditorWpf.EditorWindow(set);
             MainWindow = window;
             window.Show();

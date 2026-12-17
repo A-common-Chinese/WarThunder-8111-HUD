@@ -86,8 +86,6 @@ public static partial class Program
                 return ProjectConvert(args);
             case "projectvalidate":
                 return ProjectValidate(args);
-            case "projectpreview":
-                return ProjectPreview(args);
             case "enginedump":
                 return EngineDump(args);
             case "engineexport":
@@ -113,7 +111,7 @@ public static partial class Program
             case "formationsim":
                 return FormationSim(args);
             default:
-                Console.WriteLine("usage: WtHud                       # start the HUD overlay (default)\n         WtHud overlay [seconds] [demo]\n         WtHud probe [seconds] | replay <file> [speed] | replaypreview <file> <outDir> [w] [h] [count] [t0] [t1] | preview <out.png> [w] [h] [variant] | selftest | fusiontest | formationsim | dumpgeo | customdump [dir] [vehicle] | customedit | projectconvert [dataDir] [outDir] | projectvalidate [dataDir] | projectpreview <out.png> [w] [h] [variant] | enginepreview <out.png> [w] [h] [units.json] | engineexport <units.json> [formation|tapes] | engineinstall <units.json> [dataDir] | enginevalidate <units.json> | mfdpageexport [mfd-pages.json] | mfdcatalog [mfd-catalog.json] | engineexamples [dir] | enginedump [legacy|formation|tapes]");
+                Console.WriteLine("usage: WtHud                       # start the HUD overlay (default)\n         WtHud overlay [seconds] [demo]\n         WtHud probe [seconds] | replay <file> [speed] | replaypreview <file> <outDir> [w] [h] [count] [t0] [t1] | preview <out.png> [w] [h] [variant] | selftest | fusiontest | formationsim | dumpgeo | customdump [dir] [vehicle] | customedit | projectconvert [dataDir] [outDir] | projectvalidate [dataDir] | enginepreview <out.png> [w] [h] [units.json] | engineexport <units.json> [formation|tapes] | engineinstall <units.json> [dataDir] | enginevalidate <units.json> | mfdpageexport [mfd-pages.json] | mfdcatalog [mfd-catalog.json] | engineexamples [dir] | enginedump [legacy|formation|tapes]");
                 return 2;
         }
     }
@@ -1134,6 +1132,17 @@ public static partial class Program
         bool demo = args.Length > 2 && args[2].Equals("demo", StringComparison.OrdinalIgnoreCase);
         bool perf = args.Any(a => a.Equals("--perf", StringComparison.OrdinalIgnoreCase));
         var engineFeatures = WtHud.Engine.HudFeatureFile.Load(WtHud.AppPaths.DataDirectory);
+        var liveProject = WtHud.Engine.HudProjectStore.IsNewPackage(WtHud.AppPaths.DataDirectory)
+            ? WtHud.Engine.HudProjectStore.Load(WtHud.AppPaths.DataDirectory, persistConverted: false)
+            : null;
+        if (liveProject is not null)
+        {
+            foreach (var warning in liveProject.Warnings) Console.Error.WriteLine("project: " + warning);
+            Log.Info("1.0 项目布局已加载",
+                ("placements", liveProject.Layout.Placements.Count.ToString(CultureInfo.InvariantCulture)),
+                ("modules", liveProject.Modules.Modules.Count.ToString(CultureInfo.InvariantCulture)),
+                ("missing", liveProject.MissingModules.Count.ToString(CultureInfo.InvariantCulture)));
+        }
         bool FeatureOrEnv(string envName, string featureId)
         {
             var env = Environment.GetEnvironmentVariable(envName);
@@ -2687,6 +2696,13 @@ public static partial class Program
                     opt.WarnColor = WtHud.Customization.HudStyleResolver.ResolveColor("warn", theme);
                     opt.DangerColor = WtHud.Customization.HudStyleResolver.ResolveColor("danger", theme);
                 }
+                if (liveProject is not null)
+                {
+                    var projectTheme = liveProject.ResolveTheme();
+                    opt.Color = WtHud.Customization.HudStyleResolver.ResolveColor("hud", projectTheme);
+                    opt.WarnColor = WtHud.Customization.HudStyleResolver.ResolveColor("warn", projectTheme);
+                    opt.DangerColor = WtHud.Customization.HudStyleResolver.ResolveColor("danger", projectTheme);
+                }
                 geo.Customization = CurrentCustomization;
                 geo.CustomContext = customContext;
                 opt.UseEngineFormation = engineFormation;
@@ -2755,7 +2771,19 @@ public static partial class Program
                 {
                     prims.AddRange(BuildEngineStatusPrims(opt, cal, cfg, w, h, cal.EffectivePxPerDeg(h)));
                 }
-                if (draw && CurrentCustomization?.EffectiveLayout is not null && customContext is not null)
+                if (draw && liveProject is not null)
+                {
+                    var projectContext = new WtHud.Customization.HudEvalContext
+                    {
+                        Snapshot = snap,
+                        Variables = WtHud.Engine.HudVariableStore.Load(WtHud.AppPaths.DataDirectory)
+                            .Merge(WtHud.Customization.HudRuntimeVariables.Create(
+                                WtHud.Customization.HudClockVariables.Create(accelMs2), BuildRuntimeState(opt))),
+                    };
+                    prims = HudProjectRenderer.Render(liveProject, opt, snap, shown, cal, cfg,
+                        projectContext, w, h);
+                }
+                else if (draw && CurrentCustomization?.EffectiveLayout is not null && customContext is not null)
                     prims = WtHud.Customization.HudCustomizationRenderer.FilterVisible(
                         prims, CurrentCustomization, customContext, cfg.DebugShowAll);
                 long b1 = perf ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
@@ -6430,6 +6458,39 @@ public static partial class Program
         if (variant == "nw") snap = WithNy(snap, -2.5);
         if (variant == "nd") snap = WithNy(snap, -4.5);
 
+        var previewCal = new HudCalibration { VerticalFovDeg = 45 };
+        if (WtHud.Engine.HudProjectStore.IsNewPackage(WtHud.AppPaths.DataDirectory))
+        {
+            // New three-part project: render through the engine project renderer.
+            var project = WtHud.Engine.HudProjectStore.Load(WtHud.AppPaths.DataDirectory, persistConverted: false);
+            foreach (var warning in project.Warnings) Console.Error.WriteLine("project: " + warning);
+            var projectTheme = project.ResolveTheme();
+            opt.Color = WtHud.Customization.HudStyleResolver.ResolveColor("hud", projectTheme);
+            opt.WarnColor = WtHud.Customization.HudStyleResolver.ResolveColor("warn", projectTheme);
+            opt.DangerColor = WtHud.Customization.HudStyleResolver.ResolveColor("danger", projectTheme);
+            var projectContext = new WtHud.Customization.HudEvalContext
+            {
+                Snapshot = snap,
+                Variables = WtHud.Engine.HudVariableStore.Load(WtHud.AppPaths.DataDirectory)
+                    .Merge(WtHud.Customization.HudRuntimeVariables.Create(
+                        WtHud.Customization.HudClockVariables.Create(opt.AccelMs2), BuildRuntimeState(opt))),
+            };
+            var projectPrims = HudProjectRenderer.Render(
+                project, opt, snap, att, previewCal, pcfg, projectContext, w, h);
+            if (Environment.GetEnvironmentVariable("WT_PREVIEW_DUMP") == "1")
+            {
+                foreach (var prim in projectPrims)
+                {
+                    string pts = string.Join(" ", prim.Points.Select(q => FormattableString.Invariant($"{q.X:F1},{q.Y:F1}")));
+                    Console.WriteLine(FormattableString.Invariant($"{prim.Kind,-8} mod={prim.ModuleId,-18} slot={prim.SlotId,-22} w={prim.Width:F1} fs={prim.FontSize:F1} t='{prim.Text}' pts=[{pts}]"));
+                }
+            }
+            using var projectCanvas = new HudCanvas(w, h);
+            projectCanvas.RenderFrame(18, 22, 26, 255, projectPrims);
+            PngWriter.Write(outPath, w, h, projectCanvas.ReadBackRgba());
+            Console.WriteLine($"wrote {outPath}  {w}x{h}  prims={projectPrims.Count}  attitude={att}  project={project.Layout.Placements.Count}/{project.Modules.Modules.Count}");
+            return 0;
+        }
         var previewCustom = WtHud.Customization.HudCustomizationLoader.Load(
             WtHud.AppPaths.DataDirectory, pcfg, createIfMissing: true);
         previewCustom.BuildEffectiveLayout(snap.VehicleType);
@@ -6437,7 +6498,6 @@ public static partial class Program
         opt.Color = WtHud.Customization.HudStyleResolver.ResolveColor("hud", previewTheme);
         opt.WarnColor = WtHud.Customization.HudStyleResolver.ResolveColor("warn", previewTheme);
         opt.DangerColor = WtHud.Customization.HudStyleResolver.ResolveColor("danger", previewTheme);
-        var previewCal = new HudCalibration { VerticalFovDeg = 45 };
         var previewContext = new WtHud.Customization.HudEvalContext
         {
             Snapshot = snap,
@@ -6499,6 +6559,14 @@ public static partial class Program
         using var canvas = new HudCanvas(w, h);
         canvas.RenderFrame(18, 22, 26, 255, prims);
         var rgba = canvas.ReadBackRgba();
+        if (Environment.GetEnvironmentVariable("WT_PREVIEW_DUMP") == "1")
+        {
+            foreach (var prim in prims)
+            {
+                string pts = string.Join(" ", prim.Points.Select(q => FormattableString.Invariant($"{q.X:F1},{q.Y:F1}")));
+                Console.WriteLine(FormattableString.Invariant($"{prim.Kind,-8} mod={prim.ModuleId,-18} slot={prim.SlotId,-22} w={prim.Width:F1} fs={prim.FontSize:F1} t='{prim.Text}' pts=[{pts}]"));
+            }
+        }
         PngWriter.Write(outPath, w, h, rgba);
         Console.WriteLine($"wrote {outPath}  {w}x{h}  prims={prims.Count}  attitude={att}");
         return 0;
@@ -6555,8 +6623,16 @@ public static partial class Program
         var envAlerts = Environment.GetEnvironmentVariable("WT_MFD_ALERTS");
         if (!string.IsNullOrEmpty(envAlerts))
             WtHud.UI.L10n.Alerts = envAlerts == "zh" ? WtHud.UI.Lang.Zh : WtHud.UI.Lang.En;
-        var custom = WtHud.Customization.HudCustomizationLoader.Load(
-            WtHud.AppPaths.DataDirectory, pcfg, createIfMissing: true);
+        var replayProjectMode = WtHud.Engine.HudProjectStore.IsNewPackage(WtHud.AppPaths.DataDirectory);
+        var replayProject = replayProjectMode
+            ? WtHud.Engine.HudProjectStore.Load(WtHud.AppPaths.DataDirectory, persistConverted: false)
+            : null;
+        if (replayProject is not null)
+            foreach (var warning in replayProject.Warnings) Console.Error.WriteLine("project: " + warning);
+        var custom = replayProjectMode
+            ? null
+            : WtHud.Customization.HudCustomizationLoader.Load(
+                WtHud.AppPaths.DataDirectory, pcfg, createIfMissing: true);
         Directory.CreateDirectory(outDir);
         var manifest = new List<Dictionary<string, object?>>();
         var framesOut = new List<string>();
@@ -6565,13 +6641,15 @@ public static partial class Program
             var frame = selected[i];
             var snap = frame.Snap;
             var att = frame.Att;
-            custom.BuildEffectiveLayout(snap.VehicleType);
-            var theme = custom.ResolveTheme();
+            if (replayProject is null) custom!.BuildEffectiveLayout(snap.VehicleType);
+            var theme = replayProject is not null ? replayProject.ResolveTheme() : custom!.ResolveTheme();
             var opt = new HudOptions
             {
                 Color = WtHud.Customization.HudStyleResolver.ResolveColor("hud", theme),
                 WarnColor = WtHud.Customization.HudStyleResolver.ResolveColor("warn", theme),
                 DangerColor = WtHud.Customization.HudStyleResolver.ResolveColor("danger", theme),
+                FpmAosSign = pcfg.FpmAosSign != 0 ? Math.Sign(pcfg.FpmAosSign) : -1,
+                FpmTrimDeg = pcfg.FpmTrimDeg,
             };
             double coupling = pcfg.RollCouplingMode == "auto" ? 1.0
                 : pcfg.RollCouplingMode == "on" ? 1.0
@@ -6585,18 +6663,29 @@ public static partial class Program
                     .Merge(WtHud.Customization.HudRuntimeVariables.Create(
                         WtHud.Customization.HudClockVariables.Create(0), BuildReplayRuntimeState(pcfg, snap))),
             };
-            var geo = new HudGeometry(opt, cal)
+            List<HudPrim> prims;
+            if (replayProject is not null)
             {
-                Customization = custom,
-                CustomContext = context,
-            };
-            var prims = geo.Build(snap, att, w, h);
-            prims = WtHud.Customization.HudCustomizationRenderer.Apply(
-                prims, custom, context, cal.EffectivePxPerDeg(h), aimBlend: 0);
-            prims = WtHud.Customization.HudCustomizationRenderer.FilterVisible(prims, custom, context);
+                prims = HudProjectRenderer.Render(replayProject, opt, snap, att, cal, pcfg, context, w, h);
+            }
+            else
+            {
+                var geo = new HudGeometry(opt, cal)
+                {
+                    Customization = custom,
+                    CustomContext = context,
+                };
+                prims = geo.Build(snap, att, w, h);
+                prims = WtHud.Customization.HudCustomizationRenderer.Apply(
+                    prims, custom!, context, cal.EffectivePxPerDeg(h), aimBlend: 0);
+                prims = WtHud.Customization.HudCustomizationRenderer.FilterVisible(prims, custom!, context);
+            }
             using var canvas = new HudCanvas(w, h);
             canvas.RenderFrame(18, 22, 26, 255, prims);
             var rgba = canvas.ReadBackRgba();
+            if (Environment.GetEnvironmentVariable("WT_PREVIEW_DUMP") == "1")
+                foreach (var prim in prims.Where(p => p.ModuleId is "pitchLadder" or "attitude"))
+                    Console.WriteLine($"PRIM|{prim.SlotId}|{prim.Kind}|fs={prim.FontSize:F1}|w={prim.Width:F2}|c={prim.Color.R},{prim.Color.G},{prim.Color.B},{prim.Color.A}|ff={prim.FontFamily}|fw={prim.FontWeight}|al={prim.Align}|t={prim.Text}|" + string.Join(";", prim.Points.Select(q => $"{q.X:F1},{q.Y:F1}")));
             string name = $"frame-{i:000}.png";
             PngWriter.Write(Path.Combine(outDir, name), w, h, rgba);
             framesOut.Add(name);

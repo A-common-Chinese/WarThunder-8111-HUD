@@ -522,7 +522,7 @@ EditorDocument
 - 实时 overlay 保留原逻辑：普通机型按百分比变化判收放并显示 `AIR BRAKE OUT/IN`；A-10 家族用减速板按键状态显示 `AIR BRAKE` 稳态、不推断收放；
 - 新风格告警条通过 `airbrake_out`/`airbrake_transit`/`airbrake_text`/`airbrake_transit_text` 消费；
 - 预览变体 `airbrakesteady`/`airbrakeout`/`airbrakein`/`deceleron`；回放中 A-10 不显示减速板（无按键记录）、普通机型只判稳态；
-- 验证：`editor-shots/airbrake-showcase.png`、selftest 783。
+- 验证：`editor-shots/airbrake-showcase.png`、selftest 784。
 
 
 ### 三文件项目格式（1.0）
@@ -530,4 +530,13 @@ EditorDocument
 - 新工程拆为 `hud-layout.json`（placements）+ `hud-modules.json`（引擎原生 feature/units 模块）+ `hud-color.json`（主题/样式/文本）；布局按模块 id 引用，缺失模块只提示并忽略；
 - 旧包由 `HudProjectStore` 自动识别并转换，旧文件备份到 `legacy-v1/`；
 - CLI：`projectconvert` / `projectvalidate`；详见 `docs/project-format.md`；
-- 编辑器和引擎渲染路径的切换是下一步；当前渲染仍走旧路径，selftest 783。
+- 编辑器和引擎渲染路径的切换是下一步；当前渲染仍走旧路径，selftest 784。
+
+
+### 1.0 三文件工程：渲染与编辑器接入
+
+- `HudProjectRenderer` 用新引擎渲染 layout/modules/color：feature 模块（heading/pitchLadder/bankScale/fpm，参数化并复刻旧梯子的旋转/包围盒缩放/偏移）与 units 模块（Text/Line/Polyline/Tape，表达式/显隐/颜色 token/自定义闪烁/旋转，目标刻度带）；`preview`、`replaypreview`、实时 overlay 自动识别新格式；
+- 目标参考图 vs 新引擎渲染：0 像素差异（pitch 8 / bank 0）；bank +15/-20：4 像素抗锯齿差异；
+- 编辑器通过 `HudProjectBridge` 新格式 ↔ 旧 UI 模型桥接：打开新工程、保存只写三文件、旧包打开时自动转换；
+- 每个 JSON 文件带 `wthud: { format, version, data }` 壳子；`AppPaths` 不再向新工程目录补种旧的 `hud-theme.json` / `hud-text.json`；
+- 目标示例 `examples/target-hud-approx` 已转为新格式，旧包备份在 `legacy-v1/`；`examples/target-hud-v2` 已合并删除。

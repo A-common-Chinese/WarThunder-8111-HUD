@@ -35,12 +35,17 @@ public static class AppPaths
         Directory.CreateDirectory(data);
 
         // 首次从安装目录/旧版本复制默认数据，之后只读写 DataDirectory。
+        // A 1.0 project (layout/modules/color) must not be polluted with the legacy split files;
+        // only seed those when the data directory is still a legacy-only package.
+        var newProject = WtHud.Engine.HudProjectStore.IsNewPackage(data);
         foreach (var name in new[]
                  {
                      "hud-config.json", "hud-layout.json", "hud-text.json",
                      "hud-theme.json", "hud-color.json", "airframes.json", "help-desc.json",
                  })
         {
+            if (newProject && name is "hud-layout.json" or "hud-text.json" or "hud-theme.json" or "hud-color.json")
+                continue;
             var source = Path.Combine(BaseDirectory, name);
             var target = Path.Combine(data, name);
             if (!File.Exists(target) && File.Exists(source))

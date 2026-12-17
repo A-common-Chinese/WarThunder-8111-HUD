@@ -17,6 +17,18 @@ internal sealed class EngineBankScaleFeature : IHudFeature
     public double CenterOffsetYDeg { get; set; }
     public double RadiusDeg { get; set; } = 8.6;
     public double TickSpanDeg { get; set; } = 60;
+    public bool TargetStyle { get; set; }
+    public bool Linear { get; set; }
+    public double HorizontalScale { get; set; } = 1.0;
+    public bool RotateWithBank { get; set; }
+    public double TickEveryDeg { get; set; } = 10.0;
+    public double LabelEveryDeg { get; set; } = 30.0;
+    public double TickLenScale { get; set; } = 1.0;
+    public double LabelFontScale { get; set; } = 1.0;
+    public bool ShowPointer { get; set; } = true;
+    public bool ShowReadout { get; set; } = true;
+    public double TargetLineWidth { get; set; } = 1.0;
+    public double PresentationFontSize { get; set; }
     public HudColor Color { get; set; } = new(255, 255, 255);
     public HudColor WarnColor { get; set; } = new(255, 190, 60);
 
@@ -25,6 +37,11 @@ internal sealed class EngineBankScaleFeature : IHudFeature
     public void Collect(HudFeatureContext context, ICollection<HudUnit> output)
     {
         if (AttAlpha <= 0.05) return;
+        if (TargetStyle && Linear)
+        {
+            CollectLinearTarget(context, output);
+            return;
+        }
         var r = RadiusDeg;
         var span = (int)Math.Round(TickSpanDeg);
         for (var a = -span; a <= span; a += 10)
@@ -124,6 +141,59 @@ internal sealed class EngineBankScaleFeature : IHudFeature
                 ["fontScale"] = HudValue.FromNumber(1.05),
             },
         });
+    }
+
+    /// <summary>Target-layout linear roll scale: fixed 15/5 ticks on a horizontal bar.</summary>
+    private void CollectLinearTarget(HudFeatureContext context, ICollection<HudUnit> output)
+    {
+        var px = context.PxPerDeg;
+        var line = Math.Max(1.0, TargetLineWidth);
+        var span = Math.Max(1.0, TickSpanDeg);
+        var every = Math.Max(0.1, TickEveryDeg);
+        var labelEvery = Math.Max(every, LabelEveryDeg);
+        var rotation = RotateWithBank ? BankDeg : 0.0;
+        var presentationFont = PresentationFontSize > 0 ? PresentationFontSize : 0.55 * px;
+        var labelFontScale = 0.55 * px * LabelFontScale / Math.Max(1.0, presentationFont);
+        for (var a = -span; a <= span + 1e-9; a += every)
+        {
+            var x = CenterOffsetXDeg + (a - rotation) * HorizontalScale;
+            var labeled = Math.Abs(a / labelEvery - Math.Round(a / labelEvery)) < 0.01;
+            var major = Math.Abs(a) < 0.001 || labeled;
+            var len = (major ? 1.15 : 0.70) * px * TickLenScale;
+            output.Add(new HudUnit
+            {
+                Id = "engine.bankScale.tick." + a.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture),
+                Source = Id,
+                Role = HudUnitRole.Decoration,
+                Primitive = HudUnitPrimitive.Line,
+                Placement = Place(x, CenterOffsetYDeg - len * 0.5 / px),
+                Color = Fade(Color, AttAlpha * (major ? 1.0 : 0.65)),
+                Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["dxDeg"] = HudValue.FromNumber(0),
+                    ["dyDeg"] = HudValue.FromNumber(len / px),
+                    ["lineWidth"] = HudValue.FromNumber(line),
+                },
+            });
+            if (labeled && Math.Abs(a) > 0.001)
+            {
+                output.Add(new HudUnit
+                {
+                    Id = "engine.bankScale.label." + a.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture),
+                    Source = Id,
+                    Role = HudUnitRole.Readout,
+                    Primitive = HudUnitPrimitive.Text,
+                    Text = Math.Abs(a).ToString("0", System.Globalization.CultureInfo.InvariantCulture),
+                    Placement = Place(x, CenterOffsetYDeg),
+                    Color = Fade(Color, AttAlpha * 0.8),
+                    Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["align"] = HudValue.FromText("center"),
+                        ["fontScale"] = HudValue.FromNumber(labelFontScale),
+                    },
+                });
+            }
+        }
     }
 
     private static HudUnitPlacement Place(double x, double y) => new()

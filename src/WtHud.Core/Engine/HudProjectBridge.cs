@@ -1,0 +1,359 @@
+﻿// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 A-common-Chinese
+// This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
+
+using System.Globalization;
+using WtHud.Customization;
+using WtHud.Hud;
+
+namespace WtHud.Engine;
+
+/// <summary>
+/// Bridge between the three-part 1.0 project and the editor's legacy in-memory model.
+/// The editor keeps its existing module/element UI; loading a project converts new -> legacy
+/// for editing, and saving converts legacy -> new and writes only the three new files. Old
+/// packages are auto-converted on load (backed up under legacy-v1/).
+/// </summary>
+public static class HudProjectBridge
+{
+    public static HudCustomizationSet LoadEditorSet(string dataDir, HudConfig? cfg = null)
+    {
+        var warnings = new List<string>();
+        var project = HudProjectStore.Load(dataDir, persistConverted: true);
+        var set = ToLegacySet(project, dataDir, warnings);
+        set.Warnings.AddRange(project.Warnings);
+        set.Warnings.AddRange(warnings);
+        set.BuildEffectiveLayout(null);
+        return set;
+    }
+
+    public static string? SaveFromSet(HudCustomizationSet set)
+    {
+        try
+        {
+            var dir = string.IsNullOrWhiteSpace(set.ProjectDirectory) ? set.BaseDirectory : set.ProjectDirectory!;
+            var legacy = new HudLayoutFile
+            {
+                SchemaVersion = 1,
+                Groups = set.Layout.Groups,
+                Profiles = set.Layout.Profiles,
+                Modules = set.Layout.Modules,
+            };
+            var project = HudLegacyProjectConverter.Convert(legacy, set.Theme, set.Text, set.Color);
+            HudProjectStore.Save(project, dir);
+            foreach (var old in new[] { "hud-theme.json", "hud-text.json" })
+            {
+                var path = Path.Combine(dir, old);
+                if (File.Exists(path)) File.Delete(path);
+            }
+            HudExpression.ClearCache();
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return "保存新格式工程失败: " + ex.Message;
+        }
+    }
+
+    public static HudCustomizationSet ToLegacySet(HudProject project, string dataDir, List<string>? warnings = null)
+    {
+        var w = warnings ?? new List<string>();
+        var layout = new HudLayoutFile { SchemaVersion = 1, Groups = project.Layout.Groups, Profiles = project.Layout.Profiles };
+        var baseFont = project.ResolveTheme().FontSize > 0 ? project.ResolveTheme().FontSize : 16;
+        foreach (var placement in project.Layout.Placements)
+        {
+            if (string.IsNullOrWhiteSpace(placement.Module)) continue;
+            if (!project.Modules.Modules.TryGetValue(placement.Module, out var module))
+            {
+                w.Add($"编辑器加载：布局项 {placement.Id} 引用的模块 {placement.Module} 缺失，已忽略");
+                continue;
+            }
+            var old = new HudModuleDef
+            {
+                Id = string.IsNullOrWhiteSpace(placement.Id) ? placement.Module : placement.Id,
+                Group = placement.Group,
+                Space = placement.Space,
+                Anchor = module.Kind == HudModuleKinds.Feature ? null : placement.Anchor,
+                Offset = new HudOffset(placement.Offset.X, placement.Offset.Y),
+                Scale = placement.Scale,
+                Order = placement.Order,
+                Enabled = placement.Enabled,
+            };
+            if (module.Kind == HudModuleKinds.Feature)
+            {
+                old.Kind = KindOfFeature(module.Feature);
+                old.Parameters = new Dictionary<string, double>(module.Parameters);
+                old.Visibility = module.Visibility;
+                old.Style = module.Style;
+                old.Animation = module.Animation;
+            }
+            else
+            {
+                old.Kind = HudModuleKind.Custom;
+                ReverseUnits(module, placement, baseFont, old);
+            }
+            layout.Modules[old.Id] = old;
+        }
+        var color = new HudColorFile
+        {
+            SchemaVersion = project.Color.SchemaVersion,
+            Themes = new Dictionary<string, HudThemeTokens>(project.Color.Themes),
+            Overrides = new Dictionary<string, HudStyleOverride>(project.Color.Overrides),
+        };
+        var theme = new HudThemeFile
+        {
+            SchemaVersion = project.Color.SchemaVersion,
+            Themes = new Dictionary<string, HudThemeTokens>(project.Color.Themes),
+        };
+        var text = new HudTextFile
+        {
+            SchemaVersion = 1,
+            Texts = new Dictionary<string, string>(project.Color.Texts),
+            Overrides = new Dictionary<string, Dictionary<string, string>>(project.Color.TextOverrides),
+        };
+        return new HudCustomizationSet
+        {
+            Layout = layout,
+            Text = text,
+            Theme = theme,
+            Color = color,
+            BaseDirectory = dataDir,
+            ProjectMode = true,
+            ProjectDirectory = dataDir,
+        };
+    }
+
+    private static HudModuleKind KindOfFeature(string feature) => feature switch
+    {
+        "heading" => HudModuleKind.ScaleTape,
+        "speedTape" or "altTape" => HudModuleKind.ScaleTape,
+        "pitchLadder" or "horizon" or "noseRef" or "fpm" or "bankScale" => HudModuleKind.AttitudeReference,
+        "dataBlock" => HudModuleKind.DataTable,
+        "bottomAlerts" or "speedAlerts" => HudModuleKind.StatusAlert,
+        "edgeReturn" => HudModuleKind.TextNotice,
+        "navFriendly" or "navEnemy" or "navUnits" => HudModuleKind.NavReadout,
+        _ => HudModuleKind.PrimaryReadout,
+    };
+
+    private static void ReverseUnits(HudModuleDefinition module, HudPlacementDef placement,
+        double baseFont, HudModuleDef old)
+    {
+        var units = module.Units;
+        bool root = units.Count == 1
+                    && units[0].Id.EndsWith(".root", StringComparison.Ordinal);
+        if (root)
+        {
+            ReverseRoot(units[0], module, placement, baseFont, old);
+            return;
+        }
+        // Module parameters: offsets live on elements (legacy applies element offsets twice, so
+        // unit-relative offsets are halved); width/height keep the placement anchor box.
+        old.Parameters["xDeg"] = 0;
+        old.Parameters["yDeg"] = 0;
+        old.Parameters["widthDeg"] = placement.WidthDeg;
+        old.Parameters["heightDeg"] = placement.HeightDeg;
+        old.Parameters["fontSize"] = baseFont;
+        old.Parameters["lineWidth"] = 2;
+        var used = new HashSet<string>(StringComparer.Ordinal);
+        var index = 0;
+        foreach (var unit in units)
+        {
+            var eid = unit.Id.StartsWith(old.Id + ".", StringComparison.Ordinal)
+                ? unit.Id[(old.Id.Length + 1)..]
+                : "e" + index;
+            if (!used.Add(eid)) eid = eid + "_" + index;
+            index++;
+            var element = new HudElementDef
+            {
+                Id = eid,
+                Offset = new HudOffset(unit.Placement.OffsetXDeg * 0.5, unit.Placement.OffsetYDeg * 0.5),
+                Scale = 1.0,
+                Parameters = new Dictionary<string, double>(),
+            };
+            FillElement(unit, module, placement, baseFont, element);
+            if (element.Slots.TryGetValue("shape", out var sh) && sh.Text?.Literal == "line")
+            {
+                // Legacy line parts are anchored to the module's outer edge; solve the element
+                // offset so the line centre lands on the unit's centre.
+                var width = NumValue(unit, "dxDeg", 0);
+                var dir = placement.Anchor switch
+                {
+                    HudAnchor.TopLeft or HudAnchor.MiddleLeft or HudAnchor.BottomLeft => -1,
+                    HudAnchor.TopRight or HudAnchor.MiddleRight or HudAnchor.BottomRight => 1,
+                    _ => 0,
+                };
+                var centerRel = unit.Placement.OffsetXDeg + width * 0.5;
+                var elemX = (centerRel - dir * (placement.WidthDeg - width) * 0.5) * 0.5;
+                element.Offset = new HudOffset(elemX, unit.Placement.OffsetYDeg * 0.5);
+            }
+            old.Elements[eid] = element;
+        }
+    }
+
+    private static void ReverseRoot(HudUnitRecord unit, HudModuleDefinition module,
+        HudPlacementDef placement, double baseFont, HudModuleDef old)
+    {
+        old.Anchor = placement.Anchor;
+        old.Parameters["xDeg"] = unit.Placement.OffsetXDeg;
+        old.Parameters["yDeg"] = unit.Placement.OffsetYDeg;
+        old.Parameters["widthDeg"] = placement.WidthDeg;
+        old.Parameters["heightDeg"] = placement.HeightDeg;
+        old.Parameters["fontSize"] = UnitFontSize(unit, baseFont);
+        old.Parameters["lineWidth"] = NumValue(unit, "lineWidth", 2);
+        old.Visibility = UnitVisibility(unit);
+        old.Style = UnitStyle(unit);
+        old.Animation = UnitAnimation(unit);
+        switch (unit.Primitive)
+        {
+            case HudUnitPrimitive.Text:
+                old.Slots["shape"] = ShapeSlot("text");
+                old.Slots["value"] = ValueSlot(unit);
+                break;
+            case HudUnitPrimitive.Polyline:
+                old.Slots["shape"] = ShapeSlot("polyline");
+                old.Slots["points"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Literal = Str(unit, "points", "") } };
+                if (!string.IsNullOrWhiteSpace(Str(unit, "rotationExpression", "")))
+                    old.Slots["rotation"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Expression = Str(unit, "rotationExpression", "") } };
+                old.Parameters["closed"] = Bool(unit, "closed") ? 1 : 0;
+                old.Parameters["dashDeg"] = NumValue(unit, "dashDeg", 0);
+                old.Parameters["gapDeg"] = NumValue(unit, "gapDeg", 0);
+                break;
+            case HudUnitPrimitive.Tape:
+                old.Slots["shape"] = ShapeSlot("tape");
+                old.Slots["value"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Expression = Str(unit, "valueExpression", "") } };
+                old.Slots["labelFormat"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Literal = Str(unit, "labelFormat", "0") } };
+                old.Parameters["tickStep"] = NumValue(unit, "tickStep", 1);
+                old.Parameters["labelStep"] = NumValue(unit, "labelStep", 5);
+                old.Parameters["pixelsPerUnit"] = NumValue(unit, "pixelsPerUnit", 30);
+                old.Parameters["heightDeg"] = NumValue(unit, "heightDeg", placement.HeightDeg > 0 ? placement.HeightDeg : 26);
+                old.Parameters["tickLenDeg"] = NumValue(unit, "tickLenDeg", 0.9);
+                old.Parameters["labelGapDeg"] = NumValue(unit, "labelGapDeg", 0.35);
+                old.Parameters["tickDir"] = NumValue(unit, "tickDir", -1);
+                old.Parameters["min"] = NumValue(unit, "min", 0);
+                old.Parameters["max"] = NumValue(unit, "max", 1000);
+                old.Parameters["showCurrent"] = Bool(unit, "showCurrent") ? 1 : 0;
+                old.Parameters["showUnit"] = Bool(unit, "showUnit") ? 1 : 0;
+                old.Parameters["showSecondary"] = Bool(unit, "showSecondary") ? 1 : 0;
+                break;
+            default:
+                old.Slots["shape"] = ShapeSlot("text");
+                old.Slots["value"] = ValueSlot(unit);
+                break;
+        }
+    }
+
+    private static void FillElement(HudUnitRecord unit, HudModuleDefinition module,
+        HudPlacementDef placement, double baseFont, HudElementDef element)
+    {
+        element.Parameters["fontSize"] = UnitFontSize(unit, baseFont);
+        element.Parameters["lineWidth"] = NumValue(unit, "lineWidth", 2);
+        element.Visibility = UnitVisibility(unit);
+        element.Style = UnitStyle(unit);
+        element.Animation = UnitAnimation(unit);
+        switch (unit.Primitive)
+        {
+            case HudUnitPrimitive.Text:
+                element.Slots["shape"] = ShapeSlot("text");
+                element.Slots["value"] = ValueSlot(unit);
+                break;
+            case HudUnitPrimitive.Line:
+                element.Slots["shape"] = ShapeSlot("line");
+                element.Parameters["widthDeg"] = NumValue(unit, "dxDeg", 0);
+                break;
+            case HudUnitPrimitive.Polyline:
+                element.Slots["shape"] = ShapeSlot("polyline");
+                element.Slots["points"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Literal = Str(unit, "points", "") } };
+                if (!string.IsNullOrWhiteSpace(Str(unit, "rotationExpression", "")))
+                    element.Slots["rotation"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Expression = Str(unit, "rotationExpression", "") } };
+                element.Parameters["closed"] = Bool(unit, "closed") ? 1 : 0;
+                break;
+            case HudUnitPrimitive.Tape:
+                element.Slots["shape"] = ShapeSlot("tape");
+                element.Slots["value"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Expression = Str(unit, "valueExpression", "") } };
+                element.Slots["labelFormat"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Literal = Str(unit, "labelFormat", "0") } };
+                foreach (var key in new[]
+                         {
+                             "tickStep", "labelStep", "pixelsPerUnit", "heightDeg", "tickLenDeg", "labelGapDeg",
+                             "tickDir", "min", "max", "showCurrent", "showUnit", "showSecondary",
+                         })
+                    element.Parameters[key] = NumValue(unit, key, 0);
+                break;
+            default:
+                element.Slots["shape"] = ShapeSlot("text");
+                element.Slots["value"] = ValueSlot(unit);
+                break;
+        }
+    }
+
+    private static HudSlotDef ShapeSlot(string shape) => new()
+    {
+        Type = HudSlotType.Text,
+        Text = new HudTextSpec { Literal = shape },
+    };
+
+    private static HudSlotDef ValueSlot(HudUnitRecord unit)
+    {
+        var expr = Str(unit, "textExpression", "");
+        return new HudSlotDef
+        {
+            Type = HudSlotType.Text,
+            Text = string.IsNullOrWhiteSpace(expr)
+                ? new HudTextSpec { Literal = unit.Text ?? "" }
+                : new HudTextSpec { Expression = expr },
+        };
+    }
+
+    private static double UnitFontSize(HudUnitRecord unit, double baseFont) =>
+        NumValue(unit, "fontScale", 1.0) * baseFont;
+
+    private static HudVisibilitySpec? UnitVisibility(HudUnitRecord unit)
+    {
+        var expr = Str(unit, "visibleExpression", "");
+        if (!string.IsNullOrWhiteSpace(expr)) return new HudVisibilitySpec { Default = false, Expression = expr };
+        return unit.Visible ? null : new HudVisibilitySpec { Default = false };
+    }
+
+    private static HudStyleOverride? UnitStyle(HudUnitRecord unit)
+    {
+        var style = new HudStyleOverride
+        {
+            Color = StrOrNull(unit, "color"),
+            FontFamily = StrOrNull(unit, "fontFamily"),
+            FontWeight = StrOrNull(unit, "fontWeight"),
+            Opacity = unit.Data.ContainsKey("opacity") ? NumValue(unit, "opacity", 1) : null,
+        };
+        return style.Color is null && style.FontFamily is null && style.FontWeight is null && style.Opacity is null
+            ? null : style;
+    }
+
+    private static HudAnimationSpec? UnitAnimation(HudUnitRecord unit)
+    {
+        var mode = Str(unit, "animationMode", "");
+        if (string.IsNullOrWhiteSpace(mode)) return null;
+        return new HudAnimationSpec
+        {
+            Mode = mode,
+            Speed = NumValue(unit, "animationSpeed", 1.0),
+            Min = NumValue(unit, "animationMin", 0.2),
+            Max = NumValue(unit, "animationMax", 1.0),
+            Condition = StrOrNull(unit, "animationCondition"),
+        };
+    }
+
+    private static string Str(HudUnitRecord unit, string key, string fallback) =>
+        unit.Data.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value) ? value : fallback;
+
+    private static string? StrOrNull(HudUnitRecord unit, string key) =>
+        unit.Data.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value) ? value : null;
+
+    private static double NumValue(HudUnitRecord unit, string key, double fallback) =>
+        unit.Data.TryGetValue(key, out var value)
+        && double.TryParse(value, NumberStyles.Any, CultureInfo.InvariantCulture, out var parsed)
+            ? parsed : fallback;
+
+    private static bool Bool(HudUnitRecord unit, string key) =>
+        unit.Data.TryGetValue(key, out var value)
+        && (string.Equals(value, "true", StringComparison.OrdinalIgnoreCase) || value == "1");
+
+    private static string Num(double value) => value.ToString("0.######", CultureInfo.InvariantCulture);
+}

@@ -4,6 +4,7 @@
 
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using WtHud.Customization;
 
 namespace WtHud.Engine;
@@ -23,6 +24,7 @@ public static class HudProjectStore
         try
         {
             using var doc = JsonDocument.Parse(File.ReadAllText(layout));
+            if (doc.RootElement.TryGetProperty(HudProjectFiles.ShellKey, out _)) return true;
             return doc.RootElement.TryGetProperty("kind", out var kind)
                    && string.Equals(kind.GetString(), HudProjectFiles.LayoutKind, StringComparison.OrdinalIgnoreCase);
         }
@@ -46,16 +48,17 @@ public static class HudProjectStore
     private static HudProject LoadNew(string dataDir)
     {
         var warnings = new List<string>();
-        var layout = Read<HudProjectLayoutFile>(Path.Combine(dataDir, HudProjectFiles.LayoutFileName), warnings)
-                     ?? new HudProjectLayoutFile();
-        var modules = Read<HudModulesFile>(Path.Combine(dataDir, HudProjectFiles.ModulesFileName), warnings);
+        var layout = ReadWrapped<HudProjectLayoutFile>(Path.Combine(dataDir, HudProjectFiles.LayoutFileName),
+                         HudProjectFiles.ShellFormatLayout, warnings) ?? new HudProjectLayoutFile();
+        var modules = ReadWrapped<HudModulesFile>(Path.Combine(dataDir, HudProjectFiles.ModulesFileName),
+                          HudProjectFiles.ShellFormatModules, warnings);
         if (modules is null)
         {
             modules = new HudModulesFile();
             warnings.Add("缺少 hud-modules.json：布局内的模块引用将全部被忽略（仅提示，不报错）");
         }
-        var color = Read<HudColorProject>(Path.Combine(dataDir, HudProjectFiles.ColorFileName), warnings)
-                    ?? new HudColorProject();
+        var color = ReadWrapped<HudColorProject>(Path.Combine(dataDir, HudProjectFiles.ColorFileName),
+                        HudProjectFiles.ShellFormatColor, warnings) ?? new HudColorProject();
         if (color.Themes.Count == 0 && File.Exists(Path.Combine(dataDir, "hud-theme.json")))
         {
             var legacyTheme = Read<HudThemeFile>(Path.Combine(dataDir, "hud-theme.json"), warnings);
@@ -135,9 +138,12 @@ public static class HudProjectStore
     public static void Save(HudProject project, string dataDir)
     {
         Directory.CreateDirectory(dataDir);
-        Write(Path.Combine(dataDir, HudProjectFiles.LayoutFileName), project.Layout);
-        Write(Path.Combine(dataDir, HudProjectFiles.ModulesFileName), project.Modules);
-        Write(Path.Combine(dataDir, HudProjectFiles.ColorFileName), project.Color);
+        WriteWrapped(Path.Combine(dataDir, HudProjectFiles.LayoutFileName), project.Layout,
+            HudProjectFiles.ShellFormatLayout, project.Layout.SchemaVersion);
+        WriteWrapped(Path.Combine(dataDir, HudProjectFiles.ModulesFileName), project.Modules,
+            HudProjectFiles.ShellFormatModules, project.Modules.SchemaVersion);
+        WriteWrapped(Path.Combine(dataDir, HudProjectFiles.ColorFileName), project.Color,
+            HudProjectFiles.ShellFormatColor, project.Color.SchemaVersion);
     }
 
     public static List<string> Validate(HudProject project)
@@ -203,6 +209,51 @@ public static class HudProjectStore
             if (!File.Exists(source)) continue;
             File.Copy(source, Path.Combine(backup, name), overwrite: true);
         }
+    }
+
+    /// <summary>
+    /// New files are wrapped in a small recognisable shell:
+    /// { "wthud": { "format": "layout|modules|color", "version": N, "data": { ... } } }
+    /// Unwrapped new files are still accepted (migration from the first split-format pass).
+    /// </summary>
+    private static T? ReadWrapped<T>(string path, string expectedFormat, List<string> warnings) where T : class
+    {
+        if (!File.Exists(path)) return null;
+        var raw = File.ReadAllText(path);
+        try
+        {
+            using var doc = JsonDocument.Parse(raw);
+            if (doc.RootElement.TryGetProperty(HudProjectFiles.ShellKey, out var shell)
+                && shell.ValueKind == JsonValueKind.Object
+                && shell.TryGetProperty("data", out var data))
+            {
+                if (shell.TryGetProperty("format", out var fmt)
+                    && !string.Equals(fmt.GetString(), expectedFormat, StringComparison.OrdinalIgnoreCase))
+                    warnings.Add($"{Path.GetFileName(path)}: 壳子 format={fmt.GetString()}，期望 {expectedFormat}");
+                return JsonSerializer.Deserialize<T>(data.GetRawText(), HudProjectFiles.JsonOptions);
+            }
+            return JsonSerializer.Deserialize<T>(raw, HudProjectFiles.JsonOptions);
+        }
+        catch (Exception ex)
+        {
+            warnings.Add(Path.GetFileName(path) + " 解析失败: " + ex.Message);
+            return null;
+        }
+    }
+
+    private static void WriteWrapped<T>(string path, T value, string format, int version)
+    {
+        var data = JsonSerializer.SerializeToNode(value, HudProjectFiles.JsonOptions);
+        var shell = new JsonObject
+        {
+            ["wthud"] = new JsonObject
+            {
+                ["format"] = format,
+                ["version"] = version,
+                ["data"] = data,
+            },
+        };
+        File.WriteAllText(path, JsonSerializer.Serialize(shell, HudProjectFiles.JsonOptions));
     }
 
     private static T? Read<T>(string path, List<string> warnings) where T : class

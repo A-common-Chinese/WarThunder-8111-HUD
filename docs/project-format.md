@@ -8,6 +8,21 @@ hud-modules.json   engine-native module definitions (feature config or HudUnit l
 hud-color.json     themes, style overrides, text overrides
 ```
 
+Every file carries a small recognisable shell:
+
+```json
+{
+  "wthud": {
+    "format": "layout",
+    "version": 2,
+    "data": { "schemaVersion": 2, "kind": "wthud-layout", "...": "payload" }
+  }
+}
+```
+
+`format` is `layout` / `modules` / `color`; `version` is the payload schemaVersion. The loader
+also accepts unwrapped payloads from the first split-format pass (`kind` + payload at root).
+
 `hud-config.json`, `hud-variables.json`, `hud-units.json`, `mfd-pages.json`, `hud-features.json`
 remain separate runtime/engine files. The three-file project is not the old layout package;
 `hud-layout.json` no longer contains module bodies.
@@ -181,23 +196,25 @@ source package is not modified.
 
 Unsupported custom shapes are skipped with a warning (no crash).
 
-## 6. Status and next steps
+## 6. Status (implemented)
 
-Implemented in this step:
+- three-file models, shell envelope, load/save/detect (`hud-layout.json`, `hud-modules.json`, `hud-color.json`);
+- old package auto-convert + backup (`legacy-v1/`), CLI `projectconvert` / `projectvalidate`;
+- layout -> module resolution with warning-only missing modules (never errors);
+- engine project renderer (`HudProjectRenderer`):
+  - feature modules -> `EngineHeadingFeature` / `EngineAttitudeFeature` / `EngineBankScaleFeature` / `EngineFpmFeature` with target parameters; the pitch ladder reproduces the legacy module transform (rotate -> bbox scale -> offset) for every pitch/bank; heading/bank/FPM use the legacy layout offset; source label (`AHRS EST/GAME`) drawn at the legacy position;
+  - unit modules -> `HudPresentationLayer`: text expressions/visibility, color tokens, font weight/family, custom blink/pulse animation, rotated/dashed/open polylines, target tape (absolute tick grid, one-sided ticks, `labelFormat`), lines;
+  - layout placements -> anchor/offset/scale/order/enabled; missing module skipped;
+- target example converted in place; `legacy-v1/` keeps the old package; old package still auto-converts;
+- target parity: reference preview vs 1.0 engine render = **0 differing pixels** (pitch 8/bank 0); bank +15/-20 = 4 anti-alias pixels; replay frames use the project renderer (alert state from recording);
+- live overlay, `preview`, `replaypreview` all auto-detect a new package and render through the project renderer;
+- editor loads new projects through `HudProjectBridge` (new -> legacy UI model), saves only the three new files, and auto-converts old packages on load;
+- `AppPaths` no longer seeds legacy `hud-theme.json` / `hud-text.json` into a new project directory;
+- selftests: 784/784 (conversion, shell, missing-module tolerance, editor bridge round-trip);
+- preview variants: `all/stall/pullup/sink/gear/bingo/aoa/edge`, `deceleron/airbrakesteady/airbrakeout/airbrakein`, `WT_PREVIEW_NOTICE`, `WT_PREVIEW_NAV=0`.
 
-- new three-file models and load/save/detect (`hud-layout.json`, `hud-modules.json`, `hud-color.json`);
-- old package auto-convert + backup (`legacy-v1/`);
-- layout -> module resolution with warning-only missing modules;
-- converter for target custom modules and built-in feature parameters;
-- CLI `projectconvert` / `projectvalidate`;
-- selftests: conversion, missing-module tolerance, validation (783/783).
+Known boundaries:
 
-Still to wire (next step):
-
-- the new engine project renderer (`projectpreview`) and calibration of target built-in
-  feature parameters (`heading`, `pitchLadder`, `bankScale`, `fpm`) plus custom tape rotation/label
-  options in the presentation layer;
-- live overlay + `replaypreview` using the new project loader;
-- editor reading/writing the three files and showing missing-module warnings;
-- converting the shipped target example in place after renderer parity (until then the old
-  example stays renderable, and `projectconvert` produces the new-format copy).
+- `horizon` / `noseRef` remain disabled by design; the old pitch ladder's nose-ref bars are part of the `pitchLadder` feature.
+- Replay alert evaluation is approximate (overspeed/stall/AoA/gear/flaps/brake from recording; pull-up/sink-rate/bingo/notice not inferred; A-10 hides brake without key state).
+- Old feature modules other than the four target ones (speedTape/altTape/dataBlock/bottomAlerts/...) are converted as feature definitions but the project renderer currently only implements heading/pitchLadder/bankScale/fpm; enabling them in a new project is skipped. Default old HUD still uses the legacy renderer.

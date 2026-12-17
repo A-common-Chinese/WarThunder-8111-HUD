@@ -212,8 +212,20 @@ public static class HudLegacyProjectConverter
             }
             case "line":
             {
+                // Legacy custom line parts are anchored to the module's outer edge: with a
+                // left-anchored module the underline sits at the module edge, right-anchored
+                // at the right edge. Reproduce the measured offset so target accel/vy lines
+                // land where the legacy renderer drew them.
                 record.Primitive = HudUnitPrimitive.Line;
-                record.Placement.OffsetXDeg = x - width * 0.5;
+                double moduleWidth = module.Parameters.GetValueOrDefault("widthDeg", 0);
+                double dir = module.Anchor switch
+                {
+                    HudAnchor.TopLeft or HudAnchor.MiddleLeft or HudAnchor.BottomLeft => -1,
+                    HudAnchor.TopRight or HudAnchor.MiddleRight or HudAnchor.BottomRight => 1,
+                    _ => 0,
+                };
+                double centerX = x + dir * (moduleWidth - width) * 0.5;
+                record.Placement.OffsetXDeg = centerX - width * 0.5;
                 record.Data["dxDeg"] = Num(width);
                 record.Data["dyDeg"] = "0";
                 record.Data["lineWidth"] = Num(lineWidth);

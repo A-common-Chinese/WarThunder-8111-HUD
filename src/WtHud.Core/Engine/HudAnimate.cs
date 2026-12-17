@@ -19,9 +19,11 @@ public readonly record struct HudAnimationTransform(
 /// </summary>
 public static class HudAnimate
 {
-    public static HudAnimationTransform Evaluate(string? animationId, HudPresentationContext context)
+    public static HudAnimationTransform Evaluate(string? animationId, HudPresentationContext context) =>
+        EvaluateSpec(HudAnimationPresets.Create(animationId), context);
+
+    private static HudAnimationTransform EvaluateSpec(HudAnimationSpec? spec, HudPresentationContext context)
     {
-        var spec = HudAnimationPresets.Create(animationId);
         if (spec is null) return HudAnimationTransform.Identity;
         if (!string.IsNullOrWhiteSpace(spec.Condition))
         {
@@ -73,8 +75,14 @@ public static class HudAnimate
 
     public static void Apply(List<HudPrim> prims, HudUnit unit, HudPresentationContext context)
     {
-        if (prims.Count == 0 || string.IsNullOrWhiteSpace(unit.AnimationId)) return;
-        var transform = Evaluate(unit.AnimationId, context);
+        if (prims.Count == 0) return;
+        HudAnimationSpec? spec;
+        if (!string.IsNullOrWhiteSpace(unit.AnimationId))
+            spec = HudAnimationPresets.Create(unit.AnimationId);
+        else
+            spec = CustomSpec(unit);
+        if (spec is null) return;
+        var transform = EvaluateSpec(spec, context);
         if (transform.Opacity <= 0)
         {
             prims.Clear();
@@ -110,5 +118,20 @@ public static class HudAnimate
             prim.Color = new HudColor(c.R, c.G, c.B,
                 (byte)Math.Clamp((int)(c.A * transform.Opacity), 0, 255));
         }
+    }
+
+    private static HudAnimationSpec? CustomSpec(HudUnit unit)
+    {
+        if (!unit.Data.TryGetValue("animationMode", out var mode) || string.IsNullOrWhiteSpace(mode.AsText()))
+            return null;
+        var spec = new HudAnimationSpec
+        {
+            Mode = mode.AsText(),
+            Speed = unit.Data.TryGetValue("animationSpeed", out var speed) ? speed.AsNumber() : 1.0,
+            Min = unit.Data.TryGetValue("animationMin", out var min) ? min.AsNumber() : 0.2,
+            Max = unit.Data.TryGetValue("animationMax", out var max) ? max.AsNumber() : 1.0,
+            Condition = unit.Data.TryGetValue("animationCondition", out var cond) ? cond.AsText() : null,
+        };
+        return spec.Mode.Equals("none", StringComparison.OrdinalIgnoreCase) ? null : spec;
     }
 }
