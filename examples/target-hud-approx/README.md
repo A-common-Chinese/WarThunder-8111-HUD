@@ -3,11 +3,12 @@
 This directory is the reference target layout, stored in the **1.0 project format**:
 
 ```text
-hud-layout.json    placements only (references modules by id)
-hud-modules.json   engine-native modules: feature (heading/pitchLadder/bankScale/fpm) + units
-hud-color.json     theme + style overrides + text overrides
-hud-config.json    runtime config (verticalFovDeg=45, rollCouplingMode=auto, alert thresholds)
-legacy-v1/         the old single-file layout package (auto-converter source/backup)
+hud-layout.hudlayout    placements only (references modules by id)
+hud-modules.hudmodules  engine-native modules: feature (heading/pitchLadder/bankScale/fpm) + units
+                        and text overrides (texts / textOverrides live here, not in color)
+hud-color.hudcolor      theme + style overrides only (colors)
+hud-config.json         runtime config (verticalFovDeg=45, rollCouplingMode=auto, alert thresholds)
+legacy-v1/              the old single-file layout package (auto-converter source/backup)
 ```
 
 Each JSON file has a small recognisable shell:
@@ -22,8 +23,13 @@ Each JSON file has a small recognisable shell:
 }
 ```
 
-`format` is `layout` / `modules` / `color`; unwrapped files from the first split-format pass are
-still accepted.
+`format` is `layout` / `modules` / `color`; unwrapped files and the old split `.json` names are
+still accepted. A single-file package (`.wthudpkg`, `format: "package"`) carries all three parts:
+
+```powershell
+WtHud.exe projectpack layout1.wthudpkg examples\target-hud-approx
+WtHud.exe projectunpack layout1.wthudpkg restored
+```
 
 ## Preview / replay
 
@@ -91,9 +97,12 @@ never fail validation.
 
 ## Editor
 
-The editor loads new projects through `HudProjectBridge` (new ↔ legacy UI model) and saves the
-three new files only. `hud-theme.json` / `hud-text.json` are no longer written for a new project;
-old packages are auto-converted when opened.
+The editor loads new projects through `HudProjectBridge` (new ↔ legacy UI model) and saves only
+the three dedicated-extension files. `导出配置 → 完整配置…` asks for a custom base name (e.g.
+`布局1`) and writes `布局1.hudlayout` / `布局1.hudmodules` / `布局1.hudcolor`;
+`导出配置 → 单文件包…` writes a `.wthudpkg`. Import filters by extension and accepts old `.json`.
+Text overrides are saved inside the modules file; the color file only carries colors/theme.
+Old packages are auto-converted when opened.
 
 ## Known boundaries
 

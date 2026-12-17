@@ -60,6 +60,46 @@ public static partial class Program
         return errors.Count == 0 ? 0 : 3;
     }
 
+    private static int ProjectPack(string[] args)
+    {
+        if (args.Length < 2)
+        {
+            Console.Error.WriteLine("usage: WtHud.exe projectpack <out.wthudpkg> [dataDir]");
+            return 2;
+        }
+        var outPath = args[1];
+        if (!outPath.EndsWith(HudProjectFiles.PackageExtension, StringComparison.OrdinalIgnoreCase))
+            outPath += HudProjectFiles.PackageExtension;
+        var dir = args.Length > 2 ? args[2] : WtHud.AppPaths.DataDirectory;
+        var project = HudProjectStore.Load(dir, persistConverted: false);
+        foreach (var warning in project.Warnings) Console.WriteLine("warn: " + warning);
+        var errors = HudProjectStore.Validate(project);
+        foreach (var error in errors) Console.Error.WriteLine("error: " + error);
+        if (errors.Count > 0) return 3;
+        HudProjectStore.SavePackage(project, outPath);
+        Console.WriteLine($"packed {project.Layout.Placements.Count} placements / {project.Modules.Modules.Count} modules / {project.Modules.Texts.Count} texts -> {outPath}");
+        return 0;
+    }
+
+    private static int ProjectUnpack(string[] args)
+    {
+        if (args.Length < 2 || !File.Exists(args[1]))
+        {
+            Console.Error.WriteLine("usage: WtHud.exe projectunpack <in.wthudpkg> [outDir]");
+            return 2;
+        }
+        var outDir = args.Length > 2 ? args[2] : Path.GetDirectoryName(Path.GetFullPath(args[1]))!;
+        var project = HudProjectStore.LoadPackage(args[1]);
+        foreach (var warning in project.Warnings) Console.WriteLine("warn: " + warning);
+        var errors = HudProjectStore.Validate(project);
+        foreach (var error in errors) Console.Error.WriteLine("error: " + error);
+        if (errors.Count > 0) return 3;
+        Directory.CreateDirectory(outDir);
+        HudProjectStore.Save(project, outDir);
+        Console.WriteLine($"unpacked -> {outDir}  ({HudProjectFiles.LayoutFileName} / {HudProjectFiles.ModulesFileName} / {HudProjectFiles.ColorFileName})");
+        return 0;
+    }
+
     private static int ProjectValidate(string[] args)
     {
         var dir = args.Length > 1 ? args[1] : WtHud.AppPaths.DataDirectory;

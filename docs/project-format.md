@@ -1,14 +1,16 @@
-﻿# 1.0 Project Format (layout / modules / color)
+﻿# 1.0 Project Format (layout / modules / color / package)
 
-The 1.0 engine uses a three-part project. Each part can be stored, copied and imported on its own:
+The 1.0 engine uses a three-part project with dedicated file extensions. Each part can be
+stored, renamed, copied and imported on its own; export names are free (`布局1.hudlayout`):
 
 ```text
-hud-layout.json    placements only: which module goes where, enabled/order/groups/profiles
-hud-modules.json   engine-native module definitions (feature config or HudUnit list)
-hud-color.json     themes, style overrides, text overrides
+hud-layout.hudlayout    placements only: which module goes where, enabled/order/groups/profiles
+hud-modules.hudmodules  engine-native module definitions + text overrides
+hud-color.hudcolor      themes + style overrides only (no text)
 ```
 
-Every file carries a small recognisable shell:
+Text overrides live in the **modules** part (`texts` / `textOverrides`); the color part is
+colors/theme only. Every file carries a recognisable shell:
 
 ```json
 {
@@ -20,14 +22,27 @@ Every file carries a small recognisable shell:
 }
 ```
 
-`format` is `layout` / `modules` / `color`; `version` is the payload schemaVersion. The loader
-also accepts unwrapped payloads from the first split-format pass (`kind` + payload at root).
+`format` is `layout` / `modules` / `color`; `version` is the payload schemaVersion.
+A single-file package uses `format: "package"` and extension `.wthudpkg`:
 
-`hud-config.json`, `hud-variables.json`, `hud-units.json`, `mfd-pages.json`, `hud-features.json`
-remain separate runtime/engine files. The three-file project is not the old layout package;
-`hud-layout.json` no longer contains module bodies.
+```json
+{
+  "wthud": {
+    "format": "package",
+    "version": 1,
+    "data": { "layout": { "...": "..." }, "modules": { "...": "..." }, "color": { "...": "..." } }
+  }
+}
+```
 
-## 1. `hud-layout.json` (schemaVersion 2, kind `wthud-layout`)
+The extension is the fast type discriminator (`*.hudlayout` / `*.hudmodules` / `*.hudcolor` /
+`*.wthudpkg`); the shell format is the content check. Imports by extension, and a mismatch
+between extension and shell format is reported. Old `.json` names (`hud-layout.json`,
+`hud-modules.json`, `hud-color.json`) and unwrapped split payloads stay readable; the old
+legacy single-file package is auto-converted. `hud-config.json`, `hud-variables.json`,
+`hud-units.json`, `mfd-pages.json`, `hud-features.json` remain separate runtime/engine files.
+
+## 1. `hud-layout.hudlayout` (schemaVersion 2, kind `wthud-layout`)
 
 ```json
 {
@@ -55,12 +70,12 @@ remain separate runtime/engine files. The three-file project is not the old layo
 }
 ```
 
-A placement only references a module by id (`module`); the definition lives in `hud-modules.json`.
-`profiles[].modules` still overrides placement fields by placement id.
+A placement only references a module by id (`module`); the definition lives in
+`hud-modules.hudmodules`. `profiles[].modules` still overrides placement fields by placement id.
 
 ### Missing module rule
 
-The loader resolves every placement against `hud-modules.json`:
+The loader resolves every placement against the modules part:
 
 ```text
 placement.module not found
@@ -74,11 +89,11 @@ A layout can therefore be imported without its module library (or with only part
 editor/`projectvalidate` reports the missing ids; nothing crashes and nothing is silently
 invented.
 
-## 2. `hud-modules.json` (schemaVersion 1, kind `wthud-modules`)
+## 2. `hud-modules.hudmodules` (schemaVersion 2, kind `wthud-modules`)
 
 ```json
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "kind": "wthud-modules",
   "modules": {
     "heading": {
@@ -107,7 +122,9 @@ invented.
         }
       ]
     }
-  }
+  },
+  "texts": {},
+  "textOverrides": {}
 }
 ```
 
@@ -120,9 +137,11 @@ Module kinds:
   (`Text`, `Line`, `Polyline`, `Box`, `Bracket`, `Marker`, `Circle`, `Tape`, `Gauge`), expressions,
   visibility, color tokens and animations. Legacy custom modules are converted to this form.
 
-No legacy `slots`/`elements`/custom shape body is stored in the new module file.
+`texts` / `textOverrides` are the old `hud-text.json` content (global + per-airframe text overrides).
+They are saved with the modules file; the color file no longer carries text. Old split color files
+that still contain `texts` are migrated into modules on load.
 
-## 3. `hud-color.json` (schemaVersion 2, kind `wthud-color`)
+## 3. `hud-color.hudcolor` (schemaVersion 2, kind `wthud-color`)
 
 ```json
 {
@@ -137,32 +156,30 @@ No legacy `slots`/`elements`/custom shape body is stored in the new module file.
       "colors": { "ink": "#E6F4FF", "warn": "#FFB347", "danger": "#FF5A3C" }
     }
   },
-  "overrides": {},
-  "texts": {},
-  "textOverrides": {}
+  "overrides": {}
 }
 ```
 
-`hud-theme.json` and `hud-text.json` are folded into this part. A theme can be selected per
-profile (`profiles[].theme`).
+Colors only. A theme can be selected per profile (`profiles[].theme`).
 
 ## 4. Legacy auto-conversion
 
 `HudProjectStore.Load(dir)` detects the package type:
 
 ```text
-hud-modules.json exists, or hud-layout.json has kind=wthud-layout
-  -> load as new three-file project
+new .hudlayout/.hudmodules/.hudcolor files exist, or old split .json with wthud shell/kind
+  -> load as new three-file project (old split names are migrated on save)
 
 else if old hud-layout.json exists (old schema with module bodies)
   -> convert automatically:
        old built-in modules -> feature modules (parameters copied)
        old custom modules   -> units (text/line/polyline/tape; elements + visibility/animation)
-       old theme/text/color -> hud-color.json
+       old theme/color      -> hud-color.hudcolor
+       old text             -> hud-modules.hudmodules (texts/textOverrides)
        old module placement -> placements[]
   -> backup old layout/theme/text/color to legacy-v1/
-  -> write hud-layout.json / hud-modules.json / hud-color.json
-  -> delete old hud-theme.json / hud-text.json
+  -> write the three dedicated-extension files
+  -> delete old hud-layout.json / hud-theme.json / hud-text.json / hud-color.json
   -> warnings: detection + backup path
 ```
 
@@ -171,8 +188,10 @@ Old `hud-config.json` is left untouched (runtime thresholds/FOV/roll coupling ar
 CLI:
 
 ```powershell
-WtHud.exe projectconvert [dataDir] [outDir]   # convert old package; add --force not needed
+WtHud.exe projectconvert [dataDir] [outDir]   # convert old package; in-place or to outDir
 WtHud.exe projectvalidate [dataDir]           # warnings for missing modules; errors for bad structure
+WtHud.exe projectpack <out.wthudpkg> [dataDir]    # export single-file package
+WtHud.exe projectunpack <in.wthudpkg> [outDir]    # unpack package to three files
 ```
 
 `projectconvert` with an explicit different `outDir` copies the legacy files there first, so the
@@ -191,26 +210,43 @@ source package is not modified.
 | module/element `style` | `data.color` token/hex, `fontWeight`, `opacity`, `fontScale` |
 | element `animation` | `animationMode/Speed/Min/Max/Condition` (engine custom animation) |
 | module anchor/size/offset | placement `anchor/widthDeg/heightDeg/offset`; unit offsets are relative to the module origin |
-| `hud-theme.json` + `hud-text.json` (+ `hud-color.json`) | `hud-color.json` themes/overrides/texts |
+| `hud-theme.json` / `hud-text.json` / `hud-color.json` | `hud-color.hudcolor` themes/overrides + `hud-modules.hudmodules` texts |
 | old disabled modules | kept as placements with `enabled=false` + module definitions |
 
 Unsupported custom shapes are skipped with a warning (no crash).
 
-## 6. Status (implemented)
+## 6. Editor export / import
 
-- three-file models, shell envelope, load/save/detect (`hud-layout.json`, `hud-modules.json`, `hud-color.json`);
-- old package auto-convert + backup (`legacy-v1/`), CLI `projectconvert` / `projectvalidate`;
+File menu `导出配置`:
+
+- **完整配置…** — asks for a custom base name (`布局1`), writes
+  `布局1.hudlayout` + `布局1.hudmodules` + `布局1.hudcolor` into the chosen folder;
+- **单文件包…** — asks for a custom name, writes `<name>.wthudpkg` (layout + modules + color in one shell);
+- **自定义范围…** — choose layout/modules/color, then the same custom base name;
+- **仅布局… / 仅模块… / 仅颜色…** — single file with the dedicated extension; modules include texts.
+
+`读取配置…` filters `*.hudlayout;*.hudmodules;*.hudcolor;*.wthudpkg` first (old `*.json`
+remains accepted). The extension selects the content; the shell format is checked. Package
+import lets you choose layout/modules/color; missing modules only warn + skip. Importing modules
+replaces the text overrides (text belongs to modules). Built-in files in the data directory
+(`hud-layout.hudlayout` etc.) are never overwritten by exports.
+
+## 7. Status (implemented)
+
+- three-file models with dedicated extensions + shell envelope; single-file `.wthudpkg` package;
+- old package auto-convert + backup (`legacy-v1/`), old `.json` split compatibility;
 - layout -> module resolution with warning-only missing modules (never errors);
+- text overrides stored in modules; color only colors; old color texts migrate to modules;
 - engine project renderer (`HudProjectRenderer`):
   - feature modules -> `EngineHeadingFeature` / `EngineAttitudeFeature` / `EngineBankScaleFeature` / `EngineFpmFeature` with target parameters; the pitch ladder reproduces the legacy module transform (rotate -> bbox scale -> offset) for every pitch/bank; heading/bank/FPM use the legacy layout offset; source label (`AHRS EST/GAME`) drawn at the legacy position;
   - unit modules -> `HudPresentationLayer`: text expressions/visibility, color tokens, font weight/family, custom blink/pulse animation, rotated/dashed/open polylines, target tape (absolute tick grid, one-sided ticks, `labelFormat`), lines;
   - layout placements -> anchor/offset/scale/order/enabled; missing module skipped;
-- target example converted in place; `legacy-v1/` keeps the old package; old package still auto-converts;
+- target example migrated to `*.hudlayout / *.hudmodules / *.hudcolor`; `legacy-v1/` keeps the old package;
 - target parity: reference preview vs 1.0 engine render = **0 differing pixels** (pitch 8/bank 0); bank +15/-20 = 4 anti-alias pixels; replay frames use the project renderer (alert state from recording);
-- live overlay, `preview`, `replaypreview` all auto-detect a new package and render through the project renderer;
-- editor loads new projects through `HudProjectBridge` (new -> legacy UI model), saves only the three new files, and auto-converts old packages on load;
+- live overlay, `preview`, `replaypreview` auto-detect a new package and render through the project renderer;
+- editor loads new projects through `HudProjectBridge` (new -> legacy UI model), saves only the three new files, auto-converts old packages, exports with custom names / three files / `.wthudpkg`, imports by extension/package;
 - `AppPaths` no longer seeds legacy `hud-theme.json` / `hud-text.json` into a new project directory;
-- selftests: 784/784 (conversion, shell, missing-module tolerance, editor bridge round-trip);
+- selftests: 786/786 (conversion, shell, text-in-modules, package round-trip, custom-name suffix, editor bridge);
 - preview variants: `all/stall/pullup/sink/gear/bingo/aoa/edge`, `deceleron/airbrakesteady/airbrakeout/airbrakein`, `WT_PREVIEW_NOTICE`, `WT_PREVIEW_NAV=0`.
 
 Known boundaries:

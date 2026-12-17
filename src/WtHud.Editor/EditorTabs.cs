@@ -70,7 +70,7 @@ public sealed class TextEditorWindow : Window
     public TextEditorWindow(HudCustomizationSet set)
     {
         _set = set;
-        Title = "全部文本 · hud-text.json";
+        Title = "全部文本 · 随模块保存（hud-modules.hudmodules）";
         Width = 900;
         Height = 650;
         Background = EditorUi.Background;
@@ -143,7 +143,7 @@ public sealed class ThemeEditorWindow : Window
     public ThemeEditorWindow(HudCustomizationSet set)
     {
         _set = set;
-        Title = "全局主题 · hud-theme.json";
+        Title = "全局主题 · hud-color.hudcolor";
         Width = 820;
         Height = 620;
         Background = EditorUi.Background;

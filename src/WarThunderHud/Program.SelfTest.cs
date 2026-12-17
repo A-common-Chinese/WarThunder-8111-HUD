@@ -5035,7 +5035,7 @@ public static partial class Program
                 },
             },
         };
-        File.WriteAllText(Path.Combine(projectDir, HudProjectFiles.LayoutFileName),
+        File.WriteAllText(Path.Combine(projectDir, HudProjectFiles.LegacyLayoutFileName),
             System.Text.Json.JsonSerializer.Serialize(oldProjectLayout, HudProjectFiles.JsonOptions));
         File.WriteAllText(Path.Combine(projectDir, "hud-theme.json"),
             System.Text.Json.JsonSerializer.Serialize(new HudThemeFile
@@ -5043,7 +5043,7 @@ public static partial class Program
                 Themes = { ["default"] = new HudThemeTokens { FontFamily = "Consolas", FontSize = 16 } },
             }, HudProjectFiles.JsonOptions));
         File.WriteAllText(Path.Combine(projectDir, "hud-text.json"),
-            System.Text.Json.JsonSerializer.Serialize(new HudTextFile(), HudProjectFiles.JsonOptions));
+            System.Text.Json.JsonSerializer.Serialize(new HudTextFile { Texts = { ["demo.label"] = "TEXT" } }, HudProjectFiles.JsonOptions));
         var convertedProject = HudProjectStore.Load(projectDir, persistConverted: true);
         bool convertedFiles = File.Exists(Path.Combine(projectDir, HudProjectFiles.ModulesFileName))
             && File.Exists(Path.Combine(projectDir, HudProjectFiles.ColorFileName))
@@ -5064,6 +5064,9 @@ public static partial class Program
             && File.ReadAllText(Path.Combine(projectDir, HudProjectFiles.LayoutFileName)).Contains("\"wthud\"")
             && File.ReadAllText(Path.Combine(projectDir, HudProjectFiles.ModulesFileName)).Contains("\"format\": \"modules\"")
             && File.ReadAllText(Path.Combine(projectDir, HudProjectFiles.ColorFileName)).Contains("\"format\": \"color\"")
+            && !File.ReadAllText(Path.Combine(projectDir, HudProjectFiles.ColorFileName)).Contains("demo.label")
+            && convertedProject.Modules.Texts.TryGetValue("demo.label", out var movedText) && movedText == "TEXT"
+            && convertedProject.Modules.SchemaVersion == HudModulesFile.CurrentSchemaVersion
             && HudProjectStore.Validate(convertedProject).Count == 0);
         // Remove one referenced module; loading must warn + skip, never error.
         var modulesPath = Path.Combine(projectDir, HudProjectFiles.ModulesFileName);
@@ -5088,7 +5091,7 @@ public static partial class Program
         // files and old packages auto-convert on load.
         var bridgeDir = Path.Combine(Path.GetTempPath(), "wthud-bridge-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(bridgeDir);
-        File.WriteAllText(Path.Combine(bridgeDir, HudProjectFiles.LayoutFileName),
+        File.WriteAllText(Path.Combine(bridgeDir, HudProjectFiles.LegacyLayoutFileName),
             System.Text.Json.JsonSerializer.Serialize(oldProjectLayout, HudProjectFiles.JsonOptions));
         File.WriteAllText(Path.Combine(bridgeDir, "hud-theme.json"),
             System.Text.Json.JsonSerializer.Serialize(new HudThemeFile
@@ -5096,7 +5099,7 @@ public static partial class Program
                 Themes = { ["default"] = new HudThemeTokens { FontFamily = "Consolas", FontSize = 16 } },
             }, HudProjectFiles.JsonOptions));
         File.WriteAllText(Path.Combine(bridgeDir, "hud-text.json"),
-            System.Text.Json.JsonSerializer.Serialize(new HudTextFile(), HudProjectFiles.JsonOptions));
+            System.Text.Json.JsonSerializer.Serialize(new HudTextFile { Texts = { ["demo.label"] = "TEXT" } }, HudProjectFiles.JsonOptions));
         var bridgeSet = HudProjectBridge.LoadEditorSet(bridgeDir);
         bridgeSet.Layout.Modules["heading"].Parameters["labelEveryDeg"] = 12;
         var bridgeSaveError = bridgeSet.SaveAll();
@@ -5107,9 +5110,35 @@ public static partial class Program
             && bridgeSet.Layout.Modules.ContainsKey("demo.w")
             && Math.Abs(bridgeReloaded.Modules.Modules["heading"].Parameters["labelEveryDeg"] - 12) < 1e-9
             && bridgeReloaded.Modules.Modules["demo.w"].Units[0].Data["rotationExpression"] == "bank"
+            && File.Exists(Path.Combine(bridgeDir, HudProjectFiles.LayoutFileName))
+            && File.Exists(Path.Combine(bridgeDir, HudProjectFiles.ModulesFileName))
+            && File.Exists(Path.Combine(bridgeDir, HudProjectFiles.ColorFileName))
             && !File.Exists(Path.Combine(bridgeDir, "hud-theme.json"))
             && !File.Exists(Path.Combine(bridgeDir, "hud-text.json"))
+            && !File.Exists(Path.Combine(bridgeDir, HudProjectFiles.LegacyLayoutFileName))
             && HudProjectStore.Validate(bridgeReloaded).Count == 0);
+
+        // Single-file package: one .wthudpkg keeps layout + modules (with texts) + color.
+        var packagePath = Path.Combine(bridgeDir, "demo" + HudProjectFiles.PackageExtension);
+        HudProjectStore.SavePackage(HudProjectBridge.ProjectFromSet(bridgeSet), packagePath);
+        var packageProject = HudProjectStore.LoadPackage(packagePath);
+        Check("engine project: single-file .wthudpkg package round-trips",
+            File.ReadAllText(packagePath).Contains("\"format\": \"package\"")
+            && packageProject.Layout.Placements.Count == bridgeReloaded.Layout.Placements.Count
+            && packageProject.Modules.Modules.ContainsKey("demo.w")
+            && packageProject.Modules.Texts.TryGetValue("demo.label", out var packageText) && packageText == "TEXT"
+            && HudProjectStore.Validate(packageProject).Count == 0
+            && HudProjectStore.DetectFileKind(packagePath) == "package"
+            && HudProjectStore.DetectFileKind(Path.Combine(bridgeDir, HudProjectFiles.LayoutFileName)) == "layout"
+            && HudProjectStore.DetectFileKind(Path.Combine(bridgeDir, HudProjectFiles.ModulesFileName)) == "modules"
+            && HudProjectStore.DetectFileKind(Path.Combine(bridgeDir, HudProjectFiles.ColorFileName)) == "color"
+            && HudProjectBridge.ToLegacySet(new HudProject { Modules = bridgeReloaded.Modules }, bridgeDir)
+                .Layout.Modules.ContainsKey("demo.w"));
+        var customNamePath = Path.Combine(bridgeDir, "布局1.hudlayout");
+        HudProjectStore.SaveLayoutFile(customNamePath, bridgeReloaded.Layout);
+        Check("engine project: custom base name + dedicated suffix identifies layout",
+            HudProjectStore.DetectFileKind(customNamePath) == "layout"
+            && HudProjectStore.LoadLayoutFile(customNamePath)?.Placements.Count == bridgeReloaded.Layout.Placements.Count);
 
         // A-10 deceleron airbrake follows the key, shows steady "AIR BRAKE", never transit/blink.
         var a10Options = new HudOptions

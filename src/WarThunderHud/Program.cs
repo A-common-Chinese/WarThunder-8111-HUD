@@ -86,6 +86,10 @@ public static partial class Program
                 return ProjectConvert(args);
             case "projectvalidate":
                 return ProjectValidate(args);
+            case "projectpack":
+                return ProjectPack(args);
+            case "projectunpack":
+                return ProjectUnpack(args);
             case "enginedump":
                 return EngineDump(args);
             case "engineexport":
@@ -111,7 +115,7 @@ public static partial class Program
             case "formationsim":
                 return FormationSim(args);
             default:
-                Console.WriteLine("usage: WtHud                       # start the HUD overlay (default)\n         WtHud overlay [seconds] [demo]\n         WtHud probe [seconds] | replay <file> [speed] | replaypreview <file> <outDir> [w] [h] [count] [t0] [t1] | preview <out.png> [w] [h] [variant] | selftest | fusiontest | formationsim | dumpgeo | customdump [dir] [vehicle] | customedit | projectconvert [dataDir] [outDir] | projectvalidate [dataDir] | enginepreview <out.png> [w] [h] [units.json] | engineexport <units.json> [formation|tapes] | engineinstall <units.json> [dataDir] | enginevalidate <units.json> | mfdpageexport [mfd-pages.json] | mfdcatalog [mfd-catalog.json] | engineexamples [dir] | enginedump [legacy|formation|tapes]");
+                Console.WriteLine("usage: WtHud                       # start the HUD overlay (default)\n         WtHud overlay [seconds] [demo]\n         WtHud probe [seconds] | replay <file> [speed] | replaypreview <file> <outDir> [w] [h] [count] [t0] [t1] | preview <out.png> [w] [h] [variant] | selftest | fusiontest | formationsim | dumpgeo | customdump [dir] [vehicle] | customedit | projectconvert [dataDir] [outDir] | projectvalidate [dataDir] | projectpack <out.wthudpkg> [dataDir] | projectunpack <in.wthudpkg> [outDir] | enginepreview <out.png> [w] [h] [units.json] | engineexport <units.json> [formation|tapes] | engineinstall <units.json> [dataDir] | enginevalidate <units.json> | mfdpageexport [mfd-pages.json] | mfdcatalog [mfd-catalog.json] | engineexamples [dir] | enginedump [legacy|formation|tapes]");
                 return 2;
         }
     }

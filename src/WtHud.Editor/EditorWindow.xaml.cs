@@ -9,6 +9,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using WtHud.Customization;
+using WtHud.Engine;
 using WtHud.Hud;
 
 namespace WtHud.UI.EditorWpf;
@@ -150,13 +151,141 @@ public sealed partial class EditorWindow : System.Windows.Window
             item.Click += (_, _) => action();
             menu.Items.Add(item);
         }
-        Add("完整配置（布局 + 颜色 + 文本）", () => ExportBundle(true, true, true));
-        Add("自定义导出…", ShowExportRange);
-        Add("仅布局", () => ExportStandalone("layout"));
-        Add("仅颜色", () => ExportStandalone("color"));
-        Add("仅文本", () => ExportStandalone("text"));
+        Add("完整配置…（布局 + 模块 + 颜色）", ExportFullProject);
+        Add("单文件包…（.wthudpkg）", ExportPackage);
+        Add("自定义范围…", ShowExportRange);
+        Add("仅布局（.hudlayout）", () => ExportStandalone("layout"));
+        Add("仅模块（.hudmodules）", () => ExportStandalone("modules"));
+        Add("仅颜色（.hudcolor）", () => ExportStandalone("color"));
         menu.PlacementTarget = (Button)sender;
         menu.IsOpen = true;
+    }
+
+    private static string StripKnownExtension(string name)
+    {
+        foreach (var ext in new[] { ".hudlayout", ".hudmodules", ".hudcolor", ".wthudpkg", ".json" })
+            if (name.EndsWith(ext, StringComparison.OrdinalIgnoreCase))
+                return name[..^ext.Length];
+        return name;
+    }
+
+    private string PromptExportBase(string title, string initial)
+    {
+        var value = PromptText(title, "文件名（不需要写后缀；例如：布局1）", initial);
+        return string.IsNullOrWhiteSpace(value) ? "" : StripKnownExtension(value.Trim());
+    }
+
+    private bool ConfirmOverwrite(IEnumerable<string> paths)
+    {
+        foreach (var path in paths)
+        {
+            if (!File.Exists(path)) continue;
+            var answer = System.Windows.MessageBox.Show(
+                "文件已存在，是否覆盖？\n" + path, "导出配置",
+                MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (answer != MessageBoxResult.Yes) return false;
+        }
+        return true;
+    }
+
+    private void ExportFullProject() => ExportParts(true, true, true);
+
+    private void ExportPackage()
+    {
+        var baseName = PromptExportBase("导出单文件包", _project?.Name ?? "hud-project");
+        if (string.IsNullOrWhiteSpace(baseName)) return;
+        var dir = PromptFolder("选择单文件包输出目录");
+        if (dir is null) return;
+        var path = Path.Combine(dir, baseName + HudProjectFiles.PackageExtension);
+        if (!ConfirmOverwrite(new[] { path })) return;
+        try
+        {
+            HudProjectStore.SavePackage(HudProjectBridge.ProjectFromSet(_set), path);
+            StatusText.Text = "已导出单文件包：" + Path.GetFileName(path);
+        }
+        catch (Exception ex)
+        {
+            System.Windows.MessageBox.Show("导出单文件包失败：" + ex.Message, "导出配置",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private string? PromptFolder(string title)
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = title };
+        return dialog.ShowDialog() == true ? dialog.FolderName : null;
+    }
+
+    private void ExportParts(bool layout, bool modules, bool color)
+    {
+        var baseName = PromptExportBase("导出配置", _project?.Name ?? "hud-project");
+        if (string.IsNullOrWhiteSpace(baseName)) return;
+        var dir = PromptFolder("选择导出目录");
+        if (dir is null) return;
+        try
+        {
+            var project = HudProjectBridge.ProjectFromSet(_set);
+            var written = new List<string>();
+            if (layout)
+            {
+                var path = Path.Combine(dir, baseName + ".hudlayout");
+                if (!ConfirmOverwrite(new[] { path })) return;
+                HudProjectStore.SaveLayoutFile(path, project.Layout);
+                written.Add(Path.GetFileName(path));
+            }
+            if (modules)
+            {
+                var path = Path.Combine(dir, baseName + ".hudmodules");
+                if (!ConfirmOverwrite(new[] { path })) return;
+                HudProjectStore.SaveModulesFile(path, project.Modules);
+                written.Add(Path.GetFileName(path));
+            }
+            if (color)
+            {
+                var path = Path.Combine(dir, baseName + ".hudcolor");
+                if (!ConfirmOverwrite(new[] { path })) return;
+                HudProjectStore.SaveColorFile(path, project.Color);
+                written.Add(Path.GetFileName(path));
+            }
+            StatusText.Text = "已导出：" + string.Join("、", written);
+        }
+        catch (Exception ex)
+        {
+            System.Windows.MessageBox.Show("导出配置失败：" + ex.Message, "导出配置",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void ExportStandalone(string kind)
+    {
+        var (ext, title, filter) = kind switch
+        {
+            "layout" => (".hudlayout", "布局", "WtHud 布局|*.hudlayout|所有文件|*.*"),
+            "modules" => (".hudmodules", "模块", "WtHud 模块|*.hudmodules|所有文件|*.*"),
+            _ => (".hudcolor", "颜色", "WtHud 颜色|*.hudcolor|所有文件|*.*"),
+        };
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Filter = filter,
+            FileName = (kind == "layout" ? "布局1" : kind == "modules" ? "模块1" : "颜色1") + ext,
+            Title = "导出" + title,
+        };
+        if (dialog.ShowDialog() != true) return;
+        var path = dialog.FileName;
+        if (!path.EndsWith(ext, StringComparison.OrdinalIgnoreCase)) path += ext;
+        try
+        {
+            var project = HudProjectBridge.ProjectFromSet(_set);
+            if (kind == "layout") HudProjectStore.SaveLayoutFile(path, project.Layout);
+            else if (kind == "modules") HudProjectStore.SaveModulesFile(path, project.Modules);
+            else HudProjectStore.SaveColorFile(path, project.Color);
+            StatusText.Text = "已导出：" + Path.GetFileName(path);
+        }
+        catch (Exception ex)
+        {
+            System.Windows.MessageBox.Show("导出失败：" + ex.Message, "导出配置",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     private void ShowExportRange()
@@ -165,89 +294,33 @@ public sealed partial class EditorWindow : System.Windows.Window
         {
             Title = "自定义导出",
             Owner = this,
-            Width = 300,
+            Width = 320,
             Height = 210,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Background = (Brush)FindResource("PanelBrush"),
         };
         var panel = new StackPanel { Margin = new Thickness(20) };
-        var layout = new CheckBox { Content = "布局", IsChecked = true, Margin = new Thickness(0, 0, 0, 6) };
-        var color = new CheckBox { Content = "颜色", IsChecked = true, Margin = new Thickness(0, 0, 0, 6) };
-        var text = new CheckBox { Content = "文本", IsChecked = true, Margin = new Thickness(0, 0, 0, 10) };
+        var layout = new CheckBox { Content = "布局（.hudlayout）", IsChecked = true, Margin = new Thickness(0, 0, 0, 6) };
+        var modules = new CheckBox { Content = "模块（.hudmodules，含文本）", IsChecked = true, Margin = new Thickness(0, 0, 0, 6) };
+        var color = new CheckBox { Content = "颜色（.hudcolor）", IsChecked = true, Margin = new Thickness(0, 0, 0, 10) };
         var ok = new Button { Content = "导出", Width = 90, HorizontalAlignment = HorizontalAlignment.Right };
         ok.Click += (_, _) => dialog.DialogResult = true;
         panel.Children.Add(new TextBlock { Text = "选择要包含的内容（至少一项）", Margin = new Thickness(0, 0, 0, 10) });
         panel.Children.Add(layout);
+        panel.Children.Add(modules);
         panel.Children.Add(color);
-        panel.Children.Add(text);
         panel.Children.Add(ok);
         dialog.Content = panel;
         if (dialog.ShowDialog() != true) return;
         var l = layout.IsChecked == true;
+        var m = modules.IsChecked == true;
         var c = color.IsChecked == true;
-        var t = text.IsChecked == true;
-        if (!l && !c && !t)
+        if (!l && !m && !c)
         {
             System.Windows.MessageBox.Show("至少选择一项。", "导出配置", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
-        ExportBundle(l, c, t);
-    }
-
-    private HudConfigBundle BuildBundle(bool layout, bool color, bool text)
-    {
-        var bundle = new HudConfigBundle();
-        if (layout)
-        {
-            var clone = System.Text.Json.JsonSerializer.Deserialize<HudLayoutFile>(
-                System.Text.Json.JsonSerializer.Serialize(_set.Layout, HudCustomizationLoader.JsonOptions),
-                HudCustomizationLoader.JsonOptions) ?? new HudLayoutFile();
-            HudColorOverrides.Clear(clone);
-            bundle.Layout = clone;
-        }
-        if (color)
-        {
-            bundle.Color = new HudColorFile
-            {
-                Themes = _set.Theme.Themes,
-                Overrides = HudColorOverrides.Extract(_set.Layout),
-            };
-        }
-        if (text) bundle.Text = _set.Text;
-        return bundle;
-    }
-
-    private void ExportBundle(bool layout, bool color, bool text)
-    {
-        var dialog = new Microsoft.Win32.SaveFileDialog
-        {
-            Filter = "WtHud 配置包|*.wthud-config.json|JSON|*.json",
-            FileName = "wthud-config.wthud-config.json",
-        };
-        if (dialog.ShowDialog() != true) return;
-        var json = System.Text.Json.JsonSerializer.Serialize(
-            BuildBundle(layout, color, text), HudCustomizationLoader.JsonOptions);
-        File.WriteAllText(dialog.FileName, json);
-        StatusText.Text = "已导出配置：" + Path.GetFileName(dialog.FileName);
-    }
-
-    private void ExportStandalone(string kind)
-    {
-        var dialog = new Microsoft.Win32.SaveFileDialog
-        {
-            Filter = "WtHud 配置|*.json|JSON|*.json",
-            FileName = kind == "layout" ? "hud-layout.json" : kind == "color" ? "hud-color.json" : "hud-text.json",
-        };
-        if (dialog.ShowDialog() != true) return;
-        object value = kind switch
-        {
-            "layout" => BuildBundle(true, false, false).Layout!,
-            "color" => BuildBundle(false, true, false).Color!,
-            _ => _set.Text,
-        };
-        File.WriteAllText(dialog.FileName,
-            System.Text.Json.JsonSerializer.Serialize(value, HudCustomizationLoader.JsonOptions));
-        StatusText.Text = "已导出：" + Path.GetFileName(dialog.FileName);
+        ExportParts(l, m, c);
     }
 
     private bool[]? ShowImportSelection(bool hasLayout, bool hasColor, bool hasText)
@@ -305,18 +378,222 @@ public sealed partial class EditorWindow : System.Windows.Window
         return result;
     }
 
-    private void OnExportBundleFull(object sender, RoutedEventArgs e) => ExportBundle(true, true, true);
+    private void OnExportBundleFull(object sender, RoutedEventArgs e) => ExportFullProject();
+    private void OnExportPackage(object sender, RoutedEventArgs e) => ExportPackage();
     private void OnExportBundleCustom(object sender, RoutedEventArgs e) => ShowExportRange();
     private void OnExportLayout(object sender, RoutedEventArgs e) => ExportStandalone("layout");
+    private void OnExportModules(object sender, RoutedEventArgs e) => ExportStandalone("modules");
     private void OnExportColor(object sender, RoutedEventArgs e) => ExportStandalone("color");
-    private void OnExportText(object sender, RoutedEventArgs e) => ExportStandalone("text");
 
     private void OnImportConfig(object sender, RoutedEventArgs e)
     {
-        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "WtHud 配置|*.json|所有文件|*.*" };
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Filter = "WtHud 1.0 工程|*.hudlayout;*.hudmodules;*.hudcolor;*.wthudpkg|WtHud 旧配置/JSON|*.json|所有文件|*.*",
+        };
         if (dialog.ShowDialog() != true) return;
+        var kind = HudProjectStore.DetectFileKind(dialog.FileName);
+        if (kind is "layout" or "modules" or "color" or "package")
+        {
+            ImportProjectFile(dialog.FileName, kind);
+            return;
+        }
+        ImportLegacyJson(dialog.FileName);
+    }
+
+    private bool[]? ShowImportParts(bool hasLayout, bool hasModules, bool hasColor)
+    {
+        var dialog = new Window
+        {
+            Title = "导入确认", Owner = this, Width = 380, Height = 300,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = (Brush)FindResource("PanelBrush"),
+        };
+        var panel = new StackPanel { Margin = new Thickness(20) };
+        panel.Children.Add(new TextBlock
+        {
+            Text = "将覆盖当前对应设置，请选择要导入的内容：",
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12),
+        });
+        CheckBox Box(string label, bool present, bool isChecked)
+        {
+            var box = new CheckBox
+            {
+                Content = present ? label : label + "（文件不包含）",
+                IsChecked = present && isChecked, IsEnabled = present, Margin = new Thickness(0, 0, 0, 8),
+            };
+            panel.Children.Add(box);
+            return box;
+        }
+        var layout = Box("布局", hasLayout, hasLayout);
+        var modules = Box("模块（含文本覆盖）", hasModules, hasModules);
+        var color = Box("颜色", hasColor, hasColor);
+        var ok = new Button { Content = "导入", Width = 90, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
+        ok.Click += (_, _) => dialog.DialogResult = true;
+        panel.Children.Add(new TextBlock
+        {
+            Text = "缺失的模块只会提示并忽略，不会报错。",
+            Foreground = (Brush)FindResource("TextMutedBrush"),
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12),
+        });
+        panel.Children.Add(ok);
+        dialog.Content = panel;
+        if (dialog.ShowDialog() != true) return null;
+        var result = new[] { layout.IsChecked == true, modules.IsChecked == true, color.IsChecked == true };
+        if (!result.Any(x => x))
+        {
+            System.Windows.MessageBox.Show("至少选择一项。", "导入配置", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return null;
+        }
+        return result;
+    }
+
+    private void ApplyImportedColor(HudColorFile color)
+    {
+        var missingFonts = HudFontAvailability.MissingFamilies(color);
+        if (missingFonts.Count > 0)
+        {
+            var answer = System.Windows.MessageBox.Show(
+                "配置使用的字体未安装：\n" + string.Join("、", missingFonts) +
+                "\n\n是否回退到默认字体 " + HudFontAvailability.DefaultFallback + "？",
+                "字体缺失", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (answer != MessageBoxResult.Yes) return;
+            HudFontAvailability.ApplyFallback(color);
+        }
+        HudColorOverrides.Clear(_set.Layout);
+        _set.Color = color;
+        _set.Theme = new HudThemeFile { SchemaVersion = color.SchemaVersion, Themes = color.Themes };
+        HudColorOverrides.Apply(_set.Layout, color);
+    }
+
+    private static HudModuleDef CloneModule(HudModuleDef module)
+    {
+        var json = System.Text.Json.JsonSerializer.Serialize(module, HudCustomizationLoader.JsonOptions);
+        return System.Text.Json.JsonSerializer.Deserialize<HudModuleDef>(json, HudCustomizationLoader.JsonOptions)
+               ?? new HudModuleDef { Id = module.Id, Kind = module.Kind };
+    }
+
+    private void ImportProjectFile(string path, string kind)
+    {
+        var warnings = new List<string>();
+        HudProject project;
+        try
+        {
+            if (kind == "package")
+            {
+                project = HudProjectStore.LoadPackage(path);
+            }
+            else
+            {
+                var layout = kind == "layout" ? HudProjectStore.LoadLayoutFile(path, warnings) : null;
+                var modules = kind == "modules" ? HudProjectStore.LoadModulesFile(path, warnings) : null;
+                var color = kind == "color" ? HudProjectStore.LoadColorFile(path, warnings) : null;
+                project = new HudProject
+                {
+                    Layout = layout ?? new HudProjectLayoutFile(),
+                    Modules = modules ?? new HudModulesFile(),
+                    Color = color ?? new HudColorProject(),
+                    Warnings = warnings,
+                };
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Windows.MessageBox.Show("读取工程文件失败：" + ex.Message, "读取配置",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+        warnings.AddRange(project.Warnings);
+        bool doLayout, doModules, doColor;
+        if (kind == "package")
+        {
+            var selected = ShowImportParts(true, true, true);
+            if (selected is null) return;
+            doLayout = selected[0];
+            doModules = selected[1];
+            doColor = selected[2];
+        }
+        else
+        {
+            doLayout = kind == "layout";
+            doModules = kind == "modules";
+            doColor = kind == "color";
+        }
+        var legacy = HudProjectBridge.ToLegacySet(project, _set.BaseDirectory, warnings);
+        if (doModules)
+        {
+            var merged = new Dictionary<string, HudModuleDef>(_set.Layout.Modules, StringComparer.Ordinal);
+            foreach (var (id, def) in legacy.Layout.Modules)
+                if (project.Modules.Modules.ContainsKey(id)) merged[id] = def;
+            _set.Layout.Modules = merged;
+            _set.Text = legacy.Text;
+        }
+        if (doLayout)
+        {
+            var next = new Dictionary<string, HudModuleDef>(StringComparer.Ordinal);
+            var missing = new List<string>();
+            foreach (var placement in project.Layout.Placements)
+            {
+                var id = string.IsNullOrWhiteSpace(placement.Id) ? placement.Module : placement.Id;
+                HudModuleDef? def = null;
+                if (project.Modules.Modules.ContainsKey(placement.Module)
+                    && legacy.Layout.Modules.TryGetValue(id, out var imported))
+                    def = imported;
+                else if (_set.Layout.Modules.TryGetValue(id, out var existing))
+                    def = CloneModule(existing);
+                else if (_set.Layout.Modules.TryGetValue(placement.Module, out var existing2))
+                    def = CloneModule(existing2);
+                if (def is null)
+                {
+                    missing.Add(placement.Module);
+                    continue;
+                }
+                def.Id = id;
+                def.Group = placement.Group;
+                def.Space = placement.Space;
+                if (def.Kind != HudModuleKind.Custom) def.Anchor = null;
+                else def.Anchor = placement.Anchor;
+                def.Offset = new HudOffset(placement.Offset.X, placement.Offset.Y);
+                def.Scale = placement.Scale;
+                def.Order = placement.Order;
+                def.Enabled = placement.Enabled;
+                if (def.Kind == HudModuleKind.Custom)
+                {
+                    def.Parameters["widthDeg"] = placement.WidthDeg;
+                    def.Parameters["heightDeg"] = placement.HeightDeg;
+                }
+                next[id] = def;
+            }
+            foreach (var moduleId in missing.Distinct(StringComparer.Ordinal))
+                warnings.Add($"布局引用了不存在的模块: {moduleId}；已忽略该布局项（不报错）");
+            _set.Layout.Groups = project.Layout.Groups;
+            _set.Layout.Profiles = project.Layout.Profiles;
+            _set.Layout.Modules = next;
+            HudColorOverrides.Apply(_set.Layout, _set.Color);
+            _set.EffectiveLayout = _set.BuildEffectiveLayout(null);
+            BuildTree();
+            InspectorBody.Children.Clear();
+        }
+        if (doColor)
+        {
+            ApplyImportedColor(new HudColorFile
+            {
+                SchemaVersion = legacy.Color.SchemaVersion,
+                Themes = legacy.Color.Themes,
+                Overrides = legacy.Color.Overrides,
+            });
+            _set.EffectiveLayout = _set.BuildEffectiveLayout(null);
+        }
+        MarkDirty();
+        if (warnings.Count > 0) SetProblems(warnings);
+        else SetProblems(Array.Empty<string>());
+        StatusText.Text = "已读取：" + Path.GetFileName(path) + (warnings.Count > 0 ? $"（{warnings.Count} 条提示）" : "");
+    }
+
+    private void ImportLegacyJson(string fileName)
+    {
         System.Text.Json.JsonDocument doc;
-        try { doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(dialog.FileName)); }
+        try { doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(fileName)); }
         catch (Exception ex)
         {
             System.Windows.MessageBox.Show("配置文件解析失败：" + ex.Message, "读取配置",
@@ -353,20 +630,7 @@ public sealed partial class EditorWindow : System.Windows.Window
                 var color = isBundle ? bundle!.Color! : System.Text.Json.JsonSerializer.Deserialize<HudColorFile>(
                     root.GetRawText(), HudCustomizationLoader.JsonOptions);
                 if (color is null) return;
-                var missingFonts = HudFontAvailability.MissingFamilies(color);
-                if (missingFonts.Count > 0)
-                {
-                    var answer = System.Windows.MessageBox.Show(
-                        "配置使用的字体未安装：\n" + string.Join("、", missingFonts) +
-                        "\n\n是否回退到默认字体 " + HudFontAvailability.DefaultFallback + "？",
-                        "字体缺失", MessageBoxButton.YesNo, MessageBoxImage.Warning);
-                    if (answer != MessageBoxResult.Yes) return;
-                    HudFontAvailability.ApplyFallback(color);
-                }
-                HudColorOverrides.Clear(_set.Layout);
-                _set.Color = color;
-                _set.Theme = new HudThemeFile { SchemaVersion = color.SchemaVersion, Themes = color.Themes };
-                HudColorOverrides.Apply(_set.Layout, color);
+                ApplyImportedColor(color);
             }
             if (hasLayout && importLayout)
             {
@@ -387,7 +651,7 @@ public sealed partial class EditorWindow : System.Windows.Window
                 if (text is not null) _set.Text = text;
             }
             MarkDirty();
-            StatusText.Text = "已读取配置：" + Path.GetFileName(dialog.FileName);
+            StatusText.Text = "已读取配置：" + Path.GetFileName(fileName);
         }
     }
 

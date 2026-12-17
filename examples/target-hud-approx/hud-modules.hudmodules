@@ -1,9 +1,9 @@
 {
   "wthud": {
     "format": "modules",
-    "version": 1,
+    "version": 2,
     "data": {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "kind": "wthud-modules",
       "modules": {
         "altTape": {
@@ -1366,7 +1366,9 @@
             }
           ]
         }
-      }
+      },
+      "texts": {},
+      "textOverrides": {}
     }
   }
 }

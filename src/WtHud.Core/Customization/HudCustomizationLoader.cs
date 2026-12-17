@@ -67,6 +67,14 @@ public sealed class HudCustomizationSet
     {
         try
         {
+            if (ProjectMode)
+            {
+                var dir = string.IsNullOrWhiteSpace(ProjectDirectory) ? BaseDirectory : ProjectDirectory!;
+                var project = WtHud.Engine.HudProjectBridge.ProjectFromSet(this);
+                WtHud.Engine.HudProjectStore.SaveLayoutFile(
+                    Path.Combine(dir, WtHud.Engine.HudProjectFiles.LayoutFileName), project.Layout);
+                return null;
+            }
             var errors = HudLayoutValidator.Validate(Layout);
             if (errors.Count > 0) return "配置校验失败：\n" + string.Join("\n", errors);
             var clone = JsonSerializer.Deserialize<HudLayoutFile>(
@@ -87,6 +95,14 @@ public sealed class HudCustomizationSet
     {
         try
         {
+            if (ProjectMode)
+            {
+                var dir = string.IsNullOrWhiteSpace(ProjectDirectory) ? BaseDirectory : ProjectDirectory!;
+                var project = WtHud.Engine.HudProjectBridge.ProjectFromSet(this);
+                WtHud.Engine.HudProjectStore.SaveColorFile(
+                    Path.Combine(dir, WtHud.Engine.HudProjectFiles.ColorFileName), project.Color);
+                return null;
+            }
             Color.Themes = Theme.Themes;
             Color.Overrides = HudColorOverrides.Extract(Layout);
             WriteAtomic(ColorPath, JsonSerializer.Serialize(Color, HudCustomizationLoader.JsonOptions));
@@ -102,6 +118,14 @@ public sealed class HudCustomizationSet
     {
         try
         {
+            if (ProjectMode)
+            {
+                var dir = string.IsNullOrWhiteSpace(ProjectDirectory) ? BaseDirectory : ProjectDirectory!;
+                var project = WtHud.Engine.HudProjectBridge.ProjectFromSet(this);
+                WtHud.Engine.HudProjectStore.SaveModulesFile(
+                    Path.Combine(dir, WtHud.Engine.HudProjectFiles.ModulesFileName), project.Modules);
+                return null;
+            }
             WriteAtomic(TextPath, JsonSerializer.Serialize(Text, HudCustomizationLoader.JsonOptions));
             return null;
         }

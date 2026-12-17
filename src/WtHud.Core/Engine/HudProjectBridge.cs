@@ -27,6 +27,19 @@ public static class HudProjectBridge
         return set;
     }
 
+    /// <summary>Build a full 1.0 project (layout + modules incl. texts + color) from the editor set.</summary>
+    public static HudProject ProjectFromSet(HudCustomizationSet set)
+    {
+        var legacy = new HudLayoutFile
+        {
+            SchemaVersion = 1,
+            Groups = set.Layout.Groups,
+            Profiles = set.Layout.Profiles,
+            Modules = set.Layout.Modules,
+        };
+        return HudLegacyProjectConverter.Convert(legacy, set.Theme, set.Text, set.Color);
+    }
+
     public static string? SaveFromSet(HudCustomizationSet set)
     {
         try
@@ -41,7 +54,10 @@ public static class HudProjectBridge
             };
             var project = HudLegacyProjectConverter.Convert(legacy, set.Theme, set.Text, set.Color);
             HudProjectStore.Save(project, dir);
-            foreach (var old in new[] { "hud-theme.json", "hud-text.json" })
+            foreach (var old in new[]
+                     {
+                         "hud-theme.json", "hud-text.json", "hud-layout.json", "hud-modules.json", "hud-color.json",
+                     })
             {
                 var path = Path.Combine(dir, old);
                 if (File.Exists(path)) File.Delete(path);
@@ -94,6 +110,48 @@ public static class HudProjectBridge
             }
             layout.Modules[old.Id] = old;
         }
+        // Modules present in the modules file but not placed in the layout (e.g. importing a
+        // standalone .hudmodules file) still need to reach the editor model.
+        foreach (var (id, module) in project.Modules.Modules)
+        {
+            if (layout.Modules.ContainsKey(id)) continue;
+            var synthetic = new HudPlacementDef
+            {
+                Id = id,
+                Module = id,
+                Group = "middle.center",
+                Space = "screen",
+                Anchor = HudAnchor.Center,
+                Scale = 1,
+                Order = 900,
+                Enabled = true,
+            };
+            var old = new HudModuleDef
+            {
+                Id = id,
+                Group = synthetic.Group,
+                Space = synthetic.Space,
+                Anchor = module.Kind == HudModuleKinds.Feature ? null : HudAnchor.Center,
+                Offset = new HudOffset(0, 0),
+                Scale = 1,
+                Order = synthetic.Order,
+                Enabled = true,
+            };
+            if (module.Kind == HudModuleKinds.Feature)
+            {
+                old.Kind = KindOfFeature(module.Feature);
+                old.Parameters = new Dictionary<string, double>(module.Parameters);
+                old.Visibility = module.Visibility;
+                old.Style = module.Style;
+                old.Animation = module.Animation;
+            }
+            else
+            {
+                old.Kind = HudModuleKind.Custom;
+                ReverseUnits(module, synthetic, baseFont, old);
+            }
+            layout.Modules[old.Id] = old;
+        }
         var color = new HudColorFile
         {
             SchemaVersion = project.Color.SchemaVersion,
@@ -108,8 +166,8 @@ public static class HudProjectBridge
         var text = new HudTextFile
         {
             SchemaVersion = 1,
-            Texts = new Dictionary<string, string>(project.Color.Texts),
-            Overrides = new Dictionary<string, Dictionary<string, string>>(project.Color.TextOverrides),
+            Texts = new Dictionary<string, string>(project.Modules.Texts),
+            Overrides = new Dictionary<string, Dictionary<string, string>>(project.Modules.TextOverrides),
         };
         return new HudCustomizationSet
         {

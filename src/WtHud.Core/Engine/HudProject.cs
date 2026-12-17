@@ -19,9 +19,13 @@ namespace WtHud.Engine;
 /// </summary>
 public static class HudProjectFiles
 {
-    public const string LayoutFileName = "hud-layout.json";
-    public const string ModulesFileName = "hud-modules.json";
-    public const string ColorFileName = "hud-color.json";
+    public const string LayoutFileName = "hud-layout.hudlayout";
+    public const string ModulesFileName = "hud-modules.hudmodules";
+    public const string ColorFileName = "hud-color.hudcolor";
+    public const string PackageExtension = ".wthudpkg";
+    public const string LegacyLayoutFileName = "hud-layout.json";
+    public const string LegacyModulesFileName = "hud-modules.json";
+    public const string LegacyColorFileName = "hud-color.json";
     public const string LayoutKind = "wthud-layout";
     public const string ModulesKind = "wthud-modules";
     public const string ColorKind = "wthud-color";
@@ -30,6 +34,7 @@ public static class HudProjectFiles
     public const string ShellFormatLayout = "layout";
     public const string ShellFormatModules = "modules";
     public const string ShellFormatColor = "color";
+    public const string ShellFormatPackage = "package";
 
     public static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -70,9 +75,24 @@ public sealed class HudPlacementDef
 
 public sealed class HudModulesFile
 {
-    [JsonPropertyName("schemaVersion")] public int SchemaVersion { get; set; } = 1;
+    public const int CurrentSchemaVersion = 2;
+    [JsonPropertyName("schemaVersion")] public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     [JsonPropertyName("kind")] public string Kind { get; set; } = HudProjectFiles.ModulesKind;
     [JsonPropertyName("modules")] public Dictionary<string, HudModuleDefinition> Modules { get; set; } = new();
+    /// <summary>Text overrides live with the module definitions (not in the color part).</summary>
+    [JsonPropertyName("texts")] public Dictionary<string, string> Texts { get; set; } = new();
+    [JsonPropertyName("textOverrides")]
+    public Dictionary<string, Dictionary<string, string>> TextOverrides { get; set; } = new();
+}
+
+/// <summary>Single-file project package: layout + modules (incl. texts) + color.</summary>
+public sealed class HudProjectPackage
+{
+    [JsonPropertyName("schemaVersion")] public int SchemaVersion { get; set; } = 1;
+    [JsonPropertyName("kind")] public string Kind { get; set; } = "wthud-package";
+    [JsonPropertyName("layout")] public HudProjectLayoutFile Layout { get; set; } = new();
+    [JsonPropertyName("modules")] public HudModulesFile Modules { get; set; } = new();
+    [JsonPropertyName("color")] public HudColorProject Color { get; set; } = new();
 }
 
 public static class HudModuleKinds
@@ -104,9 +124,6 @@ public sealed class HudColorProject
     [JsonPropertyName("kind")] public string Kind { get; set; } = HudProjectFiles.ColorKind;
     [JsonPropertyName("themes")] public Dictionary<string, HudThemeTokens> Themes { get; set; } = new();
     [JsonPropertyName("overrides")] public Dictionary<string, HudStyleOverride> Overrides { get; set; } = new();
-    [JsonPropertyName("texts")] public Dictionary<string, string> Texts { get; set; } = new();
-    [JsonPropertyName("textOverrides")]
-    public Dictionary<string, Dictionary<string, string>> TextOverrides { get; set; } = new();
 }
 
 public sealed class HudProject

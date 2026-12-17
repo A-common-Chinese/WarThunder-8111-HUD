@@ -10,20 +10,35 @@ using WtHud.Customization;
 namespace WtHud.Engine;
 
 /// <summary>
-/// Loads/saves the new three-file project format and auto-converts a legacy package when only
-/// hud-layout.json (old schema) + hud-theme/hud-text/hud-color exist. Missing module references in
-/// a layout are warnings and are skipped; they never fail the load.
+/// Loads/saves the 1.0 project format and auto-converts legacy packages.
+/// Files use dedicated extensions (.hudlayout / .hudmodules / .hudcolor / .wthudpkg) and a
+/// recognisable "wthud" shell. Old .json names and legacy single-file packages stay readable.
+/// Text overrides belong to the modules part; the color part only carries themes/overrides.
 /// </summary>
 public static class HudProjectStore
 {
     public static bool IsNewPackage(string dataDir)
     {
-        var layout = Path.Combine(dataDir, HudProjectFiles.LayoutFileName);
         if (File.Exists(Path.Combine(dataDir, HudProjectFiles.ModulesFileName))) return true;
-        if (!File.Exists(layout)) return false;
+        if (File.Exists(Path.Combine(dataDir, HudProjectFiles.LayoutFileName))) return true;
+        var oldModules = Path.Combine(dataDir, HudProjectFiles.LegacyModulesFileName);
+        if (File.Exists(oldModules))
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(oldModules));
+                if (doc.RootElement.TryGetProperty(HudProjectFiles.ShellKey, out _)) return true;
+                if (doc.RootElement.TryGetProperty("kind", out var kind)
+                    && string.Equals(kind.GetString(), HudProjectFiles.ModulesKind, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            catch { }
+        }
+        var oldLayout = Path.Combine(dataDir, HudProjectFiles.LegacyLayoutFileName);
+        if (!File.Exists(oldLayout)) return false;
         try
         {
-            using var doc = JsonDocument.Parse(File.ReadAllText(layout));
+            using var doc = JsonDocument.Parse(File.ReadAllText(oldLayout));
             if (doc.RootElement.TryGetProperty(HudProjectFiles.ShellKey, out _)) return true;
             return doc.RootElement.TryGetProperty("kind", out var kind)
                    && string.Equals(kind.GetString(), HudProjectFiles.LayoutKind, StringComparison.OrdinalIgnoreCase);
@@ -35,50 +50,79 @@ public static class HudProjectStore
     {
         Directory.CreateDirectory(dataDir);
         if (IsNewPackage(dataDir)) return LoadNew(dataDir);
-        var oldLayoutPath = Path.Combine(dataDir, HudProjectFiles.LayoutFileName);
+        var oldLayoutPath = Path.Combine(dataDir, HudProjectFiles.LegacyLayoutFileName);
         if (!File.Exists(oldLayoutPath))
         {
             var empty = new HudProject { Directory = dataDir };
-            empty.Warnings.Add("没有找到 hud-layout.json / hud-modules.json，使用空项目");
+            empty.Warnings.Add("没有找到 hudlayout 工程文件，使用空项目");
             return empty;
         }
         return LoadLegacyAndConvert(dataDir, persistConverted);
     }
 
+    private static string? Existing(string dataDir, string newName, string oldName)
+    {
+        var n = Path.Combine(dataDir, newName);
+        if (File.Exists(n)) return n;
+        var o = Path.Combine(dataDir, oldName);
+        return File.Exists(o) ? o : null;
+    }
+
     private static HudProject LoadNew(string dataDir)
     {
         var warnings = new List<string>();
-        var layout = ReadWrapped<HudProjectLayoutFile>(Path.Combine(dataDir, HudProjectFiles.LayoutFileName),
-                         HudProjectFiles.ShellFormatLayout, warnings) ?? new HudProjectLayoutFile();
-        var modules = ReadWrapped<HudModulesFile>(Path.Combine(dataDir, HudProjectFiles.ModulesFileName),
-                          HudProjectFiles.ShellFormatModules, warnings);
+        var layoutPath = Existing(dataDir, HudProjectFiles.LayoutFileName, HudProjectFiles.LegacyLayoutFileName);
+        var modulesPath = Existing(dataDir, HudProjectFiles.ModulesFileName, HudProjectFiles.LegacyModulesFileName);
+        var colorPath = Existing(dataDir, HudProjectFiles.ColorFileName, HudProjectFiles.LegacyColorFileName);
+        var layout = (layoutPath is null ? null : ReadWrapped<HudProjectLayoutFile>(layoutPath, HudProjectFiles.ShellFormatLayout, warnings))
+                     ?? new HudProjectLayoutFile();
+        var modules = (modulesPath is null ? null : ReadWrapped<HudModulesFile>(modulesPath, HudProjectFiles.ShellFormatModules, warnings));
         if (modules is null)
         {
             modules = new HudModulesFile();
-            warnings.Add("缺少 hud-modules.json：布局内的模块引用将全部被忽略（仅提示，不报错）");
+            warnings.Add("缺少模块文件：布局内的模块引用将全部被忽略（仅提示，不报错）");
         }
-        var color = ReadWrapped<HudColorProject>(Path.Combine(dataDir, HudProjectFiles.ColorFileName),
-                        HudProjectFiles.ShellFormatColor, warnings) ?? new HudColorProject();
+        HudColorProject color;
+        if (colorPath is not null)
+        {
+            // Old split color files may still carry texts; migrate them into the modules part.
+            var legacyTexts = ExtractLegacyColorTexts(colorPath, out var colorWithoutTexts, warnings);
+            color = colorWithoutTexts ?? new HudColorProject();
+            if (legacyTexts is not null)
+            {
+                foreach (var (k, v) in legacyTexts.Value.Texts)
+                    if (!modules.Texts.ContainsKey(k)) modules.Texts[k] = v;
+                foreach (var (p, d) in legacyTexts.Value.TextOverrides)
+                {
+                    if (!modules.TextOverrides.TryGetValue(p, out var target))
+                        modules.TextOverrides[p] = target = new Dictionary<string, string>();
+                    foreach (var (k, v) in d) if (!target.ContainsKey(k)) target[k] = v;
+                }
+                warnings.Add("已把旧颜色文件中的文本迁移到模块文件（文本归模块，颜色只负责颜色）");
+            }
+        }
+        else color = new HudColorProject();
         if (color.Themes.Count == 0 && File.Exists(Path.Combine(dataDir, "hud-theme.json")))
         {
             var legacyTheme = Read<HudThemeFile>(Path.Combine(dataDir, "hud-theme.json"), warnings);
             if (legacyTheme is not null) color.Themes = legacyTheme.Themes;
         }
+        if (modules.SchemaVersion < 2) modules.SchemaVersion = HudModulesFile.CurrentSchemaVersion;
         return Finish(dataDir, layout, modules, color, warnings, converted: false);
     }
 
     private static HudProject LoadLegacyAndConvert(string dataDir, bool persistConverted)
     {
         var warnings = new List<string>();
-        var oldLayout = Read<HudLayoutFile>(Path.Combine(dataDir, HudProjectFiles.LayoutFileName), warnings);
-        if (oldLayout is null) throw new InvalidDataException("hud-layout.json 无法解析");
+        var oldLayout = Read<HudLayoutFile>(Path.Combine(dataDir, HudProjectFiles.LegacyLayoutFileName), warnings);
+        if (oldLayout is null) throw new InvalidDataException("旧 hud-layout.json 无法解析");
         var oldTheme = Read<HudThemeFile>(Path.Combine(dataDir, "hud-theme.json"), warnings);
         var oldText = Read<HudTextFile>(Path.Combine(dataDir, "hud-text.json"), warnings);
-        var oldColor = Read<HudColorFile>(Path.Combine(dataDir, HudProjectFiles.ColorFileName), warnings);
+        var oldColor = Read<HudColorFile>(Path.Combine(dataDir, HudProjectFiles.LegacyColorFileName), warnings);
         var convertedWarnings = new List<string>();
         var project = HudLegacyProjectConverter.Convert(oldLayout, oldTheme, oldText, oldColor, convertedWarnings);
         warnings.AddRange(convertedWarnings);
-        warnings.Add("检测到旧版布局包：已按新格式自动转换（布局 / 模块 / 颜色）");
+        warnings.Add("检测到旧版单文件布局包：已按新格式自动转换（布局 / 模块 / 颜色）");
         if (persistConverted)
         {
             try
@@ -94,12 +138,8 @@ public static class HudProjectStore
                     ConvertedFromLegacy = true,
                 };
                 Save(project, dataDir);
-                foreach (var legacy in new[] { "hud-theme.json", "hud-text.json" })
-                {
-                    var path = Path.Combine(dataDir, legacy);
-                    if (File.Exists(path)) File.Delete(path);
-                }
-                warnings.Add("旧文件已备份到 " + HudProjectFiles.LegacyBackupDirectory + "/；新文件：hud-layout.json / hud-modules.json / hud-color.json");
+                warnings.Add("旧文件已备份到 " + HudProjectFiles.LegacyBackupDirectory + "/；新文件：" +
+                             HudProjectFiles.LayoutFileName + " / " + HudProjectFiles.ModulesFileName + " / " + HudProjectFiles.ColorFileName);
             }
             catch (Exception ex)
             {
@@ -138,12 +178,23 @@ public static class HudProjectStore
     public static void Save(HudProject project, string dataDir)
     {
         Directory.CreateDirectory(dataDir);
+        project.Modules.SchemaVersion = HudModulesFile.CurrentSchemaVersion;
         WriteWrapped(Path.Combine(dataDir, HudProjectFiles.LayoutFileName), project.Layout,
             HudProjectFiles.ShellFormatLayout, project.Layout.SchemaVersion);
         WriteWrapped(Path.Combine(dataDir, HudProjectFiles.ModulesFileName), project.Modules,
             HudProjectFiles.ShellFormatModules, project.Modules.SchemaVersion);
         WriteWrapped(Path.Combine(dataDir, HudProjectFiles.ColorFileName), project.Color,
             HudProjectFiles.ShellFormatColor, project.Color.SchemaVersion);
+        // Remove the legacy split names and old theme/text files; only the dedicated extensions remain.
+        foreach (var old in new[]
+                 {
+                     HudProjectFiles.LegacyLayoutFileName, HudProjectFiles.LegacyModulesFileName,
+                     HudProjectFiles.LegacyColorFileName, "hud-theme.json", "hud-text.json",
+                 })
+        {
+            var path = Path.Combine(dataDir, old);
+            if (File.Exists(path)) File.Delete(path);
+        }
     }
 
     public static List<string> Validate(HudProject project)
@@ -155,8 +206,8 @@ public static class HudProjectStore
             errors.Add("布局 schemaVersion 必须为 2");
         if (project.Modules.Kind != HudProjectFiles.ModulesKind)
             errors.Add($"模块 kind 不是 {HudProjectFiles.ModulesKind}: {project.Modules.Kind}");
-        if (project.Modules.SchemaVersion != 1)
-            errors.Add("模块 schemaVersion 必须为 1");
+        if (project.Modules.SchemaVersion is < 1 or > HudModulesFile.CurrentSchemaVersion)
+            errors.Add("模块 schemaVersion 必须为 1 或 2");
         if (project.Color.Kind != HudProjectFiles.ColorKind)
             errors.Add($"颜色 kind 不是 {HudProjectFiles.ColorKind}: {project.Color.Kind}");
 
@@ -199,11 +250,120 @@ public static class HudProjectStore
         return errors;
     }
 
+    // ---------------------------------------------------------------- single-file package
+
+    public static void SavePackage(HudProject project, string path)
+    {
+        var dir = Path.GetDirectoryName(Path.GetFullPath(path));
+        if (!string.IsNullOrWhiteSpace(dir)) Directory.CreateDirectory(dir);
+        var data = new JsonObject
+        {
+            ["layout"] = JsonSerializer.SerializeToNode(project.Layout, HudProjectFiles.JsonOptions),
+            ["modules"] = JsonSerializer.SerializeToNode(project.Modules, HudProjectFiles.JsonOptions),
+            ["color"] = JsonSerializer.SerializeToNode(project.Color, HudProjectFiles.JsonOptions),
+        };
+        var shell = new JsonObject
+        {
+            ["wthud"] = new JsonObject
+            {
+                ["format"] = HudProjectFiles.ShellFormatPackage,
+                ["version"] = 1,
+                ["data"] = data,
+            },
+        };
+        File.WriteAllText(path, JsonSerializer.Serialize(shell, HudProjectFiles.JsonOptions));
+    }
+
+    public static HudProject LoadPackage(string path)
+    {
+        var warnings = new List<string>();
+        HudPackageEnvelope? env;
+        try
+        {
+            env = JsonSerializer.Deserialize<HudPackageEnvelope>(File.ReadAllText(path), HudProjectFiles.JsonOptions);
+        }
+        catch (Exception ex)
+        {
+            throw new InvalidDataException("单文件包解析失败: " + ex.Message, ex);
+        }
+        if (env?.Wthud?.Data is null)
+            throw new InvalidDataException("不是有效的 wthud 单文件包");
+        var data = env.Wthud.Data;
+        var modules = data.Modules ?? new HudModulesFile();
+        if (modules.SchemaVersion < 2) modules.SchemaVersion = HudModulesFile.CurrentSchemaVersion;
+        return Finish(Path.GetDirectoryName(Path.GetFullPath(path)) ?? "",
+            data.Layout ?? new HudProjectLayoutFile(), modules, data.Color ?? new HudColorProject(),
+            warnings, converted: false);
+    }
+
+    public static void SaveLayoutFile(string path, HudProjectLayoutFile layout) =>
+        SavePart(path, layout, HudProjectFiles.ShellFormatLayout, layout.SchemaVersion);
+    public static void SaveModulesFile(string path, HudModulesFile modules) =>
+        SavePart(path, modules, HudProjectFiles.ShellFormatModules, modules.SchemaVersion);
+    public static void SaveColorFile(string path, HudColorProject color) =>
+        SavePart(path, color, HudProjectFiles.ShellFormatColor, color.SchemaVersion);
+
+    private static void SavePart<T>(string path, T value, string format, int version)
+    {
+        var dir = Path.GetDirectoryName(Path.GetFullPath(path));
+        if (!string.IsNullOrWhiteSpace(dir)) Directory.CreateDirectory(dir);
+        WriteWrapped(path, value, format, version);
+    }
+
+    public static HudProjectLayoutFile? LoadLayoutFile(string path, List<string>? warnings = null) =>
+        ReadWrapped<HudProjectLayoutFile>(path, HudProjectFiles.ShellFormatLayout, warnings ?? new List<string>());
+    public static HudModulesFile? LoadModulesFile(string path, List<string>? warnings = null) =>
+        ReadWrapped<HudModulesFile>(path, HudProjectFiles.ShellFormatModules, warnings ?? new List<string>());
+    public static HudColorProject? LoadColorFile(string path, List<string>? warnings = null) =>
+        ReadWrapped<HudColorProject>(path, HudProjectFiles.ShellFormatColor, warnings ?? new List<string>());
+
+    /// <summary>Detect a file's type by extension first, then by shell/content. For import UI.</summary>
+    public static string DetectFileKind(string path)
+    {
+        var ext = Path.GetExtension(path).ToLowerInvariant();
+        if (ext == ".hudlayout") return "layout";
+        if (ext == ".hudmodules") return "modules";
+        if (ext == ".hudcolor") return "color";
+        if (ext == ".wthudpkg") return "package";
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(path));
+            var root = doc.RootElement;
+            if (root.TryGetProperty(HudProjectFiles.ShellKey, out var shell) && shell.ValueKind == JsonValueKind.Object)
+            {
+                if (shell.TryGetProperty("format", out var fmt))
+                {
+                    var f = fmt.GetString() ?? "";
+                    if (f is "layout" or "modules" or "color" or "package") return f;
+                }
+                return "unknown";
+            }
+            if (root.TryGetProperty("kind", out var kind))
+            {
+                var k = kind.GetString() ?? "";
+                if (k == "wthud-config") return "bundle";
+                if (k == HudProjectFiles.LayoutKind) return "layout";
+                if (k == HudProjectFiles.ModulesKind) return "modules";
+                if (k == HudProjectFiles.ColorKind) return "color";
+                if (k == "wthud-package") return "package";
+            }
+            if (root.TryGetProperty("themes", out _) && !root.TryGetProperty("groups", out _)) return "color";
+            if (root.TryGetProperty("groups", out _) && root.TryGetProperty("modules", out _)) return "legacy";
+            if (root.TryGetProperty("texts", out _) || root.TryGetProperty("overrides", out _)) return "text";
+        }
+        catch { }
+        return "unknown";
+    }
+
     private static void BackupLegacy(string dataDir, List<string> warnings)
     {
         var backup = Path.Combine(dataDir, HudProjectFiles.LegacyBackupDirectory);
         Directory.CreateDirectory(backup);
-        foreach (var name in new[] { "hud-layout.json", "hud-theme.json", "hud-text.json", "hud-color.json" })
+        foreach (var name in new[]
+                 {
+                     HudProjectFiles.LegacyLayoutFileName, "hud-theme.json", "hud-text.json",
+                     HudProjectFiles.LegacyColorFileName,
+                 })
         {
             var source = Path.Combine(dataDir, name);
             if (!File.Exists(source)) continue;
@@ -211,11 +371,38 @@ public static class HudProjectStore
         }
     }
 
-    /// <summary>
-    /// New files are wrapped in a small recognisable shell:
-    /// { "wthud": { "format": "layout|modules|color", "version": N, "data": { ... } } }
-    /// Unwrapped new files are still accepted (migration from the first split-format pass).
-    /// </summary>
+    private static (Dictionary<string, string> Texts, Dictionary<string, Dictionary<string, string>> TextOverrides)?
+        ExtractLegacyColorTexts(string path, out HudColorProject? color, List<string> warnings)
+    {
+        color = null;
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(path));
+            var root = doc.RootElement;
+            JsonElement payload = root;
+            if (root.TryGetProperty(HudProjectFiles.ShellKey, out var shell)
+                && shell.ValueKind == JsonValueKind.Object
+                && shell.TryGetProperty("data", out var data))
+                payload = data;
+            Dictionary<string, string> texts = new();
+            Dictionary<string, Dictionary<string, string>> overrides = new();
+            if (payload.ValueKind == JsonValueKind.Object)
+            {
+                if (payload.TryGetProperty("texts", out var t) && t.ValueKind == JsonValueKind.Object)
+                    texts = JsonSerializer.Deserialize<Dictionary<string, string>>(t.GetRawText(), HudProjectFiles.JsonOptions) ?? new();
+                if (payload.TryGetProperty("textOverrides", out var o) && o.ValueKind == JsonValueKind.Object)
+                    overrides = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, string>>>(o.GetRawText(), HudProjectFiles.JsonOptions) ?? new();
+            }
+            color = JsonSerializer.Deserialize<HudColorProject>(payload.GetRawText(), HudProjectFiles.JsonOptions);
+            return texts.Count == 0 && overrides.Count == 0 ? null : (texts, overrides);
+        }
+        catch (Exception ex)
+        {
+            warnings.Add(Path.GetFileName(path) + " 解析失败: " + ex.Message);
+            return null;
+        }
+    }
+
     private static T? ReadWrapped<T>(string path, string expectedFormat, List<string> warnings) where T : class
     {
         if (!File.Exists(path)) return null;
@@ -270,6 +457,15 @@ public static class HudProjectStore
         }
     }
 
-    private static void Write<T>(string path, T value) =>
-        File.WriteAllText(path, JsonSerializer.Serialize(value, HudProjectFiles.JsonOptions));
+    private sealed class HudPackageEnvelope
+    {
+        [System.Text.Json.Serialization.JsonPropertyName("wthud")] public HudPackageShell? Wthud { get; set; }
+    }
+
+    private sealed class HudPackageShell
+    {
+        [System.Text.Json.Serialization.JsonPropertyName("format")] public string Format { get; set; } = "";
+        [System.Text.Json.Serialization.JsonPropertyName("version")] public int Version { get; set; }
+        [System.Text.Json.Serialization.JsonPropertyName("data")] public HudProjectPackage? Data { get; set; }
+    }
 }

@@ -76,11 +76,16 @@ public static class HudLegacyProjectConverter
             Profiles = oldLayout.Profiles,
             Placements = placements,
         };
+        if (oldText is not null)
+        {
+            modules.Texts = new Dictionary<string, string>(oldText.Texts);
+            modules.TextOverrides = new Dictionary<string, Dictionary<string, string>>(oldText.Overrides);
+        }
         return new HudProject
         {
             Layout = layout,
             Modules = modules,
-            Color = ConvertColor(oldLayout, oldTheme, oldText, oldColor),
+            Color = ConvertColor(oldLayout, oldTheme, oldColor),
             Warnings = warn,
         };
     }
@@ -93,14 +98,12 @@ public static class HudLegacyProjectConverter
     }
 
     private static HudColorProject ConvertColor(HudLayoutFile oldLayout, HudThemeFile? theme,
-        HudTextFile? text, HudColorFile? color)
+        HudColorFile? color)
     {
         var result = new HudColorProject
         {
             Themes = color?.Themes ?? theme?.Themes ?? new Dictionary<string, HudThemeTokens>(),
             Overrides = color?.Overrides ?? new Dictionary<string, HudStyleOverride>(),
-            Texts = text?.Texts is null ? new() : new Dictionary<string, string>(text.Texts),
-            TextOverrides = text?.Overrides is null ? new() : new Dictionary<string, Dictionary<string, string>>(text.Overrides),
         };
         if (color is null && result.Overrides.Count == 0)
         {

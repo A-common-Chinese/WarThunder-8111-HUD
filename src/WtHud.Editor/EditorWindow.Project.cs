@@ -38,10 +38,9 @@ public sealed partial class EditorWindow
 
     private static readonly (string Key, string File, bool Required)[] ProjectFiles =
     {
-        ("layout", "hud-layout.json", true),
-        ("text", "hud-text.json", true),
-        ("theme", "hud-theme.json", true),
-        ("color", "hud-color.json", false),
+        ("layout", "hud-layout.hudlayout", true),
+        ("modules", "hud-modules.hudmodules", true),
+        ("color", "hud-color.hudcolor", true),
         ("config", "hud-config.json", true),
         ("mfdPages", "mfd-pages.json", false),
         ("hudUnits", "hud-units.json", false),

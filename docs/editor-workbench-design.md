@@ -522,7 +522,7 @@ EditorDocument
 - 实时 overlay 保留原逻辑：普通机型按百分比变化判收放并显示 `AIR BRAKE OUT/IN`；A-10 家族用减速板按键状态显示 `AIR BRAKE` 稳态、不推断收放；
 - 新风格告警条通过 `airbrake_out`/`airbrake_transit`/`airbrake_text`/`airbrake_transit_text` 消费；
 - 预览变体 `airbrakesteady`/`airbrakeout`/`airbrakein`/`deceleron`；回放中 A-10 不显示减速板（无按键记录）、普通机型只判稳态；
-- 验证：`editor-shots/airbrake-showcase.png`、selftest 784。
+- 验证：`editor-shots/airbrake-showcase.png`、selftest 786。
 
 
 ### 三文件项目格式（1.0）
@@ -530,7 +530,7 @@ EditorDocument
 - 新工程拆为 `hud-layout.json`（placements）+ `hud-modules.json`（引擎原生 feature/units 模块）+ `hud-color.json`（主题/样式/文本）；布局按模块 id 引用，缺失模块只提示并忽略；
 - 旧包由 `HudProjectStore` 自动识别并转换，旧文件备份到 `legacy-v1/`；
 - CLI：`projectconvert` / `projectvalidate`；详见 `docs/project-format.md`；
-- 编辑器和引擎渲染路径的切换是下一步；当前渲染仍走旧路径，selftest 784。
+- 编辑器和引擎渲染路径的切换是下一步；当前渲染仍走旧路径，selftest 786。
 
 
 ### 1.0 三文件工程：渲染与编辑器接入
@@ -540,3 +540,17 @@ EditorDocument
 - 编辑器通过 `HudProjectBridge` 新格式 ↔ 旧 UI 模型桥接：打开新工程、保存只写三文件、旧包打开时自动转换；
 - 每个 JSON 文件带 `wthud: { format, version, data }` 壳子；`AppPaths` 不再向新工程目录补种旧的 `hud-theme.json` / `hud-text.json`；
 - 目标示例 `examples/target-hud-approx` 已转为新格式，旧包备份在 `legacy-v1/`；`examples/target-hud-v2` 已合并删除。
+
+
+### 专属后缀、文本归模块与单文件包
+
+- 1.0 三文件使用专属后缀：`hud-layout.hudlayout` / `hud-modules.hudmodules` / `hud-color.hudcolor`；
+  自定义导出名（如 `布局1.hudlayout`）由后缀识别内容，`wthud` 壳子保留并校验；旧 `.json` 兼容。
+- 文本覆盖移入模块文件（`texts` / `textOverrides`），颜色文件只负责主题/样式覆盖；旧 split 颜色
+  文件里的文本在加载时迁移到模块。
+- 单文件包 `.wthudpkg`：`format: "package"`，data 含 layout/modules/color；Core 提供
+  `SavePackage`/`LoadPackage`，CLI `projectpack`/`projectunpack`，编辑器导出/导入。
+- 编辑器「导出配置」：`完整配置…` 先输入自定义文件名（`布局1` → 三件套），`单文件包…` 导出
+  `.wthudpkg`，`自定义范围…` 选内容后同样输入文件名；`仅布局…/仅模块…/仅颜色…` 单文件导出；
+  导入按后缀/内容分发，`.wthudpkg` 可选择导入布局/模块/颜色；缺失模块只提示忽略。
+- 内置默认文件保留在数据目录（`hud-layout.hudlayout` 等）；导出的自定义文件不覆盖内置文件。

@@ -183,11 +183,12 @@
                 <MenuItem Header="读取配置…" Click="OnImportConfig" />
                 <MenuItem Header="导出配置">
                     <MenuItem Header="完整配置…" Click="OnExportBundleFull" />
+                    <MenuItem Header="单文件包…" Click="OnExportPackage" />
                     <MenuItem Header="自定义范围…" Click="OnExportBundleCustom" />
                     <Separator />
                     <MenuItem Header="仅布局…" Click="OnExportLayout" />
+                    <MenuItem Header="仅模块…" Click="OnExportModules" />
                     <MenuItem Header="仅颜色…" Click="OnExportColor" />
-                    <MenuItem Header="仅文本…" Click="OnExportText" />
                 </MenuItem>
                 <Separator />
                 <MenuItem Header="保存布局" Click="OnSaveLayout" />

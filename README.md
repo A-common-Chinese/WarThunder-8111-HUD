@@ -518,24 +518,38 @@ src/WarThunderHud/
 docs/          设计文档、接口调研、视角实验
 ```
 
-## 1.0 新项目格式（layout / modules / color）
+## 1.0 新项目格式（.hudlayout / .hudmodules / .hudcolor / .wthudpkg）
 
-1.0 引擎的 HUD 工程拆成三个可独立保存的部分：
+1.0 引擎的 HUD 工程拆成三个可独立保存、可自定义文件名、靠后缀识别内容的部分：
 
 ```text
-hud-layout.json    只保存布局：模块放置、enabled/order/group/profile
-hud-modules.json   引擎原生模块定义：feature（内置引擎功能 + 参数）或 units（HudUnit 列表）
-hud-color.json     主题、样式覆盖、文本覆盖
+hud-layout.hudlayout     只保存布局：模块放置、enabled/order/group/profile
+hud-modules.hudmodules   引擎原生模块定义：feature（内置引擎功能 + 参数）或 units（HudUnit 列表）
+                         以及文本覆盖 texts / textOverrides
+hud-color.hudcolor       主题与样式覆盖（只负责颜色，不含文本）
 ```
 
-布局按模块 id 引用；导入时模块缺失只会提示并忽略对应布局项，不报错。旧版
-`hud-layout.json`（模块体内联）在加载/转换时自动拆分并备份到 `legacy-v1/`。每个文件带一层
-`wthud` 壳子（`format` + `version` + `data`），一眼可辨认。详见
-[docs/project-format.md](docs/project-format.md)。
+每个文件都带 `wthud: { format, version, data }` 外壳；`format` 为 `layout` / `modules` / `color`。
+导出时可以自定义主文件名，例如 `布局1.hudlayout` / `布局1.hudmodules` / `布局1.hudcolor`；
+文件对话框按后缀过滤，导入时后缀决定内容、外壳格式做校验。旧 `.json` 文件名与旧单文件布局包
+仍然兼容，旧包加载时自动转换并备份到 `legacy-v1/`。布局按模块 id 引用；导入时模块缺失只提示并
+忽略对应布局项，不报错。详见 [docs/project-format.md](docs/project-format.md)。
+
+单文件包使用 `.wthudpkg`：
+
+```json
+{ "wthud": { "format": "package", "version": 1, "data": { "layout": {}, "modules": {}, "color": {} } } }
+```
+
+编辑器「导出配置」：`完整配置…` 输入自定义文件名后写出三件套；`单文件包…` 写出 `.wthudpkg`；
+`仅布局… / 仅模块… / 仅颜色…` 单独导出；`读取配置…` 支持新后缀、`.wthudpkg` 和旧 `.json`。
+`仅模块` 会同时带入文本覆盖；颜色文件不再保存文本。
 
 ```powershell
 WtHud.exe projectconvert [dataDir] [outDir]
 WtHud.exe projectvalidate [dataDir]
+WtHud.exe projectpack <out.wthudpkg> [dataDir]
+WtHud.exe projectunpack <in.wthudpkg> [outDir]
 ```
 
 ## 许可
