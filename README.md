@@ -113,6 +113,12 @@ Windows 已保护你的电脑
 官方风格统一放在 `configs/styles/`，随发布包一起分发。**只发独立配置文件，不发 `.wthudpkg`
 整包**；旧版经典风格的三套颜色仍单独保存。过时的俄式风格预览已移除。
 
+官方布局和自定义布局本质上是同一套配置文件：编辑器统一用 **导入布局** 入口（顶部按钮或
+`文件 → 导入布局…`）。可以导入官方布局、任意自定义布局文件夹，或单个 `.hudlayout` /
+`.hudmodules` / `.hudcolor` / 旧配置；**单文件只替换对应部分**（只选 `.hudcolor` 就只换颜色）。
+文件夹按整套导入（缺少颜色文件时保留当前颜色）；导入前自动备份当前 `hud-*`，`hud-config.json`
+不改动。
+
 ### 布局1（经典风格 · 引擎迁移）
 
 ![布局1-经典-绿色](configs/styles/布局1/布局1-绿色.png)
@@ -129,9 +135,9 @@ configs/styles/布局1/colors/布局1 黄色.wthud-color.json
 ```
 
 布局1 是旧版数据目录（`hud-layout.json` + `hud-features.json` + 选一套颜色复制为
-`hud-color.json`），不要与 1.0 三件套混放。编辑器顶部「官方风格」按钮或
-`文件 → 官方风格 → 布局1 · 经典 → 绿/紫/黄` 可一键切回（自动备份当前数据，`hud-config.json` 不动）；
-CLI：`WtHud.Editor.exe --apply-style 布局1:紫色 --dir <数据目录>`。
+`hud-color.json`），不要与 1.0 三件套混放。编辑器统一「导入布局」→ 官方布局「布局1 · 经典 · 绿/紫/黄」
+可切回（自动备份当前数据，`hud-config.json` 不动）；CLI：
+`WtHud.Editor.exe --import-layout <布局1文件夹> --dir <数据目录>`（旧颜色用 `--import-color`，只换颜色）。
 详见 [布局1说明](configs/styles/布局1/README.md)。
 
 ### 布局2（目标风格）
@@ -149,10 +155,11 @@ configs/styles/布局2/hud-color.hudcolor
 
 使用：
 
-- **编辑器一键切换**：顶部「官方风格」按钮，或 `文件 → 官方风格 → 布局2 · 目标（新布局）`；
-  当前数据先备份到 `data\backup-style-时间戳\`，`hud-config.json` 不改动；
-- CLI：`WtHud.Editor.exe --apply-style 布局2 --dir <数据目录>`；
-- 或把三个文件放进全新 1.0 数据目录 / `文件 → 读取配置` 分别导入。
+- **编辑器统一入口**：顶部「导入布局」按钮，或 `文件 → 导入布局…` → 官方布局「布局2 · 目标（新布局）」；
+  当前数据先备份到 `data\backup-import-时间戳\`，`hud-config.json` 不改动；
+- 自定义布局：在同一个入口选择 `configs/styles/布局2` 这类文件夹，或放入自己的布局文件夹；
+- CLI：`WtHud.Editor.exe --import-layout <文件夹> --dir <数据目录>`（`--apply-style 布局2` 等价）；
+- 或把三个文件放进全新 1.0 数据目录。
 
 `hud-config.json`（按键、玩家名、击落播报开关）保留本机设置，不随风格覆盖。
 详见 [布局2说明](configs/styles/布局2/README.md)。
@@ -566,7 +573,7 @@ hud-color.hudcolor       主题与样式覆盖（只负责颜色，不含文本�
 线宽会随屏幕高度统一缩放，避免 4K 下“头显/俯仰梯巨大、数据/刻度仍是 720p 小字”。
 
 编辑器「导出配置」：`完整配置…` 输入自定义文件名后写出三件套；`单文件包…` 写出 `.wthudpkg`；
-`仅布局… / 仅模块… / 仅颜色…` 单独导出；`读取配置…` 支持新后缀、`.wthudpkg` 和旧 `.json`。
+`仅布局… / 仅模块… / 仅颜色…` 单独导出；`导入布局…` 支持布局文件夹、新后缀单文件、`.wthudpkg` 和旧 `.json`；单文件只替换对应配置。
 `仅模块` 会同时带入文本覆盖；颜色文件不再保存文本。
 
 ```powershell

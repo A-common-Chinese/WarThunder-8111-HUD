@@ -648,7 +648,10 @@ EditorDocument
 - 旧格式目录只在编辑器“保存”时迁移：打开不写盘；保存前备份 `legacy-v1/`，`hud-config.json` 不动。
 
 
-### 官方风格入口（布局1/布局2）
+### 统一「导入布局」入口（布局1/布局2/自定义）
 
-- 顶部 `官方风格` 按钮 + `文件 → 官方风格` 菜单；`OfficialStyleApplier` 统一处理备份/切换；
-  布局2 写 1.0 三件套，布局1 写旧布局+三色+features；`hud-config.json` 不动；CLI `--apply-style`。
+- 顶部 `导入布局` 按钮 + `文件 → 导入布局…`；官方与自定义布局是同一套配置，共用
+  `OfficialStyleApplier.ImportFolder` / `ImportColorFile` / `ImportPackage`。
+- 文件夹整套导入；单文件只替换对应配置（`.hudcolor`→仅颜色、`.hudlayout`→仅布局、`.hudmodules`→仅模块）；
+  官方快捷项只是 `configs/styles` 文件夹 + 颜色；导入前 `backup-import-*`，`hud-config.json` 不动。
+- CLI：`--import-layout <folder>`、`--import-color <file>`、`--apply-style <tag>`。

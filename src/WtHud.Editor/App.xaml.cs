@@ -15,12 +15,36 @@ public partial class App : System.Windows.Application
             WtHud.AppPaths.EnsureInitialized();
             var dir = WtHud.AppPaths.DataDirectory;
             string? applyStyle = null;
+            string? importLayout = null;
+            string? importColor = null;
             for (var i = 1; i < args.Length; i++)
             {
                 if (string.Equals(args[i], "--dir", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
                     dir = args[++i];
                 else if (string.Equals(args[i], "--apply-style", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
                     applyStyle = args[++i];
+                else if (string.Equals(args[i], "--import-layout", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+                    importLayout = args[++i];
+                else if (string.Equals(args[i], "--import-color", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+                    importColor = args[++i];
+            }
+            if (!string.IsNullOrWhiteSpace(importColor))
+            {
+                var result = WtHud.UI.EditorWpf.OfficialStyleApplier.ImportColorFile(importColor, dir);
+                Console.WriteLine(result.Ok
+                    ? "color imported: " + result.Message + " -> " + dir + " (backup " + result.BackupDirectory + ")"
+                    : "color import failed: " + result.Message);
+                Shutdown(result.Ok ? 0 : 1);
+                return;
+            }
+            if (!string.IsNullOrWhiteSpace(importLayout))
+            {
+                var result = WtHud.UI.EditorWpf.OfficialStyleApplier.ImportFolder(importLayout, dir, null, "import");
+                Console.WriteLine(result.Ok
+                    ? "layout imported: " + result.Message + " -> " + dir + " (backup " + result.BackupDirectory + ")"
+                    : "layout import failed: " + result.Message);
+                Shutdown(result.Ok ? 0 : 1);
+                return;
             }
             if (!string.IsNullOrWhiteSpace(applyStyle))
             {

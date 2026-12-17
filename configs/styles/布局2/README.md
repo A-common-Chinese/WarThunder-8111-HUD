@@ -29,15 +29,15 @@ configs/styles/布局2/
 
 ## 在编辑器里一键切换
 
-顶部「官方风格」按钮或 `文件 → 官方风格` → 选择本风格（布局1 可选绿/紫/黄）。
-当前数据会先备份到 `data\backup-style-时间戳\`；`hud-config.json` 不改动。
-CLI：`WtHud.Editor.exe --apply-style 布局2 --dir <数据目录>`。
+编辑器统一「导入布局」入口（顶部按钮 / `文件 → 导入布局…`）→ 官方布局 → 选择本风格（布局1 可选绿/紫/黄）。
+当前数据会先备份到 `data\backup-import-时间戳\`；`hud-config.json` 不改动。
+CLI：`WtHud.Editor.exe --import-layout <本风格文件夹> --dir <数据目录>`。
 
 ## 使用
 
 1. 全新 1.0 数据目录：把三个文件复制进去（文件名保持 `hud-layout.hudlayout` /
    `hud-modules.hudmodules` / `hud-color.hudcolor`），启动 HUD；
-2. 或编辑器：`文件 → 读取配置` 分别导入三个文件（布局/模块/颜色），校验后「保存至本机设置」；
+2. 或编辑器：`文件 → 导入布局…` 选择本文件夹整套导入（或分别选择单文件）；
 3. 不要与旧版 `hud-layout.json` 混放；1.0 目录里有 `.hudlayout` 时以工程模式为准。
 
 来源：`examples/target-hud-approx`（校验：`placements=30 modules=30 missing=0 errors=0`）。

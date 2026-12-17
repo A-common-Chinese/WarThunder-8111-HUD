@@ -19,9 +19,9 @@ configs/styles/布局1/
 
 ## 在编辑器里一键切换
 
-顶部「官方风格」按钮或 `文件 → 官方风格` → 选择本风格（布局1 可选绿/紫/黄）。
-当前数据会先备份到 `data\backup-style-时间戳\`；`hud-config.json` 不改动。
-CLI：`WtHud.Editor.exe --apply-style 布局1:紫色 --dir <数据目录>`。
+编辑器统一「导入布局」入口（顶部按钮 / `文件 → 导入布局…`）→ 官方布局 → 选择本风格（布局1 可选绿/紫/黄）。
+当前数据会先备份到 `data\backup-import-时间戳\`；`hud-config.json` 不改动。
+CLI：`WtHud.Editor.exe --import-layout <本风格文件夹> --dir <数据目录>`。
 
 ## 使用
 
@@ -32,7 +32,7 @@ CLI：`WtHud.Editor.exe --apply-style 布局1:紫色 --dir <数据目录>`。
 2. 选一套颜色，复制为数据目录下的 `hud-color.json`（覆盖旧颜色）；
 3. 重启 HUD（或 `F11` 退出后重新 `overlay`）。
 
-编辑器方式：`文件 → 读取配置` 导入 `hud-layout.json`（旧布局）和所选颜色；
+编辑器方式：`文件 → 导入布局…` 选择本文件夹（整套）并选颜色；
 再到 `引擎工作台 → 引擎功能` 勾选「旧 HUD 全量引擎路径（legacyEngine）」，或把
 `hud-features.json` 放进数据目录。保存后重启 HUD。
 

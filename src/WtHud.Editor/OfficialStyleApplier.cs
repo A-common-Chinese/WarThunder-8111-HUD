@@ -9,7 +9,7 @@ using WtHud.Engine;
 
 namespace WtHud.UI.EditorWpf;
 
-public sealed class StyleApplyResult
+public sealed record StyleApplyResult
 {
     public bool Ok { get; init; }
     public string Message { get; init; } = "";
@@ -44,6 +44,20 @@ public static class OfficialStyleApplier
         return candidates.FirstOrDefault(Directory.Exists);
     }
 
+    /// <summary>Copy current hud-* files into data\&lt;prefix&gt;-时间戳\; returns the backup path.</summary>
+    public static string Backup(string dataDir, string prefix = "import")
+    {
+        Directory.CreateDirectory(dataDir);
+        var backupDir = Path.Combine(dataDir, prefix + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"));
+        var suffix = 1;
+        while (Directory.Exists(backupDir)) backupDir += "-" + suffix++;
+        Directory.CreateDirectory(backupDir);
+        foreach (var file in Directory.GetFiles(dataDir, "hud-*"))
+            File.Copy(file, Path.Combine(backupDir, Path.GetFileName(file)), overwrite: true);
+        return backupDir;
+    }
+
+    /// <summary>Official-style shortcut: the same folder importer used by custom layouts.</summary>
     public static StyleApplyResult Apply(string tag, string dataDir)
     {
         var isNewLayout = tag == "布局2";
@@ -53,62 +67,243 @@ public static class OfficialStyleApplier
         if (styleDir is null)
             return new StyleApplyResult { Ok = false, Message = "找不到官方风格目录：configs\\styles\\" + styleName };
         var title = isNewLayout ? "布局2 · 目标（新布局）" : "布局1 · 经典（引擎迁移）· " + color;
+        var result = ImportFolder(styleDir, dataDir, isNewLayout ? null : color, "style");
+        return result.Ok ? result with { StyleTitle = title, Message = "已切换为「" + title + "」" } : result;
+    }
+
+    /// <summary>
+    /// Unified folder import. Official layouts and custom layouts are the same kind of config
+    /// set: a folder may contain 1.0 three-part files, an old hud-layout.json set, or a single
+    /// config file (only the present parts are replaced).
+    /// </summary>
+    public static StyleApplyResult ImportFolder(string folder, string dataDir, string? color = null,
+        string backupPrefix = "import")
+    {
+        if (!Directory.Exists(folder))
+            return new StyleApplyResult { Ok = false, Message = "文件夹不存在：" + folder };
+        var newLayout = Path.Combine(folder, HudProjectFiles.LayoutFileName);
+        var newModules = Path.Combine(folder, HudProjectFiles.ModulesFileName);
+        var newColor = Path.Combine(folder, HudProjectFiles.ColorFileName);
+        var oldLayout = Path.Combine(folder, "hud-layout.json");
+        if (!File.Exists(oldLayout))
+            oldLayout = Directory.GetFiles(folder, "*.wthud-layout.json").FirstOrDefault() ?? "";
+        var hasNewLayout = File.Exists(newLayout);
+        var hasNewModules = File.Exists(newModules);
+        var hasNewColor = File.Exists(newColor);
+        var hasOldLayout = File.Exists(oldLayout);
+        var title = new DirectoryInfo(folder).Name;
         try
         {
-            Directory.CreateDirectory(dataDir);
-            var backupDir = Path.Combine(dataDir, "backup-style-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"));
-            var suffix = 1;
-            while (Directory.Exists(backupDir)) backupDir += "-" + suffix++;
-            Directory.CreateDirectory(backupDir);
-            foreach (var file in Directory.GetFiles(dataDir, "hud-*"))
-                File.Copy(file, Path.Combine(backupDir, Path.GetFileName(file)), overwrite: true);
-
-            if (isNewLayout) ApplyTargetStyle(styleDir, dataDir);
-            else ApplyClassicStyle(styleDir, dataDir, color);
-            return new StyleApplyResult
+            var backupDir = Backup(dataDir, backupPrefix);
+            if (hasNewLayout && hasNewModules)
             {
-                Ok = true,
-                Message = "已切换为「" + title + "」",
-                BackupDirectory = backupDir,
-                StyleTitle = title,
-                ProjectMode = isNewLayout,
-            };
+                var project = HudProjectStore.Load(folder, persistConverted: false);
+                var styleSet = HudProjectBridge.ToLegacySet(project, dataDir);
+                styleSet.UiScale = project.Layout.UiScale > 0 ? project.Layout.UiScale : 1.0;
+                styleSet.ProjectMode = true;
+                styleSet.ProjectDirectory = dataDir;
+                if (!hasNewColor)
+                {
+                    // A set without a color file keeps the current color (single-part semantics).
+                    var currentColor = LoadCurrentColor(dataDir);
+                    if (currentColor is not null)
+                    {
+                        styleSet.Color = currentColor;
+                        styleSet.Theme = new HudThemeFile { Themes = new Dictionary<string, HudThemeTokens>(currentColor.Themes) };
+                    }
+                }
+                styleSet.EffectiveLayout = styleSet.BuildEffectiveLayout(null);
+                var saved = HudProjectBridge.ProjectFromSet(styleSet);
+                saved.Layout.Name = project.Layout.Name;
+                saved.Layout.Description = project.Layout.Description;
+                HudProjectStore.Save(saved, dataDir);
+                return new StyleApplyResult { Ok = true, Message = "已导入布局：" + title, BackupDirectory = backupDir, StyleTitle = title, ProjectMode = true };
+            }
+            if (hasNewLayout && !hasNewModules)
+            {
+                // Layout-only folder: project mode replaces only the layout file, keeping modules/color.
+                if (!HudProjectStore.IsNewPackage(dataDir))
+                    return new StyleApplyResult { Ok = false, Message = "该文件夹只有 hud-layout.hudlayout；旧数据目录请同时在编辑器里选择模块和布局文件导入。" };
+                var warnings = new List<string>();
+                var layout = HudProjectStore.LoadLayoutFile(newLayout, warnings);
+                if (layout is null) return new StyleApplyResult { Ok = false, Message = "布局文件无法解析" };
+                HudProjectStore.SaveLayoutFile(Path.Combine(dataDir, HudProjectFiles.LayoutFileName), layout);
+                return new StyleApplyResult { Ok = true, Message = "已导入布局（仅替换布局）：" + title, BackupDirectory = backupDir, StyleTitle = title, ProjectMode = true };
+            }
+            if (hasNewModules && !hasNewLayout)
+            {
+                if (!HudProjectStore.IsNewPackage(dataDir))
+                    return new StyleApplyResult { Ok = false, Message = "该文件夹只有 hud-modules.hudmodules；旧数据目录请同时选择布局和模块文件导入。" };
+                var warnings = new List<string>();
+                var modules = HudProjectStore.LoadModulesFile(newModules, warnings);
+                if (modules is null) return new StyleApplyResult { Ok = false, Message = "模块文件无法解析" };
+                HudProjectStore.SaveModulesFile(Path.Combine(dataDir, HudProjectFiles.ModulesFileName), modules);
+                return new StyleApplyResult { Ok = true, Message = "已导入模块（仅替换模块）：" + title, BackupDirectory = backupDir, StyleTitle = title, ProjectMode = true };
+            }
+            if (hasOldLayout)
+            {
+                ApplyClassicStyle(folder, oldLayout, dataDir, color);
+                return new StyleApplyResult { Ok = true, Message = "已导入经典布局：" + title, BackupDirectory = backupDir, StyleTitle = title, ProjectMode = false };
+            }
+            if (hasNewColor)
+            {
+                var result = ImportColorFile(newColor, dataDir, backupAlready: true);
+                return result with { BackupDirectory = backupDir };
+            }
+            // Folder with only old color/theme files.
+            var oldColorPath = Path.Combine(folder, "hud-color.json");
+            if (!File.Exists(oldColorPath))
+                oldColorPath = Directory.GetFiles(folder, "*.wthud-color.json").FirstOrDefault() ?? "";
+            if (File.Exists(oldColorPath))
+            {
+                var result = ImportColorFile(oldColorPath, dataDir, backupAlready: true);
+                return result with { BackupDirectory = backupDir };
+            }
+            return new StyleApplyResult { Ok = false, Message = "文件夹里没有可识别的布局/模块/颜色配置：" + folder };
         }
         catch (Exception ex)
         {
-            return new StyleApplyResult { Ok = false, Message = "切换官方风格失败：" + ex.Message };
+            return new StyleApplyResult { Ok = false, Message = "导入布局失败：" + ex.Message };
         }
     }
 
-    private static void ApplyTargetStyle(string styleDir, string dataDir)
+    /// <summary>Import a .wthudpkg full package (layout + modules + color), switching to 1.0 mode.</summary>
+    public static StyleApplyResult ImportPackage(string path, string dataDir)
     {
-        var project = HudProjectStore.Load(styleDir, persistConverted: false);
-        var styleSet = HudProjectBridge.ToLegacySet(project, dataDir);
-        styleSet.UiScale = project.Layout.UiScale > 0 ? project.Layout.UiScale : 1.0;
-        styleSet.ProjectMode = true;
-        styleSet.ProjectDirectory = dataDir;
-        styleSet.EffectiveLayout = styleSet.BuildEffectiveLayout(null);
-        var saved = HudProjectBridge.ProjectFromSet(styleSet);
-        // Keep the official style name/description in the saved layout.
-        saved.Layout.Name = project.Layout.Name;
-        saved.Layout.Description = project.Layout.Description;
-        HudProjectStore.Save(saved, dataDir);
+        try
+        {
+            if (!File.Exists(path)) return new StyleApplyResult { Ok = false, Message = "包文件不存在：" + path };
+            var backupDir = Backup(dataDir, "import");
+            var project = HudProjectStore.LoadPackage(path);
+            var set = HudProjectBridge.ToLegacySet(project, dataDir);
+            set.UiScale = project.Layout.UiScale > 0 ? project.Layout.UiScale : 1.0;
+            set.ProjectMode = true;
+            set.ProjectDirectory = dataDir;
+            set.EffectiveLayout = set.BuildEffectiveLayout(null);
+            var saved = HudProjectBridge.ProjectFromSet(set);
+            saved.Layout.Name = project.Layout.Name;
+            saved.Layout.Description = project.Layout.Description;
+            HudProjectStore.Save(saved, dataDir);
+            return new StyleApplyResult { Ok = true, Message = "已导入布局包：" + Path.GetFileName(path), BackupDirectory = backupDir, StyleTitle = Path.GetFileName(path), ProjectMode = true };
+        }
+        catch (Exception ex)
+        {
+            return new StyleApplyResult { Ok = false, Message = "导入布局包失败：" + ex.Message };
+        }
     }
 
-    private static void ApplyClassicStyle(string styleDir, string dataDir, string color)
+    /// <summary>Import a single color file; only the color part is replaced (project or old data).</summary>
+    public static StyleApplyResult ImportColorFile(string path, string dataDir, bool backupAlready = false)
     {
-        var layoutPath = Path.Combine(styleDir, "hud-layout.json");
-        var colorPath = Path.Combine(styleDir, "colors", "布局1 " + color + ".wthud-color.json");
-        if (!File.Exists(layoutPath) || !File.Exists(colorPath))
-            throw new FileNotFoundException("布局1 文件不完整：" + layoutPath + " / " + colorPath);
+        try
+        {
+            if (!File.Exists(path)) return new StyleApplyResult { Ok = false, Message = "颜色文件不存在：" + path };
+            var backupDir = backupAlready ? "" : Backup(dataDir, "import");
+            var text = File.ReadAllText(path);
+            using var doc = JsonDocument.Parse(text);
+            var root = doc.RootElement;
+            var isNew = root.TryGetProperty("format", out _) && root.TryGetProperty("data", out _)
+                        || path.EndsWith(".hudcolor", StringComparison.OrdinalIgnoreCase);
+            if (HudProjectStore.IsNewPackage(dataDir))
+            {
+                HudColorProject projectColor;
+                if (isNew)
+                {
+                    projectColor = HudProjectStore.LoadColorFile(path, new List<string>()) ?? new HudColorProject();
+                }
+                else
+                {
+                    var oldColor = JsonSerializer.Deserialize<HudColorFile>(text, HudCustomizationLoader.JsonOptions)
+                                   ?? throw new InvalidDataException("颜色文件无法解析");
+                    projectColor = new HudColorProject { Themes = oldColor.Themes, Overrides = oldColor.Overrides };
+                }
+                HudProjectStore.SaveColorFile(Path.Combine(dataDir, HudProjectFiles.ColorFileName), projectColor);
+            }
+            else
+            {
+                HudColorFile oldColor;
+                if (isNew)
+                {
+                    var projectColor = HudProjectStore.LoadColorFile(path, new List<string>()) ?? new HudColorProject();
+                    oldColor = new HudColorFile { Themes = projectColor.Themes, Overrides = projectColor.Overrides };
+                }
+                else
+                {
+                    oldColor = JsonSerializer.Deserialize<HudColorFile>(text, HudCustomizationLoader.JsonOptions)
+                               ?? throw new InvalidDataException("颜色文件无法解析");
+                }
+                File.WriteAllText(Path.Combine(dataDir, "hud-color.json"),
+                    JsonSerializer.Serialize(oldColor, HudCustomizationLoader.JsonOptions));
+            }
+            return new StyleApplyResult { Ok = true, Message = "已导入颜色（仅替换颜色）：" + Path.GetFileName(path), BackupDirectory = backupDir, StyleTitle = Path.GetFileName(path), ProjectMode = HudProjectStore.IsNewPackage(dataDir) };
+        }
+        catch (Exception ex)
+        {
+            return new StyleApplyResult { Ok = false, Message = "导入颜色失败：" + ex.Message };
+        }
+    }
+
+    private static HudColorFile? LoadCurrentColor(string dataDir)
+    {
+        var newPath = Path.Combine(dataDir, HudProjectFiles.ColorFileName);
+        if (File.Exists(newPath))
+        {
+            var projectColor = HudProjectStore.LoadColorFile(newPath, new List<string>());
+            if (projectColor is not null)
+                return new HudColorFile { Themes = projectColor.Themes, Overrides = projectColor.Overrides };
+        }
+        var oldColor = Path.Combine(dataDir, "hud-color.json");
+        if (File.Exists(oldColor))
+        {
+            try { return JsonSerializer.Deserialize<HudColorFile>(File.ReadAllText(oldColor), HudCustomizationLoader.JsonOptions); }
+            catch { }
+        }
+        var theme = Path.Combine(dataDir, "hud-theme.json");
+        if (File.Exists(theme))
+        {
+            try
+            {
+                var oldTheme = JsonSerializer.Deserialize<HudThemeFile>(File.ReadAllText(theme), HudCustomizationLoader.JsonOptions);
+                if (oldTheme is not null) return new HudColorFile { Themes = oldTheme.Themes };
+            }
+            catch { }
+        }
+        return null;
+    }
+
+    private static void ApplyClassicStyle(string folder, string layoutPath, string dataDir, string? color)
+    {
+        string? colorPath = null;
+        if (!string.IsNullOrWhiteSpace(color))
+            colorPath = Path.Combine(folder, "colors", "布局1 " + color + ".wthud-color.json");
+        if (colorPath is null || !File.Exists(colorPath))
+        {
+            var direct = Path.Combine(folder, "hud-color.json");
+            colorPath = File.Exists(direct) ? direct : Directory.GetFiles(folder, "*.wthud-color.json").FirstOrDefault();
+        }
         var layout = JsonSerializer.Deserialize<HudLayoutFile>(File.ReadAllText(layoutPath),
-            HudCustomizationLoader.JsonOptions) ?? throw new InvalidDataException("布局1 hud-layout.json 无法解析");
-        var colorFile = JsonSerializer.Deserialize<HudColorFile>(File.ReadAllText(colorPath),
-            HudCustomizationLoader.JsonOptions) ?? throw new InvalidDataException("布局1 颜色文件无法解析");
+            HudCustomizationLoader.JsonOptions) ?? throw new InvalidDataException("hud-layout.json 无法解析");
+        HudColorFile? colorFile = null;
+        if (colorPath is not null && File.Exists(colorPath))
+            colorFile = JsonSerializer.Deserialize<HudColorFile>(File.ReadAllText(colorPath), HudCustomizationLoader.JsonOptions);
+        if (colorFile is null)
+        {
+            var themePath = Path.Combine(folder, "hud-theme.json");
+            if (File.Exists(themePath))
+            {
+                var theme = JsonSerializer.Deserialize<HudThemeFile>(File.ReadAllText(themePath), HudCustomizationLoader.JsonOptions);
+                if (theme is not null) colorFile = new HudColorFile { Themes = new Dictionary<string, HudThemeTokens>(theme.Themes) };
+            }
+        }
+        colorFile ??= new HudColorFile { Themes = new Dictionary<string, HudThemeTokens>(HudDefaults.CreateTheme().Themes) };
+        var textPath = Path.Combine(folder, "hud-text.json");
+        var text = File.Exists(textPath)
+            ? JsonSerializer.Deserialize<HudTextFile>(File.ReadAllText(textPath), HudCustomizationLoader.JsonOptions) ?? new HudTextFile()
+            : new HudTextFile();
         var set = new HudCustomizationSet
         {
             Layout = layout,
-            Text = new HudTextFile(),
+            Text = text,
             Theme = new HudThemeFile { Themes = new Dictionary<string, HudThemeTokens>(colorFile.Themes) },
             Color = colorFile,
             BaseDirectory = dataDir,
@@ -133,7 +328,7 @@ public static class OfficialStyleApplier
         if (colorError is not null) throw new InvalidOperationException(colorError);
         var textError = set.SaveText();
         if (textError is not null) throw new InvalidOperationException(textError);
-        var features = Path.Combine(styleDir, "hud-features.json");
+        var features = Path.Combine(folder, "hud-features.json");
         if (File.Exists(features)) File.Copy(features, Path.Combine(dataDir, "hud-features.json"), overwrite: true);
     }
 }

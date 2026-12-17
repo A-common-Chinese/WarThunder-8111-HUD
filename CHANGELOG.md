@@ -15,8 +15,10 @@
   `builderKey`；运行时/编辑器只从文档构建，缺失自动生成、旧部分文档自动补齐；`mfd-catalog.json`
   递归包含子页；`mfd-pages.json` / `mfd-catalog.json` 随发布包与安装器发放。
 - 风格更名：布局1 = 经典（引擎迁移），布局2 = 目标；颜色 `布局1 绿色/紫色/黄色`。
-- 编辑器新增「官方风格」入口（顶部按钮 + 文件菜单）：一键切换 布局2（1.0 新布局）/ 布局1（经典绿/紫/黄），
-  切换前自动备份 `backup-style-时间戳`，`hud-config.json` 不动；CLI `--apply-style`。
+- 编辑器统一为「导入布局」入口（顶部按钮 + `文件 → 导入布局…`）：官方布局与自定义布局走同一套配置导入；
+  可导入文件夹整套或单个 `.hudlayout/.hudmodules/.hudcolor`（单文件只替换对应配置）；官方布局1/2 作为快捷项；
+  导入前自动备份 `backup-import-时间戳`，`hud-config.json` 不动；CLI `--import-layout` / `--import-color` /
+  `--apply-style`。
 - 修复编辑器打开旧格式数据目录会自动转换并覆盖旧布局：现在仅在编辑器中保存时才迁移，保存前把旧
   `hud-layout.json` / `hud-theme.json` / `hud-text.json` 备份到 `legacy-v1/`；`hud-config.json` 不受影响。
 
