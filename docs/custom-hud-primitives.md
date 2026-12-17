@@ -192,7 +192,7 @@ WtHud.exe replaypreview <record.jsonl> <outDir> [w] [h] [count] [t0] [t1]
 - 运行时变量名是保留名，不能再定义同名用户变量；
 - 目标布局的 `target.alerts` / `target.notice` / `target.nav` / `target.edge` 就是用这些变量
   重做的新风格告警/导航/边缘区（旧 `bottomAlerts` / `speedAlerts` / `edgeReturn` / `nav*` 保持停用）；
-- 预览可用 `WT_PREVIEW_NAV=0` 关闭默认导航行、`WT_PREVIEW_NOTICE="!文本"` 触发提示、`variant=all/stall/pullup/sink/gear/bingo/aoa/edge` 触发对应告警；
+- 预览可用 `WT_PREVIEW_NAV=0` 关闭默认导航行、`WT_PREVIEW_NOTICE="!文本"` 触发提示、`variant=all/stall/pullup/sink/gear/bingo/aoa/edge` 触发对应告警；减速板有 `airbrakesteady` / `airbrakeout` / `airbrakein` / `deceleron`（A-10 按键稳态）变体；
 - 回放中 `BuildReplayRuntimeState` 近似计算超速/失速/AOA/起落架/襟翼/减速板；地形和燃油流量不在录像里，`PULL UP`/`SINK RATE`/`BINGO`/提示在回放中不触发（实时 overlay 用完整判定）。
 
 ## 3. 预览样例数据注入

@@ -4995,6 +4995,28 @@ public static partial class Program
             headLabels.Contains("34") && headLabels.Contains("35") && headLabels.Contains("36")
             && !headLabels.Contains("00"));
 
+        // A-10 deceleron airbrake follows the key, shows steady "AIR BRAKE", never transit/blink.
+        var a10Options = new HudOptions
+        {
+            DeceleronAirbrake = true,
+            AirbrakeSteadyText = "AIR BRAKE",
+            AirbrakeDeployed = true,
+            AirbrakeTransitActive = false,
+        };
+        var a10State = BuildRuntimeState(a10Options);
+        Check("A-10 deceleron: key state -> steady AIR BRAKE, no transit",
+            a10State.AirbrakeOut && !a10State.AirbrakeTransit
+            && a10State.AirbrakeSteadyText == "AIR BRAKE" && a10State.AirbrakeTransitText == "");
+        var abTransit = BuildRuntimeState(new HudOptions
+        {
+            AirbrakeTransitActive = true,
+            AirbrakeTransitText = "AIR BRAKE OUT",
+            AirbrakeSteadyText = "AIRBRAKE",
+        });
+        Check("airbrake transit: direction text and transit flag reach runtime variables",
+            abTransit.AirbrakeTransit && !abTransit.AirbrakeOut
+            && abTransit.AirbrakeTransitText == "AIR BRAKE OUT");
+
         // Runtime variables bridge alert/nav state into custom-module expressions.
         var runtimeState = new WtHud.Customization.HudRuntimeState
         {

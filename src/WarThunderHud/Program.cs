@@ -4428,8 +4428,13 @@ public static partial class Program
             GearDown = s.GearPercent >= 99.5,
             FlapsDown = s.FlapsPercent > 0.5,
             // Old rule: settled brake = >5% and not moving; transit needs >1% change in 350 ms.
-            AirbrakeOut = s.AirbrakePercent > 5.0,
-            AirbrakeSteadyText = WtHud.UI.L10n.Get(WtHud.UI.LangScope.Alerts, "brake.steady"),
+            // A-10 decelerons report aileron-coupled percentages and follow the airbrake key in
+            // live overlay; recordings have no key state, so hide instead of showing false brake.
+            AirbrakeOut = !s.VehicleType.StartsWith("a_10", StringComparison.OrdinalIgnoreCase)
+                          && s.AirbrakePercent > 5.0,
+            AirbrakeSteadyText = s.VehicleType.StartsWith("a_10", StringComparison.OrdinalIgnoreCase)
+                ? "AIR BRAKE"
+                : WtHud.UI.L10n.Get(WtHud.UI.LangScope.Alerts, "brake.steady"),
         };
     }
 
@@ -6323,6 +6328,33 @@ public static partial class Program
                 Action: (TurnAssistAction)(int)Q(4, 0), Arming: Q(5, 0) > 0.5);
         }
         if (variant == "flaps") { opt.FlapsDeployed = true; opt.FlapsSteadyText = "50"; }
+        if (variant == "deceleron")
+        {
+            // A-10 family: deceleron follows the airbrake key, not the reported percentage.
+            opt.DeceleronAirbrake = true;
+            opt.AirbrakeSteadyText = "AIR BRAKE";
+            opt.AirbrakeDeployed = true;
+            opt.AirbrakeTransitActive = false;
+            opt.ForceTransitVisible = true;
+        }
+        if (variant == "airbrakesteady")
+        {
+            opt.AirbrakeSteadyText = WtHud.UI.L10n.Get(WtHud.UI.LangScope.Alerts, "brake.steady");
+            opt.AirbrakeDeployed = true;
+            opt.ForceTransitVisible = true;
+        }
+        if (variant == "airbrakeout")
+        {
+            opt.AirbrakeTransitActive = true;
+            opt.AirbrakeTransitText = "AIR BRAKE OUT";
+            opt.ForceTransitVisible = true;
+        }
+        if (variant == "airbrakein")
+        {
+            opt.AirbrakeTransitActive = true;
+            opt.AirbrakeTransitText = "AIR BRAKE IN";
+            opt.ForceTransitVisible = true;
+        }
         opt.AltTapeM = snap.AltM;   // previews default to barometric altitude on the tape
         opt.GridText = "F6";
         opt.NavFriendly = "AF  " + (char)0x2193 + " " + Units.NavDistance(4200, opt.LengthUnit);

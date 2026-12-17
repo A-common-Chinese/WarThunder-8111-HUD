@@ -514,4 +514,12 @@ EditorDocument
 - 目标布局用 `target.alerts` / `target.notice` / `target.nav` / `target.edge` 重做告警/导航/边缘区，旧 `bottomAlerts`/`speedAlerts`/`edgeReturn`/`nav*` 保持停用；
 - `horizon`/`noseRef` 保持关闭（参考图无地平线/机头基准线，姿态由俯仰梯+FPM+滚转刻度承担）；
 - 回放告警判定为近似：超速/失速/AOA/起落架/襟翼/减速板可由录像计算；地形/燃油流量不在录像中，`PULL UP`/`SINK RATE`/`BINGO`/提示不触发；
-- 验证：`editor-shots/alert-showcase.png`、回放 `replay-overspeed/frame-001.png`（IAS 1512 → REDUCE SPEED）、`selftest` 779。
+- 验证：`editor-shots/alert-showcase.png`、回放 `replay-overspeed/frame-001.png`（IAS 1512 → REDUCE SPEED）、`selftest` 781。
+
+
+### 减速板与 A-10 deceleron
+
+- 实时 overlay 保留原逻辑：普通机型按百分比变化判收放并显示 `AIR BRAKE OUT/IN`；A-10 家族用减速板按键状态显示 `AIR BRAKE` 稳态、不推断收放；
+- 新风格告警条通过 `airbrake_out`/`airbrake_transit`/`airbrake_text`/`airbrake_transit_text` 消费；
+- 预览变体 `airbrakesteady`/`airbrakeout`/`airbrakein`/`deceleron`；回放中 A-10 不显示减速板（无按键记录）、普通机型只判稳态；
+- 验证：`editor-shots/airbrake-showcase.png`、selftest 781。
