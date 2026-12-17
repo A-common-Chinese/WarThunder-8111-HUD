@@ -400,7 +400,7 @@
           "widthDeg": 6,
           "heightDeg": 2,
           "offset": {
-            "x": 0,
+            "x": 3.5,
             "y": 0
           },
           "scale": 1,

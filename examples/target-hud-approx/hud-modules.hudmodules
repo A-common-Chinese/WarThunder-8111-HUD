@@ -157,8 +157,8 @@
             "maxRungDeg": 30,
             "rungClipDeg": 6.5,
             "noseOffsetDeg": 1.235,
-            "noseRefInnerDeg": 6.2,
-            "noseRefOuterDeg": 7.8
+            "noseRefInnerDeg": 3.5,
+            "noseRefOuterDeg": 5.1
           },
           "units": []
         },
@@ -654,8 +654,8 @@
               "primitive": "Tape",
               "placement": {
                 "anchor": "Center",
-                "offsetXDeg": -7.3,
-                "offsetYDeg": -2.9,
+                "offsetXDeg": -12.6,
+                "offsetYDeg": 0,
                 "scale": 1,
                 "widthDeg": 0,
                 "heightDeg": 0,

@@ -128,10 +128,15 @@ readouts) are the **nose-reference bars** (`engine.attitude.noseRef.l/.r`), i.e.
 aircraft-nose datum. They are not speed/alt tape pointers and not the accel/vy underlines
 (those are `target.accel.line` / `target.vy.line` right next to `+00` / `+66`).
 
-The target layout moves the nose-reference bars inward (`noseRefInnerDeg: 6.2`,
-`noseRefOuterDeg: 7.8`) and centres the `accel.line` / `vy.line` underlines on the `+00` / `+66`
-text (`offsetXDeg` 15.1 / -17.6 with a 2.2° line). The fuel clock and kill announcement are
-target-specific additions on top of the original reference composition.
+The target layout moves the nose-reference bars further inward, between the A/H readouts and the
+ladder (`noseRefInnerDeg: 3.5`, `noseRefOuterDeg: 5.1`; at 720p they sit at x 449..509 and
+771..831, while A/H are at x 424 / 853) and centres the `accel.line` / `vy.line` underlines on the
+`+00` / `+66` text (`offsetXDeg` 15.1 / -17.6 with a 2.2° line). The fuel clock row and kill
+announcement are target-specific additions on top of the original reference composition.
+
+The two tapes are mirrored: speed tape at x 386.2 and alt tape at x 893.8 (720p, uiScale 0.65),
+same vertical span; `target.altTape` unit offset is (-12.6, 0) and `target.dataTR` is shifted to
+x≈929 so its `H`/radar block mirrors `target.dataTL` at x≈351.
 
 The target ladder pivots around this fixed nose datum; its position is set by the pitch-ladder
 module parameter `noseOffsetDeg` (1.235 deg from screen centre, calibrated to the reference).

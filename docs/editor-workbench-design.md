@@ -585,4 +585,5 @@ EditorDocument
   位置由布局 placement 决定（目标：顶部中央 -23°）；live `/hudmsg` 触发；
 - 编辑器桥接新增 Gauge ↔ 旧 `ring` 形状，`showNeedle/showValue` 通过参数往返，目标工程保存后
   三环仪表/击落播报/机头基准参数均保留；
-- 目标布局微调：A/H 短线居中对齐数字；机头基准线内移（`noseRefInnerDeg/OuterDeg`）。
+- 目标布局微调：A/H 短线居中对齐数字；机头基准线内移到 A/H 内侧（`noseRefInnerDeg/OuterDeg=3.5/5.1`）；
+  高度带/数据块与左侧镜像（altTape (-12.6, 0)、dataTR +3.5°）。
