@@ -134,3 +134,14 @@ bank -128 → +74              G     8.4 → 0.4 → 7.5
 ## 能力文档
 
 见 `docs/custom-hud-primitives.md`。
+
+
+## 新项目格式（1.0）
+
+此目录仍是旧版单文件布局包（当前渲染/编辑器仍使用）。1.0 三文件格式（layout / modules / color）与自动转换见 [docs/project-format.md](../../docs/project-format.md)：
+
+```powershell
+WtHud.exe projectconvert examples/target-hud-approx <outDir>
+```
+
+转换会把内置模块变成 feature 模块、自定义模块变成 engine units，并备份旧文件到 `legacy-v1/`；布局引用缺失模块时只提示并忽略。

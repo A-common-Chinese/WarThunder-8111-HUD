@@ -50,6 +50,8 @@ public static class HudRuntimeVariables
 
     public static bool Contains(string name) => ReservedNames.Contains(name);
 
+    public static IReadOnlyCollection<string> Names => ReservedNames;
+
     public static IReadOnlyDictionary<string, HudValue> Create(
         IReadOnlyDictionary<string, HudValue>? baseVariables, HudRuntimeState? state)
     {

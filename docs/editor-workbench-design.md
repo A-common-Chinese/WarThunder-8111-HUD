@@ -522,4 +522,12 @@ EditorDocument
 - 实时 overlay 保留原逻辑：普通机型按百分比变化判收放并显示 `AIR BRAKE OUT/IN`；A-10 家族用减速板按键状态显示 `AIR BRAKE` 稳态、不推断收放；
 - 新风格告警条通过 `airbrake_out`/`airbrake_transit`/`airbrake_text`/`airbrake_transit_text` 消费；
 - 预览变体 `airbrakesteady`/`airbrakeout`/`airbrakein`/`deceleron`；回放中 A-10 不显示减速板（无按键记录）、普通机型只判稳态；
-- 验证：`editor-shots/airbrake-showcase.png`、selftest 781。
+- 验证：`editor-shots/airbrake-showcase.png`、selftest 783。
+
+
+### 三文件项目格式（1.0）
+
+- 新工程拆为 `hud-layout.json`（placements）+ `hud-modules.json`（引擎原生 feature/units 模块）+ `hud-color.json`（主题/样式/文本）；布局按模块 id 引用，缺失模块只提示并忽略；
+- 旧包由 `HudProjectStore` 自动识别并转换，旧文件备份到 `legacy-v1/`；
+- CLI：`projectconvert` / `projectvalidate`；详见 `docs/project-format.md`；
+- 编辑器和引擎渲染路径的切换是下一步；当前渲染仍走旧路径，selftest 783。

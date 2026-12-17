@@ -518,6 +518,25 @@ src/WarThunderHud/
 docs/          设计文档、接口调研、视角实验
 ```
 
+## 1.0 新项目格式（layout / modules / color）
+
+1.0 引擎的 HUD 工程拆成三个可独立保存的部分：
+
+```text
+hud-layout.json    只保存布局：模块放置、enabled/order/group/profile
+hud-modules.json   引擎原生模块定义：feature（内置引擎功能 + 参数）或 units（HudUnit 列表）
+hud-color.json     主题、样式覆盖、文本覆盖
+```
+
+布局按模块 id 引用；导入时模块缺失只会提示并忽略对应布局项，不报错。旧版
+`hud-layout.json`（模块体内联）在加载/转换时自动拆分并备份到 `legacy-v1/`。详见
+[docs/project-format.md](docs/project-format.md)。
+
+```powershell
+WtHud.exe projectconvert [dataDir] [outDir]
+WtHud.exe projectvalidate [dataDir]
+```
+
 ## 许可
 
 本项目采用 **[GNU AGPL-3.0](LICENSE)** 许可。

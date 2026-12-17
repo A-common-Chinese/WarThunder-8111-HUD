@@ -4995,6 +4995,86 @@ public static partial class Program
             headLabels.Contains("34") && headLabels.Contains("35") && headLabels.Contains("36")
             && !headLabels.Contains("00"));
 
+        // New 1.0 project format: old package auto-converts into layout/modules/color, and a
+        // layout reference to a missing module only warns + skips (never fails validation).
+        var projectDir = Path.Combine(Path.GetTempPath(), "wthud-project-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(projectDir);
+        var oldProjectLayout = new HudLayoutFile
+        {
+            Modules =
+            {
+                ["heading"] = new HudModuleDef
+                {
+                    Id = "heading", Kind = HudModuleKind.ScaleTape, Group = "top.center",
+                    Offset = new HudOffset(0, -3.3), Order = 100,
+                    Parameters = new Dictionary<string, double> { ["labelEveryDeg"] = 10, ["tickEveryDeg"] = 5 },
+                },
+                ["demo.text"] = new HudModuleDef
+                {
+                    Id = "demo.text", Kind = HudModuleKind.Custom, Group = "middle.center", Space = "screen",
+                    Anchor = HudAnchor.TopLeft, Order = 301,
+                    Parameters = new Dictionary<string, double> { ["fontSize"] = 20, ["xDeg"] = 1, ["yDeg"] = 2 },
+                    Slots =
+                    {
+                        ["shape"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Literal = "text" } },
+                        ["value"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Expression = "\"G\" + fmt(ny,1)" } },
+                    },
+                    Visibility = new HudVisibilitySpec { Default = false, Expression = "inflight" },
+                },
+                ["demo.w"] = new HudModuleDef
+                {
+                    Id = "demo.w", Kind = HudModuleKind.Custom, Group = "middle.center", Space = "screen",
+                    Anchor = HudAnchor.Center, Order = 302,
+                    Parameters = new Dictionary<string, double> { ["xDeg"] = -0.3, ["yDeg"] = -13.5, ["lineWidth"] = 2.6 },
+                    Slots =
+                    {
+                        ["shape"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Literal = "polyline" } },
+                        ["points"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Literal = "-5.2,0; 0,2.4; 5.2,0" } },
+                        ["rotation"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Expression = "bank" } },
+                    },
+                },
+            },
+        };
+        File.WriteAllText(Path.Combine(projectDir, HudProjectFiles.LayoutFileName),
+            System.Text.Json.JsonSerializer.Serialize(oldProjectLayout, HudProjectFiles.JsonOptions));
+        File.WriteAllText(Path.Combine(projectDir, "hud-theme.json"),
+            System.Text.Json.JsonSerializer.Serialize(new HudThemeFile
+            {
+                Themes = { ["default"] = new HudThemeTokens { FontFamily = "Consolas", FontSize = 16 } },
+            }, HudProjectFiles.JsonOptions));
+        File.WriteAllText(Path.Combine(projectDir, "hud-text.json"),
+            System.Text.Json.JsonSerializer.Serialize(new HudTextFile(), HudProjectFiles.JsonOptions));
+        var convertedProject = HudProjectStore.Load(projectDir, persistConverted: true);
+        bool convertedFiles = File.Exists(Path.Combine(projectDir, HudProjectFiles.ModulesFileName))
+            && File.Exists(Path.Combine(projectDir, HudProjectFiles.ColorFileName))
+            && File.Exists(Path.Combine(projectDir, HudProjectFiles.LegacyBackupDirectory, "hud-layout.json"));
+        Check("engine project: legacy package converts into layout/modules/color",
+            convertedProject.ConvertedFromLegacy
+            && HudProjectStore.IsNewPackage(projectDir)
+            && convertedProject.Layout.Kind == HudProjectFiles.LayoutKind
+            && convertedProject.Layout.SchemaVersion == 2
+            && convertedProject.Modules.Modules["heading"].Kind == HudModuleKinds.Feature
+            && Math.Abs(convertedProject.Modules.Modules["heading"].Parameters["labelEveryDeg"] - 10) < 1e-9
+            && convertedProject.Modules.Modules["demo.text"].Units.Count == 1
+            && convertedProject.Modules.Modules["demo.text"].Units[0].Data["textExpression"].Contains("fmt(ny,1)")
+            && convertedProject.Modules.Modules["demo.text"].Units[0].Data["visibleExpression"] == "inflight"
+            && convertedProject.Modules.Modules["demo.w"].Units[0].Primitive == HudUnitPrimitive.Polyline
+            && convertedProject.Modules.Modules["demo.w"].Units[0].Data["rotationExpression"] == "bank"
+            && convertedFiles
+            && HudProjectStore.Validate(convertedProject).Count == 0);
+        // Remove one referenced module; loading must warn + skip, never error.
+        var modulesPath = Path.Combine(projectDir, HudProjectFiles.ModulesFileName);
+        var modulesDoc = System.Text.Json.JsonSerializer.Deserialize<HudModulesFile>(File.ReadAllText(modulesPath), HudProjectFiles.JsonOptions)!;
+        modulesDoc.Modules.Remove("heading");
+        File.WriteAllText(modulesPath, System.Text.Json.JsonSerializer.Serialize(modulesDoc, HudProjectFiles.JsonOptions));
+        var partialProject = HudProjectStore.Load(projectDir, persistConverted: false);
+        Check("engine project: missing module warns and is ignored (no error)",
+            partialProject.MissingModules.Contains("heading")
+            && partialProject.Warnings.Any(w => w.Contains("不存在") && w.Contains("heading"))
+            && partialProject.ResolvePlacements().All(p => p.Module != "heading")
+            && partialProject.Layout.Placements.Any(p => p.Module == "heading")
+            && HudProjectStore.Validate(partialProject).Count == 0);
+
         // A-10 deceleron airbrake follows the key, shows steady "AIR BRAKE", never transit/blink.
         var a10Options = new HudOptions
         {
