@@ -35,6 +35,8 @@ internal static class HudProjectRenderer
         var resolutionScale = px / referencePx;
         var lineScale = Math.Max(1.0, 0.05 * px);
         var uiScale = project.Layout.UiScale > 0 ? project.Layout.UiScale : 1.0;
+        var aimRaw = Math.Clamp(opt.ZoomBlend, 0.0, 1.0);
+        var aimBlend = aimRaw * aimRaw * (3.0 - 2.0 * aimRaw);
         var fontSize = (theme.FontSize > 0 ? theme.FontSize : 16) * resolutionScale;
         var context = new HudPresentationContext
         {
@@ -63,7 +65,8 @@ internal static class HudProjectRenderer
             if (string.IsNullOrWhiteSpace(placement.Module)) continue;
             if (!project.Modules.Modules.TryGetValue(placement.Module, out var module)) continue;
             if (!ModuleVisible(module, eval)) continue;
-            var origin = OriginDeg(placement, w, h, px);
+            if (placement.Aim?.Visible == false && aimBlend > 0.5) continue;
+            var origin = OriginDeg(placement, w, h, px, aimBlend);
             if (IsSplashFeature(module))
             {
                 splashPlacement = placement;
@@ -73,14 +76,14 @@ internal static class HudProjectRenderer
             if (module.Kind == HudModuleKinds.Feature)
             {
                 BuildFeature(module, placement, origin, opt, snap, att, cal, cfg, eval, px, fontSize,
-                    hudColor, warnColor, units);
+                    hudColor, warnColor, units, (placement.Aim?.Offset?.Y ?? 0) * aimBlend);
             }
             else
             {
                 foreach (var record in module.Units)
                 {
                     var unit = record.ToUnit();
-                    units.Add(ApplyPlacement(unit, placement, origin, module, resolutionScale, lineScale));
+                    units.Add(ApplyPlacement(unit, placement, origin, module, resolutionScale, lineScale, aimBlend));
                 }
             }
         }
@@ -90,7 +93,7 @@ internal static class HudProjectRenderer
         if (splashPlacement is not null && splashModule is not null
             && !string.IsNullOrWhiteSpace(opt.SplashMain) && opt.SplashAlpha > 0.02)
         {
-            var o = OriginDeg(splashPlacement, w, h, px);
+            var o = OriginDeg(splashPlacement, w, h, px, aimBlend);
             var splashFontScale = splashModule.Parameters.TryGetValue("fontScale", out var sfs) ? sfs : 1.0;
             AddSplashPrims(prims, opt, w * 0.5 + o.X * px, h * 0.5 + o.Y * px,
                 0.72 * px * splashFontScale, lineScale, hudColor, theme.FontFamily);
@@ -232,8 +235,12 @@ internal static class HudProjectRenderer
         return HudVisibilityResolver.Resolve(module.Visibility, eval);
     }
 
-    private static (double X, double Y) OriginDeg(HudPlacementDef placement, int w, int h, double px)
+    private static (double X, double Y) OriginDeg(HudPlacementDef placement, int w, int h, double px,
+        double aimBlend = 0.0)
     {
+        var aim = placement.Aim;
+        var offsetX = placement.Offset.X + (aim?.Offset?.X ?? 0) * aimBlend;
+        var offsetY = placement.Offset.Y + (aim?.Offset?.Y ?? 0) * aimBlend;
         var wp = placement.WidthDeg * px;
         var hp = placement.HeightDeg * px;
         var ax = placement.Anchor switch
@@ -248,12 +255,13 @@ internal static class HudProjectRenderer
             HudAnchor.BottomLeft or HudAnchor.BottomCenter or HudAnchor.BottomRight => h - hp * 0.5,
             _ => h * 0.5,
         };
-        return ((ax + placement.Offset.X * px - w * 0.5) / px,
-                (ay + placement.Offset.Y * px - h * 0.5) / px);
+        return ((ax + offsetX * px - w * 0.5) / px,
+                (ay + offsetY * px - h * 0.5) / px);
     }
 
     private static HudUnit ApplyPlacement(HudUnit unit, HudPlacementDef placement,
-        (double X, double Y) origin, HudModuleDefinition module, double resolutionScale, double lineScale)
+        (double X, double Y) origin, HudModuleDefinition module, double resolutionScale, double lineScale,
+        double aimBlend = 0.0)
     {
         var data = new Dictionary<string, HudValue>(unit.Data, StringComparer.OrdinalIgnoreCase);
         // Module-level style / animation are inherited when the unit has no own value.
@@ -284,11 +292,12 @@ internal static class HudProjectRenderer
         MultiplyData(data, "halfLengthPx", resolutionScale);
         MultiplyData(data, "trendPxPerUnit", resolutionScale);
         MultiplyData(data, "trendMaxPx", resolutionScale);
-        var placementScale = Math.Max(0.05, placement.Scale);
+        var aimScale = placement.Aim?.Scale ?? 1.0;
+        var placementScale = Math.Max(0.05, placement.Scale * (1.0 + (aimScale - 1.0) * aimBlend));
         var children = new List<HudUnit>();
         foreach (var child in unit.Children)
         {
-            var cloned = ApplyPlacement(child, placement, origin, module, resolutionScale, lineScale);
+            var cloned = ApplyPlacement(child, placement, origin, module, resolutionScale, lineScale, aimBlend);
             children.Add(cloned);
         }
         return new HudUnit
@@ -330,7 +339,7 @@ internal static class HudProjectRenderer
     private static void BuildFeature(HudModuleDefinition module, HudPlacementDef placement,
         (double X, double Y) origin, HudOptions opt, TelemetrySnapshot snap, AttitudeSolution att,
         HudCalibration cal, HudConfig cfg, HudEvalContext? eval, double px, double fontSize,
-        HudColor hudColor, HudColor warnColor, List<HudUnit> units)
+        HudColor hudColor, HudColor warnColor, List<HudUnit> units, double aimOffsetY = 0)
     {
         double P(string key, double fallback) =>
             module.Parameters.TryGetValue(key, out var value) ? value : fallback;
@@ -377,7 +386,10 @@ internal static class HudProjectRenderer
                 // Nose datum offset (deg from screen centre). Default keeps the old formula
                 // origin.Y - LayoutOffset; the target layout stores 1.235 deg, which is the
                 // reference nose-ref position with a stable pivot instead of the bbox shift.
-                BaseCenterYDeg = P("noseOffsetDeg", origin.Y - cal.LayoutOffsetYDeg) - origin.Y,
+                // BaseCenter is relative to the *normal* origin so the aim offset really moves
+                // the ladder (nose absolute = noseOffset + aimOffsetY).
+                BaseCenterYDeg = P("noseOffsetDeg", (origin.Y - aimOffsetY) - cal.LayoutOffsetYDeg)
+                                 - (origin.Y - aimOffsetY),
                 TargetStyle = true,
                 GeometryScale = placement.Scale,
                 BracketScale = P("bracketScale", 1.0),

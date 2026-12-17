@@ -97,6 +97,7 @@ public static class HudProjectBridge
                 Scale = placement.Scale,
                 Order = placement.Order,
                 Enabled = placement.Enabled,
+                Aim = placement.Aim,
             };
             if (module.Kind == HudModuleKinds.Feature)
             {

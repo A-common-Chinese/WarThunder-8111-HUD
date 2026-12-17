@@ -73,6 +73,8 @@ public sealed class HudPlacementDef
     [JsonPropertyName("scale")] public double Scale { get; set; } = 1.0;
     [JsonPropertyName("order")] public int Order { get; set; }
     [JsonPropertyName("enabled")] public bool Enabled { get; set; } = true;
+    /// <summary>Optional aiming/zoom layout override (extra offset/scale, hide when aiming).</summary>
+    [JsonPropertyName("aim")] public HudAimOverride? Aim { get; set; }
 }
 
 public sealed class HudModulesFile

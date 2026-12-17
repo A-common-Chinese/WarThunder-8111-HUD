@@ -5103,8 +5103,10 @@ public static partial class Program
         var bridgeSet = HudProjectBridge.LoadEditorSet(bridgeDir);
         bridgeSet.Layout.Modules["heading"].Parameters["labelEveryDeg"] = 12;
         bridgeSet.UiScale = 0.65;
+        bridgeSet.Layout.Modules["demo.w"].Aim = new HudAimOverride { Offset = new HudOffset(1, 2), Scale = 1.2 };
         var bridgeSaveError = bridgeSet.SaveAll();
         var bridgeReloaded = HudProjectStore.Load(bridgeDir, persistConverted: false);
+        var reloadedAim = bridgeReloaded.Layout.Placements.First(p => p.Id == "demo.w").Aim;
         Check("engine project: editor bridge round-trips through legacy model",
             bridgeSaveError is null
             && bridgeSet.ProjectMode

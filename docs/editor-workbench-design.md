@@ -587,3 +587,13 @@ EditorDocument
   三环仪表/击落播报/机头基准参数均保留；
 - 目标布局微调：A/H 短线居中对齐数字；机头基准线内移到 A/H 内侧（`noseRefInnerDeg/OuterDeg=3.5/5.1`）；
   高度带/数据块与左侧镜像（altTape (-12.6, 0)、dataTR +3.5°）。
+
+
+### 瞄准模式迁移
+
+- placement 新增 `aim`（offset/scale/visible）；`HudProjectRenderer` 按 `opt.ZoomBlend` smoothstep 混合，
+  覆盖 feature 模块、units、placement 偏移/缩放/隐藏和 splash；
+- 目标 aim 布局：heading/bank/W 上移 7°，ladder 下移 5°，左右条带/数据块外移 ±7°，三环下移 4°，
+  splash 上移 7°；A/H、告警、导航保持；
+- `HudProjectBridge` + 转换器双向映射旧 `Aim` 与 `placement.aim`；编辑器保存保留；
+- 修复 pitchLadder 在 aim 下被 `BaseCenterYDeg` 抵消的问题；`preview ... zoom` 可验证。

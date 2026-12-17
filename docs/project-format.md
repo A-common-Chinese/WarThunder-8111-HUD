@@ -64,7 +64,8 @@ legacy single-file package is auto-converted. `hud-config.json`, `hud-variables.
       "offset": { "x": 0, "y": -3.3 },
       "scale": 1,
       "order": 100,
-      "enabled": true
+      "enabled": true,
+      "aim": { "offset": { "x": 0, "y": -7 } }
     }
   ]
 }
@@ -72,6 +73,10 @@ legacy single-file package is auto-converted. `hud-config.json`, `hud-variables.
 
 A placement only references a module by id (`module`); the definition lives in
 `hud-modules.hudmodules`. `profiles[].modules` still overrides placement fields by placement id.
+`aim` is the aiming/zoom override (`offset` in degrees, optional `scale`, optional `visible:false`
+to hide while aiming); the project renderer blends it with `opt.ZoomBlend` (smoothstep) for
+placements, feature modules, units and target splash. Old `HudModuleDef.Aim` maps to
+`placement.aim` in the converter/bridge and round-trips through the editor.
 
 ### Missing module rule
 
@@ -246,6 +251,7 @@ replaces the text overrides (text belongs to modules). Built-in files in the dat
 - layout `uiScale` (default 1.0, target 0.65): uniform scale of the whole HUD around the screen centre, preserved by the editor/export; 1.0 is the reference calibration size;
 - target calibration: at `uiScale: 1.0` reference preview vs 1.0 engine render = **0 differing pixels** (pitch 8/bank 0); current example ships `uiScale: 0.65` for live readability; replay frames use the project renderer (alert state from recording);
 - target pitch ladder pivots on the fixed nose datum (`noseOffsetDeg: 1.235`), not the visible rung bbox; nose-reference bars (`engine.attitude.noseRef.*`) stay fixed and rungs move linearly with pitch, so rungs entering/leaving the clip window or bank changes no longer shift the ladder;
+- aiming mode migrated: placement `aim` offset/scale/visible, smoothstep `ZoomBlend` in `HudProjectRenderer`, target aim layout (heading/bank/W up 7°, ladder down 5°, tapes/data outward ±7°, clock down 4°, splash up 7°); editor preserves `aim`; `preview ... zoom` renders it;
 - target additions after the reference calibration: three ring gauges (`target.gauges`, Gauge with `valueExpression`, 12 ticks/360°: AOA / IAS / FUEL laid out horizontally; fuel needle = remaining fraction, centre `fuel_time_text`; AoA and IAS values), kill announcement (`target.splash` feature, old `SPLASH`/`击落` green box + target name, live `/hudmsg`), centred `target.accel.line`/`target.vy.line` underlines, nose bars moved inward (`noseRefInnerDeg: 3.5`, `noseRefOuterDeg: 5.1`) to inside A/H, and symmetric tapes (`target.altTape` offset (-12.6, 0), `target.dataTR` +3.5°, mirroring speed tape/dataTL); the raw reference parity claim applies to the pre-addition calibration;
 - live overlay, `preview`, `replaypreview` auto-detect a new package and render through the project renderer;
 - editor loads new projects through `HudProjectBridge` (new -> legacy UI model), saves only the three new files, auto-converts old packages, exports with custom names / three files / `.wthudpkg`, imports by extension/package;

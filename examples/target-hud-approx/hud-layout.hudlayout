@@ -165,7 +165,13 @@
           },
           "scale": 1,
           "order": 0,
-          "enabled": true
+          "enabled": true,
+          "aim": {
+            "offset": {
+              "x": 0,
+              "y": -7
+            }
+          }
         },
         {
           "id": "bottomAlerts",
@@ -245,7 +251,13 @@
           },
           "scale": 1,
           "order": 0,
-          "enabled": true
+          "enabled": true,
+          "aim": {
+            "offset": {
+              "x": 0,
+              "y": -7
+            }
+          }
         },
         {
           "id": "horizon",
@@ -341,7 +353,13 @@
           },
           "scale": 3.6,
           "order": 0,
-          "enabled": true
+          "enabled": true,
+          "aim": {
+            "offset": {
+              "x": 0,
+              "y": 5
+            }
+          }
         },
         {
           "id": "speedAlerts",
@@ -389,7 +407,13 @@
           },
           "scale": 1,
           "order": 301,
-          "enabled": true
+          "enabled": true,
+          "aim": {
+            "offset": {
+              "x": -7,
+              "y": 0
+            }
+          }
         },
         {
           "id": "target.dataTR",
@@ -405,7 +429,13 @@
           },
           "scale": 1,
           "order": 302,
-          "enabled": true
+          "enabled": true,
+          "aim": {
+            "offset": {
+              "x": 7,
+              "y": 0
+            }
+          }
         },
         {
           "id": "target.w",
@@ -421,7 +451,13 @@
           },
           "scale": 1,
           "order": 303,
-          "enabled": true
+          "enabled": true,
+          "aim": {
+            "offset": {
+              "x": 0,
+              "y": -7
+            }
+          }
         },
         {
           "id": "target.accel",
@@ -501,7 +537,13 @@
           },
           "scale": 1,
           "order": 321,
-          "enabled": true
+          "enabled": true,
+          "aim": {
+            "offset": {
+              "x": 7,
+              "y": 0
+            }
+          }
         },
         {
           "id": "target.speedTape",
@@ -517,7 +559,13 @@
           },
           "scale": 1,
           "order": 321,
-          "enabled": true
+          "enabled": true,
+          "aim": {
+            "offset": {
+              "x": -7,
+              "y": 0
+            }
+          }
         },
         {
           "id": "target.gauges",
@@ -533,7 +581,13 @@
           },
           "scale": 1,
           "order": 330,
-          "enabled": true
+          "enabled": true,
+          "aim": {
+            "offset": {
+              "x": 0,
+              "y": 4
+            }
+          }
         },
         {
           "id": "target.nav",
@@ -613,7 +667,13 @@
           },
           "scale": 1,
           "order": 900,
-          "enabled": true
+          "enabled": true,
+          "aim": {
+            "offset": {
+              "x": 0,
+              "y": -7
+            }
+          }
         }
       ]
     }

@@ -44,6 +44,7 @@ $env:WT_PREVIEW_NAV="0"; $env:WT_PREVIEW_AOA="5.2"
 $env:WT_PREVIEW_FUEL="6300"; $env:WT_PREVIEW_FUEL0="9400"; $env:WT_PREVIEW_ENDURANCE="1439"
 WtHud.exe preview preview.png 1280 720
 WtHud.exe preview splash.png 1280 720 splash       # 击落播报 / SPLASH
+WtHud.exe preview aim.png 1280 720 zoom            # 瞄准模式（Z / 按住右键）
 ```
 
 `preview.png` is the reference state (pitch 8, bank 0, HDG 230, IAS 1050, ALT 5250, RALT 760,
@@ -148,6 +149,27 @@ no rung enter/leave can shift the ladder. The original reference-state calibrati
 old render pixel-for-pixel (`uiScale=1.0`); the current target additionally carries the requested
 clock, kill announcement, centred A/H underlines and inward nose bars, so it intentionally
 differs from the raw reference crop.
+
+## Aiming / zoom mode
+
+Aiming mode is migrated into the project format: each placement may carry an `aim` override
+(`offset`, optional `scale`, optional `visible`), blended by `opt.ZoomBlend` with a smoothstep.
+In live overlay press `Z` to latch aiming layout, hold the right mouse button (config
+`aimOnRightMouse`) or use the editor 「预览瞄准模式」; the switch animates (~0.28 s).
+
+Target aim layout (`hud-layout.hudlayout`):
+
+| element | normal (deg) | aim offset | result |
+|---|---|---|---|
+| heading / bankScale / target.w | centre-relative | y −7° | move up (heading/bank/W) |
+| target.splash | y −23° | y −7° | stays above heading |
+| pitchLadder | y 4.8° | y +5° | ladder drops, clears reticle |
+| target.speedTape / target.dataTL | left cluster | x −7° | move outward |
+| target.altTape / target.dataTR | right cluster | x +7° | move outward (mirrored) |
+| target.gauges | bottom | y +4° | rings drop slightly, clear 5° rung |
+| target.accel / target.vy / alerts / notice / nav / IS / B | — | none | stay |
+
+`editor-shots/target-aim-compare.png` shows normal vs aim; `target-aim-mode.png` is aim alone.
 
 ## Known boundaries
 

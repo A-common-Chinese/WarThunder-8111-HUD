@@ -223,6 +223,13 @@ public static class HudProjectStore
                 errors.Add("布局项 " + placement.Id + ": 偏移不是有限数");
             if (!double.IsFinite(placement.Scale) || placement.Scale <= 0)
                 errors.Add("布局项 " + placement.Id + ": scale 必须大于 0");
+            if (placement.Aim is { } aim)
+            {
+                if (aim.Offset is { } ao && (!double.IsFinite(ao.X) || !double.IsFinite(ao.Y)))
+                    errors.Add("布局项 " + placement.Id + ": aim.offset 不是有限数");
+                if (aim.Scale is { } asc && (!double.IsFinite(asc) || asc <= 0))
+                    errors.Add("布局项 " + placement.Id + ": aim.scale 必须大于 0");
+            }
         }
 
         var runtime = HudRuntimeVariables.Names.ToList();

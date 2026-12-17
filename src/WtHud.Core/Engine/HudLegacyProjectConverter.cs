@@ -37,6 +37,7 @@ public static class HudLegacyProjectConverter
                 Scale = module.Scale,
                 Order = module.Order,
                 Enabled = module.Enabled,
+                Aim = module.Aim,
             });
 
             if (module.Kind == HudModuleKind.Custom)
