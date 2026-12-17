@@ -4385,6 +4385,31 @@ public static partial class Program
         });
         Check("engine: invalid unit document reports errors", invalidDocument.Validate().Count >= 2);
 
+        var legacyOpenDir = Path.Combine(Path.GetTempPath(), "wthud-editor-legacy-open-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(legacyOpenDir);
+        try
+        {
+            File.WriteAllText(Path.Combine(legacyOpenDir, "hud-layout.json"),
+                System.Text.Json.JsonSerializer.Serialize(HudDefaults.CreateLayout(), HudCustomizationLoader.JsonOptions));
+            File.WriteAllText(Path.Combine(legacyOpenDir, "hud-theme.json"),
+                System.Text.Json.JsonSerializer.Serialize(HudDefaults.CreateTheme(), HudCustomizationLoader.JsonOptions));
+            File.WriteAllText(Path.Combine(legacyOpenDir, "hud-text.json"),
+                System.Text.Json.JsonSerializer.Serialize(HudDefaults.CreateText(), HudCustomizationLoader.JsonOptions));
+            var openedSet = HudProjectBridge.LoadEditorSet(legacyOpenDir);
+            var openKeptLegacy = File.Exists(Path.Combine(legacyOpenDir, "hud-layout.json"))
+                && !File.Exists(Path.Combine(legacyOpenDir, "hud-layout.hudlayout"));
+            HudProjectStore.Save(HudProjectBridge.ProjectFromSet(openedSet), legacyOpenDir);
+            var saveMigrated = File.Exists(Path.Combine(legacyOpenDir, "hud-layout.hudlayout"))
+                && !File.Exists(Path.Combine(legacyOpenDir, "hud-layout.json"))
+                && File.Exists(Path.Combine(legacyOpenDir, "legacy-v1", "hud-layout.json"));
+            Check("engine project: editor open keeps legacy files; save migrates with backup",
+                openKeptLegacy && saveMigrated);
+        }
+        finally
+        {
+            Directory.Delete(legacyOpenDir, true);
+        }
+
         var pageDocument = WtHud.UI.Mfd.MfdPageDocumentAdapter.Export(WtHud.UI.Mfd.MfdPages.Build());
         Check("engine: mfd page document exports cleanly",
             pageDocument.Pages.Count >= 20

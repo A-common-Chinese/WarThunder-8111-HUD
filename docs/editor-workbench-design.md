@@ -645,3 +645,4 @@ EditorDocument
 - 12 个引擎开关默认 `true`（含 `legacyEngine`）；`hud-features.json` 缺失键按默认开补齐，显式 `false`
   可关闭；默认 HUD 走引擎路径，parity 保持 OK。
 - 官方风格更名：布局1 = 经典（`legacyEngine` 引擎迁移），布局2 = 目标（1.0 工程）。
+- 旧格式目录只在编辑器“保存”时迁移：打开不写盘；保存前备份 `legacy-v1/`，`hud-config.json` 不动。

@@ -19,7 +19,9 @@ public static class HudProjectBridge
     public static HudCustomizationSet LoadEditorSet(string dataDir, HudConfig? cfg = null)
     {
         var warnings = new List<string>();
-        var project = HudProjectStore.Load(dataDir, persistConverted: true);
+        // Opening the editor must not rewrite an old-format data directory: conversion happens
+        // only when the user actually saves from the editor (Save() backs up legacy files first).
+        var project = HudProjectStore.Load(dataDir, persistConverted: false);
         var set = ToLegacySet(project, dataDir, warnings);
         set.Warnings.AddRange(project.Warnings);
         set.Warnings.AddRange(warnings);

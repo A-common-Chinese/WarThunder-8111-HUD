@@ -178,6 +178,11 @@ public static class HudProjectStore
     public static void Save(HudProject project, string dataDir)
     {
         Directory.CreateDirectory(dataDir);
+        // Saving a converted old directory must never drop the user's legacy files without a
+        // copy. Conversion paths already call BackupLegacy; an editor save from a non-persisted
+        // load (old files still present) is covered here too.
+        if (File.Exists(Path.Combine(dataDir, HudProjectFiles.LegacyLayoutFileName)))
+            BackupLegacy(dataDir, new List<string>());
         project.Modules.SchemaVersion = HudModulesFile.CurrentSchemaVersion;
         WriteWrapped(Path.Combine(dataDir, HudProjectFiles.LayoutFileName), project.Layout,
             HudProjectFiles.ShellFormatLayout, project.Layout.SchemaVersion);
