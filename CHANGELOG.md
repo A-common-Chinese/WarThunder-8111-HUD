@@ -2,13 +2,19 @@
 
 ### 新增
 - 官方风格目录 `configs/styles/`（只发独立配置文件，不发 `.wthudpkg` 整包）：
-  - **目标风格**：`configs/styles/目标风格/`（`hud-layout.hudlayout` + `hud-modules.hudmodules` +
+  - **布局2（目标风格）**：`configs/styles/布局2/`（`hud-layout.hudlayout` + `hud-modules.hudmodules` +
     `hud-color.hudcolor`）；三环 AOA/IAS/FUEL、击落播报、瞄准布局、俯仰梯裁剪/±90°、镜像条带、
     `uiScale 0.65`。
-  - **经典风格（引擎迁移）**：`configs/styles/经典风格/`（`hud-layout.json` + `hud-features.json` +
-    `colors/经典 {绿色,紫色,黄色}.wthud-color.json`）；旧 0.7.4 布局走 `legacyEngine` 全量引擎路径，
+  - **布局1（经典风格 · 引擎迁移）**：`configs/styles/布局1/`（`hud-layout.json` + `hud-features.json` +
+    `colors/布局1 {绿色,紫色,黄色}.wthud-color.json`）；旧 0.7.4 布局走 `legacyEngine` 全量引擎路径，
     与旧渲染器 diff 0；旧三套颜色仍单独保存。
 - 风格说明：`configs/styles/README.md`、各风格目录 `README.md`；README 增加“官方风格（1.0）”。
+- 全部 12 个引擎功能开关默认开启（含 `legacyEngine`）；显式 `false` 仍可关闭；默认 HUD 走引擎路径，
+  与旧渲染器仍保持 diff 0。
+- MFD 全量迁移到引擎页面文档：`mfd-pages.json` 为 26 页 / 229 行（12 顶层 + 14 子页），动态页带
+  `builderKey`；运行时/编辑器只从文档构建，缺失自动生成、旧部分文档自动补齐；`mfd-catalog.json`
+  递归包含子页；`mfd-pages.json` / `mfd-catalog.json` 随发布包与安装器发放。
+- 风格更名：布局1 = 经典（引擎迁移），布局2 = 目标；颜色 `布局1 绿色/紫色/黄色`。
 
 ### 移除
 - 过时的俄式风格预览：`configs/俄式风格.wthud-config.json`、

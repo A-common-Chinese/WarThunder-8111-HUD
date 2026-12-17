@@ -7297,9 +7297,11 @@ public static partial class Program
     private static int MfdPageExport(string[] args)
     {
         var path = args.Length > 1 ? args[1] : "mfd-pages.json";
-        var document = WtHud.UI.Mfd.MfdPageDocumentAdapter.Export(WtHud.UI.Mfd.MfdPages.Build());
+        var pages = WtHud.UI.Mfd.MfdPages.Build();
+        var document = WtHud.UI.Mfd.MfdPageDocumentAdapter.Export(pages);
+        var catalog = WtHud.UI.Mfd.MfdBindingCatalogAdapter.Export(pages);
         document.Save(path);
-        var errors = document.Validate(
+        var errors = document.Validate(catalog.KnownKeys,
             HudVariableStore.Load(WtHud.AppPaths.DataDirectory).ToVariables().Keys.ToList());
         foreach (var error in errors) Console.Error.WriteLine("invalid: " + error);
         Console.WriteLine($"wrote {path}  pages={document.Pages.Count}  items={document.Pages.Sum(p => p.Items.Count)}");

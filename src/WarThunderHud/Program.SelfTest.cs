@@ -4387,9 +4387,11 @@ public static partial class Program
 
         var pageDocument = WtHud.UI.Mfd.MfdPageDocumentAdapter.Export(WtHud.UI.Mfd.MfdPages.Build());
         Check("engine: mfd page document exports cleanly",
-            pageDocument.Pages.Count >= 10
+            pageDocument.Pages.Count >= 20
             && pageDocument.Validate().Count == 0
-            && pageDocument.Pages.Any(p => p.Id == "engine"));
+            && pageDocument.Pages.Any(p => p.Id == "engine")
+            && pageDocument.Pages.Any(p => !string.IsNullOrEmpty(p.ParentTitleKey))
+            && pageDocument.Pages.Any(p => !string.IsNullOrEmpty(p.BuilderKey)));
         var overlayDir = Path.Combine(Path.GetTempPath(), "wthud-mfd-overlay-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(overlayDir);
         try
@@ -4402,7 +4404,7 @@ public static partial class Program
             overlayDocument.Save(Path.Combine(overlayDir, "mfd-pages.json"));
             var effective = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(overlayDir);
             Check("engine: mfd page overlay applies labels and order",
-                effective.Count == overlayDocument.Pages.Count
+                effective.Count == WtHud.UI.Mfd.MfdPages.Build().Count
                 && effective[0].Items[0].Label == "OVERLAY"
                 && effective[0].Items.Count == originalItemCount - 1);
         }
@@ -4725,10 +4727,43 @@ public static partial class Program
             .Where(item => item.BindingKey is not null || item.ActionId is not null)
             .Count(item => !pageRegistry.TryGetItem(item.Id, out _));
         Check("engine: mfd page ids resolve through registry",
-            pageRegistry.ItemCount == pageDocument.Pages.Sum(p => p.Items.Count)
-            && unresolved == 0
-            && pageRegistry.SubPageCount > 0);
+            unresolved == 0
+            && pageRegistry.SubPageCount >= 14
+            && pageRegistry.ItemCount >= pageDocument.Pages.Sum(p => p.Items.Count));
 
+        var effectiveFull = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(
+            Path.Combine(Path.GetTempPath(), "wthud-mfd-full-" + Guid.NewGuid().ToString("N")));
+        var cfgInbox = effectiveFull
+            .FirstOrDefault(p => p.Key == "datalink.conn")?.Items
+            .FirstOrDefault(i => i.LabelKey == "row.cfgMenu")?.SubPage?.Invoke();
+        var docInboxPage = cfgInbox?.Items.FirstOrDefault(i => i.LabelKey == "row.cfgInbox")?.SubPage?.Invoke();
+        Check("engine: mfd runtime pages come from the full document including dynamic subpages",
+            effectiveFull.Count == WtHud.UI.Mfd.MfdPages.Build().Count
+            && cfgInbox is not null && cfgInbox.Key == "datalink.conn.row.cfgMenu.6.sub"
+            && cfgInbox.ParentTitleKey == "page.datalink"
+            && docInboxPage is not null && docInboxPage.Key == "datalink.cfg.inbox"
+            && pageDocument.Pages.Any(p => p.BuilderKey == "datalink.conn.row.cfgMenu.6.sub.row.cfgInbox.1.sub"));
+        var partialDir = Path.Combine(Path.GetTempPath(), "wthud-mfd-partial-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(partialDir);
+        try
+        {
+            var partialDoc = WtHud.UI.Mfd.MfdPageDocumentAdapter.Export(WtHud.UI.Mfd.MfdPages.Build());
+            partialDoc.Pages.RemoveAll(p => !string.IsNullOrEmpty(p.ParentTitleKey) || !string.IsNullOrEmpty(p.BuilderKey));
+            partialDoc.Save(Path.Combine(partialDir, "mfd-pages.json"));
+            var partialEffective = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(partialDir);
+            var migratedDoc = HudPageDocument.Load(Path.Combine(partialDir, "mfd-pages.json"));
+            var migratedMenu = partialEffective.FirstOrDefault(p => p.Key == "datalink.conn")?.Items
+                .FirstOrDefault(i => i.LabelKey == "row.cfgMenu")?.SubPage?.Invoke();
+            Check("engine: old partial mfd document migrates to full document with subpages",
+                migratedDoc is not null && migratedDoc.Pages.Count >= 20
+                && migratedDoc.Pages.Any(p => p.BuilderKey == "datalink.conn.row.cfgMenu.6.sub.row.cfgInbox.1.sub")
+                && partialEffective.Count == WtHud.UI.Mfd.MfdPages.Build().Count
+                && migratedMenu is not null && migratedMenu.Key == "datalink.conn.row.cfgMenu.6.sub");
+        }
+        finally
+        {
+            Directory.Delete(partialDir, true);
+        }
         var pageRoundTrip = HudPageDocument.FromJson(pageDocument.ToJson());
         Check("engine: mfd page document round-trip",
             pageRoundTrip is { SchemaVersion: 1 }
@@ -5298,10 +5333,12 @@ public static partial class Program
 
         var featureFile = new HudFeatureFile();
         featureFile.Set("tapes", true);
+        featureFile.Set("formation", false);
         var parsedFeatures = HudFeatureFile.FromJson(featureFile.ToJson());
         Check("engine: feature file round-trip",
             parsedFeatures.IsEnabled("tapes")
             && !parsedFeatures.IsEnabled("formation")
+            && parsedFeatures.IsEnabled("legacyEngine")
             && parsedFeatures.SchemaVersion == 1);
 
         var metadataDocument = HudUnitDocument.FromUnits(formationUnits);

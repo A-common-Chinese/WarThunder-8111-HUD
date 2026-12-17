@@ -116,7 +116,14 @@ public sealed class MfdItem
     public Func<HudConfig, string>? ValueOverride { get; init; }
 
     /// <summary>当前是否可用。绘制与命令分派都从这里取，避免两处判断不一致。</summary>
-    public MfdItem WithLabel(string labelKey, string? labelText) => new()
+    public MfdItem WithLabel(string labelKey, string? labelText) =>
+        With(labelKey, labelText, SubPage);
+
+    /// <summary>Attach a document-resolved subpage delegate, keeping every other behavior.</summary>
+    public MfdItem WithSubPage(Func<MfdPage>? subPage) =>
+        With(LabelKey, LabelText, subPage);
+
+    private MfdItem With(string labelKey, string? labelText, Func<MfdPage>? subPage) => new()
     {
         LabelKey = labelKey,
         LabelText = labelText,
@@ -142,7 +149,7 @@ public sealed class MfdItem
         SetChoice = SetChoice,
         EnabledWhen = EnabledWhen,
         DisabledText = DisabledText,
-        SubPage = SubPage,
+        SubPage = subPage,
         SubSummary = SubSummary,
         ValueOverride = ValueOverride,
     };
@@ -1363,6 +1370,9 @@ public static class MfdPages
 
     private static MfdPage Airframes() => new()
     {
+        // Rows come from the current airframe database / per-vehicle overrides; keep the page
+        // dynamic so the document stores its metadata and the builder supplies current rows.
+        NoCache = true,
         TitleKey = "page.airframe",
         MenuKey = "page.airframe",
         MenuHintKey = "menu.hint.airframe",

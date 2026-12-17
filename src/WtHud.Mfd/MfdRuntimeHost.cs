@@ -58,6 +58,8 @@ public static class MfdRuntimeHost
     public static Func<string>? WtImportSummaryProvider { get; set; }
     public static Func<string, string>? CleanCallsignHandler { get; set; }
     public static Func<string, CancellationToken, Task<(string Message, string LatestTag)>>? UpdateCheckHandler { get; set; }
+    /// <summary>Runtime-owned user command handlers (e.g. open.customization).</summary>
+    public static Func<string, bool>? UserCommandHandler { get; set; }
 
     public static void MarkRuntimeAvailable() => RuntimeAvailable = true;
 
@@ -91,6 +93,8 @@ public static class MfdRuntimeHost
     public static void ImportWtControls(HudConfig c) => ImportWtControlsHandler?.Invoke(c);
     public static string WtImportSummary => WtImportSummaryProvider?.Invoke() ?? "";
     public static string CleanCallsign(string v) => CleanCallsignHandler?.Invoke(v) ?? v.Trim();
+    public static bool RunUserCommand(string id) => UserCommandHandler?.Invoke(id) == true;
+
     public static Task<(string Message, string LatestTag)> CheckUpdateAsync(string current, CancellationToken ct) =>
         UpdateCheckHandler?.Invoke(current, ct) ?? Task.FromResult(("unavailable", ""));
 }

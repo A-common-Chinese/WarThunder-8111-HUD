@@ -5,7 +5,7 @@
     "data": {
       "schemaVersion": 2,
       "kind": "wthud-layout",
-      "name": "目标风格",
+      "name": "布局2",
       "description": "目标参考风格：三环 AOA/IAS/FUEL、击落播报、瞄准布局、俯仰梯裁剪（uiScale 0.65）",
       "uiScale": 0.65,
       "groups": {

@@ -631,3 +631,17 @@ EditorDocument
 - 选中模块不再自动挂空 `Animation`（原 `KeyframeEditor` 无条件 `module.Animation ??= new` 会让
   点击后保存多出 `animation: none`）；只有添加关键帧时才挂载。验证：点选 target.dataTL 后保存，
   三个工程文件与保存前 SHA-256 完全一致。
+
+
+### MFD 引擎文档化与引擎默认开启（1.0 收尾）
+
+- MFD 页面导出/加载改为全量引擎文档：`mfd-pages.json` 26 页 / 229 行（12 顶层 + 14 子页），动态页
+  （机型列表、收到的配置、ConfigConfirm）带 `builderKey`；`MfdPageRegistry` / `MfdBindingCatalogAdapter`
+  递归注册子页。
+- `MfdPageRenderer` 只从文档构建顶层页/子页；缺失自动生成、旧 12 页部分文档自动补齐（备份 `.bak`）；
+  非法文档回退内置页不覆盖。
+- 编辑器 `MFD 页面` 首开自动 `EnsureDocument`；`运行时设置（MFD）` 与 F1 面板共用同一 `BuildEffective`；
+  `mfd-pages.json` / `mfd-catalog.json` 随发布包/安装器发放并种子到数据目录。
+- 12 个引擎开关默认 `true`（含 `legacyEngine`）；`hud-features.json` 缺失键按默认开补齐，显式 `false`
+  可关闭；默认 HUD 走引擎路径，parity 保持 OK。
+- 官方风格更名：布局1 = 经典（`legacyEngine` 引擎迁移），布局2 = 目标（1.0 工程）。

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "features": {
+    "formation": true,
+    "tapes": true,
+    "dataBlock": true,
+    "custom": true,
+    "alerts": true,
+    "navigation": true,
+    "heading": true,
+    "fpm": true,
+    "bankScale": true,
+    "attitude": true,
+    "status": true,
+    "legacyEngine": true
+  }
+}

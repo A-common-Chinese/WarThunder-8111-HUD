@@ -16,8 +16,9 @@ internal static class MfdPageIds
 }
 
 /// <summary>
-/// Resolves serialized page rows back to the built-in delegate-bearing items. The page document
-/// stores ids only; this registry is the bridge to the existing MFD behavior.
+/// Resolves serialized page rows (top-level pages and every subpage) back to the built-in
+/// delegate-bearing items. The page document stores ids only; this registry is the bridge to
+/// the existing MFD behavior.
 /// </summary>
 internal sealed class MfdPageRegistry
 {
@@ -27,18 +28,28 @@ internal sealed class MfdPageRegistry
     public static MfdPageRegistry Build(IEnumerable<MfdPage> pages)
     {
         var registry = new MfdPageRegistry();
+        var visited = new HashSet<string>(StringComparer.Ordinal);
         foreach (var page in pages)
+            registry.Register(page, page.CacheKey, visited);
+        return registry;
+    }
+
+    private void Register(MfdPage page, string pageId, HashSet<string> visited)
+    {
+        if (!visited.Add(pageId)) return;
+        var index = 0;
+        foreach (var item in page.Items)
         {
-            var index = 0;
-            foreach (var item in page.Items)
+            var id = MfdPageIds.ItemId(pageId, item.LabelKey, index++);
+            _items[id] = item;
+            if (item.SubPage is { } subPage)
             {
-                var id = MfdPageIds.ItemId(page.CacheKey, item.LabelKey, index++);
-                registry._items[id] = item;
-                if (item.SubPage is { } subPage)
-                    registry._subPages[MfdPageIds.SubPageId(id)] = subPage;
+                var subId = MfdPageIds.SubPageId(id);
+                _subPages[subId] = subPage;
+                try { Register(subPage(), subId, visited); }
+                catch { /* dynamic subpage may need runtime state */ }
             }
         }
-        return registry;
     }
 
     public bool TryGetItem(string id, out MfdItem item) => _items.TryGetValue(id, out item!);

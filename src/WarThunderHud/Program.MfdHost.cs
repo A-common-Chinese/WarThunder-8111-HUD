@@ -43,6 +43,15 @@ public static partial class Program
         MfdRuntimeHost.ImportWtControlsHandler = c => WtHud.Input.WtControlsImport.PickAndApply(c);
         MfdRuntimeHost.WtImportSummaryProvider = () => WtHud.Input.WtControlsImport.LastSummary ?? "";
         MfdRuntimeHost.CleanCallsignHandler = v => WtHud.Telemetry.DataLink.CleanCallsign(v);
+        MfdRuntimeHost.UserCommandHandler = id =>
+        {
+            if (id == "open.customization")
+            {
+                OpenCustomizationEditor(WtHud.Hud.HudConfig.Load());
+                return true;
+            }
+            return false;
+        };
         MfdRuntimeHost.UpdateCheckHandler = async (current, ct) =>
         {
             var r = await WtHud.Update.GitHubUpdater.CheckAsync(current, ct);

@@ -41,7 +41,7 @@ public sealed partial class EditorWindow
         {
             EditScope.UseGlobal();
             cfg = HudConfig.Load();
-            pages = MfdPages.Build();
+            pages = MfdPageRenderer.BuildEffective(WtHud.AppPaths.DataDirectory);
         }
         catch (Exception ex)
         {
@@ -271,7 +271,7 @@ public sealed partial class EditorWindow
             try
             {
                 cfg = HudConfig.Load();
-                pages = MfdPages.Build();
+                pages = MfdPageRenderer.BuildEffective(WtHud.AppPaths.DataDirectory);
                 var selectedKey = (pageList.SelectedItem as MfdPage)?.Key;
                 pageList.ItemsSource = null;
                 pageList.ItemsSource = pages;

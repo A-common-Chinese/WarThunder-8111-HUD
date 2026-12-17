@@ -30,7 +30,7 @@ dotnet publish (Join-Path $root "src\WtHud.Updater\WtHud.Updater.csproj") `
     -c $Configuration -p:Version=$Version -r win-x64 --self-contained true -o $portable --nologo
 if ($LASTEXITCODE -ne 0) { throw "publish updater failed" }
 
-foreach ($f in @("使用说明.txt", "使用教程.md", "编队速查卡.md", "公式速查卡.md", "LICENSE", "NOTICE")) {
+foreach ($f in @("使用说明.txt", "使用教程.md", "编队速查卡.md", "公式速查卡.md", "LICENSE", "NOTICE", "mfd-pages.json", "mfd-catalog.json")) {
     $src = Join-Path $root $f
     if (Test-Path $src) { Copy-Item $src $portable -Force }
 }

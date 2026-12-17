@@ -8,8 +8,9 @@ using System.Text.Json.Serialization;
 namespace WtHud.Engine;
 
 /// <summary>
-/// Engine feature switches. Default is all off so 0.7.4 behavior remains the default until
-/// each migrated feature reaches parity.
+/// Engine feature switches. Since 1.0 the engine path is the default: all migrated features
+/// (including <c>legacyEngine</c>) default to on. An explicit <c>false</c> in hud-features.json
+/// still opts a switch out.
 /// </summary>
 public sealed class HudFeatureFile
 {
@@ -19,18 +20,18 @@ public sealed class HudFeatureFile
 
     public Dictionary<string, bool> Features { get; set; } = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["formation"] = false,
-        ["tapes"] = false,
-        ["dataBlock"] = false,
-        ["custom"] = false,
-        ["alerts"] = false,
-        ["navigation"] = false,
-        ["heading"] = false,
-        ["fpm"] = false,
-        ["bankScale"] = false,
-        ["attitude"] = false,
-        ["status"] = false,
-        ["legacyEngine"] = false,
+        ["formation"] = true,
+        ["tapes"] = true,
+        ["dataBlock"] = true,
+        ["custom"] = true,
+        ["alerts"] = true,
+        ["navigation"] = true,
+        ["heading"] = true,
+        ["fpm"] = true,
+        ["bankScale"] = true,
+        ["attitude"] = true,
+        ["status"] = true,
+        ["legacyEngine"] = true,
     };
 
     /// <summary>Optional user HudUnit document, relative to the data directory.</summary>
@@ -53,8 +54,15 @@ public sealed class HudFeatureFile
 
     public string ToJson() => JsonSerializer.Serialize(this, Options);
 
-    public static HudFeatureFile FromJson(string json) =>
-        JsonSerializer.Deserialize<HudFeatureFile>(json, Options) ?? new HudFeatureFile();
+    public static HudFeatureFile FromJson(string json)
+    {
+        var file = JsonSerializer.Deserialize<HudFeatureFile>(json, Options) ?? new HudFeatureFile();
+        // Older/partial files only mention a few switches; missing keys take the new default (on).
+        var defaults = new HudFeatureFile();
+        foreach (var (key, value) in defaults.Features)
+            if (!file.Features.ContainsKey(key)) file.Features[key] = value;
+        return file;
+    }
 
     public static HudFeatureFile Load(string dataDirectory)
     {

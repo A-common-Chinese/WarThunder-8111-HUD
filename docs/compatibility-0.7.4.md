@@ -21,7 +21,9 @@ Checked against the 0.7.4 portable executable and a copy of the existing data di
 - `hud-features.json` is optional; absent means all engine features off.
 - Unknown files are ignored by 0.7.4.
 - Old layout/text/theme/color/bundle formats are unchanged.
-- Engine paths are opt-in until parity is accepted.
+- Engine paths were opt-in in 0.7.4; since 1.0 all engine switches (including
+  `legacyEngine`) default to true. Set `WTHUD_ENGINE_HUD=0` / explicit `false` for the
+  old renderer.
 - New `HudUnitDocument` fields are optional and old documents load.
 
 ## Remaining known gap

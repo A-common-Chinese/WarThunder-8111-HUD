@@ -40,15 +40,20 @@ The extension is the fast type discriminator (`*.hudlayout` / `*.hudmodules` / `
 between extension and shell format is reported. Old `.json` names (`hud-layout.json`,
 `hud-modules.json`, `hud-color.json`) and unwrapped split payloads stay readable; the old
 legacy single-file package is auto-converted. `hud-config.json`, `hud-variables.json`,
-`hud-units.json`, `mfd-pages.json`, `hud-features.json` remain separate runtime/engine files.
+`hud-units.json`, `mfd-pages.json`, `mfd-catalog.json`, `hud-features.json` remain separate
+runtime/engine files. `mfd-pages.json` is the full engine MFD page document (26 pages / 229 rows,
+top-level + subpages; dynamic pages carry `builderKey`); the runtime builds MFD from it only and
+seeds it from the built-in model when absent. `hud-features.json` defaults all 12 switches to
+`true` (including `legacyEngine`); explicit `false` opts out. `mfd-pages.json` and
+`mfd-catalog.json` ship with the release/installer.
 
 ## Official styles
 
 Official 1.0 styles are distributed as separate config files under `configs/styles/` (no
-`.wthudpkg`): `目标风格/` is a 1.0 project (`hud-layout.hudlayout` + `hud-modules.hudmodules` +
-`hud-color.hudcolor`); `经典风格/` is the old 0.7.4 layout + `hud-features.json`
-(`legacyEngine: true`) + three separate old color files (`colors/经典 绿色/紫色/黄色.wthud-color.json`).
-See `configs/styles/README.md`.
+`.wthudpkg`): `布局1/` is the classic style — old 0.7.4 layout + `hud-features.json` (all switches
+true, `legacyEngine`) + three separate old color files (`colors/布局1 绿色/紫色/黄色.wthud-color.json`);
+`布局2/` is the target style — a 1.0 project (`hud-layout.hudlayout` + `hud-modules.hudmodules` +
+`hud-color.hudcolor`). See `configs/styles/README.md`.
 
 ## 1. `hud-layout.hudlayout` (schemaVersion 2, kind `wthud-layout`)
 

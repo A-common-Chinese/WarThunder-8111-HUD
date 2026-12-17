@@ -113,41 +113,41 @@ Windows 已保护你的电脑
 官方风格统一放在 `configs/styles/`，随发布包一起分发。**只发独立配置文件，不发 `.wthudpkg`
 整包**；旧版经典风格的三套颜色仍单独保存。过时的俄式风格预览已移除。
 
-### 目标风格
+### 布局1（经典风格 · 引擎迁移）
 
-![目标风格 HUD](configs/styles/目标风格/preview.png)
-
-目标参考布局（1.0 工程三件套）：三环 AOA / IAS / FUEL、击落播报、瞄准模式（Z / 右键）、
-俯仰梯裁剪与 ±90°、镜像条带、A/H 居中、`uiScale 0.65`。
-
-```text
-configs/styles/目标风格/hud-layout.hudlayout
-configs/styles/目标风格/hud-modules.hudmodules
-configs/styles/目标风格/hud-color.hudcolor
-```
-
-使用：把三个文件放进全新 1.0 数据目录，或在编辑器 `文件 → 读取配置` 分别导入；
-`hud-config.json`（按键、玩家名、击落播报开关）保留本机设置，不随风格覆盖。
-详见 [目标风格说明](configs/styles/目标风格/README.md)。
-
-### 经典风格（引擎迁移）
-
-![经典风格-绿色](configs/styles/经典风格/preview-绿色.png)
+![布局1-经典-绿色](configs/styles/布局1/布局1-绿色.png)
 
 老 HUD 现役布局通过引擎 `legacyEngine` 全量路径迁移；与旧渲染器逐像素一致，保留旧版完整功能。
 三套旧颜色仍然单独保存：
 
 ```text
-configs/styles/经典风格/hud-layout.json
-configs/styles/经典风格/hud-features.json
-configs/styles/经典风格/colors/经典 绿色.wthud-color.json
-configs/styles/经典风格/colors/经典 紫色.wthud-color.json
-configs/styles/经典风格/colors/经典 黄色.wthud-color.json
+configs/styles/布局1/hud-layout.json
+configs/styles/布局1/hud-features.json
+configs/styles/布局1/colors/布局1 绿色.wthud-color.json
+configs/styles/布局1/colors/布局1 紫色.wthud-color.json
+configs/styles/布局1/colors/布局1 黄色.wthud-color.json
 ```
 
-经典风格是旧版数据目录（`hud-layout.json` + `hud-features.json` + 选一套颜色复制为
+布局1 是旧版数据目录（`hud-layout.json` + `hud-features.json` + 选一套颜色复制为
 `hud-color.json`），不要与 1.0 三件套混放；编辑器方式见
-[经典风格说明](configs/styles/经典风格/README.md)。
+[布局1说明](configs/styles/布局1/README.md)。
+
+### 布局2（目标风格）
+
+![布局2-目标风格](configs/styles/布局2/preview.png)
+
+目标参考布局（1.0 工程三件套）：三环 AOA / IAS / FUEL、击落播报、瞄准模式（Z / 右键）、
+俯仰梯裁剪与 ±90°、镜像条带、A/H 居中、`uiScale 0.65`。
+
+```text
+configs/styles/布局2/hud-layout.hudlayout
+configs/styles/布局2/hud-modules.hudmodules
+configs/styles/布局2/hud-color.hudcolor
+```
+
+使用：把三个文件放进全新 1.0 数据目录，或在编辑器 `文件 → 读取配置` 分别导入；
+`hud-config.json`（按键、玩家名、击落播报开关）保留本机设置，不随风格覆盖。
+详见 [布局2说明](configs/styles/布局2/README.md)。
 
 完整风格清单与说明：[configs/styles/README.md](configs/styles/README.md)。
 

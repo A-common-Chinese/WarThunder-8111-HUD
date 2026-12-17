@@ -7,31 +7,33 @@ portable: <exe>\data\hud-features.json
 installed: %LocalAppData%\WtHud\hud-features.json
 ```
 
-Default:
+Default (1.0): **all 12 switches are `true`, including `legacyEngine`**. The engine path is the
+default; an explicit `false` in `hud-features.json` opts a switch out. A missing or partial file
+takes the new default for every missing key.
 
 ```json
 {
   "schemaVersion": 1,
   "features": {
-    "formation": false,
-    "tapes": false,
-    "dataBlock": false,
-    "alerts": false,
-    "status": false,
-    "navigation": false,
-    "heading": false,
-    "fpm": false,
-    "bankScale": false,
-    "attitude": false,
-    "custom": false,
-    "legacyEngine": false
+    "formation": true,
+    "tapes": true,
+    "dataBlock": true,
+    "alerts": true,
+    "status": true,
+    "navigation": true,
+    "heading": true,
+    "fpm": true,
+    "bankScale": true,
+    "attitude": true,
+    "custom": true,
+    "legacyEngine": true
   }
 }
 ```
 
-All switches default to false: the 0.7.4 renderer remains the default path, so the stock HUD
-keeps its full current behavior. The engine path is opt-in per feature, or all at once with
-`legacyEngine`.
+`legacyEngine` enables every migrated legacy module at once. The classic style (`布局1`) ships
+an explicit all-true `hud-features.json`; a 1.0 project (`布局2`/`target-hud-approx`) uses the
+project renderer and ignores these switches.
 
 ## Switches
 

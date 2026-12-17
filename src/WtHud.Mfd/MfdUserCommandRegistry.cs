@@ -22,8 +22,7 @@ internal static class MfdUserCommandRegistry
         switch (id)
         {
             case "open.customization":
-                WtHud.Program.OpenCustomizationEditor(HudConfig.Load());
-                return true;
+                return MfdRuntimeHost.RunUserCommand(id);
             case "reload.config":
                 HudReloadSignal.Notify();
                 return true;

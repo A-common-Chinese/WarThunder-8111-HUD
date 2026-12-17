@@ -42,9 +42,9 @@ $env:WTHUD_ENGINE_HUD = "1"
 WtHud.exe
 ```
 
-or set `"legacyEngine": true` in `hud-features.json` / tick `旧 HUD 全量引擎路径` in the
-editor. The old HUD then renders through `Engine*Feature` / `Legacy*Feature` units while the
-default (no flags) path remains the 0.7.4 renderer.
+or (since 1.0 this is the default — all 12 engine switches default on, including
+`legacyEngine`) set `"legacyEngine": false` / `WTHUD_ENGINE_HUD=0` to return to the 0.7.4
+renderer. The old HUD renders through `Engine*Feature` / `Legacy*Feature` units by default.
 
 `navEnemy` (enemy airfield text) is intentionally **not** part of the engine feature layer;
 only the official built-in path may draw it. Engine navigation preserves its row offset.

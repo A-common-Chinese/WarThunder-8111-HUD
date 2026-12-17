@@ -42,6 +42,7 @@ public static class AppPaths
                  {
                      "hud-config.json", "hud-layout.json", "hud-text.json",
                      "hud-theme.json", "hud-color.json", "airframes.json", "help-desc.json",
+                     "mfd-pages.json", "mfd-catalog.json",
                  })
         {
             if (newProject && name is "hud-layout.json" or "hud-text.json" or "hud-theme.json" or "hud-color.json")

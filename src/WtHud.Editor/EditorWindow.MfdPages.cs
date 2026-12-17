@@ -7,6 +7,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using WtHud.Engine;
+using WtHud.UI.Mfd;
 
 namespace WtHud.UI.EditorWpf;
 
@@ -27,31 +28,17 @@ public sealed partial class EditorWindow
     private FrameworkElement BuildMfdPagesView()
     {
         var path = System.IO.Path.Combine(WtHud.AppPaths.DataDirectory, "mfd-pages.json");
-        if (!System.IO.File.Exists(path))
-        {
-            var openDialog = new Microsoft.Win32.OpenFileDialog
-            {
-                Filter = "MFD 页面 (*.json)|*.json",
-                Title = "选择 mfd-pages.json",
-            };
-            if (openDialog.ShowDialog() != true)
-            {
-                MessageBox.Show(this,
-                    "还没有 mfd-pages.json。\n\n先运行：\nWtHud.exe mfdpageexport mfd-pages.json",
-                    "MFD 页面", MessageBoxButton.OK, MessageBoxImage.Information);
-                return new TextBlock { Text = "未选择 mfd-pages.json", Foreground = EditorUi.Muted, Margin = new Thickness(12) };
-            }
-            path = openDialog.FileName;
-        }
-        var document = HudPageDocument.Load(path);
-        if (document is null)
-        {
-            MessageBox.Show(this, "无法读取：" + path, "MFD 页面", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return new TextBlock { Text = "无法读取：" + path, Foreground = EditorUi.Warning, Margin = new Thickness(12) };
-        }
+        // Engine document is authoritative: seed the full default, or migrate an old partial
+        // document (add missing pages/subpages, attach builder keys for dynamic pages).
+        var document = MfdPageRenderer.EnsureDocument(WtHud.AppPaths.DataDirectory);
 
         var catalogPath = System.IO.Path.Combine(WtHud.AppPaths.DataDirectory, "mfd-catalog.json");
         var bindingCatalog = HudBindingCatalog.Load(catalogPath);
+        if (bindingCatalog is null)
+        {
+            bindingCatalog = MfdBindingCatalogAdapter.Export(MfdPages.Build());
+            try { bindingCatalog.Save(catalogPath); } catch { }
+        }
         var knownVariables = HudVariableStore.Load(WtHud.AppPaths.DataDirectory).ToVariables().Keys.ToList();
         var window = Window.GetWindow(this) ?? this;
         var root = new DockPanel { Margin = new Thickness(16) };

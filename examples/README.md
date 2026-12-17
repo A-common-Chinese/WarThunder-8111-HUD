@@ -12,7 +12,8 @@ the editor (`引擎 → HUD 单元… → 打开 / 导入 JSON…`).
   marker, group, expressions, user variables and animation.
 
 Enable one as a custom feature with `hud-features.json.customFeatures`, or copy
-and edit it in the editor. To run the whole old HUD through the engine feature layer,
-set `"legacyEngine": true` in `hud-features.json` or `WTHUD_ENGINE_HUD=1`.
+and edit it in the editor. The engine feature layer is the default path since 1.0 (all
+12 switches default on, including `legacyEngine`); use `WTHUD_ENGINE_HUD=0` or an explicit
+`false` in `hud-features.json` to return to the 0.7.4 renderer.
 Enemy position/target data is never part of any sample; `navEnemy` stays on the
 official built-in path.

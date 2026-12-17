@@ -335,6 +335,12 @@ public sealed class HudPageRecord
     public string MenuHintKey { get; set; } = "";
     public string? ParentTitleKey { get; set; }
     public bool NoCache { get; set; }
+    /// <summary>
+    /// Runtime-builder key for pages whose rows are computed at entry (e.g. received config
+    /// offers / rotated config). The page metadata lives in the document; the builder only
+    /// supplies dynamic rows, resolved through the behavior registry.
+    /// </summary>
+    public string? BuilderKey { get; set; }
     public List<HudPageItemRecord> Items { get; set; } = new();
 }
 

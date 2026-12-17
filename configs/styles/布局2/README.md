@@ -1,8 +1,8 @@
-# 官方风格 · 目标风格
+# 官方风格 · 布局2（目标风格）
 
 目标参考风格（1.0 工程三件套）。以 `examples/target-hud-approx` 为源，按配置文件发放，不打整包。
 
-![目标风格](preview.png)
+![布局2-目标风格](preview.png)
 
 包含：
 
@@ -18,7 +18,7 @@
 ## 文件（均为独立配置，不含 `.wthudpkg`）
 
 ```text
-configs/styles/目标风格/
+configs/styles/布局2/
   hud-layout.hudlayout      布局（含 uiScale、aim、落位）
   hud-modules.hudmodules    模块/单位/文本/参数
   hud-color.hudcolor        颜色主题
