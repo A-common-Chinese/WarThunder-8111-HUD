@@ -316,9 +316,22 @@ public sealed class HudPresentationLayer
                                  HudPresentationContext context, double x, double y)
     {
         var radius = UnitValue(unit, "radiusDeg", unit.Placement.WidthDeg * 0.5) * context.PxPerDeg;
+        var value = UnitValue(unit, "value", 0);
+        if (unit.Data.TryGetValue("valueExpression", out var valueExpr) && context.Eval is not null
+            && !string.IsNullOrWhiteSpace(valueExpr.AsText()))
+        {
+            try
+            {
+                value = HudExpression.CompileCached(valueExpr.AsText(), context.Eval.Variables?.Keys)
+                    .Evaluate(context.Eval).AsNumber();
+            }
+            catch (HudExpressionException) { }
+        }
+        var showNeedle = !unit.Data.TryGetValue("showNeedle", out var needleValue) || needleValue.AsBool();
+        var showValue = !unit.Data.TryGetValue("showValue", out var valueFlag) || valueFlag.AsBool();
         HudDraw.Gauge(output, new HudGaugeSpec
         {
-            Value = UnitValue(unit, "value", 0),
+            Value = value,
             Min = UnitValue(unit, "min", 0),
             Max = UnitValue(unit, "max", 100),
             CenterX = x,
@@ -327,9 +340,11 @@ public sealed class HudPresentationLayer
             StartDeg = UnitValue(unit, "startAngle", -135),
             SweepDeg = UnitValue(unit, "sweepAngle", 270),
             TickCount = Math.Max(2, (int)Math.Round(UnitValue(unit, "ticks", 10))),
-            LineWidth = context.LineWidth,
-            FontSize = context.FontSize,
+            LineWidth = UnitValue(unit, "lineWidth", context.LineWidth),
+            FontSize = context.FontSize * UnitValue(unit, "fontScale", 1.0),
             Color = EffectiveColor(unit, context),
+            ShowNeedle = showNeedle,
+            ShowValue = showValue,
             ModuleId = unit.Source,
             SlotId = unit.Id,
         });

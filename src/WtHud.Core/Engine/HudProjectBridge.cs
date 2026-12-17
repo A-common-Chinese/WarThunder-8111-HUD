@@ -280,6 +280,11 @@ public static class HudProjectBridge
                 old.Parameters["dashDeg"] = NumValue(unit, "dashDeg", 0);
                 old.Parameters["gapDeg"] = NumValue(unit, "gapDeg", 0);
                 break;
+            case HudUnitPrimitive.Gauge:
+                old.Slots["shape"] = ShapeSlot("ring");
+                old.Slots["value"] = GaugeValueSlot(unit);
+                FillGaugeParameters(unit, old.Parameters);
+                break;
             case HudUnitPrimitive.Tape:
                 old.Slots["shape"] = ShapeSlot("tape");
                 old.Slots["value"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Expression = Str(unit, "valueExpression", "") } };
@@ -329,6 +334,11 @@ public static class HudProjectBridge
                     element.Slots["rotation"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Expression = Str(unit, "rotationExpression", "") } };
                 element.Parameters["closed"] = Bool(unit, "closed") ? 1 : 0;
                 break;
+            case HudUnitPrimitive.Gauge:
+                element.Slots["shape"] = ShapeSlot("ring");
+                element.Slots["value"] = GaugeValueSlot(unit);
+                FillGaugeParameters(unit, element.Parameters);
+                break;
             case HudUnitPrimitive.Tape:
                 element.Slots["shape"] = ShapeSlot("tape");
                 element.Slots["value"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Expression = Str(unit, "valueExpression", "") } };
@@ -346,6 +356,31 @@ public static class HudProjectBridge
                 break;
         }
     }
+
+    private static HudSlotDef GaugeValueSlot(HudUnitRecord unit)
+    {
+        var expr = Str(unit, "valueExpression", "");
+        return !string.IsNullOrWhiteSpace(expr)
+            ? new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Expression = expr } }
+            : new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Literal = "" } };
+    }
+
+    private static void FillGaugeParameters(HudUnitRecord unit, Dictionary<string, double> target)
+    {
+        target["min"] = NumValue(unit, "min", 0);
+        target["max"] = NumValue(unit, "max", 100);
+        target["startAngle"] = NumValue(unit, "startAngle", -135);
+        target["sweepAngle"] = NumValue(unit, "sweepAngle", 270);
+        target["ticks"] = NumValue(unit, "ticks", 12);
+        target["radiusDeg"] = NumValue(unit, "radiusDeg", 3.2);
+        target["showNeedle"] = GaugeBool(unit, "showNeedle", true) ? 1 : 0;
+        target["showValue"] = GaugeBool(unit, "showValue", true) ? 1 : 0;
+    }
+
+    private static bool GaugeBool(HudUnitRecord unit, string key, bool fallback) =>
+        unit.Data.TryGetValue(key, out var value)
+            ? string.Equals(value, "true", StringComparison.OrdinalIgnoreCase) || value == "1"
+            : fallback;
 
     private static HudSlotDef ShapeSlot(string shape) => new()
     {

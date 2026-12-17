@@ -45,8 +45,9 @@ internal sealed class EngineAttitudeFeature : IHudFeature
     private const double LabelGapDeg = 0.40;
     private const double HookDeg = 0.55;
     private const double HorizonGapDeg = 2.4;
-    private const double NoseRefInnerDeg = 7.4;
-    private const double NoseRefOuterDeg = 8.8;
+    /// <summary>Nose-reference bar span in degrees (before GeometryScale). Defaults match the old ladder.</summary>
+    public double NoseRefInnerDeg { get; set; } = 7.4;
+    public double NoseRefOuterDeg { get; set; } = 8.8;
 
     public void Collect(HudFeatureContext context, ICollection<HudUnit> output)
     {

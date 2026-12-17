@@ -248,6 +248,27 @@ public static class HudLegacyProjectConverter
                 if (Param("gapDeg", 0) > 0.01) record.Data["gapDeg"] = Num(Param("gapDeg", 0));
                 break;
             }
+            case "ring":
+            {
+                record.Primitive = HudUnitPrimitive.Gauge;
+                record.Role = HudUnitRole.Readout;
+                var value = ValueTextSpec(module, element);
+                if (value?.Expression is not null) record.Data["valueExpression"] = value.Expression!;
+                else if (value?.Literal is not null && double.TryParse(value.Literal, NumberStyles.Any,
+                             CultureInfo.InvariantCulture, out var staticValue))
+                    record.Data["value"] = Num(staticValue);
+                record.Data["min"] = Num(Param("min", 0));
+                record.Data["max"] = Num(Param("max", 100));
+                record.Data["startAngle"] = Num(Param("startAngle", -135));
+                record.Data["sweepAngle"] = Num(Param("sweepAngle", 270));
+                record.Data["ticks"] = Num(Param("ticks", 12));
+                record.Data["radiusDeg"] = Num(Param("radiusDeg", 3.2));
+                record.Data["lineWidth"] = Num(lineWidth);
+                record.Data["fontScale"] = Num(fontSize / Math.Max(1.0, baseFont));
+                record.Data["showNeedle"] = Param("showNeedle", 1) > 0.5 ? "true" : "false";
+                record.Data["showValue"] = Param("showValue", 1) > 0.5 ? "true" : "false";
+                break;
+            }
             case "tape":
             {
                 record.Primitive = HudUnitPrimitive.Tape;

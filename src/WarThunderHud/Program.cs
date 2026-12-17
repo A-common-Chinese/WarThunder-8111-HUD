@@ -4421,6 +4421,14 @@ public static partial class Program
     /// <para>索引器度数换算与失速判定共用这一处，避免出现两套「stallAoa」口径。</para>
     /// </summary>
     /// <summary>Runtime alert/nav flags for custom-module expressions, from the live options.</summary>
+    private static string FormatFuelTime(double seconds)
+    {
+        if (!double.IsFinite(seconds) || seconds < 0) return "--:--";
+        var total = (int)Math.Round(seconds);
+        return (total / 60).ToString(CultureInfo.InvariantCulture) + ":" +
+               (total % 60).ToString("00", CultureInfo.InvariantCulture);
+    }
+
     private static WtHud.Customization.HudRuntimeState BuildRuntimeState(HudOptions o)
     {
         return new()
@@ -4447,6 +4455,8 @@ public static partial class Program
         NavFriendly = o.NavFriendly ?? "",
         NavEnemy = o.NavEnemy ?? "",
         NavUnits = string.Join("  ", new[] { o.NavUnit1, o.NavUnit2 }.Where(x => !string.IsNullOrWhiteSpace(x))),
+        FuelTimeSeconds = o.EnduranceSeconds,
+        FuelTimeText = FormatFuelTime(o.EnduranceSeconds),
         };
     }
 
@@ -4476,6 +4486,8 @@ public static partial class Program
             StallLevel = stall ? (hardStall ? 2 : 1) : 0,
             AoaWarn = s.InFlight && s.AoaDeg > aoaWarn,
             Bingo = bingo,
+            FuelTimeSeconds = -1,
+            FuelTimeText = "--:--",
             GearDown = s.GearPercent >= 99.5,
             FlapsDown = s.FlapsPercent > 0.5,
             // Old rule: settled brake = >5% and not moving; transit needs >1% change in 350 ms.
@@ -6159,7 +6171,7 @@ public static partial class Program
             PitchDeg = envAtt is { Length: > 0 } ? att.PitchDeg : null,
             BankDeg = envAtt is { Length: > 0 } ? att.BankDeg : null,
             FuelKg = EnvPreview("WT_PREVIEW_FUEL", 4100),
-            Fuel0Kg = 9400,
+            Fuel0Kg = EnvPreview("WT_PREVIEW_FUEL0", 9400),
             Caps = new Capabilities { IndicatorKeyCount = 29 },
         };
 
@@ -6406,6 +6418,9 @@ public static partial class Program
             opt.AirbrakeTransitText = "AIR BRAKE IN";
             opt.ForceTransitVisible = true;
         }
+        if (double.TryParse(Environment.GetEnvironmentVariable("WT_PREVIEW_ENDURANCE"),
+                NumberStyles.Any, CultureInfo.InvariantCulture, out var envEndurance))
+            opt.EnduranceSeconds = envEndurance;
         opt.AltTapeM = snap.AltM;   // previews default to barometric altitude on the tape
         opt.GridText = "F6";
         opt.NavFriendly = "AF  " + (char)0x2193 + " " + Units.NavDistance(4200, opt.LengthUnit);

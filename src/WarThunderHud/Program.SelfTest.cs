@@ -5225,6 +5225,27 @@ public static partial class Program
             && WtHud.Customization.HudTextResolver.Resolve(
                 new WtHud.Customization.HudTextSpec { Expression = "airbrake_transit_text" }, runtimeCtx) == "AIR BRAKE OUT");
 
+        var fuelState = new WtHud.Customization.HudRuntimeState
+        {
+            FuelTimeSeconds = 1439,
+            FuelTimeText = "23:59",
+        };
+        var fuelVars = WtHud.Customization.HudRuntimeVariables.Create(
+            WtHud.Customization.HudClockVariables.Create(), fuelState);
+        var fuelCtx = new WtHud.Customization.HudEvalContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true, FuelKg = 6300, Fuel0Kg = 9400, AoaDeg = 5.2, IasKmh = 934 },
+            Variables = fuelVars,
+        };
+        Check("runtime variables: fuel clock exposes fuel time, fraction, AoA and IAS",
+            Math.Abs(fuelCtx.Variables["fuel_time"].AsNumber() - 1439) < 1e-9
+            && fuelCtx.Variables["fuel_time_text"].AsText() == "23:59"
+            && WtHud.Customization.HudTextResolver.Resolve(
+                new WtHud.Customization.HudTextSpec { Expression = "fuel_time_text" }, fuelCtx) == "23:59"
+            && WtHud.Customization.HudTextResolver.Resolve(
+                new WtHud.Customization.HudTextSpec { Expression = "if(fuel0 > 0, fuel / fuel0 * 100, 0)" }, fuelCtx)
+                .StartsWith("67", StringComparison.Ordinal));
+
         var featureDefaults = new HudFeatureFile();
         var mfdEnginePage = WtHud.UI.Mfd.MfdPages.Build().First(p => p.Key == "engine");
         Check("engine: shared feature switches match feature file and MFD quick subset",

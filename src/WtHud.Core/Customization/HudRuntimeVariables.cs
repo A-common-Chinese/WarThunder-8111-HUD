@@ -34,6 +34,9 @@ public sealed class HudRuntimeState
     public string NavFriendly { get; init; } = "";
     public string NavEnemy { get; init; } = "";
     public string NavUnits { get; init; } = "";
+    /// <summary>Estimated remaining fuel time in seconds (-1 = unknown).</summary>
+    public double FuelTimeSeconds { get; init; } = -1;
+    public string FuelTimeText { get; init; } = "--:--";
 }
 
 public static class HudRuntimeVariables
@@ -46,6 +49,7 @@ public static class HudRuntimeVariables
         "airbrake_out", "airbrake_transit",
         "nav_friendly", "nav_enemy", "nav_units", "edge_arrow", "notice_text",
         "airbrake_text", "airbrake_transit_text",
+        "fuel_time", "fuel_time_text",
     };
 
     public static bool Contains(string name) => ReservedNames.Contains(name);
@@ -66,6 +70,8 @@ public static class HudRuntimeVariables
         Bool("alert_overspeed", state.Overspeed);
         Bool("alert_stall", state.Stall);
         result["alert_stall_level"] = HudValue.FromNumber(state.StallLevel);
+        result["fuel_time"] = HudValue.FromNumber(state.FuelTimeSeconds);
+        Text("fuel_time_text", state.FuelTimeText);
         Bool("alert_pullup", state.PullUp);
         Bool("alert_sinkrate", state.SinkRate);
         Bool("alert_bingo", state.Bingo);

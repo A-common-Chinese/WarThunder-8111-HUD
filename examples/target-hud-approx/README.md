@@ -40,8 +40,10 @@ $env:WTHUD_DATA_DIR = "$PWD\examples\target-hud-approx"
 $env:WT_PREVIEW_HDG="230"; $env:WT_PREVIEW_IAS="1050"; $env:WT_PREVIEW_ALT="5250"
 $env:WT_PREVIEW_RALT="760"; $env:WT_PREVIEW_VY="66"; $env:WT_PREVIEW_G="1.1"
 $env:WT_PREVIEW_MACH="1.1"; $env:WT_PREVIEW_TAS="1360"; $env:WT_PREVIEW_ATT="8,0"
-$env:WT_PREVIEW_NAV="0"
+$env:WT_PREVIEW_NAV="0"; $env:WT_PREVIEW_AOA="5.2"
+$env:WT_PREVIEW_FUEL="6300"; $env:WT_PREVIEW_FUEL0="9400"; $env:WT_PREVIEW_ENDURANCE="1439"
 WtHud.exe preview preview.png 1280 720
+WtHud.exe preview splash.png 1280 720 splash       # 击落播报 / SPLASH
 ```
 
 `preview.png` is the reference state (pitch 8, bank 0, HDG 230, IAS 1050, ALT 5250, RALT 760,
@@ -86,6 +88,12 @@ WtHud.exe replaypreview recordings\wtlog-20261215-213839-j_11b.jsonl replay-j11b
   - `target.notice` — one-shot notice green/amber
   - `target.nav` — right-bottom nav lines
   - `target.edge` — `edge_arrow + EDGE`
+  - `target.fuelClock` — ring clock (Gauge, full 360°/12 ticks, needle = remaining fuel fraction)
+    at the bottom centre/right (screen-centre offset +4.8°, +25.3°); centre `23:59` fuel time
+    from `fuel_time_text`, plus `AOA 5.2°` and `IAS 934`
+  - `target.splash` — own-kill announcement (`SPLASH` / `击落` solid green box + target name),
+    rendered by the project renderer from `opt.SplashMain/Sub/Alpha` at the top-centre
+    (offset -23°); works in live overlay (`/hudmsg` + player name) and `preview ... splash`
 - Alert/nav/edge units read runtime variables (`alert_*`, `gear_*`, `flaps_*`, `airbrake_*`,
   `nav_*`, `edge_arrow`, `notice_text`) through `visibleExpression`.
 
@@ -119,14 +127,21 @@ readouts) are the **nose-reference bars** (`engine.attitude.noseRef.l/.r`), i.e.
 aircraft-nose datum. They are not speed/alt tape pointers and not the accel/vy underlines
 (those are `target.accel.line` / `target.vy.line` right next to `+00` / `+66`).
 
+The target layout moves the nose-reference bars inward (`noseRefInnerDeg: 6.2`,
+`noseRefOuterDeg: 7.8`) and centres the `accel.line` / `vy.line` underlines on the `+00` / `+66`
+text (`offsetXDeg` 15.1 / -17.6 with a 2.2° line). The fuel clock and kill announcement are
+target-specific additions on top of the original reference composition.
+
 The target ladder pivots around this fixed nose datum; its position is set by the pitch-ladder
 module parameter `noseOffsetDeg` (1.235 deg from screen centre, calibrated to the reference).
 Previously the target transform scaled/translated around the *visible* rung bbox (a mirror of
 the legacy custom-module transform): when rungs entered/left the clip window or bank changed,
 the bbox centre moved, so the whole ladder jumped and the nose bars were dragged around.
 Now the nose bars stay fixed (relative to the HUD centre), rung spacing is linear in pitch and
-no rung enter/leave can shift the ladder; the reference state (pitch 8/bank 0) still matches
-the old render pixel-for-pixel (`uiScale=1.0` calibration: 0 differing pixels).
+no rung enter/leave can shift the ladder. The original reference-state calibration matched the
+old render pixel-for-pixel (`uiScale=1.0`); the current target additionally carries the requested
+clock, kill announcement, centred A/H underlines and inward nose bars, so it intentionally
+differs from the raw reference crop.
 
 ## Known boundaries
 

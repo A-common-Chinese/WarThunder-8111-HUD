@@ -520,6 +520,22 @@
           "enabled": true
         },
         {
+          "id": "target.fuelClock",
+          "module": "target.fuelClock",
+          "group": "middle.center",
+          "space": "screen",
+          "anchor": "Center",
+          "widthDeg": 0,
+          "heightDeg": 0,
+          "offset": {
+            "x": 4.8,
+            "y": 25.3
+          },
+          "scale": 1,
+          "order": 330,
+          "enabled": true
+        },
+        {
           "id": "target.nav",
           "module": "target.nav",
           "group": "middle.center",
@@ -581,6 +597,22 @@
           },
           "scale": 1,
           "order": 415,
+          "enabled": true
+        },
+        {
+          "id": "target.splash",
+          "module": "target.splash",
+          "group": "middle.center",
+          "space": "screen",
+          "anchor": "Center",
+          "widthDeg": 0,
+          "heightDeg": 0,
+          "offset": {
+            "x": 0,
+            "y": -23
+          },
+          "scale": 1,
+          "order": 900,
           "enabled": true
         }
       ]

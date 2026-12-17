@@ -50,6 +50,8 @@ internal static class HudProjectRenderer
         };
 
         var units = new List<HudUnit>();
+        HudPlacementDef? splashPlacement = null;
+        HudModuleDefinition? splashModule = null;
         var ordered = project.Layout.Placements
             .Select((placement, index) => (placement, index))
             .Where(x => x.placement.Enabled)
@@ -62,6 +64,12 @@ internal static class HudProjectRenderer
             if (!project.Modules.Modules.TryGetValue(placement.Module, out var module)) continue;
             if (!ModuleVisible(module, eval)) continue;
             var origin = OriginDeg(placement, w, h, px);
+            if (IsSplashFeature(module))
+            {
+                splashPlacement = placement;
+                splashModule = module;
+                continue;
+            }
             if (module.Kind == HudModuleKinds.Feature)
             {
                 BuildFeature(module, placement, origin, opt, snap, att, cal, cfg, eval, px, fontSize,
@@ -79,6 +87,14 @@ internal static class HudProjectRenderer
 
         var prims = new List<HudPrim>();
         new HudPresentationLayer().Present(units, context, prims);
+        if (splashPlacement is not null && splashModule is not null
+            && !string.IsNullOrWhiteSpace(opt.SplashMain) && opt.SplashAlpha > 0.02)
+        {
+            var o = OriginDeg(splashPlacement, w, h, px);
+            var splashFontScale = splashModule.Parameters.TryGetValue("fontScale", out var sfs) ? sfs : 1.0;
+            AddSplashPrims(prims, opt, w * 0.5 + o.X * px, h * 0.5 + o.Y * px,
+                0.72 * px * splashFontScale, lineScale, hudColor, theme.FontFamily);
+        }
         if (opt.ShowSourceLabel)
         {
             var sourceText = att.Source switch
@@ -117,6 +133,95 @@ internal static class HudProjectRenderer
             }
         }
         return prims;
+    }
+
+    private static bool IsSplashFeature(HudModuleDefinition module) =>
+        string.Equals(module.Feature, "splash", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(module.Feature, "target.splash", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(module.Id, "target.splash", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Old SPLASH look: solid green box + dark main text + green target name below.</summary>
+    private static void AddSplashPrims(ICollection<HudPrim> prims, HudOptions opt, double cx, double cy,
+        double font, double line, HudColor color, string family)
+    {
+        var alpha = Math.Clamp(opt.SplashAlpha, 0, 1);
+        var big = font * 2.6;
+        var y = cy;
+        var main = opt.SplashMain;
+        var cjkPair = main.Length == 2 && main[0] >= 0x2E80 && main[1] >= 0x2E80;
+        var glyphW = big;
+        var charGap = big * 0.28;
+        var textW = cjkPair ? glyphW * 2 + charGap : TextWidthEm(main) * big;
+        var w = Math.Max(big * 2.0, textW + big * 0.55);
+        var h = big * 1.10;
+        var left = cx - w / 2;
+        var top = y - h / 2;
+        var fill = FadeColor(color, alpha * 0.92);
+        const int rows = 18;
+        var rh = h / rows;
+        for (var i = 0; i < rows; i++)
+        {
+            var ly = top + rh * (i + 0.5);
+            prims.Add(new HudPrim
+            {
+                ModuleId = "target.splash",
+                SlotId = "splash.fill",
+                Kind = HudPrimKind.Line,
+                Width = rh + 0.6,
+                Color = fill,
+                Points = { (left, ly), (left + w, ly) },
+            });
+        }
+        var dark = new HudColor(2, 20, 10, 255);
+        if (cjkPair)
+        {
+            var dx = (glyphW + charGap) / 2;
+            prims.Add(new HudPrim
+            {
+                ModuleId = "target.splash", SlotId = "splash.main",
+                Kind = HudPrimKind.Text, Text = main[0].ToString(), Align = HudAlign.Center,
+                FontSize = big, FontFamily = family, Color = FadeColor(dark, alpha),
+                Points = { (cx - dx, y) },
+            });
+            prims.Add(new HudPrim
+            {
+                ModuleId = "target.splash", SlotId = "splash.main",
+                Kind = HudPrimKind.Text, Text = main[1].ToString(), Align = HudAlign.Center,
+                FontSize = big, FontFamily = family, Color = FadeColor(dark, alpha),
+                Points = { (cx + dx, y) },
+            });
+        }
+        else
+        {
+            prims.Add(new HudPrim
+            {
+                ModuleId = "target.splash", SlotId = "splash.main",
+                Kind = HudPrimKind.Text, Text = main, Align = HudAlign.Center,
+                FontSize = big, FontFamily = family, Color = FadeColor(dark, alpha),
+                Points = { (cx, y) },
+            });
+        }
+        if (!string.IsNullOrWhiteSpace(opt.SplashSub))
+        {
+            prims.Add(new HudPrim
+            {
+                ModuleId = "target.splash", SlotId = "splash.sub",
+                Kind = HudPrimKind.Text, Text = opt.SplashSub, Align = HudAlign.Center,
+                FontSize = font * 1.15, FontFamily = family,
+                Color = FadeColor(color, alpha * 0.95),
+                Points = { (cx, y + h / 2 + font * 1.35) },
+            });
+        }
+    }
+
+    private static HudColor FadeColor(HudColor c, double alpha) =>
+        new(c.R, c.G, c.B, (byte)Math.Clamp(c.A * alpha, 0, 255));
+
+    private static double TextWidthEm(string text)
+    {
+        double w = 0;
+        foreach (var ch in text) w += ch < 0x80 ? 0.62 : 1.0;
+        return w;
     }
 
     private static bool ModuleVisible(HudModuleDefinition module, HudEvalContext? eval)
@@ -285,6 +390,8 @@ internal static class HudProjectRenderer
                 TargetLineWidth = 3.6 * Math.Max(1.0, 0.05 * px),
                 ShowHorizon = false,
                 ShowNoseRef = true,
+                NoseRefInnerDeg = P("noseRefInnerDeg", 7.4),
+                NoseRefOuterDeg = P("noseRefOuterDeg", 8.8),
                 LadderStepDeg = P("rungStepDeg", 5.0),
                 PresentationFontSize = fontSize,
                 Color = hudColor,
