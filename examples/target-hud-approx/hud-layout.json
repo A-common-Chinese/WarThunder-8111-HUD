@@ -2056,7 +2056,7 @@
             "value": {
               "type": "Text",
               "text": {
-                "literal": "BRAKE"
+                "expression": "if(len(airbrake_text) > 0, airbrake_text, \"BRAKE\")"
               }
             }
           },
@@ -2092,7 +2092,7 @@
             "value": {
               "type": "Text",
               "text": {
-                "literal": "BRAKE..."
+                "expression": "if(len(airbrake_transit_text) > 0, airbrake_transit_text, \"BRAKE...\")"
               }
             }
           },

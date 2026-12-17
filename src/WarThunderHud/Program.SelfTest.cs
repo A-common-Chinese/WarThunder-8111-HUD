@@ -5003,6 +5003,8 @@ public static partial class Program
             NavFriendly = "AF 4.2km",
             NoticeWarn = true,
             Notice = "TEST",
+            AirbrakeSteadyText = "AIR BRAKE",
+            AirbrakeTransitText = "AIR BRAKE OUT",
         };
         var runtimeVars = WtHud.Customization.HudRuntimeVariables.Create(
             WtHud.Customization.HudClockVariables.Create(), runtimeState);
@@ -5017,7 +5019,11 @@ public static partial class Program
             RuntimeVisible("alert_overspeed && gear_down && len(nav_friendly) > 0")
             && !RuntimeVisible("alert_stall")
             && WtHud.Customization.HudTextResolver.Resolve(
-                new WtHud.Customization.HudTextSpec { Expression = "nav_friendly" }, runtimeCtx) == "AF 4.2km");
+                new WtHud.Customization.HudTextSpec { Expression = "nav_friendly" }, runtimeCtx) == "AF 4.2km"
+            && WtHud.Customization.HudTextResolver.Resolve(
+                new WtHud.Customization.HudTextSpec { Expression = "airbrake_text" }, runtimeCtx) == "AIR BRAKE"
+            && WtHud.Customization.HudTextResolver.Resolve(
+                new WtHud.Customization.HudTextSpec { Expression = "airbrake_transit_text" }, runtimeCtx) == "AIR BRAKE OUT");
 
         var featureDefaults = new HudFeatureFile();
         var mfdEnginePage = WtHud.UI.Mfd.MfdPages.Build().First(p => p.Key == "engine");

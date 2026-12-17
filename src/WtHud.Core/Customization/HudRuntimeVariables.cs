@@ -28,6 +28,8 @@ public sealed class HudRuntimeState
     public bool EdgeWarning { get; init; }
     public bool NoticeWarn { get; init; }
     public string Notice { get; init; } = "";
+    public string AirbrakeSteadyText { get; init; } = "";
+    public string AirbrakeTransitText { get; init; } = "";
     public string EdgeArrow { get; init; } = "";
     public string NavFriendly { get; init; } = "";
     public string NavEnemy { get; init; } = "";
@@ -43,6 +45,7 @@ public static class HudRuntimeVariables
         "gear_down", "gear_transit", "flaps_down", "flaps_transit",
         "airbrake_out", "airbrake_transit",
         "nav_friendly", "nav_enemy", "nav_units", "edge_arrow", "notice_text",
+        "airbrake_text", "airbrake_transit_text",
     };
 
     public static bool Contains(string name) => ReservedNames.Contains(name);
@@ -78,6 +81,8 @@ public static class HudRuntimeVariables
         Text("nav_units", state.NavUnits);
         Text("edge_arrow", state.EdgeArrow);
         Text("notice_text", state.Notice);
+        Text("airbrake_text", state.AirbrakeSteadyText);
+        Text("airbrake_transit_text", state.AirbrakeTransitText);
         return result;
     }
 }

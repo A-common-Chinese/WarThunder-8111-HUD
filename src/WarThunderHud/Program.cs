@@ -4391,6 +4391,8 @@ public static partial class Program
         EdgeArrow = o.EdgeArrow ?? "",
         NoticeWarn = o.NoticeWarn,
         Notice = Environment.TickCount64 < o.NoticeUntilTicks ? (o.NoticeText ?? "") : "",
+        AirbrakeSteadyText = o.AirbrakeSteadyText ?? "",
+        AirbrakeTransitText = o.AirbrakeTransitText ?? "",
         NavFriendly = o.NavFriendly ?? "",
         NavEnemy = o.NavEnemy ?? "",
         NavUnits = string.Join("  ", new[] { o.NavUnit1, o.NavUnit2 }.Where(x => !string.IsNullOrWhiteSpace(x))),
@@ -4425,7 +4427,9 @@ public static partial class Program
             Bingo = bingo,
             GearDown = s.GearPercent >= 99.5,
             FlapsDown = s.FlapsPercent > 0.5,
-            AirbrakeOut = s.AirbrakePercent > 0.5,
+            // Old rule: settled brake = >5% and not moving; transit needs >1% change in 350 ms.
+            AirbrakeOut = s.AirbrakePercent > 5.0,
+            AirbrakeSteadyText = WtHud.UI.L10n.Get(WtHud.UI.LangScope.Alerts, "brake.steady"),
         };
     }
 

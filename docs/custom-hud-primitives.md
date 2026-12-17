@@ -174,7 +174,8 @@ WtHud.exe replaypreview <record.jsonl> <outDir> [w] [h] [count] [t0] [t1]
 | `alert_notice_warn` | bool | 一次性提示是否警告色 |
 | `gear_down` / `gear_transit` | bool | 起落架放下 / 收放中 |
 | `flaps_down` / `flaps_transit` | bool | 襟翼放下 / 收放中 |
-| `airbrake_out` / `airbrake_transit` | bool | 减速板放出 / 收放中 |
+| `airbrake_out` / `airbrake_transit` | bool | 减速板放出（>5% 且稳定）/ 收放中 |
+| `airbrake_text` / `airbrake_transit_text` | text | 减速板稳态/收放文案（来自原 L10n：`AIRBRAKE` / `AIRBRAKE OUT` / `AIRBRAKE IN`） |
 | `nav_friendly` / `nav_enemy` / `nav_units` | text | 导航读数 |
 | `edge_arrow` | text | 边缘方向箭头 |
 | `notice_text` | text | 一次性提示文本 |
