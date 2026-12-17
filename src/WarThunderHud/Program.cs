@@ -1261,8 +1261,21 @@ public static partial class Program
         }
 
         // 0.6 自定义配置：独立 JSON 文件，首次运行生成默认值；加载失败只影响该文件。
-        CurrentCustomization = WtHud.Customization.HudCustomizationLoader.Load(
-            WtHud.AppPaths.DataDirectory, cfg, createIfMissing: true);
+        if (liveProject is not null)
+        {
+            // 1.0 project: do not touch the legacy split files; bridge the project into the
+            // editor/legacy model the rest of the overlay still reads.
+            CurrentCustomization = WtHud.Engine.HudProjectBridge.ToLegacySet(
+                liveProject, WtHud.AppPaths.DataDirectory);
+            CurrentCustomization.EffectiveLayout = CurrentCustomization.BuildEffectiveLayout(null);
+            Console.WriteLine($"project: {liveProject.Layout.Placements.Count} placements / " +
+                              $"{liveProject.Modules.Modules.Count} modules / {liveProject.MissingModules.Count} missing");
+        }
+        else
+        {
+            CurrentCustomization = WtHud.Customization.HudCustomizationLoader.Load(
+                WtHud.AppPaths.DataDirectory, cfg, createIfMissing: true);
+        }
         var custom = CurrentCustomization;
         foreach (var warning in custom.Warnings) Log.Warn("自定义配置：" + warning);
         Log.Info("自定义配置已加载",
