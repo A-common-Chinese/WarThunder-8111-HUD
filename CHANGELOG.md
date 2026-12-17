@@ -19,6 +19,9 @@
   可导入文件夹整套或单个 `.hudlayout/.hudmodules/.hudcolor`（单文件只替换对应配置）；官方布局1/2 作为快捷项；
   导入前自动备份 `backup-import-时间戳`，`hud-config.json` 不动；CLI `--import-layout` / `--import-color` /
   `--apply-style`。
+- **修复旧布局瞄准动画不生效**：`legacyEngine` 下 heading/speed&alt 条带/俯仰梯/坡度盘由引擎 feature 绘制时
+  未乘 aim blend；现接入 0.28s `AimBlendOf`（航向 +7°、条带外移 7°、俯仰梯 −5°、坡度盘半径 8.6→17.2），
+  Z/右键瞄准状态与动画一致；目标布局2 原有 aim 不受影响。
 - **编辑器工作流优化**：统一导入按后缀/内容识别任意命名三件套与旧配置；工程包/完整工程导出携带
   MFD/变量/单元/功能等扩展；新增 `新建 HUD 项目 / 另存为 / 转换为 1.0 项目`（旧布局转 1.0、独立目录）；
   `保存项目` 保存全部、关闭未保存提示、项目名/布局名双向同步、`hud-project.json` 跨机回退目录；

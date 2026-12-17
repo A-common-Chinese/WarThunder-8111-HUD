@@ -5033,6 +5033,27 @@ public static partial class Program
             overridePrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "SPD")
             && originalPrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "IAS"));
 
+        // Migrated old-layout engine features must animate with the aim blend (not only legacy geometry).
+        var aimCal = new HudCalibration { VerticalFovDeg = 45 };
+        var aimSnap = new TelemetrySnapshot { Valid = true, IasKmh = 900, AltM = 3000, HeadingDeg = 120 };
+        var aimCfg = new HudConfig();
+        var aimOff = new HudOptions { ZoomBlend = 0 };
+        var aimOn = new HudOptions { ZoomBlend = 1 };
+        static double AxisY(List<HudPrim> prims, string slot) =>
+            prims.First(p => p.SlotId == slot).Points[0].Y;
+        static double AxisX(List<HudPrim> prims, string slot) =>
+            prims.First(p => p.SlotId == slot).Points[0].X;
+        var headOff = BuildEngineHeadingPrims(aimOff, aimSnap, aimCal, aimCfg, 1280, 720, 16);
+        var headOn = BuildEngineHeadingPrims(aimOn, aimSnap, aimCal, aimCfg, 1280, 720, 16);
+        var tapeOff = BuildEngineTapePrims(aimOff, aimSnap, aimCal, aimCfg, 1280, 720, 16);
+        var tapeOn = BuildEngineTapePrims(aimOn, aimSnap, aimCal, aimCfg, 1280, 720, 16);
+        var dataOff = BuildEngineDataBlockPrims(aimOff, aimSnap, aimCal, aimCfg, 1280, 720, 16);
+        var dataOn = BuildEngineDataBlockPrims(aimOn, aimSnap, aimCal, aimCfg, 1280, 720, 16);
+        Check("engine: old-layout aim animation moves heading, tapes and data block",
+            Math.Abs((AxisY(headOff, "engine.heading.axis") - AxisY(headOn, "engine.heading.axis")) - 112.0) < 2.0
+            && AxisX(tapeOff, "engine.speed.axis") - AxisX(tapeOn, "engine.speed.axis") > 100.0
+            && AxisY(dataOn, "engine.dataBlock.g.label") - AxisY(dataOff, "engine.dataBlock.g.label") > 25.0);
+
         var shapeLayout = WtHud.Customization.HudDefaults.CreateLayout();
         shapeLayout.Modules["test.poly"] = WtHud.Customization.HudCustomModuleTemplates.Create("test.poly", "polyline");
         shapeLayout.Modules["test.tape"] = WtHud.Customization.HudCustomModuleTemplates.Create("test.tape", "tape");

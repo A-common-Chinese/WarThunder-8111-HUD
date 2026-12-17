@@ -6801,6 +6801,10 @@ public static partial class Program
         return prims;
     }
 
+    /// <summary>Smoothed aim transition (0..1) used by migrated old-layout engine features.</summary>
+    private static double AimBlendOf(HudOptions opt) =>
+        opt.ZoomBlend <= 0 ? 0 : opt.ZoomBlend >= 1 ? 1 : opt.ZoomBlend * opt.ZoomBlend * (3 - 2 * opt.ZoomBlend);
+
     private static List<HudPrim> BuildEngineAttitudePrims(HudOptions opt, AttitudeSolution att,
         HudCalibration cal, HudConfig cfg, int w, int h, double pxDeg)
     {
@@ -6812,7 +6816,8 @@ public static partial class Program
             AttAlpha = att.Source == AttitudeSource.Unavailable ? 0 : Math.Clamp(att.Confidence, 0, 1),
             RollCoupling = cal.RollCoupling,
             CenterOffsetXDeg = cal.CenterOffsetX / pxDeg,
-            CenterOffsetYDeg = cal.CenterOffsetY / pxDeg - cal.LayoutOffsetYDeg + opt.LadderOffsetYDeg,
+            CenterOffsetYDeg = cal.CenterOffsetY / pxDeg - cal.LayoutOffsetYDeg + opt.LadderOffsetYDeg
+                               + 5.0 * AimBlendOf(opt),
             ShowLadder = opt.ShowPitchLadder,
             ShowHorizon = opt.ShowHorizon,
             Color = opt.Color,
@@ -6846,7 +6851,8 @@ public static partial class Program
             BankDeg = snap.BankDeg ?? 0,
             AttAlpha = att.Source == AttitudeSource.Unavailable ? 0 : Math.Clamp(att.Confidence, 0, 1),
             CenterOffsetXDeg = cal.CenterOffsetX / pxDeg,
-            CenterOffsetYDeg = cal.CenterOffsetY / pxDeg - cal.LayoutOffsetYDeg,
+            CenterOffsetYDeg = cal.CenterOffsetY / pxDeg - cal.LayoutOffsetYDeg + 0.5 * AimBlendOf(opt),
+            RadiusDeg = 8.6 + (17.2 - 8.6) * AimBlendOf(opt),
             Color = opt.Color,
             WarnColor = opt.WarnColor,
         }.Collect(new HudFeatureContext
@@ -6972,7 +6978,7 @@ public static partial class Program
             TargetHeadingDeg = opt.TargetHeadingDeg,
             CenterOffsetXDeg = cal.CenterOffsetX / pxDeg,
             CenterOffsetYDeg = cal.CenterOffsetY / pxDeg - cal.LayoutOffsetYDeg
-                               - 12.5 - opt.Layout.HeadingOffsetY,
+                               - (12.5 + 7.0 * AimBlendOf(opt)) - opt.Layout.HeadingOffsetY,
             HeadingScale = opt.Layout.HeadingScale,
             Color = opt.Color,
             WarnColor = opt.WarnColor,
@@ -7132,8 +7138,8 @@ public static partial class Program
             VyMs = snap.VyMs,
             DisplaySpeedUnit = opt.SpeedUnit,
             DisplayLengthUnit = opt.LengthUnit,
-            SpeedOffsetDeg = 12.0,
-            AltOffsetDeg = 12.0,
+            SpeedOffsetDeg = 12.0 + 7.0 * AimBlendOf(opt),
+            AltOffsetDeg = 12.0 + 7.0 * AimBlendOf(opt),
             SpeedOffsetX = opt.Layout.SpeedOffsetX,
             SpeedOffsetY = opt.Layout.SpeedOffsetY,
             AltOffsetX = opt.Layout.AltOffsetX,
