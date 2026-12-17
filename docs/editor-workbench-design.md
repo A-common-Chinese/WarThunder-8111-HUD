@@ -554,3 +554,13 @@ EditorDocument
   `.wthudpkg`，`自定义范围…` 选内容后同样输入文件名；`仅布局…/仅模块…/仅颜色…` 单文件导出；
   导入按后缀/内容分发，`.wthudpkg` 可选择导入布局/模块/颜色；缺失模块只提示忽略。
 - 内置默认文件保留在数据目录（`hud-layout.hudlayout` 等）；导出的自定义文件不覆盖内置文件。
+
+
+### 分辨率适配、uiScale 与实时修复
+
+- 1.0 渲染以 1280×720 为设计基准：自定义单元的字体/刻度间距/线宽随屏幕高度缩放，feature 用
+  `PxPerDeg`；实时 overlay 的参考像素由 `720 / VerticalFovDeg` 推导（不再受 `PxReferenceHeight` 影响）；
+- 布局 `uiScale`（默认 1.0，目标 0.65）在渲染后围绕屏幕中心统一缩放 prim；编辑器保存/导出保留；
+- 修复实时 overlay 仍调用旧 `HudCustomizationLoader` 生成旧文件的问题：新工程走 `HudProjectBridge`
+  桥接，不再写入 `hud-layout.json` / `hud-theme.json` / `hud-text.json`；
+- 目标示例预览/回放/告警图按 `uiScale 0.65` 重新生成；1.0 为参考图校准态。

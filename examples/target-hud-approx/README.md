@@ -45,8 +45,16 @@ WtHud.exe preview preview.png 1280 720
 ```
 
 `preview.png` is the reference state (pitch 8, bank 0, HDG 230, IAS 1050, ALT 5250, RALT 760,
-VY +66, G 1.1, M 1.10, TAS 1360). The engine renderer is pixel-identical to the old target
-reference at this state (`0` differing pixels; bank ±15/20 `4` pixels anti-alias).
+VY +66, G 1.1, M 1.10, TAS 1360). The layout carries `"uiScale": 0.65`: the original target was
+calibrated 1:1 against the reference crop, which fills the whole frame; the reference composition
+is pixel-identical at `uiScale: 1.0` (`0` differing pixels), while `0.65` keeps the same
+composition at a normal live-HUD size. Change `uiScale` in `hud-layout.hudlayout` to resize the
+whole HUD (1.0 = reference crop size, 0.5 = smaller, 0.75 = larger); the editor preserves it.
+
+Resolution adaptation: the 1.0 renderer uses a 1280×720 design canvas. Feature coordinates and
+fonts scale with `PxPerDeg`; custom-unit fonts, tape spacing (`pixelsPerUnit`), and line widths are
+scaled with the same height factor, so a 4K screen is a uniform scaling of 720p (not huge feature
+text next to fixed 720p unit text). `uiScale` is then applied uniformly around the screen centre.
 
 ```powershell
 # historical replay frames (project renderer; alert state from recording)

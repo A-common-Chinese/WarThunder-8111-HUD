@@ -37,7 +37,9 @@ public static class HudProjectBridge
             Profiles = set.Layout.Profiles,
             Modules = set.Layout.Modules,
         };
-        return HudLegacyProjectConverter.Convert(legacy, set.Theme, set.Text, set.Color);
+        var project = HudLegacyProjectConverter.Convert(legacy, set.Theme, set.Text, set.Color);
+        project.Layout.UiScale = set.UiScale > 0 ? set.UiScale : 1.0;
+        return project;
     }
 
     public static string? SaveFromSet(HudCustomizationSet set)
@@ -53,6 +55,7 @@ public static class HudProjectBridge
                 Modules = set.Layout.Modules,
             };
             var project = HudLegacyProjectConverter.Convert(legacy, set.Theme, set.Text, set.Color);
+            project.Layout.UiScale = set.UiScale > 0 ? set.UiScale : 1.0;
             HudProjectStore.Save(project, dir);
             foreach (var old in new[]
                      {
@@ -178,6 +181,7 @@ public static class HudProjectBridge
             BaseDirectory = dataDir,
             ProjectMode = true,
             ProjectDirectory = dataDir,
+            UiScale = project.Layout.UiScale > 0 ? project.Layout.UiScale : 1.0,
         };
     }
 

@@ -26,14 +26,23 @@ internal static class HudProjectRenderer
         var warnColor = HudStyleResolver.ResolveColor("warn", theme);
         var dangerColor = HudStyleResolver.ResolveColor("danger", theme);
         var px = cal.EffectivePxPerDeg(h);
-        var fontSize = theme.FontSize > 0 ? theme.FontSize : 16;
+        // 1.0 projects are designed against a 1280x720 reference. Scale all pixel-valued
+        // content (unit fonts, tape spacing, line widths) with the screen height so custom
+        // units follow the feature modules instead of staying at 720p pixel sizes.
+        // Reference is the 1280x720 design canvas; derive it from the FOV directly because
+        // live overlay calibration carries PxReferenceHeight = screen height.
+        var referencePx = Math.Max(1e-6, 720.0 / Math.Max(5.0, cal.VerticalFovDeg));
+        var resolutionScale = px / referencePx;
+        var lineScale = Math.Max(1.0, 0.05 * px);
+        var uiScale = project.Layout.UiScale > 0 ? project.Layout.UiScale : 1.0;
+        var fontSize = (theme.FontSize > 0 ? theme.FontSize : 16) * resolutionScale;
         var context = new HudPresentationContext
         {
             WidthPx = w,
             HeightPx = h,
             PxPerDeg = px,
             Color = hudColor,
-            LineWidth = 1.0,
+            LineWidth = lineScale,
             FontSize = fontSize,
             FontFamily = theme.FontFamily,
             Theme = theme,
@@ -63,7 +72,7 @@ internal static class HudProjectRenderer
                 foreach (var record in module.Units)
                 {
                     var unit = record.ToUnit();
-                    units.Add(ApplyPlacement(unit, placement, origin, module));
+                    units.Add(ApplyPlacement(unit, placement, origin, module, resolutionScale, lineScale));
                 }
             }
         }
@@ -92,6 +101,20 @@ internal static class HudProjectRenderer
                 Color = sourceColor,
                 Points = { (w * 0.5 + 9.0 * px, h * 0.5 - cal.LayoutOffsetYDeg * px + 7.8 * px) },
             });
+        }
+        if (Math.Abs(uiScale - 1.0) > 1e-9)
+        {
+            // Uniform global HUD scale around the screen centre: keeps the target composition
+            // (including mixed edge-anchored modules) intact while making the HUD usable at 4K.
+            foreach (var prim in prims)
+            {
+                for (var i = 0; i < prim.Points.Count; i++)
+                    prim.Points[i] = (w * 0.5 + (prim.Points[i].X - w * 0.5) * uiScale,
+                                      h * 0.5 + (prim.Points[i].Y - h * 0.5) * uiScale);
+                prim.FontSize *= uiScale;
+                prim.Width *= uiScale;
+                prim.Radius *= uiScale;
+            }
         }
         return prims;
     }
@@ -125,7 +148,7 @@ internal static class HudProjectRenderer
     }
 
     private static HudUnit ApplyPlacement(HudUnit unit, HudPlacementDef placement,
-        (double X, double Y) origin, HudModuleDefinition module)
+        (double X, double Y) origin, HudModuleDefinition module, double resolutionScale, double lineScale)
     {
         var data = new Dictionary<string, HudValue>(unit.Data, StringComparer.OrdinalIgnoreCase);
         // Module-level style / animation are inherited when the unit has no own value.
@@ -149,11 +172,18 @@ internal static class HudProjectRenderer
             if (!string.IsNullOrWhiteSpace(anim.Condition))
                 data["animationCondition"] = HudValue.FromText(anim.Condition!);
         }
+        // Pixel-valued unit data must follow the screen resolution; degree-valued data is
+        // already multiplied by PxPerDeg in the presentation layer.
+        MultiplyData(data, "lineWidth", lineScale);
+        MultiplyData(data, "pixelsPerUnit", resolutionScale);
+        MultiplyData(data, "halfLengthPx", resolutionScale);
+        MultiplyData(data, "trendPxPerUnit", resolutionScale);
+        MultiplyData(data, "trendMaxPx", resolutionScale);
         var placementScale = Math.Max(0.05, placement.Scale);
         var children = new List<HudUnit>();
         foreach (var child in unit.Children)
         {
-            var cloned = ApplyPlacement(child, placement, origin, module);
+            var cloned = ApplyPlacement(child, placement, origin, module, resolutionScale, lineScale);
             children.Add(cloned);
         }
         return new HudUnit
@@ -183,6 +213,13 @@ internal static class HudProjectRenderer
             Data = data,
             Children = children,
         };
+    }
+
+    private static void MultiplyData(Dictionary<string, HudValue> data, string key, double factor)
+    {
+        if (Math.Abs(factor - 1.0) < 1e-9) return;
+        if (data.TryGetValue(key, out var value))
+            data[key] = HudValue.FromNumber(value.AsNumber() * factor);
     }
 
     private static void BuildFeature(HudModuleDefinition module, HudPlacementDef placement,
@@ -242,7 +279,7 @@ internal static class HudProjectRenderer
                 LabelFontScale = P("labelFontScale", 1.0),
                 MaxRungDeg = P("maxRungDeg", 90.0),
                 RungClipDeg = P("rungClipDeg", 7.0),
-                TargetLineWidth = 3.6,
+                TargetLineWidth = 3.6 * Math.Max(1.0, 0.05 * px),
                 ShowHorizon = false,
                 ShowNoseRef = true,
                 LadderStepDeg = P("rungStepDeg", 5.0),
@@ -275,7 +312,7 @@ internal static class HudProjectRenderer
                 RotateWithBank = P("rotateWithBank", 0.0) > 0.5,
                 ShowPointer = P("showPointer", 1.0) > 0.5,
                 ShowReadout = P("showReadout", 1.0) > 0.5,
-                TargetLineWidth = 1.0,
+                TargetLineWidth = 1.0 * Math.Max(1.0, 0.05 * px),
                 PresentationFontSize = fontSize,
                 Color = hudColor,
                 WarnColor = warnColor,

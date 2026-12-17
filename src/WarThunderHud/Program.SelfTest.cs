@@ -5102,6 +5102,7 @@ public static partial class Program
             System.Text.Json.JsonSerializer.Serialize(new HudTextFile { Texts = { ["demo.label"] = "TEXT" } }, HudProjectFiles.JsonOptions));
         var bridgeSet = HudProjectBridge.LoadEditorSet(bridgeDir);
         bridgeSet.Layout.Modules["heading"].Parameters["labelEveryDeg"] = 12;
+        bridgeSet.UiScale = 0.65;
         var bridgeSaveError = bridgeSet.SaveAll();
         var bridgeReloaded = HudProjectStore.Load(bridgeDir, persistConverted: false);
         Check("engine project: editor bridge round-trips through legacy model",

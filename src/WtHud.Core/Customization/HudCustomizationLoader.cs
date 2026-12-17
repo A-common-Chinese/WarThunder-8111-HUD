@@ -18,6 +18,8 @@ public sealed class HudCustomizationSet
     /// <summary>True when the editor loaded a 1.0 layout/modules/color project; saves go to the three new files.</summary>
     public bool ProjectMode { get; set; }
     public string? ProjectDirectory { get; set; }
+    /// <summary>1.0 project global HUD scale; 1.0 = design composition.</summary>
+    public double UiScale { get; set; } = 1.0;
     public List<string> Warnings { get; } = new();
 
     /// <summary>按当前机型匹配到的配置档 id；没有 profiles 时为 null。</summary>

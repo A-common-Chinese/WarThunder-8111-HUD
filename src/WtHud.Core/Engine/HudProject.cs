@@ -52,6 +52,8 @@ public sealed class HudProjectLayoutFile
     [JsonPropertyName("kind")] public string Kind { get; set; } = HudProjectFiles.LayoutKind;
     [JsonPropertyName("name")] public string Name { get; set; } = "";
     [JsonPropertyName("description")] public string Description { get; set; } = "";
+    /// <summary>Global HUD scale (1.0 = design composition; the target layout ships 0.65 for live readability).</summary>
+    [JsonPropertyName("uiScale")] public double UiScale { get; set; } = 1.0;
     [JsonPropertyName("groups")] public Dictionary<string, HudGroupDef> Groups { get; set; } = new();
     [JsonPropertyName("profiles")] public List<HudProfileDef> Profiles { get; set; } = new();
     [JsonPropertyName("placements")] public List<HudPlacementDef> Placements { get; set; } = new();

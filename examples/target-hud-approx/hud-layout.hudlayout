@@ -7,6 +7,7 @@
       "kind": "wthud-layout",
       "name": "",
       "description": "",
+      "uiScale": 0.65,
       "groups": {
         "top": {
           "anchor": "TopCenter",

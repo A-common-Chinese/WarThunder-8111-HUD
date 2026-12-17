@@ -204,6 +204,8 @@ public static class HudProjectStore
             errors.Add($"布局 kind 不是 {HudProjectFiles.LayoutKind}: {project.Layout.Kind}");
         if (project.Layout.SchemaVersion != 2)
             errors.Add("布局 schemaVersion 必须为 2");
+        if (!double.IsFinite(project.Layout.UiScale) || project.Layout.UiScale <= 0)
+            errors.Add("布局 uiScale 必须大于 0");
         if (project.Modules.Kind != HudProjectFiles.ModulesKind)
             errors.Add($"模块 kind 不是 {HudProjectFiles.ModulesKind}: {project.Modules.Kind}");
         if (project.Modules.SchemaVersion is < 1 or > HudModulesFile.CurrentSchemaVersion)
