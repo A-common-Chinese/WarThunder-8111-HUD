@@ -4995,6 +4995,30 @@ public static partial class Program
             headLabels.Contains("34") && headLabels.Contains("35") && headLabels.Contains("36")
             && !headLabels.Contains("00"));
 
+        // Runtime variables bridge alert/nav state into custom-module expressions.
+        var runtimeState = new WtHud.Customization.HudRuntimeState
+        {
+            Overspeed = true,
+            GearDown = true,
+            NavFriendly = "AF 4.2km",
+            NoticeWarn = true,
+            Notice = "TEST",
+        };
+        var runtimeVars = WtHud.Customization.HudRuntimeVariables.Create(
+            WtHud.Customization.HudClockVariables.Create(), runtimeState);
+        var runtimeCtx = new WtHud.Customization.HudEvalContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Variables = runtimeVars,
+        };
+        bool RuntimeVisible(string expr) => WtHud.Customization.HudVisibilityResolver.Resolve(
+            new WtHud.Customization.HudVisibilitySpec { Expression = expr }, runtimeCtx);
+        Check("runtime variables: alert/nav flags drive custom visibility",
+            RuntimeVisible("alert_overspeed && gear_down && len(nav_friendly) > 0")
+            && !RuntimeVisible("alert_stall")
+            && WtHud.Customization.HudTextResolver.Resolve(
+                new WtHud.Customization.HudTextSpec { Expression = "nav_friendly" }, runtimeCtx) == "AF 4.2km");
+
         var featureDefaults = new HudFeatureFile();
         var mfdEnginePage = WtHud.UI.Mfd.MfdPages.Build().First(p => p.Key == "engine");
         Check("engine: shared feature switches match feature file and MFD quick subset",

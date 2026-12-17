@@ -939,7 +939,7 @@ public sealed class HudGeometry
             try
             {
                 if (CustomContext is { } context)
-                    return WtHud.Customization.HudExpression.CompileCached(spec.Expression)
+                    return WtHud.Customization.HudExpression.CompileCached(spec.Expression, context.Variables?.Keys)
                         .Evaluate(context).AsNumber();
             }
             catch { }
@@ -1343,7 +1343,7 @@ public sealed class HudGeometry
         {
             if (!module.Slots.TryGetValue(slot, out var def)
                 || string.IsNullOrWhiteSpace(def.Expression)) return fallback;
-            try { return WtHud.Customization.HudExpression.CompileCached(def.Expression).Evaluate(ctx).AsNumber(); }
+            try { return WtHud.Customization.HudExpression.CompileCached(def.Expression, ctx.Variables?.Keys).Evaluate(ctx).AsNumber(); }
             catch (WtHud.Customization.HudExpressionException) { return fallback; }
         }
 

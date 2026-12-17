@@ -505,3 +505,13 @@ EditorDocument
 - 核心编辑不弹模态窗口；
 - 默认路径仍保持 0.7.4 parity；
 - 编辑器 0 error / 0 warning，启动 smoke 通过。
+
+
+### 运行时变量与自定义告警
+
+- 宿主每帧将 alert/gear/flaps/airbrake/nav/edge/notice 状态注入 `HudEvalContext.Variables`（`HudRuntimeVariables`），供自定义模块的 `visibility`、文本、旋转、tape 表达式使用；
+- 自定义表达式编译已传入 `context.Variables.Keys`，用户变量（`hud-variables.json`）也可用于自定义模块；
+- 目标布局用 `target.alerts` / `target.notice` / `target.nav` / `target.edge` 重做告警/导航/边缘区，旧 `bottomAlerts`/`speedAlerts`/`edgeReturn`/`nav*` 保持停用；
+- `horizon`/`noseRef` 保持关闭（参考图无地平线/机头基准线，姿态由俯仰梯+FPM+滚转刻度承担）；
+- 回放告警判定为近似：超速/失速/AOA/起落架/襟翼/减速板可由录像计算；地形/燃油流量不在录像中，`PULL UP`/`SINK RATE`/`BINGO`/提示不触发；
+- 验证：`editor-shots/alert-showcase.png`、回放 `replay-overspeed/frame-001.png`（IAS 1512 → REDUCE SPEED）、`selftest` 779。

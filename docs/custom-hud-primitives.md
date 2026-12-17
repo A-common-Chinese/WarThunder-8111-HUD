@@ -159,6 +159,41 @@ WtHud.exe replaypreview <record.jsonl> <outDir> [w] [h] [count] [t0] [t1]
 - 录像缺少 `radio_alt_m` 时，雷达高度表达式可写 `if(radioAlt, fmt(radioAlt,1), "--")` 显示 `--`。
 预览用 `WT_PREVIEW_ATT="pitch,bank"` 控制样例姿态（例如 `"8,0"`、`"8,15"`、`"8,-20"`）。
 
+## 2.5 运行时变量（告警 / 导航 / 边缘 / 提示）
+
+旧 HUD 的告警/导航逻辑在宿主侧计算，自定义模块不能直接读 `HudOptions`。现在宿主每帧把这些状态注入
+`HudEvalContext.Variables`，自定义模块的 `visibility`、文字 `expression`、`tape` 值、旋转表达式都能直接读取：
+
+| 变量 | 类型 | 含义 |
+| --- | --- | --- |
+| `alert_overspeed` | bool | 超速（IAS 或 Mach 超阈值） |
+| `alert_stall` / `alert_stall_level` | bool / number | 失速 / 等级 1-2 |
+| `alert_pullup` / `alert_sinkrate` | bool | PULL UP / SINK RATE |
+| `alert_bingo` / `alert_aoa` | bool | BINGO / AOA 警告 |
+| `alert_edge` | bool | 边缘提示 |
+| `alert_notice_warn` | bool | 一次性提示是否警告色 |
+| `gear_down` / `gear_transit` | bool | 起落架放下 / 收放中 |
+| `flaps_down` / `flaps_transit` | bool | 襟翼放下 / 收放中 |
+| `airbrake_out` / `airbrake_transit` | bool | 减速板放出 / 收放中 |
+| `nav_friendly` / `nav_enemy` / `nav_units` | text | 导航读数 |
+| `edge_arrow` | text | 边缘方向箭头 |
+| `notice_text` | text | 一次性提示文本 |
+
+示例（`visibility` 表达式）：
+
+```json
+"visibility": { "default": false, "expression": "alert_overspeed" }
+"visibility": { "default": false, "expression": "len(notice_text) > 0 && alert_notice_warn < 0.5" }
+```
+
+- 自定义表达式编译时现在会带上 `context.Variables.Keys`（用户变量 + 时钟变量 + 运行时变量），
+  所以 `hud-variables.json` 里的用户变量也能用在自定义模块的可见性/文字/旋转/tape 里；
+- 运行时变量名是保留名，不能再定义同名用户变量；
+- 目标布局的 `target.alerts` / `target.notice` / `target.nav` / `target.edge` 就是用这些变量
+  重做的新风格告警/导航/边缘区（旧 `bottomAlerts` / `speedAlerts` / `edgeReturn` / `nav*` 保持停用）；
+- 预览可用 `WT_PREVIEW_NAV=0` 关闭默认导航行、`WT_PREVIEW_NOTICE="!文本"` 触发提示、`variant=all/stall/pullup/sink/gear/bingo/aoa/edge` 触发对应告警；
+- 回放中 `BuildReplayRuntimeState` 近似计算超速/失速/AOA/起落架/襟翼/减速板；地形和燃油流量不在录像里，`PULL UP`/`SINK RATE`/`BINGO`/提示在回放中不触发（实时 overlay 用完整判定）。
+
 ## 3. 预览样例数据注入
 
 `WtHud.exe preview` 支持环境变量覆盖样例遥测，用于对照参考图状态：
@@ -175,6 +210,8 @@ WT_PREVIEW_AOA   迎角 deg
 WT_PREVIEW_VY    升降速度 m/s
 WT_PREVIEW_FUEL  燃油 kg
 WT_PREVIEW_ATT   姿态 "pitch,bank"（如 "8,0" / "8,15" / "8,-20"）
+WT_PREVIEW_NAV   "0" 关闭预览默认触发的导航读数
+WT_PREVIEW_NOTICE 一次性提示文本；前缀 "!" 为警告色
 ```
 
 示例：

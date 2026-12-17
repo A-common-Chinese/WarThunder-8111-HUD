@@ -2660,7 +2660,8 @@ public static partial class Program
                     {
                         Snapshot = snap,
                         Variables = WtHud.Engine.HudVariableStore.Load(WtHud.AppPaths.DataDirectory)
-                            .Merge(WtHud.Customization.HudClockVariables.Create(accelMs2)),
+                            .Merge(WtHud.Customization.HudRuntimeVariables.Create(
+                                WtHud.Customization.HudClockVariables.Create(accelMs2), BuildRuntimeState(opt))),
                     }
                     : null;
                 var customContext = CurrentCustomization is null ? null : engineEval;
@@ -4368,6 +4369,66 @@ public static partial class Program
     /// 该机型的有效失速迎角：标定（≥12° 才可信）&gt; 机型覆盖/档案 &gt; 全局。
     /// <para>索引器度数换算与失速判定共用这一处，避免出现两套「stallAoa」口径。</para>
     /// </summary>
+    /// <summary>Runtime alert/nav flags for custom-module expressions, from the live options.</summary>
+    private static WtHud.Customization.HudRuntimeState BuildRuntimeState(HudOptions o)
+    {
+        return new()
+        {
+        Overspeed = o.OverspeedAlert,
+        Stall = o.StallWarnLevel > 0,
+        StallLevel = o.StallWarnLevel,
+        PullUp = o.PullUpAlert,
+        SinkRate = o.SinkRateAlert,
+        Bingo = o.BingoFuelAlert,
+        AoaWarn = o.AoaWarnAlert,
+        GearDown = o.GearDownSteady || o.GearConfirmActive,
+        GearTransit = o.GearTransitActive,
+        FlapsDown = o.FlapsDeployed,
+        FlapsTransit = o.FlapsTransitActive,
+        AirbrakeOut = o.AirbrakeDeployed,
+        AirbrakeTransit = o.AirbrakeTransitActive,
+        EdgeWarning = o.EdgeWarning,
+        EdgeArrow = o.EdgeArrow ?? "",
+        NoticeWarn = o.NoticeWarn,
+        Notice = Environment.TickCount64 < o.NoticeUntilTicks ? (o.NoticeText ?? "") : "",
+        NavFriendly = o.NavFriendly ?? "",
+        NavEnemy = o.NavEnemy ?? "",
+        NavUnits = string.Join("  ", new[] { o.NavUnit1, o.NavUnit2 }.Where(x => !string.IsNullOrWhiteSpace(x))),
+        };
+    }
+
+    /// <summary>
+    /// Approximation of the live alert evaluator for offline historical replay. Stall/overspeed/
+    /// AoA/gear/flaps/brake are evaluated from the recording; terrain/bingo need state the
+    /// recording does not carry (fuel flow/terrain), so they are approximated or left off.
+    /// </summary>
+    private static WtHud.Customization.HudRuntimeState BuildReplayRuntimeState(HudConfig cfg, TelemetrySnapshot s)
+    {
+        var profile = AirframeDb.Get(s.VehicleType);
+        double overspeedKmh = EffectiveSettings.OverspeedKmh(cfg, s.VehicleType, profile);
+        double overspeedMach = EffectiveSettings.OverspeedMach(cfg, s.VehicleType, profile);
+        double aoaWarn = EffectiveSettings.AoaWarnDeg(cfg, s.VehicleType, profile);
+        var (stallAoa, _) = EffectiveStallAoa(cfg, s.VehicleType);
+        bool stall = s.InFlight && s.AoaDeg >= stallAoa && s.NyG < 2.5
+                     && (s.VyMs < -1.0 || s.AoaDeg >= stallAoa + 3);
+        bool hardStall = stall && (s.AoaDeg >= stallAoa + 4.0 || s.NyG < 1.2);
+        bool overspeed = (overspeedKmh > 0 && s.IasKmh > overspeedKmh)
+                         || (overspeedMach > 0.05 && s.Mach > overspeedMach);
+        // Fuel flow is not in the recording; use a conservative fuel-fraction proxy for BINGO.
+        bool bingo = s.Fuel0Kg > 0 && s.FuelKg / s.Fuel0Kg < 0.12;
+        return new WtHud.Customization.HudRuntimeState
+        {
+            Overspeed = overspeed,
+            Stall = stall,
+            StallLevel = stall ? (hardStall ? 2 : 1) : 0,
+            AoaWarn = s.InFlight && s.AoaDeg > aoaWarn,
+            Bingo = bingo,
+            GearDown = s.GearPercent >= 99.5,
+            FlapsDown = s.FlapsPercent > 0.5,
+            AirbrakeOut = s.AirbrakePercent > 0.5,
+        };
+    }
+
     private static (double Threshold, bool Calibrated) EffectiveStallAoa(HudConfig cfg, string vehicle)
     {
         bool hasCal = cfg.StallAoaByVehicle.TryGetValue(vehicle, out double calibrated) && calibrated >= 12;
@@ -6262,6 +6323,11 @@ public static partial class Program
         opt.GridText = "F6";
         opt.NavFriendly = "AF  " + (char)0x2193 + " " + Units.NavDistance(4200, opt.LengthUnit);
         opt.NavEnemy = "AF! " + (char)0x2197 + " " + Units.NavDistance(9800, opt.LengthUnit);
+        if (Environment.GetEnvironmentVariable("WT_PREVIEW_NAV") == "0")
+        {
+            opt.NavFriendly = "";
+            opt.NavEnemy = "";
+        }
         if (variant == "edge") { opt.EdgeWarning = true; opt.EdgeArrow = "↑"; opt.ForceTransitVisible = true; }
         if (variant == "pullup") { opt.PullUpAlert = true; opt.ForceTransitVisible = true; }
         if (variant == "pullupall") { opt.PullUpAlert = true; opt.SinkRateAlert = true; opt.OnlyAlerts = true; opt.ForceTransitVisible = true; }
@@ -6334,7 +6400,8 @@ public static partial class Program
         {
             Snapshot = snap,
             Variables = WtHud.Engine.HudVariableStore.Load(WtHud.AppPaths.DataDirectory)
-                .Merge(WtHud.Customization.HudClockVariables.Create(opt.AccelMs2)),
+                .Merge(WtHud.Customization.HudRuntimeVariables.Create(
+                    WtHud.Customization.HudClockVariables.Create(opt.AccelMs2), BuildRuntimeState(opt))),
         };
         var geo = new HudGeometry(opt, previewCal)
         {
@@ -6473,7 +6540,8 @@ public static partial class Program
             {
                 Snapshot = snap,
                 Variables = WtHud.Engine.HudVariableStore.Load(WtHud.AppPaths.DataDirectory)
-                    .Merge(WtHud.Customization.HudClockVariables.Create(0)),
+                    .Merge(WtHud.Customization.HudRuntimeVariables.Create(
+                        WtHud.Customization.HudClockVariables.Create(0), BuildReplayRuntimeState(pcfg, snap))),
             };
             var geo = new HudGeometry(opt, cal)
             {

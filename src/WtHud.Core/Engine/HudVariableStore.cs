@@ -35,7 +35,8 @@ public sealed class HudVariableStore
     public static bool IsValidName(string name) =>
         !string.IsNullOrWhiteSpace(name) && NamePattern.IsMatch(name)
         && !HudFields.Names.Contains(name, StringComparer.OrdinalIgnoreCase)
-        && !HudClockVariables.Contains(name);
+        && !HudClockVariables.Contains(name)
+        && !HudRuntimeVariables.Contains(name);
 
     public static HudVariableStore Load(string dataDirectory)
     {
@@ -127,7 +128,8 @@ public sealed class HudVariableStore
             if (!NamePattern.IsMatch(name))
                 errors.Add($"invalid variable name: {name}");
             else if (HudFields.Names.Contains(name, StringComparer.OrdinalIgnoreCase)
-                     || HudClockVariables.Contains(name))
+                     || HudClockVariables.Contains(name)
+                     || HudRuntimeVariables.Contains(name))
                 errors.Add($"variable name shadows a built-in field: {name}");
             var type = record.Type.ToLowerInvariant();
             if (type is not ("number" or "bool" or "text" or "color"))

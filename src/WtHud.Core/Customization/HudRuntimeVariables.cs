@@ -1,0 +1,83 @@
+﻿// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 A-common-Chinese
+// This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
+
+namespace WtHud.Customization;
+
+/// <summary>
+/// Per-frame runtime state made available to custom-module expressions. The overlay's alert /
+/// navigation evaluator fills this from HudOptions; preview variants and historical replay fill
+/// it from their own state. Custom modules can then rebuild the alert/nav/edge areas in a new
+/// visual style without touching the legacy built-in modules.
+/// </summary>
+public sealed class HudRuntimeState
+{
+    public bool Overspeed { get; init; }
+    public bool Stall { get; init; }
+    public double StallLevel { get; init; }
+    public bool PullUp { get; init; }
+    public bool SinkRate { get; init; }
+    public bool Bingo { get; init; }
+    public bool AoaWarn { get; init; }
+    public bool GearDown { get; init; }
+    public bool GearTransit { get; init; }
+    public bool FlapsDown { get; init; }
+    public bool FlapsTransit { get; init; }
+    public bool AirbrakeOut { get; init; }
+    public bool AirbrakeTransit { get; init; }
+    public bool EdgeWarning { get; init; }
+    public bool NoticeWarn { get; init; }
+    public string Notice { get; init; } = "";
+    public string EdgeArrow { get; init; } = "";
+    public string NavFriendly { get; init; } = "";
+    public string NavEnemy { get; init; } = "";
+    public string NavUnits { get; init; } = "";
+}
+
+public static class HudRuntimeVariables
+{
+    private static readonly HashSet<string> ReservedNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "alert_overspeed", "alert_stall", "alert_stall_level", "alert_pullup", "alert_sinkrate",
+        "alert_bingo", "alert_aoa", "alert_edge", "alert_notice_warn",
+        "gear_down", "gear_transit", "flaps_down", "flaps_transit",
+        "airbrake_out", "airbrake_transit",
+        "nav_friendly", "nav_enemy", "nav_units", "edge_arrow", "notice_text",
+    };
+
+    public static bool Contains(string name) => ReservedNames.Contains(name);
+
+    public static IReadOnlyDictionary<string, HudValue> Create(
+        IReadOnlyDictionary<string, HudValue>? baseVariables, HudRuntimeState? state)
+    {
+        var result = baseVariables is null
+            ? new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, HudValue>(baseVariables, StringComparer.OrdinalIgnoreCase);
+        if (state is null) return result;
+
+        void Bool(string key, bool value) => result[key] = HudValue.FromBool(value);
+        void Text(string key, string value) => result[key] = HudValue.FromText(value ?? "");
+
+        Bool("alert_overspeed", state.Overspeed);
+        Bool("alert_stall", state.Stall);
+        result["alert_stall_level"] = HudValue.FromNumber(state.StallLevel);
+        Bool("alert_pullup", state.PullUp);
+        Bool("alert_sinkrate", state.SinkRate);
+        Bool("alert_bingo", state.Bingo);
+        Bool("alert_aoa", state.AoaWarn);
+        Bool("alert_edge", state.EdgeWarning);
+        Bool("alert_notice_warn", state.NoticeWarn);
+        Bool("gear_down", state.GearDown);
+        Bool("gear_transit", state.GearTransit);
+        Bool("flaps_down", state.FlapsDown);
+        Bool("flaps_transit", state.FlapsTransit);
+        Bool("airbrake_out", state.AirbrakeOut);
+        Bool("airbrake_transit", state.AirbrakeTransit);
+        Text("nav_friendly", state.NavFriendly);
+        Text("nav_enemy", state.NavEnemy);
+        Text("nav_units", state.NavUnits);
+        Text("edge_arrow", state.EdgeArrow);
+        Text("notice_text", state.Notice);
+        return result;
+    }
+}

@@ -91,7 +91,7 @@ public static class HudTextResolver
         {
             try
             {
-                return HudExpression.CompileCached(spec.Expression).Evaluate(context).AsText();
+                return HudExpression.CompileCached(spec.Expression, context.Variables?.Keys).Evaluate(context).AsText();
             }
             catch (HudExpressionException)
             {
@@ -118,7 +118,7 @@ public static class HudVisibilityResolver
         {
             try
             {
-                return HudExpression.CompileCached(spec.Expression).Evaluate(context).AsBool();
+                return HudExpression.CompileCached(spec.Expression, context.Variables?.Keys).Evaluate(context).AsBool();
             }
             catch (HudExpressionException)
             {

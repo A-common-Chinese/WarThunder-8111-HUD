@@ -4,6 +4,10 @@
 
 ![preview](preview.png)
 
+告警 / 导航 / 边缘提示（`editor-shots/alert-showcase.png`）：
+
+![alerts](D:/Documents/deepseek-harness/default-workspace/wt-hud/editor-shots/alert-showcase.png)
+
 对比图见 `editor-shots/target-layout-compare.png`；滚转刻度盘 0° / +15° / -20° 动态对照见
 `editor-shots/target-roll-strip.png`。
 
@@ -18,6 +22,15 @@
 - 飞行矢量标志 FPM（内置 `fpm`）：
   - 圆环 + 两侧短翼 + 上方短刻度；随 `AoS` 横向、`AoA` 纵向偏移；
   - 不使用固定十字准星；若想放大，可调 `fpm` 的 `scale`；
+- 新风格告警 / 导航 / 边缘提示（替代旧 `bottomAlerts`、`speedAlerts`、`edgeReturn`、`nav*`；旧模块保持 `enabled=false`）：
+  - `target.alerts`：底部两行
+    - 告警行：`STALL`、`REDUCE SPEED`、`PULL UP`、`SINK RATE`、`AOA`（danger 色 + blink）；
+    - 状态行：`GEAR`（绿）/`GEAR...`、`FLAPS`/`FLAPS...`、`BRAKE`/`BRAKE...`、`BINGO`（warn 色）；`...` 表示收放中并闪烁；
+  - `target.notice`：一次性提示，绿色/琥珀色（`notice_warn`）；
+  - `target.nav`：右下新风格导航行（`nav_friendly` 绿 / `nav_enemy` 琥珀 / `nav_units` 暗绿）；
+  - `target.edge`：`edge_arrow + EDGE` 新风格边缘提示（danger 色 + blink）；
+  - 所有元素通过运行时变量 `alert_* / gear_* / flaps_* / airbrake_* / nav_* / edge_* / notice_*` 的 `visibility` 条件控制；没有条件时完全不显示，不影响参考图静态画面；
+  - 预览对照：`editor-shots/alert-showcase.png`；
 - 滚转指示器 W（`target.w`）：
   - 开放的双 V `polyline` 折线（无顶边闭合线）；`rotation` 槽表达式 `bank`，随滚转转动，提示飞机姿态；
   - bank=0 时 W 水平；bank=+15 时 W 顺时针转 15°；bank=-20 时逆时针转 20°；
@@ -34,7 +47,8 @@
   - `target.accel`：`A +00` = 法向加速度余量（`ny - 1`，单位 g，显示两位整数）；
   - `target.vy`：`+66 H` = 垂直速度（`vy`，带正负号）；
   - `target.is` / `target.b`：IS / B 标签；
-- 预览样例数据注入：`WT_PREVIEW_*`、`WT_PREVIEW_ATT`。
+- 预览样例数据注入：`WT_PREVIEW_*`、`WT_PREVIEW_ATT`；`WT_PREVIEW_NAV=0` 可关闭预览默认的导航行；`WT_PREVIEW_NOTICE="!文本"` 可触发一次性提示；
+- 告警预览：`preview ... <variant>` 的 `all` / `stall` / `pullup` / `sink` / `gear` / `bingo` / `aoa` / `edge` 可直接触发对应新风格告警；`REDUCE SPEED` 用超速录像回放验证。
 
 ## 预览
 
@@ -95,7 +109,9 @@ bank -128 → +74              G     8.4 → 0.4 → 7.5
 
 回放采用配置里的 `rollCouplingMode=auto`（→1.0），所以俯仰梯会随滚转倾斜；`preview` 仍使用 45° 标定、rollCoupling=0 的静态参考姿态。
 
-已知现象：极端的 bank/pitch 下，旋转后的俯仰梯可能与两侧 A/H、速度/高度带标签交叠（当前没有 HUD 遮罩/裁剪）；这是目标布局的覆盖范围边界，不是数据错误。
+回放里的告警判定是近似实现：超速（IAS/Mach 阈值）、失速（AoA+过载+下降率）、AOA 警告、起落架/襟翼/减速板可由录像直接算；`PULL UP`/`SINK RATE` 依赖地形/无线电高度、`BINGO` 依赖燃油流量，录像里没有这些状态，所以回放时不会出现（预览用 `pullup`/`sink`/`bingo` 验证）；实时 overlay 使用完整的原始判定逻辑。
+
+已知现象：极端的 bank/pitch 下，旋转后的俯仰梯可能与两侧 A/H、速度/高度带标签交叠（当前没有 HUD 遮罩/裁剪）；这是目标布局的覆盖范围边界，不是数据错误。旧 `bottomAlerts` / `speedAlerts` / `edgeReturn` / `nav*` 均已停用并由上面的自定义模块替代；`horizon`/`noseRef` 保持关闭，姿态由 `pitchLadder` + `FPM` + `bankScale` 承担（参考图也没有地平线/机头基准线）。
 
 ## 与参考图的差异
 

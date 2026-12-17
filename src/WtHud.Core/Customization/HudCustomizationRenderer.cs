@@ -601,7 +601,7 @@ public static class HudCustomizationRenderer
         {
             try
             {
-                var value = HudExpression.CompileCached(slot.Expression).Evaluate(context);
+                var value = HudExpression.CompileCached(slot.Expression, context.Variables?.Keys).Evaluate(context);
                 var text = value.AsText();
                 return text == prim.Text ? null : text;
             }
