@@ -1,0 +1,22 @@
+{
+  "name": "@local/wthud-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "WtHud HUD template tools for DeepSeek Harness: reference image to editable draft, validate, preview, compare, export and apply.",
+  "exports": {
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.png"
+  },
+  "files": [
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.png"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

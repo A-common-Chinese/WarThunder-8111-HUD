@@ -1,0 +1,31 @@
+# WtHud MCP for DeepSeek Harness.
+# This is a configuration-only bundle: it inserts @deepseek-ai/dsh-mcp-client
+# with serverName "wthud", exposing tools as mcp__wthud__<tool>.
+#
+# Paths below point at this machine's test deployment (wt-hud-test).
+# For another install, change --data / --drafts / --styles / --runtime / --workspace
+# and the command/cwd to that WtHud folder. Do not point --data at a folder you
+# are not willing to let apply_draft modify (it always backs up first).
+- insert:
+    - id: wthud-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: wthud
+        transport: stdio
+        command: 'D:\Documents\deepseek-harness\default-workspace\wt-hud-test\mcp\WtHud.Mcp.exe'
+        args:
+          - '--data'
+          - 'D:\Documents\deepseek-harness\default-workspace\wt-hud-test\data'
+          - '--drafts'
+          - 'D:\Documents\deepseek-harness\default-workspace\wt-hud-test\mcp-drafts'
+          - '--styles'
+          - 'D:\Documents\deepseek-harness\default-workspace\wt-hud-test\configs\styles'
+          - '--runtime'
+          - 'D:\Documents\deepseek-harness\default-workspace\wt-hud-test\WtHud.exe'
+          - '--workspace'
+          - 'D:\Documents\deepseek-harness\default-workspace\wt-hud-test'
+        cwd: 'D:\Documents\deepseek-harness\default-workspace\wt-hud-test'
+        toolCallTimeoutMs: 120000
+        startupTimeoutMs: 30000
+        failOnStartupError: true
+        toolLoading: eager

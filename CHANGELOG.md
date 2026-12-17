@@ -1,3 +1,12 @@
+## Unreleased — MCP / AI 草稿（DSH 接入）
+
+- **新增 `WtHud.Mcp`**（`src/WtHud.Mcp`，独立 stdio MCP 服务，不调用模型/不存 Key/不联网）：
+  16 个工具覆盖 `get_guide/get_catalog/list_styles/create_draft/list_drafts/get_draft_summary/import_reference/get_reference/read_draft_file/write_draft_file/apply_json_patch/validate_draft/render_preview/compare_reference/export_draft/apply_draft`。
+- **参考图 → 可编辑草稿**：导入 PNG/JPEG/BMP/GIF（≤40MB）→ 归一化 1280×720（等比适配、可 crop）→ 草稿沙箱（`mcp-drafts`）→ JSON Patch 小步改 → `HudProjectStore.Validate` + MCP 策略校验 → `WtHud.exe preview`（est/aim/...）返回图片 → 并排/叠加对照 → 导出或确认应用。
+- **安全**：只写草稿；`apply_draft` 必须 `confirm:true`，自动备份 `data/hud-*/mfd-*`、保留 `hud-config.json`；拒绝启用 `navEnemy`/`navUnits` 敌情模块；`target.nav` 官方导航文本保留。
+- **DeepSeek Harness 接入**：`integrations/dsh/wthud-mcp`（`@local/wthud-mcp` 配置型 bundle，插入 `@deepseek-ai/dsh-mcp-client`，`serverName=wthud`，stdio，`failOnStartupError:true`）；已在本机 DSH 0.3.0-rc.4 desktop profile 安装并实测调用（`list_styles`、`create_draft`、`import_reference`、`render_preview`、`compare_reference` 返回图片成功）。
+- **测试/文档**：`scripts/mcp-smoke.py` 30/30 PASS（临时 data）；`docs/mcp.md`、`integrations/dsh/README.md`、bundle 的 locale/icon/详情；`build-release.ps1` 便携包增加 `mcp/` 子目录；`WtHud.Mcp` 加入解决方案。WtHud selftest 仍 796/796。
+
 ## Unreleased — 1.0 官方风格
 
 ### 新增

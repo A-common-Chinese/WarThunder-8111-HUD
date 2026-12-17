@@ -1,4 +1,4 @@
-﻿param(
+param(
     [string]$Version = "0.7.4",
     [string]$Configuration = "Release",
     [switch]$SkipInstaller
@@ -29,6 +29,13 @@ if ($LASTEXITCODE -ne 0) { throw "publish editor failed" }
 dotnet publish (Join-Path $root "src\WtHud.Updater\WtHud.Updater.csproj") `
     -c $Configuration -p:Version=$Version -r win-x64 --self-contained true -o $portable --nologo
 if ($LASTEXITCODE -ne 0) { throw "publish updater failed" }
+# MCP stdio server is self-contained in its own subfolder (it references the same
+# 1.0 engine/builders; keep it out of the root so it cannot shadow WtHud.exe).
+$mcpDir = Join-Path $portable "mcp"
+New-Item -ItemType Directory -Force $mcpDir | Out-Null
+dotnet publish (Join-Path $root "src\WtHud.Mcp\WtHud.Mcp.csproj") `
+    -c $Configuration -p:Version=$Version -r win-x64 --self-contained true -o $mcpDir --nologo
+if ($LASTEXITCODE -ne 0) { throw "publish MCP failed" }
 
 foreach ($f in @("使用说明.txt", "使用教程.md", "编队速查卡.md", "公式速查卡.md", "LICENSE", "NOTICE", "mfd-pages.json", "mfd-catalog.json")) {
     $src = Join-Path $root $f
@@ -51,6 +58,7 @@ if (Test-Path $docs) {
     Copy-Item (Join-Path $docs "customization-0.6.md") (Join-Path $portable "docs") -Force
     Copy-Item (Join-Path $docs "expression-reference.md") (Join-Path $portable "docs") -Force
     Copy-Item (Join-Path $docs "expression-catalog.json") (Join-Path $portable "docs") -Force
+    Copy-Item (Join-Path $docs "mcp.md") (Join-Path $portable "docs") -Force
 }
 
 New-Item -ItemType File -Path (Join-Path $portable "portable.flag") -Force | Out-Null

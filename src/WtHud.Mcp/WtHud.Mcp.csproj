@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>WtHud.Mcp</AssemblyName>
+    <RootNamespace>WtHud.Mcp</RootNamespace>
+    <Version>0.1.0</Version>
+    <UseWindowsForms>true</UseWindowsForms>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <ApplicationIcon>..\WarThunderHud\Resources\wthud.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\WtHud.Core\WtHud.Core.csproj" />
+    <EmbeddedResource Include="guide.md" />
+  </ItemGroup>
+
+</Project>

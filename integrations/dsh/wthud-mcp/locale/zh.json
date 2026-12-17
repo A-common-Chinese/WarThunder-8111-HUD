@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "WtHud HUD 模板工具",
+    "description": "让 DeepSeek Harness 操作 WtHud 1.0 HUD 模板：导入参考图、生成隔离草稿、校验、渲染预览、与参考图对照、导出，或在自动备份后应用到当前数据。",
+    "detail": "docs/DETAIL.md"
+  }
+}

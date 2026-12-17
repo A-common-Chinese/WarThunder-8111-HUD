@@ -196,6 +196,18 @@ configs/styles/布局2/hud-color.hudcolor
 
 完整风格清单与说明：[configs/styles/README.md](configs/styles/README.md)。
 
+## AI / MCP：参考图 → HUD 模板草稿
+
+第一版 AI 入口是 **MCP**，首个适配目标是 **DeepSeek Harness**。WtHud.Mcp 把 1.0 工程能力开放给外部多模态 Agent：
+导入参考图 → 生成隔离草稿 → 校验 → `WtHud.exe preview` 预览 → 与参考图并排对照 → 导出文件夹/`.wthudpkg` → 确认后应用（自动备份）。
+MCP 本身**不调用模型、不保存 API Key、不联网**；多模态识别由 DeepSeek Harness 当前模型完成。
+
+- 当前机器已安装 DSH bundle `@local/wthud-mcp`，工具名为 `mcp__wthud__*`（16 个）。
+- 详细说明：[docs/mcp.md](docs/mcp.md)；DSH 接入：[integrations/dsh/README.md](integrations/dsh/README.md)。
+- 冒烟测试：`python scripts/mcp-smoke.py`（使用临时 data 副本，30 项检查，不碰活跃数据）。
+- 定位是「可编辑草稿」，不是一键完美复刻；精确刻度/弧线/字距仍靠预览对照与编辑器人工微调。
+- 内置 OpenAI-compatible 接口与共享服务层 UI 是下一步；本版只交付 MCP + DSH 接入。
+
 ## 效果截图
 
 第三人称（HUD 全要素）：
