@@ -4925,6 +4925,114 @@ public static partial class Program
             Directory.Delete(packageDir, true);
         }
 
+        // Project identity survives the editor-model bridge; target text overrides are literal.
+        var nameDir = Path.Combine(Path.GetTempPath(), "wthud-name-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(nameDir);
+        try
+        {
+            var namedSet = new HudCustomizationSet
+            {
+                Layout = HudDefaults.CreateLayout(),
+                Text = HudDefaults.CreateText(),
+                Theme = HudDefaults.CreateTheme(),
+                Color = new HudColorFile { Themes = HudDefaults.CreateTheme().Themes },
+                BaseDirectory = nameDir,
+                ProjectMode = true,
+                UiScale = 0.65,
+                LayoutName = "我的HUD",
+                LayoutDescription = "bridge identity",
+            };
+            var namedProject = HudProjectBridge.ProjectFromSet(namedSet);
+            var namedBack = HudProjectBridge.ToLegacySet(namedProject, nameDir);
+            Check("engine: layout name/description survive bridge roundtrip",
+                namedProject.Layout.Name == "我的HUD"
+                && namedProject.Layout.Description == "bridge identity"
+                && namedBack.LayoutName == "我的HUD"
+                && namedBack.LayoutDescription == "bridge identity"
+                && namedBack.UiScale == 0.65);
+        }
+        finally
+        {
+            Directory.Delete(nameDir, true);
+        }
+
+        // A portable package carries engine extras (MFD, variables, units, features) with its three parts.
+        var bundleDir = Path.Combine(Path.GetTempPath(), "wthud-bundle-" + Guid.NewGuid().ToString("N"));
+        var bundleOut = Path.Combine(Path.GetTempPath(), "wthud-bundle-out-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(bundleDir);
+        Directory.CreateDirectory(bundleOut);
+        try
+        {
+            var bundleSet = new HudCustomizationSet
+            {
+                Layout = HudDefaults.CreateLayout(),
+                Text = HudDefaults.CreateText(),
+                Theme = HudDefaults.CreateTheme(),
+                Color = new HudColorFile { Themes = HudDefaults.CreateTheme().Themes },
+                BaseDirectory = bundleDir,
+                ProjectMode = true,
+            };
+            var bundleProject = HudProjectBridge.ProjectFromSet(bundleSet);
+            bundleProject.Name = "bundle";
+            bundleProject.Description = "bundle desc";
+            var bundleFeatures = new HudFeatureFile();
+            bundleFeatures.Set("custom", true);
+            bundleFeatures.CustomFeatures.Add(new HudCustomFeatureRecord { Id = "my", Name = "My", File = "my-feature.json", Enabled = true });
+            File.WriteAllText(Path.Combine(bundleDir, "hud-features.json"), bundleFeatures.ToJson());
+            File.WriteAllText(Path.Combine(bundleDir, "my-feature.json"), "{\"units\":[]}");
+            var variableDoc = new HudVariableStore();
+            variableDoc.SetValue("myGain", HudValue.FromNumber(2));
+            variableDoc.Save(bundleDir);
+            File.WriteAllText(Path.Combine(bundleDir, "mfd-pages.json"), "{\"schemaVersion\":1,\"pages\":[]}");
+            File.WriteAllText(Path.Combine(bundleDir, "mfd-catalog.json"), "{\"bindings\":[]}");
+            bundleProject.ExtraFiles = HudProjectStore.CollectExtraFiles(bundleDir);
+            var bundlePackagePath = Path.Combine(bundleOut, "bundle.wthudpkg");
+            HudProjectStore.SavePackage(bundleProject, bundlePackagePath);
+            var loadedBundle = HudProjectStore.LoadPackage(bundlePackagePath);
+            var writtenExtras = HudProjectStore.WriteExtraFiles(bundleOut, loadedBundle.ExtraFiles);
+            Check("engine: package carries MFD/variables/units/features extras",
+                loadedBundle.Name == "bundle"
+                && loadedBundle.Description == "bundle desc"
+                && loadedBundle.ExtraFiles.ContainsKey("hud-features.json")
+                && loadedBundle.ExtraFiles.ContainsKey("hud-variables.json")
+                && loadedBundle.ExtraFiles.ContainsKey("my-feature.json")
+                && loadedBundle.ExtraFiles.ContainsKey("mfd-pages.json")
+                && loadedBundle.ExtraFiles.ContainsKey("mfd-catalog.json")
+                && writtenExtras.Count == loadedBundle.ExtraFiles.Count
+                && File.Exists(Path.Combine(bundleOut, "my-feature.json")));
+        }
+        finally
+        {
+            try { Directory.Delete(bundleDir, true); } catch { }
+            try { Directory.Delete(bundleOut, true); } catch { }
+        }
+
+        // Target unit text overrides: literal override wins over textExpression; no override keeps old behavior.
+        var textUnit = new HudUnit
+        {
+            Id = "unit.label",
+            Source = "unit",
+            Role = HudUnitRole.Readout,
+            Primitive = HudUnitPrimitive.Text,
+            Text = "FALLBACK",
+        };
+        textUnit.Data["textExpression"] = HudValue.FromText("\"IAS\"");
+        var textContext = new HudPresentationContext
+        {
+            Eval = new HudEvalContext { Snapshot = new TelemetrySnapshot() },
+            TextOverrides = new Dictionary<string, string>(StringComparer.Ordinal) { ["unit.label"] = "SPD" },
+        };
+        var overridePrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { textUnit }, textContext, overridePrims);
+        var originalPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { textUnit }, new HudPresentationContext
+        {
+            Eval = new HudEvalContext { Snapshot = new TelemetrySnapshot() },
+        }, originalPrims);
+        Check("engine: literal unit text override wins over textExpression",
+            overridePrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "SPD")
+            && originalPrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "IAS"));
+
         var shapeLayout = WtHud.Customization.HudDefaults.CreateLayout();
         shapeLayout.Modules["test.poly"] = WtHud.Customization.HudCustomModuleTemplates.Create("test.poly", "polyline");
         shapeLayout.Modules["test.tape"] = WtHud.Customization.HudCustomModuleTemplates.Create("test.tape", "tape");

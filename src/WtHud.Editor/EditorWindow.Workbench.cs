@@ -12,6 +12,7 @@ using System.Windows.Input;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using WtHud.Customization;
+using WtHud.Engine;
 
 namespace WtHud.UI.EditorWpf;
 
@@ -38,12 +39,59 @@ public sealed partial class EditorWindow
     private bool _previewNeedsRefresh;
     private bool _restoring;
 
+    private sealed record PreviewOption(string Key, string Label)
+    {
+        public override string ToString() => Label;
+    }
+
+    private bool _suppressPreviewOption;
+
+    private void InitPreviewControls()
+    {
+        if (PreviewScenarioBox is null || PreviewSizeBox is null) return;
+        _suppressPreviewOption = true;
+        PreviewScenarioBox.DisplayMemberPath = "Label";
+        PreviewScenarioBox.SelectedValuePath = "Key";
+        PreviewScenarioBox.ItemsSource = new[]
+        {
+            new PreviewOption("est", "默认（巡航）"),
+            new PreviewOption("aim", "瞄准（Aim）"),
+            new PreviewOption("splash", "击落播报（Splash）"),
+            new PreviewOption("warnings", "告警（Warnings）"),
+            new PreviewOption("gear", "起落架（Gear）"),
+            new PreviewOption("cfg", "构型（Cfg）"),
+            new PreviewOption("all", "全场景（All）"),
+            new PreviewOption("bingo", "低油量（Bingo）"),
+        };
+        PreviewScenarioBox.SelectedValue = "est";
+        PreviewSizeBox.ItemsSource = new[] { "1280x720", "1920x1080", "2560x1440", "3440x1440" };
+        PreviewSizeBox.SelectedItem = "1280x720";
+        _suppressPreviewOption = false;
+    }
+
+    private void OnPreviewOptionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressPreviewOption) return;
+        if (!ReferenceEquals(e.Source, PreviewScenarioBox) && !ReferenceEquals(e.Source, PreviewSizeBox)) return;
+        SchedulePreviewRefresh();
+    }
+
+    private void SetPreviewScenario(string key)
+    {
+        if (PreviewScenarioBox is null) return;
+        _suppressPreviewOption = true;
+        PreviewScenarioBox.SelectedValue = key;
+        _suppressPreviewOption = false;
+        SchedulePreviewRefresh();
+    }
+
     private void InitWorkbench()
     {
         ProblemsList.ItemsSource = _problems;
         DirtyText.Text = "● 未修改";
         DirtyText.Foreground = (System.Windows.Media.Brush)FindResource("TextMutedBrush");
         _lastSnapshot = CaptureSnapshot();
+        InitPreviewControls();
         _previewTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
         _previewTimer.Tick += (_, _) =>
         {
@@ -297,16 +345,38 @@ public sealed partial class EditorWindow
             {
                 tempDataDir = Path.Combine(Path.GetTempPath(), "wthud-editor-data-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(tempDataDir);
-                foreach (var file in Directory.GetFiles(previewDataDir, "*.json"))
-                    File.Copy(file, Path.Combine(tempDataDir, Path.GetFileName(file)), overwrite: true);
-                File.WriteAllText(Path.Combine(tempDataDir, HudCustomizationLoader.LayoutFileName),
-                    JsonSerializer.Serialize(_set.Layout, HudCustomizationLoader.JsonOptions));
-                File.WriteAllText(Path.Combine(tempDataDir, HudCustomizationLoader.TextFileName),
-                    JsonSerializer.Serialize(_set.Text, HudCustomizationLoader.JsonOptions));
-                File.WriteAllText(Path.Combine(tempDataDir, HudCustomizationLoader.ThemeFileName),
-                    JsonSerializer.Serialize(_set.Theme, HudCustomizationLoader.JsonOptions));
-                File.WriteAllText(Path.Combine(tempDataDir, HudCustomizationLoader.ColorFileName),
-                    JsonSerializer.Serialize(_set.Color, HudCustomizationLoader.JsonOptions));
+                // Copy config/extras; unsaved layout is written in the same format as the saved project
+                // (1.0 three files in project mode, old hud-*.json in legacy mode) so preview uses the
+                // same renderer path as the saved HUD.
+                foreach (var file in Directory.GetFiles(previewDataDir))
+                {
+                    var name = Path.GetFileName(file);
+                    var ext = Path.GetExtension(name).ToLowerInvariant();
+                    if (ext is ".json" or ".hudlayout" or ".hudmodules" or ".hudcolor")
+                        File.Copy(file, Path.Combine(tempDataDir, name), overwrite: true);
+                }
+                foreach (var (relative, content) in HudProjectStore.CollectExtraFiles(previewDataDir))
+                {
+                    var target = Path.Combine(tempDataDir, relative);
+                    var dir = Path.GetDirectoryName(target);
+                    if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                    File.WriteAllText(target, content);
+                }
+                if (_set.ProjectMode)
+                {
+                    HudProjectStore.Save(HudProjectBridge.ProjectFromSet(_set), tempDataDir);
+                }
+                else
+                {
+                    File.WriteAllText(Path.Combine(tempDataDir, HudCustomizationLoader.LayoutFileName),
+                        JsonSerializer.Serialize(_set.Layout, HudCustomizationLoader.JsonOptions));
+                    File.WriteAllText(Path.Combine(tempDataDir, HudCustomizationLoader.TextFileName),
+                        JsonSerializer.Serialize(_set.Text, HudCustomizationLoader.JsonOptions));
+                    File.WriteAllText(Path.Combine(tempDataDir, HudCustomizationLoader.ThemeFileName),
+                        JsonSerializer.Serialize(_set.Theme, HudCustomizationLoader.JsonOptions));
+                    File.WriteAllText(Path.Combine(tempDataDir, HudCustomizationLoader.ColorFileName),
+                        JsonSerializer.Serialize(_set.Color, HudCustomizationLoader.JsonOptions));
+                }
                 previewDataDir = tempDataDir;
             }
 
@@ -321,10 +391,16 @@ public sealed partial class EditorWindow
                 CreateNoWindow = true,
                 WorkingDirectory = Path.GetDirectoryName(exe) ?? AppContext.BaseDirectory,
             };
+            var sizeText = (PreviewSizeBox?.SelectedItem as string) ?? "1280x720";
+            var parts = sizeText.Split('x', StringSplitOptions.RemoveEmptyEntries);
+            var width = parts.Length == 2 && int.TryParse(parts[0], out var wv) ? wv : 1280;
+            var height = parts.Length == 2 && int.TryParse(parts[1], out var hv) ? hv : 720;
+            var scenario = (PreviewScenarioBox?.SelectedValue as string) ?? "est";
             psi.ArgumentList.Add("preview");
             psi.ArgumentList.Add(png);
-            psi.ArgumentList.Add("1280");
-            psi.ArgumentList.Add("720");
+            psi.ArgumentList.Add(width.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            psi.ArgumentList.Add(height.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            psi.ArgumentList.Add(scenario);
             psi.Environment["WTHUD_DATA_DIR"] = previewDataDir;
             using var process = Process.Start(psi);
             if (process is null)
@@ -357,7 +433,8 @@ public sealed partial class EditorWindow
             PreviewImage.Source = bitmap;
             PreviewPlaceholder.Visibility = Visibility.Collapsed;
             SetProblems(Array.Empty<string>());
-            StatusText.Text = "预览已刷新（" + (useUnsaved ? "未保存编辑" : "已保存配置") + "）";
+            var scenarioLabel = (PreviewScenarioBox?.SelectedItem as PreviewOption)?.Label ?? "默认";
+            StatusText.Text = "预览已刷新（" + (useUnsaved ? "未保存编辑" : "已保存配置") + " · " + scenarioLabel + " · " + sizeText + "）";
         }
         catch (Exception ex)
         {

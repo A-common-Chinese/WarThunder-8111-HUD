@@ -196,6 +196,7 @@ public sealed partial class EditorWindow
 
     private void SavePartialImport(string backupDir, string message)
     {
+        var warnings = _problems.Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
         var error = _set.SaveAll();
         if (error is not null)
         {
@@ -205,7 +206,8 @@ public sealed partial class EditorWindow
         }
         ReloadEditorSetFromDisk(WtHud.AppPaths.DataDirectory);
         RefreshAfterImport();
-        ShowImportDone(message, backupDir);
+        SyncProjectIdentity(_set.LayoutName, _set.LayoutDescription);
+        ShowImportDone(message, backupDir, warnings);
     }
 
     private void FinishImport(StyleApplyResult result)
@@ -218,22 +220,47 @@ public sealed partial class EditorWindow
         }
         ReloadEditorSetFromDisk(WtHud.AppPaths.DataDirectory);
         RefreshAfterImport();
-        ShowImportDone(result.Message, result.BackupDirectory);
+        SyncProjectIdentity(result.ProjectName, result.ProjectDescription);
+        ShowImportDone(result.Message, result.BackupDirectory, result.Warnings);
     }
 
-    private void ShowImportDone(string message, string backupDir)
+    private void SyncProjectIdentity(string? name, string? description)
+    {
+        if (_project is null) return;
+        var dataDir = WtHud.AppPaths.DataDirectory;
+        var dirName = new DirectoryInfo(dataDir).Name;
+        var generic = string.IsNullOrWhiteSpace(_project.Name)
+                      || string.Equals(_project.Name, "data", StringComparison.OrdinalIgnoreCase)
+                      || string.Equals(_project.Name, dirName, StringComparison.OrdinalIgnoreCase)
+                      || _project.Name.StartsWith("import-", StringComparison.OrdinalIgnoreCase)
+                      || _project.Name.StartsWith("style-", StringComparison.OrdinalIgnoreCase);
+        if (generic && !string.IsNullOrWhiteSpace(name)) _project.Name = name;
+        if (!string.IsNullOrWhiteSpace(description)
+            && (string.IsNullOrWhiteSpace(_project.Description) || _project.Description.Contains("自动迁移")))
+            _project.Description = description;
+        if (!string.IsNullOrWhiteSpace(name) && string.IsNullOrWhiteSpace(_set.LayoutName)) _set.LayoutName = name;
+        if (!string.IsNullOrWhiteSpace(description) && string.IsNullOrWhiteSpace(_set.LayoutDescription)) _set.LayoutDescription = description;
+    }
+
+    private void ShowImportDone(string message, string backupDir, IEnumerable<string>? warnings = null)
     {
         var dataDir = WtHud.AppPaths.DataDirectory;
+        var warningList = (warnings ?? Array.Empty<string>()).Where(w => !string.IsNullOrWhiteSpace(w)).Distinct().ToList();
         _dirty = false;
         DirtyText.Text = "● 已保存";
         DirtyText.Foreground = (Brush)FindResource("SuccessBrush");
         UpdateProjectLabel();
         SaveProjectState(force: true);
-        SetProblems(Array.Empty<string>());
+        // Keep dependency/parse warnings visible instead of clearing them with the success dialog.
+        SetProblems(warningList);
+        var note = warningList.Count > 0
+            ? "\n\n注意 " + warningList.Count + " 条提示（见问题面板）：\n· " + string.Join("\n· ", warningList.Take(6))
+            : "";
         MessageBox.Show(this,
             message + "。\n当前数据：\n" + dataDir +
             (string.IsNullOrEmpty(backupDir) ? "" : "\n旧数据备份：" + backupDir) +
-            "\n\nhud-config.json 未改动；重启 HUD 后生效。",
+            note +
+            "\n\nhud-config.json（按键/玩家名/击落播报）未改动，需在本机设置；重启 HUD 后生效。",
             "导入布局", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
@@ -245,6 +272,8 @@ public sealed partial class EditorWindow
         _set.Theme = loaded.Theme;
         _set.Color = loaded.Color;
         _set.UiScale = loaded.UiScale;
+        _set.LayoutName = loaded.LayoutName;
+        _set.LayoutDescription = loaded.LayoutDescription;
         _set.ProjectMode = loaded.ProjectMode;
         _set.ProjectDirectory = loaded.ProjectDirectory;
         _set.Warnings.Clear();
@@ -269,7 +298,6 @@ public sealed partial class EditorWindow
         DirtyText.Foreground = (Brush)FindResource("SuccessBrush");
         UpdateProjectLabel();
         SaveProjectState(force: true);
-        SetProblems(Array.Empty<string>());
         RefreshPreview();
         HudReloadSignal.Notify();
         StatusText.Text = "已导入布局（" + (_set.ProjectMode ? "1.0 工程" : "经典旧布局") + "）";

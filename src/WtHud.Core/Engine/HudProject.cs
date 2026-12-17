@@ -94,9 +94,14 @@ public sealed class HudProjectPackage
 {
     [JsonPropertyName("schemaVersion")] public int SchemaVersion { get; set; } = 1;
     [JsonPropertyName("kind")] public string Kind { get; set; } = "wthud-package";
+    [JsonPropertyName("name")] public string Name { get; set; } = "";
+    [JsonPropertyName("description")] public string Description { get; set; } = "";
     [JsonPropertyName("layout")] public HudProjectLayoutFile Layout { get; set; } = new();
     [JsonPropertyName("modules")] public HudModulesFile Modules { get; set; } = new();
     [JsonPropertyName("color")] public HudColorProject Color { get; set; } = new();
+    /// <summary>Engine extras carried by a full project package: MFD pages/catalog, variables, units,
+    /// features and custom feature documents, keyed by relative file name (raw JSON text).</summary>
+    [JsonPropertyName("extras")] public Dictionary<string, string> Extras { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
 public static class HudModuleKinds
@@ -139,6 +144,11 @@ public sealed class HudProject
     public List<string> MissingModules { get; init; } = new();
     public bool ConvertedFromLegacy { get; init; }
     public string Directory { get; init; } = "";
+    /// <summary>Project identity for portable packages/projects (not part of the three layout files).</summary>
+    public string Name { get; set; } = "";
+    public string Description { get; set; } = "";
+    /// <summary>Engine extras carried by a portable package/export (relative name -> raw JSON text).</summary>
+    public Dictionary<string, string> ExtraFiles { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     public HudThemeTokens ResolveTheme(string? themeId = null)
     {

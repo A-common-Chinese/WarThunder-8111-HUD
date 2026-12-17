@@ -41,6 +41,8 @@ public static class HudProjectBridge
         };
         var project = HudLegacyProjectConverter.Convert(legacy, set.Theme, set.Text, set.Color);
         project.Layout.UiScale = set.UiScale > 0 ? set.UiScale : 1.0;
+        project.Layout.Name = set.LayoutName ?? "";
+        project.Layout.Description = set.LayoutDescription ?? "";
         return project;
     }
 
@@ -58,6 +60,8 @@ public static class HudProjectBridge
             };
             var project = HudLegacyProjectConverter.Convert(legacy, set.Theme, set.Text, set.Color);
             project.Layout.UiScale = set.UiScale > 0 ? set.UiScale : 1.0;
+            project.Layout.Name = set.LayoutName ?? "";
+            project.Layout.Description = set.LayoutDescription ?? "";
             HudProjectStore.Save(project, dir);
             foreach (var old in new[]
                      {
@@ -185,6 +189,8 @@ public static class HudProjectBridge
             ProjectMode = true,
             ProjectDirectory = dataDir,
             UiScale = project.Layout.UiScale > 0 ? project.Layout.UiScale : 1.0,
+            LayoutName = project.Layout.Name ?? "",
+            LayoutDescription = project.Layout.Description ?? "",
         };
     }
 

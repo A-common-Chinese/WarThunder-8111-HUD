@@ -6,6 +6,7 @@ using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
 using WtHud.Customization;
+using WtHud.Engine;
 
 namespace WtHud.UI.EditorWpf;
 
@@ -14,13 +15,64 @@ public sealed partial class EditorWindow
     private ObservableCollection<TextRow> _textRows = new();
     private ObservableCollection<ColorRow> _colorRows = new();
     private bool _themeLoading;
+    private bool _inlineTextTargetMode;
 
     private void InitInlineTabs()
     {
-        _textRows = new ObservableCollection<TextRow>(_set.Text.Texts
-            .OrderBy(p => p.Key, StringComparer.Ordinal)
-            .Select(p => new TextRow { Key = p.Key, Value = p.Value }));
+        _inlineTextTargetMode = false;
+        _textRows = new ObservableCollection<TextRow>();
+        if (_set.ProjectMode)
+        {
+            try
+            {
+                var project = HudProjectStore.Load(_set.ProjectDirectory ?? _set.BaseDirectory, persistConverted: false);
+                var targetIds = new HashSet<string>(StringComparer.Ordinal);
+                void Walk(IEnumerable<HudUnitRecord> units)
+                {
+                    foreach (var unit in units)
+                    {
+                        var expr = unit.Data.TryGetValue("textExpression", out var e) ? e : "";
+                        if (!string.IsNullOrWhiteSpace(expr) || !string.IsNullOrWhiteSpace(unit.Text))
+                        {
+                            targetIds.Add(unit.Id);
+                            _textRows.Add(new TextRow
+                            {
+                                Key = unit.Id,
+                                Source = !string.IsNullOrWhiteSpace(expr) ? expr : "\"" + unit.Text + "\"",
+                                Value = _set.Text.Texts.TryGetValue(unit.Id, out var o) ? o : "",
+                                IsTarget = true,
+                            });
+                        }
+                        Walk(unit.Children);
+                    }
+                }
+                foreach (var module in project.Modules.Modules.Values.OrderBy(m => m.Id, StringComparer.Ordinal))
+                    Walk(module.Units);
+                foreach (var pair in _set.Text.Texts.OrderBy(p => p.Key, StringComparer.Ordinal))
+                    if (!targetIds.Contains(pair.Key))
+                        _textRows.Add(new TextRow { Key = pair.Key, Source = "旧文本", Value = pair.Value });
+                _inlineTextTargetMode = _textRows.Any(r => r.IsTarget);
+            }
+            catch
+            {
+                _inlineTextTargetMode = false;
+                _textRows = new ObservableCollection<TextRow>();
+            }
+        }
+        if (!_inlineTextTargetMode)
+        {
+            _textRows = new ObservableCollection<TextRow>(_set.Text.Texts
+                .OrderBy(p => p.Key, StringComparer.Ordinal)
+                .Select(p => new TextRow { Key = p.Key, Value = p.Value, Source = "旧文本" }));
+        }
         TextGrid.ItemsSource = _textRows;
+        if (TextGrid.Columns.Count > 0) TextGrid.Columns[0].IsReadOnly = _inlineTextTargetMode;
+        if (TextAddButton is not null) TextAddButton.Visibility = _inlineTextTargetMode ? Visibility.Collapsed : Visibility.Visible;
+        if (TextDeleteButton is not null) TextDeleteButton.Visibility = _inlineTextTargetMode ? Visibility.Collapsed : Visibility.Visible;
+        if (TextModeHint is not null)
+            TextModeHint.Text = _inlineTextTargetMode
+                ? "目标单元文本：在“文本 / 覆盖文本”列填字面量即覆盖（留空=原表达式）；AOA/IAS/FUEL 等标签都在这里"
+                : "旧版文本覆盖：Key = module.slot";
 
         ThemeCombo.ItemsSource = _set.Theme.Themes.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList();
         ThemeCombo.SelectedItem = _set.ActiveThemeId is { } active && _set.Theme.Themes.ContainsKey(active) ? active : "default";
@@ -37,13 +89,34 @@ public sealed partial class EditorWindow
     private void OnTextSave(object sender, RoutedEventArgs e)
     {
         var texts = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var row in _textRows)
+        if (_inlineTextTargetMode)
         {
-            var key = row.Key.Trim();
-            if (key.Length > 0) texts[key] = row.Value;
+            var targetIds = _textRows.Where(r => r.IsTarget).Select(r => r.Key).ToHashSet(StringComparer.Ordinal);
+            foreach (var row in _textRows)
+            {
+                if (row.IsTarget)
+                {
+                    if (!string.IsNullOrEmpty(row.Value)) texts[row.Key] = row.Value;
+                }
+                else if (!string.IsNullOrWhiteSpace(row.Key))
+                {
+                    texts[row.Key.Trim()] = row.Value;
+                }
+            }
+            // Keep any target overrides not currently listed (e.g. a unit removed from layout).
+            foreach (var pair in _set.Text.Texts)
+                if (!targetIds.Contains(pair.Key) && !texts.ContainsKey(pair.Key)) texts[pair.Key] = pair.Value;
+        }
+        else
+        {
+            foreach (var row in _textRows)
+            {
+                var key = row.Key.Trim();
+                if (key.Length > 0) texts[key] = row.Value;
+            }
         }
         _set.Text.Texts = texts;
-        SaveAndReport("文本已保存。");
+        SaveAndReport(_inlineTextTargetMode ? "目标单元文本覆盖已保存（留空项使用原表达式）。" : "文本已保存。");
     }
 
     private void OnThemeSelectionChanged(object sender, SelectionChangedEventArgs e)

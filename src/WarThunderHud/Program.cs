@@ -6198,6 +6198,10 @@ public static partial class Program
         opt.UseEngineAttitude = previewEngineAttitude;
         opt.UseEngineStatus = previewEngineStatus;
         if (variant == "zoom") { opt.ZoomLayout = true; opt.ZoomBlend = 1.0; }
+        // 瞄准布局样张：目标 1.0 布局的 aim 覆盖（HudAimOverride 的偏移/缩放/隐藏）由
+        // HudProjectRenderer 里的 aimBlend 驱动，而 aimBlend 来自 opt.ZoomBlend；旧版自定义
+        // 布局则由 opt.ZoomLayout / aimBlend 共同驱动。两个都置满，确保两套渲染路径都进瞄准态。
+        if (variant == "aim") { opt.ZoomLayout = true; opt.ZoomBlend = 1.0; }
 
         // 单位样张：WT_PREVIEW_UNITS="kt,ft"。★ 必须在所有样张文本之前生效 ——
         // 导航行那句距离就是按 opt.LengthUnit 生成的，晚了会出现「带子是英尺、导航还是公里」。
@@ -6445,6 +6449,20 @@ public static partial class Program
         if (variant == "stall") { opt.StallWarnLevel = 2; opt.ForceTransitVisible = true; }
         if (variant == "stallaoa") { opt.StallWarnLevel = 2; opt.AoaWarnAlert = true; opt.OnlyAlerts = true; opt.ForceTransitVisible = true; }
         if (variant == "bingo") { opt.BingoFuelAlert = true; opt.ForceTransitVisible = true; }
+        if (variant == "warnings")
+        {
+            // 告警全开动态样张：失速/超速/PullUp/SinkRate/AOA/Bingo/Edge 一次全亮。
+            // 不设 OnlyAlerts，保留完整 HUD，便于检查告警行与其余布局的相对位置。
+            opt.StallWarnLevel = 2;
+            opt.OverspeedAlert = true;
+            opt.PullUpAlert = true;
+            opt.SinkRateAlert = true;
+            opt.AoaWarnAlert = true;
+            opt.BingoFuelAlert = true;
+            opt.EdgeWarning = true;
+            opt.EdgeArrow = "↑";
+            opt.ForceTransitVisible = true;
+        }
         if (variant == "ra") { opt.AltTapeIsRadar = true; opt.AltTapeM = 35; }
         if (variant == "all")
         {

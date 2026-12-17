@@ -20,6 +20,9 @@ public sealed class HudCustomizationSet
     public string? ProjectDirectory { get; set; }
     /// <summary>1.0 project global HUD scale; 1.0 = design composition.</summary>
     public double UiScale { get; set; } = 1.0;
+    /// <summary>Layout name/description carried by the editor model (project mode writes them to hud-layout).</summary>
+    public string LayoutName { get; set; } = "";
+    public string LayoutDescription { get; set; } = "";
     public List<string> Warnings { get; } = new();
 
     /// <summary>按当前机型匹配到的配置档 id；没有 profiles 时为 null。</summary>

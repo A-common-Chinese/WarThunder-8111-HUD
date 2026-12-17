@@ -550,7 +550,7 @@ EditorDocument
   文件里的文本在加载时迁移到模块。
 - 单文件包 `.wthudpkg`：`format: "package"`，data 含 layout/modules/color；Core 提供
   `SavePackage`/`LoadPackage`，CLI `projectpack`/`projectunpack`，编辑器导出/导入。
-- 编辑器「导出配置」：`完整配置…` 先输入自定义文件名（`布局1` → 三件套），`单文件包…` 导出
+- 编辑器「导出配置」：`完整工程…` 先输入自定义文件名（`布局1` → 三件套 + extras），`单文件工程包…` 导出
   `.wthudpkg`，`自定义范围…` 选内容后同样输入文件名；`仅布局…/仅模块…/仅颜色…` 单文件导出；
   导入按后缀/内容分发，`.wthudpkg` 可选择导入布局/模块/颜色；缺失模块只提示忽略。
 - 内置默认文件保留在数据目录（`hud-layout.hudlayout` 等）；导出的自定义文件不覆盖内置文件。
@@ -655,3 +655,18 @@ EditorDocument
 - 文件夹整套导入；单文件只替换对应配置（`.hudcolor`→仅颜色、`.hudlayout`→仅布局、`.hudmodules`→仅模块）；
   官方快捷项只是 `configs/styles` 文件夹 + 颜色；导入前 `backup-import-*`，`hud-config.json` 不动。
 - CLI：`--import-layout <folder>`、`--import-color <file>`、`--apply-style <tag>`。
+
+
+### 工作流优化（2026-12-17）
+
+- 统一导入：`ImportFolder` 任意命名识别（三件套/旧布局/单色）+ 扩展随文件夹；多选走临时目录同路径；
+  官方经典保留本机功能开关；`--import-package` / `--restore-backup`。
+- 可移植工程：`HudProjectPackage{name,description,extras}`；`CollectExtraFiles/WriteExtraFiles`；
+  完整工程导出与 `.wthudpkg` 带 MFD/变量/单元/功能；`hud-project.json` 绝对路径失效回退项目目录。
+- 项目工作区：`EditorWindow.Workspace.cs`（新建/另存/转换、便携启动、备份恢复、未保存守卫）；
+  `新建/另存/转换` 共用对话框，来源可为空白/当前/官方布局1/2/布局文件夹；旧布局转 1.0。
+- 保存与名称：`保存项目` = 全部保存；`LayoutName/LayoutDescription` 经 bridge 往返；项目信息可改两套名称；
+  恢复默认按 1.0/经典分支；关闭未保存三选。
+- 文字：`全部文本` 1.0 模式列目标单元 textExpression；覆盖写入 `texts[unitId]`，渲染层字面量优先。
+- 预览：场景/分辨率控件；`aim`/`warnings` 预览变体；未保存预览写同格式临时工程。
+- 单元/模块：修复 BuildDocument 递归，草稿保留，安装仅新增单元；添加模块支持恢复官方目标模块/克隆。

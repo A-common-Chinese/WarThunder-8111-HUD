@@ -237,13 +237,13 @@ Unsupported custom shapes are skipped with a warning (no crash).
 
 File menu `导出配置`:
 
-- **完整配置…** — asks for a custom base name (`布局1`), writes
+- **完整工程…** — asks for a custom base name (`布局1`), writes the three files plus collected extras (`hud-features/variables/units/mfd-pages/mfd-catalog`, custom feature docs) into the same folder;
   `布局1.hudlayout` + `布局1.hudmodules` + `布局1.hudcolor` into the chosen folder;
-- **单文件包…** — asks for a custom name, writes `<name>.wthudpkg` (layout + modules + color in one shell);
+- **单文件工程包…** — asks for a custom name, writes `<name>.wthudpkg` (layout + modules + color + name/description + extras in one shell);
 - **自定义范围…** — choose layout/modules/color, then the same custom base name;
 - **仅布局… / 仅模块… / 仅颜色…** — single file with the dedicated extension; modules include texts.
 
-`读取配置…` filters `*.hudlayout;*.hudmodules;*.hudcolor;*.wthudpkg` first (old `*.json`
+`导入布局…` accepts layout folders (any file names), single files (`*.hudlayout;*.hudmodules;*.hudcolor;*.wthudpkg` and old `*.json`)
 remains accepted). The extension selects the content; the shell format is checked. Package
 import lets you choose layout/modules/color; missing modules only warn + skip. Importing modules
 replaces the text overrides (text belongs to modules). Built-in files in the data directory
@@ -278,3 +278,26 @@ Known boundaries:
 - `horizon` / `noseRef` remain disabled by design; the old pitch ladder's nose-ref bars are part of the `pitchLadder` feature.
 - Replay alert evaluation is approximate (overspeed/stall/AoA/gear/flaps/brake from recording; pull-up/sink-rate/bingo/notice not inferred; A-10 hides brake without key state).
 - Old feature modules other than the four target ones (speedTape/altTape/dataBlock/bottomAlerts/...) are converted as feature definitions but the project renderer currently only implements heading/pitchLadder/bankScale/fpm; enabling them in a new project is skipped. Default old HUD still uses the legacy renderer.
+
+
+## 可移植工程包（1.0.1 扩展）
+
+`.wthudpkg` 在 `layout` / `modules` / `color` 之外可带：
+
+```json
+"name": "我的HUD",
+"description": "...",
+"extras": {
+  "hud-features.json": "<raw json>",
+  "hud-variables.json": "<raw json>",
+  "hud-units.json": "<raw json>",
+  "mfd-pages.json": "<raw json>",
+  "mfd-catalog.json": "<raw json>",
+  "my-feature.json": "<raw json>"
+}
+```
+
+- `extras` 由 `HudProjectStore.CollectExtraFiles(dataDir)` 收集（含 `customUnitFile` 与
+  `customFeatures[].file` 引用的文档）；`WriteExtraFiles` 安全写回（拒绝跳出数据目录）。
+- `hud-config.json`（本机按键/玩家名/击落播报）不进入 extras，导入/导出时会明确提示。
+- 完整工程导出（三件套 + 同名子目录内的 extras）与文件夹导入同样支持；文件可不使用标准名。

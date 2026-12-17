@@ -160,6 +160,8 @@ public static class HudProjectStore
             Warnings = warnings,
             ConvertedFromLegacy = converted,
             Directory = dataDir,
+            Name = layout.Name,
+            Description = layout.Description,
         };
         foreach (var placement in layout.Placements)
         {
@@ -266,15 +268,83 @@ public static class HudProjectStore
 
     // ---------------------------------------------------------------- single-file package
 
+    /// <summary>Known engine extra files that belong to a HUD project (not required for rendering).</summary>
+    public static readonly string[] ExtraFileNames =
+    {
+        "hud-features.json", "hud-variables.json", "hud-units.json", "mfd-pages.json", "mfd-catalog.json",
+    };
+
+    /// <summary>Collect project extras from a data directory: MFD pages/catalog, variables, units,
+    /// features and any custom feature documents they reference (raw file text, relative names).</summary>
+    public static Dictionary<string, string> CollectExtraFiles(string dataDirectory)
+    {
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (string.IsNullOrWhiteSpace(dataDirectory) || !Directory.Exists(dataDirectory)) return result;
+        var root = Path.GetFullPath(dataDirectory);
+        void Add(string? relative)
+        {
+            if (string.IsNullOrWhiteSpace(relative)) return;
+            string full;
+            try { full = Path.GetFullPath(Path.Combine(root, relative)); }
+            catch { return; }
+            if (!full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return;
+            if (!File.Exists(full)) return;
+            var rel = Path.GetRelativePath(root, full).Replace('\\', '/');
+            if (!result.ContainsKey(rel)) result[rel] = File.ReadAllText(full);
+        }
+        foreach (var name in ExtraFileNames) Add(name);
+        var featuresPath = Path.Combine(root, "hud-features.json");
+        if (File.Exists(featuresPath))
+        {
+            try
+            {
+                var features = HudFeatureFile.FromJson(File.ReadAllText(featuresPath));
+                Add(features.CustomUnitFile);
+                foreach (var feature in features.CustomFeatures) Add(feature.File);
+            }
+            catch { }
+        }
+        return result;
+    }
+
+    /// <summary>Write extras returned by CollectExtraFiles/LoadPackage into a data directory (safe relative paths).</summary>
+    public static List<string> WriteExtraFiles(string dataDirectory, IEnumerable<KeyValuePair<string, string>> extras)
+    {
+        var written = new List<string>();
+        var root = Path.GetFullPath(dataDirectory);
+        Directory.CreateDirectory(root);
+        foreach (var (relative, content) in extras)
+        {
+            if (string.IsNullOrWhiteSpace(relative)) continue;
+            string full;
+            try { full = Path.GetFullPath(Path.Combine(root, relative)); }
+            catch { continue; }
+            if (!full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) continue;
+            var dir = Path.GetDirectoryName(full);
+            if (!string.IsNullOrWhiteSpace(dir)) Directory.CreateDirectory(dir!);
+            File.WriteAllText(full, content);
+            written.Add(Path.GetRelativePath(root, full).Replace('\\', '/'));
+        }
+        return written;
+    }
+
     public static void SavePackage(HudProject project, string path)
     {
         var dir = Path.GetDirectoryName(Path.GetFullPath(path));
         if (!string.IsNullOrWhiteSpace(dir)) Directory.CreateDirectory(dir);
+        var extras = project.ExtraFiles.Count > 0
+            ? project.ExtraFiles
+            : CollectExtraFiles(project.Directory);
+        var extrasNode = new JsonObject();
+        foreach (var (name, content) in extras) extrasNode[name] = content;
         var data = new JsonObject
         {
+            ["name"] = project.Name,
+            ["description"] = project.Description,
             ["layout"] = JsonSerializer.SerializeToNode(project.Layout, HudProjectFiles.JsonOptions),
             ["modules"] = JsonSerializer.SerializeToNode(project.Modules, HudProjectFiles.JsonOptions),
             ["color"] = JsonSerializer.SerializeToNode(project.Color, HudProjectFiles.JsonOptions),
+            ["extras"] = extrasNode,
         };
         var shell = new JsonObject
         {
@@ -305,9 +375,13 @@ public static class HudProjectStore
         var data = env.Wthud.Data;
         var modules = data.Modules ?? new HudModulesFile();
         if (modules.SchemaVersion < 2) modules.SchemaVersion = HudModulesFile.CurrentSchemaVersion;
-        return Finish(Path.GetDirectoryName(Path.GetFullPath(path)) ?? "",
+        var project = Finish(Path.GetDirectoryName(Path.GetFullPath(path)) ?? "",
             data.Layout ?? new HudProjectLayoutFile(), modules, data.Color ?? new HudColorProject(),
             warnings, converted: false);
+        project.Name = data.Name;
+        project.Description = data.Description;
+        project.ExtraFiles = new Dictionary<string, string>(data.Extras ?? new(), StringComparer.OrdinalIgnoreCase);
+        return project;
     }
 
     public static void SaveLayoutFile(string path, HudProjectLayoutFile layout) =>

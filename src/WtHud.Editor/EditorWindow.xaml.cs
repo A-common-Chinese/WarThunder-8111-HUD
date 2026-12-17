@@ -45,8 +45,9 @@ public sealed partial class EditorWindow : System.Windows.Window
 
     private void OnAimPreviewMenu(object sender, RoutedEventArgs e)
     {
-        if (sender is MenuItem item)
-            WtHud.Customization.HudAimPreviewSignal.SetPreview(item.IsChecked);
+        if (sender is not MenuItem item) return;
+        WtHud.Customization.HudAimPreviewSignal.SetPreview(item.IsChecked);
+        SetPreviewScenario(item.IsChecked ? "aim" : "est");
     }
 
     private void OnExit(object sender, RoutedEventArgs e) => Close();
@@ -83,28 +84,69 @@ public sealed partial class EditorWindow : System.Windows.Window
 
     private void OnResetLayout(object sender, RoutedEventArgs e)
     {
-        var answer = System.Windows.MessageBox.Show(
+        if (_set.ProjectMode)
+        {
+            var styleDir = OfficialStyleApplier.FindStyleDirectory("布局2", WtHud.AppPaths.DataDirectory);
+            if (styleDir is null)
+            {
+                MessageBox.Show(this, "找不到官方 布局2 目录，无法恢复默认布局。\n请用「导入布局」重新导入布局2。",
+                    "恢复默认布局", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            var answer = MessageBox.Show(
+                "将把当前 1.0 工程的布局与模块恢复为官方「布局2」默认（30 个布局项）。\n\n" +
+                "会保留：\n  - 当前颜色与主题\n  - 当前项目/布局名称\n  - 自定义区块及自定义模块\n\n" +
+                "不会回退到旧版 15 模块默认布局。继续？",
+                "恢复默认布局", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (answer != MessageBoxResult.Yes) return;
+            var project = HudProjectStore.Load(styleDir, persistConverted: false);
+            var styleSet = HudProjectBridge.ToLegacySet(project, WtHud.AppPaths.DataDirectory);
+            var defaults = styleSet.Layout;
+            var customGroups = _set.Layout.Groups
+                .Where(p => !IsBuiltInGroup(p.Key))
+                .ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
+            var customModules = _set.Layout.Modules
+                .Where(p => !IsBuiltInGroup(p.Value.Group.Split('.')[0]))
+                .ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
+            foreach (var key in customGroups.Keys) defaults.Groups[key] = customGroups[key];
+            foreach (var (key, value) in customModules) defaults.Modules[key] = value;
+            defaults.Profiles = _set.Layout.Profiles;
+            _set.Layout = defaults;
+            _set.UiScale = styleSet.UiScale;
+            if (string.IsNullOrWhiteSpace(_set.LayoutName))
+                _set.LayoutName = string.IsNullOrWhiteSpace(project.Layout.Name) ? "布局2" : project.Layout.Name;
+            if (string.IsNullOrWhiteSpace(_set.LayoutDescription))
+                _set.LayoutDescription = project.Layout.Description;
+            _set.EffectiveLayout = _set.BuildEffectiveLayout(null);
+            BuildTree();
+            InspectorBody.Children.Clear();
+            MarkDirty();
+            StatusText.Text = "已恢复官方布局2默认布局（保留颜色与自定义区块/模块）";
+            return;
+        }
+
+        var oldAnswer = System.Windows.MessageBox.Show(
             "将重建上方 / 中央 / 下方内置区块内的全部内容，包括其中的自定义模块。\n\n" +
             "不会改变：\n  - 自定义区块及其模块\n  - 全部颜色与字体\n  - 全部文本\n\n继续？",
             "恢复默认布局", MessageBoxButton.YesNo, MessageBoxImage.Warning);
-        if (answer != MessageBoxResult.Yes) return;
+        if (oldAnswer != MessageBoxResult.Yes) return;
 
-        var defaults = HudDefaults.CreateLayout();
-        var customGroups = _set.Layout.Groups
+        var oldDefaults = HudDefaults.CreateLayout();
+        var oldCustomGroups = _set.Layout.Groups
             .Where(p => !IsBuiltInGroup(p.Key))
             .ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
-        var customModules = _set.Layout.Modules
+        var oldCustomModules = _set.Layout.Modules
             .Where(p => !IsBuiltInGroup(p.Value.Group.Split('.')[0]))
             .ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
-        foreach (var key in customGroups.Keys) defaults.Groups[key] = customGroups[key];
-        foreach (var (key, value) in customModules) defaults.Modules[key] = value;
-        defaults.Profiles = _set.Layout.Profiles;
-        _set.Layout = defaults;
+        foreach (var key in oldCustomGroups.Keys) oldDefaults.Groups[key] = oldCustomGroups[key];
+        foreach (var (key, value) in oldCustomModules) oldDefaults.Modules[key] = value;
+        oldDefaults.Profiles = _set.Layout.Profiles;
+        _set.Layout = oldDefaults;
         _set.EffectiveLayout = _set.BuildEffectiveLayout(null);
         BuildTree();
         InspectorBody.Children.Clear();
         MarkDirty();
-        StatusText.Text = "已恢复内置区块默认布局，自定义区块已保留";
+        StatusText.Text = "已恢复经典内置默认布局，自定义区块与模块已保留";
     }
 
     private static bool IsBuiltInGroup(string id) =>
@@ -188,24 +230,78 @@ public sealed partial class EditorWindow : System.Windows.Window
         return true;
     }
 
-    private void ExportFullProject() => ExportParts(true, true, true);
+    private void ExportFullProject()
+    {
+        var baseName = PromptExportBase("导出完整工程", _project?.Name ?? "hud-project");
+        if (string.IsNullOrWhiteSpace(baseName)) return;
+        var dir = PromptFolder("选择完整工程输出目录（三件套 + 扩展文件）");
+        if (dir is null) return;
+        var paths = new[]
+        {
+            Path.Combine(dir, baseName + ".hudlayout"),
+            Path.Combine(dir, baseName + ".hudmodules"),
+            Path.Combine(dir, baseName + ".hudcolor"),
+        };
+        if (!ConfirmOverwrite(paths)) return;
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var project = HudProjectBridge.ProjectFromSet(_set);
+            project.Layout.Name = string.IsNullOrWhiteSpace(_set.LayoutName) ? (_project?.Name ?? baseName) : _set.LayoutName;
+            project.Layout.Description = string.IsNullOrWhiteSpace(_set.LayoutDescription) ? (_project?.Description ?? "") : _set.LayoutDescription;
+            HudProjectStore.SaveLayoutFile(paths[0], project.Layout);
+            HudProjectStore.SaveModulesFile(paths[1], project.Modules);
+            HudProjectStore.SaveColorFile(paths[2], project.Color);
+            var extras = HudProjectStore.CollectExtraFiles(WtHud.AppPaths.DataDirectory);
+            foreach (var (relative, content) in extras)
+            {
+                var target = Path.Combine(dir, relative);
+                var targetDir = Path.GetDirectoryName(target);
+                if (!string.IsNullOrEmpty(targetDir)) Directory.CreateDirectory(targetDir);
+                File.WriteAllText(target, content);
+            }
+            StatusText.Text = "已导出完整工程：" + baseName + ".{hudlayout,hudmodules,hudcolor} + " + extras.Count + " 个扩展文件（" + dir + "）";
+            System.Windows.MessageBox.Show(
+                "已导出完整工程到：\n" + dir + "\n\n三件套：" + baseName + ".hudlayout / .hudmodules / .hudcolor" +
+                "\n扩展文件：" + (extras.Count == 0 ? "无" : string.Join("、", extras.Keys)) +
+                "\n\n本机设置 hud-config.json（按键/玩家名/击落播报）按设计不随工程导出。",
+                "导出完整工程", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            System.Windows.MessageBox.Show("导出完整工程失败：" + ex.Message, "导出配置",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
 
     private void ExportPackage()
     {
-        var baseName = PromptExportBase("导出单文件包", _project?.Name ?? "hud-project");
+        var baseName = PromptExportBase("导出单文件工程包", _project?.Name ?? "hud-project");
         if (string.IsNullOrWhiteSpace(baseName)) return;
-        var dir = PromptFolder("选择单文件包输出目录");
+        var dir = PromptFolder("选择单文件工程包输出目录");
         if (dir is null) return;
         var path = Path.Combine(dir, baseName + HudProjectFiles.PackageExtension);
         if (!ConfirmOverwrite(new[] { path })) return;
         try
         {
-            HudProjectStore.SavePackage(HudProjectBridge.ProjectFromSet(_set), path);
-            StatusText.Text = "已导出单文件包：" + Path.GetFileName(path);
+            Directory.CreateDirectory(dir);
+            var project = HudProjectBridge.ProjectFromSet(_set);
+            project.Name = string.IsNullOrWhiteSpace(_set.LayoutName) ? (_project?.Name ?? baseName) : _set.LayoutName;
+            project.Description = string.IsNullOrWhiteSpace(_set.LayoutDescription) ? (_project?.Description ?? "") : _set.LayoutDescription;
+            project.Layout.Name = project.Name;
+            project.Layout.Description = project.Description;
+            project.ExtraFiles = HudProjectStore.CollectExtraFiles(WtHud.AppPaths.DataDirectory);
+            HudProjectStore.SavePackage(project, path);
+            StatusText.Text = "已导出单文件工程包：" + Path.GetFileName(path) + "（含 " + project.ExtraFiles.Count + " 个扩展文件）";
+            System.Windows.MessageBox.Show(
+                "已导出单文件工程包：\n" + path + "\n\n包含：布局 + 模块（含文本）+ 颜色 + 扩展文件（" +
+                (project.ExtraFiles.Count == 0 ? "无" : string.Join("、", project.ExtraFiles.Keys)) +
+                "）。\n\n本机设置 hud-config.json（按键/玩家名/击落播报）按设计不随包导出，接收方需自行配置。",
+                "导出单文件工程包", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
-            System.Windows.MessageBox.Show("导出单文件包失败：" + ex.Message, "导出配置",
+            System.Windows.MessageBox.Show("导出单文件工程包失败：" + ex.Message, "导出配置",
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
@@ -842,7 +938,8 @@ public sealed partial class EditorWindow : System.Windows.Window
         AddRow("归属", combo);
     }
 
-    private sealed record AddModuleChoice(string Name, string? ModuleId, bool Custom);
+    private sealed record AddModuleChoice(string Name, string? ModuleId, bool Custom,
+        HudModuleDef? Source = null, bool Duplicate = false);
 
     private void OnAddModule(object sender, RoutedEventArgs e)
     {
@@ -850,6 +947,25 @@ public sealed partial class EditorWindow : System.Windows.Window
             .Where(d => !_set.Layout.Modules.ContainsKey(d.Id))
             .Select(d => new AddModuleChoice(d.DisplayName, d.Id, false))
             .ToList();
+        if (_set.ProjectMode)
+        {
+            // Restore missing target modules from the official 布局2 definition (or clone one).
+            var styleDir = OfficialStyleApplier.FindStyleDirectory("布局2", WtHud.AppPaths.DataDirectory);
+            if (styleDir is not null)
+            {
+                try
+                {
+                    var target = HudProjectStore.Load(styleDir, persistConverted: false);
+                    var targetSet = HudProjectBridge.ToLegacySet(target, WtHud.AppPaths.DataDirectory);
+                    foreach (var pair in targetSet.Layout.Modules.OrderBy(p => p.Key, StringComparer.Ordinal))
+                        if (!_set.Layout.Modules.ContainsKey(pair.Key))
+                            choices.Add(new AddModuleChoice("恢复官方目标模块 · " + pair.Key, pair.Key, false, pair.Value));
+                }
+                catch { }
+            }
+            foreach (var pair in _set.Layout.Modules.OrderBy(p => p.Key, StringComparer.Ordinal))
+                choices.Add(new AddModuleChoice("克隆当前模块 · " + pair.Key, pair.Key, false, pair.Value, Duplicate: true));
+        }
         choices.Add(new AddModuleChoice("自定义模块…", null, true));
 
         var dialog = new Window
@@ -925,7 +1041,9 @@ public sealed partial class EditorWindow : System.Windows.Window
         {
             customPanel.Visibility = choiceBox.SelectedItem is AddModuleChoice { Custom: true }
                 ? Visibility.Visible : Visibility.Collapsed;
-            if (choiceBox.SelectedItem is AddModuleChoice { ModuleId: { } moduleId }
+            if (choiceBox.SelectedItem is AddModuleChoice { Source: { } clone } && groupBox.Items.Contains(clone.Group))
+                groupBox.SelectedItem = clone.Group;
+            else if (choiceBox.SelectedItem is AddModuleChoice { ModuleId: { } moduleId }
                 && HudAnimationModuleRegistry.TryGet(moduleId, out var definition))
                 groupBox.SelectedItem = definition.DefaultGroup;
         };
@@ -959,6 +1077,22 @@ public sealed partial class EditorWindow : System.Windows.Window
             double.TryParse(offsetXBox.Text, out var offsetX);
             double.TryParse(offsetYBox.Text, out var offsetY);
             module.Offset = new HudOffset(offsetX, offsetY);
+        }
+        else if (choice.Source is not null)
+        {
+            module = CloneModule(choice.Source);
+            if (choice.Duplicate)
+            {
+                var baseId = choice.ModuleId ?? "module";
+                moduleId = baseId + "_copy";
+                var n = 2;
+                while (_set.Layout.Modules.ContainsKey(moduleId)) moduleId = baseId + "_copy" + n++;
+            }
+            else
+            {
+                moduleId = choice.ModuleId!;
+            }
+            module.Id = moduleId;
         }
         else
         {

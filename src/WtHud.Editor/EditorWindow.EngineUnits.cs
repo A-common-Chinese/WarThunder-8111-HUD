@@ -11,6 +11,16 @@ namespace WtHud.UI.EditorWpf;
 
 public sealed partial class EditorWindow
 {
+    // Working draft of the HUD unit tree. New/edited units live here until "安装为自定义功能"
+    // writes hud-units.json (or "导出 JSON…" saves a copy), so they survive view rebuilds.
+    private List<HudUnit>? _engineUnitsDraft;
+    private HudLayoutFile? _engineUnitsLayout;
+    private HashSet<string> _engineUnitsBaseIds = new(StringComparer.Ordinal);
+    private string _engineUnitPackageName = "My HUD Units";
+    private string _engineUnitPackageAuthor = "";
+    private string _engineUnitPackageVersion = "1.0";
+    private string _engineUnitPackageDescription = "";
+
     private void OnEngineUnits(object sender, RoutedEventArgs e)
     {
         EngineUnitsHost.Content = BuildEngineUnitsView();
@@ -21,6 +31,16 @@ public sealed partial class EditorWindow
     {
         var window = Window.GetWindow(this) ?? this;
 
+        // The draft belongs to the layout it was adapted from: re-adapt when the layout is
+        // reloaded/imported, otherwise keep unsaved new/edited units across view rebuilds.
+        if (!ReferenceEquals(_engineUnitsLayout, _set.Layout))
+        {
+            _engineUnitsLayout = _set.Layout;
+            _engineUnitsDraft = null;
+            _engineUnitsBaseIds = HudLegacyModuleAdapter.AdaptAll(_set.Layout).Select(u => u.Id)
+                .ToHashSet(StringComparer.Ordinal);
+        }
+
         var tree = new TreeView
         {
             Background = EditorUi.Input,
@@ -29,14 +49,14 @@ public sealed partial class EditorWindow
             Margin = new Thickness(12),
         };
 
-        var units = HudLegacyModuleAdapter.AdaptAll(_set.Layout).ToList();
-        var packageName = "My HUD Units";
-        var packageAuthor = "";
-        var packageVersion = "1.0";
-        var packageDescription = "";
+        var units = _engineUnitsDraft ??= HudLegacyModuleAdapter.AdaptAll(_set.Layout).ToList();
+        var packageName = _engineUnitPackageName;
+        var packageAuthor = _engineUnitPackageAuthor;
+        var packageVersion = _engineUnitPackageVersion;
+        var packageDescription = _engineUnitPackageDescription;
         HudUnitDocument BuildDocument()
         {
-            var document = BuildDocument();
+            var document = HudUnitDocument.FromUnits(units);
             document.Name = packageName;
             document.Author = packageAuthor;
             document.Version = packageVersion;
@@ -84,7 +104,7 @@ public sealed partial class EditorWindow
 
         var hint = new TextBlock
         {
-            Text = "旧布局模块已转换为 HudUnit；这里是 1.0 编辑器功能树的只读预览。",
+            Text = "旧布局模块已转换为 HudUnit；新建/编辑先保存在编辑草稿中，点击“安装为自定义功能”后写入 hud-units.json。",
             Foreground = EditorUi.Muted,
             Margin = new Thickness(12, 12, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
@@ -215,10 +235,10 @@ public sealed partial class EditorWindow
             };
             save.Click += (_, _) =>
             {
-                packageName = name.Text.Trim();
-                packageAuthor = author.Text.Trim();
-                packageVersion = version.Text.Trim();
-                packageDescription = description.Text.Trim();
+                _engineUnitPackageName = packageName = name.Text.Trim();
+                _engineUnitPackageAuthor = packageAuthor = author.Text.Trim();
+                _engineUnitPackageVersion = packageVersion = version.Text.Trim();
+                _engineUnitPackageDescription = packageDescription = description.Text.Trim();
                 dialog.Close();
             };
             panel.Children.Add(save);
@@ -238,7 +258,22 @@ public sealed partial class EditorWindow
         install.Click += (_, _) =>
         {
             var dataDir = WtHud.AppPaths.DataDirectory;
-            var document = BuildDocument();
+            // Only install units added beyond the layout: layout units are already rendered by the
+            // layout; installing them too would draw duplicates on top of the project.
+            var added = units.Where(u => !_engineUnitsBaseIds.Contains(u.Id)).ToList();
+            if (added.Count == 0)
+            {
+                MessageBox.Show(window,
+                    "当前没有新增单元可安装。\n\n布局里已有的单元请直接在布局/模块里修改；\n" +
+                    "“新建单元”产生的单元才会写入 hud-units.json，避免与布局重复绘制。",
+                    "自定义功能", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            var document = HudUnitDocument.FromUnits(added);
+            document.Name = packageName;
+            document.Author = packageAuthor;
+            document.Version = packageVersion;
+            document.Description = packageDescription;
             var validationErrors = document.Validate(
                 HudVariableStore.Load(dataDir).ToVariables().Keys.ToList());
             if (validationErrors.Count > 0)
@@ -248,14 +283,24 @@ public sealed partial class EditorWindow
                 return;
             }
             var unitPath = System.IO.Path.Combine(dataDir, "hud-units.json");
-            document.Save(unitPath);
-            var featureFile = HudFeatureFile.Load(dataDir);
-            featureFile.Set("custom", true);
-            featureFile.CustomUnitFile = "hud-units.json";
-            featureFile.Save(dataDir);
+            try
+            {
+                System.IO.Directory.CreateDirectory(dataDir);
+                document.Save(unitPath);
+                var featureFile = HudFeatureFile.Load(dataDir);
+                featureFile.Set("custom", true);
+                featureFile.CustomUnitFile = "hud-units.json";
+                featureFile.Save(dataDir);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(window, "安装失败：" + Environment.NewLine + ex.Message,
+                    "自定义功能", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             MessageBox.Show(window,
-                "已安装到：" + Environment.NewLine + unitPath +
-                Environment.NewLine + Environment.NewLine + "重新启动 WtHud 后生效。",
+                "已安装 " + added.Count + " 个新增单元到：" + Environment.NewLine + unitPath +
+                Environment.NewLine + Environment.NewLine + "布局内已有单元不会重复写入；重新启动 WtHud 后生效。",
                 "自定义功能", MessageBoxButton.OK, MessageBoxImage.Information);
         };
         var edit = new Button
@@ -322,7 +367,16 @@ public sealed partial class EditorWindow
             };
             if (dialog.ShowDialog() != true) return;
             var document = BuildDocument();
-            document.Save(dialog.FileName);
+            try
+            {
+                document.Save(dialog.FileName);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(window, "导出失败：" + Environment.NewLine + ex.Message,
+                    "导出 HudUnit", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             MessageBox.Show(window, "已导出 " + document.Units.Count + " 个单元。", "导出 HudUnit",
                 MessageBoxButton.OK, MessageBoxImage.Information);
         };

@@ -49,6 +49,7 @@ internal static class HudProjectRenderer
             FontFamily = theme.FontFamily,
             Theme = theme,
             Eval = eval,
+            TextOverrides = project.Modules.Texts,
         };
 
         var units = new List<HudUnit>();

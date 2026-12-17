@@ -8,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using WtHud.Customization;
+using WtHud.Engine;
 using WtHud.Hud;
 
 namespace WtHud.UI.EditorWpf;
@@ -31,6 +32,9 @@ public sealed class TextRow
 {
     public string Key { get; set; } = "";
     public string Value { get; set; } = "";
+    /// <summary>Original expression/source shown read-only in 全部文本 (target units or 旧文本).</summary>
+    public string Source { get; set; } = "";
+    public bool IsTarget { get; set; }
 }
 
 public sealed class ColorRow
@@ -61,26 +65,59 @@ internal static class EditorUi
     };
 }
 
+public sealed class TargetTextRow
+{
+    public string UnitId { get; set; } = "";
+    public string Expression { get; set; } = "";
+    public string Override { get; set; } = "";
+}
+
 public sealed class TextEditorWindow : Window
 {
     private readonly HudCustomizationSet _set;
-    private readonly ObservableCollection<TextRow> _rows;
+    private readonly bool _targetMode;
+    private readonly ObservableCollection<TextRow> _rows = new();
+    private readonly ObservableCollection<TargetTextRow> _targetRows = new();
     private readonly DataGrid _grid;
 
     public TextEditorWindow(HudCustomizationSet set)
     {
         _set = set;
-        Title = "全部文本 · 随模块保存（hud-modules.hudmodules）";
-        Width = 900;
+        HudProject? project = null;
+        if (set.ProjectMode)
+        {
+            try { project = HudProjectStore.Load(set.ProjectDirectory ?? set.BaseDirectory, persistConverted: false); }
+            catch { }
+        }
+        if (project is not null)
+        {
+            void Walk(IEnumerable<HudUnitRecord> units)
+            {
+                foreach (var unit in units)
+                {
+                    var expr = unit.Data.TryGetValue("textExpression", out var e) ? e : "";
+                    if (!string.IsNullOrWhiteSpace(expr) || !string.IsNullOrWhiteSpace(unit.Text))
+                    {
+                        var display = !string.IsNullOrWhiteSpace(expr) ? expr : "\"" + unit.Text + "\"";
+                        var over = set.Text.Texts.TryGetValue(unit.Id, out var o) ? o : "";
+                        _targetRows.Add(new TargetTextRow { UnitId = unit.Id, Expression = display, Override = over });
+                    }
+                    Walk(unit.Children);
+                }
+            }
+            foreach (var module in project.Modules.Modules.Values.OrderBy(m => m.Id, StringComparer.Ordinal))
+                Walk(module.Units);
+        }
+        _targetMode = set.ProjectMode && _targetRows.Count > 0;
+        Title = _targetMode
+            ? "全部文本 · 目标单元文本（留空=原表达式；覆盖写入 hud-modules.hudmodules）"
+            : "全部文本 · 随模块保存（旧版 module.slot 文本覆盖）";
+        Width = 980;
         Height = 650;
         Background = EditorUi.Background;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        _rows = new ObservableCollection<TextRow>(_set.Text.Texts
-            .OrderBy(p => p.Key, StringComparer.Ordinal)
-            .Select(p => new TextRow { Key = p.Key, Value = p.Value }));
         _grid = new DataGrid
         {
-            ItemsSource = _rows,
             AutoGenerateColumns = false,
             CanUserAddRows = false,
             Background = EditorUi.Input,
@@ -90,20 +127,73 @@ public sealed class TextEditorWindow : Window
             GridLinesVisibility = DataGridGridLinesVisibility.Horizontal,
             Margin = new Thickness(12),
         };
-        _grid.Columns.Add(new DataGridTextColumn { Header = "Key（module.slot）", Binding = new System.Windows.Data.Binding(nameof(TextRow.Key)) { UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged }, Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
-        _grid.Columns.Add(new DataGridTextColumn { Header = "文本", Binding = new System.Windows.Data.Binding(nameof(TextRow.Value)) { UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged }, Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
+        if (_targetMode)
+        {
+            _grid.ItemsSource = _targetRows;
+            _grid.Columns.Add(new DataGridTextColumn
+            {
+                Header = "单元 ID（只读）",
+                Binding = new System.Windows.Data.Binding(nameof(TargetTextRow.UnitId)),
+                IsReadOnly = true,
+                Width = new DataGridLength(1.5, DataGridLengthUnitType.Star),
+            });
+            _grid.Columns.Add(new DataGridTextColumn
+            {
+                Header = "原表达式（只读；空白覆盖=使用原表达式）",
+                Binding = new System.Windows.Data.Binding(nameof(TargetTextRow.Expression)),
+                IsReadOnly = true,
+                Width = new DataGridLength(1.7, DataGridLengthUnitType.Star),
+            });
+            _grid.Columns.Add(new DataGridTextColumn
+            {
+                Header = "覆盖文本（字面量，留空=原样）",
+                Binding = new System.Windows.Data.Binding(nameof(TargetTextRow.Override))
+                {
+                    UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged,
+                },
+                Width = new DataGridLength(1.5, DataGridLengthUnitType.Star),
+            });
+        }
+        else
+        {
+            foreach (var pair in set.Text.Texts.OrderBy(p => p.Key, StringComparer.Ordinal))
+                _rows.Add(new TextRow { Key = pair.Key, Value = pair.Value });
+            _grid.ItemsSource = _rows;
+            _grid.Columns.Add(new DataGridTextColumn { Header = "Key（module.slot）", Binding = new System.Windows.Data.Binding(nameof(TextRow.Key)) { UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged }, Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
+            _grid.Columns.Add(new DataGridTextColumn { Header = "文本", Binding = new System.Windows.Data.Binding(nameof(TextRow.Value)) { UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged }, Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
+        }
 
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(12, 12, 12, 0) };
-        var add = EditorUi.Button("新增一行");
-        add.Click += (_, _) => _rows.Add(new TextRow());
-        var del = EditorUi.Button("删除选中");
-        del.Click += (_, _) => { if (_grid.SelectedItem is TextRow row) _rows.Remove(row); };
+        if (_targetMode)
+        {
+            var clear = EditorUi.Button("清空全部覆盖（恢复原表达式）");
+            clear.Click += (_, _) =>
+            {
+                foreach (var row in _targetRows) row.Override = "";
+                _grid.Items.Refresh();
+            };
+            bar.Children.Add(clear);
+            bar.Children.Add(new TextBlock
+            {
+                Text = "  AOA / IAS / FUEL 等标签与数值格式都在这里；例如把 \"IAS\" 改成 \"SPD\"，或把 fmt(...) 改成固定字面量。",
+                Foreground = EditorUi.Muted,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(4, 0, 0, 0),
+            });
+        }
+        else
+        {
+            var add = EditorUi.Button("新增一行");
+            add.Click += (_, _) => _rows.Add(new TextRow());
+            var del = EditorUi.Button("删除选中");
+            del.Click += (_, _) => { if (_grid.SelectedItem is TextRow row) _rows.Remove(row); };
+            bar.Children.Add(add);
+            bar.Children.Add(del);
+        }
         var save = EditorUi.Button("保存");
         save.Background = EditorUi.Accent;
         save.Foreground = new SolidColorBrush(Color.FromRgb(0x0D, 0x20, 0x18));
         save.Click += (_, _) => Save();
-        bar.Children.Add(add);
-        bar.Children.Add(del);
         bar.Children.Add(save);
 
         var root = new DockPanel();
@@ -115,13 +205,26 @@ public sealed class TextEditorWindow : Window
 
     private void Save()
     {
-        var texts = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var row in _rows)
+        if (_targetMode)
         {
-            var key = row.Key.Trim();
-            if (key.Length > 0) texts[key] = row.Value;
+            var targetIds = _targetRows.Select(r => r.UnitId).ToHashSet(StringComparer.Ordinal);
+            var texts = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var pair in _set.Text.Texts)
+                if (!targetIds.Contains(pair.Key)) texts[pair.Key] = pair.Value;
+            foreach (var row in _targetRows)
+                if (!string.IsNullOrEmpty(row.Override)) texts[row.UnitId] = row.Override;
+            _set.Text.Texts = texts;
         }
-        _set.Text.Texts = texts;
+        else
+        {
+            var texts = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var row in _rows)
+            {
+                var key = row.Key.Trim();
+                if (key.Length > 0) texts[key] = row.Value;
+            }
+            _set.Text.Texts = texts;
+        }
         var error = _set.SaveAll();
         if (error is not null)
         {
@@ -129,7 +232,10 @@ public sealed class TextEditorWindow : Window
             return;
         }
         WtHud.Customization.HudReloadSignal.Notify();
-        MessageBox.Show("文本已保存。", "全部文本", MessageBoxButton.OK, MessageBoxImage.Information);
+        var count = _targetMode ? _targetRows.Count(r => !string.IsNullOrEmpty(r.Override)) : _rows.Count;
+        MessageBox.Show(_targetMode
+            ? "文本已保存（" + count + " 条覆盖）；重启 HUD 后生效。"
+            : "文本已保存。", "全部文本", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 }
 

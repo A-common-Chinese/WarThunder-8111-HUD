@@ -17,6 +17,8 @@ public partial class App : System.Windows.Application
             string? applyStyle = null;
             string? importLayout = null;
             string? importColor = null;
+            string? importPackage = null;
+            string? restoreBackup = null;
             for (var i = 1; i < args.Length; i++)
             {
                 if (string.Equals(args[i], "--dir", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
@@ -27,6 +29,34 @@ public partial class App : System.Windows.Application
                     importLayout = args[++i];
                 else if (string.Equals(args[i], "--import-color", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
                     importColor = args[++i];
+                else if (string.Equals(args[i], "--import-package", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+                    importPackage = args[++i];
+                else if (string.Equals(args[i], "--restore-backup", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+                    restoreBackup = args[++i];
+            }
+            if (!string.IsNullOrWhiteSpace(restoreBackup))
+            {
+                try
+                {
+                    var pre = WtHud.UI.EditorWpf.OfficialStyleApplier.RestoreBackup(restoreBackup, dir);
+                    Console.WriteLine("backup restored: " + restoreBackup + " -> " + dir + " (pre-restore backup " + pre + ")");
+                    Shutdown(0);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine("restore failed: " + ex.Message);
+                    Shutdown(1);
+                }
+                return;
+            }
+            if (!string.IsNullOrWhiteSpace(importPackage))
+            {
+                var result = WtHud.UI.EditorWpf.OfficialStyleApplier.ImportPackage(importPackage, dir);
+                Console.WriteLine(result.Ok
+                    ? "package imported: " + result.Message + " -> " + dir + " (backup " + result.BackupDirectory + ")"
+                    : "package import failed: " + result.Message);
+                Shutdown(result.Ok ? 0 : 1);
+                return;
             }
             if (!string.IsNullOrWhiteSpace(importColor))
             {

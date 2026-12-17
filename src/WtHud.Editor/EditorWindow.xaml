@@ -177,15 +177,19 @@
               BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1" Padding="4,0">
             <MenuItem Header="文件">
                 <MenuItem Header="项目信息…" Click="OnProjectInfo" />
-                <MenuItem Header="保存项目" Click="OnSaveProject" />
-                <MenuItem Header="打开项目…" Click="OnOpenProject" />
+                <MenuItem Header="新建 HUD 项目…" Click="OnNewProject" />
+                <MenuItem Header="另存为 HUD 项目…" Click="OnSaveProjectAs" />
+                <MenuItem Header="打开 HUD 项目…" Click="OnOpenProject" />
+                <MenuItem Header="转换为 1.0 项目（另存为）…" Click="OnConvertToProject" />
+                <MenuItem Header="保存项目（布局 + 配置）" Click="OnSaveProject" />
+                <MenuItem Header="备份与恢复…" Click="OnBackupRestore" />
 
                 <Separator />
                 <MenuItem Header="导入布局…" Click="OnImportLayout" />
                 <MenuItem Header="导出配置">
-                    <MenuItem Header="完整配置…" Click="OnExportBundleFull" />
-                    <MenuItem Header="单文件包…" Click="OnExportPackage" />
-                    <MenuItem Header="自定义范围…" Click="OnExportBundleCustom" />
+                    <MenuItem Header="完整工程…（布局+模块+颜色+MFD/变量/单元/功能）" Click="OnExportBundleFull" />
+                    <MenuItem Header="单文件工程包…（.wthudpkg，含扩展）" Click="OnExportPackage" />
+                    <MenuItem Header="三件套自定义范围…（布局/模块/颜色）" Click="OnExportBundleCustom" />
                     <Separator />
                     <MenuItem Header="仅布局…" Click="OnExportLayout" />
                     <MenuItem Header="仅模块…" Click="OnExportModules" />
@@ -292,7 +296,13 @@
                                 <RowDefinition Height="*" />
                             </Grid.RowDefinitions>
                             <DockPanel Grid.Row="0" Margin="0,0,0,8">
-                                <TextBlock Text="预览基于已保存配置（WtHud.exe preview）" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="场景" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                    <ComboBox x:Name="PreviewScenarioBox" Width="128" Height="26" Margin="0,0,10,0" SelectionChanged="OnPreviewOptionChanged" />
+                                    <TextBlock Text="分辨率" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                    <ComboBox x:Name="PreviewSizeBox" Width="112" Height="26" Margin="0,0,10,0" SelectionChanged="OnPreviewOptionChanged" />
+                                    <TextBlock Text="WtHud.exe preview" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
+                                </StackPanel>
                                 <Button Content="刷新预览" Click="OnRefreshPreview" HorizontalAlignment="Right" Padding="10,4" />
                             </DockPanel>
                             <Border x:Name="PreviewBorder" Grid.Row="1" Background="#050C08" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
@@ -386,17 +396,19 @@
                                     <RowDefinition Height="*" />
                                 </Grid.RowDefinitions>
                                 <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
-                                    <Button Content="新增一行" Click="OnTextAdd" Margin="0,0,8,0" />
-                                    <Button Content="删除选中" Click="OnTextDelete" Margin="0,0,8,0" />
+                                    <Button x:Name="TextAddButton" Content="新增一行" Click="OnTextAdd" Margin="0,0,8,0" />
+                                    <Button x:Name="TextDeleteButton" Content="删除选中" Click="OnTextDelete" Margin="0,0,8,0" />
                                     <Button Content="保存文本" Click="OnTextSave" />
+                                    <TextBlock x:Name="TextModeHint" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="10,0,0,0" />
                                 </StackPanel>
                                 <DataGrid Grid.Row="1" x:Name="TextGrid" AutoGenerateColumns="False" CanUserAddRows="False"
                                           Background="{DynamicResource InputBrush}" Foreground="{DynamicResource TextBrush}"
                                           RowBackground="{DynamicResource InputBrush}" AlternatingRowBackground="{DynamicResource PanelAltBrush}"
                                           BorderBrush="{DynamicResource BorderStrongBrush}" GridLinesVisibility="Horizontal">
                                     <DataGrid.Columns>
-                                        <DataGridTextColumn Header="Key（module.slot）" Binding="{Binding Key, UpdateSourceTrigger=PropertyChanged}" Width="*" />
-                                        <DataGridTextColumn Header="文本" Binding="{Binding Value, UpdateSourceTrigger=PropertyChanged}" Width="*" />
+                                        <DataGridTextColumn Header="Key（旧文本 module.slot / 目标单元 ID）" Binding="{Binding Key, UpdateSourceTrigger=PropertyChanged}" Width="1.4*" />
+                                        <DataGridTextColumn Header="原表达式 / 来源（只读）" Binding="{Binding Source}" IsReadOnly="True" Width="1.6*" />
+                                        <DataGridTextColumn Header="文本 / 覆盖文本（目标单元留空=原表达式）" Binding="{Binding Value, UpdateSourceTrigger=PropertyChanged}" Width="1.3*" />
                                     </DataGrid.Columns>
                                 </DataGrid>
                             </Grid>

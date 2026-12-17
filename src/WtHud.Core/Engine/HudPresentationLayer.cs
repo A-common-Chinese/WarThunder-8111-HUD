@@ -20,6 +20,8 @@ public sealed class HudPresentationContext
     public double? AnimationTimeSeconds { get; init; }
     public HudThemeTokens? Theme { get; init; }
     public string FontFamily { get; init; } = "";
+    /// <summary>Literal text overrides keyed by unit id (hud-modules.hudmodules texts; used by the editor's 全部文本).</summary>
+    public IReadOnlyDictionary<string, string>? TextOverrides { get; init; }
 }
 
 /// <summary>
@@ -113,7 +115,12 @@ public sealed class HudPresentationLayer
     private static HudPrim TextPrim(HudUnit unit, HudPresentationContext context, double x, double y)
     {
         var text = unit.Text;
-        if (context.Eval is not null && unit.Data.TryGetValue("textExpression", out var expr)
+        if (context.TextOverrides is not null && context.TextOverrides.TryGetValue(unit.Id, out var overrideText))
+        {
+            // User literal override from 全部文本 (target unit labels/values); takes precedence over textExpression.
+            text = overrideText;
+        }
+        else if (context.Eval is not null && unit.Data.TryGetValue("textExpression", out var expr)
             && !string.IsNullOrWhiteSpace(expr.AsText()))
         {
             try
