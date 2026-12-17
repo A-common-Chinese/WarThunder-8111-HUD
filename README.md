@@ -129,8 +129,10 @@ configs/styles/布局1/colors/布局1 黄色.wthud-color.json
 ```
 
 布局1 是旧版数据目录（`hud-layout.json` + `hud-features.json` + 选一套颜色复制为
-`hud-color.json`），不要与 1.0 三件套混放；编辑器方式见
-[布局1说明](configs/styles/布局1/README.md)。
+`hud-color.json`），不要与 1.0 三件套混放。编辑器顶部「官方风格」按钮或
+`文件 → 官方风格 → 布局1 · 经典 → 绿/紫/黄` 可一键切回（自动备份当前数据，`hud-config.json` 不动）；
+CLI：`WtHud.Editor.exe --apply-style 布局1:紫色 --dir <数据目录>`。
+详见 [布局1说明](configs/styles/布局1/README.md)。
 
 ### 布局2（目标风格）
 
@@ -145,7 +147,13 @@ configs/styles/布局2/hud-modules.hudmodules
 configs/styles/布局2/hud-color.hudcolor
 ```
 
-使用：把三个文件放进全新 1.0 数据目录，或在编辑器 `文件 → 读取配置` 分别导入；
+使用：
+
+- **编辑器一键切换**：顶部「官方风格」按钮，或 `文件 → 官方风格 → 布局2 · 目标（新布局）`；
+  当前数据先备份到 `data\backup-style-时间戳\`，`hud-config.json` 不改动；
+- CLI：`WtHud.Editor.exe --apply-style 布局2 --dir <数据目录>`；
+- 或把三个文件放进全新 1.0 数据目录 / `文件 → 读取配置` 分别导入。
+
 `hud-config.json`（按键、玩家名、击落播报开关）保留本机设置，不随风格覆盖。
 详见 [布局2说明](configs/styles/布局2/README.md)。
 

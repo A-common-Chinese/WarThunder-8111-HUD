@@ -646,3 +646,9 @@ EditorDocument
   可关闭；默认 HUD 走引擎路径，parity 保持 OK。
 - 官方风格更名：布局1 = 经典（`legacyEngine` 引擎迁移），布局2 = 目标（1.0 工程）。
 - 旧格式目录只在编辑器“保存”时迁移：打开不写盘；保存前备份 `legacy-v1/`，`hud-config.json` 不动。
+
+
+### 官方风格入口（布局1/布局2）
+
+- 顶部 `官方风格` 按钮 + `文件 → 官方风格` 菜单；`OfficialStyleApplier` 统一处理备份/切换；
+  布局2 写 1.0 三件套，布局1 写旧布局+三色+features；`hud-config.json` 不动；CLI `--apply-style`。

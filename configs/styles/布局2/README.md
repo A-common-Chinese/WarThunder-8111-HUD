@@ -27,6 +27,12 @@ configs/styles/布局2/
 `hud-config.json`（按键、击落播报开关、玩家名等）属于本机设置，**不随风格发放**；需要击落播报时
 在设置里启用并填写玩家名即可，不会覆盖你的按键。
 
+## 在编辑器里一键切换
+
+顶部「官方风格」按钮或 `文件 → 官方风格` → 选择本风格（布局1 可选绿/紫/黄）。
+当前数据会先备份到 `data\backup-style-时间戳\`；`hud-config.json` 不改动。
+CLI：`WtHud.Editor.exe --apply-style 布局2 --dir <数据目录>`。
+
 ## 使用
 
 1. 全新 1.0 数据目录：把三个文件复制进去（文件名保持 `hud-layout.hudlayout` /

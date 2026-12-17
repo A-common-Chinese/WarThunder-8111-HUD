@@ -180,6 +180,15 @@
                 <MenuItem Header="保存项目" Click="OnSaveProject" />
                 <MenuItem Header="打开项目…" Click="OnOpenProject" />
                 <Separator />
+                <MenuItem Header="官方风格">
+                    <MenuItem Header="布局2 · 目标（新布局）" Tag="布局2" Click="OnApplyOfficialStyle" />
+                    <MenuItem Header="布局1 · 经典（引擎迁移）">
+                        <MenuItem Header="绿色" Tag="布局1:绿色" Click="OnApplyOfficialStyle" />
+                        <MenuItem Header="紫色" Tag="布局1:紫色" Click="OnApplyOfficialStyle" />
+                        <MenuItem Header="黄色" Tag="布局1:黄色" Click="OnApplyOfficialStyle" />
+                    </MenuItem>
+                </MenuItem>
+                <Separator />
                 <MenuItem Header="读取配置…" Click="OnImportConfig" />
                 <MenuItem Header="导出配置">
                     <MenuItem Header="完整配置…" Click="OnExportBundleFull" />
@@ -238,6 +247,7 @@
 
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="StyleButton" Style="{StaticResource SecondaryButton}" Content="官方风格" Margin="0,0,8,0" Click="OnStyleMenuClick" ToolTip="一键切换为官方风格：布局2 目标新布局 / 布局1 经典引擎迁移（会先备份当前数据，hud-config 不变）" />
                     <Button x:Name="UndoButton" Style="{StaticResource SecondaryButton}" Content="撤销" Margin="0,0,6,0" Click="OnUndo" IsEnabled="False" />
                     <Button x:Name="RedoButton" Style="{StaticResource SecondaryButton}" Content="重做" Margin="0,0,8,0" Click="OnRedo" IsEnabled="False" />
                     <Button Style="{StaticResource SecondaryButton}" Content="刷新预览" Margin="0,0,8,0" Click="OnRefreshPreview" />

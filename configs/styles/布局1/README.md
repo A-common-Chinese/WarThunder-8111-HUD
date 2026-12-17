@@ -17,6 +17,12 @@ configs/styles/布局1/
   布局1-绿色.png / 布局1-紫色.png / 布局1-黄色.png
 ```
 
+## 在编辑器里一键切换
+
+顶部「官方风格」按钮或 `文件 → 官方风格` → 选择本风格（布局1 可选绿/紫/黄）。
+当前数据会先备份到 `data\backup-style-时间戳\`；`hud-config.json` 不改动。
+CLI：`WtHud.Editor.exe --apply-style 布局1:紫色 --dir <数据目录>`。
+
 ## 使用
 
 布局1 是**旧版数据目录**（不是 1.0 工程）：请勿与 `hud-layout.hudlayout` 等新三件套混放，
