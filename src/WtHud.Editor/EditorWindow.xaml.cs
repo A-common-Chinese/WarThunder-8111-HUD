@@ -1860,6 +1860,7 @@ public sealed partial class EditorWindow : System.Windows.Window
         }, mono: true);
         PartParam("dashDeg", "虚线长（度，0=实线）", 0);
         PartParam("gapDeg", "虚线间隔（度）", 0);
+        PartParam("filled", "填充面（1/0；circle / box / 闭合 polyline）", 0);
         var currentShape = shapeSlot.Text?.Literal ?? "text";
         if (currentShape == "polyline")
         {

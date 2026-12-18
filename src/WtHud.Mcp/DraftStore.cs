@@ -200,7 +200,7 @@ internal sealed class DraftStore
         ["Line"] = new[] { "dxDeg", "dyDeg", "lineWidth", "color", "visibleExpression", "opacity", "glow", "glowWidth", "glowAlpha", "glowLayers" },
         ["Polyline"] = new[] { "points", "closed", "lineWidth", "rotationExpression", "dashDeg", "gapDeg", "filled", "color", "visibleExpression", "opacity", "glow", "glowWidth", "glowAlpha", "glowLayers" },
         ["Circle"] = new[] { "radiusDeg", "lineWidth", "filled", "color", "visibleExpression", "opacity", "glow", "glowWidth", "glowAlpha", "glowLayers" },
-        ["Box"] = new[] { "halfWidthDeg", "halfHeightDeg", "lineWidth", "color", "visibleExpression", "opacity", "glow", "glowWidth", "glowAlpha", "glowLayers" },
+        ["Box"] = new[] { "halfWidthDeg", "halfHeightDeg", "lineWidth", "filled", "color", "visibleExpression", "opacity", "glow", "glowWidth", "glowAlpha", "glowLayers" },
         ["Bracket"] = new[] { "halfWidthDeg", "halfHeightDeg", "lineWidth", "color", "visibleExpression", "opacity", "glow", "glowWidth", "glowAlpha", "glowLayers" },
         ["Marker"] = new[] { "onTape", "direction", "color", "visibleExpression", "opacity", "glow", "glowWidth", "glowAlpha", "glowLayers" },
         ["Tape"] = new[] { "orientation", "valueExpression", "value", "tickStep", "labelStep", "halfTickCount", "majorEvery", "pixelsPerUnit", "heightDeg", "min", "max", "lineWidth", "fontScale", "tickLenDeg", "majorTickLenDeg", "labelFormat", "labelGapDeg", "showUnit", "showCurrent", "showSecondary", "tickDir", "halfLengthPx", "showValueBox", "valueText", "valueBoxSide", "trendValue", "trendPxPerUnit", "trendMaxPx", "altIsRadar", "color", "visibleExpression", "opacity", "glow", "glowWidth", "glowAlpha", "glowLayers" },

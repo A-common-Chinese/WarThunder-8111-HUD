@@ -5428,6 +5428,47 @@ public static partial class Program
         Check("tape: explicit tickLenDeg / majorTickLenDeg change minor and major tick lengths",
             spans.Count >= 4 && spans.Count(s => Math.Abs(s - 40) < 0.01) >= 2 && spans.Count(s => Math.Abs(s - 60) < 0.01) >= 2);
 
+        // Filled surfaces: Filled reaches the renderer for Circle / Box / closed Polyline.
+        var fillCtx = new HudPresentationContext { WidthPx = 1280, HeightPx = 720, PxPerDeg = 16, LineWidth = 1.4, FontSize = 14 };
+        HudUnit FillUnit(HudUnitPrimitive primitive, Dictionary<string, HudValue> data) => new()
+        {
+            Id = "selftest.fill." + primitive, Source = "selftest.fill", Primitive = primitive,
+            Color = new HudColor(240, 180, 60, 160),
+            Data = new Dictionary<string, HudValue>(data, StringComparer.OrdinalIgnoreCase),
+        };
+        var fillCirclePrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[]
+        {
+            FillUnit(HudUnitPrimitive.Circle, new() { ["radiusDeg"] = HudValue.FromNumber(3), ["filled"] = HudValue.FromBool(true) }),
+        }, fillCtx, fillCirclePrims);
+        var fillBoxPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[]
+        {
+            FillUnit(HudUnitPrimitive.Box, new() { ["halfWidthDeg"] = HudValue.FromNumber(5), ["halfHeightDeg"] = HudValue.FromNumber(2), ["filled"] = HudValue.FromBool(true) }),
+        }, fillCtx, fillBoxPrims);
+        var fillPolyPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[]
+        {
+            FillUnit(HudUnitPrimitive.Polyline, new()
+            {
+                ["points"] = HudValue.FromText("0,0; 4,0; 2,3"), ["closed"] = HudValue.FromBool(true), ["filled"] = HudValue.FromBool(true),
+            }),
+        }, fillCtx, fillPolyPrims);
+        var openPolyPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[]
+        {
+            FillUnit(HudUnitPrimitive.Polyline, new()
+            {
+                ["points"] = HudValue.FromText("0,0; 4,0; 2,3"), ["closed"] = HudValue.FromBool(false), ["filled"] = HudValue.FromBool(true),
+            }),
+        }, fillCtx, openPolyPrims);
+        Check("fill: Circle/Box/closed Polyline expose Filled=true; open path is not filled",
+            fillCirclePrims.Any(p => p.Kind == HudPrimKind.Circle && p.Filled)
+            && fillBoxPrims.Any(p => p.Kind == HudPrimKind.Polyline && p.Filled && p.Closed)
+            && fillPolyPrims.Any(p => p.Kind == HudPrimKind.Polyline && p.Filled && p.Closed)
+            && openPolyPrims.Any(p => p.Kind == HudPrimKind.Polyline && !p.Filled && !p.Closed)
+            && !fillCirclePrims.Any(p => p.Filled && p.Width > 0 && p.Kind != HudPrimKind.Circle));
+
         var shapeLayout = WtHud.Customization.HudDefaults.CreateLayout();
         shapeLayout.Modules["test.poly"] = WtHud.Customization.HudCustomModuleTemplates.Create("test.poly", "polyline");
         shapeLayout.Modules["test.tape"] = WtHud.Customization.HudCustomModuleTemplates.Create("test.tape", "tape");

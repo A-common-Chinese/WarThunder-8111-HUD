@@ -147,8 +147,8 @@
 
 - `Text`：`textExpression`（表达式，如 `"\"G\"+fmt(ny,1)"`）、`fontScale`、`align`（`left|center|right`）、`fontWeight`、`color`、`visibleExpression`、`animation*`
 - `Line`：`dxDeg`、`dyDeg`、`lineWidth`
-- `Polyline`：`points`（`"x,y; x,y; ..."`，单位度）、`closed`（`"true"/"false"`）、`lineWidth`、`rotationExpression`
-- `Circle`：`radiusDeg`、`lineWidth`（可选填充/颜色等；以实际校验为准）
+- `Polyline`：`points`（`"x,y; x,y; ..."`，单位度）、`closed`（`"true"/"false"`，默认 true）、`lineWidth`、`rotationExpression`、`filled`（仅 closed=true 时填充为实心多边形）
+- `Circle`：`radiusDeg`、`lineWidth`、`filled`（true=实心圆面；默认只描边）
 - `Arc`（自由弧，圆心 = unit 位置）：`radiusDeg`、`startAngle`、`sweepAngle`（度；0=右，90=下，-90=上；正 sweep 顺时针）、`lineWidth`、`color`、`glow`、`opacity`
 - `ArcTape`（弧带）：见下节
 - `RingTape`（纵向立体圆环）：见 4.2
@@ -300,6 +300,8 @@
 - 几何：`radiusDeg=24`、`deflectionPx=360`（±25° 半角时左右列在屏幕中心两侧；可调）；
 - 编辑器选中模块根节点会出现「纵向圆环俯仰梯 · 共享参数」面板：俯仰表达式、显示半角、俯仰方向 `±1`、半径、偏转、三级刻度步长/长度/线宽、强调簇、标签、开关；改共享参数会同时写入左右两个元素。选中元素可看原始 RingTape 参数（高级）。
 - 数据仍是普通双 `RingTape` 单元，可继续和 `Arc` / `Tape` / `Text` 等组合；`selftest` 的 `ringLadder:` 断言覆盖镜像、强调簇、保存往返。
+
+> **填充面（`filled`）**：`Circle`、`Box`、闭合的 `Polyline` 设置 `filled: "true"` 后渲染为实心面（同一颜色/透明度，无描边）。当前是 fill-only；要“填充+描边”请放两个 unit：底层 `filled:true`，上层同几何 `filled:false`（可换/同色）。`Polyline` 的 `closed:false` 即使 `filled:true` 也不会填充（仍为折线）。`Line`/`Arc` 不支持填充。旧自定义图元 `circle` / `box` / 闭合 `polyline` 也有 `filled` 参数（1/0）。`HudDraw.Tape` 的中心指针三角形本来就是 `Filled=true`，现在会显示为实心。
 
 ## 5. 字段与表达式
 

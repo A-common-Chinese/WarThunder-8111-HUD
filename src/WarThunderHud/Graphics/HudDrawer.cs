@@ -66,7 +66,9 @@ public sealed class HudDrawer : IDisposable
                 if (p.Points.Count >= 1)
                 {
                     var c = new System.Numerics.Vector2((float)p.Points[0].X, (float)p.Points[0].Y);
-                    Target.DrawEllipse(new Ellipse(c, (float)p.Radius, (float)p.Radius), _brush, (float)p.Width);
+                    var ellipse = new Ellipse(c, (float)p.Radius, (float)p.Radius);
+                    if (p.Filled) Target.FillEllipse(ellipse, _brush);
+                    else Target.DrawEllipse(ellipse, _brush, (float)p.Width);
                 }
                 break;
 
@@ -85,12 +87,17 @@ public sealed class HudDrawer : IDisposable
         if (p.Points.Count < 2) return;
         using var geometry = _factory.CreatePathGeometry();
         using var sink = geometry.Open();
-        sink.BeginFigure(new System.Numerics.Vector2((float)p.Points[0].X, (float)p.Points[0].Y), FigureBegin.Hollow);
+        var fill = p.Filled && p.Closed && p.Points.Count >= 3;
+        sink.BeginFigure(new System.Numerics.Vector2((float)p.Points[0].X, (float)p.Points[0].Y),
+            fill ? FigureBegin.Filled : FigureBegin.Hollow);
         for (int i = 1; i < p.Points.Count; i++)
             sink.AddLine(new System.Numerics.Vector2((float)p.Points[i].X, (float)p.Points[i].Y));
         sink.EndFigure(p.Closed ? FigureEnd.Closed : FigureEnd.Open);
         sink.Close();
-        Target.DrawGeometry(geometry, _brush, (float)p.Width);
+        // Filled closed shapes render as solid surfaces; open paths keep their stroke.
+        // A filled shape is fill-only (put a second unfilled prim on top for an outline).
+        if (fill) Target.FillGeometry(geometry, _brush);
+        else Target.DrawGeometry(geometry, _brush, (float)p.Width);
     }
 
     private void DrawArc(HudPrim p)
@@ -170,5 +177,3 @@ public sealed class HudDrawer : IDisposable
         foreach (var f in _formats.Values) f.Dispose();
     }
 }
-
-

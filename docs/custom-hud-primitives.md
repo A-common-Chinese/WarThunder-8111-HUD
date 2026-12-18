@@ -357,3 +357,15 @@ $env:WT_PREVIEW_G="1.1"; $env:WT_PREVIEW_MACH="1.1"; $env:WT_PREVIEW_TAS="1360";
 ### 8.5 验证
 
 `selftest 820/820`：新增 ringLadder 5 条（镜像同高、±20 强调簇 8 条/两侧、模板、校验/转换、桥接/保存往返）、tape 1 条（显式刻度长度生效）。legacy fixture 预设预览 `ladder-preview*.png`（1280×720）显示左右镜像 20..-20、径向内伸横杆、±20 强调簇；MCP 冒烟 30/30。
+
+
+## 9. 填充面（`filled`）渲染
+
+- `HudDrawer` 消费 `HudPrim.Filled`：
+  - `Circle`：`Target.FillEllipse`（实心圆面）；未填时仍 `DrawEllipse` 描边；
+  - `Polyline`（含 `Box`，Box 生成闭合 Polyline）：`filled && closed && 点数≥3` 时用 `FigureBegin.Filled` + `Target.FillGeometry`；否则描边；
+  - `Line` / `Arc` / `Text` 不填充；`ArcTape`/`RingTape` 的线状图元不参与填充。
+- 语义：目前为 **fill-only**（填充面不画描边）；需要填充+描边用两个 unit 叠放（底 filled:true，顶 filled:false）。`closed:false` 的 Polyline 即使 `filled:true` 也不填充。
+- 数据键：`Circle.filled`、`Box.filled`、`Polyline.filled`（`true/false` 或 `1/0`）；旧自定义图元 `shape=circle/box/polyline` 支持 `filled` 参数（1/0），编辑器 Inspector 通用行「填充面（1/0）」。
+- `HudDraw.Tape` 的固定指针三角形（`Filled=true`）现在显示为实心；其他既有图元默认未开启 `filled`，不受影响。
+- 验证：selftest 821/821（`fill:` 断言检查 Circle/Box/闭合 Polyline 的 `Filled` 传播、开折线不填充）；MCP draft `fill-test` 预览 `fill-preview2.png` 可见实心圆、实心矩形、实心五边形与对应描边对比。

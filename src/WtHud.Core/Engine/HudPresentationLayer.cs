@@ -242,6 +242,8 @@ public sealed class HudPresentationLayer
             SlotId = unit.Id,
             Kind = HudPrimKind.Polyline,
             Width = UnitValue(unit, "lineWidth", context.LineWidth),
+            Filled = unit.Data.TryGetValue("filled", out var filled) && filled.AsBool(),
+            Closed = true,
             Color = EffectiveColor(unit, context),
             Points =
             {
@@ -686,7 +688,7 @@ public sealed class HudPresentationLayer
             SlotId = unit.Id,
             Kind = HudPrimKind.Polyline,
             Width = width,
-            Filled = unit.Data.TryGetValue("filled", out var filled) && filled.AsBool(),
+            Filled = closed && unit.Data.TryGetValue("filled", out var filled) && filled.AsBool(),
             Closed = closed,
             Color = color,
         };

@@ -741,7 +741,7 @@ public sealed class HudGeometry
                 }, slot);
             }
         }
-        void AddPolylinePoints(IReadOnlyList<(double X, double Y)> points, double lw, bool closed, string slot = "shape")
+        void AddPolylinePoints(IReadOnlyList<(double X, double Y)> points, double lw, bool closed, string slot = "shape", bool filled = false)
         {
             if (points.Count < 2) return;
             if (dashPx > 0.01 && gapPx > 0.01)
@@ -755,7 +755,7 @@ public sealed class HudGeometry
                 }
                 return;
             }
-            var prim = new HudPrim { Kind = HudPrimKind.Polyline, Width = lw, Color = color, Closed = closed };
+            var prim = new HudPrim { Kind = HudPrimKind.Polyline, Width = lw, Color = color, Closed = closed, Filled = filled && closed };
             foreach (var (x, y) in points)
             {
                 var (rx, ry) = Rot(x, y);
@@ -786,7 +786,7 @@ public sealed class HudGeometry
                 break;
             case "circle":
                 Add(new HudPrim { Kind = HudPrimKind.Circle, Radius = radius, Width = lineWidth,
-                    Color = color, Points = { (px, py) } }, "shape");
+                    Filled = Param("filled", 0) > 0.5, Color = color, Points = { (px, py) } }, "shape");
                 break;
             case "cross":
                 AddDashLine(px - width / 2, py, px + width / 2, py, lineWidth);
@@ -797,13 +797,13 @@ public sealed class HudGeometry
                 {
                     (px - width / 2, py - height / 2), (px + width / 2, py - height / 2),
                     (px + width / 2, py + height / 2), (px - width / 2, py + height / 2),
-                }, lineWidth, closed: true);
+                }, lineWidth, closed: true, filled: Param("filled", 0) > 0.5);
                 break;
             case "polyline":
             {
                 var pts = ParsePointList(SlotText("points"));
                 var closed = Param("closed", 0) > 0.5;
-                AddPolylinePoints(pts, lineWidth, closed);
+                AddPolylinePoints(pts, lineWidth, closed, filled: closed && Param("filled", 0) > 0.5);
                 break;
             }
             case "tape":
@@ -3264,7 +3264,6 @@ public sealed class HudGeometry
         _ = pxDeg;
     }
 }
-
 
 
 
