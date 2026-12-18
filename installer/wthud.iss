@@ -1,9 +1,9 @@
-; WtHud per-user installer (Inno Setup 6)
+﻿; WtHud per-user installer (Inno Setup 6)
 ; Build app files first: scripts\build-release.ps1
 ; Expects dist\installer\app\ to contain the framework-dependent publish output.
 
 #ifndef MyVersion
-  #define MyVersion "0.7.4"
+  #define MyVersion "1.0.0"
 #endif
 
 [Setup]

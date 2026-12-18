@@ -8,7 +8,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>WtHud.Mcp</AssemblyName>
     <RootNamespace>WtHud.Mcp</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>1.0.0</Version>
     <UseWindowsForms>true</UseWindowsForms>
     <InvariantGlobalization>true</InvariantGlobalization>
     <ApplicationIcon>..\WarThunderHud\Resources\wthud.ico</ApplicationIcon>

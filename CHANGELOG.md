@@ -1,3 +1,11 @@
+# WtHud 1.0.0-rc.1（Pre-release，2026-12-18）
+
+首个 1.0.0 预发布版，用于验证 1.0 自定义工程引擎、新官方布局 **FFR-41MR**、燃油环表/告警变色，以及针对 0.7.4 反馈的**航向缺失兜底**。下方 `Unreleased` 条目均包含在本预发布中；1.0.0 正式版前的最后验证请以本包为准。
+
+- 版本：csproj（HUD/Core/Editor/MCP）→ `1.0.0`；发布脚本/安装器默认版本 → `1.0.0`；发布包 `WtHud-1.0.0-rc.1-portable-win-x64.zip` + `WtHud-1.0.0-rc.1-setup.exe`（`dist/release-v1.0.0-rc.1/`）。验证：portable selftest 831/831；portable preview 961 prims（`WT_PREVIEW_NO_HDG=1` → 861，航向环隐藏）；安装器静默安装到临时目录并通过卸载验证；zip 含 FFR-41MR 6 个文件、不含 data。
+- 预览：`WT_PREVIEW_NO_HDG=1` 模拟无航向；默认 `HasHeading=true`（修复合入 visibleExpression 后预览航向环被误隐藏）。
+- 更新器：`UpdateVersion.IsNewer` 允许稳定版覆盖同号本地预发布（`1.0.0-rc.1 → 1.0.0`）；`GitHubUpdater` 改用同一规则（避免把 rc 当新版或漏掉正式版）；selftest 新增断言。
+
 ## Unreleased — 航向缺失兜底（compass missing → 地图航迹角；无数据隐藏）
 
 - 报告分析（0.7.4 build 日志 3 份）：303 条快照全部 `hasHdg=False/Hdg 0.0`；早期 `state=True ind=False map=False` 为 8111 HALF-READY；新对局 `saab_jas39e` 后 `ind=True map=True` 但 `/indicators` 无 compass/attitude（pitch/bank n/a，att=Estimated）；另发现 14:58:50 重复启动了第二个 overlay（日志占用/热键注册失败）。

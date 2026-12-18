@@ -91,7 +91,7 @@ compliance/
 每个 Release 都附带 `SHA256.txt`。下载后可以校验：
 
 ```powershell
-Get-FileHash .\WtHud-0.7.4-setup.exe -Algorithm SHA256
+Get-FileHash .\WtHud-1.0.0-rc.1-setup.exe -Algorithm SHA256
 ```
 
 结果应与 `SHA256.txt` 中对应文件一致。
@@ -765,7 +765,7 @@ Extract into any standalone directory and run `FlightLog.exe`. Reports are writt
 Each release includes `SHA256.txt`:
 
 ```powershell
-Get-FileHash .\WtHud-0.7.4-setup.exe -Algorithm SHA256
+Get-FileHash .\WtHud-1.0.0-rc.1-setup.exe -Algorithm SHA256
 ```
 
 The result should match the entry in `SHA256.txt`.

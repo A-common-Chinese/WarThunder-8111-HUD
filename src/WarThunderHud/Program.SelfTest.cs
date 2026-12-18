@@ -3664,6 +3664,10 @@ public static partial class Program
         Check("update: prerelease versions are ignored",
             !WtHud.Update.UpdateVersion.IsNewer("0.7.1-beta", "0.7.0")
             && !WtHud.Update.UpdateVersion.IsNewer("0.7.1-rc.1", "0.7.0"));
+        Check("update: same-version stable supersedes local pre-release",
+            WtHud.Update.UpdateVersion.IsNewer("1.0.0", "1.0.0-rc.1")
+            && !WtHud.Update.UpdateVersion.IsNewer("1.0.0-rc.2", "1.0.0-rc.1")
+            && !WtHud.Update.UpdateVersion.IsNewer("1.0.0", "1.0.0"));
         Check("update: invalid manifest signature is rejected",
             !WtHud.Update.UpdateVerifier.VerifyManifest(new byte[] { 1, 2, 3 }, new byte[64]));
 

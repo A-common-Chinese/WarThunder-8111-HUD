@@ -6170,6 +6170,9 @@ public static partial class Program
             Valid = true,
             InFlight = true,
             VehicleType = "j_16",
+            // Preview normally has a compass; WT_PREVIEW_NO_HDG=1 tests the no-heading state
+            // (compass-less / half-ready 8111) where heading-dependent units must hide.
+            HasHeading = Environment.GetEnvironmentVariable("WT_PREVIEW_NO_HDG") != "1",
             IasKmh = EnvPreview("WT_PREVIEW_IAS", 912),
             TasKmh = EnvPreview("WT_PREVIEW_TAS", 1044),
             Mach = EnvPreview("WT_PREVIEW_MACH", 0.87),
@@ -7757,6 +7760,5 @@ public static partial class Program
         thread.Join();
         return 0;
     }}
-
 
 

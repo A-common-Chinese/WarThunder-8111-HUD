@@ -60,9 +60,11 @@ public static class UpdateVersion
 
     public static bool IsNewer(string? remote, string? current)
     {
-        if (!TryParse(remote, out var r, out var pre) || pre) return false;
-        if (!TryParse(current, out var c, out _)) return false;
-        return r > c;
+        if (!TryParse(remote, out var r, out var remotePre) || remotePre) return false;
+        if (!TryParse(current, out var c, out var currentPre)) return false;
+        // A stable release supersedes a pre-release of the same numeric version, e.g.
+        // 1.0.0-rc.1 → 1.0.0 must be offered; a newer stable always wins as usual.
+        return r > c || (r == c && currentPre);
     }
 }
 

@@ -1,4 +1,4 @@
-﻿// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 A-common-Chinese
 // This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3.0 or later.
 
@@ -31,7 +31,9 @@ public static class GitHubUpdater
                 return new Result(false, "", "no-tag");
 
             var latest = tag.TrimStart('v', 'V');
-            return Compare(latest, currentVersion) > 0
+            // Shared semver-ish rule: ignore pre-release remotes, but let a stable release
+            // supersede a same-version local rc (1.0.0-rc.1 → 1.0.0).
+            return WtHud.Update.UpdateVersion.IsNewer(latest, currentVersion)
                 ? new Result(true, latest, "newer")
                 : new Result(true, latest, "current");
         }
