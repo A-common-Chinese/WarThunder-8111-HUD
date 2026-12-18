@@ -3948,13 +3948,64 @@ public static partial class Program
                 WtHud.Bus.HudControlBus.EffectiveBool(officialBus, "show_fpm") == unusedBefore
                 && WtHud.Bus.HudControlBus.EffectiveBool(officialBus, "show_hud"));
             Check("official mfd: display entries are second-level submenus; shared switches live inside",
-                officialDoc.FindPage("page.display")!.Items.Count == 10
+                officialDoc.FindPage("page.display")!.Items.Count == 14
                 && officialDoc.FindPage("page.display")!.Items.All(i => i.Kind == "Submenu" && !string.IsNullOrWhiteSpace(i.SubPageId))
                 && officialDoc.FindPage("mfdp.display.switches")!.Items.Any(i => i.ControlId == "show_hud")
                 && officialDoc.FindPage("mfdp.display.attitude")!.Items.Any(i => i.ControlId == "show_fpm")
                 && officialDoc.FindPage("mfdp.display.attitude")!.Items.Any(i => i.ControlId == "show_pitch_ladder")
                 && officialDoc.FindPage("mfdp.display.nav")!.Items.Any(i => i.ControlId == "show_splash")
+                && officialDoc.FindPage("mfdp.display.units")!.Items.Any(i => i.LabelKey == "row.speedUnit")
+                && officialDoc.FindPage("mfdp.display.params")!.Items.Any(i => i.LabelKey == "row.fov")
+                && officialDoc.FindPage("mfdp.display.calibration")!.Items.Any(i => i.LabelKey == "row.rollCoupleMode")
+                && officialDoc.FindPage("mfdp.display.switches")!.Items.Any(i => i.LabelKey == "row.formationOnly")
+                && officialDoc.FindPage("mfdp.display.switches")!.Items.Any(i => i.LabelKey == "row.aimRmb")
+                && officialDoc.FindPage("mfdp.display.heading")!.Items.Any(i => i.LabelKey == "row.tapeRadar")
+                && officialDoc.FindPage("mfdp.display.nav")!.Items.Any(i => i.LabelKey == "row.mapFlip")
+                && officialDoc.FindPage("mfdp.records.settings")!.Items.Any(i => i.LabelKey == "row.recEnabled")
+                && officialDoc.FindPage("mfdp.functions.datalink")!.Items.Any(i => i.LabelKey == "row.dataLinkLeadId")
+                && officialDoc.FindPage("mfdp.values.units") is null
+                && officialDoc.FindPage("mfdp.values.display") is null
+                && officialDoc.FindPage("mfdp.values.attitude") is null
+                && officialDoc.FindPage("mfdp.functions.other") is null
                 && officialDoc.Pages.Where(p => !string.IsNullOrEmpty(p.ParentTitleKey)).All(p => p.ParentTitleKey is not null && officialDoc.FindPage(p.ParentTitleKey) is not null));
+            var oldIa = new HudPageDocument { Id = "000000000000.00000000" };
+            oldIa.Pages.Add(new HudPageRecord { Id = "page.quick", TitleKey = "page.quick", TitleText = "快捷", MenuKey = "page.quick" });
+            oldIa.Pages.Add(new HudPageRecord
+            {
+                Id = "page.values", TitleKey = "page.values", TitleText = "数值", MenuKey = "page.values",
+                Items = { new HudPageItemRecord { Id = "page.values.menu", LabelKey = "menu.mfdp.values.units", Kind = "Submenu", SubPageId = "mfdp.values.units" } },
+            });
+            oldIa.Pages.Add(new HudPageRecord
+            {
+                Id = "page.functions", TitleKey = "page.functions", TitleText = "功能", MenuKey = "page.functions",
+                Items = { new HudPageItemRecord { Id = "page.functions.menu", LabelKey = "menu.mfdp.functions.other", Kind = "Submenu", SubPageId = "mfdp.functions.other" } },
+            });
+            oldIa.Pages.Add(new HudPageRecord
+            {
+                Id = "mfdp.values.units", TitleKey = "mfdp.values.units", TitleText = "单位制", ParentTitleKey = "page.values",
+                Items =
+                {
+                    new HudPageItemRecord
+                    {
+                        Id = "mfdp.values.units.row.speedUnit", LabelKey = "row.speedUnit", LabelText = "我的速度单位",
+                        Kind = "Enum", ControlId = "speed_unit", BindingKey = "row.speedUnit", Choices = new[] { "unit.kmh", "unit.kt" },
+                    },
+                },
+            });
+            oldIa.Pages.Add(new HudPageRecord { Id = "mfdp.functions.other", TitleKey = "mfdp.functions.other", TitleText = "其他功能", ParentTitleKey = "page.functions" });
+            oldIa.Pages.Add(new HudPageRecord
+            {
+                Id = "custom.mine", TitleKey = "custom.mine", TitleText = "我的页面", MenuText = "我的页面", MenuKey = "custom.mine",
+                Items = { new HudPageItemRecord { Id = "custom.mine.row", LabelKey = "row.custom", LabelText = "我的行", Kind = "ReadOnly" } },
+            });
+            var iaMigrated = WtHud.UI.Mfd.MfdOfficialLayout.UpgradeNewTree(oldIa);
+            var iaUnitRow = oldIa.FindPage("mfdp.display.units")?.Items.FirstOrDefault(i => i.LabelKey == "row.speedUnit");
+            Check("official mfd IA migration: old six-page doc moves rows, keeps overrides and custom pages",
+                iaMigrated
+                && iaUnitRow is not null && iaUnitRow.LabelText == "我的速度单位" && iaUnitRow.ControlId == "speed_unit"
+                && oldIa.FindPage("mfdp.values.units") is null && oldIa.FindPage("mfdp.functions.other") is null
+                && oldIa.FindPage("custom.mine")?.Items.Any(i => i.LabelKey == "row.custom") == true
+                && !WtHud.UI.Mfd.MfdOfficialLayout.UpgradeNewTree(oldIa));
             // MFD SAVE copies the working HudConfig and calls Save(): a stale legacy field must not
             // overwrite a shared bus control that was toggled through a bus-bound MFD row.
             var syncBus = new WtHud.Bus.HudBusFile();
@@ -3998,7 +4049,7 @@ public static partial class Program
             var quickHud = treeEff[0].Items[0];
             quickHud.SetBool!(new HudConfig(), false);
             Check("mfd tree: second-level display entry resolves switches and quick toggle shares bus state",
-                treeSwitches.Items.Count == 6 && treeSwitches.Items[0].LabelKey == "row.show_hud"
+                treeSwitches.Items.Count == 9 && treeSwitches.Items[0].LabelKey == "row.show_hud"
                 && !WtHud.Bus.HudControlBus.EffectiveBool(WtHud.Bus.HudControlBus.LoadOrCreate(treeDir), "show_hud")
                 && !treeSwitches.Items[0].GetBool!(new HudConfig()));
             var quickClassic = treeEff[0].Items[2];
@@ -4028,7 +4079,7 @@ public static partial class Program
                     if (sub is null || (sub.Items.Count == 0 && !special)) emptySecondLevel.Add(entry.LabelKey);
                 }
             Check("mfd tree: every second-level entry resolves to rows (动态快照/记录页除外)",
-                secondLevelCount >= 32 && emptySecondLevel.Count == 0);
+                secondLevelCount >= 33 && emptySecondLevel.Count == 0);
         }
         finally
         {

@@ -88,42 +88,43 @@ public static class MfdOfficialLayout
         new() { Id = QuickId, Title = "快捷", Subs = Array.Empty<SubSpec>() },
         new() { Id = DisplayId, Title = "显示", Subs = new[]
         {
-            new SubSpec { Id = "mfdp.display.switches", Title = "显示开关", Rows = new[] { R(E, "row.show_hud"), R(D, "row.hideCockpit"), R(D, "row.hideNose"), R(D, "row.hideGround"), R(D, "row.extrapolate"), R(C, "row.tapeRadar") } },
+            new SubSpec { Id = "mfdp.display.switches", Title = "显示开关", Rows = new[] { R(E, "row.show_hud"), R(D, "row.hideCockpit"), R(D, "row.hideNose"), R(D, "row.hideGround"), R(D, "row.groundSpeed"), R(D, "row.groundDelay"), R(D, "row.extrapolate"), R(F, "row.formationOnly"), R(C, "row.aimRmb") } },
             new SubSpec { Id = "mfdp.display.attitude", Title = "姿态元素", Rows = Rows(E, "row.show_fpm", "row.show_pitch_ladder", "row.show_horizon", "row.show_bank_scale", "row.show_w", "row.show_nose_ref") },
-            new SubSpec { Id = "mfdp.display.heading", Title = "航向 · 速度 · 高度", Rows = Rows(E, "row.show_heading", "row.show_speed", "row.show_alt") },
-            new SubSpec { Id = "mfdp.display.fuel", Title = "燃油 · AOA", Rows = Rows(E, "row.show_fuel", "row.show_aoa") },
+            new SubSpec { Id = "mfdp.display.heading", Title = "航向 · 速度 · 高度", Rows = new[] { R(E, "row.show_heading"), R(E, "row.show_speed"), R(E, "row.show_alt"), R(C, "row.tapeRadar") } },
+            new SubSpec { Id = "mfdp.display.fuel", Title = "燃油 · AOA", Rows = new[] { R(E, "row.show_fuel"), R(E, "row.show_aoa"), R(C, "row.aoaIndexer") } },
             new SubSpec { Id = "mfdp.display.data", Title = "数据元素", Rows = Rows(E, "row.show_data_block", "row.show_g", "row.show_mach", "row.show_tas", "row.show_accel", "row.show_vy") },
-            new SubSpec { Id = "mfdp.display.nav", Title = "导航与提示", Rows = Rows(E, "row.show_nav", "row.show_edge", "row.show_notice", "row.show_splash") },
+            new SubSpec { Id = "mfdp.display.nav", Title = "导航与提示", Rows = new[] { R(E, "row.show_nav"), R(E, "row.show_edge"), R(E, "row.show_notice"), R(E, "row.show_splash"), R(DG, "row.mapFlip") } },
             new SubSpec { Id = "mfdp.display.alerts", Title = "告警显示", Rows = Rows(E, "row.show_alert_overspeed", "row.show_alert_aoa", "row.show_alert_stall", "row.show_alert_sinkrate", "row.show_alert_pullup", "row.show_alert_bingo", "row.show_alert_status") },
             new SubSpec { Id = "mfdp.display.pod", Title = "吊舱 / 导引头", Rows = Rows(D, "row.podViewEnabled", "row.podViewCount", "row.seekerViewEnabled") },
-            new SubSpec { Id = "mfdp.display.fx", Title = "显示效果", Rows = Rows(D, "row.configDebug", "row.playerName") },
+            new SubSpec { Id = "mfdp.display.formation", Title = "编队显示", Rows = Rows(FW, "row.leadIcon", "row.fCallsign") },
+            new SubSpec { Id = "mfdp.display.units", Title = "单位制", Rows = new[] { R(D, "row.speedUnit"), R(D, "row.lengthUnit"), R(C, "row.radarAltUnit") } },
+            new SubSpec { Id = "mfdp.display.calibration", Title = "姿态与校准", Rows = new[] { R(C, "row.pitchzero"), R(C, "row.rollCoupleMode"), R(C, "row.rollCouple"), R(C, "row.bankSign"), R(C, "row.pitchSign"), R(C, "row.pitchSignRedetect"), R(C, "row.bankTrim"), R(C, "row.fpmTrim") } },
+            new SubSpec { Id = "mfdp.display.params", Title = "显示参数", Rows = new[] { R(D, "row.fov"), R(D, "row.yoff"), R(D, "row.ladderOffset"), R(D, "row.holeX"), R(D, "row.holeY"), R(D, "row.hole"), R(D, "row.endurance") } },
+            new SubSpec { Id = "mfdp.display.fx", Title = "显示效果", Rows = new[] { R(D, "row.configDebug"), R(D, "row.playerName"), R(DG, "row.debugShowAll") } },
             new SubSpec { Id = "mfdp.display.panel", Title = "面板与语言", Rows = Rows(P, "row.inkColor", "row.accentColor", "row.mfdScale", "row.mfdCompact", "lang.panel", "lang.screen", "lang.alerts", "lang.follow", "lang.reset") },
         } },
         new() { Id = ValuesId, Title = "数值", Subs = new[]
         {
-            new SubSpec { Id = "mfdp.values.units", Title = "单位制", Rows = Rows(D, "row.speedUnit", "row.lengthUnit") },
-            new SubSpec { Id = "mfdp.values.display", Title = "显示参数", Rows = Rows(D, "row.fov", "row.yoff", "row.ladderOffset", "row.holeX", "row.holeY", "row.hole", "row.groundSpeed", "row.groundDelay", "row.endurance") },
             new SubSpec { Id = "mfdp.values.alerts", Title = "告警阈值", Rows = Rows(A, "row.stallAoa", "row.spaaRange", "row.aoaWarn", "row.overspeedMach", "row.overspeedIas", "row.pullUp", "row.sinkRate", "row.bingo", "row.afAlert", "row.edgeMargin") },
-            new SubSpec { Id = "mfdp.values.attitude", Title = "姿态与校准", Rows = Rows(C, "row.pitchzero", "row.rollCoupleMode", "row.rollCouple", "row.bankSign", "row.pitchSign", "row.pitchSignRedetect", "row.aoaIndexer", "row.bankTrim", "row.fpmTrim", "row.radarAltUnit") },
             new SubSpec { Id = "mfdp.values.formation", Title = "编队基础", Rows = new[] { R(F, "row.role"), R(FS, "row.fShape"), R(FS, "row.fSlot"), R(FS, "row.fSpacing"), R(FS, "row.fSlant"), R(FS, "row.fMargin"), R(FS, "row.wingSide"), R(FS, "row.fWingOffset"), R(FS, "row.fStationBack"), R(FS, "row.fUpM"), R(F, "row.fDoneHold"), R(F, "row.fDoneBand"), R(F, "row.fDropBand") } },
-            new SubSpec { Id = "mfdp.values.wing", Title = "编队翼机", Rows = Rows(FW, "row.leadIcon", "row.fCallsign", "row.dataLinkLeadId", "row.dataLinkLeadState", "row.fAlignDeg", "row.fSteadyDeg", "row.fSteadyKmh", "row.fVertFirst", "row.fVertGate", "row.fVertMax", "row.fFarRange", "row.fKp", "row.fKpNear", "row.fKi", "row.fKv", "row.fBlendM", "row.fTau", "row.fLeadMin", "row.fLeadMax", "row.formationWarnG", "row.fMaxRatio", "row.fMinRatio") },
-            new SubSpec { Id = "mfdp.values.lead", Title = "编队长机与转向", Rows = new[] { R(FL, "row.leadHeading"), R(FL, "row.leadMach"), R(FL, "row.dataLinkWings"), R(FT, "row.turnG"), R(FT, "row.turnTol"), R(FT, "row.turnBank"), R(FT, "row.turnStatus"), R(FT, "row.turnWing") } },
+            new SubSpec { Id = "mfdp.values.wing", Title = "编队翼机", Rows = Rows(FW, "row.fAlignDeg", "row.fSteadyDeg", "row.fSteadyKmh", "row.fVertFirst", "row.fVertGate", "row.fVertMax", "row.fFarRange", "row.fKp", "row.fKpNear", "row.fKi", "row.fKv", "row.fBlendM", "row.fTau", "row.fLeadMin", "row.fLeadMax", "row.formationWarnG", "row.fMaxRatio", "row.fMinRatio") },
+            new SubSpec { Id = "mfdp.values.lead", Title = "编队长机与转向", Rows = new[] { R(FL, "row.leadHeading"), R(FL, "row.leadMach"), R(FT, "row.turnG"), R(FT, "row.turnTol"), R(FT, "row.turnBank"), R(FT, "row.turnStatus"), R(FT, "row.turnWing") } },
         } },
         new() { Id = FunctionsId, Title = "功能", Subs = new[]
         {
-            new SubSpec { Id = "mfdp.functions.formation", Title = "编队辅助", Rows = new[] { R(F, "row.formation"), R(F, "row.formationOnly"), R(FW, "row.fLeadFeed"), R(FL, "row.formationOmni"), R(FT, "row.turnBcast") } },
-            new SubSpec { Id = "mfdp.functions.datalink", Title = "数据链", Rows = Rows(DC, "row.dataLinkOn", "row.fMapOnly", "row.dataLinkPeer", "row.dataLinkPeerNow", "row.dataLinkId") },
+            new SubSpec { Id = "mfdp.functions.formation", Title = "编队辅助", Rows = new[] { R(F, "row.formation"), R(FW, "row.fLeadFeed"), R(FL, "row.formationOmni"), R(FT, "row.turnBcast") } },
+            new SubSpec { Id = "mfdp.functions.datalink", Title = "数据链", Rows = new[] { R(DC, "row.dataLinkOn"), R(DC, "row.fMapOnly"), R(DC, "row.dataLinkPeer"), R(DC, "row.dataLinkPeerNow"), R(DC, "row.dataLinkId"), R(FW, "row.dataLinkLeadId"), R(FW, "row.dataLinkLeadState") } },
             new SubSpec { Id = "mfdp.functions.dlstatus", Title = "数据链状态", Rows = Rows(DLS, "row.apiHealth", "row.dataLinkRole", "row.dataLinkState", "row.dataLinkNodes", "row.dataLinkTeam", "row.dataLinkWings", "row.dataLinkPort", "row.dataLinkDesc") },
             new SubSpec { Id = "mfdp.functions.dlcfg", Title = "配置传递", Rows = Rows(DCF, "row.cfgBroadcast", "row.cfgExport", "row.cfgImport") },
             new SubSpec { Id = "mfdp.functions.dlinbox", Title = "配置收件箱", DynamicOldId = DCI },
-            new SubSpec { Id = "mfdp.functions.other", Title = "其他功能", Rows = Rows(C, "row.aimRmb") },
         } },
         new() { Id = RecordsId, Title = "记录", Subs = new[]
         {
             new SubSpec { Id = "page.snapshots", Title = "快照", DynamicOldId = "page.snapshots" },
             new SubSpec { Id = "page.flightlog", Title = "飞行记录", DynamicOldId = "page.flightlog" },
             new SubSpec { Id = "page.airframe", Title = "机型", DynamicOldId = "page.airframe" },
-            new SubSpec { Id = "mfdp.records.diag", Title = "诊断", Rows = new[] { R(DG, "row.diagState"), R(DG, "row.diagInd"), R(DG, "row.diagMap"), R(DG, "row.diagInfo"), R(DG, "row.version"), R(DG, "row.mapFlip"), R(DG, "row.stallMem"), R(DG, "row.pitchMem"), R(DG, "row.dupKeys"), R(DG, "row.debugShowAll"), R(DG, "row.copyDiag"), R(DG, "row.update"), R(DG, "row.checkUpdate"), R(DG, "row.recEnabled"), R(DG, "row.recKeep"), R(C, "row.source") } },
+            new SubSpec { Id = "mfdp.records.settings", Title = "记录设置", Rows = new[] { R(DG, "row.recEnabled"), R(DG, "row.recKeep") } },
+            new SubSpec { Id = "mfdp.records.diag", Title = "诊断", Rows = new[] { R(DG, "row.diagState"), R(DG, "row.diagInd"), R(DG, "row.diagMap"), R(DG, "row.diagInfo"), R(DG, "row.version"), R(DG, "row.stallMem"), R(DG, "row.pitchMem"), R(DG, "row.dupKeys"), R(DG, "row.copyDiag"), R(DG, "row.update"), R(DG, "row.checkUpdate"), R(C, "row.source") } },
         } },
         new() { Id = KeysId, Title = "键位", Subs = new[]
         {
@@ -250,6 +251,14 @@ public static class MfdOfficialLayout
     {
         if (!IsNewLayout(doc)) return false;
         var changed = false;
+        // One-time IA migration for documents produced by an earlier six-page build:
+        // display-related rows move from 数值/诊断/功能 into 显示; data-link rows move to 数据链;
+        // recording rows get their own 记录设置 page. Rows keep their bindings/ControlId/overrides.
+        if (!IsCurrentTree(doc))
+        {
+            RebuildNewTree(doc);
+            changed = true;
+        }
         var retired = new HashSet<string>(StringComparer.Ordinal)
         {
             "mfdp.values.classic", "mfdp.functions.engine", "mfdp.functions.custom",
@@ -288,6 +297,139 @@ public static class MfdOfficialLayout
                     }
                 }
         return changed;
+    }
+
+    /// <summary>Whether the six-page document already uses the reorganized display/values IA.</summary>
+    private static bool IsCurrentTree(HudPageDocument doc) =>
+        doc.FindPage("mfdp.display.units") is not null
+        && doc.FindPage("mfdp.display.calibration") is not null
+        && doc.FindPage("mfdp.display.params") is not null
+        && doc.FindPage("mfdp.display.formation") is not null
+        && doc.FindPage("mfdp.records.settings") is not null
+        && doc.FindPage("mfdp.values.units") is null
+        && doc.FindPage("mfdp.values.display") is null
+        && doc.FindPage("mfdp.values.attitude") is null
+        && doc.FindPage("mfdp.functions.other") is null;
+
+    private static HudPageRecord ClonePage(HudPageRecord s) => new()
+    {
+        Id = s.Id, TitleKey = s.TitleKey, TitleText = s.TitleText, MenuText = s.MenuText,
+        MenuKey = s.MenuKey, MenuHintKey = s.MenuHintKey, ParentTitleKey = s.ParentTitleKey,
+        NoCache = s.NoCache, BuilderKey = s.BuilderKey, Items = s.Items.Select(CloneRow).ToList(),
+    };
+
+    /// <summary>Rebuild the official pages from the current Tree, preserving existing row records
+    /// (bindings, ControlId overrides, label overrides, custom view tags), dynamic pages, the quick
+    /// page and user-created pages. Missing rows are seeded from a fresh official document.</summary>
+    private static void RebuildNewTree(HudPageDocument doc)
+    {
+        var reference = MfdPageDocumentAdapter.Export(MfdPages.Build());
+        MfdOfficialControls.EnsureOfficialControlsPage(reference);
+        Restructure(reference);
+        var referenceRows = new Dictionary<string, HudPageItemRecord>(StringComparer.Ordinal);
+        foreach (var pg in reference.Pages)
+            foreach (var item in pg.Items)
+                if (item.Kind != "Submenu" && !string.IsNullOrWhiteSpace(item.LabelKey) && !referenceRows.ContainsKey(item.LabelKey))
+                    referenceRows[item.LabelKey] = item;
+        var oldPages = doc.Pages.ToList();
+        var oldRows = new Dictionary<string, HudPageItemRecord>(StringComparer.Ordinal);
+        foreach (var pg in oldPages)
+            foreach (var item in pg.Items)
+                if (item.Kind != "Submenu" && !string.IsNullOrWhiteSpace(item.LabelKey) && !oldRows.ContainsKey(item.LabelKey))
+                    oldRows[item.LabelKey] = item;
+        var oldDynamic = new Dictionary<string, HudPageRecord>(StringComparer.Ordinal);
+        foreach (var pg in oldPages)
+        {
+            if (!string.IsNullOrWhiteSpace(pg.BuilderKey)) oldDynamic[pg.BuilderKey] = pg;
+            oldDynamic[pg.Id] = pg;
+        }
+        var newPages = new List<HudPageRecord>();
+        var quick = oldPages.FirstOrDefault(p => p.Id == QuickId) ?? reference.FindPage(QuickId);
+        if (quick is not null) newPages.Add(ClonePage(quick));
+        foreach (var top in Tree)
+        {
+            if (top.Id == QuickId) continue;
+            var topRec = new HudPageRecord
+            {
+                Id = top.Id, TitleKey = top.Id, TitleText = top.Title, MenuText = top.Title, MenuKey = top.Id,
+                MenuHintKey = top.Id switch
+                {
+                    DisplayId => "menu.hint.display", KeysId => "menu.hint.keys", _ => "menu.hint.custompage",
+                },
+            };
+            foreach (var sub in top.Subs)
+            {
+                HudPageRecord pageRec;
+                if (sub.DynamicOldId is not null)
+                {
+                    oldDynamic.TryGetValue(sub.DynamicOldId, out var src);
+                    src ??= oldPages.FirstOrDefault(p => p.Id == sub.DynamicOldId || p.Id == sub.Id);
+                    src ??= reference.Pages.FirstOrDefault(p => p.BuilderKey == sub.DynamicOldId
+                                                               || p.Id == sub.DynamicOldId || p.Id == sub.Id);
+                    if (src is null) continue;
+                    pageRec = ClonePage(src);
+                    pageRec.ParentTitleKey = top.Id;
+                    pageRec.TitleText = sub.Title;
+                    pageRec.MenuText = sub.Title;
+                }
+                else
+                {
+                    var refPage = reference.FindPage(sub.Id);
+                    pageRec = new HudPageRecord
+                    {
+                        Id = sub.Id, TitleKey = refPage?.TitleKey ?? sub.Id, TitleText = sub.Title,
+                        MenuText = sub.Title, MenuKey = sub.Id, MenuHintKey = "menu.hint.custompage",
+                        ParentTitleKey = top.Id,
+                    };
+                    foreach (var rr in sub.Rows)
+                    {
+                        HudPageItemRecord? row = null;
+                        if (oldRows.TryGetValue(rr.Label, out var oldRow)) row = CloneRow(oldRow);
+                        else if (referenceRows.TryGetValue(rr.Label, out var refRow)) row = CloneRow(refRow);
+                        if (row is null) continue;
+                        if (sub.Views is { Length: > 0 }) row.Views = sub.Views.ToArray();
+                        else if (RowViews.TryGetValue(row.LabelKey, out var rv)) row.Views = rv.ToArray();
+                        else row.Views = null;
+                        row.Id = sub.Id + "." + row.LabelKey;
+                        var n = 0;
+                        while (pageRec.Items.Any(i => i.Id == row.Id)) row.Id = sub.Id + "." + row.LabelKey + "." + (++n);
+                        pageRec.Items.Add(row);
+                    }
+                }
+                newPages.Add(pageRec);
+                topRec.Items.Add(new HudPageItemRecord
+                {
+                    Id = top.Id + ".menu." + sub.Id, LabelKey = "menu." + sub.Id, LabelText = sub.Title,
+                    Kind = "Submenu", SubPageId = pageRec.Id,
+                });
+            }
+            newPages.Add(topRec);
+        }
+        // Keep user-created pages and any dynamic pages outside the spec.
+        var officialIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var top in Tree)
+        {
+            officialIds.Add(top.Id);
+            foreach (var sub in top.Subs)
+            {
+                officialIds.Add(sub.Id);
+                if (sub.DynamicOldId is null) continue;
+                officialIds.Add(sub.DynamicOldId);
+                foreach (var p in oldPages)
+                    if (!string.IsNullOrWhiteSpace(p.BuilderKey) && p.BuilderKey == sub.DynamicOldId)
+                        officialIds.Add(p.Id);
+            }
+        }
+        foreach (var id in OldOfficialIds) officialIds.Add(id);
+        foreach (var p in oldPages)
+            if (p.Id.StartsWith("mfdp.", StringComparison.Ordinal)) officialIds.Add(p.Id);
+        foreach (var p in oldPages)
+        {
+            if (officialIds.Contains(p.Id)) continue;
+            if (newPages.Any(n => string.Equals(n.Id, p.Id, StringComparison.Ordinal))) continue;
+            newPages.Add(ClonePage(p));
+        }
+        doc.Pages = newPages;
     }
 
     private static HudPageItemRecord CloneRow(HudPageItemRecord s) => new()
