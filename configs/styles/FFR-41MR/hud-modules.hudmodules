@@ -1319,8 +1319,8 @@
               "primitive": "PlaneArrow",
               "placement": {
                 "anchor": "Center",
-                "offsetXDeg": -25.0,
-                "offsetYDeg": 14.0,
+                "offsetXDeg": 0.0,
+                "offsetYDeg": 5.6,
                 "scale": 1
               },
               "text": "",
@@ -1329,10 +1329,10 @@
               "visible": true,
               "color": "#FFFFD24A",
               "data": {
-                "tiltXDeg": "35",
+                "tiltXDeg": "55",
                 "tiltYDeg": "0",
                 "tiltZDeg": "0",
-                "distanceDeg": "2.8",
+                "distanceDeg": "6.5",
                 "directionExpression": "airfield_friendly_dir",
                 "inward": "false",
                 "lengthDeg": "3.2",
@@ -1359,8 +1359,8 @@
               "primitive": "PlaneArrow",
               "placement": {
                 "anchor": "Center",
-                "offsetXDeg": -15.5,
-                "offsetYDeg": 14.0,
+                "offsetXDeg": 0.0,
+                "offsetYDeg": 5.6,
                 "scale": 1
               },
               "text": "",
@@ -1369,10 +1369,10 @@
               "visible": true,
               "color": "#FFFF3B3B",
               "data": {
-                "tiltXDeg": "35",
+                "tiltXDeg": "55",
                 "tiltYDeg": "0",
                 "tiltZDeg": "0",
-                "distanceDeg": "2.8",
+                "distanceDeg": "6.5",
                 "directionExpression": "airfield_enemy_dir",
                 "inward": "false",
                 "lengthDeg": "3.2",

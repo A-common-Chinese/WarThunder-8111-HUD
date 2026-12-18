@@ -1,3 +1,9 @@
+## Unreleased — 机场方向指示改用中心倾斜环（按示意图）
+
+- FFR `sci.airfield` 两个箭头不再放左下，改为**共用原点 `(0°, +5.6°)`（屏幕中心偏下，围绕机体/中心）**、`tiltX=55°`、`distanceDeg=6.5°`；箭头在倾斜平面圆环上按机场相对方位定位（示意红色圆环即该平面在屏幕上的椭圆投影，中心约 y=+5.6°、rx≈6.5°、ry≈3.7°）。
+- 友军黄 / 敌军红、无 SPAA、整数距离、show_nav 门控、箭头尺寸/尾部距离字等不变；README 同步。
+- 预览：`ffr-airfield-est.png` / `ffr-airfield-aim.png` 已更新；不打包。
+
 ## Unreleased — 新预设图元「3D 平面箭头」+ FFR 机场方向指示
 
 - **新 primitive `PlaneArrow`**（1.0 单位图元 + 编辑器预设「3D 平面箭头（光标形）」）：
