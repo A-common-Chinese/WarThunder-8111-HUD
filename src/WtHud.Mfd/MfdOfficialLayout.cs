@@ -77,7 +77,7 @@ public static class MfdOfficialLayout
         ["row.radarAltUnit"] = new[] { MfdViewContext.Classic, MfdViewContext.Target }, // radio-alt input unit (no FFR radar-alt element)
         ["row.configDebug"] = new[] { MfdViewContext.Classic }, // classic bottom-alert debug block
         ["row.playerName"] = new[] { MfdViewContext.Target },   // layout2 splash name only
-        ["row.aimRmb"] = new[] { MfdViewContext.Target },       // aim offsets exist in layout2 only
+        ["row.aimRmb"] = new[] { MfdViewContext.Target, MfdViewContext.Ffr }, // layout2 + FFR aim layouts
     };
 
     private static RowRef R(string page, string label) => new(page, label);

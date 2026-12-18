@@ -113,7 +113,13 @@
           },
           "scale": 1,
           "order": 130,
-          "enabled": true
+          "enabled": true,
+          "aim": {
+            "offset": {
+              "x": 0,
+              "y": 7.5
+            }
+          }
         },
         {
           "id": "sci.pitch",

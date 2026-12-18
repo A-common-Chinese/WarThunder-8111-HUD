@@ -217,6 +217,7 @@ internal static class HudProjectRenderer
         vars["radio_alt_value"] = radioAltM is double ra ? HudValue.FromNumber(ra * lenFactor) : HudValue.Missing;
         var altTapeM = cfg.TapeRadarAltitude && radioAltM is double ralt ? ralt : snap.AltM;
         vars["alt_tape_value"] = HudValue.FromNumber(altTapeM * lenFactor);
+        vars["layout_offset_ydg"] = HudValue.FromNumber(cal.LayoutOffsetYDeg);
         // Formation state (layout-independent data; each layout's own units/style render the cues).
         var guide = opt.Guide;
         var targetBank = opt.TurnAssist?.TargetBankDeg ?? opt.LeadTargetBankDeg;
@@ -234,6 +235,9 @@ internal static class HudProjectRenderer
         vars["formation_speed_current"] = guide is { CurrentKmh: > 1 } gc ? HudValue.FromNumber(gc.CurrentKmh / speedFactor) : HudValue.Missing;
         vars["formation_lead_status"] = HudValue.FromText(opt.LeadStatusMain ?? "");
         vars["formation_wing_status"] = HudValue.FromText(string.Join("  ", opt.LeadWingRows.Take(3).Select(r => r.Label + " " + r.State)));
+        // Aim/zoom blend (0 = normal HUD, 1 = full aim layout): used by layout units that shift in aim mode.
+        var aimRaw = Math.Clamp(opt.ZoomBlend, 0.0, 1.0);
+        vars["aim_blend"] = HudValue.FromNumber(aimRaw * aimRaw * (3.0 - 2.0 * aimRaw));
         return new HudEvalContext { Snapshot = eval?.Snapshot ?? snap, Variables = vars };
     }
 

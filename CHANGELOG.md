@@ -1,3 +1,15 @@
+## Unreleased — FFR-41MR（雪风）新增瞄准布局
+
+- **瞄准时（右键瞄准 / Z，`aim_blend` 0→1）**：
+  - **W + 滚转指示器（`sci.reticle` 的 W、地平线左右段）整体下移 7.5°**：placement `sci.reticle.aim.offset.y = +7.5`；W 中心从 y≈331 移到 ≈451，避开中央 FPM（≈385）与机头瞄准视野。
+  - **俯仰梯左右半环分别向左右外移 4.0°**：`sci.pitch.left/right` 增加 `offsetXExpression = aim_blend * ∓4.0`（左 -4.0 / 右 +4.0），边缘抵到左右速度/高度环带；无瞄准时仍为 0。
+  - 其余模块（航向环、速度/高度环、燃油环、FPM、编队 cues）在瞄准时保持原位。
+- **运行时变量**：`aim_blend`（`opt.ZoomBlend` 平滑后的 0..1）、`layout_offset_ydg`（`cal.LayoutOffsetYDeg`）；已登记 `HudRuntimeVariables`。
+- **yoff 修正（FFR）**：带 `offsetYExpression` 的 FFR 单元此前会丢掉模块 origin 的 `-LayoutOffsetY`；`sci.pitch` 的 Y 表达式改为 `ladder_offset_ydg - layout_offset_ydg`，`sci.fpm` 改为 `aoa - 1.8 + fpm_trim - layout_offset_ydg`（top `aoa - 2.5 ...`），使 W、环、俯仰梯、FPM 统一跟随 `yoff`；其它模块不受影响。
+- **MFD**：`row.aimRmb` 视图标签改为 target + ffr-41mr（显示→显示开关的「右键瞄准」在 FFR 不再灰显）。
+- **配置**：FFR 三处风格副本（`configs/styles/FFR-41MR`、test configs、data configs）与 `wt-hud-test/data` 同步更新；README 更新瞄准说明。
+- **验证**：`ffr-aim-layout.png`（bank 24°）、`ffr-aim-layout-bank0.png`（bank 0°）；selftest 880/880（aim_blend/layout_offset_ydg 断言）；mcp-smoke PASS；不打包。
+
 ## Unreleased — 编队系统全部归入 功能→编队辅助（恢复旧编队页的分组结构）
 
 - **功能 → 编队辅助** 现在是完整编队页（三级分组，和旧 `page.formationTune` 一样）：

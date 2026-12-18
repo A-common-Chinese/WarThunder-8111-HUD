@@ -682,7 +682,8 @@
                 "labelOffsetDeg": "1.2",
                 "colorExpression": "(show_alert_stall && alert_stall) ? '#FFFF3B3B' : '#F8D6FCF4'",
                 "visibleExpression": "show_pitch_ladder",
-                "offsetYExpression": "ladder_offset_ydg"
+                "offsetYExpression": "ladder_offset_ydg - layout_offset_ydg",
+                "offsetXExpression": "aim_blend * 4.0"
               }
             },
             {
@@ -747,7 +748,8 @@
                 "labelOffsetDeg": "1.2",
                 "colorExpression": "(show_alert_stall && alert_stall) ? '#FFFF3B3B' : '#F8D6FCF4'",
                 "visibleExpression": "show_pitch_ladder",
-                "offsetYExpression": "ladder_offset_ydg"
+                "offsetYExpression": "ladder_offset_ydg - layout_offset_ydg",
+                "offsetXExpression": "aim_blend * -4.0"
               }
             }
           ]
@@ -773,7 +775,7 @@
               },
               "data": {
                 "offsetXExpression": "fpm_aos_sign * aos",
-                "offsetYExpression": "aoa - 1.8 + fpm_trim",
+                "offsetYExpression": "aoa - 1.8 + fpm_trim - layout_offset_ydg",
                 "radiusDeg": "0.72",
                 "lineWidth": "2.4",
                 "glow": "true",
@@ -796,7 +798,7 @@
               },
               "data": {
                 "offsetXExpression": "fpm_aos_sign * aos - 1.68",
-                "offsetYExpression": "aoa - 1.8 + fpm_trim",
+                "offsetYExpression": "aoa - 1.8 + fpm_trim - layout_offset_ydg",
                 "dxDeg": "0.84",
                 "dyDeg": "0",
                 "lineWidth": "2.4",
@@ -820,7 +822,7 @@
               },
               "data": {
                 "offsetXExpression": "fpm_aos_sign * aos + 0.84",
-                "offsetYExpression": "aoa - 1.8 + fpm_trim",
+                "offsetYExpression": "aoa - 1.8 + fpm_trim - layout_offset_ydg",
                 "dxDeg": "0.84",
                 "dyDeg": "0",
                 "lineWidth": "2.4",
@@ -844,7 +846,7 @@
               },
               "data": {
                 "offsetXExpression": "fpm_aos_sign * aos",
-                "offsetYExpression": "aoa - 2.5 + fpm_trim",
+                "offsetYExpression": "aoa - 2.5 + fpm_trim - layout_offset_ydg",
                 "dxDeg": "0",
                 "dyDeg": "-0.56",
                 "lineWidth": "2.4",

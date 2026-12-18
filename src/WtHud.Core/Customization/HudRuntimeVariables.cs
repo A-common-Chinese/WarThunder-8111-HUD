@@ -64,6 +64,8 @@ public static class HudRuntimeVariables
         "formation_target_bank_ok", "formation_target_bank_deg",
         "formation_target_speed_ok", "formation_speed_target", "formation_speed_current",
         "formation_lead_status", "formation_wing_status",
+        "aim_blend",
+        "layout_offset_ydg",
     };
 
     public static bool Contains(string name) => ReservedNames.Contains(name);
