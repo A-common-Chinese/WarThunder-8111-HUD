@@ -88,6 +88,8 @@ internal sealed class EngineBankScaleFeature : IHudFeature
         var tipR = r - 1.6;
         var baseR = r - 3.9;
         var hw = 0.9;
+        if (ShowPointer)
+        {
         var tx = Math.Cos(pa) * tipR;
         var ty = Math.Sin(pa) * tipR;
         var bx = Math.Cos(pa) * baseR;
@@ -109,6 +111,8 @@ internal sealed class EngineBankScaleFeature : IHudFeature
                     $"{bx - px:0.###},{by - py:0.###};{tx:0.###},{ty:0.###}"),
             },
         });
+        }
+        if (!ShowReadout) return;
         var midR = (tipR + baseR) / 2.0 + 0.25;
         output.Add(new HudUnit
         {

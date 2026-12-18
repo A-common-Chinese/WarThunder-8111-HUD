@@ -73,9 +73,7 @@ public sealed partial class EditorWindow
             Choice("布局2 · 目标（新布局）", "style:布局2", "1.0 工程三件套：三环 / 击落播报 / 瞄准 / 俯仰梯裁剪 / 镜像条带");
         if (OfficialStyleApplier.FindStyleDirectory("布局1", dataDir) is not null)
         {
-            Choice("布局1 · 经典 · 绿色", "style:布局1:绿色", "老布局 + legacyEngine + 绿色配色");
-            Choice("布局1 · 经典 · 紫色", "style:布局1:紫色", "老布局 + legacyEngine + 紫色配色");
-            Choice("布局1 · 经典 · 黄色", "style:布局1:黄色", "老布局 + legacyEngine + 黄色配色");
+            Choice("布局1 · 经典（1.0 重写）", "style:布局1", "1.0 工程：经典绿默认，全元素共享官方控制/角色映射");
         }
         panel.Children.Add(new TextBlock { Text = "自定义布局", Foreground = EditorUi.Muted, Margin = new Thickness(0, 8, 0, 4) });
         Choice("选择布局文件夹（在文件夹内选任一配置文件）…", "folder", "在目标文件夹内任选一个配置文件，按整个文件夹整套导入（hud-layout/modules/color 或旧 hud-layout.json）");
@@ -113,8 +111,8 @@ public sealed partial class EditorWindow
         if (picked.StartsWith("style:", StringComparison.Ordinal))
         {
             var spec = picked["style:".Length..];
-            var color = spec.StartsWith("布局1:", StringComparison.Ordinal) ? spec["布局1:".Length..] : null;
-            var styleName = spec.StartsWith("布局1", StringComparison.Ordinal) ? "布局1" : "布局2";
+            string? color = null;
+            var styleName = spec.StartsWith("布局1", StringComparison.Ordinal) ? "布局1" : spec;
             var styleDir = OfficialStyleApplier.FindStyleDirectory(styleName, dataDir);
             if (styleDir is null)
             {

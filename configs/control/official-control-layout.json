@@ -1,0 +1,287 @@
+{
+  "schemaVersion": 1,
+  "id": "official",
+  "controls": [
+    {
+      "id": "show_hud",
+      "type": "toggle",
+      "default": true,
+      "parent": null,
+      "scope": "global",
+      "remark": "HUD 总开关"
+    },
+    {
+      "id": "show_fpm",
+      "type": "toggle",
+      "default": true,
+      "parent": "show_hud",
+      "scope": "global",
+      "remark": "FPM 显示"
+    },
+    {
+      "id": "show_pitch_ladder",
+      "type": "toggle",
+      "default": true,
+      "parent": "show_hud",
+      "scope": "global",
+      "remark": "俯仰梯"
+    },
+    {
+      "id": "show_horizon",
+      "type": "toggle",
+      "default": true,
+      "parent": "show_pitch_ladder",
+      "scope": "global",
+      "remark": "地平线"
+    },
+    {
+      "id": "show_heading",
+      "type": "toggle",
+      "default": true,
+      "parent": "show_hud",
+      "scope": "global",
+      "remark": "航向带/环"
+    },
+    {
+      "id": "show_speed",
+      "type": "toggle",
+      "default": true,
+      "parent": "show_hud",
+      "scope": "global",
+      "remark": "速度带/环"
+    },
+    {
+      "id": "show_alt",
+      "type": "toggle",
+      "default": true,
+      "parent": "show_hud",
+      "scope": "global",
+      "remark": "高度带/环"
+    },
+    {
+      "id": "show_fuel",
+      "type": "toggle",
+      "default": true,
+      "parent": "show_hud",
+      "scope": "global",
+      "remark": "燃油/续航"
+    },
+    {
+      "id": "show_aoa",
+      "type": "toggle",
+      "default": true,
+      "parent": "show_hud",
+      "scope": "global",
+      "remark": "AOA 指示"
+    },
+    {
+      "id": "show_bank_scale",
+      "type": "toggle",
+      "default": true,
+      "parent": "show_hud",
+      "scope": "global",
+      "remark": "坡度盘"
+    },
+    {
+      "id": "show_w",
+      "type": "toggle",
+      "default": true,
+      "parent": "show_hud",
+      "scope": "global",
+      "remark": "W 基准线"
+    },
+    {
+      "id": "show_data_block",
+      "type": "toggle",
+      "default": true,
+      "parent": "show_hud",
+      "scope": "global",
+      "remark": "数据块"
+    },
+    {
+      "id": "show_g",
+      "type": "toggle",
+      "default": true,
+      "parent": "show_data_block",
+      "scope": "global",
+      "remark": "G 读数"
+    },
+    {
+      "id": "show_mach",
+      "type": "toggle",
+      "default": true,
+      "parent": "show_data_block",
+      "scope": "global",
+      "remark": "马赫读数"
+    },
+    {
+      "id": "show_tas",
+      "type": "toggle",
+      "default": true,
+      "parent": "show_data_block",
+      "scope": "global",
+      "remark": "TAS 读数"
+    },
+    {
+      "id": "show_accel",
+      "type": "toggle",
+      "default": true,
+      "parent": "show_data_block",
+      "scope": "global",
+      "remark": "加速度读数"
+    },
+    {
+      "id": "show_vy",
+      "type": "toggle",
+      "default": true,
+      "parent": "show_data_block",
+      "scope": "global",
+      "remark": "升降率读数"
+    },
+    {
+      "id": "show_nose_ref",
+      "type": "toggle",
+      "default": true,
+      "parent": "show_hud",
+      "scope": "global",
+      "remark": "机头基准线"
+    },
+    {
+      "id": "show_nav",
+      "type": "toggle",
+      "default": true,
+      "parent": "show_hud",
+      "scope": "global",
+      "remark": "导航信息"
+    },
+    {
+      "id": "show_edge",
+      "type": "toggle",
+      "default": true,
+      "parent": "show_hud",
+      "scope": "global",
+      "remark": "边界告警"
+    },
+    {
+      "id": "show_notice",
+      "type": "toggle",
+      "default": true,
+      "parent": "show_hud",
+      "scope": "global",
+      "remark": "一次性提示"
+    },
+    {
+      "id": "show_splash",
+      "type": "toggle",
+      "default": true,
+      "parent": "show_hud",
+      "scope": "global",
+      "remark": "击落播报"
+    },
+    {
+      "id": "show_formation",
+      "type": "toggle",
+      "default": true,
+      "parent": "show_hud",
+      "scope": "global",
+      "remark": "编队辅助"
+    },
+    {
+      "id": "show_custom",
+      "type": "toggle",
+      "default": true,
+      "parent": "show_hud",
+      "scope": "global",
+      "remark": "自定义单元"
+    },
+    {
+      "id": "show_alert_overspeed",
+      "type": "toggle",
+      "default": true,
+      "parent": "show_hud",
+      "scope": "global",
+      "remark": "超速告警"
+    },
+    {
+      "id": "show_alert_aoa",
+      "type": "toggle",
+      "default": true,
+      "parent": "show_hud",
+      "scope": "global",
+      "remark": "AOA 告警"
+    },
+    {
+      "id": "show_alert_stall",
+      "type": "toggle",
+      "default": true,
+      "parent": "show_hud",
+      "scope": "global",
+      "remark": "失速告警"
+    },
+    {
+      "id": "show_alert_sinkrate",
+      "type": "toggle",
+      "default": true,
+      "parent": "show_hud",
+      "scope": "global",
+      "remark": "下降率告警"
+    },
+    {
+      "id": "show_alert_pullup",
+      "type": "toggle",
+      "default": true,
+      "parent": "show_hud",
+      "scope": "global",
+      "remark": "近地拉起告警"
+    },
+    {
+      "id": "show_alert_bingo",
+      "type": "toggle",
+      "default": true,
+      "parent": "show_hud",
+      "scope": "global",
+      "remark": "低油量告警"
+    },
+    {
+      "id": "show_alert_status",
+      "type": "toggle",
+      "default": true,
+      "parent": "show_hud",
+      "scope": "global",
+      "remark": "构型状态告警"
+    }
+  ],
+  "roles": {
+    "master": "show_hud",
+    "fpm": "show_fpm",
+    "pitch_ladder": "show_pitch_ladder",
+    "horizon": "show_horizon",
+    "heading": "show_heading",
+    "speed": "show_speed",
+    "alt": "show_alt",
+    "fuel": "show_fuel",
+    "aoa": "show_aoa",
+    "bank_scale": "show_bank_scale",
+    "w": "show_w",
+    "data_block": "show_data_block",
+    "g": "show_g",
+    "mach": "show_mach",
+    "tas": "show_tas",
+    "accel": "show_accel",
+    "vy": "show_vy",
+    "nose_ref": "show_nose_ref",
+    "nav": "show_nav",
+    "edge": "show_edge",
+    "notice": "show_notice",
+    "splash": "show_splash",
+    "formation": "show_formation",
+    "custom": "show_custom",
+    "alert_overspeed": "show_alert_overspeed",
+    "alert_aoa": "show_alert_aoa",
+    "alert_stall": "show_alert_stall",
+    "alert_sinkrate": "show_alert_sinkrate",
+    "alert_pullup": "show_alert_pullup",
+    "alert_bingo": "show_alert_bingo",
+    "alert_status": "show_alert_status"
+  }
+}

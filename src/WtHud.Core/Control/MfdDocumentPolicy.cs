@@ -61,7 +61,14 @@ public static class MfdDocumentPolicy
         {
             if (!pi.TryGetValue(item.Id, out var oldCtrl)) continue; // new item: addition
             var newCtrl = ni[item.Id];
-            if (!string.Equals(oldCtrl, newCtrl, StringComparison.Ordinal)) return true; // rebinding existing row
+            if (!string.Equals(oldCtrl, newCtrl, StringComparison.Ordinal))
+            {
+                // empty -> control id is the one-time official rebind of a legacy delegate row
+                // (row.showHud / row.ladder / row.fpm / row.splashEnabled); it preserves behavior
+                // and must not append an MFD id segment.
+                if (string.IsNullOrWhiteSpace(oldCtrl) && !string.IsNullOrWhiteSpace(newCtrl)) continue;
+                return true; // rebinding existing row / removing its control
+            }
         }
         return false;
     }

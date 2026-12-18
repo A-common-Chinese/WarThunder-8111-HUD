@@ -675,7 +675,289 @@
             }
           }
         }
-      ]
+      ],
+      "bus": {
+        "schemaVersion": 1,
+        "bindings": [
+          {
+            "role": "master",
+            "target": "layout",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "fpm",
+            "target": "module:fpm",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "pitch_ladder",
+            "target": "module:pitchLadder",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "horizon",
+            "target": "module:horizon",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "heading",
+            "target": "module:heading",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "bank_scale",
+            "target": "module:bankScale",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "speed",
+            "target": "module:target.speedTape",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "speed",
+            "target": "module:speedTape",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "speed",
+            "target": "unit:target.gauges.ias.",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "alt",
+            "target": "module:target.altTape",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "alt",
+            "target": "module:altTape",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "fuel",
+            "target": "unit:target.gauges.fuel.",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "aoa",
+            "target": "unit:target.gauges.aoa.",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "w",
+            "target": "module:target.w",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "data_block",
+            "target": "module:target.dataTL",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "data_block",
+            "target": "module:target.dataTR",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "data_block",
+            "target": "module:target.accel",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "data_block",
+            "target": "module:target.vy",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "data_block",
+            "target": "module:target.is",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "data_block",
+            "target": "module:target.b",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "data_block",
+            "target": "module:dataBlock",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "g",
+            "target": "unit:target.dataTL.g",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "mach",
+            "target": "unit:target.dataTL.m",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "tas",
+            "target": "unit:target.dataTL.ts",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "accel",
+            "target": "module:target.accel",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "vy",
+            "target": "module:target.vy",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "nav",
+            "target": "module:target.nav",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "nav",
+            "target": "module:navFriendly",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "nav",
+            "target": "module:navEnemy",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "nav",
+            "target": "module:navUnits",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "edge",
+            "target": "module:target.edge",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "edge",
+            "target": "module:edgeReturn",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "notice",
+            "target": "module:target.notice",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "splash",
+            "target": "module:target.splash",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "alert_overspeed",
+            "target": "unit:target.alerts.w_overspeed",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "alert_aoa",
+            "target": "unit:target.alerts.w_aoa",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "alert_stall",
+            "target": "unit:target.alerts.w_stall",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "alert_sinkrate",
+            "target": "unit:target.alerts.w_sinkrate",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "alert_pullup",
+            "target": "unit:target.alerts.w_pullup",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "alert_bingo",
+            "target": "unit:target.alerts.s_bingo",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "alert_status",
+            "target": "unit:target.alerts.s_gear",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "alert_status",
+            "target": "unit:target.alerts.s_gear_t",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "alert_status",
+            "target": "unit:target.alerts.s_flaps",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "alert_status",
+            "target": "unit:target.alerts.s_flaps_t",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "alert_status",
+            "target": "unit:target.alerts.s_brake",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "alert_status",
+            "target": "unit:target.alerts.s_brake_t",
+            "effect": "visible",
+            "scope": "global"
+          }
+        ],
+        "parents": {}
+      }
     }
   }
 }

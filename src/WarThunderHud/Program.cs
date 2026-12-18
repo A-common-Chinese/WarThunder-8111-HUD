@@ -2828,6 +2828,14 @@ public static partial class Program
                 else if (draw && CurrentCustomization?.EffectiveLayout is not null && customContext is not null)
                     prims = WtHud.Customization.HudCustomizationRenderer.FilterVisible(
                         prims, CurrentCustomization, customContext, cfg.DebugShowAll);
+                // Official showHud master: hides every HUD element in all three layouts.
+                try
+                {
+                    if (!WtHud.Bus.HudControlBus.EffectiveBool(
+                            WtHud.Bus.HudControlBus.LoadOrCreate(WtHud.AppPaths.DataDirectory), "show_hud"))
+                        prims.Clear();
+                }
+                catch { }
                 long b1 = perf ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                 overlay.Present(prims);
                 if (perf)
@@ -6570,6 +6578,13 @@ public static partial class Program
             };
             var projectPrims = HudProjectRenderer.Render(
                 project, opt, snap, att, previewCal, pcfg, projectContext, w, h);
+            try
+            {
+                if (!WtHud.Bus.HudControlBus.EffectiveBool(
+                        WtHud.Bus.HudControlBus.LoadOrCreate(WtHud.AppPaths.DataDirectory), "show_hud"))
+                    projectPrims.Clear();
+            }
+            catch { }
             if (Environment.GetEnvironmentVariable("WT_PREVIEW_DUMP") == "1")
             {
                 foreach (var prim in projectPrims)

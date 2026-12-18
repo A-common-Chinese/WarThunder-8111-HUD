@@ -74,6 +74,8 @@ internal static class HudProjectRenderer
             .OrderBy(x => x.placement.Order)
             .ThenBy(x => x.index)
             .ToList();
+        // Classic layout1 features: grouped engine builders (tapes/alerts/nav) draw once per frame.
+        var renderedEngineGroups = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (placement, _) in ordered)
         {
             if (string.IsNullOrWhiteSpace(placement.Module)) continue;
@@ -91,7 +93,7 @@ internal static class HudProjectRenderer
             if (module.Kind == HudModuleKinds.Feature)
             {
                 BuildFeature(module, placement, origin, opt, snap, att, cal, cfg, eval, px, fontSize,
-                    hudColor, warnColor, units, (placement.Aim?.Offset?.Y ?? 0) * aimBlend);
+                    hudColor, warnColor, units, renderedEngineGroups, (placement.Aim?.Offset?.Y ?? 0) * aimBlend);
             }
             else
             {
@@ -195,7 +197,8 @@ internal static class HudProjectRenderer
         foreach (var binding in bindings)
         {
             if (!binding.Enabled || !string.Equals(binding.Effect, "visible", StringComparison.OrdinalIgnoreCase)) continue;
-            if (string.IsNullOrWhiteSpace(binding.Control) || string.IsNullOrWhiteSpace(binding.Target)) continue;
+            var controlId = HudControlBus.ResolveBindingControl(binding);
+            if (string.IsNullOrWhiteSpace(controlId) || string.IsNullOrWhiteSpace(binding.Target)) continue;
             var target = binding.Target.Trim();
             var matches = target switch
             {
@@ -206,7 +209,7 @@ internal static class HudProjectRenderer
                     unitId is not null && unitId.StartsWith(target["unit:".Length..], StringComparison.Ordinal),
                 _ => false,
             };
-            if (matches && !HudControlBus.EffectiveBool(bus, binding.Control)) return true;
+            if (matches && !HudControlBus.EffectiveBool(bus, controlId!)) return true;
         }
         return false;
     }
@@ -412,8 +415,12 @@ internal static class HudProjectRenderer
     private static void BuildFeature(HudModuleDefinition module, HudPlacementDef placement,
         (double X, double Y) origin, HudOptions opt, TelemetrySnapshot snap, AttitudeSolution att,
         HudCalibration cal, HudConfig cfg, HudEvalContext? eval, double px, double fontSize,
-        HudColor hudColor, HudColor warnColor, List<HudUnit> units, double aimOffsetY = 0)
+        HudColor hudColor, HudColor warnColor, List<HudUnit> units, HashSet<string> renderedEngineGroups, double aimOffsetY = 0)
     {
+        bool On(string controlId, bool fallback = true) =>
+            eval?.Variables is not null && eval.Variables.TryGetValue(controlId, out var cv)
+                ? cv.AsBool() : fallback;
+        var aimBlend = opt.ZoomBlend <= 0 ? 0 : opt.ZoomBlend >= 1 ? 1 : opt.ZoomBlend * opt.ZoomBlend * (3 - 2 * opt.ZoomBlend);
         double P(string key, double fallback) =>
             module.Parameters.TryGetValue(key, out var value) ? value : fallback;
         var feature = module.Feature;
@@ -450,6 +457,22 @@ internal static class HudProjectRenderer
         if (string.Equals(feature, "pitchLadder", StringComparison.OrdinalIgnoreCase))
         {
             var alpha = att.Source == AttitudeSource.Unavailable ? 0.0 : Math.Clamp(att.Confidence, 0, 1);
+            // Classic converted layout1 has no noseOffsetDeg parameter → old ladder style
+            // (separate horizon/noseRef modules). Target layout carries noseOffsetDeg → target ladder.
+            var isTargetLadder = module.Parameters.ContainsKey("noseOffsetDeg");
+            if (!isTargetLadder)
+            {
+                new EngineAttitudeFeature
+                {
+                    PitchDeg = att.PitchDeg, BankDeg = att.BankDeg, AttAlpha = alpha, RollCoupling = cal.RollCoupling,
+                    CenterOffsetXDeg = origin.X, CenterOffsetYDeg = origin.Y - cal.LayoutOffsetYDeg,
+                    ShowLadder = true, ShowHorizon = false, ShowNoseRef = On("show_nose_ref", true), TargetStyle = false,
+                    GeometryScale = placement.Scale, LadderStepDeg = 5.0,
+                    PresentationFontSize = fontSize, Color = hudColor,
+                }.Collect(new HudFeatureContext { Snapshot = snap, Config = cfg, Eval = eval, PxPerDeg = px },
+                    units);
+                return;
+            }
             new EngineAttitudeFeature
             {
                 PitchDeg = att.PitchDeg,
@@ -488,6 +511,126 @@ internal static class HudProjectRenderer
             {
                 Snapshot = snap, Config = cfg, Eval = eval,
                 WidthPx = 0, HeightPx = 0, PxPerDeg = px,
+            }, units);
+            return;
+        }
+        if (string.Equals(feature, "noseRef", StringComparison.OrdinalIgnoreCase))
+        {
+            // Classic nose-ref bars are drawn together with the ladder (see pitchLadder branch);
+            // a separate module would duplicate them. show_nose_ref gates them inside the ladder.
+            return;
+        }
+        if (string.Equals(feature, "horizon", StringComparison.OrdinalIgnoreCase))
+        {
+            var alpha = att.Source == AttitudeSource.Unavailable ? 0.0 : Math.Clamp(att.Confidence, 0, 1);
+            new EngineAttitudeFeature
+            {
+                PitchDeg = att.PitchDeg, BankDeg = att.BankDeg, AttAlpha = alpha, RollCoupling = cal.RollCoupling,
+                CenterOffsetXDeg = origin.X, CenterOffsetYDeg = origin.Y - cal.LayoutOffsetYDeg,
+                ShowLadder = false, ShowHorizon = true, ShowNoseRef = false, TargetStyle = false,
+                GeometryScale = placement.Scale, LadderStepDeg = 5.0,
+                PresentationFontSize = fontSize, Color = hudColor,
+            }.Collect(new HudFeatureContext { Snapshot = snap, Config = cfg, Eval = eval, PxPerDeg = px }, units);
+            return;
+        }
+        if (string.Equals(feature, "speedTape", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(feature, "altTape", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!renderedEngineGroups.Add("legacy.tapes")) return;
+            new EngineLegacyTapeFeature
+            {
+                ShowSpeed = On("show_speed", opt.ShowSpeedTape),
+                ShowAltitude = On("show_alt", opt.ShowAltTape),
+                UseTas = opt.FormationOnly, FormationOnly = opt.FormationOnly,
+                Overspeed = On("show_alert_overspeed", true) && opt.OverspeedAlert,
+                AmberAccelZero = opt.FormationOnly, AccelScale = opt.FormationOnly ? 2.4 : 1.0,
+                TargetSpeedKmh = opt.FormationOnly && opt.Guide is { } guide ? guide.CurrentKmh + guide.DeltaKmh : opt.FormationTargetKmh,
+                IasKmh = snap.IasKmh, TasKmh = snap.TasKmh, Mach = snap.Mach, AccelMs2 = opt.AccelMs2,
+                AltitudeM = opt.AltTapeM, AltitudeIsRadar = opt.AltTapeIsRadar, VyMs = snap.VyMs,
+                DisplaySpeedUnit = opt.SpeedUnit, DisplayLengthUnit = opt.LengthUnit,
+                SpeedOffsetDeg = 12.0, AltOffsetDeg = 12.0,
+                SpeedOffsetX = opt.Layout.SpeedOffsetX, SpeedOffsetY = opt.Layout.SpeedOffsetY,
+                AltOffsetX = opt.Layout.AltOffsetX, AltOffsetY = opt.Layout.AltOffsetY,
+                SpeedScale = opt.Layout.SpeedScale, AltScale = opt.Layout.AltScale,
+                CenterOffsetXDeg = origin.X, CenterOffsetYDeg = origin.Y - cal.LayoutOffsetYDeg,
+                Color = opt.Color, WarnColor = opt.WarnColor, DangerColor = opt.DangerColor,
+            }.Collect(new HudFeatureContext { Snapshot = snap, Config = cfg, Eval = eval, PxPerDeg = px }, units);
+            return;
+        }
+        if (string.Equals(feature, "dataBlock", StringComparison.OrdinalIgnoreCase))
+        {
+            new EngineDataBlockFeature
+            {
+                NyG = snap.NyG, AoaDeg = snap.AoaDeg, AltM = snap.AltM,
+                EnduranceSeconds = opt.EnduranceSeconds, GridText = opt.GridText, LengthUnit = opt.LengthUnit,
+                DataBlockScale = opt.Layout.DataBlockScale, DataBlockOffsetY = opt.Layout.DataBlockOffsetY,
+                Blend = aimBlend,
+                CenterOffsetXDeg = origin.X, CenterOffsetYDeg = origin.Y - cal.LayoutOffsetYDeg,
+                Color = opt.Color, WarnColor = opt.WarnColor, DangerColor = opt.DangerColor,
+            }.Collect(new HudFeatureContext { Snapshot = snap, Config = cfg, Eval = eval, PxPerDeg = px }, units);
+            return;
+        }
+        if (string.Equals(feature, "speedAlerts", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!renderedEngineGroups.Add("legacy.speedAlerts")) return;
+            new EngineAlertFeature
+            {
+                Overspeed = On("show_alert_overspeed", true) && opt.OverspeedAlert,
+                StallLevel = On("show_alert_stall", true) ? opt.StallWarnLevel : 0,
+                ForceTransitVisible = opt.ForceTransitVisible,
+                CenterOffsetXDeg = origin.X, CenterOffsetYDeg = origin.Y - cal.LayoutOffsetYDeg,
+                WarnColor = opt.WarnColor, DangerColor = opt.DangerColor,
+            }.Collect(new HudFeatureContext
+            {
+                Snapshot = new TelemetrySnapshot { Valid = true }, Config = cfg, PxPerDeg = px,
+            }, units);
+            return;
+        }
+        if (string.Equals(feature, "bottomAlerts", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!renderedEngineGroups.Add("legacy.bottomAlerts")) return;
+            new EngineStatusFeature
+            {
+                GearTransitActive = false, GearConfirmActive = false, GearDownSteady = false,
+                FlapsTransitActive = false, FlapsDeployed = false,
+                AirbrakeTransitActive = false, AirbrakeDeployed = false, DeceleronAirbrake = false,
+                BingoFuelAlert = On("show_alert_bingo", true) && opt.BingoFuelAlert,
+                AoaWarnAlert = On("show_alert_aoa", true) && opt.AoaWarnAlert,
+                PullUpAlert = On("show_alert_pullup", true) && opt.PullUpAlert,
+                SinkRateAlert = On("show_alert_sinkrate", true) && opt.SinkRateAlert,
+                ForceTransitVisible = opt.ForceTransitVisible,
+                NoticeText = opt.NoticeText, NoticeUntilTicks = opt.NoticeUntilTicks, NoticeWarn = opt.NoticeWarn,
+                ConfigDebug = opt.ConfigDebug, ConfigDebugLines = opt.ConfigDebugLines,
+                Blend = aimBlend,
+                CenterOffsetXDeg = origin.X, CenterOffsetYDeg = origin.Y - cal.LayoutOffsetYDeg,
+                Color = opt.Color, WarnColor = opt.WarnColor, DangerColor = opt.DangerColor,
+            }.Collect(new HudFeatureContext
+            {
+                Snapshot = new TelemetrySnapshot { Valid = true }, Config = cfg, PxPerDeg = px,
+            }, units);
+            return;
+        }
+        if (feature is "navFriendly" or "navEnemy" or "navUnits" or "edgeReturn")
+        {
+            if (!renderedEngineGroups.Add("legacy.nav")) return;
+            var showNav = On("show_nav", true);
+            var showEdge = On("show_edge", true);
+            new EngineNavigationFeature
+            {
+                FriendlyText = showNav ? opt.NavFriendly : "",
+                Unit1Text = showNav ? opt.NavUnit1 : "",
+                Unit2Text = showNav ? opt.NavUnit2 : "",
+                EnemyLinePresent = showNav && !string.IsNullOrEmpty(opt.NavEnemy),
+                EdgeWarning = showEdge && opt.EdgeWarning,
+                EdgeArrow = showEdge ? opt.EdgeArrow : "",
+                ForceTransitVisible = opt.ForceTransitVisible,
+                CenterOffsetXDeg = origin.X, CenterOffsetYDeg = origin.Y - cal.LayoutOffsetYDeg,
+                NavScale = opt.Layout.NavScale, NavOffsetY = opt.Layout.NavOffsetY,
+                Blend = aimBlend,
+                Color = opt.Color, DangerColor = opt.DangerColor,
+            }.Collect(new HudFeatureContext
+            {
+                Snapshot = new TelemetrySnapshot { Valid = true }, Config = cfg, PxPerDeg = px,
             }, units);
             return;
         }

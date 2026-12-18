@@ -123,13 +123,15 @@ public static class MfdPageRenderer
         var full = MfdPageDocumentAdapter.Export(built);
         if (!existed)
         {
+            MfdOfficialControls.EnsureOfficialControlsPage(full);
             try { full.Save(path); } catch { }
             return full;
         }
+        var officialPageChanged = MfdOfficialControls.EnsureOfficialControlsPage(document!);
 
         // Migrate an older overlay document to the full engine document: keep the user's page
         // order/overrides, append missing built-in pages/subpages, and mark dynamic pages.
-        var changed = false;
+        var changed = officialPageChanged;
         var existingIds = document.Pages.Select(p => p.Id).ToHashSet(StringComparer.Ordinal);
         var fullById = full.Pages.ToDictionary(p => p.Id, StringComparer.Ordinal);
         foreach (var fullPage in full.Pages)

@@ -27,9 +27,16 @@ configs/styles/布局2/
 `hud-config.json`（按键、击落播报开关、玩家名等）属于本机设置，**不随风格发放**；需要击落播报时
 在设置里启用并填写玩家名即可，不会覆盖你的按键。
 
+## 共享控制（官方 HUD 元素页 / 角色绑定）
+
+- 不自带控件/总开关；全部元素开关来自共享 `configs/control/official-control-layout.json`，官方 MFD「HUD 元素」页 `page.elements` 集中提供（31 个开关）。
+- `bus.bindings` 用 role 映射：`master`→`layout`；`fpm`→`fpm`；`pitch_ladder`→`pitchLadder`；`horizon`→`horizon`；`heading`→`heading`；`bank_scale`→`bankScale`；`speed`→`target.speedTape` + `target.gauges.ias.`；`alt`→`target.altTape`；`fuel`→`target.gauges.fuel.`；`aoa`→`target.gauges.aoa.`；`w`→`target.w`；`data_block`→`target.dataTL/dataTR/accel/vy/is/b`；`g/mach/tas`→`target.dataTL.g/m/ts`；`accel`→`target.accel`；`vy`→`target.vy`；`nav`→`target.nav`；`edge`→`target.edge`；`notice`→`target.notice`；`splash`→`target.splash`；`alert_*`→`target.alerts.*` 对应单位。
+- 本布局没有的元素（如 FFR 专属/旧引擎 `speedAlerts`/`bottomAlerts` 等）的共享开关只改总线值、不影响显示；「显示」页 FPM/俯仰梯/总开关/击落播报改绑同一总线控件。
+- 告警分项：`show_alert_overspeed`/`show_alert_aoa`/`show_alert_stall`/`show_alert_sinkrate`/`show_alert_pullup`/`show_alert_bingo`/`show_alert_status` 分别控制对应 `target.alerts` 单位；关一个不影响其他。
+
 ## 在编辑器里一键切换
 
-编辑器统一「导入布局」入口（顶部按钮 / `文件 → 导入布局…`）→ 官方布局 → 选择本风格（布局1 可选绿/紫/黄）。
+编辑器统一「导入布局」入口（顶部按钮 / `文件 → 导入布局…`）→ 官方布局 → 选择本风格（布局1 已于 1.0 重写，默认经典绿；旧三色归档在 `archive/legacy/布局1-0.7.4/`）。
 当前数据会先备份到 `data\backup-import-时间戳\`；`hud-config.json` 不改动。
 CLI：`WtHud.Editor.exe --import-layout <本风格文件夹> --dir <数据目录>`。
 

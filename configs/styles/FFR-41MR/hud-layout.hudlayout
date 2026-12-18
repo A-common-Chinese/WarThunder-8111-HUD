@@ -166,88 +166,47 @@
       ],
       "bus": {
         "schemaVersion": 1,
-        "controls": [
-          {
-            "id": "hud_master",
-            "type": "toggle",
-            "value": true,
-            "default": true,
-            "scope": "project",
-            "remark": "FFR 总开关"
-          },
-          {
-            "id": "ffr_fuel_show",
-            "type": "toggle",
-            "value": true,
-            "default": true,
-            "parent": "hud_master",
-            "scope": "project",
-            "remark": "燃油环表"
-          },
-          {
-            "id": "ffr_heading_show",
-            "type": "toggle",
-            "value": true,
-            "default": true,
-            "parent": "hud_master",
-            "scope": "project",
-            "remark": "航向环"
-          }
-        ],
         "bindings": [
           {
-            "control": "hud_master",
+            "role": "master",
             "target": "layout",
             "effect": "visible",
-            "scope": "project"
+            "scope": "global"
           },
           {
-            "control": "show_fpm",
-            "target": "module:sci.fpm",
-            "effect": "visible",
-            "scope": "project"
+            "role": "fpm",
+            "target": "module:sci.fpm"
           },
           {
-            "control": "show_pitch_ladder",
-            "target": "module:sci.pitch",
-            "effect": "visible",
-            "scope": "project"
+            "role": "pitch_ladder",
+            "target": "module:sci.pitch"
           },
           {
-            "control": "show_pitch_ladder",
-            "target": "unit:sci.horizon.",
-            "effect": "visible",
-            "scope": "project"
+            "role": "horizon",
+            "target": "unit:sci.horizon."
           },
           {
-            "control": "ffr_fuel_show",
-            "target": "module:sci.fuel",
-            "effect": "visible",
-            "scope": "project"
+            "role": "heading",
+            "target": "module:sci.heading"
           },
           {
-            "control": "ffr_heading_show",
-            "target": "module:sci.heading",
-            "effect": "visible",
-            "scope": "project"
+            "role": "speed",
+            "target": "module:sci.speed"
+          },
+          {
+            "role": "alt",
+            "target": "module:sci.alt"
+          },
+          {
+            "role": "fuel",
+            "target": "module:sci.fuel"
+          },
+          {
+            "role": "w",
+            "target": "unit:sci.reticle.w"
           }
         ],
-        "parents": {
-          "show_fpm": "hud_master",
-          "show_pitch_ladder": "hud_master",
-          "ffr_fuel_show": "hud_master",
-          "ffr_heading_show": "hud_master"
-        },
-        "remarks": {
-          "hud_master": "FFR 总开关",
-          "ffr_fuel_show": "燃油环表",
-          "ffr_heading_show": "航向环",
-          "show_fpm": "FPM 显示",
-          "show_pitch_ladder": "俯仰梯"
-        },
-        "mfdPages": [
-          "ffr-41mr"
-        ]
+        "parents": {}
       }
     }
   }

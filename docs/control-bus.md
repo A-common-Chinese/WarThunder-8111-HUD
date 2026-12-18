@@ -57,3 +57,46 @@
 - `src/WtHud.Mfd/MfdDocumentService.cs`、`MfdBusControlFactory.cs`
 - `src/WtHud.Editor/EditorWindow.MfdBus.cs`、`EditorWindow.MfdPages.cs`
 - `src/WarThunderHud/Engine/HudProjectRenderer.cs`、`Program.cs`（总线变量/opt 同步）
+
+
+## 8. 共享控制布局（三布局统一，最新）
+
+> 自本次改动起，`layout.bus.controls / parents / remarks` 的旧写法仅保留向后兼容；三套官方布局全部只用 role 绑定。
+
+### 8.1 唯一官方控制集：`configs/control/official-control-layout.json`
+
+- `controls`：31 个共享控件（`show_hud` 总开关 + 元素开关），均由 `HudControlBus.ApplyOfficialLayout` 在 `LoadOrCreate` 时合并进 `hud-bus.json`（已有值保留，旧 feature 控件 `feature_heading` / `tapes` / `dataBlock` / `bankScale` / `navigation` / `formation` / `alerts` / `splash_enabled` 作为缺省播种）。
+- `roles`：语义角色 → 控件（`master`→`show_hud`、`fpm`→`show_fpm`、`pitch_ladder`→`show_pitch_ladder`、`horizon`→`show_horizon`、`heading`→`show_heading`、`speed`、`alt`、`fuel`、`aoa`、`bank_scale`、`w`、`data_block`、`g`、`mach`、`tas`、`accel`、`vy`、`nose_ref`、`nav`、`edge`、`notice`、`splash`、`formation`、`custom`、`alert_overspeed`、`alert_aoa`、`alert_stall`、`alert_sinkrate`、`alert_pullup`、`alert_bingo`、`alert_status`）。
+- 总开关 `show_hud`（官方 `showHud`，默认 true）：`Program` 实时循环/预览在 prims 生成后清空；所有子控件 `parent=show_hud`（`show_horizon` 的父是 `show_pitch_ladder`；`show_g/mach/tas/accel/vy` 的父是 `show_data_block`）。
+- 未被某布局调用的开关只改 `hud-bus.json` 的值，不影响该布局显示（no-op）。
+
+### 8.2 视图侧只写 role
+
+`hud-layout.hudlayout` 的 `bus`：
+
+```json
+{ "schemaVersion": 1, "bindings": [
+  { "role": "master", "target": "layout" },
+  { "role": "fpm", "target": "module:sci.fpm" }
+] }
+```
+
+- `HudLayoutBusBinding.Role` 经 `HudControlBus.ResolveBindingControl` 解析成官方控件；`HudControlBus.Validate` 拒绝未知 role；`HudProjectRenderer.BusHidden` 用生效值（父级 AND）隐藏命中 target 的模块/unit。
+- 三视图映射：
+  - **布局2**：feature `fpm/pitchLadder/heading/bankScale`；`target.speedTape`/`altTape`、`target.gauges.aoa/ias/fuel`、`target.w`、`dataTL/dataTR`、`accel`/`vy`、`nav`/`edge`/`notice`/`splash`、`alerts.*` 分项。
+  - **FFR-41MR**：`sci.fpm/pitch/heading/speed/alt/fuel/reticle.w`；告警变色 `colorExpression` 与 `show_alert_*` 相与（关闭只停止变色）。
+  - **布局1（1.0 重写）**：15 feature 模块；`master/fpm/pitch_ladder/horizon/heading/bank_scale/nose_ref/data_block/speed/alt/nav/edge` 绑定；classic `speedTape/altTape`、`navFriendly/navEnemy/navUnits/edgeReturn` 分组一次构建；告警由 `show_alert_*` 在 `BuildFeature` 内分项门控。
+- 旧 FFR 自定义控件（`hud_master`、`ffr_fuel_show`、`ffr_heading_show`）与 `ffr-41mr` 页已移除；FFR 的 FPM/梯/航向/燃油/告警全由共享控件驱动。
+
+### 8.3 官方 MFD「HUD 元素」页
+
+- `MfdOfficialControls.EnsureOfficialControlsPage`（`MfdDocumentService.OfficialDocument`、`MfdPageRenderer.LoadDocument`）幂等补齐 `page.elements`，行 `ControlId` 指向共享控件，Label 用官方 remark；当前 31 行、4 页。
+- 既有官方显示页的 `row.showHud`、`row.ladder`、`row.fpm`、`row.splashEnabled` 自动改绑 `show_hud`、`show_pitch_ladder`、`show_fpm`、`show_splash`（`ControlId`）。空 `controlId` → 官方控件的首次迁移不算非增量、不追加 MFD ID。
+- 官方行与元素页行共用同一个 `hud-bus.json` 值；`MfdBusControlFactory` 读写总线；`SyncFromConfig` 不覆盖官方共享控件，`BuildConfig` 把 `show_hud/show_fpm/show_pitch_ladder/show_splash` 生效值投影回旧字段，避免 MFD SAVE 用 `_work` 旧值把总线改回去。
+- 其余官方设置页（单位、FOV、隐藏、布局微调、面板、快照、数据链、引擎等）保持原状；全部设置均可在官方页面/元素页找到。
+
+### 8.4 布局1 重写说明
+
+- 新 `configs/styles/布局1/` 为 1.0 工程三件套 + `hud-features.json`（空）；15 个 feature 模块（与旧 0.7.4 布局模块同 ID / 位置 / 颜色默认绿）。旧 `hud-layout.json` + 三色旧版 + 旧预览归档 `archive/legacy/布局1-0.7.4/`。
+- 旧版与新版的已知视觉差异：预览无运行时导航友军单位第二行 `AFI ↑`（`opt.NavUnit*` 由实时威胁扫描填充，实机才会出现）；旧版 bankScale 的指针/数值在 1.0 中按 `showPointer/showReadout=false` 关闭以对齐旧外观；其余 FPM/梯/地平线/鼻基准/速度带/高度带/数据块/导航/告警位置一致。
+- 编辑器官方风格：`布局1` 单项（1.0 重写）；`布局1:绿色/紫色/黄色` 旧 spec 兼容映射到新布局（默认绿）。

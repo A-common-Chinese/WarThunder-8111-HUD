@@ -3899,6 +3899,67 @@ public static partial class Program
             Check("mfd bus row: disabled when parent switch is off, child local retained",
                 builtRow2.EnabledWhen is not null && !builtRow2.EnabledWhen(new HudConfig())
                 && WtHud.Bus.HudControlBus.GetLocalBool(pageBus, "addon_toggle"));
+
+            // shared official control layout: one canonical set + semantic roles + official MFD page
+            var officialLayout = WtHud.Bus.OfficialControlLayout.Current;
+            Check("official controls: show_hud is master and all shared elements exist",
+                officialLayout.Find("show_hud")?.Parent is null
+                && officialLayout.Find("show_fpm")?.Parent == "show_hud"
+                && officialLayout.Find("show_horizon")?.Parent == "show_pitch_ladder"
+                && officialLayout.Find("show_g")?.Parent == "show_data_block"
+                && officialLayout.Controls.Count >= 31
+                && officialLayout.Roles["master"] == "show_hud"
+                && officialLayout.Roles["fpm"] == "show_fpm"
+                && officialLayout.Roles["fuel"] == "show_fuel"
+                && officialLayout.Roles["alert_overspeed"] == "show_alert_overspeed");
+            var officialBus = new WtHud.Bus.HudBusFile();
+            WtHud.Bus.HudControlBus.ApplyOfficialLayout(officialBus);
+            Check("official controls: bus defaults seeded, show_hud master defaults on",
+                WtHud.Bus.HudControlBus.EffectiveBool(officialBus, "show_hud")
+                && WtHud.Bus.HudControlBus.EffectiveBool(officialBus, "show_fpm")
+                && officialBus.Controls["show_fpm"].Parent == "show_hud"
+                && officialBus.Controls["show_hud"].Source == "official");
+            var roleOkBus = new WtHud.Bus.HudLayoutBusConfig();
+            roleOkBus.Bindings.Add(new WtHud.Bus.HudLayoutBusBinding { Role = "fpm", Target = "module:x" });
+            roleOkBus.Bindings.Add(new WtHud.Bus.HudLayoutBusBinding { Role = "fuel", Target = "module:fuel" });
+            Check("official roles: valid role bindings validate", WtHud.Bus.HudControlBus.Validate(officialBus, roleOkBus).Count == 0);
+            var roleBad = new WtHud.Bus.HudLayoutBusConfig();
+            roleBad.Bindings.Add(new WtHud.Bus.HudLayoutBusBinding { Role = "no_such_role", Target = "module:x" });
+            Check("official roles: unknown role rejected", WtHud.Bus.HudControlBus.Validate(officialBus, roleBad).Any(e => e.Contains("unknown role")));
+            var officialDoc = WtHud.UI.Mfd.MfdDocumentService.OfficialDocument();
+            var elementsPage = officialDoc.FindPage(WtHud.UI.Mfd.MfdOfficialControls.PageId);
+            Check("official mfd page: page.elements covers every shared control with ControlId rows",
+                elementsPage is not null && elementsPage.Items.Count == officialLayout.Controls.Count
+                && officialLayout.Controls.All(c => elementsPage.Items.Any(i => i.ControlId == c.Id && i.Kind == "Toggle"))
+                && !officialDoc.Pages.Any(p => p.Id == "ffr-41mr"));
+            Check("official mfd page: ensure is idempotent", !WtHud.UI.Mfd.MfdOfficialControls.EnsureOfficialControlsPage(officialDoc)
+                && officialDoc.FindPage(WtHud.UI.Mfd.MfdOfficialControls.PageId)!.Items.Count == officialLayout.Controls.Count);
+            var unusedBefore = WtHud.Bus.HudControlBus.EffectiveBool(officialBus, "show_fpm");
+            WtHud.Bus.HudControlBus.SetBool(officialBus, "show_splash", false);
+            Check("official controls: toggling an unused switch does not affect other elements",
+                WtHud.Bus.HudControlBus.EffectiveBool(officialBus, "show_fpm") == unusedBefore
+                && WtHud.Bus.HudControlBus.EffectiveBool(officialBus, "show_hud"));
+            var displayPg = officialDoc.FindPage("page.display");
+            Check("official mfd page: display rows showHud/ladder/fpm/splash bound to shared controls",
+                displayPg is not null
+                && displayPg.Items.FirstOrDefault(i => i.LabelKey == "row.showHud")?.ControlId == "show_hud"
+                && displayPg.Items.FirstOrDefault(i => i.LabelKey == "row.ladder")?.ControlId == "show_pitch_ladder"
+                && displayPg.Items.FirstOrDefault(i => i.LabelKey == "row.fpm")?.ControlId == "show_fpm"
+                && displayPg.Items.FirstOrDefault(i => i.LabelKey == "row.splashEnabled")?.ControlId == "show_splash");
+            // MFD SAVE copies the working HudConfig and calls Save(): a stale legacy field must not
+            // overwrite a shared bus control that was toggled through a bus-bound MFD row.
+            var syncBus = new WtHud.Bus.HudBusFile();
+            WtHud.Bus.HudControlBus.ApplyOfficialLayout(syncBus);
+            var staleCfg = new HudConfig { ShowFpm = true, ShowPitchLadder = true, HudVisible = true };
+            WtHud.Bus.HudControlBus.SetBool(syncBus, "show_fpm", false);
+            WtHud.Bus.HudControlBus.SetBool(syncBus, "show_hud", false);
+            WtHud.Bus.HudControlBus.SyncFromConfig(syncBus, staleCfg);
+            var rebuiltCfg = WtHud.Bus.HudControlBus.BuildConfig(syncBus);
+            Check("official controls: bus-authoritative on config save (stale _work cannot clobber)",
+                !WtHud.Bus.HudControlBus.EffectiveBool(syncBus, "show_fpm")
+                && !WtHud.Bus.HudControlBus.GetLocalBool(syncBus, "show_fpm")
+                && !WtHud.Bus.HudControlBus.EffectiveBool(syncBus, "show_hud")
+                && !rebuiltCfg.ShowFpm && !rebuiltCfg.HudVisible);
         }
         finally
         {
@@ -4689,7 +4750,7 @@ public static partial class Program
             overlayDocument.Save(Path.Combine(overlayDir, "mfd-pages.json"));
             var effective = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(overlayDir);
             Check("engine: mfd page overlay applies labels and order",
-                effective.Count == WtHud.UI.Mfd.MfdPages.Build().Count
+                effective.Count == WtHud.UI.Mfd.MfdPages.Build().Count + 1
                 && effective[0].Items[0].Label == "OVERLAY"
                 && effective[0].Items.Count == originalItemCount - 1);
         }
@@ -4699,7 +4760,7 @@ public static partial class Program
         }
         Check("engine: mfd page overlay falls back without file",
             WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))).Count
-            == WtHud.UI.Mfd.MfdPages.Build().Count);
+            == WtHud.UI.Mfd.MfdPages.Build().Count + 1);
 
         var editDoc = WtHud.UI.Mfd.MfdPageDocumentAdapter.Export(WtHud.UI.Mfd.MfdPages.Build());
         var editPage = editDoc.Pages[0];
@@ -5023,7 +5084,7 @@ public static partial class Program
             .FirstOrDefault(i => i.LabelKey == "row.cfgMenu")?.SubPage?.Invoke();
         var docInboxPage = cfgInbox?.Items.FirstOrDefault(i => i.LabelKey == "row.cfgInbox")?.SubPage?.Invoke();
         Check("engine: mfd runtime pages come from the full document including dynamic subpages",
-            effectiveFull.Count == WtHud.UI.Mfd.MfdPages.Build().Count
+            effectiveFull.Count == WtHud.UI.Mfd.MfdPages.Build().Count + 1
             && cfgInbox is not null && cfgInbox.Key == "datalink.conn.row.cfgMenu.6.sub"
             && cfgInbox.ParentTitleKey == "page.datalink"
             && docInboxPage is not null && docInboxPage.Key == "datalink.cfg.inbox"
@@ -5042,7 +5103,7 @@ public static partial class Program
             Check("engine: old partial mfd document migrates to full document with subpages",
                 migratedDoc is not null && migratedDoc.Pages.Count >= 20
                 && migratedDoc.Pages.Any(p => p.BuilderKey == "datalink.conn.row.cfgMenu.6.sub.row.cfgInbox.1.sub")
-                && partialEffective.Count == WtHud.UI.Mfd.MfdPages.Build().Count
+                && partialEffective.Count == WtHud.UI.Mfd.MfdPages.Build().Count + 1
                 && migratedMenu is not null && migratedMenu.Key == "datalink.conn.row.cfgMenu.6.sub");
         }
         finally

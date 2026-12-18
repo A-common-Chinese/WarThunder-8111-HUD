@@ -178,7 +178,7 @@
                 "glowLayers": "2",
                 "tickOrientation": "horizontal",
                 "majorTickLineWidth": "2.2",
-                "colorExpression": "alert_overspeed ? '#FFFF3B3B' : '#F8D6FCF4'"
+                "colorExpression": "(show_alert_overspeed && alert_overspeed) ? '#FFFF3B3B' : '#F8D6FCF4'"
               }
             },
             {
@@ -218,7 +218,7 @@
                 "glow": "1",
                 "glowWidth": "2.0",
                 "glowAlpha": "0.12",
-                "colorExpression": "alert_overspeed ? '#FFFF3B3B' : '#F2E4FCF2'"
+                "colorExpression": "(show_alert_overspeed && alert_overspeed) ? '#FFFF3B3B' : '#F2E4FCF2'"
               }
             },
             {
@@ -237,7 +237,7 @@
                 "fontScale": "1.65",
                 "align": "center",
                 "fontWeight": "Bold",
-                "colorExpression": "alert_overspeed ? '#FFFF3B3B' : '#FFE2FDEE'"
+                "colorExpression": "(show_alert_overspeed && alert_overspeed) ? '#FFFF3B3B' : '#FFE2FDEE'"
               }
             },
             {
@@ -259,7 +259,7 @@
                 "glow": "1",
                 "glowWidth": "1.8",
                 "glowAlpha": "0.12",
-                "colorExpression": "alert_overspeed ? '#FFFF3B3B' : '#FFE6FFF4'"
+                "colorExpression": "(show_alert_overspeed && alert_overspeed) ? '#FFFF3B3B' : '#FFE6FFF4'"
               }
             },
             {
@@ -280,7 +280,7 @@
                 "glow": "1",
                 "glowWidth": "2.0",
                 "glowAlpha": "0.15",
-                "colorExpression": "alert_overspeed ? '#FFFF3B3B' : '#FFE4FFF4'"
+                "colorExpression": "(show_alert_overspeed && alert_overspeed) ? '#FFFF3B3B' : '#FFE4FFF4'"
               }
             },
             {
@@ -301,7 +301,7 @@
                 "glow": "1",
                 "glowWidth": "2.0",
                 "glowAlpha": "0.15",
-                "colorExpression": "alert_overspeed ? '#FFFF3B3B' : '#FFE4FFF4'"
+                "colorExpression": "(show_alert_overspeed && alert_overspeed) ? '#FFFF3B3B' : '#FFE4FFF4'"
               }
             },
             {
@@ -320,7 +320,7 @@
                 "align": "center",
                 "fontWeight": "Bold",
                 "textExpression": "\"IAS\"",
-                "colorExpression": "alert_overspeed ? '#FFFF3B3B' : '#D8E8FFF4'"
+                "colorExpression": "(show_alert_overspeed && alert_overspeed) ? '#FFFF3B3B' : '#D8E8FFF4'"
               }
             }
           ]
@@ -386,7 +386,7 @@
                 "glowAlpha": "0.12",
                 "glowLayers": "2",
                 "tickOrientation": "horizontal",
-                "colorExpression": "alert_sinkrate ? '#FFFF3B3B' : '#F8D6FCF4'"
+                "colorExpression": "(show_alert_sinkrate && alert_sinkrate) ? '#FFFF3B3B' : '#F8D6FCF4'"
               }
             },
             {
@@ -426,7 +426,7 @@
                 "glow": "1",
                 "glowWidth": "2.0",
                 "glowAlpha": "0.12",
-                "colorExpression": "alert_sinkrate ? '#FFFF3B3B' : '#F4FFFFF4'"
+                "colorExpression": "(show_alert_sinkrate && alert_sinkrate) ? '#FFFF3B3B' : '#F4FFFFF4'"
               }
             },
             {
@@ -445,7 +445,7 @@
                 "fontScale": "1.65",
                 "align": "center",
                 "fontWeight": "Bold",
-                "colorExpression": "alert_sinkrate ? '#FFFF3B3B' : '#FFFFFEF2'"
+                "colorExpression": "(show_alert_sinkrate && alert_sinkrate) ? '#FFFF3B3B' : '#FFFFFEF2'"
               }
             },
             {
@@ -467,7 +467,7 @@
                 "glow": "1",
                 "glowWidth": "1.8",
                 "glowAlpha": "0.12",
-                "colorExpression": "alert_sinkrate ? '#FFFF3B3B' : '#FFFFFEF4'"
+                "colorExpression": "(show_alert_sinkrate && alert_sinkrate) ? '#FFFF3B3B' : '#FFFFFEF4'"
               }
             },
             {
@@ -488,7 +488,7 @@
                 "glow": "1",
                 "glowWidth": "2.0",
                 "glowAlpha": "0.15",
-                "colorExpression": "alert_sinkrate ? '#FFFF3B3B' : '#FFFFFEF4'"
+                "colorExpression": "(show_alert_sinkrate && alert_sinkrate) ? '#FFFF3B3B' : '#FFFFFEF4'"
               }
             },
             {
@@ -509,7 +509,7 @@
                 "glow": "1",
                 "glowWidth": "2.0",
                 "glowAlpha": "0.15",
-                "colorExpression": "alert_sinkrate ? '#FFFF3B3B' : '#FFFFFEF4'"
+                "colorExpression": "(show_alert_sinkrate && alert_sinkrate) ? '#FFFF3B3B' : '#FFFFFEF4'"
               }
             },
             {
@@ -528,7 +528,7 @@
                 "align": "center",
                 "fontWeight": "Bold",
                 "textExpression": "\"ALT\"",
-                "colorExpression": "alert_sinkrate ? '#FFFF3B3B' : '#D8E8FFF4'"
+                "colorExpression": "(show_alert_sinkrate && alert_sinkrate) ? '#FFFF3B3B' : '#D8E8FFF4'"
               }
             }
           ]
@@ -582,7 +582,7 @@
                 "glowAlpha": "0.13",
                 "rotationExpression": "-bank",
                 "opacity": "1",
-                "colorExpression": "alert_aoa ? '#FFFF3B3B' : '#E6FAF8E6'",
+                "colorExpression": "(show_alert_aoa && alert_aoa) ? '#FFFF3B3B' : '#E6FAF8E6'",
                 "visibleExpression": "show_pitch_ladder && show_horizon"
               }
             },
@@ -606,7 +606,7 @@
                 "glowAlpha": "0.13",
                 "rotationExpression": "-bank",
                 "opacity": "1",
-                "colorExpression": "alert_aoa ? '#FFFF3B3B' : '#E6FAF8E6'",
+                "colorExpression": "(show_alert_aoa && alert_aoa) ? '#FFFF3B3B' : '#E6FAF8E6'",
                 "visibleExpression": "show_pitch_ladder && show_horizon"
               }
             }
@@ -680,7 +680,7 @@
                 "glowLayers": "2",
                 "rotationExpression": "-bank",
                 "labelOffsetDeg": "1.2",
-                "colorExpression": "alert_stall ? '#FFFF3B3B' : '#F8D6FCF4'",
+                "colorExpression": "(show_alert_stall && alert_stall) ? '#FFFF3B3B' : '#F8D6FCF4'",
                 "visibleExpression": "show_pitch_ladder"
               }
             },
@@ -744,7 +744,7 @@
                 "glowLayers": "2",
                 "rotationExpression": "-bank",
                 "labelOffsetDeg": "1.2",
-                "colorExpression": "alert_stall ? '#FFFF3B3B' : '#F8D6FCF4'",
+                "colorExpression": "(show_alert_stall && alert_stall) ? '#FFFF3B3B' : '#F8D6FCF4'",
                 "visibleExpression": "show_pitch_ladder"
               }
             }

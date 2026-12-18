@@ -127,6 +127,7 @@ public static class HudControlBus
             {
                 var bus = JsonSerializer.Deserialize<HudBusFile>(File.ReadAllText(path), Opts) ?? new HudBusFile();
                 Normalize(bus);
+                ApplyOfficialLayout(bus);
                 lock (Gate) { _cache = bus; _cacheDir = dataDir; _cacheStamp = stamp; }
                 return bus;
             }
@@ -136,6 +137,7 @@ public static class HudControlBus
             }
         }
         var migrated = Migrate(dataDir, out var hadOld);
+        ApplyOfficialLayout(migrated);
         lock (Gate) { _cache = migrated; _cacheDir = dataDir; _cacheStamp = ""; }
         if (hadOld || File.Exists(path))
         {
@@ -184,6 +186,55 @@ public static class HudControlBus
             controls[key] = def;
         }
         bus.Controls = controls;
+    }
+
+    /// <summary>Merge the shared official control set (ids, parents, defaults, remarks) into the bus.
+    /// Existing user values are preserved; official parent hierarchy is authoritative for shared ids.</summary>
+    public static void ApplyOfficialLayout(HudBusFile bus)
+    {
+        var layout = OfficialControlLayout.Current;
+        foreach (var def in layout.Controls)
+        {
+            if (bus.Controls.TryGetValue(def.Id, out var c))
+            {
+                c.Parent = def.Parent;
+                if (string.IsNullOrWhiteSpace(c.Remark) || c.Source is "official" or "control") c.Remark = def.Remark;
+                if (c.Value is null) c.Value = JsonValue.Create(def.Default);
+                c.Default ??= JsonValue.Create(def.Default);
+                if (string.IsNullOrWhiteSpace(c.Type)) c.Type = def.Type;
+                if (c.Scope is "project" or null or "") c.Scope = def.Scope;
+            }
+            else
+            {
+                bool? Alias(params string[] ids)
+                {
+                    foreach (var id in ids)
+                        if (bus.Controls.TryGetValue(id, out var old) && old.Value is not null
+                            && old.Value.GetValueKind() is JsonValueKind.True or JsonValueKind.False)
+                            return old.Value.GetValue<bool>();
+                    return null;
+                }
+                var seeded = def.Id switch
+                {
+                    "show_heading" => Alias("feature_heading", "heading"),
+                    "show_speed" or "show_alt" => Alias("tapes"),
+                    "show_data_block" => Alias("dataBlock"),
+                    "show_bank_scale" => Alias("bankScale"),
+                    "show_nav" => Alias("navigation"),
+                    "show_formation" => Alias("formation"),
+                    "show_splash" => Alias("splash_enabled"),
+                    "show_alert_overspeed" or "show_alert_aoa" or "show_alert_stall"
+                        or "show_alert_sinkrate" or "show_alert_pullup" or "show_alert_bingo"
+                        or "show_alert_status" => Alias("alerts"),
+                    _ => null,
+                } ?? def.Default;
+                bus.Controls[def.Id] = new HudControlDef
+                {
+                    Id = def.Id, Type = def.Type, Value = JsonValue.Create(seeded), Default = JsonValue.Create(def.Default),
+                    Parent = def.Parent, Scope = def.Scope, Source = "official", Remark = def.Remark,
+                };
+            }
+        }
     }
 
     public static HudBusFile Migrate(string dataDir, out bool hadOld)
@@ -372,7 +423,15 @@ public static class HudControlBus
         }
         try
         {
-            return settings.Deserialize<HudConfig>(new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? new HudConfig();
+            var cfg = settings.Deserialize<HudConfig>(new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? new HudConfig();
+            // Official shared element controls are authoritative: project their effective values
+            // into the legacy config fields so old readers/renderers stay in sync.
+            bool? B(string id) => bus.Controls.ContainsKey(id) ? EffectiveBool(bus, id) : null;
+            if (B("show_hud") is { } hud) cfg.HudVisible = hud;
+            if (B("show_fpm") is { } fpm) cfg.ShowFpm = fpm;
+            if (B("show_pitch_ladder") is { } ladder) cfg.ShowPitchLadder = ladder;
+            if (B("show_splash") is { } splash) cfg.SplashEnabled = splash;
+            return cfg;
         }
         catch
         {
@@ -388,6 +447,9 @@ public static class HudControlBus
         foreach (var c in bus.Controls.Values)
         {
             if (c.Source != "config" || string.IsNullOrWhiteSpace(c.SourcePath)) continue;
+            // Shared official controls are bus-authoritative; never overwrite them from a stale
+            // working copy of the legacy HudConfig (e.g. MFD _work after a bus-bound toggle).
+            if (OfficialControlLayout.Current.Find(c.Id) is not null) continue;
             if (TryGetAt(obj, c.SourcePath!, out var node) && node is JsonValue) c.Value = node.DeepClone();
         }
         // keep aliases/special in sync
@@ -552,16 +614,19 @@ public static class HudControlBus
         {
             foreach (var b in layoutBus.Bindings)
             {
-                if (string.IsNullOrWhiteSpace(b.Control) || string.IsNullOrWhiteSpace(b.Target))
-                    errors.Add("layout bus binding requires control and target");
-                else if (!ids.Contains(b.Control))
-                    errors.Add($"layout bus binding references unknown control: {b.Control}");
+                var bc = ResolveBindingControl(b);
+                if (!string.IsNullOrWhiteSpace(b.Role) && OfficialControlLayout.Current.ControlForRole(b.Role) is null)
+                    errors.Add($"layout bus binding references unknown role: {b.Role}");
+                else if (string.IsNullOrWhiteSpace(bc) || string.IsNullOrWhiteSpace(b.Target))
+                    errors.Add("layout bus binding requires control/role and target");
+                else if (!ids.Contains(bc))
+                    errors.Add($"layout bus binding references unknown control: {bc}");
             }
             foreach (var group in layoutBus.Bindings
-                         .Where(b => !string.IsNullOrWhiteSpace(b.Control) && !string.IsNullOrWhiteSpace(b.Target))
+                         .Where(b => !string.IsNullOrWhiteSpace(ResolveBindingControl(b)) && !string.IsNullOrWhiteSpace(b.Target))
                          .GroupBy(b => b.Target, StringComparer.Ordinal))
             {
-                var ctrls = group.Select(b => b.Control).Distinct(StringComparer.Ordinal).ToList();
+                var ctrls = group.Select(ResolveBindingControl).Where(x => x is not null).Select(x => x!).Distinct(StringComparer.Ordinal).ToList();
                 for (var i = 0; i < ctrls.Count; i++)
                     for (var j = i + 1; j < ctrls.Count; j++)
                         if (!SameHierarchy(bus, ctrls[i], ctrls[j]))
@@ -569,6 +634,12 @@ public static class HudControlBus
             }
         }
         return errors;
+    }
+
+    public static string? ResolveBindingControl(HudLayoutBusBinding binding)
+    {
+        if (!string.IsNullOrWhiteSpace(binding.Control)) return binding.Control;
+        return OfficialControlLayout.Current.ControlForRole(binding.Role);
     }
 
     public static bool IsAncestor(HudBusFile bus, string ancestor, string descendant)

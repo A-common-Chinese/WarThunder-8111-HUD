@@ -41,17 +41,18 @@ configs/styles/FFR-41MR/preview.png
 - 告警变量由引擎 `HudRuntimeState` 填入，触发阈值/延时与老版本共用同一评估器（超速 IAS/Mach、AOA、失速 L1/L2、下降率 `SinkRateAlert = !PullUpAlert && sinkNow`）。
 - 与老 HUD 的显示差异：本布局为**常亮变色，不闪烁**；失速 L1 也变红（老 HUD 文字 L1 为琥珀、L2 红）；SINK RATE 按用户要求也用红色（老文字为琥珀）。详见 `docs/1.0-acceptance.md` §47。
 
-## 总线联动（hud-bus / MFD 页）
+## 共享控制（官方 HUD 元素页 / 角色绑定）
 
-- 布局 `bus`：`hud_master`（总开关，target `layout`）→ `show_fpm`→`sci.fpm`、`show_pitch_ladder`→`sci.pitch` + `unit:sci.horizon.`、`ffr_fuel_show`→`sci.fuel`、`ffr_heading_show`→`sci.heading`；父关子失效、子不改父。
-- 自定义 MFD 页 `ffr-41mr`（增量、官方根 ID `000000000000.00000000`）：FFR 总开关 / FPM 显示 / 俯仰梯 / 燃油环表 / 航向环，全部绑定总线控件。
+- 本布局**不再自带控件、总开关或独立 FFR MFD 页**；所有元素开关来自 `configs/control/official-control-layout.json` 的共享控制集，官方 MFD 新增「HUD 元素」页（`page.elements`，4 页/共 31 个开关），原 `ffr-41mr` 页已合并进官方共享 MFD。
+- 布局 `bus.bindings` 只用 role：`master`→`layout`（官方 `show_hud` 总开关）、`fpm`→`module:sci.fpm`、`pitch_ladder`→`module:sci.pitch`、`horizon`→`unit:sci.horizon.`、`heading`→`module:sci.heading`、`speed`→`module:sci.speed`、`alt`→`module:sci.alt`、`fuel`→`module:sci.fuel`、`w`→`unit:sci.reticle.w`。
+- 告警变色改由共享告警开关门控：`show_alert_overspeed` / `show_alert_aoa` / `show_alert_stall` / `show_alert_sinkrate` 与 `alert_*` 相与；关闭某告警只停止变色、不隐藏元素。其余共享开关（航向/速度/高度/燃油等）按 role 隐藏对应模块/unit；本布局没有的元素（数据块、导航、击落播报、坡度盘等）的开关只改总线值、**不影响 FFR 显示**。
 - 备注全局 `hud-bus-remarks.json`；项目导出经 layout.bus.remarks 携带并合并。
 
 ## MFD 联动
 
-- **生效**：MFD「HUD 显示」→ **FPM** 开关（隐藏 `sci.fpm`）；**俯仰梯** 开关（隐藏 `sci.pitch` 与 `sci.horizon`，W 不动）；HUD 总开关 / 座舱 / 机头 / 地面隐藏等全局开关。
-- **不生效**：速度/长度单位（本布局固定 km/h、m、kg 与英文标签）、仪表块布局微调（旧 block 专用）、`hud-features.json` 引擎开关（旧引擎 feature 专用；本布局是自定义 units）。
-- 实现：`show_fpm` / `show_pitch_ladder` / `show_horizon` 运行时变量 + 各 unit 的 `visibleExpression`。
+- **生效**：官方「HUD 元素」页全部共享开关；「显示」页的 HUD 总开关、FPM 显示、俯仰梯、击落播报（已绑定同一总线控件 `show_hud` / `show_fpm` / `show_pitch_ladder` / `show_splash`）；座舱/机头/地面隐藏等全局开关。
+- **不生效**：速度/长度单位（本布局固定 km/h、m、kg）、仪表块布局微调（旧 block 专用）。
+- 实现：`HudProjectRenderer` role→target 显隐 + `sci.*` 的 `visibleExpression`/`colorExpression` + 官方 `show_hud` 总清屏。
 
 ## 使用
 

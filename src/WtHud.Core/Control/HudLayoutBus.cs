@@ -21,6 +21,8 @@ public sealed class HudLayoutBusControl
 /// <summary>One HUD-target binding: control -> target (module:/unit:/layout/feature:/opt:).</summary>
 public sealed class HudLayoutBusBinding
 {
+    /// <summary>Official semantic role (e.g. fpm, pitch_ladder, speed) resolved through the shared control layout.</summary>
+    [JsonPropertyName("role")] public string? Role { get; set; }
     [JsonPropertyName("control")] public string Control { get; set; } = "";
     /// <summary>layout | module:&lt;moduleId&gt; | unit:&lt;unitIdPrefix&gt; | opt:&lt;field&gt; | feature:&lt;id&gt;.</summary>
     [JsonPropertyName("target")] public string Target { get; set; } = "";

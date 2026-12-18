@@ -1,0 +1,157 @@
+{
+  "wthud": {
+    "format": "modules",
+    "version": 2,
+    "data": {
+      "schemaVersion": 2,
+      "kind": "wthud-modules",
+      "modules": {
+        "altTape": {
+          "id": "altTape",
+          "name": "altTape",
+          "description": "",
+          "kind": "feature",
+          "feature": "altTape",
+          "parameters": {},
+          "units": []
+        },
+        "bankScale": {
+          "id": "bankScale",
+          "name": "bankScale",
+          "description": "",
+          "kind": "feature",
+          "feature": "bankScale",
+          "parameters": {
+            "showPointer": 0,
+            "showReadout": 0
+          },
+          "units": []
+        },
+        "bottomAlerts": {
+          "id": "bottomAlerts",
+          "name": "bottomAlerts",
+          "description": "",
+          "kind": "feature",
+          "feature": "bottomAlerts",
+          "parameters": {},
+          "units": []
+        },
+        "dataBlock": {
+          "id": "dataBlock",
+          "name": "dataBlock",
+          "description": "",
+          "kind": "feature",
+          "feature": "dataBlock",
+          "parameters": {},
+          "units": []
+        },
+        "edgeReturn": {
+          "id": "edgeReturn",
+          "name": "edgeReturn",
+          "description": "",
+          "kind": "feature",
+          "feature": "edgeReturn",
+          "parameters": {},
+          "visibility": {
+            "default": true,
+            "expression": "false",
+            "mode": "SkipDraw"
+          },
+          "units": []
+        },
+        "fpm": {
+          "id": "fpm",
+          "name": "fpm",
+          "description": "",
+          "kind": "feature",
+          "feature": "fpm",
+          "parameters": {},
+          "units": []
+        },
+        "heading": {
+          "id": "heading",
+          "name": "heading",
+          "description": "",
+          "kind": "feature",
+          "feature": "heading",
+          "parameters": {},
+          "units": []
+        },
+        "horizon": {
+          "id": "horizon",
+          "name": "horizon",
+          "description": "",
+          "kind": "feature",
+          "feature": "horizon",
+          "parameters": {},
+          "units": []
+        },
+        "navEnemy": {
+          "id": "navEnemy",
+          "name": "navEnemy",
+          "description": "",
+          "kind": "feature",
+          "feature": "navEnemy",
+          "parameters": {},
+          "units": []
+        },
+        "navFriendly": {
+          "id": "navFriendly",
+          "name": "navFriendly",
+          "description": "",
+          "kind": "feature",
+          "feature": "navFriendly",
+          "parameters": {},
+          "units": []
+        },
+        "navUnits": {
+          "id": "navUnits",
+          "name": "navUnits",
+          "description": "",
+          "kind": "feature",
+          "feature": "navUnits",
+          "parameters": {},
+          "units": []
+        },
+        "noseRef": {
+          "id": "noseRef",
+          "name": "noseRef",
+          "description": "",
+          "kind": "feature",
+          "feature": "noseRef",
+          "parameters": {},
+          "units": []
+        },
+        "pitchLadder": {
+          "id": "pitchLadder",
+          "name": "pitchLadder",
+          "description": "",
+          "kind": "feature",
+          "feature": "pitchLadder",
+          "parameters": {},
+          "units": []
+        },
+        "speedAlerts": {
+          "id": "speedAlerts",
+          "name": "speedAlerts",
+          "description": "",
+          "kind": "feature",
+          "feature": "speedAlerts",
+          "parameters": {},
+          "units": []
+        },
+        "speedTape": {
+          "id": "speedTape",
+          "name": "speedTape",
+          "description": "",
+          "kind": "feature",
+          "feature": "speedTape",
+          "parameters": {},
+          "units": []
+        }
+      },
+      "texts": {},
+      "textOverrides": {}
+    }
+  }
+}

@@ -67,14 +67,14 @@ public static class OfficialStyleApplier
     /// <summary>Official-style shortcut: same folder importer used by custom layouts.</summary>
     public static StyleApplyResult Apply(string tag, string dataDir)
     {
-        var isNewLayout = tag is "布局2" or "FFR-41MR";
+        var isNewLayout = tag is "布局2" or "FFR-41MR" or "布局1" || tag.StartsWith("布局1:", StringComparison.Ordinal);
         var styleName = tag switch
         {
             "FFR-41MR" => "FFR-41MR",
             "布局2" => "布局2",
             _ => "布局1",
         };
-        var color = tag.StartsWith("布局1:", StringComparison.Ordinal) ? tag["布局1:".Length..] : "绿色";
+        string? color = null;
         var styleDir = FindStyleDirectory(styleName, dataDir);
         if (styleDir is null)
             return new StyleApplyResult { Ok = false, Message = "找不到官方风格目录：configs\\styles\\" + styleName };
@@ -82,11 +82,11 @@ public static class OfficialStyleApplier
         {
             "FFR-41MR" => "FFR-41MR · 科幻三环",
             "布局2" => "布局2 · 目标（新布局）",
-            _ => "布局1 · 经典（引擎迁移）· " + color,
+            _ => "布局1 · 经典（1.0 重写）",
         };
-        var result = ImportFolder(styleDir, dataDir, isNewLayout ? null : color, "style", preserveFeatures: !isNewLayout);
+        var result = ImportFolder(styleDir, dataDir, color, "style", preserveFeatures: !isNewLayout);
         return result.Ok
-            ? result with { StyleTitle = title, Message = "已切换为「" + title + "」", ProjectName = tag switch { "FFR-41MR" => "FFR-41MR", "布局2" => "布局2", _ => "布局1 · " + color } }
+            ? result with { StyleTitle = title, Message = "已切换为「" + title + "」", ProjectName = tag switch { "FFR-41MR" => "FFR-41MR", "布局2" => "布局2", _ => "布局1" } }
             : result;
     }
 
@@ -156,6 +156,9 @@ public static class OfficialStyleApplier
                 }
                 styleSet.EffectiveLayout = styleSet.BuildEffectiveLayout(null);
                 var saved = HudProjectBridge.ProjectFromSet(styleSet);
+                // Role bindings / shared-control view configuration live only on the 1.0 layout
+                // bus; the legacy bridge round-trip would otherwise drop them on style import.
+                saved.Layout.Bus = layout.Bus;
                 saved.Layout.Name = string.IsNullOrWhiteSpace(project.Layout.Name) ? title : project.Layout.Name;
                 saved.Layout.Description = project.Layout.Description;
                 HudProjectStore.Save(saved, dataDir);

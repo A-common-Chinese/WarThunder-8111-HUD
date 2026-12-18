@@ -59,6 +59,7 @@ public static class MfdDocumentService
     {
         var doc = MfdPageDocumentAdapter.Export(MfdPages.Build());
         doc.Id = MfdId.OfficialRoot;
+        MfdOfficialControls.EnsureOfficialControlsPage(doc);
         return doc;
     }
 
@@ -70,7 +71,11 @@ public static class MfdDocumentService
             try
             {
                 var doc = HudPageDocument.Load(path);
-                if (doc is not null && doc.Validate().Count == 0 && doc.Pages.Count > 0) return doc;
+                if (doc is not null && doc.Validate().Count == 0 && doc.Pages.Count > 0)
+                {
+                    MfdOfficialControls.EnsureOfficialControlsPage(doc);
+                    return doc;
+                }
             }
             catch { }
         }
