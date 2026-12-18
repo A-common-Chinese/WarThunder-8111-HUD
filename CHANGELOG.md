@@ -1,3 +1,7 @@
+## Unreleased — FFR 构型提示配色修正
+
+- `sci.config` 收起（一般状态）颜色由蓝 `#FF4DA6FF` 改为 **与 FFR HUD 相同的 `#F8D6FCF4`**（FFR 主体 HUD 色）；轮廓描边改为 `#D8F8D6FC`；移动黄 `#FFFFD24A` / 展开绿 `#FF5CFF8F` 不变。预览与 README 同步。
+
 ## Unreleased — FFR 构型提示（抽象飞机轮廓 + 三态剪影）
 
 - 新增 `sci.config` 模块 / placement：位于左下（1280×720 约 x 268–430 / y 575–665px，红框示意区域；`offset (-20.5°, +17.2°)`），不与 FFR 其它元素重叠（仅显示编队时隐藏）。

@@ -1577,7 +1577,7 @@
                 "glowLayers": "2"
               },
               "children": [],
-              "color": "#D8E6EEF8"
+              "color": "#D8F8D6FC"
             },
             {
               "id": "sci.config.outline.wing.r",
@@ -1611,7 +1611,7 @@
                 "glowLayers": "2"
               },
               "children": [],
-              "color": "#D8E6EEF8"
+              "color": "#D8F8D6FC"
             },
             {
               "id": "sci.config.outline.wing.l",
@@ -1645,7 +1645,7 @@
                 "glowLayers": "2"
               },
               "children": [],
-              "color": "#D8E6EEF8"
+              "color": "#D8F8D6FC"
             },
             {
               "id": "sci.config.outline.tail.r",
@@ -1679,7 +1679,7 @@
                 "glowLayers": "2"
               },
               "children": [],
-              "color": "#D8E6EEF8"
+              "color": "#D8F8D6FC"
             },
             {
               "id": "sci.config.outline.tail.l",
@@ -1713,7 +1713,7 @@
                 "glowLayers": "2"
               },
               "children": [],
-              "color": "#D8E6EEF8"
+              "color": "#D8F8D6FC"
             },
             {
               "id": "sci.config.outline.spine",
@@ -1744,7 +1744,7 @@
                 "opacity": "0.45"
               },
               "children": [],
-              "color": "#D8E6EEF8"
+              "color": "#D8F8D6FC"
             },
             {
               "id": "sci.config.airbrake.r",
@@ -1772,13 +1772,14 @@
                 "closed": "true",
                 "lineWidth": "1.0",
                 "filled": "true",
-                "colorExpression": "airbrake_transit ? '#FFFFD24A' : (airbrake_out ? '#FF5CFF8F' : '#FF4DA6FF')",
+                "colorExpression": "airbrake_transit ? '#FFFFD24A' : (airbrake_out ? '#FF5CFF8F' : '#F8D6FCF4')",
                 "glow": "true",
                 "glowWidth": "2.4",
                 "glowAlpha": "0.22",
                 "glowLayers": "2"
               },
-              "children": []
+              "children": [],
+              "color": null
             },
             {
               "id": "sci.config.airbrake.l",
@@ -1806,13 +1807,14 @@
                 "closed": "true",
                 "lineWidth": "1.0",
                 "filled": "true",
-                "colorExpression": "airbrake_transit ? '#FFFFD24A' : (airbrake_out ? '#FF5CFF8F' : '#FF4DA6FF')",
+                "colorExpression": "airbrake_transit ? '#FFFFD24A' : (airbrake_out ? '#FF5CFF8F' : '#F8D6FCF4')",
                 "glow": "true",
                 "glowWidth": "2.4",
                 "glowAlpha": "0.22",
                 "glowLayers": "2"
               },
-              "children": []
+              "children": [],
+              "color": null
             },
             {
               "id": "sci.config.flaps.r",
@@ -1840,13 +1842,14 @@
                 "closed": "true",
                 "lineWidth": "1.0",
                 "filled": "true",
-                "colorExpression": "flaps_transit ? '#FFFFD24A' : (flaps_down ? '#FF5CFF8F' : '#FF4DA6FF')",
+                "colorExpression": "flaps_transit ? '#FFFFD24A' : (flaps_down ? '#FF5CFF8F' : '#F8D6FCF4')",
                 "glow": "true",
                 "glowWidth": "2.4",
                 "glowAlpha": "0.22",
                 "glowLayers": "2"
               },
-              "children": []
+              "children": [],
+              "color": null
             },
             {
               "id": "sci.config.flaps.l",
@@ -1874,13 +1877,14 @@
                 "closed": "true",
                 "lineWidth": "1.0",
                 "filled": "true",
-                "colorExpression": "flaps_transit ? '#FFFFD24A' : (flaps_down ? '#FF5CFF8F' : '#FF4DA6FF')",
+                "colorExpression": "flaps_transit ? '#FFFFD24A' : (flaps_down ? '#FF5CFF8F' : '#F8D6FCF4')",
                 "glow": "true",
                 "glowWidth": "2.4",
                 "glowAlpha": "0.22",
                 "glowLayers": "2"
               },
-              "children": []
+              "children": [],
+              "color": null
             },
             {
               "id": "sci.config.gear.nose",
@@ -1907,13 +1911,14 @@
                 "radiusDeg": "0.17",
                 "lineWidth": "0.5",
                 "filled": "true",
-                "colorExpression": "gear_transit ? '#FFFFD24A' : (gear_down ? '#FF5CFF8F' : '#FF4DA6FF')",
+                "colorExpression": "gear_transit ? '#FFFFD24A' : (gear_down ? '#FF5CFF8F' : '#F8D6FCF4')",
                 "glow": "true",
                 "glowWidth": "2.2",
                 "glowAlpha": "0.22",
                 "glowLayers": "2"
               },
-              "children": []
+              "children": [],
+              "color": null
             },
             {
               "id": "sci.config.gear.main.r",
@@ -1940,13 +1945,14 @@
                 "radiusDeg": "0.17",
                 "lineWidth": "0.5",
                 "filled": "true",
-                "colorExpression": "gear_transit ? '#FFFFD24A' : (gear_down ? '#FF5CFF8F' : '#FF4DA6FF')",
+                "colorExpression": "gear_transit ? '#FFFFD24A' : (gear_down ? '#FF5CFF8F' : '#F8D6FCF4')",
                 "glow": "true",
                 "glowWidth": "2.2",
                 "glowAlpha": "0.22",
                 "glowLayers": "2"
               },
-              "children": []
+              "children": [],
+              "color": null
             },
             {
               "id": "sci.config.gear.main.l",
@@ -1973,13 +1979,14 @@
                 "radiusDeg": "0.17",
                 "lineWidth": "0.5",
                 "filled": "true",
-                "colorExpression": "gear_transit ? '#FFFFD24A' : (gear_down ? '#FF5CFF8F' : '#FF4DA6FF')",
+                "colorExpression": "gear_transit ? '#FFFFD24A' : (gear_down ? '#FF5CFF8F' : '#F8D6FCF4')",
                 "glow": "true",
                 "glowWidth": "2.2",
                 "glowAlpha": "0.22",
                 "glowLayers": "2"
               },
-              "children": []
+              "children": [],
+              "color": null
             },
             {
               "id": "sci.config.leader.airbrake",
@@ -2007,9 +2014,10 @@
                 "closed": "false",
                 "lineWidth": "1.3",
                 "filled": "false",
-                "colorExpression": "airbrake_transit ? '#FFFFD24A' : (airbrake_out ? '#FF5CFF8F' : '#FF4DA6FF')"
+                "colorExpression": "airbrake_transit ? '#FFFFD24A' : (airbrake_out ? '#FF5CFF8F' : '#F8D6FCF4')"
               },
-              "children": []
+              "children": [],
+              "color": null
             },
             {
               "id": "sci.config.leader.gear",
@@ -2037,9 +2045,10 @@
                 "closed": "false",
                 "lineWidth": "1.3",
                 "filled": "false",
-                "colorExpression": "gear_transit ? '#FFFFD24A' : (gear_down ? '#FF5CFF8F' : '#FF4DA6FF')"
+                "colorExpression": "gear_transit ? '#FFFFD24A' : (gear_down ? '#FF5CFF8F' : '#F8D6FCF4')"
               },
-              "children": []
+              "children": [],
+              "color": null
             },
             {
               "id": "sci.config.leader.flaps",
@@ -2067,9 +2076,10 @@
                 "closed": "false",
                 "lineWidth": "1.3",
                 "filled": "false",
-                "colorExpression": "flaps_transit ? '#FFFFD24A' : (flaps_down ? '#FF5CFF8F' : '#FF4DA6FF')"
+                "colorExpression": "flaps_transit ? '#FFFFD24A' : (flaps_down ? '#FF5CFF8F' : '#F8D6FCF4')"
               },
-              "children": []
+              "children": [],
+              "color": null
             },
             {
               "id": "sci.config.label.airbrake",
@@ -2097,14 +2107,15 @@
                 "fontScale": "0.82",
                 "align": "left",
                 "fontWeight": "Bold",
-                "colorExpression": "airbrake_transit ? '#FFFFD24A' : (airbrake_out ? '#FF5CFF8F' : '#FF4DA6FF')",
+                "colorExpression": "airbrake_transit ? '#FFFFD24A' : (airbrake_out ? '#FF5CFF8F' : '#F8D6FCF4')",
                 "animationMode": "blink",
                 "animationSpeed": "2.5",
                 "animationMin": "0.25",
                 "animationMax": "1",
                 "animationGate": "airbrake_transit"
               },
-              "children": []
+              "children": [],
+              "color": null
             },
             {
               "id": "sci.config.label.gear",
@@ -2132,14 +2143,15 @@
                 "fontScale": "0.82",
                 "align": "left",
                 "fontWeight": "Bold",
-                "colorExpression": "gear_transit ? '#FFFFD24A' : (gear_down ? '#FF5CFF8F' : '#FF4DA6FF')",
+                "colorExpression": "gear_transit ? '#FFFFD24A' : (gear_down ? '#FF5CFF8F' : '#F8D6FCF4')",
                 "animationMode": "blink",
                 "animationSpeed": "2.5",
                 "animationMin": "0.25",
                 "animationMax": "1",
                 "animationGate": "gear_transit"
               },
-              "children": []
+              "children": [],
+              "color": null
             },
             {
               "id": "sci.config.label.flaps",
@@ -2167,14 +2179,15 @@
                 "fontScale": "0.82",
                 "align": "left",
                 "fontWeight": "Bold",
-                "colorExpression": "flaps_transit ? '#FFFFD24A' : (flaps_down ? '#FF5CFF8F' : '#FF4DA6FF')",
+                "colorExpression": "flaps_transit ? '#FFFFD24A' : (flaps_down ? '#FF5CFF8F' : '#F8D6FCF4')",
                 "animationMode": "blink",
                 "animationSpeed": "2.5",
                 "animationMin": "0.25",
                 "animationMax": "1",
                 "animationGate": "flaps_transit"
               },
-              "children": []
+              "children": [],
+              "color": null
             }
           ]
         }
