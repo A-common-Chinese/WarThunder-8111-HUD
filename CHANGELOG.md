@@ -1,3 +1,9 @@
+## Unreleased — 修复 RingTape 发光被二次缩放（实机边缘大块光晕）
+
+- 实机反馈：缩放修复后线条/刻度边缘出现巨大方块状“过渡像素”。根因：`glowWidth` 是**线宽倍数**，但 `AddRingTape` 和 legacy ringTape 在上次缩放修复中把它也乘了 `designScale`；`HudDraw.RingTape` 再 clamp 到 12 → 3× 分辨率下 tick 光晕宽度 = 基础 4.8px × 12 = 57.6px，形成大块矩形光晕。
+- 修复：`GlowWidth` 恢复为原始倍数，不再乘 designScale（基础线宽已缩放）；新增 selftest `ringTape: glowWidth stays a line-width multiplier at every resolution (no double scaling)`（1280/2560 下 glow/核心线宽比均≈2.0）。
+- 草稿统一收紧发光（38 个 glow unit）：RingTape/W/horizon glowWidth≈2.2，frame/mark≈2.0，pointer/dashes≈1.8，alpha 0.10–0.16；光晕改为紧贴线条的细描边。已再次 apply → data 备份 `data/backup-mcp-20261218-142926`。
+- 验证：selftest 827/827；1280 `draft-final-preview.png`、2730 `preview-2730-glowfixed.png`/`preview-applied-2730.png` 边缘干净；HUD PID 38664，6/6。
 ## Unreleased — RingTape 随分辨率等比缩放 + 草稿实机适配
 
 - **实机诡异根因**：`RingTape.deflectionPx`（以及线宽/发光宽度/valueOffset）是 1280×720 设计像素，却未按分辨率缩放；`radiusDeg` 随 `PxPerDeg` 放大后，在 2730×1536 / 4K overlay 上环变得又高又窄（速度/高度像单列梳子、俯仰梯变窄），2560×1440 预览可复现。

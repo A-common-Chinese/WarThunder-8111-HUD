@@ -237,7 +237,7 @@
 
 右侧高度带镜像：`offsetXDeg: -23`、`centerAngleDeg: 0`、`anglePerUnitDeg: -0.066`（数值越大越靠上）、`labelAlign: left`、`valueDirection: 1`。`valueExpression` 用 `alt` 时预览数值约 2700–3800（参考图是 500–1100 的另一种单位/刻度；按实际数据改 `valueExpression`/`anglePerUnitDeg` 即可）。
 
-**glow**：任意线状图元（`Line`/`Polyline`/`Circle`/`Arc`/`ArcTape`/`Gauge` 等）设置 `glow:true` 会自动在背后叠 1–2 层更宽的低透明度副本；`glowWidth`（默认 4.2 倍线宽）、`glowAlpha`（默认 0.16）、`glowLayers`（1–4）。文字不发光；粗主线的 glow 会更明显。`fadeEnds` 只作用于 ArcTape 的刻度/标签。
+**glow**：任意线状图元（`Line`/`Polyline`/`Circle`/`Arc`/`ArcTape`/`Gauge` 等）设置 `glow:true` 会自动在背后叠 1–2 层更宽的低透明度副本；`glowWidth`（默认 4.2 倍线宽；**是线宽倍数，不是像素值**，实际光晕宽度 = 已按分辨率缩放后的线宽 × glowWidth，不要再按分辨率乘一次）、`glowAlpha`（默认 0.16）、`glowLayers`（1–4）。文字不发光；粗主线的 glow 会更明显。`fadeEnds` 只作用于 ArcTape 的刻度/标签。
 
 > 参考图是非 16:9（1391×1049）；`import_reference` 默认等比适配到 1280×720 会左右留黑边（HUD 占中间约 74% 宽）。做模板时按 1280×720 的 HUD 设计画幅重新排布/放宽，不要直接照搬黑边后的像素；可用 `crop` 只裁 HUD 区域再归一化。
 

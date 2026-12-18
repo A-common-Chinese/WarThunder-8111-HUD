@@ -587,7 +587,10 @@ public sealed class HudPresentationLayer
             Perspective = UnitValue(unit, "perspective", 0.25),
             FarFade = UnitValue(unit, "farFade", 0.45),
             Glow = unit.Data.TryGetValue("glow", out var glow) && glow.AsBool(),
-            GlowWidth = UnitValue(unit, "glowWidth", 4.2) * designScale,
+            // glowWidth is a WIDTH MULTIPLIER, not a pixel size: the glow stroke already
+            // scales with the (design-scaled) base line width. Scaling the multiplier by
+            // designScale too made glow 3× too wide at 1440p/4K (huge blocky halos).
+            GlowWidth = UnitValue(unit, "glowWidth", 4.2),
             GlowAlpha = UnitValue(unit, "glowAlpha", 0.16),
             GlowLayers = (int)Math.Round(UnitValue(unit, "glowLayers", 2)),
         });

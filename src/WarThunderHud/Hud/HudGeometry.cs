@@ -990,7 +990,7 @@ public sealed class HudGeometry
                     Perspective = Param("perspective", 0.25),
                     FarFade = Param("farFade", 0.45),
                     Glow = Param("glow", 1) > 0.5,
-                    GlowWidth = Param("glowWidth", 4.2) * design,
+                    GlowWidth = Param("glowWidth", 4.2),
                     GlowAlpha = Param("glowAlpha", 0.16),
                     GlowLayers = (int)Math.Round(Param("glowLayers", 2)),
                 });
@@ -3275,7 +3275,6 @@ public sealed class HudGeometry
         _ = pxDeg;
     }
 }
-
 
 
 

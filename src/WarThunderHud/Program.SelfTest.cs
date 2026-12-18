@@ -5367,12 +5367,9 @@ public static partial class Program
         // authored on the 1280x720 design canvas and must scale with PxPerDeg/ReferencePxPerDeg.
         // Before the fix deflectionPx stayed absolute (64px) while radiusDeg scaled, so at
         // 2560x1440 / the live overlay the rings became tall, narrow combs.
-        HudUnit ScaledRingUnit() => new()
+        HudUnit ScaledRingUnit(bool glow = false)
         {
-            Id = "ring.scale.test", Source = "selftest.ring", Role = HudUnitRole.Readout,
-            Primitive = HudUnitPrimitive.RingTape,
-            Placement = new HudUnitPlacement { Anchor = HudAnchor.Center },
-            Data = new Dictionary<string, HudValue>
+            var data = new Dictionary<string, HudValue>
             {
                 ["radiusDeg"] = HudValue.FromNumber(12), ["deflectionPx"] = HudValue.FromNumber(64),
                 ["visibleStartDeg"] = HudValue.FromNumber(0), ["visibleEndDeg"] = HudValue.FromNumber(360),
@@ -5386,8 +5383,22 @@ public static partial class Program
                 ["showValue"] = HudValue.FromBool(false), ["hideCurrentLabel"] = HudValue.FromBool(false),
                 ["glow"] = HudValue.FromBool(false), ["lineWidth"] = HudValue.FromNumber(2.2),
                 ["tickLineWidth"] = HudValue.FromNumber(1.6),
-            },
-        };
+            };
+            if (glow)
+            {
+                data["glow"] = HudValue.FromBool(true);
+                data["glowWidth"] = HudValue.FromNumber(2.0);
+                data["glowAlpha"] = HudValue.FromNumber(0.2);
+                data["glowLayers"] = HudValue.FromNumber(1);
+            }
+            return new HudUnit
+            {
+                Id = "ring.scale.test", Source = "selftest.ring", Role = HudUnitRole.Readout,
+                Primitive = HudUnitPrimitive.RingTape,
+                Placement = new HudUnitPlacement { Anchor = HudAnchor.Center },
+                Data = data,
+            };
+        }
         HudPresentationContext ScaleCtx(double w, double h, double px) => new()
         {
             WidthPx = w, HeightPx = h, PxPerDeg = px, ReferencePxPerDeg = 16,
@@ -5416,6 +5427,23 @@ public static partial class Program
             && Math.Abs(HiLen() / PreviewLen() - 2) < 0.02
             && Math.Abs((hBounds.MinX + hBounds.MaxX) / 2 - 2 * (pBounds.MinX + pBounds.MaxX) / 2) < 0.1
             && Math.Abs((hBounds.MinY + hBounds.MaxY) / 2 - 2 * (pBounds.MinY + pBounds.MaxY) / 2) < 0.1);
+
+        // glowWidth is a multiplier, not a pixel size: scaling it again with designScale made
+        // the halo 2×/3× too wide at high resolution (blocky edges in the live overlay).
+        var glowPreviewPrims = new List<HudPrim>();
+        var glowHiPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { ScaledRingUnit(true) }, ScaleCtx(1280, 720, 16), glowPreviewPrims);
+        new HudPresentationLayer().Present(new[] { ScaledRingUnit(true) }, ScaleCtx(2560, 1440, 32), glowHiPrims);
+        double GlowRatio(List<HudPrim> ps)
+        {
+            var ticks = ps.Where(p => p.SlotId.EndsWith(".tick", StringComparison.Ordinal)).ToList();
+            var coreMax = ticks.Where(p => p.Color.A >= 200).Max(p => p.Width);
+            var glowMax = ticks.Where(p => p.Color.A < 200).Max(p => p.Width);
+            return glowMax / coreMax;
+        }
+        Check("ringTape: glowWidth stays a line-width multiplier at every resolution (no double scaling)",
+            Math.Abs(GlowRatio(glowPreviewPrims) - 2.0) < 0.05
+            && Math.Abs(GlowRatio(glowHiPrims) - 2.0) < 0.05);
 
         var leftLabelPrims = new List<HudPrim>();
         HudDraw.RingTape(leftLabelPrims, new HudRingTapeSpec
