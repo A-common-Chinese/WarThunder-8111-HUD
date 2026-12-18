@@ -266,6 +266,8 @@
 **数据**：`valueExpression`（空字符串=占位/静态，可用 `value` 字面量）、`anglePerUnitDeg`（1 单位值对应角度，默认 1）、`wrap`（循环周期，默认 360；0=不循环，配合 `min`/`max`）。
 
 **刻度/标签/值框**：`tickStep`、`labelStep`、`majorTickStep`、`tickLenDeg`、`majorTickLenDeg`、`tickOrientation`（**刻度朝向**：`horizontal` 水平固定 / `radial` 沿半径随环 / `tangent` 沿切线 / `angle` 用 `tickAngleDeg` 指定屏幕角度；留空=旧 `tickHorizontal` 行为）、`tickAngleDeg`（`angle` 模式：0=右、90=下、180=左）、`tickHorizontal`（旧开关，默认 true；`tickOrientation` 为空时生效）、`tickDirection`（径向：1 外 / -1 内；水平/tangent/angle 模式的方向符号）、`labelDirection`（1 外 / -1 内）、`labelGapDeg`、`fontScale`、`labelFormat`、`labelAlign`（radial/tangent 模式）；`showSpine`、`showTicks`、`showLabels`、`showValue`、`valueBox`、`hideCurrentLabel`（隐藏当前标记/数值框附近的刻度标签）、`valueGapDeg`、`valueFontScale`、`valueBoxLineWidth`。水平刻度时，标签放在刻度外端的水平方向并保持正立；预设 `valueAngleDeg=180` 把固定数值框放在最左侧。
+**水平刻度的顶点自动减密**：`tickOrientation=horizontal`（或旧 `tickHorizontal=true`）用于细长环时，顶部/底部顶点附近的次刻度会自动跳过同侧纵向间距 <3px 的刻度，避免叠线；主刻度与带标签刻度始终保留。想更稀可调大 `tickStep`。
+
 **刻度朝向**：`tickOrientation=radial` 时刻度线沿半径方向（随位置旋转，不再始终水平）；`tangent` 沿切线；`horizontal` 固定水平；`angle` + `tickAngleDeg` 固定屏幕角度。
 
 **滚转**：`rotationExpression` 支持（如 `"-bank"`）：整组刻度/标签位置绕 unit 原点（RingTape 的环心）旋转，文字保持正立；俯仰梯两半环都填 `"-bank"` 就随机体姿态滚转（与内置姿态梯同号）。

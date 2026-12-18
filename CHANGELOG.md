@@ -1,3 +1,8 @@
+## Unreleased — RingTape 水平刻度顶点自动减密（恢复密集刻度）
+
+- `HudRingTape` 水平刻度模式新增长/窄环顶点自动减密：只对同侧纵向间距 <3px 的**次刻度**跳过，主刻度/标签刻度始终保留；不改变刻度映射与角度，只去掉上下顶点会叠线的个别次刻度。`tickOrientation=radial/tangent/angle` 不受影响。
+- 草稿恢复密集刻度：速度 `tickStep 2→1`（6° 间距）、高度 `20→10`（4.5° 间距）；`tickDirection=1` 保持向外；上下顶点无重叠，中段刻度密度恢复。
+- 验证：selftest 825/825（新增 `ringTape: dense horizontal ticks are thinned at the ring apex (no same-side overlap)`：45→<45 且 ≥30 条、同侧纵向间距 ≥2.9px、顶点仍有刻度）；预览 `draft-final-preview.png` prims=572。
 ## Unreleased — RingTape 刻度朝向参数 + 草稿三环收紧/径向刻度
 
 - `RingTape` 新增 `tickOrientation`（`horizontal` / `radial` / `tangent` / `angle`）+ `tickAngleDeg`：控制刻度线朝向；留空兼容旧 `tickHorizontal`。`radial` 沿半径随环旋转；`tangent` 沿切线；`angle` 为固定屏幕角度（0=右/90=下/180=左）。`HudGeometry` legacy、Converter/Bridge、编辑器 Inspector、MCP KnownDataKeys/guide 同步。

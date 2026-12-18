@@ -5330,6 +5330,39 @@ public static partial class Program
                 return Math.Abs(d.Dy / d.Dx - Math.Tan(30 * Math.PI / 180)) < 0.01;
             }));
 
+        // Dense horizontal ticks on a tall narrow ring: minor ticks too close to a
+        // same-side neighbour at the top/bottom apex are thinned automatically.
+        var denseRingPrims = new List<HudPrim>();
+        HudDraw.RingTape(denseRingPrims, new HudRingTapeSpec
+        {
+            CenterX = 337, CenterY = 348, RadiusPx = 192, DeflectionPx = 64,
+            VisibleStartDeg = 45, VisibleEndDeg = 315, CurrentAngleDeg = 180,
+            AnglePerUnitDeg = -6, Value = 912, Min = 0, Max = 2000, Wrap = 0,
+            TickStep = 1, LabelStep = 10, MajorTickStep = 10,
+            TickLenPx = 0.9 * 16, MajorTickLenPx = 1.25 * 16,
+            TickHorizontal = true, TickOrientation = "horizontal", TickDirection = 1,
+            LabelDirection = 1, LabelGapPx = 0.7 * 16, FontSize = 20,
+            TickLineWidth = 1.6, ShowSpine = false, ShowValue = false,
+            HideCurrentLabel = false, Glow = false, Perspective = 0, FarFade = 0,
+        });
+        var denseTickLines = denseRingPrims
+            .Where(p => p.SlotId.EndsWith(".tick", StringComparison.Ordinal)).ToList();
+        var sameSideTooClose = false;
+        for (var ia = 0; ia < denseTickLines.Count; ia++)
+        for (var ib = ia + 1; ib < denseTickLines.Count; ib++)
+        {
+            var pa = denseTickLines[ia];
+            var pb = denseTickLines[ib];
+            var da = TickDelta(pa);
+            var db = TickDelta(pb);
+            if (da.Dx * db.Dx > 0 && Math.Abs(pa.Points[0].Y - pb.Points[0].Y) < 2.9)
+                sameSideTooClose = true;
+        }
+        Check("ringTape: dense horizontal ticks are thinned at the ring apex (no same-side overlap)",
+            denseTickLines.Count >= 30 && denseTickLines.Count < 45 && !sameSideTooClose
+            && denseTickLines.Any(p => Math.Abs(p.Points[0].Y - 155.5) < 2)
+            && denseTickLines.Any(p => Math.Abs(p.Points[0].Y - 540) < 2));
+
         var leftLabelPrims = new List<HudPrim>();
         HudDraw.RingTape(leftLabelPrims, new HudRingTapeSpec
         {

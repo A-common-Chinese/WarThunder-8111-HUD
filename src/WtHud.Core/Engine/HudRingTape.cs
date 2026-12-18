@@ -244,6 +244,30 @@ public static partial class HudDraw
                 ticks.Add((t, angle, KindOf(t)));
             }
         }
+        // Horizontal ticks on a tall narrow ring bunch up near the top/bottom apex:
+        // consecutive values can be only ~1px apart in Y there, so their strokes overlap
+        // even when they point outward. Thin minor ticks automatically: keep every
+        // major/labelled tick, and drop a minor tick only if the same side already has an
+        // accepted tick within 3px vertically. Dense scales stay dense everywhere else.
+        if (tickOrientation == "horizontal" && ticks.Count > 2)
+        {
+            var kept = new List<(double Label, double Angle, int Kind)>();
+            var accepted = new List<(double Angle, bool Right)>();
+            foreach (var tick in ticks.OrderBy(t => Norm(t.Angle)))
+            {
+                var important = tick.Kind > 0
+                    || (spec.ShowLabels && spec.LabelStep > 1e-9 && IsMultiple(tick.Label, spec.LabelStep));
+                var probe = Point(tick.Angle);
+                var right = probe.Depth >= 0;
+                if (!important && accepted.Any(a =>
+                        a.Right == right
+                        && Math.Abs(Point(a.Angle).Y - probe.Y) < 3.0))
+                    continue;
+                kept.Add(tick);
+                accepted.Add((tick.Angle, right));
+            }
+            ticks = kept;
+        }
         foreach (var tick in ticks)
         {
             var p = Point(tick.Angle);
