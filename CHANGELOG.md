@@ -1,3 +1,12 @@
+## Unreleased — 纵向圆环俯仰梯复合预设 + 条带刻度长度参数
+
+- **复合预设**：`HudCustomModuleTemplates` 新增 `verticalRingLadder`「纵向圆环俯仰梯」：一个模块含 `left`/`right` 两个 `RingTape` 半环，共用 `valueExpression=pitch`；right 0°/+1/-25→25，left 180°/-1/155→205；镜像同高、径向内伸、标签外置、隐藏环线/值框、`perspective/farFade=0`、`hideCurrentLabel=false`。
+- **三级刻度 + 强调簇**：RingTape 新增 `emphasisTickStep`、`emphasisCount`、`emphasisGapDeg`、`emphasisTickLenDeg`、`majorTickLineWidth`、`emphasisTickLineWidth`；±20 默认 4 条强调径向短线；通用预设 `emphasisTickStep=0` 不受影响。
+- **条带刻度长度**：`Tape` 显式 `tickLenDeg`/新增 `majorTickLenDeg` 现在真实驱动刻度长度（未设置保持旧自动）；旧 `tape` 图元新增 `majorTickLenDeg`；模板「刻度带」带 0.9/1.44；`ArcTape` 既有 tickLenDeg/majorTickLenDeg 保持；`RingTape` 三级长度/线宽；Converter/Bridge 往返保留。
+- **编辑器**：新增俯仰梯共享参数面板（俯仰表达式、显示半角、方向、半径/偏转、三级刻度步长/长度/线宽、强调簇、标签、开关）；写入左右两个元素，元素树高级可看原始参数；Tape 旧图元 Inspector 增加长刻度长度。
+- **MCP/Docs**：KnownDataKeys、guide、catalog note 更新（Tape majorTickLenDeg、RingTape 三级/强调键、4.3 俯仰梯）。
+- **验证**：`selftest 820/820`；legacy fixture 俯仰梯预览正常；MCP 冒烟 30/30。
+
 ## Unreleased — 新增预设「纵向立体圆环」（伪 3D 立式环带）
 
 - **图元**：新增 `HudUnitPrimitive.RingTape` / `HudRingTapeSpec` / `HudDraw.RingTape`（Core 共享投影）。环竖立在空间中，屏幕呈竖长椭圆；`x = cx + (deflectionPx/2)·cosφ`、`y = cy - R·sinφ`；`0°` 正前（近）、`90°` 顶、`180°` 正后（远）、`270°` 底；`deflectionPx` 为水平总跨度（px，+右/-左，0=正立侧视）；`currentAngleDeg` 默认 30°；默认 `valueExpression` 空占位。

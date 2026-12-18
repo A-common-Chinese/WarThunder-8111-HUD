@@ -303,6 +303,7 @@ public static class HudProjectBridge
                 old.Parameters["pixelsPerUnit"] = NumValue(unit, "pixelsPerUnit", 30);
                 old.Parameters["heightDeg"] = NumValue(unit, "heightDeg", placement.HeightDeg > 0 ? placement.HeightDeg : 26);
                 old.Parameters["tickLenDeg"] = NumValue(unit, "tickLenDeg", 0.9);
+                old.Parameters["majorTickLenDeg"] = NumValue(unit, "majorTickLenDeg", 0);
                 old.Parameters["labelGapDeg"] = NumValue(unit, "labelGapDeg", 0.35);
                 old.Parameters["tickDir"] = NumValue(unit, "tickDir", -1);
                 old.Parameters["min"] = NumValue(unit, "min", 0);
@@ -354,7 +355,7 @@ public static class HudProjectBridge
                 element.Slots["labelFormat"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Literal = Str(unit, "labelFormat", "0") } };
                 foreach (var key in new[]
                          {
-                             "tickStep", "labelStep", "pixelsPerUnit", "heightDeg", "tickLenDeg", "labelGapDeg",
+                             "tickStep", "labelStep", "pixelsPerUnit", "heightDeg", "tickLenDeg", "majorTickLenDeg", "labelGapDeg",
                              "tickDir", "min", "max", "showCurrent", "showUnit", "showSecondary",
                          })
                     element.Parameters[key] = NumValue(unit, key, 0);
@@ -384,6 +385,9 @@ public static class HudProjectBridge
                 P("anglePerUnitDeg", 1.0); P("wrap", 360); P("min", 0); P("max", 360);
                 P("tickStep", 15); P("labelStep", 45); P("majorTickStep", 45);
                 P("tickLenDeg", 0.55); P("majorTickLenDeg", 0.95);
+                P("emphasisTickLenDeg", 0); P("majorTickLineWidth", 0);
+                P("emphasisTickLineWidth", 0); P("emphasisTickStep", 0);
+                P("emphasisCount", 4); P("emphasisGapDeg", 2.0);
                 element.Parameters["tickHorizontal"] = Flag("tickHorizontal") ? 1 : 0;
                 P("tickDirection", 1); P("labelDirection", 1); P("valueDirection", 1);
                 P("labelGapDeg", 0.45); P("fontScale", 1.0);

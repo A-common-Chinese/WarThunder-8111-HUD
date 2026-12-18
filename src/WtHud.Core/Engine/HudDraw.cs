@@ -33,6 +33,8 @@ public sealed class HudTapeSpec
     public double PixelsPerUnit { get; init; }
     public int TickDirection { get; init; }
     public double TickLenPx { get; init; }
+    /// <summary>Major/labeled tick length; 0 = legacy auto (2× minor, or 1.6× in anchored mode).</summary>
+    public double MajorTickLenPx { get; init; }
     public double LabelGapPx { get; init; } = 4;
     public string LabelFormat { get; init; } = "0";
     public HudTapeOrientation Orientation { get; init; } = HudTapeOrientation.Vertical;
@@ -110,7 +112,11 @@ public static partial class HudDraw
 
             var offset = halfRange <= 0 ? 0 : (tickValue - spec.Value) / halfRange * spec.HalfLengthPx;
             var major = i == 0 || Math.Abs(i) % Math.Max(1, spec.MajorEvery) == 0;
-            var tickLength = (major ? 8.0 : 4.0) * spec.LineWidth;
+            var legacyMinor = 4.0 * spec.LineWidth;
+            var minorLen = spec.TickLenPx > 0 ? spec.TickLenPx : legacyMinor;
+            var majorLen = spec.MajorTickLenPx > 0 ? spec.MajorTickLenPx
+                : (spec.TickLenPx > 0 ? spec.TickLenPx * 2.0 : 8.0 * spec.LineWidth);
+            var tickLength = major ? majorLen : minorLen;
 
             if (vertical)
             {
@@ -264,7 +270,8 @@ public static partial class HudDraw
             if (y < spec.CenterY - spec.HalfLengthPx - 0.5 || y > spec.CenterY + spec.HalfLengthPx + 0.5)
                 continue;
             var labeled = Math.Abs(t / labelStep - Math.Round(t / labelStep)) < 0.01;
-            var len = labeled ? spec.TickLenPx * 1.6 : spec.TickLenPx;
+            var majorLen = spec.MajorTickLenPx > 0 ? spec.MajorTickLenPx : spec.TickLenPx * 1.6;
+            var len = labeled ? majorLen : spec.TickLenPx;
             var dir = spec.TickDirection >= 0 ? 1 : -1;
             var x2 = spec.CenterX + dir * len;
             prims.Add(new HudPrim

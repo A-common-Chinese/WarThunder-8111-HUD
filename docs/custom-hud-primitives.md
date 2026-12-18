@@ -326,3 +326,34 @@ $env:WT_PREVIEW_G="1.1"; $env:WT_PREVIEW_MACH="1.1"; $env:WT_PREVIEW_TAS="1360";
 - `selftest` 新增 12 条 `ringTape:`：整圈 X 跨度=偏转 40px、当前值框在 30° 外侧、偏转 0=竖线、270→90 / 300→60 背后长弧、标签/当前标签避让、预设存在、legacy 校验、模板→1.0 转换、工程↔编辑器往返。
 - 旧布局 fixture 以 `verticalRing` 模板渲染 `preview`：环线、刻度、标签（45/90/...）、30° 处值框 `0`、远侧淡化与 glow 正常，无 "ringTape" 字面量泄漏（自定义图元文本不可映射到 `shape` 槽）。
 - MCP `KnownDataKeys` / `get_catalog` / `get_guide` 已补 `RingTape`；`validate_draft` 不再对 RingTape 键报未知警告。
+
+
+## 8. 纵向圆环俯仰梯（复合预设 `verticalRingLadder`）与条带刻度长度
+
+### 8.1 组合方式
+
+`HudCustomModuleTemplates` 新增 `verticalRingLadder`「纵向圆环俯仰梯」。一个模块内放两个 `ringTape` 图元：`right`（前半/右侧）和 `left`（后半/左侧），两边共用 `valueExpression = pitch`：
+
+- right: `visible -25→25`、`currentAngle 0`、`anglePerUnit +1`
+- left: `visible 155→205`、`currentAngle 180`、`anglePerUnit -1`
+
+两侧同高镜像；当前俯仰在中心；径向 inward rungs、标签外置；`showSpine/showValue` 关，`hideCurrentLabel` 关，`perspective/farFade` 0。保存后仍是两个普通 `RingTape` 单元，可拆开与 `Arc`/`Tape`/`Text` 再组合。
+
+### 8.2 三级刻度与强调簇
+
+`RingTape` 新增：`emphasisTickStep`（abs 倍数如 20）、`emphasisCount`（总条数，默认 4）、`emphasisGapDeg`（组内角度间隔 2.2）、`emphasisTickLenDeg`（4.6）、`majorTickLineWidth`（1.5）、`emphasisTickLineWidth`（2.0）。普通/长/强调分别用 `tickLenDeg`/`majorTickLenDeg`/`emphasisTickLenDeg` 和 `tickLineWidth`/`majorTickLineWidth`/`emphasisTickLineWidth`。强调簇围绕 ±20 生成 4 条径向短线；默认普通预设 `emphasisTickStep=0` 不启用。
+
+### 8.3 编辑器共享参数面板
+
+选中复合模块根节点时，Inspector 显示「纵向圆环俯仰梯 · 共享参数」：俯仰表达式、显示半角（±度）、俯仰方向 ±1、半径、偏转；三级刻度步长/长度/线宽；强调档步长/线数/间隔；标签外距/字号/格式；显示刻度/标签/环线/柔光。修改写入左右两个元素；选中元素仍可看/改原始 RightTape 参数。模板转换/桥接/保存/重开往返保留这些键。
+
+### 8.4 所有条带的刻度长度参数
+
+- `Tape`（1.0）：`tickLenDeg`（普通刻度长，度）与新增 `majorTickLenDeg`（长/标签刻度长）；此前 `tickLenDeg` 被忽略，现在显式设置即生效：非锚定带普通=该值、长=2×或 `majorTickLenDeg`；锚定带普通=`tickLenDeg`、标签刻度=`majorTickLenDeg` 或旧 1.6×。未设置时保持旧自动长度（4/8×lineWidth 或锚定 0.9°/1.6×）以兼容。
+- `ArcTape`：已有 `tickLenDeg` / `majorTickLenDeg`（径向/角度弧带），可独立设置小刻度/长刻度长度。
+- `RingTape`：已有 `tickLenDeg` / `majorTickLenDeg`，新增 `emphasisTickLenDeg`（三级）；以及对应三级线宽。
+- 编辑器旧自定义 `tape` 图元：新增 `majorTickLenDeg`（0=旧 1.6×）；`tickLenDeg` 仍控制普通刻度；`HudCustomModuleTemplates` 的「刻度带」预设已带 `majorTickLenDeg=1.44`；转换到 1.0 时同时写入 `tickLenDeg` 与 `majorTickLenDeg`，桥接反向也保留。
+
+### 8.5 验证
+
+`selftest 820/820`：新增 ringLadder 5 条（镜像同高、±20 强调簇 8 条/两侧、模板、校验/转换、桥接/保存往返）、tape 1 条（显式刻度长度生效）。legacy fixture 预设预览 `ladder-preview*.png`（1280×720）显示左右镜像 20..-20、径向内伸横杆、±20 强调簇；MCP 冒烟 30/30。

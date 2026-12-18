@@ -276,6 +276,8 @@ public sealed class HudPresentationLayer
                        && unit.Data.TryGetValue("pixelsPerUnit", out _);
         var heightDeg = UnitValue(unit, "heightDeg", 0);
         var tickLenDeg = UnitValue(unit, "tickLenDeg", 0.9);
+        var explicitTickLen = unit.Data.ContainsKey("tickLenDeg");
+        var explicitMajorTickLen = unit.Data.ContainsKey("majorTickLenDeg");
         var labelGapDeg = UnitValue(unit, "labelGapDeg", 0.35);
         var tickDir = (int)Math.Round(UnitValue(unit, "tickDir", 0));
         var fontScale = UnitValue(unit, "fontScale", 1.0);
@@ -291,7 +293,10 @@ public sealed class HudPresentationLayer
             Anchored = anchored,
             PixelsPerUnit = UnitValue(unit, "pixelsPerUnit", 0),
             TickDirection = tickDir,
-            TickLenPx = tickLenDeg * context.PxPerDeg,
+            // Preserve the historical auto lengths for data that never set tickLenDeg.
+            // Explicit tickLenDeg / majorTickLenDeg now drive both anchored and scrolling tapes.
+            TickLenPx = explicitTickLen ? tickLenDeg * context.PxPerDeg : (anchored ? 0.9 * context.PxPerDeg : 0),
+            MajorTickLenPx = explicitMajorTickLen ? UnitValue(unit, "majorTickLenDeg", 0) * context.PxPerDeg : 0,
             LabelGapPx = labelGapDeg * context.PxPerDeg,
             LabelFormat = UnitText(unit, "labelFormat", "0"),
             ShowValueBox = unit.Data.TryGetValue("showValueBox", out var showBox) && showBox.AsBool(),
@@ -527,6 +532,12 @@ public sealed class HudPresentationLayer
             MajorTickStep = UnitValue(unit, "majorTickStep", labelStep),
             TickLenPx = UnitValue(unit, "tickLenDeg", 0.55) * px * placementScale,
             MajorTickLenPx = UnitValue(unit, "majorTickLenDeg", 0.95) * px * placementScale,
+            EmphasisTickLenPx = UnitValue(unit, "emphasisTickLenDeg", 0) * px * placementScale,
+            MajorTickLineWidth = UnitValue(unit, "majorTickLineWidth", 0),
+            EmphasisTickLineWidth = UnitValue(unit, "emphasisTickLineWidth", 0),
+            EmphasisTickStep = UnitValue(unit, "emphasisTickStep", 0),
+            EmphasisCount = (int)Math.Round(UnitValue(unit, "emphasisCount", 4)),
+            EmphasisGapDeg = UnitValue(unit, "emphasisGapDeg", 2.0),
             TickHorizontal = !unit.Data.TryGetValue("tickHorizontal", out var tickHorizontal) || tickHorizontal.AsBool(),
             TickDirection = (int)Math.Round(UnitValue(unit, "tickDirection", 1)),
             LabelDirection = (int)Math.Round(UnitValue(unit, "labelDirection", 1)),

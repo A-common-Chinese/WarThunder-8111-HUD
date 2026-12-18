@@ -1376,6 +1376,11 @@ public sealed partial class EditorWindow : System.Windows.Window
     {
         if (module.Kind == HudModuleKind.Custom)
         {
+            if (TryGetRingLadderParts(module, out var ladderLeft, out var ladderRight))
+            {
+                RingLadderFields(module, ladderLeft, ladderRight);
+                return;
+            }
             CustomSpaceField(module);
             CustomShapeField(module);
             ParamField(module, "xDeg", "X 偏移", 0);
@@ -1397,6 +1402,141 @@ public sealed partial class EditorWindow : System.Windows.Window
             ParamField(module, "clipTopDeg", "俯仰梯裁剪上界(度)", -15.87);
             ParamField(module, "clipBottomDeg", "俯仰梯裁剪下界(度)", 18.37);
         }
+    }
+
+    private static bool TryGetRingLadderParts(HudModuleDef module, out HudElementDef left, out HudElementDef right)
+    {
+        left = null!;
+        right = null!;
+        if (module.Kind != HudModuleKind.Custom || module.Elements.Count < 2) return false;
+        var ringParts = module.Elements.Values
+            .Where(e => e.Slots.TryGetValue("shape", out var shape) && shape.Text?.Literal == "ringTape")
+            .OrderBy(e => e.Id, StringComparer.Ordinal).ToList();
+        if (ringParts.Count < 2) return false;
+        left = ringParts.FirstOrDefault(e => e.Id.Contains("left", StringComparison.OrdinalIgnoreCase)) ?? ringParts[0];
+        right = ringParts.FirstOrDefault(e => e.Id.Contains("right", StringComparison.OrdinalIgnoreCase)) ?? ringParts[1];
+        return !ReferenceEquals(left, right);
+    }
+
+    /// <summary>
+    /// Shared parameter panel for the composite「纵向圆环俯仰梯」preset. Both RingTape halves
+    /// inherit the shared look; only the mirror geometry (0°/180°, +1/-1, visible half range)
+    /// is derived per side, so a pitch ladder is edited as one thing while the saved data
+    /// remains plain independent RingTape elements (usable in other composites).
+    /// </summary>
+    private void RingLadderFields(HudModuleDef module, HudElementDef left, HudElementDef right)
+    {
+        double Get(string key, double fallback)
+        {
+            if (left.Parameters.TryGetValue(key, out var value)) return value;
+            return module.Parameters.GetValueOrDefault(key, fallback);
+        }
+        void SetBoth(string key, double value)
+        {
+            left.Parameters[key] = value;
+            right.Parameters[key] = value;
+            MarkDirty();
+        }
+        double GetRange()
+        {
+            var rs = right.Parameters.GetValueOrDefault("visibleStartDeg", -25);
+            var re = right.Parameters.GetValueOrDefault("visibleEndDeg", 25);
+            return Math.Max(1, Math.Abs(re - rs) * 0.5);
+        }
+        void SetRange(double range)
+        {
+            range = Math.Clamp(range, 1, 90);
+            right.Parameters["visibleStartDeg"] = -range;
+            right.Parameters["visibleEndDeg"] = range;
+            left.Parameters["visibleStartDeg"] = 180 - range;
+            left.Parameters["visibleEndDeg"] = 180 + range;
+            MarkDirty();
+        }
+        double GetPitchSign()
+        {
+            var unit = right.Parameters.GetValueOrDefault("anglePerUnitDeg", 1);
+            return unit < 0 ? -1 : 1;
+        }
+        void SetPitchSign(double sign)
+        {
+            var s = sign < 0 ? -1 : 1;
+            right.Parameters["anglePerUnitDeg"] = s;
+            left.Parameters["anglePerUnitDeg"] = -s;
+            MarkDirty();
+        }
+        string GetExpression()
+        {
+            if (left.Slots.TryGetValue("value", out var slot)) return slot.Text?.Expression ?? "";
+            return "pitch";
+        }
+        void SetExpression(string expression)
+        {
+            var expr = string.IsNullOrWhiteSpace(expression) ? null : expression.Trim();
+            foreach (var part in new[] { left, right })
+            {
+                if (!part.Slots.TryGetValue("value", out var slot))
+                {
+                    slot = new HudSlotDef { Type = HudSlotType.Text };
+                    part.Slots["value"] = slot;
+                }
+                slot.Text ??= new HudTextSpec();
+                slot.Text.Expression = expr;
+            }
+            if (module.Slots.TryGetValue("value", out var moduleValueSlot))
+                moduleValueSlot.Text = new HudTextSpec { Expression = expr ?? "pitch" };
+            else
+                module.Slots["value"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Expression = expr ?? "pitch" } };
+            MarkDirty();
+        }
+        string GetLabelFormat()
+        {
+            if (left.Slots.TryGetValue("labelFormat", out var slot)) return slot.Text?.Literal ?? "0";
+            return "0";
+        }
+        void SetLabelFormat(string format)
+        {
+            var literal = string.IsNullOrWhiteSpace(format) ? "0" : format.Trim();
+            foreach (var part in new[] { left, right })
+            {
+                if (!part.Slots.TryGetValue("labelFormat", out var slot))
+                {
+                    slot = new HudSlotDef { Type = HudSlotType.Text };
+                    part.Slots["labelFormat"] = slot;
+                }
+                slot.Text ??= new HudTextSpec();
+                slot.Text.Literal = literal;
+            }
+            MarkDirty();
+        }
+
+        ReadOnlyLine("预设", "纵向圆环俯仰梯 · 左右半环共享参数；0°/180°、±1 与可见范围自动镜像");
+        TextField("俯仰表达式（默认 pitch）", GetExpression(), SetExpression, mono: true);
+        NumberField("显示半角（±度）", GetRange(), SetRange);
+        NumberField("俯仰方向（+1 正俯仰向上 / -1 反转）", GetPitchSign(), SetPitchSign);
+        NumberField("圆环半径（度）", Get("radiusDeg", 24), v => SetBoth("radiusDeg", v));
+        NumberField("圆环偏转（px，+右/-左）", Get("deflectionPx", 360), v => SetBoth("deflectionPx", v));
+
+        NumberField("普通刻度步长（度）", Get("tickStep", 5), v => SetBoth("tickStep", v));
+        NumberField("长刻度步长（度）", Get("majorTickStep", 10), v => SetBoth("majorTickStep", v));
+        NumberField("标签步长（度）", Get("labelStep", 10), v => SetBoth("labelStep", v));
+        NumberField("强调档步长（度，0=关闭）", Get("emphasisTickStep", 20), v => SetBoth("emphasisTickStep", v));
+        NumberField("强调档线数（总条数）", Get("emphasisCount", 4), v => SetBoth("emphasisCount", Math.Clamp(Math.Round(v), 1, 9)));
+        NumberField("强调簇间隔（度）", Get("emphasisGapDeg", 2.2), v => SetBoth("emphasisGapDeg", v));
+        NumberField("普通刻度长度（度）", Get("tickLenDeg", 1.7), v => SetBoth("tickLenDeg", v));
+        NumberField("长刻度长度（度）", Get("majorTickLenDeg", 2.8), v => SetBoth("majorTickLenDeg", v));
+        NumberField("强调刻度长度（度）", Get("emphasisTickLenDeg", 4.6), v => SetBoth("emphasisTickLenDeg", v));
+        NumberField("普通刻度线宽", Get("tickLineWidth", 1.2), v => SetBoth("tickLineWidth", v));
+        NumberField("长刻度线宽", Get("majorTickLineWidth", 1.5), v => SetBoth("majorTickLineWidth", v));
+        NumberField("强调刻度线宽", Get("emphasisTickLineWidth", 2.0), v => SetBoth("emphasisTickLineWidth", v));
+        NumberField("标签外距（度）", Get("labelGapDeg", 0.8), v => SetBoth("labelGapDeg", v));
+        NumberField("标签字号倍数", Get("fontScale", 1.0), v => SetBoth("fontScale", v));
+        TextField("标签格式（如 0）", GetLabelFormat(), SetLabelFormat, mono: true);
+
+        NumberField("显示刻度（1/0）", Get("showTicks", 1), v => SetBoth("showTicks", v > 0.5 ? 1 : 0));
+        NumberField("显示标签（1/0）", Get("showLabels", 1), v => SetBoth("showLabels", v > 0.5 ? 1 : 0));
+        NumberField("显示环线（1/0，原图默认关）", Get("showSpine", 0), v => SetBoth("showSpine", v > 0.5 ? 1 : 0));
+        NumberField("柔光（1/0）", Get("glow", 1), v => SetBoth("glow", v > 0.5 ? 1 : 0));
+        ReadOnlyLine("组合结构", "模块内为 left / right 两个 RingTape 半环；选中左侧树的元素可看/改原始图元参数");
     }
 
     private void CustomSpaceField(HudModuleDef module)
@@ -1776,6 +1916,7 @@ public sealed partial class EditorWindow : System.Windows.Window
             PartParam("pixelsPerUnit", "每单位像素", 30);
             PartParam("heightDeg", "带高（度）", 25);
             PartParam("tickLenDeg", "刻度长度（度）", 0.9);
+            PartParam("majorTickLenDeg", "长刻度长度（度，0=默认）", 0);
             PartParam("labelGapDeg", "标签间距（度）", 0.5);
             PartParam("tickDir", "刻度方向（-1 左 / 1 右）", -1);
             PartParam("min", "最小值", 0);

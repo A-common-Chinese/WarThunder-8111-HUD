@@ -816,6 +816,8 @@ public sealed class HudGeometry
                 var pxPerUnit = Math.Max(0.01, Param("pixelsPerUnit", 30));
                 var halfHeight = Math.Max(10, Param("heightDeg", 25) * c.PxDeg / 2);
                 var tickLen = Math.Max(0, Param("tickLenDeg", 0.9)) * c.PxDeg;
+                var majorTickLen = Param("majorTickLenDeg", 0);
+                var majorTickLenPx = majorTickLen > 0 ? majorTickLen * c.PxDeg : tickLen * 1.6;
                 var tickDir = Param("tickDir", -1) >= 0 ? 1 : -1;
                 var labelGapPx = Math.Max(0, Param("labelGapDeg", 0.35)) * c.PxDeg;
                 var labelFormat = SlotText("labelFormat") ?? "0.##";
@@ -833,7 +835,7 @@ public sealed class HudGeometry
                     var y = py + (value - t) * pxPerUnit;
                     if (y < py - halfHeight - 0.5 || y > py + halfHeight + 0.5) continue;
                     var labeled = Math.Abs(t / labelStep - Math.Round(t / labelStep)) < 0.01;
-                    var len = labeled ? tickLen * 1.6 : tickLen;
+                    var len = labeled ? majorTickLenPx : tickLen;
                     AddDashLine(px, y, px + tickDir * len, y, lineWidth);
                     if (!labeled) continue;
                     var label = t.ToString(labelFormat, CultureInfo.InvariantCulture);
@@ -949,6 +951,12 @@ public sealed class HudGeometry
                     MajorTickStep = Param("majorTickStep", Param("labelStep", 45)),
                     TickLenPx = Param("tickLenDeg", 0.55) * c.PxDeg,
                     MajorTickLenPx = Param("majorTickLenDeg", 0.95) * c.PxDeg,
+                    EmphasisTickLenPx = Param("emphasisTickLenDeg", 0) * c.PxDeg,
+                    MajorTickLineWidth = Param("majorTickLineWidth", 0),
+                    EmphasisTickLineWidth = Param("emphasisTickLineWidth", 0),
+                    EmphasisTickStep = Param("emphasisTickStep", 0),
+                    EmphasisCount = (int)Math.Round(Param("emphasisCount", 4)),
+                    EmphasisGapDeg = Param("emphasisGapDeg", 2.0),
                     TickHorizontal = Param("tickHorizontal", 1) > 0.5,
                     TickDirection = Param("tickDirection", 1) >= 0 ? 1 : -1,
                     LabelDirection = Param("labelDirection", 1) >= 0 ? 1 : -1,
@@ -3256,8 +3264,6 @@ public sealed class HudGeometry
         _ = pxDeg;
     }
 }
-
-
 
 
 

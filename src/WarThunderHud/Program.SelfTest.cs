@@ -5253,6 +5253,49 @@ public static partial class Program
             !leftLabelPrims.Any(p => p.SlotId.EndsWith(".label", StringComparison.Ordinal) && p.Text == "150")
             && !leftLabelPrims.Any(p => p.SlotId.EndsWith(".label", StringComparison.Ordinal) && p.Text == "0"));
 
+        // Pitch ladder composite: two mirrored RingTape halves, radial inward rungs,
+        // emphasis clusters around ±20, labels on both sides at equal heights.
+        HudRingTapeSpec LadderHalf(bool leftHalf) => new()
+        {
+            CenterX = 640, CenterY = 360, RadiusPx = 384, DeflectionPx = 360,
+            VisibleStartDeg = leftHalf ? 155 : -25,
+            VisibleEndDeg = leftHalf ? 205 : 25,
+            CurrentAngleDeg = leftHalf ? 180 : 0,
+            AnglePerUnitDeg = leftHalf ? -1 : 1,
+            Value = 0, Wrap = 0, Min = -90, Max = 90,
+            TickStep = 5, LabelStep = 10, MajorTickStep = 10,
+            EmphasisTickStep = 20, EmphasisCount = 4, EmphasisGapDeg = 2.2,
+            TickLenPx = 1.7 * 16, MajorTickLenPx = 2.8 * 16, EmphasisTickLenPx = 4.6 * 16,
+            TickHorizontal = false, TickDirection = -1, LabelDirection = 1,
+            TickLineWidth = 1.2, MajorTickLineWidth = 1.5, EmphasisTickLineWidth = 2.0,
+            ShowSpine = false, ShowValue = false, HideCurrentLabel = false, Glow = false,
+            Perspective = 0, FarFade = 0, FontSize = 16, LabelFormat = "0",
+        };
+        var rightLadder = new List<HudPrim>();
+        var leftLadder = new List<HudPrim>();
+        HudDraw.RingTape(rightLadder, LadderHalf(false));
+        HudDraw.RingTape(leftLadder, LadderHalf(true));
+        var right20 = rightLadder.FirstOrDefault(p => p.SlotId.EndsWith(".label", StringComparison.Ordinal) && p.Text == "20");
+        var left20 = leftLadder.FirstOrDefault(p => p.SlotId.EndsWith(".label", StringComparison.Ordinal) && p.Text == "20");
+        var rightM20 = rightLadder.FirstOrDefault(p => p.SlotId.EndsWith(".label", StringComparison.Ordinal) && p.Text == "-20");
+        var leftM20 = leftLadder.FirstOrDefault(p => p.SlotId.EndsWith(".label", StringComparison.Ordinal) && p.Text == "-20");
+        Check("ringLadder: mirrored halves put same pitch at same height on both sides",
+            right20 is not null && left20 is not null && rightM20 is not null && leftM20 is not null
+            && Math.Abs(right20.Points[0].Y - left20.Points[0].Y) < 0.05
+            && Math.Abs(rightM20.Points[0].Y - leftM20.Points[0].Y) < 0.05
+            && right20.Points[0].X > 640 + 100 && left20.Points[0].X < 640 - 100
+            && right20.Points[0].Y < 360 && rightM20.Points[0].Y > 360);
+        var rightEmphasis = rightLadder.Where(p => p.SlotId.EndsWith(".emphasis", StringComparison.Ordinal)).ToList();
+        var leftEmphasis = leftLadder.Where(p => p.SlotId.EndsWith(".emphasis", StringComparison.Ordinal)).ToList();
+        var rightLabels = rightLadder.Where(p => p.SlotId.EndsWith(".label", StringComparison.Ordinal)).Select(p => p.Text).ToHashSet();
+        Check("ringLadder: ±20 emphasis groups have 4 radial rungs per side; labels 20..-20 visible",
+            rightEmphasis.Count == 8 && leftEmphasis.Count == 8
+            && new[] { "20", "10", "0", "-10", "-20" }.All(rightLabels.Contains)
+            && new[] { "20", "10", "0", "-10", "-20" }.All(leftLadder.Where(p => p.SlotId.EndsWith(".label", StringComparison.Ordinal)).Select(p => p.Text).Contains)
+            && rightEmphasis.Any(p => p.Width >= 1.9)
+            && rightLadder.Where(p => p.SlotId.EndsWith(".tick", StringComparison.Ordinal)).All(p =>
+                Math.Abs(p.Points[0].Y - p.Points[1].Y) > 0.01 || Math.Abs(p.Points[0].X - p.Points[1].X) > 0.01));
+
         var ringTemplate = HudCustomModuleTemplates.Create("selftest.ring", "verticalRing");
         var ringPreset = HudCustomModuleTemplates.All.FirstOrDefault(t => t.Id == "verticalRing");
         Check("ringTape: editor preset '纵向立体圆环' exists with ringTape part",
@@ -5305,6 +5348,85 @@ public static partial class Program
             && ringUnit2.Data.GetValueOrDefault("valueAngleDeg") == "180"
             && ringUnit2.Data.GetValueOrDefault("tickHorizontal") == "true"
             && ringUnit2.Data.GetValueOrDefault("deflectionPx") == "64");
+
+        var ladderTemplate = HudCustomModuleTemplates.Create("selftest.ladder", "verticalRingLadder");
+        var ladderPreset = HudCustomModuleTemplates.All.FirstOrDefault(t => t.Id == "verticalRingLadder");
+        Check("ringLadder: composite preset exists with mirrored left/right RingTape halves",
+            ladderPreset?.Name == "纵向圆环俯仰梯"
+            && ladderTemplate.Elements.Count == 2
+            && ladderTemplate.Elements.TryGetValue("left", out var ladderLeft) && ladderLeft.Slots["shape"].Text?.Literal == "ringTape"
+            && ladderTemplate.Elements.TryGetValue("right", out var ladderRight) && ladderRight.Slots["shape"].Text?.Literal == "ringTape"
+            && ladderLeft.Slots["value"].Text?.Expression == "pitch"
+            && ladderRight.Slots["value"].Text?.Expression == "pitch"
+            && ladderLeft.Parameters.GetValueOrDefault("currentAngleDeg") == 180
+            && ladderLeft.Parameters.GetValueOrDefault("anglePerUnitDeg") == -1
+            && ladderRight.Parameters.GetValueOrDefault("currentAngleDeg") == 0
+            && ladderRight.Parameters.GetValueOrDefault("anglePerUnitDeg") == 1
+            && ladderRight.Parameters.GetValueOrDefault("visibleStartDeg") == -25
+            && ladderRight.Parameters.GetValueOrDefault("visibleEndDeg") == 25
+            && ladderLeft.Parameters.GetValueOrDefault("visibleStartDeg") == 155
+            && ladderLeft.Parameters.GetValueOrDefault("visibleEndDeg") == 205
+            && ladderLeft.Parameters.GetValueOrDefault("tickHorizontal") == 0
+            && ladderLeft.Parameters.GetValueOrDefault("tickDirection") == -1
+            && ladderLeft.Parameters.GetValueOrDefault("showValue") == 0
+            && ladderLeft.Parameters.GetValueOrDefault("showSpine") == 0
+            && ladderLeft.Parameters.GetValueOrDefault("emphasisTickStep") == 20
+            && ladderLeft.Parameters.GetValueOrDefault("emphasisCount") == 4);
+        var ladderLayout = WtHud.Customization.HudDefaults.CreateLayout();
+        ladderLayout.Modules["selftest.ladder"] = ladderTemplate;
+        var ladderErrors = WtHud.Customization.HudLayoutValidator.Validate(ladderLayout);
+        Check("ringLadder: legacy layout validation accepts composite ladder",
+            ladderErrors.All(e => !e.Contains("未知图元") && !e.Contains("selftest.ladder")));
+        var ladderWarnings = new List<string>();
+        var ladderProject = WtHud.Engine.HudLegacyProjectConverter.Convert(ladderLayout, null, null, null, ladderWarnings);
+        var ladderUnits = ladderProject.Modules.Modules.GetValueOrDefault("selftest.ladder")?.Units ?? new List<HudUnitRecord>();
+        var ladderUnitLeft = ladderUnits.FirstOrDefault(u => u.Id.EndsWith(".left", StringComparison.Ordinal));
+        var ladderUnitRight = ladderUnits.FirstOrDefault(u => u.Id.EndsWith(".right", StringComparison.Ordinal));
+        Check("ringLadder: converts to two RingTape units sharing pitch, mirrored mapping preserved",
+            ladderUnits.Count == 2 && ladderUnitLeft is { Primitive: HudUnitPrimitive.RingTape }
+            && ladderUnitRight is { Primitive: HudUnitPrimitive.RingTape }
+            && ladderUnitLeft.Data.GetValueOrDefault("valueExpression") == "pitch"
+            && ladderUnitRight.Data.GetValueOrDefault("valueExpression") == "pitch"
+            && ladderUnitLeft.Data.GetValueOrDefault("currentAngleDeg") == "180"
+            && ladderUnitRight.Data.GetValueOrDefault("currentAngleDeg") == "0"
+            && ladderUnitLeft.Data.GetValueOrDefault("anglePerUnitDeg") == "-1"
+            && ladderUnitRight.Data.GetValueOrDefault("anglePerUnitDeg") == "1"
+            && ladderUnitLeft.Data.GetValueOrDefault("tickHorizontal") == "false"
+            && ladderUnitLeft.Data.GetValueOrDefault("emphasisCount") == "4"
+            && ladderUnitLeft.Data.GetValueOrDefault("emphasisTickStep") == "20"
+            && !ladderWarnings.Any(w => w.Contains("selftest.ladder")));
+        var ladderBack = WtHud.Engine.HudProjectBridge.ToLegacySet(ladderProject, Path.Combine(Path.GetTempPath(), "wthud-ladder-selftest"));
+        var ladderBackModule = ladderBack.Layout.Modules.GetValueOrDefault("selftest.ladder");
+        var ladderBackParts = ladderBackModule?.Elements.Values
+            .Where(e => e.Slots.TryGetValue("shape", out var sh) && sh.Text?.Literal == "ringTape").ToList() ?? new List<HudElementDef>();
+        Check("ringLadder: project→editor bridge restores both halves with emphasis/tick lengths",
+            ladderBackParts.Count == 2
+            && ladderBackParts.Any(p => p.Parameters.GetValueOrDefault("currentAngleDeg") == 180 && p.Parameters.GetValueOrDefault("anglePerUnitDeg") == -1)
+            && ladderBackParts.Any(p => p.Parameters.GetValueOrDefault("currentAngleDeg") == 0 && p.Parameters.GetValueOrDefault("anglePerUnitDeg") == 1)
+            && ladderBackParts.All(p => p.Parameters.GetValueOrDefault("emphasisTickLenDeg") == 4.6
+                && p.Parameters.GetValueOrDefault("majorTickLineWidth") == 1.5));
+        var ladderProject2 = WtHud.Engine.HudProjectBridge.ProjectFromSet(ladderBack);
+        var ladderUnits2 = ladderProject2.Modules.Modules.GetValueOrDefault("selftest.ladder")?.Units ?? new List<HudUnitRecord>();
+        Check("ringLadder: editor save round-trip keeps two mirrored RingTape units",
+            ladderUnits2.Count == 2
+            && ladderUnits2.Any(u => u.Data.GetValueOrDefault("anglePerUnitDeg") == "-1" && u.Data.GetValueOrDefault("emphasisTickLenDeg") == "4.6")
+            && ladderUnits2.Any(u => u.Data.GetValueOrDefault("anglePerUnitDeg") == "1" && u.Data.GetValueOrDefault("majorTickLineWidth") == "1.5"));
+
+        // Tape tick lengths: explicit tickLenDeg / majorTickLenDeg now drive the drawn ticks
+        // (previously the Tape primitive ignored them and always used ratio 4/8 × lineWidth).
+        var tapeSpec = new HudTapeSpec
+        {
+            Value = 0, TickStep = 10, HalfTickCount = 2, MajorEvery = 2, HalfLengthPx = 100,
+            CenterX = 640, CenterY = 360, TickLenPx = 20, MajorTickLenPx = 30, LineWidth = 2,
+            ShowValueBox = false, ShowTrend = false, FontSize = 12,
+        };
+        var tapeLenPrims = new List<HudPrim>();
+        HudDraw.Tape(tapeLenPrims, tapeSpec);
+        var horizontalTicks = tapeLenPrims.Where(p => p.Kind == HudPrimKind.Line && p.SlotId == "").ToList();
+        var spans = horizontalTicks.Where(p => Math.Abs(p.Points[0].Y - p.Points[1].Y) < 0.01 && Math.Abs(p.Points[0].X - p.Points[1].X) > 1)
+            .Select(p => Math.Abs(p.Points[1].X - p.Points[0].X)).ToList();
+        Check("tape: explicit tickLenDeg / majorTickLenDeg change minor and major tick lengths",
+            spans.Count >= 4 && spans.Count(s => Math.Abs(s - 40) < 0.01) >= 2 && spans.Count(s => Math.Abs(s - 60) < 0.01) >= 2);
 
         var shapeLayout = WtHud.Customization.HudDefaults.CreateLayout();
         shapeLayout.Modules["test.poly"] = WtHud.Customization.HudCustomModuleTemplates.Create("test.poly", "polyline");

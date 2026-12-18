@@ -18,6 +18,7 @@ public static class HudCustomModuleTemplates
         new("polyline", "折线（W 形）"),
         new("tape", "刻度带"),
         new("verticalRing", "纵向立体圆环"),
+        new("verticalRingLadder", "纵向圆环俯仰梯"),
     ];
 
     public static HudModuleDef Create(string moduleId, string templateId)
@@ -72,6 +73,7 @@ public static class HudCustomModuleTemplates
                 part.Parameters["pixelsPerUnit"] = 30;
                 part.Parameters["heightDeg"] = 25;
                 part.Parameters["tickLenDeg"] = 0.9;
+                part.Parameters["majorTickLenDeg"] = 1.44;
                 part.Parameters["labelGapDeg"] = 0.5;
                 part.Parameters["tickDir"] = -1;
                 part.Parameters["min"] = 0;
@@ -133,6 +135,84 @@ public static class HudCustomModuleTemplates
                 part.Parameters["glowAlpha"] = 0.16;
                 part.Parameters["glowLayers"] = 2;
                 module.Elements["ring"] = part;
+                break;
+            }
+            case "verticalRingLadder":
+            {
+                // Composite preset: one upright ring pitch ladder = two mirrored RingTape halves.
+                // Right/front half: pitch p sits at angle p; left/back half: at 180 - p.
+                // Both share the same valueExpression; shared params are duplicated onto both
+                // parts so every RingTape unit stays independently editable/composable.
+                var right = Part("right", "ringTape", 0, 0, radius: 24, lineWidth: 1.4);
+                var left = Part("left", "ringTape", 0, 0, radius: 24, lineWidth: 1.4);
+                foreach (var part in new[] { left, right })
+                {
+                    part.Slots["value"] = new HudSlotDef
+                    {
+                        Type = HudSlotType.Text,
+                        Text = new HudTextSpec { Expression = "pitch" },
+                    };
+                    part.Slots["labelFormat"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Literal = "0" } };
+                    part.Slots["labelAlign"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Literal = "center" } };
+                    part.Parameters["radiusDeg"] = 24;
+                    part.Parameters["deflectionPx"] = 360;
+                    part.Parameters["currentAngleDeg"] = 0;
+                    part.Parameters["valueAngleDeg"] = 0;
+                    part.Parameters["valueOffsetX"] = 0;
+                    part.Parameters["valueOffsetY"] = 0;
+                    part.Parameters["anglePerUnitDeg"] = 1;
+                    part.Parameters["wrap"] = 0;
+                    part.Parameters["min"] = -90;
+                    part.Parameters["max"] = 90;
+                    part.Parameters["tickStep"] = 5;
+                    part.Parameters["labelStep"] = 10;
+                    part.Parameters["majorTickStep"] = 10;
+                    part.Parameters["emphasisTickStep"] = 20;
+                    part.Parameters["emphasisCount"] = 4;
+                    part.Parameters["emphasisGapDeg"] = 2.2;
+                    part.Parameters["tickLenDeg"] = 1.7;
+                    part.Parameters["majorTickLenDeg"] = 2.8;
+                    part.Parameters["emphasisTickLenDeg"] = 4.6;
+                    part.Parameters["tickHorizontal"] = 0;
+                    part.Parameters["tickDirection"] = -1;
+                    part.Parameters["labelDirection"] = 1;
+                    part.Parameters["valueDirection"] = 1;
+                    part.Parameters["labelGapDeg"] = 0.8;
+                    part.Parameters["fontSize"] = 16;
+                    part.Parameters["fontScale"] = 1.0;
+                    part.Parameters["lineWidth"] = 1.4;
+                    part.Parameters["tickLineWidth"] = 1.2;
+                    part.Parameters["majorTickLineWidth"] = 1.5;
+                    part.Parameters["emphasisTickLineWidth"] = 2.0;
+                    part.Parameters["showSpine"] = 0;
+                    part.Parameters["showTicks"] = 1;
+                    part.Parameters["showLabels"] = 1;
+                    part.Parameters["showValue"] = 0;
+                    part.Parameters["valueBox"] = 0;
+                    part.Parameters["hideCurrentLabel"] = 0;
+                    part.Parameters["perspective"] = 0;
+                    part.Parameters["farFade"] = 0;
+                    part.Parameters["glow"] = 1;
+                    part.Parameters["glowWidth"] = 3.4;
+                    part.Parameters["glowAlpha"] = 0.14;
+                    part.Parameters["glowLayers"] = 1;
+                }
+                // Right/front half: visible around 0°, pitch → angle +pitch.
+                right.Parameters["visibleStartDeg"] = -25;
+                right.Parameters["visibleEndDeg"] = 25;
+                right.Parameters["currentAngleDeg"] = 0;
+                right.Parameters["valueAngleDeg"] = 0;
+                right.Parameters["anglePerUnitDeg"] = 1;
+                // Left/back half: visible around 180°, pitch → angle 180 - pitch.
+                left.Parameters["visibleStartDeg"] = 155;
+                left.Parameters["visibleEndDeg"] = 205;
+                left.Parameters["currentAngleDeg"] = 180;
+                left.Parameters["valueAngleDeg"] = 180;
+                left.Parameters["anglePerUnitDeg"] = -1;
+                module.Slots["shape"].Text = new HudTextSpec { Literal = "text" };
+                module.Slots["value"].Text = new HudTextSpec { Expression = "pitch" };
+                module.Elements["right"] = right;
+                module.Elements["left"] = left;
                 break;
             }
             case "ringDial":

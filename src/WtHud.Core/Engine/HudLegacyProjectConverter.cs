@@ -282,6 +282,7 @@ public static class HudLegacyProjectConverter
                 record.Data["pixelsPerUnit"] = Num(Param("pixelsPerUnit", 30));
                 record.Data["heightDeg"] = Num(Param("heightDeg", 25));
                 record.Data["tickLenDeg"] = Num(Param("tickLenDeg", 0.9));
+                record.Data["majorTickLenDeg"] = Num(Param("majorTickLenDeg", Param("tickLenDeg", 0.9) * 1.6));
                 record.Data["labelGapDeg"] = Num(Param("labelGapDeg", 0.35));
                 record.Data["tickDir"] = Num(Param("tickDir", -1));
                 record.Data["min"] = Num(Param("min", -1e9));
@@ -324,6 +325,12 @@ public static class HudLegacyProjectConverter
                 record.Data["majorTickStep"] = Num(Param("majorTickStep", Param("labelStep", 45)));
                 record.Data["tickLenDeg"] = Num(Param("tickLenDeg", 0.55));
                 record.Data["majorTickLenDeg"] = Num(Param("majorTickLenDeg", 0.95));
+                record.Data["emphasisTickLenDeg"] = Num(Param("emphasisTickLenDeg", 0));
+                record.Data["majorTickLineWidth"] = Num(Param("majorTickLineWidth", 0));
+                record.Data["emphasisTickLineWidth"] = Num(Param("emphasisTickLineWidth", 0));
+                record.Data["emphasisTickStep"] = Num(Param("emphasisTickStep", 0));
+                record.Data["emphasisCount"] = Num(Param("emphasisCount", 4));
+                record.Data["emphasisGapDeg"] = Num(Param("emphasisGapDeg", 2.0));
                 record.Data["tickHorizontal"] = Param("tickHorizontal", 1) > 0.5 ? "true" : "false";
                 record.Data["tickDirection"] = Num(Param("tickDirection", 1));
                 record.Data["labelDirection"] = Num(Param("labelDirection", 1));

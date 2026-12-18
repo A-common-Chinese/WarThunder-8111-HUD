@@ -152,7 +152,7 @@
 - `Arc`（自由弧，圆心 = unit 位置）：`radiusDeg`、`startAngle`、`sweepAngle`（度；0=右，90=下，-90=上；正 sweep 顺时针）、`lineWidth`、`color`、`glow`、`opacity`
 - `ArcTape`（弧带）：见下节
 - `RingTape`（纵向立体圆环）：见 4.2
-- `Tape`：`orientation`（`vertical|horizontal`）、`valueExpression`、`tickStep`、`labelStep`、`pixelsPerUnit`、`heightDeg`、`min`、`max`、`lineWidth`、`fontScale`、`labelFormat`、`showUnit`、`showCurrent`、`showSecondary`、`tickLenDeg`、`tickDir`、`labelGapDeg`
+- `Tape`：`orientation`（`vertical|horizontal`）、`valueExpression`、`tickStep`、`labelStep`、`pixelsPerUnit`、`heightDeg`、`min`、`max`、`lineWidth`、`fontScale`、`labelFormat`、`showUnit`、`showCurrent`、`showSecondary`、`tickLenDeg`（小刻度长，度；显式设置后生效）、`majorTickLenDeg`（长/标签刻度长，度；缺省=2×tickLenDeg 或旧自动值）、`tickDir`、`labelGapDeg`；`ArcTape` 同样已有 `tickLenDeg`/`majorTickLenDeg`，`RingTape` 另有三级/强调参数。
 - `Gauge`：`valueExpression`、`min`、`max`、`startAngle`、`sweepAngle`、`ticks`、`radiusDeg`、`lineWidth`、`fontScale`、`showNeedle`、`showValue`
 - 所有表达式字段：`textExpression`、`offsetXExpression`、`offsetYExpression`、`scaleExpression`、`visibleExpression`、`colorExpression`
 
@@ -266,6 +266,7 @@
 **数据**：`valueExpression`（空字符串=占位/静态，可用 `value` 字面量）、`anglePerUnitDeg`（1 单位值对应角度，默认 1）、`wrap`（循环周期，默认 360；0=不循环，配合 `min`/`max`）。
 
 **刻度/标签/值框**：`tickStep`、`labelStep`、`majorTickStep`、`tickLenDeg`、`majorTickLenDeg`、`tickHorizontal`（**默认 true：刻度线始终水平、不随环旋转**；false=径向刻度）、`tickDirection`（水平/径向：1 向外、-1 向内）、`labelDirection`（1 外 / -1 内）、`labelGapDeg`、`fontScale`、`labelFormat`、`labelAlign`；`showSpine`、`showTicks`、`showLabels`、`showValue`、`valueBox`、`hideCurrentLabel`（隐藏当前标记/数值框附近的刻度标签）、`valueGapDeg`、`valueFontScale`、`valueBoxLineWidth`。水平刻度时，标签放在刻度外端的水平方向并保持正立；预设 `valueAngleDeg=180` 把固定数值框放在最左侧。
+**三级刻度 / 强调簇（俯仰梯用）**：`emphasisTickStep`（abs 为它的倍数的刻度特别强调；默认 0=关闭；如 20 表示 ±20）、`emphasisCount`（一组总条数，默认 4）、`emphasisGapDeg`（组内角度间隔，默认 2.0）、`emphasisTickLenDeg`（强调刻度长度；0=同长刻度）、`majorTickLineWidth`、`emphasisTickLineWidth`（0=默认）；普通/长/强调分别用 `tickLenDeg` / `majorTickLenDeg` / `emphasisTickLenDeg` 与 `tickLineWidth` / `majorTickLineWidth` / `emphasisTickLineWidth`。强调簇是围绕该档的若干条径向/水平短线（不单独出标签）。预设「纵向立体圆环」默认不开启强调簇。
 
 **伪 3D 层次**：`perspective`（0..0.6，近侧刻度/标签/线宽放大、远侧缩小；不改变 `deflectionPx` 的 X 跨度）、`farFade`（0..1，远侧透明度衰减）；绘制顺序远→近。`glow`/`glowWidth`/`glowAlpha`/`glowLayers` 自带深度分层。
 
@@ -285,6 +286,20 @@
   }
 }
 ```
+
+### 4.3 纵向圆环俯仰梯（复合预设 `verticalRingLadder`）
+
+编辑器「添加模块 → 自定义模块… → 模板：纵向圆环俯仰梯」生成一个复合模块，内含 `left` / `right` 两个 `RingTape` 半环（不是新图元，仍可单独拆开/复制到其他组合）：
+
+- 数据：两边 `valueExpression` 都是 **`pitch`**；`wrap=0`，`min=-90`，`max=90`；
+- 右/前半环：`currentAngleDeg=0`、`anglePerUnitDeg=+1`、`visibleStartDeg=-25`、`visibleEndDeg=25`；
+- 左/后半环：`currentAngleDeg=180`、`anglePerUnitDeg=-1`、`visibleStartDeg=155`、`visibleEndDeg=205`；
+- 两边同高镜像：当前俯仰在中央高度，正俯仰向上；俯仰变化时刻度沿环滚动；
+- 俯仰梯视觉：`tickHorizontal=false`（径向，随环位置倾斜）、`tickDirection=-1`（朝环心内伸）、`labelDirection=1`（标签在环外）、`showSpine=false`、`showValue=false`、`hideCurrentLabel=false`、`perspective=0`、`farFade=0`；
+- 默认刻度：`tickStep=5`、`majorTickStep=10`、`labelStep=10`、`emphasisTickStep=20`、`emphasisCount=4`、`emphasisGapDeg=2.2`；长度 `tickLenDeg=1.7`、`majorTickLenDeg=2.8`、`emphasisTickLenDeg=4.6`；线宽 `tickLineWidth=1.2`、`majorTickLineWidth=1.5`、`emphasisTickLineWidth=2.0`；
+- 几何：`radiusDeg=24`、`deflectionPx=360`（±25° 半角时左右列在屏幕中心两侧；可调）；
+- 编辑器选中模块根节点会出现「纵向圆环俯仰梯 · 共享参数」面板：俯仰表达式、显示半角、俯仰方向 `±1`、半径、偏转、三级刻度步长/长度/线宽、强调簇、标签、开关；改共享参数会同时写入左右两个元素。选中元素可看原始 RingTape 参数（高级）。
+- 数据仍是普通双 `RingTape` 单元，可继续和 `Arc` / `Tape` / `Text` 等组合；`selftest` 的 `ringLadder:` 断言覆盖镜像、强调簇、保存往返。
 
 ## 5. 字段与表达式
 

@@ -35,6 +35,16 @@ public sealed class HudRingTapeSpec
     public double MajorTickStep { get; init; } = 45;
     public double TickLenPx { get; init; } = 9;
     public double MajorTickLenPx { get; init; } = 15;
+    /// <summary>Emphasis (e.g. ±20° pitch) rung length; 0 = same as MajorTickLenPx.</summary>
+    public double EmphasisTickLenPx { get; init; }
+    public double MajorTickLineWidth { get; init; }
+    public double EmphasisTickLineWidth { get; init; }
+    /// <summary>Every abs multiple of this value is drawn as an emphasis rung; 0 = off.</summary>
+    public double EmphasisTickStep { get; init; }
+    /// <summary>Total strokes in an emphasis group (e.g. 4 at ±20°); 1 = single rung.</summary>
+    public int EmphasisCount { get; init; } = 4;
+    /// <summary>Angular spacing between strokes of one emphasis group (ring degrees).</summary>
+    public double EmphasisGapDeg { get; init; } = 2.0;
     /// <summary>true: ticks are always horizontal (not rotated with the ring); false: radial ticks.</summary>
     public bool TickHorizontal { get; init; } = true;
     /// <summary>radial: +1 outward / -1 inward; horizontal: +1 away from the vertical centreline / -1 toward it.</summary>
@@ -91,6 +101,10 @@ public static partial class HudDraw
         var labelDirection = spec.LabelDirection >= 0 ? 1 : -1;
         var valueDirection = spec.ValueDirection >= 0 ? 1 : -1;
         var valueAngle = double.IsNaN(spec.ValueAngleDeg) ? spec.CurrentAngleDeg : spec.ValueAngleDeg;
+        var emphasisLen = spec.EmphasisTickLenPx > 0 ? spec.EmphasisTickLenPx : spec.MajorTickLenPx;
+        var maxTickLen = Math.Max(spec.TickLenPx, Math.Max(spec.MajorTickLenPx, emphasisLen));
+        var majorLineWidth = spec.MajorTickLineWidth > 0 ? spec.MajorTickLineWidth : spec.TickLineWidth;
+        var emphasisLineWidth = spec.EmphasisTickLineWidth > 0 ? spec.EmphasisTickLineWidth : spec.TickLineWidth * 1.6;
         var items = new List<(double Depth, HudPrim Prim)>();
 
         double Norm(double a) => ((a % 360) + 360) % 360;
@@ -150,7 +164,11 @@ public static partial class HudDraw
         var wrap = spec.Wrap > 1e-9 ? spec.Wrap : 0;
         var tickStep = spec.TickStep > 1e-9 ? spec.TickStep : 10;
         var curNorm = wrap > 0 ? ((spec.Value % wrap) + wrap) % wrap : spec.Value;
-        var ticks = new List<(double Label, double Angle, bool Major)>();
+        bool IsEmphasis(double v) => spec.EmphasisTickStep > 1e-9 && Math.Abs(v) > 1e-6
+                                      && IsMultiple(v, spec.EmphasisTickStep);
+        int KindOf(double v) => IsEmphasis(v) ? 2
+            : IsMultiple(v, spec.MajorTickStep > 0 ? spec.MajorTickStep : spec.LabelStep) ? 1 : 0;
+        var ticks = new List<(double Label, double Angle, int Kind)>();
         if (wrap > 0)
         {
             for (double t = 0; t < wrap - 1e-9 && ticks.Count < 720; t += tickStep)
@@ -159,8 +177,7 @@ public static partial class HudDraw
                 var delta = ((t - curNorm + wrap * 0.5) % wrap + wrap) % wrap - wrap * 0.5;
                 var angle = spec.CurrentAngleDeg + delta * anglePerUnit;
                 if (!Visible(angle)) continue;
-                var major = IsMultiple(t, spec.MajorTickStep > 0 ? spec.MajorTickStep : spec.LabelStep);
-                ticks.Add((t, angle, major));
+                ticks.Add((t, angle, KindOf(t)));
             }
         }
         else
@@ -174,8 +191,7 @@ public static partial class HudDraw
                 if (t < spec.Min - 1e-6 || t > spec.Max + 1e-6) continue;
                 var angle = spec.CurrentAngleDeg + (t - spec.Value) * anglePerUnit;
                 if (!Visible(angle)) continue;
-                var major = IsMultiple(t, spec.MajorTickStep > 0 ? spec.MajorTickStep : spec.LabelStep);
-                ticks.Add((t, angle, major));
+                ticks.Add((t, angle, KindOf(t)));
             }
         }
         foreach (var tick in ticks)
@@ -188,22 +204,44 @@ public static partial class HudDraw
             var horizontalSign = (p.Depth >= 0 ? 1 : -1) * tickDirection;
             if (spec.ShowTicks)
             {
-                var len = (tick.Major ? spec.MajorTickLenPx : spec.TickLenPx) * scale;
-                items.Add((p.Depth, new HudPrim
+                void EmitTick(double angle, int kind, double hSign)
                 {
-                    ModuleId = spec.ModuleId,
-                    SlotId = spec.SlotId + ".tick",
-                    Kind = HudPrimKind.Line,
-                    Width = Math.Max(0.5, spec.TickLineWidth * scale),
-                    Color = color,
-                    Points =
+                    var q = Point(angle);
+                    var qs = SizeScale(q.Depth);
+                    var len = (kind == 2 ? emphasisLen : kind == 1 ? spec.MajorTickLenPx : spec.TickLenPx) * qs;
+                    var width = (kind == 2 ? emphasisLineWidth : kind == 1 ? majorLineWidth : spec.TickLineWidth) * qs;
+                    items.Add((q.Depth, new HudPrim
                     {
-                        (p.X, p.Y),
-                        spec.TickHorizontal
-                            ? (p.X + horizontalSign * len, p.Y)
-                            : (p.X + p.OutX * tickDirection * len, p.Y + p.OutY * tickDirection * len),
-                    },
-                }));
+                        ModuleId = spec.ModuleId,
+                        SlotId = spec.SlotId + (kind == 2 ? ".emphasis" : ".tick"),
+                        Kind = HudPrimKind.Line,
+                        Width = Math.Max(0.5, width),
+                        Color = Fade(spec.Color, Alpha(q.Depth)),
+                        Points =
+                        {
+                            (q.X, q.Y),
+                            spec.TickHorizontal
+                                ? (q.X + hSign * len, q.Y)
+                                : (q.X + q.OutX * tickDirection * len, q.Y + q.OutY * tickDirection * len),
+                        },
+                    }));
+                }
+                if (tick.Kind == 2 && spec.EmphasisCount > 1)
+                {
+                    // A stylised cluster of parallel radial rungs around an emphasis value
+                    // (e.g. the 4 strokes around ±20 in the reference pitch ladder).
+                    var count = Math.Clamp(spec.EmphasisCount, 1, 9);
+                    var gap = spec.EmphasisGapDeg;
+                    for (var ci = 0; ci < count; ci++)
+                    {
+                        var a = tick.Angle + (ci - (count - 1) * 0.5) * gap;
+                        if (Visible(a)) EmitTick(a, 2, horizontalSign);
+                    }
+                }
+                else
+                {
+                    EmitTick(tick.Angle, tick.Kind, horizontalSign);
+                }
             }
             if (spec.ShowLabels && spec.LabelStep > 1e-9 && IsMultiple(tick.Label, spec.LabelStep))
             {
@@ -211,7 +249,7 @@ public static partial class HudDraw
                 var nearCurrent = Math.Abs(AngleDiff(tick.Angle, spec.CurrentAngleDeg)) < 2.0;
                 var nearValueBox = Math.Abs(AngleDiff(tick.Angle, valueAngle)) < 2.0;
                 if (spec.HideCurrentLabel && (nearCurrent || nearValueBox)) continue;
-                var labelOffset = (Math.Max(spec.MajorTickLenPx, spec.TickLenPx) + spec.LabelGapPx) * scale;
+                var labelOffset = (maxTickLen + spec.LabelGapPx) * scale;
                 var labelX = spec.TickHorizontal
                     ? p.X + horizontalSign * labelDirection * labelOffset
                     : p.X + p.OutX * labelDirection * labelOffset;
