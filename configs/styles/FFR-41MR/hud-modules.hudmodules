@@ -1450,7 +1450,7 @@
         "sci.config": {
           "id": "sci.config",
           "name": "构型提示",
-          "description": "黑色俯视机体轮廓 + 起落架(3方框)/减速板(中央矩形)/襟翼(翼后缘条带)三态剪影：收起=HUD同色，移动=黄并标签闪烁，展开=绿。",
+          "description": "黑色俯视战机轮廓 + 起落架(3方框)/减速板(中央矩形)/襟翼(翼后缘条带)三态剪影；标签在左侧，避让游戏自身文字。",
           "kind": "units",
           "feature": "",
           "parameters": {},
@@ -1477,7 +1477,7 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "points": "0.55,1.72; 0.82,1.6; 1.42,2.22; 1.34,2.62; 1.12,2.62; 0.55,2.05",
+                "points": "0.58,1.66; 0.86,1.58; 1.30,2.20; 1.38,2.46; 1.22,2.56; 1.06,2.48; 0.60,1.96",
                 "closed": "true",
                 "lineWidth": "0.2",
                 "filled": "true"
@@ -1507,7 +1507,7 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "points": "-0.55,1.72; -0.82,1.6; -1.42,2.22; -1.34,2.62; -1.12,2.62; -0.55,2.05",
+                "points": "-0.58,1.66; -0.86,1.58; -1.30,2.20; -1.38,2.46; -1.22,2.56; -1.06,2.48; -0.60,1.96",
                 "closed": "true",
                 "lineWidth": "0.2",
                 "filled": "true"
@@ -1597,8 +1597,66 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "points": "0,-3.1; 0.18,-2.5; 0.34,-1.8; 0.44,-1.2; 0.68,-0.7; 0.82,0.0; 0.84,0.8; 0.86,1.6; 0.78,2.15; 0.55,2.55; 0.34,2.85; 0.22,2.98; 0.22,2.75; 0.12,2.72; 0.10,2.96; -0.10,2.96; -0.12,2.72; -0.22,2.75; -0.22,2.98; -0.34,2.85; -0.55,2.55; -0.78,2.15; -0.86,1.6; -0.84,0.8; -0.82,0.0; -0.68,-0.7; -0.44,-1.2; -0.34,-1.8; -0.18,-2.5",
+                "points": "0,-3.1; 0.18,-2.5; 0.34,-1.8; 0.44,-1.2; 0.68,-0.7; 0.82,0.0; 0.84,0.8; 0.86,1.6; 0.80,1.95; 0.68,2.22; 0.52,2.36; 0.30,2.42; -0.30,2.42; -0.52,2.36; -0.68,2.22; -0.80,1.95; -0.86,1.6; -0.84,0.8; -0.82,0.0; -0.68,-0.7; -0.44,-1.2; -0.34,-1.8; -0.18,-2.5",
                 "closed": "true",
+                "lineWidth": "0.2",
+                "filled": "true"
+              },
+              "children": [],
+              "color": "#E6090F16"
+            },
+            {
+              "id": "sci.config.bg.nozzle.r",
+              "source": "sci.config",
+              "role": "Decoration",
+              "primitive": "Circle",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 0.285,
+                "offsetYDeg": 2.64,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "radiusDeg": "0.225",
+                "lineWidth": "0.2",
+                "filled": "true"
+              },
+              "children": [],
+              "color": "#E6090F16"
+            },
+            {
+              "id": "sci.config.bg.nozzle.l",
+              "source": "sci.config",
+              "role": "Decoration",
+              "primitive": "Circle",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": -0.285,
+                "offsetYDeg": 2.64,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "radiusDeg": "0.225",
                 "lineWidth": "0.2",
                 "filled": "true"
               },
@@ -1627,7 +1685,7 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "points": "0,-2.36; 0.16,-2.06; 0.2,-1.64; 0.16,-1.22; 0,-1.06; -0.16,-1.22; -0.2,-1.64; -0.16,-2.06",
+                "points": "0,-2.46; 0.17,-2.16; 0.22,-1.75; 0.18,-1.32; 0,-1.12; -0.18,-1.32; -0.22,-1.75; -0.17,-2.16",
                 "closed": "true",
                 "lineWidth": "0.5",
                 "filled": "true"
@@ -1657,7 +1715,7 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "points": "0.55,1.72; 0.82,1.6; 1.42,2.22; 1.34,2.62; 1.12,2.62; 0.55,2.05",
+                "points": "0.58,1.66; 0.86,1.58; 1.30,2.20; 1.38,2.46; 1.22,2.56; 1.06,2.48; 0.60,1.96",
                 "closed": "true",
                 "lineWidth": "1.5",
                 "filled": "false",
@@ -1691,7 +1749,7 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "points": "-0.55,1.72; -0.82,1.6; -1.42,2.22; -1.34,2.62; -1.12,2.62; -0.55,2.05",
+                "points": "-0.58,1.66; -0.86,1.58; -1.30,2.20; -1.38,2.46; -1.22,2.56; -1.06,2.48; -0.60,1.96",
                 "closed": "true",
                 "lineWidth": "1.5",
                 "filled": "false",
@@ -1793,7 +1851,7 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "points": "0,-3.1; 0.18,-2.5; 0.34,-1.8; 0.44,-1.2; 0.68,-0.7; 0.82,0.0; 0.84,0.8; 0.86,1.6; 0.78,2.15; 0.55,2.55; 0.34,2.85; 0.22,2.98; 0.22,2.75; 0.12,2.72; 0.10,2.96; -0.10,2.96; -0.12,2.72; -0.22,2.75; -0.22,2.98; -0.34,2.85; -0.55,2.55; -0.78,2.15; -0.86,1.6; -0.84,0.8; -0.82,0.0; -0.68,-0.7; -0.44,-1.2; -0.34,-1.8; -0.18,-2.5",
+                "points": "0,-3.1; 0.18,-2.5; 0.34,-1.8; 0.44,-1.2; 0.68,-0.7; 0.82,0.0; 0.84,0.8; 0.86,1.6; 0.80,1.95; 0.68,2.22; 0.52,2.36; 0.30,2.42; -0.30,2.42; -0.52,2.36; -0.68,2.22; -0.80,1.95; -0.86,1.6; -0.84,0.8; -0.82,0.0; -0.68,-0.7; -0.44,-1.2; -0.34,-1.8; -0.18,-2.5",
                 "closed": "true",
                 "lineWidth": "1.7",
                 "filled": "false",
@@ -1804,6 +1862,130 @@
               },
               "children": [],
               "color": "#D8F8D6FC"
+            },
+            {
+              "id": "sci.config.outline.nozzle.r",
+              "source": "sci.config",
+              "role": "Decoration",
+              "primitive": "Circle",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 0.285,
+                "offsetYDeg": 2.64,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "radiusDeg": "0.225",
+                "lineWidth": "1.4",
+                "filled": "false",
+                "glow": "true",
+                "glowWidth": "1.8",
+                "glowAlpha": "0.08",
+                "glowLayers": "2"
+              },
+              "children": [],
+              "color": "#D8F8D6FC"
+            },
+            {
+              "id": "sci.config.outline.nozzle.l",
+              "source": "sci.config",
+              "role": "Decoration",
+              "primitive": "Circle",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": -0.285,
+                "offsetYDeg": 2.64,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "radiusDeg": "0.225",
+                "lineWidth": "1.4",
+                "filled": "false",
+                "glow": "true",
+                "glowWidth": "1.8",
+                "glowAlpha": "0.08",
+                "glowLayers": "2"
+              },
+              "children": [],
+              "color": "#D8F8D6FC"
+            },
+            {
+              "id": "sci.config.nozzle.core.r",
+              "source": "sci.config",
+              "role": "Decoration",
+              "primitive": "Circle",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 0.285,
+                "offsetYDeg": 2.66,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "radiusDeg": "0.105",
+                "lineWidth": "0.8",
+                "filled": "false"
+              },
+              "children": [],
+              "color": "#99F8D6FC"
+            },
+            {
+              "id": "sci.config.nozzle.core.l",
+              "source": "sci.config",
+              "role": "Decoration",
+              "primitive": "Circle",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": -0.285,
+                "offsetYDeg": 2.66,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "radiusDeg": "0.105",
+                "lineWidth": "0.8",
+                "filled": "false"
+              },
+              "children": [],
+              "color": "#99F8D6FC"
             },
             {
               "id": "sci.config.outline.canopy",
@@ -1827,7 +2009,7 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "points": "0,-2.36; 0.16,-2.06; 0.2,-1.64; 0.16,-1.22; 0,-1.06; -0.16,-1.22; -0.2,-1.64; -0.16,-2.06",
+                "points": "0,-2.46; 0.17,-2.16; 0.22,-1.75; 0.18,-1.32; 0,-1.12; -0.18,-1.32; -0.22,-1.75; -0.17,-2.16",
                 "closed": "true",
                 "lineWidth": "0.9",
                 "filled": "false"
@@ -1857,73 +2039,13 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "points": "0,-1.0; 0,2.05",
+                "points": "0,-1.0; 0,1.85",
                 "closed": "false",
                 "lineWidth": "0.7",
                 "filled": "false"
               },
               "children": [],
               "color": "#66F8D6FC"
-            },
-            {
-              "id": "sci.config.outline.engine.r",
-              "source": "sci.config",
-              "role": "Decoration",
-              "primitive": "Polyline",
-              "placement": {
-                "anchor": "Center",
-                "offsetXDeg": 0,
-                "offsetYDeg": 0,
-                "scale": 1,
-                "widthDeg": 0,
-                "heightDeg": 0,
-                "visibleInAim": true,
-                "aimOffsetXDeg": 0,
-                "aimOffsetYDeg": 0,
-                "aimScale": 1
-              },
-              "text": "",
-              "styleId": "",
-              "animationId": "",
-              "visible": true,
-              "data": {
-                "points": "0.34,1.72; 0.30,2.30",
-                "closed": "false",
-                "lineWidth": "0.7",
-                "filled": "false"
-              },
-              "children": [],
-              "color": "#88F8D6FC"
-            },
-            {
-              "id": "sci.config.outline.engine.l",
-              "source": "sci.config",
-              "role": "Decoration",
-              "primitive": "Polyline",
-              "placement": {
-                "anchor": "Center",
-                "offsetXDeg": 0,
-                "offsetYDeg": 0,
-                "scale": 1,
-                "widthDeg": 0,
-                "heightDeg": 0,
-                "visibleInAim": true,
-                "aimOffsetXDeg": 0,
-                "aimOffsetYDeg": 0,
-                "aimScale": 1
-              },
-              "text": "",
-              "styleId": "",
-              "animationId": "",
-              "visible": true,
-              "data": {
-                "points": "-0.34,1.72; -0.30,2.30",
-                "closed": "false",
-                "lineWidth": "0.7",
-                "filled": "false"
-              },
-              "children": [],
-              "color": "#88F8D6FC"
             },
             {
               "id": "sci.config.gear.nose",
@@ -2151,7 +2273,7 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "points": "0.24,0.80; 3.05,0.80; 3.05,-2.10; 3.55,-2.10",
+                "points": "-0.24,0.80; -3.05,0.80; -3.05,-2.10; -3.55,-2.10",
                 "closed": "false",
                 "lineWidth": "1.2",
                 "filled": "false",
@@ -2181,7 +2303,7 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "points": "0.84,0.06; 3.38,0.06; 3.38,-0.36; 3.55,-0.36",
+                "points": "-0.84,0.06; -3.38,0.06; -3.38,-0.36; -3.55,-0.36",
                 "closed": "false",
                 "lineWidth": "1.2",
                 "filled": "false",
@@ -2211,7 +2333,7 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "points": "2.65,0.92; 3.26,1.62; 3.55,1.62",
+                "points": "-2.65,0.92; -3.26,1.62; -3.55,1.62",
                 "closed": "false",
                 "lineWidth": "1.2",
                 "filled": "false",
@@ -2226,7 +2348,7 @@
               "primitive": "Text",
               "placement": {
                 "anchor": "Center",
-                "offsetXDeg": 3.62,
+                "offsetXDeg": -3.62,
                 "offsetYDeg": -2.16,
                 "scale": 1,
                 "widthDeg": 0,
@@ -2243,7 +2365,7 @@
               "data": {
                 "textExpression": "airbrake_transit ? \"减速板 ....\" : \"减速板\"",
                 "fontScale": "0.8",
-                "align": "left",
+                "align": "right",
                 "fontWeight": "Bold",
                 "colorExpression": "airbrake_transit ? '#FFFFD24A' : (airbrake_out ? '#FF5CFF8F' : '#F8D6FCF4')",
                 "animationMode": "blink",
@@ -2261,7 +2383,7 @@
               "primitive": "Text",
               "placement": {
                 "anchor": "Center",
-                "offsetXDeg": 3.62,
+                "offsetXDeg": -3.62,
                 "offsetYDeg": -0.36,
                 "scale": 1,
                 "widthDeg": 0,
@@ -2278,7 +2400,7 @@
               "data": {
                 "textExpression": "gear_transit ? \"起落架 ....\" : \"起落架\"",
                 "fontScale": "0.8",
-                "align": "left",
+                "align": "right",
                 "fontWeight": "Bold",
                 "colorExpression": "gear_transit ? '#FFFFD24A' : (gear_down ? '#FF5CFF8F' : '#F8D6FCF4')",
                 "animationMode": "blink",
@@ -2296,7 +2418,7 @@
               "primitive": "Text",
               "placement": {
                 "anchor": "Center",
-                "offsetXDeg": 3.62,
+                "offsetXDeg": -3.62,
                 "offsetYDeg": 1.62,
                 "scale": 1,
                 "widthDeg": 0,
@@ -2313,7 +2435,7 @@
               "data": {
                 "textExpression": "flaps_transit ? \"襟翼 ....\" : \"襟翼\"",
                 "fontScale": "0.8",
-                "align": "left",
+                "align": "right",
                 "fontWeight": "Bold",
                 "colorExpression": "flaps_transit ? '#FFFFD24A' : (flaps_down ? '#FF5CFF8F' : '#F8D6FCF4')",
                 "animationMode": "blink",
