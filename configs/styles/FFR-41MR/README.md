@@ -23,9 +23,9 @@ configs/styles/FFR-41MR/preview.png
 | `sci.heading` | 顶部半环航向（180°，0..180；`currentAngle=90`；竖直刻度 `tickOrientation=angle`、`tickAngleDeg=90`）；标签 `HDG`。`tape/marker/caption` 均 `visibleExpression:"hasHeading"`：无 compass 时引擎用地图航迹角（course over ground）兜底，真罗盘优先；无航迹（半初始化/机库）隐藏，不显示假 0/-6.5 刻环。 |
 | `sci.speed` | 左侧纵向立体环（270°，45..315；水平向外刻度，顶点自动减密；`tickStep=2`、`anglePerUnitDeg=-2.25`、`labelStep=20` → 4.5° 刻度 / 45° 标签）；`IAS` 标签 + 值框/指针/深色底板；`min/max=0/3000`。 |
 | `sci.alt` | 右侧纵向立体环（270°，-135..135；水平向外刻度，与速度环完全对称的 4.5° 刻度 / 45° 标签）；`ALT` 标签；`min/max=0/30000`。 |
-| `sci.pitch` | 俯仰梯 `RingTape` 左右半环（`deflectionPx=380`，`labelOffsetDeg=1.2`；`valueExpression=pitch`，`rotationExpression=-bank`）；位于滚转指示器外侧。 |
+| `sci.pitch` | 俯仰梯 `RingTape` 左右半环（`deflectionPx=380`，`labelOffsetDeg=1.2`；`valueExpression=pitch`，`rotationExpression=-bank_coupled` 随机体滚转耦合，`offsetYExpression=ladder_offset_ydg`）；位于滚转指示器外侧。 |
 | `sci.reticle` | 固定 W + 地平线（滚转指示器）左右段：`rotationExpression=-bank`，**无 pitch 平移**；每段 4.375°（原 5.5° 的 79.5%，约短 1/5），径向 60..130px，在 W 与俯仰梯之间。 |
-| `sci.fpm` | 自定义 FPM（圆 r0.72° + 左右 0.84° 水平翼线 + 顶部 0.56° 短竖线）；`offsetXExpression=-aos`、`offsetYExpression=aoa - 1.8`（旧 LayoutOffsetY 1.8）；颜色 `#F8D6FCF4`。`hud-features.json` 设 `fpm:false`，关闭旧引擎 FPM 避免重影。 |
+| `sci.fpm` | 自定义 FPM（圆 r0.72° + 左右 0.84° 水平翼线 + 顶部 0.56° 短竖线）；`offsetXExpression=fpm_aos_sign * aos`、`offsetYExpression=aoa - 1.8 + fpm_trim`（保留旧 LayoutOffsetY 1.8 基线，支持 FPM 配平/AOS 符号）；颜色 `#F8D6FCF4`。 |
 | `sci.fuel` | 右下燃油环表（中心 1280×720 设计坐标 `(1053,624)`，背景半径 4.05°）：外圈 `fuel` 0..10000 kg（0.036°/kg，100 kg 小刻度 / 1000 kg 长刻度 / 2000 kg 标签），内圈 `fuel_time/60` 0..60 min（6°/min，2 min / 10 min，`fuel_time<0` 时隐藏），中心 `fmt(fuel,0)` kg + `fuel_time_text` + `TIME`，黄色三角形当前值指针；外/内 rim 用 Circle。 |
 
 ## 告警变色（`colorExpression`，未告警保持原色）
@@ -51,7 +51,8 @@ configs/styles/FFR-41MR/preview.png
 ## MFD 联动
 
 - **生效**：显示→显示开关/姿态元素/告警显示等二级页的共享开关（`show_hud` / `show_fpm` / `show_pitch_ladder` / `show_horizon` 等）；座舱/机头/地面隐藏等全局开关。
-- **不生效**：速度/长度单位（本布局固定 km/h、m、kg）、仪表块布局微调（旧 block 专用）。
+- **生效**：速度/长度单位（knots/imperial 时速度/高度环按物理刻度换算，IAS/ALT 数值与刻度用对应单位；燃油仍 kg）、滚转耦合（`rollCoupleMode`/`rollCoupling`）、`fpmTrim`、`pitchzero`/`bankSign`/`bankTrim`/`pitchSign`、`ladderOffset`、`yoff`。
+- **不生效**：`tapeRadar`/`radarAltUnit` 与 `aimRmb`（本布局没有雷达高度/瞄准偏移元素，MFD 灰显）；`configDebug`（classic 专属灰显）。
 - 实现：`HudProjectRenderer` role→target 显隐 + `sci.*` 的 `visibleExpression`/`colorExpression` + 官方 `show_hud` 总清屏。
 
 ## 使用

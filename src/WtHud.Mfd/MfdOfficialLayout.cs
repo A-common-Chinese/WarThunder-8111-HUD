@@ -73,9 +73,11 @@ public static class MfdOfficialLayout
     // View-specific rows: shown greyed out ("当前布局未使用") on other layouts.
     private static readonly Dictionary<string, string[]> RowViews = new(StringComparer.Ordinal)
     {
-        ["row.tapeRadar"] = new[] { MfdViewContext.Classic },   // classic tapes only (radar altitude)
+        ["row.tapeRadar"] = new[] { MfdViewContext.Classic, MfdViewContext.Target }, // alt tape radar selection (no FFR radar-alt element)
+        ["row.radarAltUnit"] = new[] { MfdViewContext.Classic, MfdViewContext.Target }, // radio-alt input unit (no FFR radar-alt element)
         ["row.configDebug"] = new[] { MfdViewContext.Classic }, // classic bottom-alert debug block
         ["row.playerName"] = new[] { MfdViewContext.Target },   // layout2 splash name only
+        ["row.aimRmb"] = new[] { MfdViewContext.Target },       // aim offsets exist in layout2 only
     };
 
     private static RowRef R(string page, string label) => new(page, label);

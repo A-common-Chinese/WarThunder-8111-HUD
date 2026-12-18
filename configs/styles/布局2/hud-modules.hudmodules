@@ -212,7 +212,7 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "textExpression": "\u0022G\u0022\u002Bfmt(ny,1)",
+                "textExpression": "\"G\"+fmt(ny,1)",
                 "fontScale": "1.5625",
                 "align": "center"
               },
@@ -240,7 +240,7 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "textExpression": "\u0022M\u0022\u002Bfmt(mach,2)",
+                "textExpression": "\"M\"+fmt(mach,2)",
                 "fontScale": "1.5625",
                 "align": "center"
               },
@@ -268,7 +268,7 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "textExpression": "\u0022TS\u0022\u002Bfmt(tas,0)",
+                "textExpression": "\"TS\"+fmt(tas_value,0)",
                 "fontScale": "1.5625",
                 "align": "center"
               },
@@ -306,7 +306,7 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "textExpression": "\u0022H\u0022\u002Bfmt(alt,0)",
+                "textExpression": "\"H\"+fmt(alt_value,0)",
                 "fontScale": "1.5625",
                 "align": "center"
               },
@@ -334,7 +334,7 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "textExpression": "if(radioAlt, fmt(radioAlt,1), \u0022--\u0022)",
+                "textExpression": "if(radio_alt_value, fmt(radio_alt_value,1), \"--\")",
                 "fontScale": "1.5625",
                 "align": "center"
               },
@@ -411,7 +411,7 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "textExpression": "if(ny - 1 \u003E= 0, \u0022\u002B0\u0022, \u0022-0\u0022) \u002B fmt(abs(ny - 1), 0)",
+                "textExpression": "if(ny - 1 >= 0, \"+0\", \"-0\") + fmt(abs(ny - 1), 0)",
                 "fontScale": "1.375",
                 "align": "center"
               },
@@ -504,7 +504,7 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "textExpression": "if(vy \u003E= 0, \u0022\u002B\u0022, \u0022\u0022) \u002B fmt(abs(vy), 0)",
+                "textExpression": "if(vy >= 0, \"+\", \"\") + fmt(abs(vy), 0)",
                 "fontScale": "1.375",
                 "align": "center"
               },
@@ -672,7 +672,7 @@
               "visible": true,
               "data": {
                 "orientation": "vertical",
-                "valueExpression": "alt/1000",
+                "valueExpression": "alt_tape_value/1000",
                 "tickStep": "0.1",
                 "labelStep": "0.5",
                 "pixelsPerUnit": "500",
@@ -724,7 +724,7 @@
               "visible": true,
               "data": {
                 "orientation": "vertical",
-                "valueExpression": "ias/10",
+                "valueExpression": "speed_value/10",
                 "tickStep": "1",
                 "labelStep": "5",
                 "pixelsPerUnit": "30",
@@ -811,7 +811,7 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "valueExpression": "ias",
+                "valueExpression": "speed_value",
                 "min": "0",
                 "max": "1600",
                 "startAngle": "-90",
@@ -883,7 +883,7 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "textExpression": "\u0022AOA\u0022",
+                "textExpression": "\"AOA\"",
                 "fontScale": "0.8",
                 "align": "center"
               },
@@ -911,7 +911,7 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "textExpression": "\u0022IAS\u0022",
+                "textExpression": "\"IAS\"",
                 "fontScale": "0.8",
                 "align": "center"
               },
@@ -939,7 +939,7 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "textExpression": "\u0022FUEL\u0022",
+                "textExpression": "\"FUEL\"",
                 "fontScale": "0.8",
                 "align": "center"
               },
@@ -968,7 +968,7 @@
               "visible": true,
               "data": {
                 "fontWeight": "Bold",
-                "textExpression": "fmt(aoa, 1) \u002B \u0022\u00B0\u0022",
+                "textExpression": "fmt(aoa, 1) + \"°\"",
                 "fontScale": "1.45",
                 "align": "center"
               },
@@ -997,7 +997,7 @@
               "visible": true,
               "data": {
                 "fontWeight": "Bold",
-                "textExpression": "fmt(ias, 0)",
+                "textExpression": "fmt(speed_value, 0)",
                 "fontScale": "1.45",
                 "align": "center"
               },
@@ -1054,7 +1054,7 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "textExpression": "\u0022DEG\u0022",
+                "textExpression": "\"DEG\"",
                 "fontScale": "0.62",
                 "align": "center"
               },
@@ -1082,7 +1082,7 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "textExpression": "\u0022KM/H\u0022",
+                "textExpression": "speed_unit_label",
                 "fontScale": "0.62",
                 "align": "center"
               },
@@ -1110,7 +1110,7 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "textExpression": "fmt(fuelFrac * 100, 0) \u002B \u0022%\u0022",
+                "textExpression": "fmt(fuelFrac * 100, 0) + \"%\"",
                 "fontScale": "0.62",
                 "align": "center"
               },
@@ -1148,7 +1148,7 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "visibleExpression": "len(nav_friendly) \u003E 0",
+                "visibleExpression": "len(nav_friendly) > 0",
                 "color": "hud",
                 "fontWeight": "Bold",
                 "textExpression": "nav_friendly",
@@ -1179,7 +1179,7 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "visibleExpression": "len(nav_enemy) \u003E 0",
+                "visibleExpression": "len(nav_enemy) > 0",
                 "color": "warn",
                 "fontWeight": "Bold",
                 "textExpression": "nav_enemy",
@@ -1210,7 +1210,7 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "visibleExpression": "len(nav_units) \u003E 0",
+                "visibleExpression": "len(nav_units) > 0",
                 "color": "hud",
                 "textExpression": "nav_units",
                 "fontScale": "0.9375",
@@ -1257,7 +1257,7 @@
                 "animationSpeed": "1.8",
                 "animationMin": "0.15",
                 "animationMax": "1",
-                "textExpression": "if(len(edge_arrow) \u003E 0, edge_arrow \u002B \u0022  EDGE\u0022, \u0022EDGE\u0022)",
+                "textExpression": "if(len(edge_arrow) > 0, edge_arrow + \"  EDGE\", \"EDGE\")",
                 "fontScale": "1.25",
                 "align": "center"
               },
@@ -1596,7 +1596,7 @@
                 "visibleExpression": "airbrake_out",
                 "color": "warn",
                 "fontWeight": "Bold",
-                "textExpression": "if(len(airbrake_text) \u003E 0, airbrake_text, \u0022BRAKE\u0022)",
+                "textExpression": "if(len(airbrake_text) > 0, airbrake_text, \"BRAKE\")",
                 "fontScale": "1.25",
                 "align": "center"
               },
@@ -1631,7 +1631,7 @@
                 "animationSpeed": "1.8",
                 "animationMin": "0.15",
                 "animationMax": "1",
-                "textExpression": "if(len(airbrake_transit_text) \u003E 0, airbrake_transit_text, \u0022BRAKE...\u0022)",
+                "textExpression": "if(len(airbrake_transit_text) > 0, airbrake_transit_text, \"BRAKE...\")",
                 "fontScale": "1.25",
                 "align": "center"
               },
@@ -1703,7 +1703,7 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "visibleExpression": "len(notice_text) \u003E 0 \u0026\u0026 alert_notice_warn \u003C 0.5",
+                "visibleExpression": "len(notice_text) > 0 && alert_notice_warn < 0.5",
                 "color": "hud",
                 "textExpression": "notice_text",
                 "fontScale": "1.125",
@@ -1733,7 +1733,7 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "visibleExpression": "len(notice_text) \u003E 0 \u0026\u0026 alert_notice_warn \u003E 0.5",
+                "visibleExpression": "len(notice_text) > 0 && alert_notice_warn > 0.5",
                 "color": "warn",
                 "fontWeight": "Bold",
                 "textExpression": "notice_text",
@@ -1753,6 +1753,15 @@
           "parameters": {
             "fontScale": 1
           },
+          "units": []
+        },
+        "formation": {
+          "id": "formation",
+          "name": "formation",
+          "description": "",
+          "kind": "feature",
+          "feature": "formation",
+          "parameters": {},
           "units": []
         }
       },

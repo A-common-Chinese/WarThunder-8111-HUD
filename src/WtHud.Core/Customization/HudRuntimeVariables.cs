@@ -55,6 +55,10 @@ public static class HudRuntimeVariables
         "airbrake_text", "airbrake_transit_text",
         "fuel_time", "fuel_time_text",
         "show_fpm", "show_pitch_ladder", "show_horizon",
+        // Shared 1.0 flight/display variables (WithFlightVariables): used by target/FFR units.
+        "roll_coupling", "bank_coupled", "fpm_trim", "fpm_aos_sign", "ladder_offset_ydg",
+        "speed_value", "tas_value", "speed_unit_label", "alt_value", "alt_unit_label",
+        "radio_alt_value", "alt_tape_value",
     };
 
     public static bool Contains(string name) => ReservedNames.Contains(name);

@@ -145,7 +145,7 @@
                 "valueOffsetX": "0",
                 "valueOffsetY": "0",
                 "anglePerUnitDeg": "-2.25",
-                "valueExpression": "ias",
+                "valueExpression": "speed_value",
                 "wrap": "0",
                 "min": "0",
                 "max": "3000",
@@ -233,7 +233,7 @@
                 "scale": 1
               },
               "data": {
-                "textExpression": "fmt(ias,0)",
+                "textExpression": "fmt(speed_value,0)",
                 "fontScale": "1.65",
                 "align": "center",
                 "fontWeight": "Bold",
@@ -354,7 +354,7 @@
                 "valueOffsetX": "0",
                 "valueOffsetY": "0",
                 "anglePerUnitDeg": "0.45",
-                "valueExpression": "alt",
+                "valueExpression": "alt_value",
                 "wrap": "0",
                 "min": "0",
                 "max": "30000",
@@ -441,7 +441,7 @@
                 "scale": 1
               },
               "data": {
-                "textExpression": "fmt(alt,0)",
+                "textExpression": "fmt(alt_value,0)",
                 "fontScale": "1.65",
                 "align": "center",
                 "fontWeight": "Bold",
@@ -580,7 +580,7 @@
                 "glow": "true",
                 "glowWidth": "2.2",
                 "glowAlpha": "0.13",
-                "rotationExpression": "-bank",
+                "rotationExpression": "-bank_coupled",
                 "opacity": "1",
                 "colorExpression": "(show_alert_aoa && alert_aoa) ? '#FFFF3B3B' : '#E6FAF8E6'",
                 "visibleExpression": "show_pitch_ladder && show_horizon"
@@ -604,7 +604,7 @@
                 "glow": "true",
                 "glowWidth": "2.2",
                 "glowAlpha": "0.13",
-                "rotationExpression": "-bank",
+                "rotationExpression": "-bank_coupled",
                 "opacity": "1",
                 "colorExpression": "(show_alert_aoa && alert_aoa) ? '#FFFF3B3B' : '#E6FAF8E6'",
                 "visibleExpression": "show_pitch_ladder && show_horizon"
@@ -678,10 +678,11 @@
                 "glowWidth": "2.2",
                 "glowAlpha": "0.12",
                 "glowLayers": "2",
-                "rotationExpression": "-bank",
+                "rotationExpression": "-bank_coupled",
                 "labelOffsetDeg": "1.2",
                 "colorExpression": "(show_alert_stall && alert_stall) ? '#FFFF3B3B' : '#F8D6FCF4'",
-                "visibleExpression": "show_pitch_ladder"
+                "visibleExpression": "show_pitch_ladder",
+                "offsetYExpression": "ladder_offset_ydg"
               }
             },
             {
@@ -742,10 +743,11 @@
                 "glowWidth": "2.2",
                 "glowAlpha": "0.12",
                 "glowLayers": "2",
-                "rotationExpression": "-bank",
+                "rotationExpression": "-bank_coupled",
                 "labelOffsetDeg": "1.2",
                 "colorExpression": "(show_alert_stall && alert_stall) ? '#FFFF3B3B' : '#F8D6FCF4'",
-                "visibleExpression": "show_pitch_ladder"
+                "visibleExpression": "show_pitch_ladder",
+                "offsetYExpression": "ladder_offset_ydg"
               }
             }
           ]
@@ -770,8 +772,8 @@
                 "scale": 1
               },
               "data": {
-                "offsetXExpression": "-aos",
-                "offsetYExpression": "aoa - 1.8",
+                "offsetXExpression": "fpm_aos_sign * aos",
+                "offsetYExpression": "aoa - 1.8 + fpm_trim",
                 "radiusDeg": "0.72",
                 "lineWidth": "2.4",
                 "glow": "true",
@@ -793,8 +795,8 @@
                 "scale": 1
               },
               "data": {
-                "offsetXExpression": "-aos - 1.68",
-                "offsetYExpression": "aoa - 1.8",
+                "offsetXExpression": "fpm_aos_sign * aos - 1.68",
+                "offsetYExpression": "aoa - 1.8 + fpm_trim",
                 "dxDeg": "0.84",
                 "dyDeg": "0",
                 "lineWidth": "2.4",
@@ -817,8 +819,8 @@
                 "scale": 1
               },
               "data": {
-                "offsetXExpression": "-aos + 0.84",
-                "offsetYExpression": "aoa - 1.8",
+                "offsetXExpression": "fpm_aos_sign * aos + 0.84",
+                "offsetYExpression": "aoa - 1.8 + fpm_trim",
                 "dxDeg": "0.84",
                 "dyDeg": "0",
                 "lineWidth": "2.4",
@@ -841,8 +843,8 @@
                 "scale": 1
               },
               "data": {
-                "offsetXExpression": "-aos",
-                "offsetYExpression": "aoa - 2.5",
+                "offsetXExpression": "fpm_aos_sign * aos",
+                "offsetYExpression": "aoa - 2.5 + fpm_trim",
                 "dxDeg": "0",
                 "dyDeg": "-0.56",
                 "lineWidth": "2.4",
@@ -1135,6 +1137,15 @@
               "color": "#F83AD8E8"
             }
           ]
+        },
+        "formation": {
+          "id": "formation",
+          "name": "formation",
+          "description": "参考图顶部弧形航向刻度：无脊线、刻度朝内、15..27 标签、中心 caret、两端渐隐",
+          "kind": "feature",
+          "feature": "formation",
+          "parameters": {},
+          "units": []
         }
       },
       "texts": {},

@@ -148,6 +148,15 @@
           "feature": "speedTape",
           "parameters": {},
           "units": []
+        },
+        "formation": {
+          "id": "formation",
+          "name": "formation",
+          "description": "",
+          "kind": "feature",
+          "feature": "formation",
+          "parameters": {},
+          "units": []
         }
       },
       "texts": {},

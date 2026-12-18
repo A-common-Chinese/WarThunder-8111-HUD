@@ -4723,6 +4723,39 @@ public static partial class Program
             && navUnits.Any(u => u.Primitive == HudUnitPrimitive.Box)
             && navUnits.Any(u => u.Text != null && u.Text.Contains("↑", StringComparison.Ordinal)));
 
+        // Unified calibration variables consumed by both engine features and custom units (FFR/target).
+        var fvarsSnap = new TelemetrySnapshot
+        {
+            Valid = true, InFlight = true, IasKmh = 370.4, TasKmh = 740.8, AltM = 1000, RadioAltM = 100,
+            AoaDeg = 5.2, AosDeg = 1.1,
+        };
+        var fvarsAtt = new AttitudeSolution { PitchDeg = 8, BankDeg = 20, Source = AttitudeSource.Estimated, Confidence = 1 };
+        var fvarsOpt = new HudOptions
+        {
+            SpeedUnit = SpeedUnit.Knots, LengthUnit = LengthUnit.Imperial, FpmTrimDeg = 1.5, FpmAosSign = -1,
+        };
+        var fvarsCal = new HudCalibration { RollCoupling = 0.5 };
+        var fvarsCfg = new HudConfig { PitchSign = -1, FpmAosSign = -1, LadderOffsetYDeg = 2, TapeRadarAltitude = true };
+        var fvars = HudProjectRenderer.WithFlightVariables(new HudEvalContext { Snapshot = fvarsSnap },
+            fvarsSnap, fvarsAtt, fvarsOpt, fvarsCal, fvarsCfg).Variables;
+        double FV(string k) => fvars.TryGetValue(k, out var v) ? v.AsNumber() : double.NaN;
+        Check("calibration: shared flight vars roll coupling / FPM trim / units / radar alt / ladder offset",
+            Math.Abs(FV("roll_coupling") - 0.5) < 1e-9
+            && Math.Abs(FV("bank_coupled") - 10.0) < 1e-9
+            && Math.Abs(FV("fpm_trim") - 1.5) < 1e-9 && Math.Abs(FV("fpm_aos_sign") + 1.0) < 1e-9
+            && Math.Abs(FV("ladder_offset_ydg") - 2.0) < 1e-9
+            && Math.Abs(FV("speed_value") - 200.0) < 1e-6
+            && Math.Abs(FV("alt_value") - 1000.0 * 3.280839895) < 1e-6
+            && Math.Abs(FV("alt_tape_value") - 100.0 * 3.280839895) < 1e-6
+            && Math.Abs(FV("radio_alt_value") - 100.0 * 3.280839895) < 1e-6);
+        var signFusion = new WtHud.Telemetry.AttitudeFusion { ForcedPitchSign = -1 };
+        var fusedNeg = signFusion.Update(new TelemetrySnapshot
+        {
+            Valid = true, InFlight = true, PitchDeg = 12, BankDeg = 5, ElapsedSeconds = 1,
+        });
+        Check("calibration: pitch sign inversion feeds the shared fused attitude (all layouts)",
+            fusedNeg.PitchDeg < -11.0 && Math.Abs(fusedNeg.BankDeg - 5) < 1e-6);
+
         var alertUnits = new List<HudUnit>();
         new EngineAlertFeature
         {

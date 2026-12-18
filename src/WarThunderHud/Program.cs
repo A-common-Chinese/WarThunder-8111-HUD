@@ -6560,6 +6560,23 @@ public static partial class Program
         if (variant == "nd") snap = WithNy(snap, -4.5);
 
         var previewCal = new HudCalibration { VerticalFovDeg = 45 };
+        // Preview should exercise the same calibration/display settings as live.
+        opt.SpeedUnit = pcfg.SpeedUnits;
+        opt.LengthUnit = pcfg.LengthUnits;
+        opt.FpmTrimDeg = pcfg.FpmTrimDeg;
+        opt.FpmAosSign = pcfg.FpmAosSign;
+        opt.LadderOffsetYDeg = Math.Clamp(pcfg.LadderOffsetYDeg, -8.0, 8.0);
+        opt.FormationAssist = opt.FormationAssist || pcfg.FormationAssist;
+        opt.FormationOnly = opt.FormationOnly || EffectiveFormationOnly(pcfg);
+        if (pcfg.TapeRadarAltitude && snap.RadioAltM is double previewRadioAlt)
+        {
+            opt.AltTapeIsRadar = true;
+            opt.AltTapeM = previewRadioAlt;
+        }
+        previewCal.LayoutOffsetYDeg = pcfg.LayoutOffsetYDeg;
+        previewCal.RollCoupling = pcfg.RollCouplingMode == "auto" ? pcfg.RollCoupling
+            : pcfg.RollCouplingMode == "on" ? 1.0
+            : pcfg.RollCouplingMode == "off" ? 0.0 : pcfg.RollCoupling;
         if (WtHud.Engine.HudProjectStore.IsNewPackage(WtHud.AppPaths.DataDirectory))
         {
             // New three-part project: render through the engine project renderer.

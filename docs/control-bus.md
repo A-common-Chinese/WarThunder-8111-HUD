@@ -143,5 +143,15 @@
 - 顶层 6 页，二级入口：显示 10 / 数值 7 / 功能 6 / 记录 4 / 键位 5；文档页 **38**。
 - 数值页已撤掉「经典校准（布局1）」（原布局微调 16 行）；`cfg.Layout.*` 仍为旧配置兼容读取但不作为 MFD 设置。
 - 功能页已撤掉「引擎」（旧 `row.engine*` 开关只影响旧非项目引擎，1.0 project 不读）和「高级自定义（旧）」（旧 0.6 自定义编辑器入口）；功能页最终入口：编队辅助（原“自动编队辅助”）、数据链、数据链状态、配置传递、配置收件箱、其他功能。
-- 视图专属行：`row.tapeRadar`=classic、`row.configDebug`=classic、`row.playerName`=target；其它布局灰显「当前布局未使用」（快捷页同样）。
+- 视图专属行：`row.tapeRadar`=classic+target（FFR 无雷达高度元素）、`row.radarAltUnit`=classic+target、`row.configDebug`=classic、`row.playerName`=target、`row.aimRmb`=target（布局1/FFR 无 aim offsets）；其它布局灰显「当前布局未使用」（快捷页同样）。
 - `MfdOfficialLayout.UpgradeNewTree` 幂等升级旧六页树文档：删旧子页/菜单/共享控件行、改名、补 Views；不升 ID、无 backup-mfd。
+
+
+## 10. 三布局 HUD 功能统一（校准 / 编队 / 单位）
+
+- `HudProjectRenderer.WithFlightVariables` 注入共享变量：`roll_coupling`、`bank_coupled`、`fpm_trim`、`fpm_aos_sign`、`ladder_offset_ydg`、`speed_value`、`tas_value`、`speed_unit_label`、`alt_value`、`alt_unit_label`、`radio_alt_value`、`alt_tape_value`。
+- FFR：`sci.pitch`/`sci.reticle` rotation `-bank_coupled`；`sci.fpm` 用 `fpm_aos_sign * aos` 与 `aoa - 1.8 + fpm_trim`（保留 -1.8 基线）；speed/alt RingTape 在 kt/ft 下由 `ApplyUnitDisplayAdaptation` 换算 anglePerUnitDeg/tick/label/max。
+- target：speed/alt tape、gauges IAS、TAS/alt/radioAlt readout 用 display 变量；IAS dial max kt 调整；altTape 用 `alt_tape_value`（tapeRadar 可切雷达）。
+- 经典：pitchLadder + ladderOffset；bottomAlerts 恢复 gear/flaps/airbrake/transit 状态；formation feature 接入三布局。
+- `FormationOnly`：Render 循环中只保留 formation + 告警/状态（classic speedAlerts/bottomAlerts、target alerts/notice/edge）。
+- `aimRmb`/`tapeRadar`/`radarAltUnit` 的 views 标记见 §9.4；预览同步读取这些配置。

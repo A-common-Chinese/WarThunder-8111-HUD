@@ -27,6 +27,7 @@ internal static class HudProjectRenderer
         // 直接读 snapshot，pitch/bank 为 Missing → 0，俯仰梯就“冻住”。这里把融合后的姿态注入
         // 表达式变量（变量优先于 snapshot 字段），让 pitch/bank 始终跟随实际显示的 att。
         eval = WithAttitudeVariables(eval, snap, att);
+        eval = WithFlightVariables(eval, snap, att, opt, cal, cfg);
         // Control bus: layout bus definitions (scope/parents) + all control values as expression
         // variables; layout bus bindings gate modules/units below.
         var controlBus = HudControlBus.LoadOrCreate(WtHud.AppPaths.DataDirectory);
@@ -76,6 +77,7 @@ internal static class HudProjectRenderer
             .ToList();
         // Classic layout1 features: grouped engine builders (tapes/alerts/nav) draw once per frame.
         var renderedEngineGroups = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var formationOnly = opt.FormationAssist && opt.FormationOnly;
         foreach (var (placement, _) in ordered)
         {
             if (string.IsNullOrWhiteSpace(placement.Module)) continue;
@@ -84,6 +86,8 @@ internal static class HudProjectRenderer
             if (BusHidden(controlBus, busBindings, placement.Module, null)) continue;
             if (placement.Aim?.Visible == false && aimBlend > 0.5) continue;
             var origin = OriginDeg(placement, w, h, px, aimBlend);
+            if (formationOnly && !FormationKeepModule(module))
+                continue;
             if (IsSplashFeature(module))
             {
                 splashPlacement = placement;
@@ -97,11 +101,15 @@ internal static class HudProjectRenderer
             }
             else
             {
+                // yoff (LayoutOffsetYDeg) is a global vertical shift: features already subtract it
+                // inside BuildFeature, custom units/FFR get the same shift on their origin here.
+                var unitOrigin = (X: origin.X, Y: origin.Y - cal.LayoutOffsetYDeg);
                 foreach (var record in module.Units)
                 {
                     if (BusHidden(controlBus, busBindings, placement.Module, record.Id)) continue;
                     var unit = record.ToUnit();
-                    units.Add(ApplyPlacement(unit, placement, origin, module, resolutionScale, lineScale, aimBlend));
+                    ApplyUnitDisplayAdaptation(unit, opt);
+                    units.Add(ApplyPlacement(unit, placement, unitOrigin, module, resolutionScale, lineScale, aimBlend));
                 }
             }
         }
@@ -111,7 +119,8 @@ internal static class HudProjectRenderer
         if (splashPlacement is not null && splashModule is not null
             && !string.IsNullOrWhiteSpace(opt.SplashMain) && opt.SplashAlpha > 0.02)
         {
-            var o = OriginDeg(splashPlacement, w, h, px, aimBlend);
+            var oRaw = OriginDeg(splashPlacement, w, h, px, aimBlend);
+            var o = (X: oRaw.X, Y: oRaw.Y - cal.LayoutOffsetYDeg);
             var splashFontScale = splashModule.Parameters.TryGetValue("fontScale", out var sfs) ? sfs : 1.0;
             AddSplashPrims(prims, opt, w * 0.5 + o.X * px, h * 0.5 + o.Y * px,
                 0.72 * px * splashFontScale, lineScale, hudColor, theme.FontFamily);
@@ -176,6 +185,78 @@ internal static class HudProjectRenderer
             Snapshot = eval?.Snapshot ?? snap,
             Variables = vars,
         };
+    }
+
+    /// <summary>Shared flight/display variables: roll-coupled bank, FPM calibration, ladder offset,
+    /// display units and radar-altitude selection. Engine features and custom units (FFR/target)
+    /// consume the same variables so one MFD setting behaves the same in all layouts.</summary>
+    internal static HudEvalContext WithFlightVariables(HudEvalContext? eval, TelemetrySnapshot snap, AttitudeSolution att,
+        HudOptions opt, HudCalibration cal, HudConfig cfg)
+    {
+        var vars = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase);
+        if (eval?.Variables is not null)
+            foreach (var pair in eval.Variables) vars[pair.Key] = pair.Value;
+        var knots = opt.SpeedUnit == SpeedUnit.Knots;
+        var imperial = opt.LengthUnit == LengthUnit.Imperial;
+        const double kmhPerKnot = 1.852;
+        const double feetPerMeter = 3.280839895;
+        var speedFactor = knots ? kmhPerKnot : 1.0;
+        var lenFactor = imperial ? feetPerMeter : 1.0;
+        vars["roll_coupling"] = HudValue.FromNumber(cal.RollCoupling);
+        vars["bank_coupled"] = HudValue.FromNumber(att.BankDeg * cal.RollCoupling);
+        vars["fpm_trim"] = HudValue.FromNumber(opt.FpmTrimDeg);
+        vars["fpm_aos_sign"] = HudValue.FromNumber(cfg.FpmAosSign == 0 ? -1 : cfg.FpmAosSign);
+        vars["ladder_offset_ydg"] = HudValue.FromNumber(Math.Clamp(cfg.LadderOffsetYDeg, -8.0, 8.0));
+        vars["speed_value"] = HudValue.FromNumber(snap.IasKmh / speedFactor);
+        vars["tas_value"] = HudValue.FromNumber(snap.TasKmh / speedFactor);
+        vars["speed_unit_label"] = HudValue.FromText(knots ? "KT" : "KM/H");
+        vars["alt_value"] = HudValue.FromNumber(snap.AltM * lenFactor);
+        vars["alt_unit_label"] = HudValue.FromText(imperial ? "FT" : "M");
+        var radioAltM = Program.EffectiveRadioAltM(snap, cfg);
+        vars["radio_alt_value"] = radioAltM is double ra ? HudValue.FromNumber(ra * lenFactor) : HudValue.Missing;
+        var altTapeM = cfg.TapeRadarAltitude && radioAltM is double ralt ? ralt : snap.AltM;
+        vars["alt_tape_value"] = HudValue.FromNumber(altTapeM * lenFactor);
+        return new HudEvalContext { Snapshot = eval?.Snapshot ?? snap, Variables = vars };
+    }
+
+    /// <summary>"只显示编队" keeps formation guidance and alert/status rows, hides instruments.</summary>
+    private static bool FormationKeepModule(HudModuleDefinition module)
+    {
+        var f = module.Feature ?? "";
+        if (f.Equals("formation", StringComparison.OrdinalIgnoreCase)) return true;
+        if (f.Equals("speedAlerts", StringComparison.OrdinalIgnoreCase) ||
+            f.Equals("bottomAlerts", StringComparison.OrdinalIgnoreCase)) return true;
+        return module.Id is "target.alerts" or "target.notice" or "target.edge";
+    }
+
+    /// <summary>Unit-aware geometry for custom ring/tape units whose tick ranges are fixed in their
+    /// module data (FFR speed/alt rings, target IAS dial). Value/text expressions use runtime
+    /// speed_value / alt_value; this adjusts range/tick density so metric and knots/feet rings look
+    /// identical in physical scale.</summary>
+    private static void ApplyUnitDisplayAdaptation(HudUnit unit, HudOptions opt)
+    {
+        var knots = opt.SpeedUnit == SpeedUnit.Knots;
+        var imperial = opt.LengthUnit == LengthUnit.Imperial;
+        if (knots && unit.Primitive == HudUnitPrimitive.RingTape && unit.Source == "sci.speed")
+        {
+            unit.Data["anglePerUnitDeg"] = HudValue.FromNumber(-2.25 * 1.852);
+            unit.Data["tickStep"] = HudValue.FromNumber(1);
+            unit.Data["labelStep"] = HudValue.FromNumber(10);
+            unit.Data["majorTickStep"] = HudValue.FromNumber(10);
+            unit.Data["max"] = HudValue.FromNumber(3000 / 1.852);
+        }
+        else if (imperial && unit.Primitive == HudUnitPrimitive.RingTape && unit.Source == "sci.alt")
+        {
+            unit.Data["anglePerUnitDeg"] = HudValue.FromNumber(0.45 * 0.3048);
+            unit.Data["tickStep"] = HudValue.FromNumber(25);
+            unit.Data["labelStep"] = HudValue.FromNumber(250);
+            unit.Data["majorTickStep"] = HudValue.FromNumber(250);
+            unit.Data["max"] = HudValue.FromNumber(30000 * 3.280839895);
+        }
+        else if (knots && unit.Id == "target.gauges.ias.dial")
+        {
+            unit.Data["max"] = HudValue.FromNumber(1600 / 1.852);
+        }
     }
 
     /// <summary>Merge control-bus variables (already effective for toggles) over the eval context.</summary>
@@ -421,6 +502,7 @@ internal static class HudProjectRenderer
             eval?.Variables is not null && eval.Variables.TryGetValue(controlId, out var cv)
                 ? cv.AsBool() : fallback;
         var aimBlend = opt.ZoomBlend <= 0 ? 0 : opt.ZoomBlend >= 1 ? 1 : opt.ZoomBlend * opt.ZoomBlend * (3 - 2 * opt.ZoomBlend);
+        var ladderOffset = Math.Clamp(cfg.LadderOffsetYDeg, -8.0, 8.0);
         double P(string key, double fallback) =>
             module.Parameters.TryGetValue(key, out var value) ? value : fallback;
         var feature = module.Feature;
@@ -465,7 +547,7 @@ internal static class HudProjectRenderer
                 new EngineAttitudeFeature
                 {
                     PitchDeg = att.PitchDeg, BankDeg = att.BankDeg, AttAlpha = alpha, RollCoupling = cal.RollCoupling,
-                    CenterOffsetXDeg = origin.X, CenterOffsetYDeg = origin.Y - cal.LayoutOffsetYDeg,
+                    CenterOffsetXDeg = origin.X, CenterOffsetYDeg = origin.Y - cal.LayoutOffsetYDeg + ladderOffset,
                     ShowLadder = true, ShowHorizon = false, ShowNoseRef = On("show_nose_ref", true), TargetStyle = false,
                     GeometryScale = placement.Scale, LadderStepDeg = 5.0,
                     PresentationFontSize = fontSize, Color = hudColor,
@@ -486,8 +568,8 @@ internal static class HudProjectRenderer
                 // reference nose-ref position with a stable pivot instead of the bbox shift.
                 // BaseCenter is relative to the *normal* origin so the aim offset really moves
                 // the ladder (nose absolute = noseOffset + aimOffsetY).
-                BaseCenterYDeg = P("noseOffsetDeg", (origin.Y - aimOffsetY) - cal.LayoutOffsetYDeg)
-                                 - (origin.Y - aimOffsetY),
+                BaseCenterYDeg = P("noseOffsetDeg", origin.Y - aimOffsetY) + aimOffsetY
+                                 - cal.LayoutOffsetYDeg + ladderOffset - origin.Y,
                 TargetStyle = true,
                 GeometryScale = placement.Scale,
                 BracketScale = P("bracketScale", 1.0),
@@ -586,14 +668,36 @@ internal static class HudProjectRenderer
             }, units);
             return;
         }
+        if (string.Equals(feature, "formation", StringComparison.OrdinalIgnoreCase))
+        {
+            // 1.0 formation guidance (wingman cues, lead status, turn assist, notices).
+            if (!opt.FormationAssist) return;
+            new LegacyFormationGuidanceFeature
+            {
+                Guide = opt.Guide, Vertical = opt.Vertical,
+                LeadStatusMain = opt.LeadStatusMain, LeadStatusSub = opt.LeadStatusSub, LeadStatusWarn = opt.LeadStatusWarn,
+                LeadWingRows = opt.LeadWingRows, LeadSpeedBar = opt.LeadSpeedBar, TurnAssist = opt.TurnAssist,
+                SpeedUnit = opt.SpeedUnit, AoaDeg = snap.AoaDeg, FpmTrimDeg = opt.FpmTrimDeg,
+                LeadTargetBankDeg = opt.LeadTargetBankDeg,
+                FormationNotice = opt.FormationNotice, FormationHint = opt.FormationHint,
+                FormationLinkText = opt.FormationLinkText, FormationLinkOk = opt.FormationLinkOk,
+                CenterOffsetXDeg = origin.X, CenterOffsetYDeg = origin.Y - cal.LayoutOffsetYDeg,
+                LengthUnit = opt.LengthUnit, Color = opt.Color, WarnColor = opt.WarnColor, FriendlyColor = opt.FriendlyColor,
+            }.Collect(new HudFeatureContext { Snapshot = snap, Config = cfg, Eval = eval, PxPerDeg = px, AimMode = opt.ZoomLayout }, units);
+            return;
+        }
         if (string.Equals(feature, "bottomAlerts", StringComparison.OrdinalIgnoreCase))
         {
             if (!renderedEngineGroups.Add("legacy.bottomAlerts")) return;
             new EngineStatusFeature
             {
-                GearTransitActive = false, GearConfirmActive = false, GearDownSteady = false,
-                FlapsTransitActive = false, FlapsDeployed = false,
-                AirbrakeTransitActive = false, AirbrakeDeployed = false, DeceleronAirbrake = false,
+                GearTransitActive = opt.GearTransitActive, GearTransitText = opt.GearTransitText,
+                GearConfirmActive = opt.GearConfirmActive, GearConfirmText = opt.GearConfirmText, GearDownSteady = opt.GearDownSteady,
+                FlapsTransitActive = opt.FlapsTransitActive, FlapsTransitText = opt.FlapsTransitText,
+                FlapsDeployed = opt.FlapsDeployed, FlapsSteadyText = opt.FlapsSteadyText,
+                AirbrakeTransitActive = opt.AirbrakeTransitActive, AirbrakeTransitText = opt.AirbrakeTransitText,
+                AirbrakeDeployed = opt.AirbrakeDeployed, AirbrakeSteadyText = opt.AirbrakeSteadyText,
+                DeceleronAirbrake = opt.DeceleronAirbrake,
                 BingoFuelAlert = On("show_alert_bingo", true) && opt.BingoFuelAlert,
                 AoaWarnAlert = On("show_alert_aoa", true) && opt.AoaWarnAlert,
                 PullUpAlert = On("show_alert_pullup", true) && opt.PullUpAlert,
@@ -601,6 +705,7 @@ internal static class HudProjectRenderer
                 ForceTransitVisible = opt.ForceTransitVisible,
                 NoticeText = opt.NoticeText, NoticeUntilTicks = opt.NoticeUntilTicks, NoticeWarn = opt.NoticeWarn,
                 ConfigDebug = opt.ConfigDebug, ConfigDebugLines = opt.ConfigDebugLines,
+                TransitScale = opt.Layout.TransitScale, TransitOffsetY = opt.Layout.TransitOffsetY,
                 Blend = aimBlend,
                 CenterOffsetXDeg = origin.X, CenterOffsetYDeg = origin.Y - cal.LayoutOffsetYDeg,
                 Color = opt.Color, WarnColor = opt.WarnColor, DangerColor = opt.DangerColor,

@@ -161,7 +161,7 @@ def main() -> int:
         check("get_reference returns image", len(images) == 1 and len(images[0]["data"]) > 1000)
 
         res, text, images, obj = c.call("get_draft_summary", {"draftId": did})
-        check("get_draft_summary has 30 placements and 30 modules", obj and obj["layout"]["placementCount"] == 30 and len(obj["modules"]) == 30)
+        check("get_draft_summary has 31 placements and 31 modules", obj and obj["layout"]["placementCount"] == 31 and len(obj["modules"]) == 31)
         res, text, images, obj = c.call("validate_draft", {"draftId": did})
         check("validate_draft on untouched layout2", obj and obj.get("ok"))
 

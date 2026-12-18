@@ -1,3 +1,22 @@
+## Unreleased — 统一三布局 HUD 功能/校准（姿态耦合、FPM、单位、雷达高度、编队引导、构型状态）
+
+- **共享飞行变量**：`HudProjectRenderer.WithFlightVariables` 一次注入 `roll_coupling`、`bank_coupled`、`fpm_trim`、`fpm_aos_sign`、`ladder_offset_ydg`、`speed_value`、`tas_value`、`speed_unit_label`、`alt_value`、`alt_unit_label`、`radio_alt_value`、`alt_tape_value`；engine features 与 FFR/target 自定义 unit 共用同一计算结果。
+- **滚转耦合**：FFR `sci.pitch`、`sci.reticle`（地平线）的 `rotationExpression` 从写死 `-bank` 改为 `-bank_coupled`（= bank × cal.RollCoupling）；`rollCoupleMode/RollCoupling` 现在三布局都生效。经典/目标 pitchLadder 原已用 `cal.RollCoupling`；target W/坡度盘仍为实际坡度基准（设计）。
+- **FPM 校准**：FFR `sci.fpm` 偏移由写死 `aoa - 1.8` / `-aos` 改为 `aoa - 1.8 + fpm_trim` / `fpm_aos_sign * aos`（左右/顶部保留相对常量）；`fpmTrim` 三布局生效；`fpmAosSign`（配置内部项）对 FFR 生效；保留 FFR 默认 `-1.8` 基线。
+- **俯仰方向反转**：确认 `AttitudeFusion.ForcedPitchSign` 统一乘到 `att.PitchDeg`，三布局（含 FFR 的 `pitch` 变量）共用；新增 selftest（融合负符号）+ `WithFlightVariables` 变量测试。`WtHud preview` 现也按配置应用 calibration。
+- **俯仰梯偏移** `row.ladderOffset`：之前三布局全失效（只有旧 HudGeometry/legacy builder 读）；现接到 1.0：classic pitchLadder、target pitchLadder（`BaseCenterYDeg`）与 FFR `sci.pitch`（`offsetYExpression: ladder_offset_ydg`）都生效，±8° 夹取。
+- **布局纵向偏移** `row.yoff`：FFR/target 自定义 unit 与 splash 现在也按 `cal.LayoutOffsetYDeg` 上移（features 原本已有）；target pitchLadder 在 `noseOffsetDeg` 存在时也叠加 yoff；三布局统一。
+- **单位制**：FFR/target 自定义 unit 支持 `speedUnit`/`lengthUnit`：
+  - target：速度带/三环 IAS 表 `speed_value`、IAS 标签 `speed_unit_label`、TAS `tas_value`、高度带 `alt_tape_value`、数据块 `alt_value`/`radio_alt_value`；IAS 表盘 max 在 kt 下按 1600/1.852 调整。
+  - FFR：`sci.speed.tape/value` 用 `speed_value`、`sci.alt.tape/value` 用 `alt_value`；knots 时 RingTape `anglePerUnitDeg/tickStep/labelStep/max` 按 1.852 换算保持同物理刻度，imperial 时 alt ring 按 0.3048 换算；`sci.fpm` 等不变。
+  - 布局1 classic 原已支持；三布局统一 `单位制`。
+- **雷达高度**：target 高度带 `alt_tape_value` 在 `tapeRadarAltitude` 开且 `RadioAltM` 可用时切雷达高度（`radarAltUnit` 输入换算同时生效）；`tapeRadar`/`radarAltUnit` 标记为 classic+target，FFR 无雷达高度元素→灰显。
+- **瞄准**：`aimRmb` 标记为 target 专属（布局1/FFR 无 aim offsets，元素差异）；其余布局灰显「当前布局未使用」，不再看似可改却无效。
+- **编队辅助接进 1.0**：`HudProjectRenderer.BuildFeature` 新增 `formation` 分支，复用 `LegacyFormationGuidanceFeature`（Guide/LeadStatus/TurnAssist/FormationNotice/Hint/Link 等，中心偏移含 cal）；三布局 `hud-modules` 新增 `formation` feature 模块 + placement；`FormationAssist` 开即显示编队引导；`FormationOnly` 在 1.0 渲染循环中生效（只保留 formation 与告警/状态模块：classic speedAlerts/bottomAlerts、target alerts/notice/edge）；`fLeadFeed`/`formationOmni`/`turnBcast`/`fMapOnly`/`LeadMode` 等编队/数据链开关重新有可见效果。
+- **布局1 构型状态回归**：classic `bottomAlerts` 的 `EngineStatusFeature` 恢复 `Gear*/Flaps*/Airbrake*/DeceleronAirbrake/TransitScale/TransitOffsetY` 等 props（之前重写时被设 false），起落架/襟翼/减速板稳定/过渡/配置调试块恢复；预览 `all`：布局1 100→113 prims（含 STB/FLAPS/AIRBRAKE/BINGO/AOA/PULLUP/RETURN 等）。
+- **预览**：`WtHud preview` 现按配置应用 `SpeedUnit/LengthUnit/FpmTrimDeg/FpmAosSign/LadderOffsetYDeg/FormationAssist/FormationOnly/RollCoupling/LayoutOffsetYDeg/TapeRadarAltitude`，便于三布局矩阵验证。
+- **验证**：selftest 876/876（新增 shared flight vars + fusion pitch sign 测试）；预览矩阵：roll on/off、fpmTrim=5、ladder=2、yoff=4、units=1/1 在三布局 hash 均变化；target radar on/off 变化；formation 变体三布局各 6 prims、`formationOnly` 只剩编队+告警；布局1 `all` 113 prims 恢复 status；FFR units 1008 prims；仍不打包。
+
 ## Unreleased — MFD 清理：编队辅助改名 / 撤掉无用旧设置 / 视图专属行扩展
 
 - **改名**：「功能 → 自动编队辅助」→「编队辅助」（菜单/子页标题/文档一致）。

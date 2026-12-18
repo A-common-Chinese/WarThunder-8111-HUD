@@ -162,6 +162,22 @@
           "scale": 1,
           "order": 160,
           "enabled": true
+        },
+        {
+          "id": "formation",
+          "module": "formation",
+          "group": "bottom",
+          "space": "parent",
+          "anchor": "Center",
+          "widthDeg": 0,
+          "heightDeg": 0,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "order": 170,
+          "enabled": true
         }
       ],
       "bus": {
