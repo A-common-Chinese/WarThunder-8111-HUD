@@ -690,6 +690,22 @@
           "scale": 1,
           "order": 910,
           "enabled": true
+        },
+        {
+          "id": "target.formation",
+          "module": "target.formation",
+          "group": "formation",
+          "space": "parent",
+          "anchor": "Center",
+          "widthDeg": 0,
+          "heightDeg": 0,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "order": 915,
+          "enabled": true
         }
       ],
       "bus": {
@@ -974,7 +990,34 @@
         ],
         "parents": {}
       },
-      "viewId": "target"
+      "viewId": "target",
+      "formation": {
+        "core": {
+          "enabled": true
+        },
+        "only": {
+          "keep": [
+            "formation",
+            "target.formation",
+            "heading",
+            "bankScale",
+            "pitchLadder",
+            "target.speedTape",
+            "target.altTape",
+            "target.gauges",
+            "target.dataTL",
+            "target.dataTR",
+            "target.w",
+            "target.nav",
+            "target.edge",
+            "target.alerts",
+            "target.notice"
+          ]
+        },
+        "cues": {
+          "headingTarget": true
+        }
+      }
     }
   }
 }

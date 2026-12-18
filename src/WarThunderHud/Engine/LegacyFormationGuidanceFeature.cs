@@ -21,6 +21,9 @@ internal sealed class LegacyFormationGuidanceFeature : IHudFeature
     public string LeadStatusMain { get; set; } = "";
     public string LeadStatusSub { get; set; } = "";
     public bool LeadStatusWarn { get; set; }
+    /// <summary>Shared core only: L/R direction, accel/decel/hold, range, warning, notice/hint.
+    /// Layout-native target heading/speed/bank and lead/wing rows are drawn by the layout's own units.</summary>
+    public bool CoreOnly { get; set; }
     public IReadOnlyList<(string Label, string State, bool Warn)> LeadWingRows { get; set; } =
         Array.Empty<(string, string, bool)>();
     public (double CurrentKmh, double TargetKmh, double DeltaKmh)? LeadSpeedBar { get; set; }
@@ -46,6 +49,11 @@ internal sealed class LegacyFormationGuidanceFeature : IHudFeature
     {
         _px = context.PxPerDeg;
         _output = output;
+        if (CoreOnly)
+        {
+            Core(output);
+            return;
+        }
         if (LeadStatusMain.Length > 0)
         {
             Lead(output);
@@ -53,6 +61,69 @@ internal sealed class LegacyFormationGuidanceFeature : IHudFeature
         }
         if (Guide is not { } g) return;
         Wingman(output, g);
+    }
+
+    private void Core(ICollection<HudUnit> output)
+    {
+        var font = 0.72 * _px;
+        var fontSmall = 0.55 * _px;
+        var col = Color;
+        if (!string.IsNullOrEmpty(FormationNotice))
+            Text(output, "notice", 0, 2.85, FormationNotice, fontSmall * 1.35, col, "center");
+        if (Guide is { } g)
+        {
+            if (Math.Abs(g.TurnDeg) >= 0.6)
+            {
+                var ox = Math.Clamp(g.TurnDeg, -60.0, 60.0);
+                var oy = Math.Clamp(AoaDeg + FpmTrimDeg, -4.0, 6.0);
+                output.Add(new HudUnit
+                {
+                    Id = "formation.core.circle", Source = Id, Role = HudUnitRole.Guidance,
+                    Primitive = HudUnitPrimitive.Circle, Placement = Place(ox, oy, 0.55), Color = col,
+                    Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["radiusDeg"] = HudValue.FromNumber(0.55),
+                        ["lineWidth"] = HudValue.FromNumber(1.8),
+                    },
+                });
+            }
+            if (g.OverG)
+                Text(output, "turnG", 0, 3.45,
+                    string.Format(L10n.Get(LangScope.Alerts, "guide.turnGWarn"), g.TurnG),
+                    fontSmall * 1.25, WarnColor, "center");
+            else if (Math.Abs(g.LeadRateDeg) >= 1.5)
+            {
+                var rate = (int)Math.Round(Math.Abs(g.LeadRateDeg));
+                var tpl = L10n.Get(LangScope.Alerts, g.LeadRateDeg > 0 ? "guide.leadTurnR" : "guide.leadTurnL");
+                Text(output, "leadRate", 0, 3.45, string.Format(tpl, rate), fontSmall * 1.1,
+                    Fade(col, g.LeadFromLink ? 0.85 : 0.55), "center");
+            }
+            var turn = g.TurnDeg;
+            while (turn > 180) turn -= 360;
+            while (turn < -180) turn += 360;
+            var deg = (int)Math.Round(Math.Abs(turn));
+            string dir;
+            if (deg <= 3) dir = L10n.Get(LangScope.Alerts, "guide.aligned");
+            else
+            {
+                var tpl = L10n.Get(LangScope.Alerts, turn > 0 ? "guide.right" : "guide.left");
+                dir = string.Format(tpl, deg);
+            }
+            Text(output, "dir", 0, 7.2, dir, font * 1.55, col, "center");
+            const double gap = 0.55;
+            Text(output, "range", -gap, 10.4, Units.DistanceShort(g.RangeM, LengthUnit),
+                fontSmall * 1.25, Fade(col, 0.85), "right");
+            Text(output, "targetRange", gap, 10.4, "\u2192 " + Units.DistancePlain(g.TargetRangeM, LengthUnit),
+                fontSmall * 1.25, Fade(col, 0.6), "left");
+            if (g.Action != FormationAction.None)
+            {
+                var hold = g.Action == FormationAction.Hold;
+                var act = L10n.Get(LangScope.Alerts, hold ? "guide.hold"
+                    : g.Action == FormationAction.Accelerate ? "guide.accel" : "guide.decel");
+                Text(output, "action", 0, 9.6, act, fontSmall * 1.15, hold ? col : WarnColor, "center");
+            }
+        }
+        HintOrLink(output, font, fontSmall);
     }
 
     private ICollection<HudUnit> _output = Array.Empty<HudUnit>();

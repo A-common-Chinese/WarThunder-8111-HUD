@@ -59,6 +59,11 @@ public static class HudRuntimeVariables
         "roll_coupling", "bank_coupled", "fpm_trim", "fpm_aos_sign", "ladder_offset_ydg",
         "speed_value", "tas_value", "speed_unit_label", "alt_value", "alt_unit_label",
         "radio_alt_value", "alt_tape_value",
+        "formation_active", "formation_only", "formation_has_guide",
+        "formation_target_heading_ok", "formation_target_heading",
+        "formation_target_bank_ok", "formation_target_bank_deg",
+        "formation_target_speed_ok", "formation_speed_target", "formation_speed_current",
+        "formation_lead_status", "formation_wing_status",
     };
 
     public static bool Contains(string name) => ReservedNames.Contains(name);

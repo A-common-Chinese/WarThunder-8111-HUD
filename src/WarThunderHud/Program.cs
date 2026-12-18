@@ -6568,6 +6568,8 @@ public static partial class Program
         opt.LadderOffsetYDeg = Math.Clamp(pcfg.LadderOffsetYDeg, -8.0, 8.0);
         opt.FormationAssist = opt.FormationAssist || pcfg.FormationAssist;
         opt.FormationOnly = opt.FormationOnly || EffectiveFormationOnly(pcfg);
+        if (Environment.GetEnvironmentVariable("WT_PREVIEW_FORMATION_FULL") == "1")
+            opt.FormationOnly = false;
         if (pcfg.TapeRadarAltitude && snap.RadioAltM is double previewRadioAlt)
         {
             opt.AltTapeIsRadar = true;

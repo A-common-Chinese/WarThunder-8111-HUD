@@ -4755,6 +4755,27 @@ public static partial class Program
         });
         Check("calibration: pitch sign inversion feeds the shared fused attitude (all layouts)",
             fusedNeg.PitchDeg < -11.0 && Math.Abs(fusedNeg.BankDeg - 5) < 1e-6);
+        var formOpt = new HudOptions
+        {
+            FormationAssist = true, FormationOnly = true, TargetHeadingDeg = 287,
+            SpeedUnit = SpeedUnit.Kmh, LengthUnit = LengthUnit.Metric,
+            Guide = new WtHud.Hud.FormationLead(12, 820, 400, WtHud.Hud.FormationAction.Decelerate, -90,
+                CurrentKmh: 640),
+            TurnAssist = new WtHud.Hud.TurnAssistCue(1, 24, 54, 7.2, 3.0, WtHud.Hud.TurnAssistAction.Hold, false),
+            LeadStatusMain = "LEAD 275",
+        };
+        formOpt.LeadWingRows.AddRange(new[] { ("W1", "820m", false), ("W2", "1.2km", true) });
+        var fvarsForm = HudProjectRenderer.WithFlightVariables(new HudEvalContext { Snapshot = fvarsSnap },
+            fvarsSnap, fvarsAtt, formOpt, new HudCalibration(), new HudConfig()).Variables;
+        bool FB(string k) => fvarsForm.TryGetValue(k, out var v) && v.AsBool();
+        string FS(string k) => fvarsForm.TryGetValue(k, out var v) && v.Kind == HudValueKind.Text ? v.AsText() : "";
+        double FV2(string k) => fvarsForm.TryGetValue(k, out var v) ? v.AsNumber() : double.NaN;
+        Check("formation: shared state exposes target heading/speed/bank and lead/wing rows",
+            FB("formation_active") && FB("formation_only") && FB("formation_has_guide")
+            && FB("formation_target_heading_ok") && Math.Abs(FV2("formation_target_heading") - 287) < 1e-9
+            && FB("formation_target_bank_ok") && Math.Abs(FV2("formation_target_bank_deg") - 54) < 1e-9
+            && FB("formation_target_speed_ok") && Math.Abs(FV2("formation_speed_target") - 550) < 1e-9
+            && FS("formation_lead_status") == "LEAD 275" && FS("formation_wing_status").Contains("W1 820m"));
 
         var alertUnits = new List<HudUnit>();
         new EngineAlertFeature

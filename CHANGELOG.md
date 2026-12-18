@@ -1,3 +1,19 @@
+## Unreleased — 编队模式改为按布局组织（共享核心提示 + 各布局原生编队 cues）
+
+- **问题修复**：FFR 同时开「编队辅助 + 只显示编队」全空、只开编队辅助无变化。原因：`FormationOnly` 白名单在 FFR 只留 `formation`，而 `LegacyFormationGuidanceFeature` 在无 `Guide/LeadStatus` 时直接返回，`FormationHint/Notice` 也不画；只开编队辅助时 FFR 的 `sci.*` 不消费编队数据。
+- **共享核心提示**：`LegacyFormationGuidanceFeature` 新增 `CoreOnly` 模式；`formation` feature 现在只画共享核心：L/R 转向、ACCEL/DECEL/HOLD、当前距离→目标距离、过 G/长机转向率警告、`FormationNotice/Hint/Link`、转向圆圈；无 Guide 时也会显示 hint/link；不再画长机/僚机大表、速度条、转向带等整块旧 overlay。
+- **布局 profile**：`hud-layout.hudlayout` 新增 `formation: { core:{enabled}, only:{keep:[...]}, cues:{headingTarget} }`（`HudFormationConfig`，Editor `OfficialStyleApplier` 保留）。`FormationOnly` 改读当前布局 `only.keep`，不再用硬编码白名单；`formation` 与各布局 `*.formation` 模块自动保留。
+  - 布局1 keep：formation、classic.formation、heading/speedTape/altTape/pitchLadder/horizon/bankScale/fpm/dataBlock、speedAlerts/bottomAlerts、nav*、noseRef。
+  - 布局2 keep：formation、target.formation、heading/bankScale/pitchLadder、target.speedTape/altTape/gauges/dataTL/dataTR/w/nav/edge/alerts/notice。
+  - FFR keep：formation、sci.formation、sci.heading/sci.speed/sci.alt/sci.pitch/sci.reticle/sci.fpm（燃油环隐藏）。
+- **编队运行时变量**（`WithFlightVariables`）：`formation_active/only/has_guide`、`formation_target_heading(_ok)`、`formation_target_bank(_ok)`、`formation_target_speed_ok`、`formation_speed_target/current`、`formation_lead_status`、`formation_wing_status`；已登记 `HudRuntimeVariables`。
+- **各布局原生编队 cues**：
+  - 新增 units 模块：布局1 `classic.formation`、布局2 `target.formation`、FFR `sci.formation`（同模块 id 的 placement）；用表达式显示 `HDG 287°`、`TGT 550 KM/H`（随单位制）、`TGT BNK R/L 38°`、长机/僚机状态行；不依赖整块 overlay。
+  - heading feature 原有 `TargetHeadingDeg` 保留/验证（目标航向三角）。
+  - 偏移：布局1/2 放到航向带右侧/梯子旁避免重叠；FFR 新 cues 位于环内/下方（HDG 287° 顶中、TGT ... 速度环旁、TGT BNK 中心上方、LEAD/WING 底部）。
+- **预览**：`formation` 变体（FormationOnly）三布局不再空白：布局1 109 prims、布局2 128、FFR 554；`WT_PREVIEW_FORMATION_FULL=1` 正常 HUD + 编队 cues：布局1 106→（带 guide/leadbank 108）、布局2 140→142、FFR 961→962；无 Guide 仅开 formation_only：布局1 101、目标 122、FFR 548（保留模块，不空白）。
+- **验证**：selftest 877/877（新增 formation 共享状态测试）；mcp-smoke PASS（layout2 32/32）；预览图 FFR-41MR-formation_guide.png、ffr-formation_only.png、布局1-formation_guide.png、布局2-formation_guide.png；不打包。
+
 ## Unreleased — 统一三布局 HUD 功能/校准（姿态耦合、FPM、单位、雷达高度、编队引导、构型状态）
 
 - **共享飞行变量**：`HudProjectRenderer.WithFlightVariables` 一次注入 `roll_coupling`、`bank_coupled`、`fpm_trim`、`fpm_aos_sign`、`ladder_offset_ydg`、`speed_value`、`tas_value`、`speed_unit_label`、`alt_value`、`alt_unit_label`、`radio_alt_value`、`alt_tape_value`；engine features 与 FFR/target 自定义 unit 共用同一计算结果。

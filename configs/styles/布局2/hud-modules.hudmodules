@@ -1763,6 +1763,161 @@
           "feature": "formation",
           "parameters": {},
           "units": []
+        },
+        "target.formation": {
+          "id": "target.formation",
+          "name": "target.formation",
+          "description": "",
+          "kind": "units",
+          "feature": "",
+          "parameters": {},
+          "units": [
+            {
+              "id": "target.formation.targetHeading",
+              "source": "target.formation",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 15,
+                "offsetYDeg": -12.5,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "\"HDG \" + fmt(formation_target_heading, 0) + \"°\"",
+                "visibleExpression": "formation_active && formation_target_heading_ok",
+                "fontScale": "1.0",
+                "align": "center"
+              },
+              "children": []
+            },
+            {
+              "id": "target.formation.targetSpeed",
+              "source": "target.formation",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": -16,
+                "offsetYDeg": -6.5,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "\"TGT \" + fmt(formation_speed_target, 0) + \" \" + speed_unit_label",
+                "visibleExpression": "formation_active && formation_target_speed_ok",
+                "fontScale": "1.0",
+                "align": "center"
+              },
+              "children": []
+            },
+            {
+              "id": "target.formation.targetBank",
+              "source": "target.formation",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 0,
+                "offsetYDeg": -9.5,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "if(formation_target_bank_deg >= 0, \"TGT BNK R \", \"TGT BNK L \") + fmt(abs(formation_target_bank_deg), 0) + \"°\"",
+                "visibleExpression": "formation_active && formation_target_bank_ok",
+                "fontScale": "1.0",
+                "align": "center"
+              },
+              "children": []
+            },
+            {
+              "id": "target.formation.lead",
+              "source": "target.formation",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": -12,
+                "offsetYDeg": 10.6,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "formation_lead_status",
+                "visibleExpression": "formation_active && len(formation_lead_status) > 0",
+                "fontScale": "1.0",
+                "align": "center"
+              },
+              "children": []
+            },
+            {
+              "id": "target.formation.wing",
+              "source": "target.formation",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": -12,
+                "offsetYDeg": 12.2,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "formation_wing_status",
+                "visibleExpression": "formation_active && len(formation_wing_status) > 0",
+                "fontScale": "1.0",
+                "align": "center"
+              },
+              "children": []
+            }
+          ]
         }
       },
       "texts": {},

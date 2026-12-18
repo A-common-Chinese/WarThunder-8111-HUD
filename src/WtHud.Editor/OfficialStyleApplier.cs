@@ -160,6 +160,7 @@ public static class OfficialStyleApplier
                 // bus; the legacy bridge round-trip would otherwise drop them on style import.
                 saved.Layout.Bus = layout.Bus;
                 saved.Layout.ViewId = layout.ViewId;
+                saved.Layout.Formation = layout.Formation;
                 saved.Layout.Name = string.IsNullOrWhiteSpace(project.Layout.Name) ? title : project.Layout.Name;
                 saved.Layout.Description = project.Layout.Description;
                 HudProjectStore.Save(saved, dataDir);

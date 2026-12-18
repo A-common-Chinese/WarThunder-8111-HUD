@@ -78,6 +78,7 @@ internal static class HudProjectRenderer
         // Classic layout1 features: grouped engine builders (tapes/alerts/nav) draw once per frame.
         var renderedEngineGroups = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var formationOnly = opt.FormationAssist && opt.FormationOnly;
+        var formationKeep = project.Layout.Formation?.Only?.Keep;
         foreach (var (placement, _) in ordered)
         {
             if (string.IsNullOrWhiteSpace(placement.Module)) continue;
@@ -86,7 +87,7 @@ internal static class HudProjectRenderer
             if (BusHidden(controlBus, busBindings, placement.Module, null)) continue;
             if (placement.Aim?.Visible == false && aimBlend > 0.5) continue;
             var origin = OriginDeg(placement, w, h, px, aimBlend);
-            if (formationOnly && !FormationKeepModule(module))
+            if (formationOnly && !FormationKeepModule(module, formationKeep))
                 continue;
             if (IsSplashFeature(module))
             {
@@ -216,14 +217,34 @@ internal static class HudProjectRenderer
         vars["radio_alt_value"] = radioAltM is double ra ? HudValue.FromNumber(ra * lenFactor) : HudValue.Missing;
         var altTapeM = cfg.TapeRadarAltitude && radioAltM is double ralt ? ralt : snap.AltM;
         vars["alt_tape_value"] = HudValue.FromNumber(altTapeM * lenFactor);
+        // Formation state (layout-independent data; each layout's own units/style render the cues).
+        var guide = opt.Guide;
+        var targetBank = opt.TurnAssist?.TargetBankDeg ?? opt.LeadTargetBankDeg;
+        double? targetKmh = opt.LeadSpeedBar?.TargetKmh
+                            ?? (guide is { CurrentKmh: > 1 } g ? g.CurrentKmh + g.DeltaKmh : null);
+        vars["formation_active"] = HudValue.FromBool(opt.FormationAssist);
+        vars["formation_only"] = HudValue.FromBool(opt.FormationAssist && opt.FormationOnly);
+        vars["formation_has_guide"] = HudValue.FromBool(guide is not null);
+        vars["formation_target_heading_ok"] = HudValue.FromBool(opt.TargetHeadingDeg.HasValue);
+        vars["formation_target_heading"] = opt.TargetHeadingDeg is double th ? HudValue.FromNumber(th) : HudValue.Missing;
+        vars["formation_target_bank_ok"] = HudValue.FromBool(targetBank.HasValue);
+        vars["formation_target_bank_deg"] = targetBank is double tb ? HudValue.FromNumber(tb) : HudValue.Missing;
+        vars["formation_target_speed_ok"] = HudValue.FromBool(targetKmh.HasValue);
+        vars["formation_speed_target"] = targetKmh is double tk ? HudValue.FromNumber(tk / speedFactor) : HudValue.Missing;
+        vars["formation_speed_current"] = guide is { CurrentKmh: > 1 } gc ? HudValue.FromNumber(gc.CurrentKmh / speedFactor) : HudValue.Missing;
+        vars["formation_lead_status"] = HudValue.FromText(opt.LeadStatusMain ?? "");
+        vars["formation_wing_status"] = HudValue.FromText(string.Join("  ", opt.LeadWingRows.Take(3).Select(r => r.Label + " " + r.State)));
         return new HudEvalContext { Snapshot = eval?.Snapshot ?? snap, Variables = vars };
     }
 
     /// <summary>"只显示编队" keeps formation guidance and alert/status rows, hides instruments.</summary>
-    private static bool FormationKeepModule(HudModuleDefinition module)
+    private static bool FormationKeepModule(HudModuleDefinition module, List<string>? keep)
     {
         var f = module.Feature ?? "";
         if (f.Equals("formation", StringComparison.OrdinalIgnoreCase)) return true;
+        if (keep is { Count: > 0 })
+            return keep.Any(k => string.Equals(k, module.Id, StringComparison.OrdinalIgnoreCase)
+                                 || string.Equals(k, f, StringComparison.OrdinalIgnoreCase));
         if (f.Equals("speedAlerts", StringComparison.OrdinalIgnoreCase) ||
             f.Equals("bottomAlerts", StringComparison.OrdinalIgnoreCase)) return true;
         return module.Id is "target.alerts" or "target.notice" or "target.edge";
@@ -674,6 +695,7 @@ internal static class HudProjectRenderer
             if (!opt.FormationAssist) return;
             new LegacyFormationGuidanceFeature
             {
+                CoreOnly = true,
                 Guide = opt.Guide, Vertical = opt.Vertical,
                 LeadStatusMain = opt.LeadStatusMain, LeadStatusSub = opt.LeadStatusSub, LeadStatusWarn = opt.LeadStatusWarn,
                 LeadWingRows = opt.LeadWingRows, LeadSpeedBar = opt.LeadSpeedBar, TurnAssist = opt.TurnAssist,

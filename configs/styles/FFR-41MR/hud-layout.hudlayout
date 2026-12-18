@@ -178,6 +178,22 @@
           "scale": 1,
           "order": 170,
           "enabled": true
+        },
+        {
+          "id": "sci.formation",
+          "module": "sci.formation",
+          "group": "formation",
+          "space": "parent",
+          "anchor": "Center",
+          "widthDeg": 0,
+          "heightDeg": 0,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "order": 175,
+          "enabled": true
         }
       ],
       "bus": {
@@ -224,7 +240,27 @@
         ],
         "parents": {}
       },
-      "viewId": "ffr-41mr"
+      "viewId": "ffr-41mr",
+      "formation": {
+        "core": {
+          "enabled": true
+        },
+        "only": {
+          "keep": [
+            "formation",
+            "sci.formation",
+            "sci.heading",
+            "sci.speed",
+            "sci.alt",
+            "sci.pitch",
+            "sci.reticle",
+            "sci.fpm"
+          ]
+        },
+        "cues": {
+          "headingTarget": true
+        }
+      }
     }
   }
 }

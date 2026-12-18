@@ -390,6 +390,22 @@
           "scale": 1,
           "order": 10,
           "enabled": true
+        },
+        {
+          "id": "classic.formation",
+          "module": "classic.formation",
+          "group": "formation",
+          "space": "parent",
+          "anchor": "Center",
+          "widthDeg": 0,
+          "heightDeg": 0,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "order": 15,
+          "enabled": true
         }
       ],
       "bus": {
@@ -470,7 +486,36 @@
         ],
         "parents": {}
       },
-      "viewId": "classic"
+      "viewId": "classic",
+      "formation": {
+        "core": {
+          "enabled": true
+        },
+        "only": {
+          "keep": [
+            "formation",
+            "classic.formation",
+            "heading",
+            "speedTape",
+            "altTape",
+            "pitchLadder",
+            "horizon",
+            "bankScale",
+            "fpm",
+            "dataBlock",
+            "speedAlerts",
+            "bottomAlerts",
+            "navFriendly",
+            "navEnemy",
+            "navUnits",
+            "edgeReturn",
+            "noseRef"
+          ]
+        },
+        "cues": {
+          "headingTarget": true
+        }
+      }
     }
   }
 }

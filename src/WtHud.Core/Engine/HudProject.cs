@@ -61,6 +61,31 @@ public sealed class HudProjectLayoutFile
     [JsonPropertyName("placements")] public List<HudPlacementDef> Placements { get; set; } = new();
     /// <summary>Optional control-bus config (scope, bindings, parent hierarchy); exported with the layout.</summary>
     [JsonPropertyName("bus")] public WtHud.Bus.HudLayoutBusConfig? Bus { get; set; }
+    /// <summary>Formation mode presentation profile: which normal modules stay in FormationOnly and layout cues.</summary>
+    [JsonPropertyName("formation")] public HudFormationConfig? Formation { get; set; }
+}
+
+public sealed class HudFormationConfig
+{
+    [JsonPropertyName("core")] public HudFormationCoreConfig Core { get; set; } = new();
+    [JsonPropertyName("only")] public HudFormationOnlyConfig Only { get; set; } = new();
+    [JsonPropertyName("cues")] public HudFormationCuesConfig Cues { get; set; } = new();
+}
+
+public sealed class HudFormationCoreConfig
+{
+    [JsonPropertyName("enabled")] public bool Enabled { get; set; } = true;
+}
+
+public sealed class HudFormationOnlyConfig
+{
+    /// <summary>Module ids kept visible in "只显示编队" (formation + these modules). Empty = legacy fallback.</summary>
+    [JsonPropertyName("keep")] public List<string> Keep { get; set; } = new();
+}
+
+public sealed class HudFormationCuesConfig
+{
+    [JsonPropertyName("headingTarget")] public bool HeadingTarget { get; set; } = true;
 }
 
 public sealed class HudPlacementDef
