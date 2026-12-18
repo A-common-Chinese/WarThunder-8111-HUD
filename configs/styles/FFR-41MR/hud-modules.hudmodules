@@ -1953,7 +1953,7 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "points": "-0.65,0.42; -2.95,0.42; -2.95,-0.55; -3.60,-0.55",
+                "points": "-4.05,-4.57; -1.42,-4.57; -0.16,-1.62",
                 "closed": "false",
                 "lineWidth": "1.2",
                 "filled": "false",
@@ -1983,7 +1983,7 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "points": "-2.10,1.19; -2.40,0.95; -3.60,0.95",
+                "points": "-6.05,-2.04; -2.55,-2.04; -1.78,1.08",
                 "closed": "false",
                 "lineWidth": "1.2",
                 "filled": "false",
@@ -2013,7 +2013,7 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "points": "-0.17,1.80; -2.90,1.80; -2.90,1.85; -3.60,1.85",
+                "points": "-5.85,2.36; -3.75,2.36; -1.60,2.18; -0.10,1.90",
                 "closed": "false",
                 "lineWidth": "1.2",
                 "filled": "false",
@@ -2028,8 +2028,8 @@
               "primitive": "Text",
               "placement": {
                 "anchor": "Center",
-                "offsetXDeg": -3.6,
-                "offsetYDeg": -0.55,
+                "offsetXDeg": -4.05,
+                "offsetYDeg": -4.57,
                 "scale": 1,
                 "widthDeg": 0,
                 "heightDeg": 0,
@@ -2063,8 +2063,8 @@
               "primitive": "Text",
               "placement": {
                 "anchor": "Center",
-                "offsetXDeg": -3.6,
-                "offsetYDeg": 0.95,
+                "offsetXDeg": -6.05,
+                "offsetYDeg": -2.04,
                 "scale": 1,
                 "widthDeg": 0,
                 "heightDeg": 0,
@@ -2098,8 +2098,8 @@
               "primitive": "Text",
               "placement": {
                 "anchor": "Center",
-                "offsetXDeg": -3.6,
-                "offsetYDeg": 1.85,
+                "offsetXDeg": -5.85,
+                "offsetYDeg": 2.36,
                 "scale": 1,
                 "widthDeg": 0,
                 "heightDeg": 0,
