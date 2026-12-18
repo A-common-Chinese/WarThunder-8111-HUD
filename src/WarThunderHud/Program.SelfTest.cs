@@ -4279,6 +4279,35 @@ public static partial class Program
         Check("engine: tilt-angle multiplier rolls sideways dart about heading axis, restoring screen area at 85° tilt",
             sideNoRoll is not null && sideRoll is not null
             && ScreenArea(sideRoll) > ScreenArea(sideNoRoll) * 2.0);
+        var blinkUnit = MakePlaneArrow(0, false, 0);
+        blinkUnit.Data["directionExpression"] = HudValue.FromText("dir");
+        blinkUnit.Data["animationMode"] = HudValue.FromText("blink");
+        blinkUnit.Data["animationSpeed"] = HudValue.FromText("5");
+        blinkUnit.Data["animationMin"] = HudValue.FromText("0");
+        blinkUnit.Data["animationMax"] = HudValue.FromText("1");
+        blinkUnit.Data["animationGate"] = HudValue.FromText("gate");
+        List<HudPrim> RenderBlink(double time, bool gate)
+        {
+            var eval = new HudEvalContext
+            {
+                Snapshot = new TelemetrySnapshot { Valid = true },
+                Variables = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["dir"] = HudValue.FromNumber(0), ["disttext"] = HudValue.FromText("9km"),
+                    ["gate"] = HudValue.FromBool(gate),
+                },
+            };
+            var prims = new List<HudPrim>();
+            new HudPresentationLayer().Present(new[] { blinkUnit }, new HudPresentationContext
+            {
+                WidthPx = 1280, HeightPx = 720, PxPerDeg = 16, FontSize = 16, Eval = eval,
+                AnimationTimeSeconds = time,
+            }, prims);
+            return prims;
+        }
+        Check("animation gate: high-frequency blink only while gate true; steady when gate false",
+            Dart(RenderBlink(0.1, true)) is not null && Dart(RenderBlink(0.3, true)) is null
+            && Dart(RenderBlink(0.3, false)) is not null);
 
         var lowRadarUnits = new List<HudUnit>();
         new EngineTapeFeature
@@ -4942,6 +4971,7 @@ public static partial class Program
             LengthUnit = LengthUnit.Metric,
             AirfieldFriendlyDistM = 4200, AirfieldFriendlyRelDeg = 0,
             AirfieldEnemyDistM = 850, AirfieldEnemyRelDeg = 90,
+            EnemyAirfieldAlert = true, EdgeWarning = true, EdgeRelativeDeg = 90,
         };
         var afVars = HudProjectRenderer.WithFlightVariables(new HudEvalContext { Snapshot = fvarsSnap },
             fvarsSnap, fvarsAtt, afOpt, new HudCalibration(), new HudConfig()).Variables;
@@ -4957,6 +4987,7 @@ public static partial class Program
             && Math.Abs(AFN("airfield_enemy_dir") - 0) < 1e-9
             && AFT("airfield_friendly_dist_text") == "4km"
             && AFT("airfield_enemy_dist_text") == "850m"
+            && AFB("airfield_enemy_alert") && AFB("edge_ok") && Math.Abs(AFN("edge_dir") - 0) < 1e-9
             && afNoHeading.TryGetValue("airfield_friendly_ok", out var nhOk) && !nhOk.AsBool());
 
         var alertUnits = new List<HudUnit>();

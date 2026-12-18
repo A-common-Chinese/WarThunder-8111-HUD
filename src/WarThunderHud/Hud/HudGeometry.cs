@@ -448,6 +448,8 @@ public sealed class HudOptions
 
     /// <summary>Arrow pointing back towards the map centre (relative to the nose).</summary>
     public string EdgeArrow { get; set; } = "";
+    /// <summary>Relative bearing (deg, clockwise from nose) to the map centre when EdgeWarning is active.</summary>
+    public double? EdgeRelativeDeg { get; set; }
 
     /// <summary>True when the nearest enemy airfield is inside the alert radius (blinking box).</summary>
     public bool EnemyAirfieldAlert { get; set; }
@@ -3281,7 +3283,6 @@ public sealed class HudGeometry
         _ = pxDeg;
     }
 }
-
 
 
 

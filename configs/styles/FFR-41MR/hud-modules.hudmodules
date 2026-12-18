@@ -1329,7 +1329,7 @@
               "visible": true,
               "color": "#FFFFD24A",
               "data": {
-                "tiltXDeg": "85",
+                "tiltXDeg": "-70",
                 "tiltYDeg": "0",
                 "tiltZDeg": "0",
                 "distanceDeg": "6.5",
@@ -1370,7 +1370,7 @@
               "visible": true,
               "color": "#FFFF3B3B",
               "data": {
-                "tiltXDeg": "85",
+                "tiltXDeg": "-70",
                 "tiltYDeg": "0",
                 "tiltZDeg": "0",
                 "distanceDeg": "6.5",
@@ -1391,7 +1391,58 @@
                 "labelGapDeg": "0.15",
                 "visibleExpression": "show_nav && airfield_enemy_ok",
                 "labelBackDeg": "1.0",
-                "tiltRollMultiplier": "1.2"
+                "tiltRollMultiplier": "1.2",
+                "animationMode": "blink",
+                "animationSpeed": "5",
+                "animationMin": "0",
+                "animationMax": "1",
+                "animationGate": "airfield_enemy_alert"
+              }
+            },
+            {
+              "id": "sci.airfield.edge",
+              "source": "sci.airfield",
+              "role": "Alert",
+              "primitive": "PlaneArrow",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 0.0,
+                "offsetYDeg": 5.6,
+                "scale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "color": "#FFF2F4FF",
+              "data": {
+                "tiltXDeg": "-70",
+                "tiltYDeg": "0",
+                "tiltZDeg": "0",
+                "tiltRollMultiplier": "1.2",
+                "distanceDeg": "6.5",
+                "directionExpression": "edge_dir",
+                "inward": "false",
+                "lengthDeg": "3.2",
+                "widthDeg": "1.05",
+                "notch": "0.28",
+                "perspectiveDeg": "60",
+                "filled": "false",
+                "lineWidth": "2.0",
+                "glow": "true",
+                "glowWidth": "3.2",
+                "glowAlpha": "0.18",
+                "glowLayers": "2",
+                "labelText": "EDGE",
+                "labelFontScale": "0.8",
+                "labelGapDeg": "0.15",
+                "labelBackDeg": "1.0",
+                "visibleExpression": "show_edge && edge_ok",
+                "animationMode": "blink",
+                "animationSpeed": "1",
+                "animationMin": "0",
+                "animationMax": "1",
+                "animationGate": "edge_ok"
               }
             }
           ]

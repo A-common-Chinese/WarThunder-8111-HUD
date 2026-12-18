@@ -3134,6 +3134,7 @@ public static partial class Program
 
         opt.GridText = "";
         opt.EdgeWarning = false;
+        opt.EdgeRelativeDeg = null;
         opt.NavFriendly = "";
         opt.NavEnemy = "";
         opt.AirfieldFriendlyDistM = null;
@@ -3673,6 +3674,7 @@ public static partial class Program
             double rel = bearingToCentre - navHeading;
             while (rel < 0) rel += 360;
             while (rel >= 360) rel -= 360;
+            opt.EdgeRelativeDeg = hasHeading ? rel : null;
             opt.EdgeArrow = hasHeading ? Arrows[(int)Math.Round(rel / 45.0) % 8] : "";
         }
 
@@ -6503,7 +6505,9 @@ public static partial class Program
             opt.AirfieldEnemyDistM = null;
             opt.AirfieldEnemyRelDeg = null;
         }
-        if (variant == "edge") { opt.EdgeWarning = true; opt.EdgeArrow = "↑"; opt.ForceTransitVisible = true; }
+        if (Environment.GetEnvironmentVariable("WT_PREVIEW_ENEMY_ALERT") == "1" && opt.AirfieldEnemyDistM.HasValue)
+            opt.EnemyAirfieldAlert = true;
+        if (variant == "edge") { opt.EdgeWarning = true; opt.EdgeRelativeDeg = 180; opt.EdgeArrow = "↑"; opt.ForceTransitVisible = true; }
         if (variant == "pullup") { opt.PullUpAlert = true; opt.ForceTransitVisible = true; }
         if (variant == "pullupall") { opt.PullUpAlert = true; opt.SinkRateAlert = true; opt.OnlyAlerts = true; opt.ForceTransitVisible = true; }
         if (variant == "sink") { opt.SinkRateAlert = true; opt.ForceTransitVisible = true; }
@@ -6529,6 +6533,7 @@ public static partial class Program
             opt.AoaWarnAlert = true;
             opt.BingoFuelAlert = true;
             opt.EdgeWarning = true;
+            opt.EdgeRelativeDeg = 180;
             opt.EdgeArrow = "↑";
             opt.ForceTransitVisible = true;
         }
@@ -6541,6 +6546,7 @@ public static partial class Program
             opt.NavFriendly = "AF " + (char)0x2196 + " " + Units.NavDistance(4200, opt.LengthUnit);
             opt.NavEnemy = "AF! " + (char)0x2197 + " " + Units.NavDistance(9800, opt.LengthUnit);
             opt.EdgeWarning = true;
+            opt.EdgeRelativeDeg = 180;
             opt.EdgeArrow = (char)0x2190 + "";
             opt.PullUpAlert = true;
             opt.AoaWarnAlert = true;

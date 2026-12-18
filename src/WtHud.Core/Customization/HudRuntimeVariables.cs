@@ -68,6 +68,7 @@ public static class HudRuntimeVariables
         "layout_offset_ydg",
         "airfield_friendly_ok", "airfield_friendly_dir", "airfield_friendly_dist_text",
         "airfield_enemy_ok", "airfield_enemy_dir", "airfield_enemy_dist_text",
+        "airfield_enemy_alert", "edge_ok", "edge_dir",
     };
 
     public static bool Contains(string name) => ReservedNames.Contains(name);

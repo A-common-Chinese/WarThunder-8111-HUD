@@ -62,9 +62,12 @@ internal static class HudProjectRenderer
             FontSize = fontSize,
             FontFamily = theme.FontFamily,
             Theme = theme,
-            Eval = eval,
-            TextOverrides = project.Modules.Texts,
-        };
+              Eval = eval,
+              TextOverrides = project.Modules.Texts,
+              AnimationTimeSeconds = double.TryParse(Environment.GetEnvironmentVariable("WT_PREVIEW_ANIM_TIME"),
+                  System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var previewAnimTime)
+                  ? previewAnimTime : null,
+          };
 
         var units = new List<HudUnit>();
         HudPlacementDef? splashPlacement = null;
@@ -252,6 +255,10 @@ internal static class HudProjectRenderer
         vars["airfield_enemy_ok"] = HudValue.FromBool(enemyAirfieldOk);
         vars["airfield_enemy_dir"] = enemyAirfieldOk ? HudValue.FromNumber(90.0 - opt.AirfieldEnemyRelDeg!.Value) : HudValue.Missing;
         vars["airfield_enemy_dist_text"] = HudValue.FromText(enemyAirfieldOk ? IntDist(opt.AirfieldEnemyDistM!.Value) : "");
+        vars["airfield_enemy_alert"] = HudValue.FromBool(opt.EnemyAirfieldAlert);
+        var edgeOk = opt.EdgeWarning && opt.EdgeRelativeDeg.HasValue;
+        vars["edge_ok"] = HudValue.FromBool(edgeOk);
+        vars["edge_dir"] = edgeOk ? HudValue.FromNumber(90.0 - opt.EdgeRelativeDeg!.Value) : HudValue.Missing;
         // Aim/zoom blend (0 = normal HUD, 1 = full aim layout): used by layout units that shift in aim mode.
         var aimRaw = Math.Clamp(opt.ZoomBlend, 0.0, 1.0);
         vars["aim_blend"] = HudValue.FromNumber(aimRaw * aimRaw * (3.0 - 2.0 * aimRaw));

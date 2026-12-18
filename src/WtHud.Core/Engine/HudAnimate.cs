@@ -76,6 +76,19 @@ public static class HudAnimate
     public static void Apply(List<HudPrim> prims, HudUnit unit, HudPresentationContext context)
     {
         if (prims.Count == 0) return;
+        // Optional gate: only animate while the expression is true; when false the unit stays
+        // steady (visible as-is). Unlike animationCondition (which hides the unit), this is for
+        // "blink only when an alert is active" behaviour.
+        if (unit.Data.TryGetValue("animationGate", out var gate) && !string.IsNullOrWhiteSpace(gate.AsText()))
+        {
+            if (context.Eval is null) return;
+            try
+            {
+                if (!HudExpression.CompileCached(gate.AsText(), context.Eval.Variables?.Keys)
+                        .Evaluate(context.Eval).AsBool()) return;
+            }
+            catch (HudExpressionException) { return; }
+        }
         HudAnimationSpec? spec;
         if (!string.IsNullOrWhiteSpace(unit.AnimationId))
             spec = HudAnimationPresets.Create(unit.AnimationId);

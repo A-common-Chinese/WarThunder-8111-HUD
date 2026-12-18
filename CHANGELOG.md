@@ -1,3 +1,13 @@
+﻿## Unreleased — FFR 机场环 -70°、敌军高频闪烁、地图边缘告警
+
+- **FFR `sci.airfield` 倾斜**：`tiltX` 85° → **-70°**（负号；基准仍平行屏幕）；`tiltRollMultiplier=1.2` 保留，作为防止侧向箭头压扁的兜底（负倾斜下补偿公式通用）。
+- **敌军机场告警闪烁**：`airfield_enemy_alert`（= `opt.EnemyAirfieldAlert`，`EnemyAirfieldAlertKm` 阈值内）为真时，敌军红色箭头（含其标签/发光）以 **5Hz 高频闪烁**（`animationMode=blink`、`animationSpeed=5`、`animationMin=0`、`animationMax=1`、`animationGate=airfield_enemy_alert`）；未告警常亮。新增 `animationGate` 语义：为假时不播放动画（保持原样显示），与 `animationCondition`（为假时隐藏）区分；`HudAnimate.Apply`、`HudUnitDocument` 校验、`DraftStore.KnownDataKeys` 已支持。
+- **地图边缘告警（FFR）**：新增 `sci.airfield.edge` 白色 `PlaneArrow`，与机场箭头同一平面（`tiltX=-70°`、`tiltRollMultiplier=1.2`、原点 `(0°,+5.6°)`、`distanceDeg=6.5°`、同尺寸/缺口/描边发光）；方向 `edge_dir`（`90°-相对地图中心方位`，指向地图中心）；`visibleExpression="show_edge && edge_ok"` 仅告警时出现；`labelText="EDGE"`（字母、无数字）；**低频闪烁** `animationMode=blink, animationSpeed=1`。
+  - `Program.UpdateNavigation` 新增 `opt.EdgeRelativeDeg`（告警且有航向时记录相对地图中心方位）；`edge_ok = opt.EdgeWarning && EdgeRelativeDeg.HasValue`。
+- **运行时变量**：新增 `airfield_enemy_alert`、`edge_ok`、`edge_dir`（已登记 `HudRuntimeVariables`）。
+- **预览**：`WT_PREVIEW_ENEMY_ALERT=1` 可模拟敌军告警；`WT_PREVIEW_ANIM_TIME` 固定动画时间（方便截帧）；`edge` 变体中点设为 180°（预览在下方显示 EDGE，避免预览方向与 FPM 重叠）；新截图 `ffr-airfield-est.png`、`ffr-enemy-alert.png`、`ffr-edge.png`。
+- **验证**：selftest 887/887（新增 airfield alert/edge 变量断言、animationGate 高频/稳态测试）；不打包。
+
 ## Unreleased — PlaneArrow 新增「倾斜角乘数」侧向滚转补偿；FFR 机场环 tiltX=85°
 
 - **`tiltRollMultiplier`（倾斜角乘数，默认 1.0，0..4）**：`PlaneArrow` 在倾斜平面上投影时，若箭头宽度/整体被压扁（平面接近侧视），沿箭头**朝向轴**滚转一定角度使箭头面重新张开：
