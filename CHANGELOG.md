@@ -3,7 +3,7 @@
 - `integrations/dsh/wthud-mcp` 从本地 `@local/wthud-mcp` 升级为可发布包 **`@wthud/dsh-mcp@1.0.0-rc.2`**：`license`、`repository`、`engines.dsh: ^0.3.0-rc.4`、`files` 白名单、README；`npm pack` 7 文件（约 104 KB）。
 - `cordis.patch.yml` 去掉本机绝对路径：用 Loader `!!js` 自动解析 WtHud 根目录（`WTHUD_HOME` → `%USERPROFILE%\.wthud\home.txt` → `%LocalAppData%\Programs\WtHud` → `%ProgramFiles%\WtHud`），并按便携版（`data\`/`portable.flag`）或安装器版解析 `--data/--drafts/--styles/--runtime/--workspace`；MCP 程序仍由 WtHud 安装包提供（bundle 不内嵌约 100MB+ 运行时）。
 - 本机 desktop profile 已从 `@local/wthud-mcp`（Junction）迁移为从 tgz 安装的 `@wthud/dsh-mcp@1.0.0-rc.2`，实测 `mcp__wthud__list_styles` 正常返回（stylesDir 指向 `wt-hud-test\data\configs\styles`）；本机开发用 `%USERPROFILE%\.wthud\home.txt` 指向 `wt-hud-test`。
-- RC.2 发布材料新增 `wthud-dsh-mcp-1.0.0-rc.2.tgz`（随 `dist/release-v1.0.0-rc.2`）；`RELEASE_NOTES_v1.0.0-rc.2.md` 增补 DSH 插件章节与哈希；`npm publish --access public --tag next` 待维护者登录并创建 `@wthud` npm scope 后手动执行（当前机器未登录 npm、scope 未创建，未发布到 npm）。
+- RC.2 发布材料新增 `wthud-dsh-mcp-1.0.0-rc.2.tgz`（随 `dist/release-v1.0.0-rc.2`）；`RELEASE_NOTES_v1.0.0-rc.2.md` 增补 DSH 插件章节与哈希；**已发布到 npm：`@wthud/dsh-mcp@1.0.0-rc.2`**（发布账号 acc2007 / `@wthud` org；`next` 与 `latest` 当前均指向 rc.2；注册表 tarball SHA-256 与 Release tgz 一致）。
 - 不重建 WtHud 便携 zip/setup（哈希不变）；DSH 包独立附件发布。
 
 ## Unreleased — FFR AHRS 源标识移到左下角

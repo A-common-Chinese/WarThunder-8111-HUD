@@ -89,7 +89,7 @@ DSH（DeepSeek Harness）侧的 MCP 接入整理为独立 npm bundle，**名称 
 - 动态路径解析：`cordis.patch.yml` 用 Loader `!!js` 在加载时定位 WtHud 根目录：`%WTHUD_HOME%` → `%USERPROFILE%\.wthud\home.txt` → `%LocalAppData%\Programs\WtHud`（安装器默认）→ `%ProgramFiles%\WtHud`；按便携版（`data\` / `portable.flag`）或安装器版自动生成 `--data/--drafts/--styles/--runtime/--workspace`。便携版用户设 `WTHUD_HOME`（或写覆盖文件）后重启 DSH。
 - 安装（npm）：`plugin_manager { action: "install_bundle", target: "@wthud/dsh-mcp@1.0.0-rc.2" }`，或 DSH **Plugins → Add plugin** 输入 `@wthud/dsh-mcp@1.0.0-rc.2`（预发布走 `next` 标签，请固定版本）。
 - 离线：下载本 Release 的 `wthud-dsh-mcp-1.0.0-rc.2.tgz`，Plugins → Add plugin 选 tarball，或 `install_bundle` target 指向该 `.tgz` 绝对路径。**本机已用 tgz 安装并验证** `mcp__wthud__list_styles` 正常（`@wthud/dsh-mcp@1.0.0-rc.2`，DSH profile 从旧 `@local/wthud-mcp` 迁移）。
-- 维护者发布（需手动）：先登录 npm 并确保 `@wthud` npm org/scope 存在，然后在 `integrations/dsh/wthud-mcp/` 执行 `npm publish --access public --tag next`（预发布不要移动 `latest`）；本机当前 `npm whoami` 未登录、`@wthud` scope 在 npm 尚未创建，因此**尚未发布到 npm**，仅完成了 `.tgz` 打包与 Release 附件准备。
+- npm 已发布：**`@wthud/dsh-mcp@1.0.0-rc.2`** → https://www.npmjs.com/package/@wthud/dsh-mcp （发布账号 `acc2007`，为 `@wthud` npm org owner；`next` 与 `latest` 当前都指向 `1.0.0-rc.2`，安装请固定版本 `@wthud/dsh-mcp@1.0.0-rc.2` 或 `@next`；如需 `latest` 保持稳定，可在 npm 删除 `latest` dist-tag）。注册表 tarball SHA-256 = `A98D1D0C5ECC48A9334B02A7403A969F2556BA23BF0154F6238762DA983313EC`，与 Release 附件 tgz 完全一致。
 - 安全边界与工具列表见包内 README / DETAIL；草稿写入 `mcp-drafts`，`apply_draft(confirm:true)` 先备份。
 
 ## 6. 其它修复与规则
@@ -115,7 +115,7 @@ DSH（DeepSeek Harness）侧的 MCP 接入整理为独立 npm bundle，**名称 
 - 便携包内 `WtHud.exe selftest` **887/887 PASS**；便携包与安装器由 `scripts/build-release.ps1 -Version 1.0.0-rc.2` 生成。
 - 构建日志：`build-1.0.0-rc.2.log`（随 Release 附件归档）。
 - 预览：`FFR-41MR-preview.png`（本 Release 附件；已含 −70° 机场环、EDGE 样式、左下 AHRS 标识与当前状态）。
-- DSH MCP 插件：`wthud-dsh-mcp-1.0.0-rc.2.tgz`（`@wthud/dsh-mcp@1.0.0-rc.2`）已打包，并在本机 DSH 0.3.0-rc.4 从 tgz 实际安装验证通过（`list_styles` 返回正常）；npm 正式发布待维护者执行。
+- DSH MCP 插件：`@wthud/dsh-mcp@1.0.0-rc.2` 已发布到 npm（`npm view @wthud/dsh-mcp@1.0.0-rc.2` 正常；注册表 tarball SHA-256 与 Release 附件 `wthud-dsh-mcp-1.0.0-rc.2.tgz` 一致），并在本机 DSH 0.3.0-rc.4 从 tgz 实际安装验证通过（`list_styles` 返回正常）。
 
 ## 9. 从 rc.1 / 0.7.4 升级
 
