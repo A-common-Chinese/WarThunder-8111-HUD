@@ -1,3 +1,8 @@
+## Unreleased — FFR 机场/边缘箭头半径翻倍
+
+- `sci.airfield` 三个箭头（友军、敌军、EDGE）`distanceDeg` 6.5° → **13.0°**（r 加倍）；原点/倾斜/乘数/尺寸/闪烁等不变。
+- 预览 `ffr-airfield-est.png`、`ffr-edge.png`、`ffr-airfield-aim.png` 已刷新；不打包。
+
 ﻿## Unreleased — FFR 机场环 -70°、敌军高频闪烁、地图边缘告警
 
 - **FFR `sci.airfield` 倾斜**：`tiltX` 85° → **-70°**（负号；基准仍平行屏幕）；`tiltRollMultiplier=1.2` 保留，作为防止侧向箭头压扁的兜底（负倾斜下补偿公式通用）。
