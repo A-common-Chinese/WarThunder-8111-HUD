@@ -115,6 +115,16 @@ public static partial class HudDraw
             if (sweep > 0) return Norm(a - Norm(start)) <= sweep + 1e-6;
             return Norm(Norm(start) - a) <= -sweep + 1e-6;
         }
+        // For a non-wrapping tape (wrap=0) the value→angle map is used without
+        // modulo: a tick may only appear in the single visible angle window.
+        // Using the modular check here would alias every 360°/anglePerUnit values
+        // (e.g. speed ticks 0, 450, 900, 1350, 1800 all landing on the left arc).
+        bool VisibleRaw(double angle)
+        {
+            if (Math.Abs(sweep) >= 359.999) return true;
+            if (sweep > 0) return angle >= start - 1e-6 && angle <= start + sweep + 1e-6;
+            return angle <= start + 1e-6 && angle >= start + sweep - 1e-6;
+        }
         (double X, double Y, double Depth, double OutX, double OutY) Point(double angle)
         {
             var r = angle * Math.PI / 180.0;
@@ -190,7 +200,7 @@ public static partial class HudDraw
             {
                 if (t < spec.Min - 1e-6 || t > spec.Max + 1e-6) continue;
                 var angle = spec.CurrentAngleDeg + (t - spec.Value) * anglePerUnit;
-                if (!Visible(angle)) continue;
+                if (!VisibleRaw(angle)) continue;
                 ticks.Add((t, angle, KindOf(t)));
             }
         }

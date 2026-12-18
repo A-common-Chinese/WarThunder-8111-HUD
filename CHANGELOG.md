@@ -1,3 +1,9 @@
+## Unreleased — 环形航向/速度/高度带改圆环 + RingTape 非循环刻度防别名
+
+- 修复 `RingTape` 非循环模式（`wrap=0`）的刻度别名：此前 tick 循环会按 `360°/|anglePerUnit|` 周期性把远处数值重新映射进可见弧（如速度 930 与 1080、高度 3400 与 13400 等叠字）；现在 `wrap=0` 只接受单次原始角度窗口 `visibleStartDeg..visibleEndDeg` 内的刻度，不取模。`HudRingTapeSpec.Wrap` 默认仍 360（循环带）；速度/高度这类非循环带必须显式 `wrap=0`。
+- 草稿 `sci.heading.tape` / `sci.speed.tape` / `sci.alt.tape` 从 `ArcTape` 改为 **`RingTape`** 真圆环（`deflectionPx = 2×radiusDeg×16`，圆心/半径/可见扇区按原弧位置匹配）：heading 46.3° 圆、visible 68.5..111.5、current 90、anglePerUnit -3.583；speed 45.6° 圆、visible 160..200、current 180、anglePerUnit -0.8；alt 45.6° 圆、visible -20..20、current 0、anglePerUnit +0.0714；均 `tickHorizontal=false` 径向向内、标签在外、无环线/值框；`wrap`: heading 36，speed/alt 0；保留原 heading caret 为 `sci.heading.marker` Polyline。
+- 验证：selftest 823/823（新增非循环 tape 防别名断言：5 个标签 890..930、无 1080/10、线段 <90）；草稿 validate errors/warnings 空；预览 `draft-final-preview.png`（prims=626）恢复干净标签。
+
 ## Unreleased — RingTape 随机体姿态滚转（rotationExpression）
 
 - `HudPresentationLayer.AddRingTape` 读取 `rotationExpression`，把整组 RingTape 图元绕 unit 原点（环心）旋转（文字位置旋转、字形保持正立）；`HudGeometry` legacy `ringTape` 也应用 `rotation`。`KnownDataKeys` / guide 增加 `rotationExpression`、`offsetXExpression`、`offsetYExpression`、`scaleExpression`。

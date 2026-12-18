@@ -376,3 +376,10 @@ $env:WT_PREVIEW_G="1.1"; $env:WT_PREVIEW_MACH="1.1"; $env:WT_PREVIEW_TAS="1360";
 - 数据键：`Circle.filled`、`Box.filled`、`Polyline.filled`（`true/false` 或 `1/0`）；旧自定义图元 `shape=circle/box/polyline` 支持 `filled` 参数（1/0），编辑器 Inspector 通用行「填充面（1/0）」。
 - `HudDraw.Tape` 的固定指针三角形（`Filled=true`）现在显示为实心；其他既有图元默认未开启 `filled`，不受影响。
 - 验证：selftest 821/821（`fill:` 断言检查 Circle/Box/闭合 Polyline 的 `Filled` 传播、开折线不填充）；MCP draft `fill-test` 预览 `fill-preview2.png` 可见实心圆、实心矩形、实心五边形与对应描边对比。
+
+
+## 10. RingTape 非循环带（`wrap=0`）的可见窗口
+
+`wrap=0` 时值→角度不做循环：tick 只出现在 `visibleStartDeg..visibleEndDeg` 的**单次原始角度窗口**内（不按 360° 取模）。否则当 `360°/|anglePerUnitDeg|` 小于值域跨度时，远处数值会周期性别名到可见弧上造成叠字（例如速度 930 与 1080 同现、高度 3400 与 13400 同现）。循环带（heading 等 `wrap>0`）仍按 wrap 取模。
+
+scifi 草稿的 `sci.heading/speed/alt.tape` 已转为 `RingTape` 真圆环（`deflectionPx=2×radius×pxPerDeg`），匹配原弧的中心/半径/可见扇区：heading radius 46.3° visible 68.5..111.5 current 90 anglePerUnit -3.583 wrap 36；speed radius 45.6° visible 160..200 current 180 anglePerUnit -0.8 wrap 0；alt radius 45.6° visible -20..20 current 0 anglePerUnit +0.0714 wrap 0；`tickHorizontal=false`、`tickDirection=-1`、`labelDirection=1`、`showSpine/showValue=false`、`hideCurrentLabel=false`；heading 尖角保留为 `sci.heading.marker` Polyline。

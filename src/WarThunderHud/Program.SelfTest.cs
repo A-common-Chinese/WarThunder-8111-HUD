@@ -5279,6 +5279,28 @@ public static partial class Program
             && Math.Abs(rolledValue.Points[0].Y - expectY) < 0.05
             && Math.Abs(rolledValue.FontSize - flatValue.FontSize) < 0.01);
 
+        // A non-wrapping tape (speed/alt style) must only draw the single visible
+        // angle window; values 360°/anglePerUnit away must NOT alias into the arc.
+        var speedRingPrims = new List<HudPrim>();
+        HudDraw.RingTape(speedRingPrims, new HudRingTapeSpec
+        {
+            CenterX = 1008, CenterY = 366, RadiusPx = 45.6 * 16, DeflectionPx = 45.6 * 32,
+            VisibleStartDeg = 160, VisibleEndDeg = 200, CurrentAngleDeg = 180,
+            AnglePerUnitDeg = -0.8, Value = 912, Wrap = 0, Min = 0, Max = 2000,
+            TickStep = 1, LabelStep = 10, MajorTickStep = 10,
+            TickLenPx = 0.9 * 16, MajorTickLenPx = 1.25 * 16,
+            TickHorizontal = false, TickDirection = -1, LabelDirection = 1,
+            LabelGapPx = 0.7 * 16, LabelAlign = HudAlign.Right,
+            ShowSpine = false, ShowValue = false, HideCurrentLabel = false, Glow = false,
+            Perspective = 0, FarFade = 0, FontSize = 20,
+        });
+        var speedRingLabels = speedRingPrims.Where(p => p.Kind == HudPrimKind.Text).Select(p => p.Text).ToList();
+        Check("ringTape: non-wrapping tape does not alias values every 360°/anglePerUnit",
+            speedRingLabels.Count >= 4 && speedRingLabels.Count <= 6
+            && speedRingLabels.Contains("910") && speedRingLabels.Contains("930")
+            && !speedRingLabels.Contains("1080") && !speedRingLabels.Contains("10")
+            && speedRingPrims.Count(p => p.Kind == HudPrimKind.Line) < 90);
+
         var leftLabelPrims = new List<HudPrim>();
         HudDraw.RingTape(leftLabelPrims, new HudRingTapeSpec
         {
