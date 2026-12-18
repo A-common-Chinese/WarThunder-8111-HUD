@@ -67,16 +67,26 @@ public static class OfficialStyleApplier
     /// <summary>Official-style shortcut: same folder importer used by custom layouts.</summary>
     public static StyleApplyResult Apply(string tag, string dataDir)
     {
-        var isNewLayout = tag == "布局2";
-        var styleName = isNewLayout ? "布局2" : "布局1";
+        var isNewLayout = tag is "布局2" or "FFR-41MR";
+        var styleName = tag switch
+        {
+            "FFR-41MR" => "FFR-41MR",
+            "布局2" => "布局2",
+            _ => "布局1",
+        };
         var color = tag.StartsWith("布局1:", StringComparison.Ordinal) ? tag["布局1:".Length..] : "绿色";
         var styleDir = FindStyleDirectory(styleName, dataDir);
         if (styleDir is null)
             return new StyleApplyResult { Ok = false, Message = "找不到官方风格目录：configs\\styles\\" + styleName };
-        var title = isNewLayout ? "布局2 · 目标（新布局）" : "布局1 · 经典（引擎迁移）· " + color;
+        var title = tag switch
+        {
+            "FFR-41MR" => "FFR-41MR · 科幻三环",
+            "布局2" => "布局2 · 目标（新布局）",
+            _ => "布局1 · 经典（引擎迁移）· " + color,
+        };
         var result = ImportFolder(styleDir, dataDir, isNewLayout ? null : color, "style", preserveFeatures: !isNewLayout);
         return result.Ok
-            ? result with { StyleTitle = title, Message = "已切换为「" + title + "」", ProjectName = isNewLayout ? "布局2" : "布局1 · " + color }
+            ? result with { StyleTitle = title, Message = "已切换为「" + title + "」", ProjectName = tag switch { "FFR-41MR" => "FFR-41MR", "布局2" => "布局2", _ => "布局1 · " + color } }
             : result;
     }
 

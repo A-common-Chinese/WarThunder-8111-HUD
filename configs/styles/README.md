@@ -7,10 +7,12 @@
 |---|---|---|---|
 | 布局1（经典风格 · 引擎迁移） | 旧版布局 + `legacyEngine` 全量引擎路径 | `布局1/hud-layout.json`、`hud-features.json`、`colors/布局1 {绿色,紫色,黄色}.wthud-color.json` | `布局1/布局1-{绿色,紫色,黄色}.png` |
 | 布局2（目标风格） | 1.0 工程三件套（新引擎） | `布局2/hud-layout.hudlayout`、`hud-modules.hudmodules`、`hud-color.hudcolor` | `布局2/preview.png` |
+| **FFR-41MR（新官方 · 科幻三环）** | 1.0 工程三件套 + `hud-features.json`（关闭旧引擎 FPM） | `FFR-41MR/hud-layout.hudlayout`、`hud-modules.hudmodules`、`hud-color.hudcolor`、`hud-features.json` | `FFR-41MR/preview.png` |
 
 - 布局1：老 HUD 现役布局，走 `legacyEngine`；与旧渲染器 diff 0；保留旧版完整功能与旧三套颜色。
 - 布局2：新三件套，含三环、击落播报、瞄准布局、俯仰梯裁剪、镜像条带；`uiScale 0.65`。
-- 两套形态不同，**不要混放**：布局1 是旧版数据目录；布局2 是 1.0 数据目录。
+- FFR-41MR：参考科幻三环 HUD 的定制官方布局——顶部半环航向、左右纵向立体环（IAS/ALT，4.5°/45° 对称）、外置俯仰梯、只滚转地平线、FPM、右下燃油环表、超速/AOA/失速/下降率告警变色；7 placements / 7 modules / 38 units。详见 `FFR-41MR/README.md`。
+- 形态不同，**不要混放**：布局1 是旧版数据目录；布局2 / FFR-41MR 是 1.0 数据目录。
 - `hud-config.json`（按键/玩家名/击落播报开关）不属于风格文件，不会被覆盖。
 - 编辑器统一用「导入布局」入口（顶部按钮 / `文件 → 导入布局…`）：官方布局和自定义布局是同一套配置；
   文件名不必是标准名（按后缀/内容识别）；想基于官方另做自己的 HUD，用 `文件 → 新建 HUD 项目…`；

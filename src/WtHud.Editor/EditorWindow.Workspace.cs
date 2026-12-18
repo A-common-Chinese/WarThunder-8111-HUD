@@ -115,7 +115,7 @@ public sealed partial class EditorWindow
         panel.Children.Add(new TextBlock
         {
             Text = "新项目会写入独立的数据目录，不影响当前项目。\n" +
-                   "来源可以是空白、当前布局副本、官方布局1/2、或任意布局文件夹；旧布局会在新项目里转换为 1.0 工程。\n" +
+                   "来源可以是空白、当前布局副本、官方布局1/2/FFR-41MR、或任意布局文件夹；旧布局会在新项目里转换为 1.0 工程。\n" +
                    "新项目会继承当前 hud-config.json（按键/玩家名/击落播报）和当前自定义 MFD/变量/单元/功能（来源里已有的不覆盖）。",
             Foreground = EditorUi.Muted,
             TextWrapping = TextWrapping.Wrap,
@@ -138,6 +138,7 @@ public sealed partial class EditorWindow
         {
             new BaseChoice("empty", "空白 1.0 工程（没有预置布局）"),
             new BaseChoice("current", "当前布局副本（含当前模式，旧布局会转为 1.0）"),
+            new BaseChoice("style:FFR-41MR", "官方 FFR-41MR · 科幻三环（新布局）"),
             new BaseChoice("style:布局2", "官方 布局2 · 目标（新布局）"),
             new BaseChoice("style:布局1:绿色", "官方 布局1 · 经典（绿色，转换为 1.0）"),
             new BaseChoice("style:布局1:紫色", "官方 布局1 · 经典（紫色，转换为 1.0）"),
@@ -292,8 +293,8 @@ public sealed partial class EditorWindow
         else if (baseKey.StartsWith("style:", StringComparison.Ordinal))
         {
             var spec = baseKey["style:".Length..];
-            var isNew = spec == "布局2";
-            var styleName = isNew ? "布局2" : "布局1";
+            var isNew = spec is "布局2" or "FFR-41MR";
+            var styleName = spec.StartsWith("布局1", StringComparison.Ordinal) ? "布局1" : spec;
             var color = spec.StartsWith("布局1:", StringComparison.Ordinal) ? spec["布局1:".Length..] : null;
             var styleDir = OfficialStyleApplier.FindStyleDirectory(styleName, current);
             if (styleDir is null) throw new DirectoryNotFoundException("找不到官方风格目录：" + styleName);

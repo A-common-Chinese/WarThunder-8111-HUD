@@ -1,0 +1,169 @@
+{
+  "wthud": {
+    "format": "layout",
+    "version": 2,
+    "data": {
+      "schemaVersion": 2,
+      "kind": "wthud-layout",
+      "name": "FFR-41MR",
+      "description": "FFR-41MR 科幻三环 HUD：顶部半环航向、左右纵向立体环（IAS/ALT，对称 4.5°/45°）、外置俯仰梯、只滚转地平线、FPM、右下燃油环表、超速/AOA/失速/下降率四类告警变色。",
+      "uiScale": 1,
+      "groups": {
+        "top": {
+          "anchor": "TopCenter",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "scaleMode": "Uniform",
+          "regions": {}
+        },
+        "middle": {
+          "anchor": "Center",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "scaleMode": "Uniform",
+          "regions": {}
+        },
+        "bottom": {
+          "anchor": "BottomCenter",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "scaleMode": "Uniform",
+          "regions": {}
+        }
+      },
+      "profiles": [
+        {
+          "id": "default",
+          "match": [
+            "*"
+          ],
+          "groups": {},
+          "modules": {}
+        }
+      ],
+      "placements": [
+        {
+          "id": "sci.heading",
+          "module": "sci.heading",
+          "group": "middle",
+          "space": "parent",
+          "anchor": "Center",
+          "widthDeg": 0,
+          "heightDeg": 0,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "order": 100,
+          "enabled": true
+        },
+        {
+          "id": "sci.speed",
+          "module": "sci.speed",
+          "group": "middle",
+          "space": "parent",
+          "anchor": "Center",
+          "widthDeg": 0,
+          "heightDeg": 0,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "order": 110,
+          "enabled": true
+        },
+        {
+          "id": "sci.alt",
+          "module": "sci.alt",
+          "group": "middle",
+          "space": "parent",
+          "anchor": "Center",
+          "widthDeg": 0,
+          "heightDeg": 0,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "order": 120,
+          "enabled": true
+        },
+        {
+          "id": "sci.reticle",
+          "module": "sci.reticle",
+          "group": "middle",
+          "space": "parent",
+          "anchor": "Center",
+          "widthDeg": 0,
+          "heightDeg": 0,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "order": 130,
+          "enabled": true
+        },
+        {
+          "id": "sci.pitch",
+          "module": "sci.pitch",
+          "group": "middle",
+          "space": "parent",
+          "anchor": "Center",
+          "widthDeg": 0,
+          "heightDeg": 0,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "order": 140,
+          "enabled": true
+        },
+        {
+          "id": "sci.fpm",
+          "module": "sci.fpm",
+          "group": "middle",
+          "space": "parent",
+          "anchor": "Center",
+          "widthDeg": 0,
+          "heightDeg": 0,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "order": 145,
+          "enabled": true
+        },
+        {
+          "id": "sci.fuel",
+          "module": "sci.fuel",
+          "group": "middle",
+          "space": "parent",
+          "anchor": "Center",
+          "widthDeg": 0,
+          "heightDeg": 0,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "order": 160,
+          "enabled": true
+        }
+      ]
+    }
+  }
+}

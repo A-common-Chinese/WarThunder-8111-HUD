@@ -1,0 +1,1133 @@
+{
+  "wthud": {
+    "format": "modules",
+    "version": 2,
+    "data": {
+      "schemaVersion": 2,
+      "kind": "wthud-modules",
+      "modules": {
+        "sci.heading": {
+          "id": "sci.heading",
+          "name": "顶弧航向带",
+          "description": "参考图顶部弧形航向刻度：无脊线、刻度朝内、15..27 标签、中心 caret、两端渐隐",
+          "kind": "units",
+          "feature": "",
+          "parameters": {},
+          "units": [
+            {
+              "id": "sci.heading.tape",
+              "source": "sci.heading",
+              "role": "Readout",
+              "primitive": "RingTape",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 0,
+                "offsetYDeg": -16.25,
+                "scale": 1
+              },
+              "data": {
+                "radiusDeg": "4",
+                "deflectionPx": "440",
+                "visibleStartDeg": "0",
+                "visibleEndDeg": "180",
+                "currentAngleDeg": "90",
+                "valueAngleDeg": "90",
+                "valueOffsetX": "0",
+                "valueOffsetY": "0",
+                "anglePerUnitDeg": "-10",
+                "valueExpression": "heading/10-6.5",
+                "wrap": "36",
+                "min": "0",
+                "max": "36",
+                "tickStep": "0.6",
+                "labelStep": "3",
+                "majorTickStep": "6",
+                "tickLenDeg": "0.55",
+                "majorTickLenDeg": "0.95",
+                "tickHorizontal": "false",
+                "tickDirection": "1",
+                "labelDirection": "-1",
+                "valueDirection": "1",
+                "labelGapDeg": "0.5",
+                "fontScale": "1.1",
+                "labelFormat": "0",
+                "labelAlign": "center",
+                "lineWidth": "2.2",
+                "tickLineWidth": "1.5",
+                "showSpine": "false",
+                "showTicks": "true",
+                "showLabels": "true",
+                "showValue": "false",
+                "valueBox": "false",
+                "hideCurrentLabel": "false",
+                "perspective": "0",
+                "farFade": "0",
+                "glow": "true",
+                "glowWidth": "2.2",
+                "glowAlpha": "0.12",
+                "glowLayers": "2",
+                "tickOrientation": "angle",
+                "tickAngleDeg": "90"
+              },
+              "color": "#F8D6FCF4"
+            },
+            {
+              "id": "sci.heading.marker",
+              "source": "sci.heading",
+              "role": "Marker",
+              "primitive": "Polyline",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 0,
+                "offsetYDeg": -19.0,
+                "scale": 1
+              },
+              "data": {
+                "points": "-0.62,0.38; 0,-0.34; 0.62,0.38",
+                "closed": "false",
+                "lineWidth": "2.0",
+                "glow": "true",
+                "glowWidth": "2.0",
+                "glowAlpha": "0.11"
+              },
+              "color": "#F8D6FCF4"
+            },
+            {
+              "id": "sci.heading.caption",
+              "source": "sci.heading",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 0.0,
+                "offsetYDeg": -12.0,
+                "scale": 1
+              },
+              "data": {
+                "fontScale": "0.86",
+                "align": "center",
+                "fontWeight": "Bold",
+                "textExpression": "\"HDG\""
+              },
+              "color": "#D8E8FFF4"
+            }
+          ]
+        },
+        "sci.speed": {
+          "id": "sci.speed",
+          "name": "左弧速度带",
+          "description": "参考图左浅弧速度带：圆心(23°,0.4°)、R45.6°、刻度朝内、10 单位标签、圆角值框 912",
+          "kind": "units",
+          "feature": "",
+          "parameters": {},
+          "units": [
+            {
+              "id": "sci.speed.tape",
+              "source": "sci.speed",
+              "role": "Readout",
+              "primitive": "RingTape",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": -18.9125,
+                "offsetYDeg": -0.778,
+                "scale": 1
+              },
+              "data": {
+                "radiusDeg": "12",
+                "deflectionPx": "64",
+                "visibleStartDeg": "45",
+                "visibleEndDeg": "315",
+                "currentAngleDeg": "180",
+                "valueAngleDeg": "180",
+                "valueOffsetX": "0",
+                "valueOffsetY": "0",
+                "anglePerUnitDeg": "-2.25",
+                "valueExpression": "ias",
+                "wrap": "0",
+                "min": "0",
+                "max": "3000",
+                "tickStep": "2",
+                "labelStep": "20",
+                "majorTickStep": "20",
+                "tickLenDeg": "0.9",
+                "majorTickLenDeg": "1.45",
+                "tickHorizontal": "false",
+                "tickDirection": "1",
+                "labelDirection": "1",
+                "valueDirection": "1",
+                "labelGapDeg": "0.2",
+                "fontScale": "1.28",
+                "labelFormat": "0",
+                "labelAlign": "center",
+                "lineWidth": "2.2",
+                "tickLineWidth": "1.5",
+                "showSpine": "false",
+                "showTicks": "true",
+                "showLabels": "true",
+                "showValue": "false",
+                "valueBox": "false",
+                "hideCurrentLabel": "false",
+                "perspective": "0",
+                "farFade": "0",
+                "glow": "true",
+                "glowWidth": "2.2",
+                "glowAlpha": "0.12",
+                "glowLayers": "2",
+                "tickOrientation": "horizontal",
+                "majorTickLineWidth": "2.2",
+                "colorExpression": "alert_overspeed ? '#FFFF3B3B' : '#F8D6FCF4'"
+              }
+            },
+            {
+              "id": "sci.speed.fill",
+              "source": "sci.speed",
+              "role": "Decoration",
+              "primitive": "Box",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": -25.0,
+                "offsetYDeg": -0.79,
+                "scale": 1
+              },
+              "data": {
+                "halfWidthDeg": "3.6",
+                "halfHeightDeg": "0.844",
+                "filled": "true",
+                "lineWidth": "0"
+              },
+              "color": "#EE12161A"
+            },
+            {
+              "id": "sci.speed.frame",
+              "source": "sci.speed",
+              "role": "Decoration",
+              "primitive": "Box",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": -25,
+                "offsetYDeg": -0.79,
+                "scale": 1
+              },
+              "data": {
+                "halfWidthDeg": "3.78",
+                "halfHeightDeg": "0.9",
+                "lineWidth": "2",
+                "glow": "1",
+                "glowWidth": "2.0",
+                "glowAlpha": "0.12",
+                "colorExpression": "alert_overspeed ? '#FFFF3B3B' : '#F2E4FCF2'"
+              }
+            },
+            {
+              "id": "sci.speed.value",
+              "source": "sci.speed",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": -24.94,
+                "offsetYDeg": -0.79,
+                "scale": 1
+              },
+              "data": {
+                "textExpression": "fmt(ias,0)",
+                "fontScale": "1.65",
+                "align": "center",
+                "fontWeight": "Bold",
+                "colorExpression": "alert_overspeed ? '#FFFF3B3B' : '#FFE2FDEE'"
+              }
+            },
+            {
+              "id": "sci.speed.pointer",
+              "source": "sci.speed",
+              "role": "Decoration",
+              "primitive": "Polyline",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": -20.913,
+                "offsetYDeg": -0.778,
+                "scale": 1
+              },
+              "data": {
+                "points": "0,0; 0.815,-0.515; 0.815,0.472",
+                "closed": "1",
+                "filled": "1",
+                "lineWidth": "2.2",
+                "glow": "1",
+                "glowWidth": "1.8",
+                "glowAlpha": "0.12",
+                "colorExpression": "alert_overspeed ? '#FFFF3B3B' : '#FFE6FFF4'"
+              }
+            },
+            {
+              "id": "sci.speed.accent0",
+              "source": "sci.speed",
+              "role": "Decoration",
+              "primitive": "Line",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": -22.97,
+                "offsetYDeg": -1.69,
+                "scale": 1
+              },
+              "data": {
+                "dxDeg": "1.42",
+                "dyDeg": "0",
+                "lineWidth": "3.4",
+                "glow": "1",
+                "glowWidth": "2.0",
+                "glowAlpha": "0.15",
+                "colorExpression": "alert_overspeed ? '#FFFF3B3B' : '#FFE4FFF4'"
+              }
+            },
+            {
+              "id": "sci.speed.accent1",
+              "source": "sci.speed",
+              "role": "Decoration",
+              "primitive": "Line",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": -22.97,
+                "offsetYDeg": 0.11,
+                "scale": 1
+              },
+              "data": {
+                "dxDeg": "1.42",
+                "dyDeg": "0",
+                "lineWidth": "3.4",
+                "glow": "1",
+                "glowWidth": "2.0",
+                "glowAlpha": "0.15",
+                "colorExpression": "alert_overspeed ? '#FFFF3B3B' : '#FFE4FFF4'"
+              }
+            },
+            {
+              "id": "sci.speed.caption",
+              "source": "sci.speed",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": -25.0,
+                "offsetYDeg": -2.42,
+                "scale": 1
+              },
+              "data": {
+                "fontScale": "0.86",
+                "align": "center",
+                "fontWeight": "Bold",
+                "textExpression": "\"IAS\"",
+                "colorExpression": "alert_overspeed ? '#FFFF3B3B' : '#D8E8FFF4'"
+              }
+            }
+          ]
+        },
+        "sci.alt": {
+          "id": "sci.alt",
+          "name": "右弧高度带",
+          "description": "参考图右浅弧高度带：圆心(-23.5°,0.4°)、R45.6°、刻度朝内、100 单位标签、圆角值框 3520",
+          "kind": "units",
+          "feature": "",
+          "parameters": {},
+          "units": [
+            {
+              "id": "sci.alt.tape",
+              "source": "sci.alt",
+              "role": "Readout",
+              "primitive": "RingTape",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 18.4,
+                "offsetYDeg": -0.778,
+                "scale": 1
+              },
+              "data": {
+                "radiusDeg": "12",
+                "deflectionPx": "64",
+                "visibleStartDeg": "-135",
+                "visibleEndDeg": "135",
+                "currentAngleDeg": "0",
+                "valueAngleDeg": "0",
+                "valueOffsetX": "0",
+                "valueOffsetY": "0",
+                "anglePerUnitDeg": "0.45",
+                "valueExpression": "alt",
+                "wrap": "0",
+                "min": "0",
+                "max": "30000",
+                "tickStep": "10",
+                "labelStep": "100",
+                "majorTickStep": "100",
+                "tickLenDeg": "0.9",
+                "majorTickLenDeg": "1.25",
+                "tickHorizontal": "false",
+                "tickDirection": "1",
+                "labelDirection": "1",
+                "valueDirection": "1",
+                "labelGapDeg": "0.2",
+                "fontScale": "1.28",
+                "labelFormat": "0",
+                "labelAlign": "center",
+                "lineWidth": "2.2",
+                "tickLineWidth": "1.5",
+                "showSpine": "false",
+                "showTicks": "true",
+                "showLabels": "true",
+                "showValue": "false",
+                "valueBox": "false",
+                "hideCurrentLabel": "false",
+                "perspective": "0",
+                "farFade": "0",
+                "glow": "true",
+                "glowWidth": "2.2",
+                "glowAlpha": "0.12",
+                "glowLayers": "2",
+                "tickOrientation": "horizontal",
+                "colorExpression": "alert_sinkrate ? '#FFFF3B3B' : '#F8D6FCF4'"
+              }
+            },
+            {
+              "id": "sci.alt.fill",
+              "source": "sci.alt",
+              "role": "Decoration",
+              "primitive": "Box",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 24.82,
+                "offsetYDeg": -0.79,
+                "scale": 1
+              },
+              "data": {
+                "halfWidthDeg": "4.34",
+                "halfHeightDeg": "0.844",
+                "filled": "true",
+                "lineWidth": "0"
+              },
+              "color": "#EE12161A"
+            },
+            {
+              "id": "sci.alt.frame",
+              "source": "sci.alt",
+              "role": "Decoration",
+              "primitive": "Box",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 24.82,
+                "offsetYDeg": -0.78,
+                "scale": 1
+              },
+              "data": {
+                "halfWidthDeg": "4.375",
+                "halfHeightDeg": "0.9",
+                "lineWidth": "2",
+                "glow": "1",
+                "glowWidth": "2.0",
+                "glowAlpha": "0.12",
+                "colorExpression": "alert_sinkrate ? '#FFFF3B3B' : '#F4FFFFF4'"
+              }
+            },
+            {
+              "id": "sci.alt.value",
+              "source": "sci.alt",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 24.88,
+                "offsetYDeg": -0.78,
+                "scale": 1
+              },
+              "data": {
+                "textExpression": "fmt(alt,0)",
+                "fontScale": "1.65",
+                "align": "center",
+                "fontWeight": "Bold",
+                "colorExpression": "alert_sinkrate ? '#FFFF3B3B' : '#FFFFFEF2'"
+              }
+            },
+            {
+              "id": "sci.alt.pointer",
+              "source": "sci.alt",
+              "role": "Decoration",
+              "primitive": "Polyline",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 20.398,
+                "offsetYDeg": -0.778,
+                "scale": 1
+              },
+              "data": {
+                "points": "0,0; -0.815,-0.515; -0.815,0.472",
+                "closed": "1",
+                "filled": "1",
+                "lineWidth": "2.2",
+                "glow": "1",
+                "glowWidth": "1.8",
+                "glowAlpha": "0.12",
+                "colorExpression": "alert_sinkrate ? '#FFFF3B3B' : '#FFFFFEF4'"
+              }
+            },
+            {
+              "id": "sci.alt.accent0",
+              "source": "sci.alt",
+              "role": "Decoration",
+              "primitive": "Line",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 20.65,
+                "offsetYDeg": -1.68,
+                "scale": 1
+              },
+              "data": {
+                "dxDeg": "1.42",
+                "dyDeg": "0",
+                "lineWidth": "3.4",
+                "glow": "1",
+                "glowWidth": "2.0",
+                "glowAlpha": "0.15",
+                "colorExpression": "alert_sinkrate ? '#FFFF3B3B' : '#FFFFFEF4'"
+              }
+            },
+            {
+              "id": "sci.alt.accent1",
+              "source": "sci.alt",
+              "role": "Decoration",
+              "primitive": "Line",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 20.65,
+                "offsetYDeg": 0.12,
+                "scale": 1
+              },
+              "data": {
+                "dxDeg": "1.42",
+                "dyDeg": "0",
+                "lineWidth": "3.4",
+                "glow": "1",
+                "glowWidth": "2.0",
+                "glowAlpha": "0.15",
+                "colorExpression": "alert_sinkrate ? '#FFFF3B3B' : '#FFFFFEF4'"
+              }
+            },
+            {
+              "id": "sci.alt.caption",
+              "source": "sci.alt",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 25.0,
+                "offsetYDeg": -2.42,
+                "scale": 1
+              },
+              "data": {
+                "fontScale": "0.86",
+                "align": "center",
+                "fontWeight": "Bold",
+                "textExpression": "\"ALT\"",
+                "colorExpression": "alert_sinkrate ? '#FFFF3B3B' : '#D8E8FFF4'"
+              }
+            }
+          ]
+        },
+        "sci.reticle": {
+          "id": "sci.reticle",
+          "name": "中心 W 与地平线",
+          "description": "去掉参考图中央圆环准星；改为固定 W 型中心标记 + 随 pitch/bank 的左右地平线段（W 固定，地平线旋转/上下移动）。",
+          "kind": "units",
+          "feature": "",
+          "parameters": {},
+          "units": [
+            {
+              "id": "sci.reticle.w",
+              "source": "sci.reticle",
+              "role": "Guidance",
+              "primitive": "Polyline",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 0,
+                "offsetYDeg": 0,
+                "scale": 1
+              },
+              "data": {
+                "points": "-3.6,-0.35; -1.8,-0.35; -0.95,0.55; 0,-0.65; 0.95,0.65; 1.8,-0.35; 3.6,-0.35",
+                "closed": "false",
+                "lineWidth": "2.6",
+                "glow": "true",
+                "glowWidth": "2.2",
+                "glowAlpha": "0.13"
+              },
+              "color": "#F2F4FFFA"
+            },
+            {
+              "id": "sci.horizon.left",
+              "source": "sci.reticle",
+              "role": "Guidance",
+              "primitive": "Polyline",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 0,
+                "offsetYDeg": 0,
+                "scale": 1
+              },
+              "data": {
+                "points": "-8.15,0; -3.75,0",
+                "closed": "false",
+                "lineWidth": "2.4",
+                "glow": "true",
+                "glowWidth": "2.2",
+                "glowAlpha": "0.13",
+                "rotationExpression": "-bank",
+                "opacity": "1",
+                "colorExpression": "alert_aoa ? '#FFFF3B3B' : '#E6FAF8E6'"
+              }
+            },
+            {
+              "id": "sci.horizon.right",
+              "source": "sci.reticle",
+              "role": "Guidance",
+              "primitive": "Polyline",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 0,
+                "offsetYDeg": 0,
+                "scale": 1
+              },
+              "data": {
+                "points": "3.75,0; 8.15,0",
+                "closed": "false",
+                "lineWidth": "2.4",
+                "glow": "true",
+                "glowWidth": "2.2",
+                "glowAlpha": "0.13",
+                "rotationExpression": "-bank",
+                "opacity": "1",
+                "colorExpression": "alert_aoa ? '#FFFF3B3B' : '#E6FAF8E6'"
+              }
+            }
+          ]
+        },
+        "sci.pitch": {
+          "id": "sci.pitch",
+          "name": "纵向圆环俯仰梯",
+          "description": "纵向立体圆环形式的俯仰梯：right/left 两个 RingTape 半环镜像（pitch 表达式），径向内伸刻度、±20 强调簇、标签外置；替换原先手摆 Arc 线条与静态标签。",
+          "kind": "units",
+          "feature": "",
+          "parameters": {},
+          "units": [
+            {
+              "id": "sci.pitch.right",
+              "source": "sci.pitch",
+              "role": "Readout",
+              "primitive": "RingTape",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 0,
+                "offsetYDeg": 0,
+                "scale": 1
+              },
+              "data": {
+                "radiusDeg": "24",
+                "deflectionPx": "380",
+                "visibleStartDeg": "-25",
+                "visibleEndDeg": "25",
+                "currentAngleDeg": "0",
+                "valueAngleDeg": "0",
+                "valueOffsetX": "0",
+                "valueOffsetY": "0",
+                "anglePerUnitDeg": "1",
+                "valueExpression": "pitch",
+                "wrap": "0",
+                "min": "-90",
+                "max": "90",
+                "tickStep": "10",
+                "labelStep": "10",
+                "majorTickStep": "10",
+                "emphasisTickStep": "20",
+                "emphasisCount": "4",
+                "emphasisGapDeg": "4.0",
+                "tickLenDeg": "2.0",
+                "majorTickLenDeg": "3.4",
+                "emphasisTickLenDeg": "5.0",
+                "tickHorizontal": "false",
+                "tickDirection": "-1",
+                "labelDirection": "1",
+                "valueDirection": "1",
+                "labelGapDeg": "1.1",
+                "fontScale": "1.2",
+                "labelFormat": "0",
+                "labelAlign": "center",
+                "lineWidth": "1.5",
+                "tickLineWidth": "1.6",
+                "majorTickLineWidth": "1.9",
+                "emphasisTickLineWidth": "2.2",
+                "showSpine": "false",
+                "showTicks": "true",
+                "showLabels": "true",
+                "showValue": "false",
+                "valueBox": "false",
+                "hideCurrentLabel": "false",
+                "perspective": "0",
+                "farFade": "0",
+                "glow": "true",
+                "glowWidth": "2.2",
+                "glowAlpha": "0.12",
+                "glowLayers": "2",
+                "rotationExpression": "-bank",
+                "labelOffsetDeg": "1.2",
+                "colorExpression": "alert_stall ? '#FFFF3B3B' : '#F8D6FCF4'"
+              }
+            },
+            {
+              "id": "sci.pitch.left",
+              "source": "sci.pitch",
+              "role": "Readout",
+              "primitive": "RingTape",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 0,
+                "offsetYDeg": 0,
+                "scale": 1
+              },
+              "data": {
+                "radiusDeg": "24",
+                "deflectionPx": "380",
+                "visibleStartDeg": "155",
+                "visibleEndDeg": "205",
+                "currentAngleDeg": "180",
+                "valueAngleDeg": "180",
+                "valueOffsetX": "0",
+                "valueOffsetY": "0",
+                "anglePerUnitDeg": "-1",
+                "valueExpression": "pitch",
+                "wrap": "0",
+                "min": "-90",
+                "max": "90",
+                "tickStep": "10",
+                "labelStep": "10",
+                "majorTickStep": "10",
+                "emphasisTickStep": "20",
+                "emphasisCount": "4",
+                "emphasisGapDeg": "4.0",
+                "tickLenDeg": "2.0",
+                "majorTickLenDeg": "3.4",
+                "emphasisTickLenDeg": "5.0",
+                "tickHorizontal": "false",
+                "tickDirection": "-1",
+                "labelDirection": "1",
+                "valueDirection": "1",
+                "labelGapDeg": "1.1",
+                "fontScale": "1.2",
+                "labelFormat": "0",
+                "labelAlign": "center",
+                "lineWidth": "1.5",
+                "tickLineWidth": "1.6",
+                "majorTickLineWidth": "1.9",
+                "emphasisTickLineWidth": "2.2",
+                "showSpine": "false",
+                "showTicks": "true",
+                "showLabels": "true",
+                "showValue": "false",
+                "valueBox": "false",
+                "hideCurrentLabel": "false",
+                "perspective": "0",
+                "farFade": "0",
+                "glow": "true",
+                "glowWidth": "2.2",
+                "glowAlpha": "0.12",
+                "glowLayers": "2",
+                "rotationExpression": "-bank",
+                "labelOffsetDeg": "1.2",
+                "colorExpression": "alert_stall ? '#FFFF3B3B' : '#F8D6FCF4'"
+              }
+            }
+          ]
+        },
+        "sci.fpm": {
+          "id": "sci.fpm",
+          "name": "FPM 飞行路径标记",
+          "description": "旧 HUD 的 FPM（圆环 + 左右/上参考线），表达式随 aoa/aos 移动；颜色改为与主 HUD 一致的淡薄荷色 #F8D6FCF4。",
+          "kind": "units",
+          "feature": "",
+          "parameters": {},
+          "units": [
+            {
+              "id": "sci.fpm.circle",
+              "source": "sci.fpm",
+              "role": "Marker",
+              "primitive": "Circle",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 0,
+                "offsetYDeg": 0,
+                "scale": 1
+              },
+              "data": {
+                "offsetXExpression": "-aos",
+                "offsetYExpression": "aoa - 1.8",
+                "radiusDeg": "0.72",
+                "lineWidth": "2.4",
+                "glow": "true",
+                "glowWidth": "2.0",
+                "glowAlpha": "0.12"
+              },
+              "color": "#F8D6FCF4"
+            },
+            {
+              "id": "sci.fpm.left",
+              "source": "sci.fpm",
+              "role": "Marker",
+              "primitive": "Line",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 0,
+                "offsetYDeg": 0,
+                "scale": 1
+              },
+              "data": {
+                "offsetXExpression": "-aos - 1.68",
+                "offsetYExpression": "aoa - 1.8",
+                "dxDeg": "0.84",
+                "dyDeg": "0",
+                "lineWidth": "2.4",
+                "glow": "true",
+                "glowWidth": "2.0",
+                "glowAlpha": "0.12"
+              },
+              "color": "#F8D6FCF4"
+            },
+            {
+              "id": "sci.fpm.right",
+              "source": "sci.fpm",
+              "role": "Marker",
+              "primitive": "Line",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 0,
+                "offsetYDeg": 0,
+                "scale": 1
+              },
+              "data": {
+                "offsetXExpression": "-aos + 0.84",
+                "offsetYExpression": "aoa - 1.8",
+                "dxDeg": "0.84",
+                "dyDeg": "0",
+                "lineWidth": "2.4",
+                "glow": "true",
+                "glowWidth": "2.0",
+                "glowAlpha": "0.12"
+              },
+              "color": "#F8D6FCF4"
+            },
+            {
+              "id": "sci.fpm.top",
+              "source": "sci.fpm",
+              "role": "Marker",
+              "primitive": "Line",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 0,
+                "offsetYDeg": 0,
+                "scale": 1
+              },
+              "data": {
+                "offsetXExpression": "-aos",
+                "offsetYExpression": "aoa - 2.5",
+                "dxDeg": "0",
+                "dyDeg": "-0.56",
+                "lineWidth": "2.4",
+                "glow": "true",
+                "glowWidth": "2.0",
+                "glowAlpha": "0.12"
+              },
+              "color": "#F8D6FCF4"
+            }
+          ]
+        },
+        "sci.fuel": {
+          "id": "sci.fuel",
+          "name": "燃油环表",
+          "description": "右下角燃油环表：外圈=剩余燃油重量（0..10000 kg，当前值在正下方），内圈=剩余时间（0..60 min，当前值在正下方），中心显示 kg 数值和 mm:ss；黄三角为当前值指针；参考图风格。",
+          "kind": "units",
+          "feature": "",
+          "parameters": {},
+          "units": [
+            {
+              "id": "sci.fuel.bg",
+              "source": "sci.fuel",
+              "role": "Decoration",
+              "primitive": "Circle",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 25.8125,
+                "offsetYDeg": 16.5,
+                "scale": 1
+              },
+              "data": {
+                "radiusDeg": "4.05",
+                "lineWidth": "0",
+                "filled": "true"
+              },
+              "color": "#B30B141A"
+            },
+            {
+              "id": "sci.fuel.outer",
+              "source": "sci.fuel",
+              "role": "Readout",
+              "primitive": "RingTape",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 25.8125,
+                "offsetYDeg": 16.5,
+                "scale": 1
+              },
+              "data": {
+                "radiusDeg": "3.3",
+                "deflectionPx": "105.6",
+                "visibleStartDeg": "0",
+                "visibleEndDeg": "360",
+                "currentAngleDeg": "270",
+                "valueAngleDeg": "270",
+                "anglePerUnitDeg": "0.036",
+                "valueExpression": "fuel",
+                "wrap": "10000",
+                "min": "0",
+                "max": "10000",
+                "tickStep": "100",
+                "labelStep": "2000",
+                "majorTickStep": "1000",
+                "tickLenDeg": "0.17",
+                "majorTickLenDeg": "0.32",
+                "tickHorizontal": "false",
+                "tickOrientation": "radial",
+                "tickDirection": "-1",
+                "labelDirection": "1",
+                "labelGapDeg": "0.3",
+                "labelOffsetDeg": "0.42",
+                "fontScale": "0.52",
+                "labelFormat": "0",
+                "labelAlign": "center",
+                "lineWidth": "1.0",
+                "tickLineWidth": "0.95",
+                "majorTickLineWidth": "1.3",
+                "showSpine": "false",
+                "showTicks": "true",
+                "showLabels": "true",
+                "showValue": "false",
+                "valueBox": "false",
+                "hideCurrentLabel": "false",
+                "perspective": "0",
+                "farFade": "0",
+                "glow": "true",
+                "glowWidth": "2.0",
+                "glowAlpha": "0.11",
+                "glowLayers": "2"
+              },
+              "color": "#F2F4FFFA"
+            },
+            {
+              "id": "sci.fuel.inner",
+              "source": "sci.fuel",
+              "role": "Readout",
+              "primitive": "RingTape",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 25.8125,
+                "offsetYDeg": 16.5,
+                "scale": 1
+              },
+              "data": {
+                "radiusDeg": "2.2",
+                "deflectionPx": "70.4",
+                "visibleStartDeg": "0",
+                "visibleEndDeg": "360",
+                "currentAngleDeg": "270",
+                "valueAngleDeg": "270",
+                "anglePerUnitDeg": "6.0",
+                "valueExpression": "fuel_time / 60",
+                "wrap": "60",
+                "min": "0",
+                "max": "60",
+                "tickStep": "2",
+                "labelStep": "10",
+                "majorTickStep": "10",
+                "tickLenDeg": "0.18",
+                "majorTickLenDeg": "0.34",
+                "tickHorizontal": "false",
+                "tickOrientation": "radial",
+                "tickDirection": "-1",
+                "labelDirection": "1",
+                "labelGapDeg": "0.25",
+                "labelOffsetDeg": "0.28",
+                "fontScale": "0.42",
+                "labelFormat": "0",
+                "labelAlign": "center",
+                "lineWidth": "1.5",
+                "tickLineWidth": "1.1",
+                "majorTickLineWidth": "1.5",
+                "showSpine": "false",
+                "showTicks": "true",
+                "showLabels": "false",
+                "showValue": "false",
+                "valueBox": "false",
+                "hideCurrentLabel": "false",
+                "perspective": "0",
+                "farFade": "0",
+                "glow": "true",
+                "glowWidth": "2.0",
+                "glowAlpha": "0.13",
+                "glowLayers": "2",
+                "visibleExpression": "fuel_time >= 0"
+              },
+              "color": "#F83AD8E8"
+            },
+            {
+              "id": "sci.fuel.marker",
+              "source": "sci.fuel",
+              "role": "Marker",
+              "primitive": "Polyline",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 25.8125,
+                "offsetYDeg": 18.75,
+                "scale": 1
+              },
+              "data": {
+                "points": "-0.24,-0.21; 0.24,-0.21; 0,0.26",
+                "closed": "true",
+                "filled": "true",
+                "lineWidth": "0.5",
+                "glow": "true",
+                "glowWidth": "1.8",
+                "glowAlpha": "0.18",
+                "visibleExpression": "fuel_time >= 0"
+              },
+              "color": "#FFFFD23F"
+            },
+            {
+              "id": "sci.fuel.title",
+              "source": "sci.fuel",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 25.8125,
+                "offsetYDeg": 11.8125,
+                "scale": 1
+              },
+              "data": {
+                "textExpression": "\"FUEL  kg\"",
+                "fontScale": "0.68",
+                "align": "center",
+                "fontWeight": "Bold"
+              },
+              "color": "#F2F4FFFA"
+            },
+            {
+              "id": "sci.fuel.value",
+              "source": "sci.fuel",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 25.8125,
+                "offsetYDeg": 15.6875,
+                "scale": 1
+              },
+              "data": {
+                "textExpression": "fmt(fuel,0)",
+                "fontScale": "1.3",
+                "align": "center",
+                "fontWeight": "Bold"
+              },
+              "color": "#FFFFFEF2"
+            },
+            {
+              "id": "sci.fuel.time",
+              "source": "sci.fuel",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 25.8125,
+                "offsetYDeg": 17.1875,
+                "scale": 1
+              },
+              "data": {
+                "textExpression": "fuel_time_text",
+                "fontScale": "0.85",
+                "align": "center",
+                "fontWeight": "Bold"
+              },
+              "color": "#F83AD8E8"
+            },
+            {
+              "id": "sci.fuel.timelabel",
+              "source": "sci.fuel",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 25.8125,
+                "offsetYDeg": 18.125,
+                "scale": 1
+              },
+              "data": {
+                "textExpression": "\"TIME\"",
+                "fontScale": "0.5",
+                "align": "center",
+                "fontWeight": "Bold"
+              },
+              "color": "#C83AD8E8"
+            },
+            {
+              "id": "sci.fuel.rim.outer",
+              "source": "sci.fuel",
+              "role": "Decoration",
+              "primitive": "Circle",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 25.8125,
+                "offsetYDeg": 16.5,
+                "scale": 1
+              },
+              "data": {
+                "radiusDeg": "3.3",
+                "lineWidth": "1.0",
+                "filled": "false",
+                "glow": "true",
+                "glowWidth": "2.0",
+                "glowAlpha": "0.11"
+              },
+              "color": "#F2F4FFFA"
+            },
+            {
+              "id": "sci.fuel.rim.inner",
+              "source": "sci.fuel",
+              "role": "Decoration",
+              "primitive": "Circle",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 25.8125,
+                "offsetYDeg": 16.5,
+                "scale": 1
+              },
+              "data": {
+                "radiusDeg": "2.2",
+                "lineWidth": "1.5",
+                "filled": "false",
+                "glow": "true",
+                "glowWidth": "2.0",
+                "glowAlpha": "0.13",
+                "visibleExpression": "fuel_time >= 0"
+              },
+              "color": "#F83AD8E8"
+            }
+          ]
+        }
+      },
+      "texts": {},
+      "textOverrides": {}
+    }
+  }
+}

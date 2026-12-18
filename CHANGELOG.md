@@ -1,3 +1,10 @@
+## Unreleased — 新官方布局「FFR-41MR」（科幻三环）
+
+- 新增官方 1.0 风格 `configs/styles/FFR-41MR/`：`hud-layout.hudlayout`（name=FFR-41MR）、`hud-modules.hudmodules`、`hud-color.hudcolor`、`hud-features.json`（`fpm:false`，旧引擎 FPM 关闭）、`preview.png`、`README.md`；**7 placements / 7 modules / 38 units**。
+- 内容：顶部 180° 半环航向；左右 270° 纵向立体环（IAS/ALT，4.5° 刻度 / 45° 标签对称，水平向外刻度+顶点减密）；外置俯仰梯（deflection 380、labelOffsetDeg 1.2、-bank）；只滚转地平线（每段 4.375°、径向 60..130px、无 pitch 平移）；自定义 FPM（#F8D6FCF4，表达式 `-aos` / `aoa-1.8`）；右下燃油环表（中心 design (1053,624)、外圈 kg 0..10000、内圈 min 0..60）；超速/AOA/失速/下降率告警变色（红 #FFFF3B3B，`colorExpression`）。
+- 编辑器官方入口：导入布局弹窗新增「FFR-41MR · 科幻三环（新布局）」；新建 HUD 项目来源新增「官方 FFR-41MR」；`OfficialStyleApplier.Apply` 支持 `--apply-style FFR-41MR`（无头测试通过，自动备份，写 hud-features.json，preserveFeatures=false）。
+- 文档：README 增加 FFR-41MR 章节；`configs/styles/README.md` 表与说明更新；`FFR-41MR/README.md` 记录模块/告警/预览/依赖（需 1.0 引擎 colorExpression、labelOffsetDeg、tickOrientation、rotationExpression）。告警与老版差异（常亮不闪烁、失速 L1 也红、SINK RATE 按需求红）写入 README 与 acceptance §47。
+- 验证：style headless apply 成功（layout name FFR-41MR / features fpm=false）；MCP list_styles 可见 FFR-41MR；草稿 validate 无错；HUD 重启 PID 35304（7/7）。
 ## Unreleased — 右下角燃油环表 + 四类告警变色
 
 - 新模块 `sci.fuel`（order160，Center→右下 px1128,588）：暗色圆盘 + 外圈 0..10000 kg 燃油重量环形刻度（100kg 小刻度/1000kg 长刻度/2000kg 标签，当前值在正下方）+ 内圈 0..60 min 剩余时间环形刻度（2min/10min/10标签，`fuel_time/60`，不可用时隐藏）+ 中心 kg 大数字 `fmt(fuel,0)` + `fuel_time_text` + TIME + 黄色三角形当前值指针；外/内 rim 用 Circle（非 RingTape spine）减少 prim；整体仿参考图环形表。
