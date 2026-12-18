@@ -1,3 +1,13 @@
+## Unreleased — 右下角燃油环表 + 四类告警变色
+
+- 新模块 `sci.fuel`（order160，Center→右下 px1128,588）：暗色圆盘 + 外圈 0..10000 kg 燃油重量环形刻度（100kg 小刻度/1000kg 长刻度/2000kg 标签，当前值在正下方）+ 内圈 0..60 min 剩余时间环形刻度（2min/10min/10标签，`fuel_time/60`，不可用时隐藏）+ 中心 kg 大数字 `fmt(fuel,0)` + `fuel_time_text` + TIME + 黄色三角形当前值指针；外/内 rim 用 Circle（非 RingTape spine）减少 prim；整体仿参考图环形表。
+- 告警变色（`colorExpression`，保留原色 fallback）：
+  - 超速 `alert_overspeed`：左速度环带/值框/指针/主数字/标签 → 红 `#FFFF3B3B`。
+  - AOA `alert_aoa`：滚转指示器（地平线左右段）→ 红。
+  - 失速 `alert_stall`：俯仰梯左右环 → 红。
+  - 下降率 `alert_sinkrate`：右高度环带/值框/指针/主数字/标签 → 红。
+- MCP KnownDataKeys 为全部支持颜色的图元补 `colorExpression`（13 个图元表）；validate errors/warnings 空。
+- 验证：预览 prims=967（7 modules/38 units/7 placements）；`warnings`/`speed`/`aoa`/`stall`/`sink` 场景分别只红对应元素；apply → 备份 `backup-mcp-20261218-150325`；HUD PID 10412，7/7。
 ## Unreleased — 草稿加入 FPM（淡薄荷色）+ 关闭旧引擎 FPM 叠画
 
 - 草稿新增 `sci.fpm` 模块（order 145，Center）与 placement：沿用旧 FPM 形状（r=0.72° 圆 + 左右水平线 + 顶部短竖线），位置表达式 `x=-aos`、`y=aoa - 1.8`（旧 LayoutOffsetY 1.8），颜色改为 HUD 主色 **#F8D6FCF4**；glow 2.0/0.12。
