@@ -1,4 +1,4 @@
-﻿// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 A-common-Chinese
 // This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
 
@@ -359,6 +359,45 @@ public static class HudProjectBridge
                          })
                     element.Parameters[key] = NumValue(unit, key, 0);
                 break;
+            case HudUnitPrimitive.RingTape:
+            {
+                element.Slots["shape"] = ShapeSlot("ringTape");
+                var valueExpr = Str(unit, "valueExpression", "");
+                var valueLiteral = Str(unit, "value", "");
+                element.Slots["value"] = new HudSlotDef
+                {
+                    Type = HudSlotType.Text,
+                    Text = new HudTextSpec
+                    {
+                        Expression = string.IsNullOrWhiteSpace(valueExpr) ? null : valueExpr,
+                        Literal = string.IsNullOrWhiteSpace(valueExpr) ? valueLiteral : "",
+                    },
+                };
+                element.Slots["labelFormat"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Literal = Str(unit, "labelFormat", "0") } };
+                element.Slots["labelAlign"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Literal = Str(unit, "labelAlign", "center") } };
+                bool Flag(string key) => !unit.Data.ContainsKey(key) || Bool(unit, key);
+                void P(string key, double fallback) => element.Parameters[key] = NumValue(unit, key, fallback);
+                P("radiusDeg", 12); P("deflectionPx", 64);
+                P("visibleStartDeg", 0); P("visibleEndDeg", 360); P("currentAngleDeg", 30);
+                P("anglePerUnitDeg", 1.0); P("wrap", 360); P("min", 0); P("max", 360);
+                P("tickStep", 15); P("labelStep", 45); P("majorTickStep", 45);
+                P("tickLenDeg", 0.55); P("majorTickLenDeg", 0.95);
+                P("tickDirection", -1); P("labelDirection", 1); P("valueDirection", 1);
+                P("labelGapDeg", 0.45); P("fontScale", 1.0);
+                P("tickLineWidth", NumValue(unit, "lineWidth", 1.6) * 0.7);
+                P("valueGapDeg", 1.8); P("valueFontScale", 1.25);
+                P("valueBoxLineWidth", NumValue(unit, "lineWidth", 1.6) * 1.15);
+                P("perspective", 0.25); P("farFade", 0.45);
+                element.Parameters["showSpine"] = Flag("showSpine") ? 1 : 0;
+                element.Parameters["showTicks"] = Flag("showTicks") ? 1 : 0;
+                element.Parameters["showLabels"] = Flag("showLabels") ? 1 : 0;
+                element.Parameters["showValue"] = Flag("showValue") ? 1 : 0;
+                element.Parameters["valueBox"] = Flag("valueBox") ? 1 : 0;
+                element.Parameters["hideCurrentLabel"] = Flag("hideCurrentLabel") ? 1 : 0;
+                element.Parameters["glow"] = Bool(unit, "glow") ? 1 : 0;
+                P("glowWidth", 4.2); P("glowAlpha", 0.16); P("glowLayers", 2);
+                break;
+            }
             default:
                 element.Slots["shape"] = ShapeSlot("text");
                 element.Slots["value"] = ValueSlot(unit);

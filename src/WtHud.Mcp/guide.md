@@ -136,7 +136,7 @@
 }
 ```
 
-图元 `primitive` 可用：`Text`、`Line`、`Polyline`、`Box`、`Bracket`、`Marker`、`Circle`、`Arc`、`ArcTape`、`Tape`、`Gauge`、`Group`。
+图元 `primitive` 可用：`Text`、`Line`、`Polyline`、`Box`、`Bracket`、`Marker`、`Circle`、`Arc`、`ArcTape`、`RingTape`、`Tape`、`Gauge`、`Group`。
 角色 `role`：`Decoration`、`Marker`、`Guidance`、`Readout`、`Status`、`Alert`。
 `placement.anchor` 可用：`TopLeft`、`TopCenter`、`TopRight`、`MiddleLeft`、`Center`、`MiddleRight`、`BottomLeft`、`BottomCenter`、`BottomRight`。
 `data` 的值必须是**字符串**（数字也写成 `"12.5"`）；`color` 是 `#RRGGBB` 或 `#AARRGGBB`（省略则用主题色）。
@@ -151,6 +151,7 @@
 - `Circle`：`radiusDeg`、`lineWidth`（可选填充/颜色等；以实际校验为准）
 - `Arc`（自由弧，圆心 = unit 位置）：`radiusDeg`、`startAngle`、`sweepAngle`（度；0=右，90=下，-90=上；正 sweep 顺时针）、`lineWidth`、`color`、`glow`、`opacity`
 - `ArcTape`（弧带）：见下节
+- `RingTape`（纵向立体圆环）：见 4.2
 - `Tape`：`orientation`（`vertical|horizontal`）、`valueExpression`、`tickStep`、`labelStep`、`pixelsPerUnit`、`heightDeg`、`min`、`max`、`lineWidth`、`fontScale`、`labelFormat`、`showUnit`、`showCurrent`、`showSecondary`、`tickLenDeg`、`tickDir`、`labelGapDeg`
 - `Gauge`：`valueExpression`、`min`、`max`、`startAngle`、`sweepAngle`、`ticks`、`radiusDeg`、`lineWidth`、`fontScale`、`showNeedle`、`showValue`
 - 所有表达式字段：`textExpression`、`offsetXExpression`、`offsetYExpression`、`scaleExpression`、`visibleExpression`、`colorExpression`
@@ -243,6 +244,44 @@
 布局2 的 `target.*` 模块是真实样例（`target.gauges` 12 个 Gauge、`target.dataTL` 文本、`target.w` 的 Polyline、`target.altTape` 的 Tape）。写之前用 `read_draft_file` 读一个相似模块照结构改，最稳。
 
 新增模块后，还要在 `layout.placements` 加一条 placement（`module` 指向新模块 id），否则不会显示。
+
+### 4.2 纵向立体圆环：`RingTape`
+
+立式环带：圆环竖在空间中、法线水平，投影为竖长椭圆。它不是平面 `ArcTape`——有一条随纵深 Z 变化的 X 偏移（`deflectionPx`），并叠近大远小、远侧淡化的伪 3D 层次。编辑器「添加模块 → 自定义模块… → 模板：纵向立体圆环」会生成一个可编辑的 `RingTape` 预设（默认 `valueExpression` 为空占位，填 `heading`/`ias` 等即可滚动）。
+
+**角度约定**（`visibleStartDeg` / `visibleEndDeg` / `currentAngleDeg`）：
+
+- `0` = 正前方中央（最近点），`90` = 顶点，`180` = 正后方中央（最远点），`270` = 底点，`360` 回到正前方；
+- `起点 < 终点`：沿角度增大的方向画，如 `0→180` 是正前→顶→正后（上半环）；
+- `起点 > 终点`：反向递减经过背后（180°）画长弧，如 `270→90` 是底→后→顶（后半圈）、`300→60` 是 240° 背弧；
+- 差值 ±360 为整圈；起点=终点为不显示。
+
+**几何**：
+
+- `radiusDeg`*：圆环半径（度，720p 下 1°≈16px；默认 12）；
+- `deflectionPx`*：圆环偏转，**像素**，+向右 / -向左；数值 = 最右点与最左点的水平差。投影 `x = cx + (deflectionPx/2)·cosφ`、`y = cy - R·sinφ`；`0` 时严格正立侧视（退化成竖线），默认 64；
+- `currentAngleDeg`*：当前值固定在环上的角度，默认 30（正前偏上）。
+
+**数据**：`valueExpression`（空字符串=占位/静态，可用 `value` 字面量）、`anglePerUnitDeg`（1 单位值对应角度，默认 1）、`wrap`（循环周期，默认 360；0=不循环，配合 `min`/`max`）。
+
+**刻度/标签/值框**：`tickStep`、`labelStep`、`majorTickStep`、`tickLenDeg`、`majorTickLenDeg`、`tickDirection`（-1 内 / 1 外）、`labelDirection`（1 外 / -1 内）、`labelGapDeg`、`fontScale`、`labelFormat`、`labelAlign`；`showSpine`、`showTicks`、`showLabels`、`showValue`、`valueBox`、`hideCurrentLabel`、`valueGapDeg`、`valueFontScale`、`valueBoxLineWidth`。
+
+**伪 3D 层次**：`perspective`（0..0.6，近侧刻度/标签/线宽放大、远侧缩小；不改变 `deflectionPx` 的 X 跨度）、`farFade`（0..1，远侧透明度衰减）；绘制顺序远→近。`glow`/`glowWidth`/`glowAlpha`/`glowLayers` 自带深度分层。
+
+```json
+{
+  "id": "my.verticalRing", "source": "my.verticalRing", "role": "Readout", "primitive": "RingTape",
+  "placement": { "anchor": "Center", "offsetXDeg": 0, "offsetYDeg": 0, "scale": 1 },
+  "color": "#D88FF8E6",
+  "data": {
+    "radiusDeg": "12", "deflectionPx": "64",
+    "visibleStartDeg": "0", "visibleEndDeg": "360", "currentAngleDeg": "30",
+    "valueExpression": "", "value": "0", "anglePerUnitDeg": "1", "wrap": "360",
+    "tickStep": "15", "labelStep": "45", "majorTickStep": "45",
+    "perspective": "0.25", "farFade": "0.45", "glow": "true"
+  }
+}
+```
 
 ## 5. 字段与表达式
 

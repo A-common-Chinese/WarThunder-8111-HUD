@@ -921,6 +921,68 @@ public sealed class HudGeometry
                     }, "value");
                 break;
             }
+            case "ringTape":
+            {
+                // Upright pseudo-3D ring tape; shares the same projection as the 1.0 RingTape unit.
+                var ringPrims = new List<HudPrim>();
+                WtHud.Engine.HudDraw.RingTape(ringPrims, new WtHud.Engine.HudRingTapeSpec
+                {
+                    Value = EvalNumber(textSpec),
+                    Min = Param("min", 0),
+                    Max = Param("max", 360),
+                    Wrap = Param("wrap", 360),
+                    CenterX = px,
+                    CenterY = py,
+                    RadiusPx = Math.Max(1, radius),
+                    DeflectionPx = Param("deflectionPx", 64),
+                    VisibleStartDeg = Param("visibleStartDeg", 0),
+                    VisibleEndDeg = Param("visibleEndDeg", 360),
+                    CurrentAngleDeg = Param("currentAngleDeg", 30),
+                    AnglePerUnitDeg = Param("anglePerUnitDeg", 1.0),
+                    TickStep = Param("tickStep", 15),
+                    LabelStep = Param("labelStep", 45),
+                    MajorTickStep = Param("majorTickStep", Param("labelStep", 45)),
+                    TickLenPx = Param("tickLenDeg", 0.55) * c.PxDeg,
+                    MajorTickLenPx = Param("majorTickLenDeg", 0.95) * c.PxDeg,
+                    TickDirection = Param("tickDirection", -1) >= 0 ? 1 : -1,
+                    LabelDirection = Param("labelDirection", 1) >= 0 ? 1 : -1,
+                    ValueDirection = Param("valueDirection", 1) >= 0 ? 1 : -1,
+                    LabelGapPx = Param("labelGapDeg", 0.45) * c.PxDeg,
+                    FontSize = fontSize * Param("fontScale", 0.95),
+                    LabelFormat = SlotText("labelFormat") ?? "0",
+                    LabelAlign = (SlotText("labelAlign") ?? "center").ToLowerInvariant() switch
+                    {
+                        "left" => HudAlign.Left,
+                        "right" => HudAlign.Right,
+                        _ => HudAlign.Center,
+                    },
+                    LineWidth = lineWidth,
+                    TickLineWidth = Param("tickLineWidth", lineWidth * 0.7),
+                    Color = color,
+                    ModuleId = moduleId,
+                    SlotId = element is null ? "value" : partId + ".shape",
+                    ShowSpine = Param("showSpine", 1) > 0.5,
+                    ShowTicks = Param("showTicks", 1) > 0.5,
+                    ShowLabels = Param("showLabels", 1) > 0.5,
+                    ShowValue = Param("showValue", 1) > 0.5,
+                    ValueBox = Param("valueBox", 1) > 0.5,
+                    HideCurrentLabel = Param("hideCurrentLabel", 1) > 0.5,
+                    ValueGapPx = Param("valueGapDeg", 1.8) * c.PxDeg,
+                    ValueFontSize = fontSize * Param("valueFontScale", 1.15),
+                    ValueBoxLineWidth = Param("valueBoxLineWidth", lineWidth * 1.15),
+                    Perspective = Param("perspective", 0.25),
+                    FarFade = Param("farFade", 0.45),
+                    Glow = Param("glow", 1) > 0.5,
+                    GlowWidth = Param("glowWidth", 4.2),
+                    GlowAlpha = Param("glowAlpha", 0.16),
+                    GlowLayers = (int)Math.Round(Param("glowLayers", 2)),
+                });
+                // Do not map these prims to the element's "shape" slot: HudCustomizationRenderer
+                // resolves every text prim in a slot to the slot's text (which would replace
+                // the numeric ring labels with the literal "ringTape").
+                foreach (var prim in ringPrims) Add(prim, "ring");
+                break;
+            }
             default:
                 Add(new HudPrim
                 {
@@ -3188,10 +3250,6 @@ public sealed class HudGeometry
         _ = pxDeg;
     }
 }
-
-
-
-
 
 
 

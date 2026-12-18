@@ -1438,7 +1438,7 @@ public sealed partial class EditorWindow : System.Windows.Window
         shapeSlot.Text ??= new HudTextSpec { Literal = "text" };
         var combo = new ComboBox
         {
-            ItemsSource = new[] { "text", "line", "circle", "box", "cross", "ring", "polyline", "tape" },
+        ItemsSource = new[] { "text", "line", "circle", "box", "cross", "ring", "polyline", "tape", "ringTape" },
             SelectedItem = shapeSlot.Text.Literal ?? "text",
             Width = 180,
             HorizontalAlignment = HorizontalAlignment.Left,
@@ -1678,7 +1678,7 @@ public sealed partial class EditorWindow : System.Windows.Window
         shapeSlot.Text ??= new HudTextSpec { Literal = "text" };
         var combo = new ComboBox
         {
-            ItemsSource = new[] { "text", "line", "circle", "box", "cross", "ring", "polyline", "tape" },
+            ItemsSource = new[] { "text", "line", "circle", "box", "cross", "ring", "polyline", "tape", "ringTape" },
             SelectedItem = shapeSlot.Text.Literal ?? "text",
             Width = 180,
             HorizontalAlignment = HorizontalAlignment.Left,
@@ -1703,7 +1703,7 @@ public sealed partial class EditorWindow : System.Windows.Window
         }
         PartParam("widthDeg", "宽度", 6);
         PartParam("heightDeg", "高度", 1.2);
-        PartParam("radiusDeg", "半径", 1.8);
+        PartParam("radiusDeg", (shapeSlot.Text?.Literal == "ringTape") ? "圆环半径（度）" : "半径", 1.8);
         PartParam("lineWidth", "线宽", 1.2);
         PartParam("fontSize", "字号", 16);
         PartParam("rotationDeg", "旋转（度）", 0);
@@ -1783,6 +1783,48 @@ public sealed partial class EditorWindow : System.Windows.Window
             PartParam("showCurrent", "显示当前值框（1/0）", 0);
             PartParam("showUnit", "显示单位（1/0）", 0);
             PartParam("showSecondary", "显示次级读数（1/0）", 0);
+        }
+        if (currentShape == "ringTape")
+        {
+            if (!element.Slots.TryGetValue("labelFormat", out var ringFormatSlot))
+            {
+                ringFormatSlot = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Literal = "0" } };
+                element.Slots["labelFormat"] = ringFormatSlot;
+            }
+            ringFormatSlot.Text ??= new HudTextSpec { Literal = "0" };
+            TextField("标签格式（如 0）", ringFormatSlot.Text.Literal ?? "0", v =>
+            {
+                ringFormatSlot.Text.Literal = v;
+                MarkDirty();
+            }, mono: true);
+            PartParam("visibleStartDeg", "视觉半圈显示范围·起点（0正前/90顶/180正后/270底）", 0);
+            PartParam("visibleEndDeg", "视觉半圈显示范围·终点（0正前/90顶/180正后/270底）", 360);
+            PartParam("deflectionPx", "圆环偏转（px；+右/-左；0=正立）", 64);
+            PartParam("currentAngleDeg", "当前值固定角度（度）", 30);
+            PartParam("anglePerUnitDeg", "每单位角度（度）", 1.0);
+            PartParam("wrap", "循环周期（0=不循环）", 360);
+            PartParam("min", "最小值", 0);
+            PartParam("max", "最大值", 360);
+            PartParam("tickStep", "刻度步长", 15);
+            PartParam("labelStep", "标签步长", 45);
+            PartParam("majorTickStep", "长刻度步长", 45);
+            PartParam("tickLenDeg", "小刻度长度（度）", 0.55);
+            PartParam("majorTickLenDeg", "长刻度长度（度）", 0.95);
+            PartParam("tickDirection", "刻度方向（-1 内 / 1 外）", -1);
+            PartParam("labelDirection", "标签方向（1 外 / -1 内）", 1);
+            PartParam("valueDirection", "值框方向（1 外 / -1 内）", 1);
+            PartParam("labelGapDeg", "标签外距（度）", 0.45);
+            PartParam("valueGapDeg", "值框外距（度）", 1.8);
+            PartParam("valueFontScale", "值字号倍数", 1.15);
+            PartParam("perspective", "近大远小强度（0..0.6）", 0.25);
+            PartParam("farFade", "远侧淡化（0..1）", 0.45);
+            PartParam("showSpine", "显示环线（1/0）", 1);
+            PartParam("showTicks", "显示刻度（1/0）", 1);
+            PartParam("showLabels", "显示标签（1/0）", 1);
+            PartParam("showValue", "显示当前值（1/0）", 1);
+            PartParam("valueBox", "当前值框（1/0）", 1);
+            PartParam("hideCurrentLabel", "隐藏当前值处标签（1/0）", 1);
+            PartParam("glow", "柔光（1/0）", 1);
         }
 
         // ---- element copy / array ---------------------------------------------------------

@@ -102,6 +102,9 @@ public sealed class HudPresentationLayer
             case HudUnitPrimitive.ArcTape:
                 AddArcTape(sink, renderUnit, context, x, y);
                 break;
+            case HudUnitPrimitive.RingTape:
+                AddRingTape(sink, renderUnit, context, x, y);
+                break;
             case HudUnitPrimitive.Polyline:
                 AddPolyline(sink, renderUnit, context, x, y);
                 break;
@@ -478,9 +481,90 @@ public sealed class HudPresentationLayer
         });
     }
 
+    private static void AddRingTape(ICollection<HudPrim> output, HudUnit unit,
+                                    HudPresentationContext context, double x, double y)
+    {
+        var px = context.PxPerDeg;
+        var placementScale = EffectiveScale(unit.Placement, context);
+        var radius = UnitValue(unit, "radiusDeg", 12) * px * placementScale;
+        if (radius <= 0) return;
+        var value = UnitValue(unit, "value", 0);
+        if (unit.Data.TryGetValue("valueExpression", out var valueExpr) && context.Eval is not null
+            && !string.IsNullOrWhiteSpace(valueExpr.AsText()))
+        {
+            try
+            {
+                value = HudExpression.CompileCached(valueExpr.AsText(), context.Eval.Variables?.Keys)
+                    .Evaluate(context.Eval).AsNumber();
+            }
+            catch (HudExpressionException) { }
+        }
+        var labelStep = UnitValue(unit, "labelStep", 45);
+        var labelAlign = UnitText(unit, "labelAlign", "center").ToLowerInvariant() switch
+        {
+            "left" => HudAlign.Left,
+            "right" => HudAlign.Right,
+            _ => HudAlign.Center,
+        };
+        var lineWidth = UnitValue(unit, "lineWidth", context.LineWidth);
+        HudDraw.RingTape(output, new HudRingTapeSpec
+        {
+            Value = value,
+            Min = UnitValue(unit, "min", 0),
+            Max = UnitValue(unit, "max", 360),
+            Wrap = UnitValue(unit, "wrap", 360),
+            CenterX = x,
+            CenterY = y,
+            RadiusPx = radius,
+            DeflectionPx = UnitValue(unit, "deflectionPx", 64) * placementScale,
+            VisibleStartDeg = UnitValue(unit, "visibleStartDeg", 0),
+            VisibleEndDeg = UnitValue(unit, "visibleEndDeg", 360),
+            CurrentAngleDeg = UnitValue(unit, "currentAngleDeg", 30),
+            AnglePerUnitDeg = UnitValue(unit, "anglePerUnitDeg", 1.0),
+            TickStep = UnitValue(unit, "tickStep", 15),
+            LabelStep = labelStep,
+            MajorTickStep = UnitValue(unit, "majorTickStep", labelStep),
+            TickLenPx = UnitValue(unit, "tickLenDeg", 0.55) * px * placementScale,
+            MajorTickLenPx = UnitValue(unit, "majorTickLenDeg", 0.95) * px * placementScale,
+            TickDirection = (int)Math.Round(UnitValue(unit, "tickDirection", -1)),
+            LabelDirection = (int)Math.Round(UnitValue(unit, "labelDirection", 1)),
+            ValueDirection = (int)Math.Round(UnitValue(unit, "valueDirection", 1)),
+            LabelGapPx = UnitValue(unit, "labelGapDeg", 0.45) * px * placementScale,
+            FontSize = context.FontSize * UnitValue(unit, "fontScale", 0.95),
+            LabelFormat = UnitText(unit, "labelFormat", "0"),
+            LabelAlign = labelAlign,
+            LineWidth = lineWidth,
+            TickLineWidth = UnitValue(unit, "tickLineWidth", lineWidth * 0.7),
+            Color = EffectiveColor(unit, context),
+            ModuleId = unit.Source,
+            SlotId = unit.Id,
+            ShowSpine = !unit.Data.TryGetValue("showSpine", out var showSpine) || showSpine.AsBool(),
+            ShowTicks = !unit.Data.TryGetValue("showTicks", out var showTicks) || showTicks.AsBool(),
+            ShowLabels = !unit.Data.TryGetValue("showLabels", out var showLabels) || showLabels.AsBool(),
+            ShowValue = !unit.Data.TryGetValue("showValue", out var showValue) || showValue.AsBool(),
+            ValueBox = !unit.Data.TryGetValue("valueBox", out var valueBox) || valueBox.AsBool(),
+            HideCurrentLabel = !unit.Data.TryGetValue("hideCurrentLabel", out var hideCurrent) || hideCurrent.AsBool(),
+            ValueGapPx = UnitValue(unit, "valueGapDeg", 1.8) * px * placementScale,
+            ValueFontSize = context.FontSize * UnitValue(unit, "valueFontScale", 1.15),
+            ValueBoxLineWidth = UnitValue(unit, "valueBoxLineWidth", lineWidth * 1.15),
+            Perspective = UnitValue(unit, "perspective", 0.25),
+            FarFade = UnitValue(unit, "farFade", 0.45),
+            Glow = unit.Data.TryGetValue("glow", out var glow) && glow.AsBool(),
+            GlowWidth = UnitValue(unit, "glowWidth", 4.2),
+            GlowAlpha = UnitValue(unit, "glowAlpha", 0.16),
+            GlowLayers = (int)Math.Round(UnitValue(unit, "glowLayers", 2)),
+        });
+    }
+
     /// <summary>Cheap faux glow: wider translucent copies behind line-like primitives when data.glow=true.</summary>
     private static void AddWithGlow(ICollection<HudPrim> output, List<HudPrim> local, HudUnit unit)
     {
+        // RingTape builds its own depth-aware glow inside HudDraw.RingTape.
+        if (unit.Primitive == HudUnitPrimitive.RingTape)
+        {
+            foreach (var prim in local) output.Add(prim);
+            return;
+        }
         var glow = unit.Data.TryGetValue("glow", out var glowValue) && glowValue.AsBool();
         if (!glow)
         {

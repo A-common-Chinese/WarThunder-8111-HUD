@@ -1,4 +1,4 @@
-﻿// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 A-common-Chinese
 // This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
 
@@ -296,6 +296,58 @@ public static class HudLegacyProjectConverter
                 record.Data["showSecondary"] = Param("showSecondary", 0) > 0.5 ? "true" : "false";
                 record.Data["fontScale"] = Num(fontSize / Math.Max(1.0, baseFont));
                 record.Data["lineWidth"] = Num(lineWidth);
+                break;
+            }
+            case "ringTape":
+            {
+                record.Primitive = HudUnitPrimitive.RingTape;
+                record.Role = HudUnitRole.Readout;
+                var valueSpec = ValueTextSpec(module, element);
+                record.Data["valueExpression"] = valueSpec?.Expression ?? "";
+                if (string.IsNullOrWhiteSpace(valueSpec?.Expression)
+                    && double.TryParse(valueSpec?.Literal, NumberStyles.Any, CultureInfo.InvariantCulture, out var ringLiteral))
+                    record.Data["value"] = Num(ringLiteral);
+                record.Data["radiusDeg"] = Num(Param("radiusDeg", 12));
+                record.Data["deflectionPx"] = Num(Param("deflectionPx", 64));
+                record.Data["visibleStartDeg"] = Num(Param("visibleStartDeg", 0));
+                record.Data["visibleEndDeg"] = Num(Param("visibleEndDeg", 360));
+                record.Data["currentAngleDeg"] = Num(Param("currentAngleDeg", 30));
+                record.Data["anglePerUnitDeg"] = Num(Param("anglePerUnitDeg", 1.0));
+                record.Data["wrap"] = Num(Param("wrap", 360));
+                record.Data["min"] = Num(Param("min", 0));
+                record.Data["max"] = Num(Param("max", 360));
+                record.Data["tickStep"] = Num(Param("tickStep", 15));
+                record.Data["labelStep"] = Num(Param("labelStep", 45));
+                record.Data["majorTickStep"] = Num(Param("majorTickStep", Param("labelStep", 45)));
+                record.Data["tickLenDeg"] = Num(Param("tickLenDeg", 0.55));
+                record.Data["majorTickLenDeg"] = Num(Param("majorTickLenDeg", 0.95));
+                record.Data["tickDirection"] = Num(Param("tickDirection", -1));
+                record.Data["labelDirection"] = Num(Param("labelDirection", 1));
+                record.Data["valueDirection"] = Num(Param("valueDirection", 1));
+                record.Data["labelGapDeg"] = Num(Param("labelGapDeg", 0.45));
+                record.Data["fontScale"] = Num(fontSize / Math.Max(1.0, baseFont));
+                record.Data["labelFormat"] = SlotText(module, element, "labelFormat") ?? "0";
+                record.Data["labelAlign"] = SlotText(module, element, "labelAlign") ?? "center";
+                record.Data["lineWidth"] = Num(lineWidth);
+                record.Data["tickLineWidth"] = Num(Param("tickLineWidth", lineWidth * 0.7));
+                record.Data["showSpine"] = Param("showSpine", 1) > 0.5 ? "true" : "false";
+                record.Data["showTicks"] = Param("showTicks", 1) > 0.5 ? "true" : "false";
+                record.Data["showLabels"] = Param("showLabels", 1) > 0.5 ? "true" : "false";
+                record.Data["showValue"] = Param("showValue", 1) > 0.5 ? "true" : "false";
+                record.Data["valueBox"] = Param("valueBox", 1) > 0.5 ? "true" : "false";
+                record.Data["hideCurrentLabel"] = Param("hideCurrentLabel", 1) > 0.5 ? "true" : "false";
+                record.Data["valueGapDeg"] = Num(Param("valueGapDeg", 1.8));
+                record.Data["valueFontScale"] = Num(Param("valueFontScale", 1.25));
+                record.Data["valueBoxLineWidth"] = Num(Param("valueBoxLineWidth", lineWidth * 1.15));
+                record.Data["perspective"] = Num(Param("perspective", 0.25));
+                record.Data["farFade"] = Num(Param("farFade", 0.45));
+                if (Param("glow", 1) > 0.5)
+                {
+                    record.Data["glow"] = "true";
+                    record.Data["glowWidth"] = Num(Param("glowWidth", 4.2));
+                    record.Data["glowAlpha"] = Num(Param("glowAlpha", 0.16));
+                    record.Data["glowLayers"] = Num(Param("glowLayers", 2));
+                }
                 break;
             }
             default:

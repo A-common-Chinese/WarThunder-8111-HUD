@@ -17,6 +17,7 @@ public static class HudCustomModuleTemplates
         new("scaleLine", "刻度线"),
         new("polyline", "折线（W 形）"),
         new("tape", "刻度带"),
+        new("verticalRing", "纵向立体圆环"),
     ];
 
     public static HudModuleDef Create(string moduleId, string templateId)
@@ -82,6 +83,52 @@ public static class HudCustomModuleTemplates
                 part.Parameters["dashDeg"] = 0;
                 part.Parameters["gapDeg"] = 0;
                 module.Elements["tape"] = part;
+                break;
+            }
+            case "verticalRing":
+            {
+                // Upright pseudo-3D ring tape (vertical ring, horizontal normal, depth→X deflection).
+                // valueExpression placeholder: the value slot is intentionally empty; fill e.g. "heading".
+                var part = Part("ring", "ringTape", 0, 0, radius: 12, lineWidth: 1.6);
+                part.Slots["value"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Expression = "" } };
+                part.Slots["labelFormat"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Literal = "0" } };
+                part.Slots["labelAlign"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Literal = "center" } };
+                part.Parameters["visibleStartDeg"] = 0;
+                part.Parameters["visibleEndDeg"] = 360;
+                part.Parameters["deflectionPx"] = 64;
+                part.Parameters["currentAngleDeg"] = 30;
+                part.Parameters["anglePerUnitDeg"] = 1.0;
+                part.Parameters["wrap"] = 360;
+                part.Parameters["min"] = 0;
+                part.Parameters["max"] = 360;
+                part.Parameters["tickStep"] = 15;
+                part.Parameters["labelStep"] = 45;
+                part.Parameters["majorTickStep"] = 45;
+                part.Parameters["tickLenDeg"] = 0.55;
+                part.Parameters["majorTickLenDeg"] = 0.95;
+                part.Parameters["tickDirection"] = -1;
+                part.Parameters["labelDirection"] = 1;
+                part.Parameters["valueDirection"] = 1;
+                part.Parameters["labelGapDeg"] = 0.45;
+                part.Parameters["fontSize"] = 16;
+                part.Parameters["fontScale"] = 0.95;
+                part.Parameters["tickLineWidth"] = 1.1;
+                part.Parameters["showSpine"] = 1;
+                part.Parameters["showTicks"] = 1;
+                part.Parameters["showLabels"] = 1;
+                part.Parameters["showValue"] = 1;
+                part.Parameters["valueBox"] = 1;
+                part.Parameters["hideCurrentLabel"] = 1;
+                part.Parameters["valueGapDeg"] = 1.8;
+                part.Parameters["valueFontScale"] = 1.15;
+                part.Parameters["valueBoxLineWidth"] = 1.8;
+                part.Parameters["perspective"] = 0.25;
+                part.Parameters["farFade"] = 0.45;
+                part.Parameters["glow"] = 1;
+                part.Parameters["glowWidth"] = 4.2;
+                part.Parameters["glowAlpha"] = 0.16;
+                part.Parameters["glowLayers"] = 2;
+                module.Elements["ring"] = part;
                 break;
             }
             case "ringDial":

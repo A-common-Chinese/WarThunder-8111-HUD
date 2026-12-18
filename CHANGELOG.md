@@ -1,3 +1,11 @@
+## Unreleased — 新增预设「纵向立体圆环」（伪 3D 立式环带）
+
+- **图元**：新增 `HudUnitPrimitive.RingTape` / `HudRingTapeSpec` / `HudDraw.RingTape`（Core 共享投影）。环竖立在空间中，屏幕呈竖长椭圆；`x = cx + (deflectionPx/2)·cosφ`、`y = cy - R·sinφ`；`0°` 正前（近）、`90°` 顶、`180°` 正后（远）、`270°` 底；`deflectionPx` 为水平总跨度（px，+右/-左，0=正立侧视）；`currentAngleDeg` 默认 30°；默认 `valueExpression` 空占位。
+- **显示范围**：`visibleStartDeg` / `visibleEndDeg`；起点<终点沿增大方向；起点>终点沿减小方向经背后 180° 画长弧（270→90 背半圈；300→60 240° 背弧）；±360 整圈。
+- **伪 3D**：`perspective` 近侧刻度/标签/线宽放大、远侧缩小（不改变 X 跨度）；`farFade` 远侧淡化；远→近绘制；`glow` 自带深度分层。支持 `showSpine/showTicks/showLabels/showValue/valueBox/hideCurrentLabel`、`tickStep/labelStep/majorTickStep`、`anglePerUnitDeg/wrap/min/max`、`labelFormat` 等。
+- **预设**：`HudCustomModuleTemplates` 新增 `verticalRing`「纵向立体圆环」（和刻度带并列）；`HudGeometry` 支持 legacy `shape="ringTape"`；`HudLegacyProjectConverter` 映射为 RingTape 单元；`HudProjectBridge` 反向还原；编辑器图元下拉与 Inspector 增加 RingTape 参数（视觉半圈显示范围/圆环半径/圆环偏转/当前值角度/刻度/伪3D/柔光等）。编辑→保存→重开往返保留 RingTape。
+- **其他**：`HudLayoutValidator` 允许 `ringTape`；MCP `KnownDataKeys`/guide/catalog 补充 RingTape；旧自定义图元文本不映射到 `shape` 槽，避免把数字标签替换成 `ringTape` 字面量。
+- **验证**：`selftest 808/808`（新增 9 条 `ringTape:`）；legacy fixture `preview` 渲染正常；MCP `validate_draft` 无未知键警告；MCP 冒烟 30/30。
 ## Unreleased — 修复：导入 1.0 布局后关闭编辑器，旧布局与目标布局重叠
 
 - **现象**：HUD 以旧布局（legacy）运行时，在编辑器「导入布局」为 1.0 项目后直接关闭编辑器，HUD 同时绘制旧布局（速度/高度带、左上数据块等）与新项目（弧形准星/目标布局等），画面重叠；重启 HUD 后正常。

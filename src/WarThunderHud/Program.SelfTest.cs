@@ -5133,6 +5133,114 @@ public static partial class Program
             && speedPrims.Any(p => p.Kind == HudPrimKind.Polyline && p.Closed)
             && speedPrims.Where(p => p.Kind == HudPrimKind.Line).All(p => Math.Abs(p.Width - 1.5) < 0.01));
 
+        // Upright pseudo-3D ring tape: angle convention, signed visible range, depth→X deflection
+        // and the editor template↔project round-trip.
+        var ringSpecBase = new HudRingTapeSpec
+        {
+            CenterX = 640, CenterY = 360, RadiusPx = 160, DeflectionPx = 40,
+            VisibleStartDeg = 0, VisibleEndDeg = 360, CurrentAngleDeg = 30,
+            Value = 0, Wrap = 360, TickStep = 10, LabelStep = 30, MajorTickStep = 30,
+            Glow = false, TickLineWidth = 1.2, LineWidth = 1.6, FontSize = 14, ValueFontSize = 18,
+        };
+        var ringMain = new List<HudPrim>();
+        HudDraw.RingTape(ringMain, ringSpecBase);
+        var ringSpine = ringMain.Where(p => p.SlotId.EndsWith(".spine", StringComparison.Ordinal)).ToList();
+        static (double MinX, double MaxX, double MinY, double MaxY) Bounds(IEnumerable<HudPrim> prims)
+        {
+            var pts = prims.SelectMany(p => p.Points).ToList();
+            return (pts.Min(p => p.X), pts.Max(p => p.X), pts.Min(p => p.Y), pts.Max(p => p.Y));
+        }
+        var ringBounds = Bounds(ringSpine);
+        var ringValueBox = ringMain.FirstOrDefault(p => p.Kind == HudPrimKind.Polyline && p.SlotId.EndsWith(".valuebox", StringComparison.Ordinal));
+        var ringValueText = ringMain.FirstOrDefault(p => p.Kind == HudPrimKind.Text && p.SlotId.EndsWith(".value", StringComparison.Ordinal));
+        Check("ringTape: full ring projects deflection span and current value at 30°",
+            ringSpine.Count > 20
+            && Math.Abs((ringBounds.MaxX - ringBounds.MinX) - 40) < 0.6
+            && Math.Abs(ringBounds.MinY - 200) < 1.0 && Math.Abs(ringBounds.MaxY - 520) < 1.0
+            && ringValueBox is not null && ringValueText?.Text == "0"
+            && ringValueBox.Points.Average(p => p.X) > 640 + 10
+            && ringValueBox.Points.Average(p => p.Y) < 360 - 40);
+
+        var ringFlat = new List<HudPrim>();
+        HudDraw.RingTape(ringFlat, new HudRingTapeSpec
+        {
+            CenterX = 640, CenterY = 360, RadiusPx = 100, DeflectionPx = 0,
+            CurrentAngleDeg = 30, Value = 0, Wrap = 360, Glow = false, ShowValue = false,
+        });
+        var flatBounds = Bounds(ringFlat.Where(p => p.SlotId.EndsWith(".spine", StringComparison.Ordinal)));
+        Check("ringTape: deflection 0 is upright edge-on (vertical line)",
+            Math.Abs(flatBounds.MaxX - flatBounds.MinX) < 0.01 && Math.Abs(flatBounds.MaxX - 640) < 0.01
+            && flatBounds.MaxY - flatBounds.MinY > 199);
+
+        var ringBackHalf = new List<HudPrim>();
+        HudDraw.RingTape(ringBackHalf, new HudRingTapeSpec
+        {
+            CenterX = 640, CenterY = 360, RadiusPx = 160, DeflectionPx = 40,
+            VisibleStartDeg = 270, VisibleEndDeg = 90, Glow = false, ShowValue = false,
+        });
+        var backSpine = ringBackHalf.Where(p => p.SlotId.EndsWith(".spine", StringComparison.Ordinal)).ToList();
+        var backBounds = Bounds(backSpine);
+        var ringLongBack = new List<HudPrim>();
+        HudDraw.RingTape(ringLongBack, new HudRingTapeSpec
+        {
+            CenterX = 640, CenterY = 360, RadiusPx = 160, DeflectionPx = 40,
+            VisibleStartDeg = 300, VisibleEndDeg = 60, Glow = false, ShowValue = false,
+        });
+        var longBackBounds = Bounds(ringLongBack.Where(p => p.SlotId.EndsWith(".spine", StringComparison.Ordinal)));
+        Check("ringTape: start > end draws the long/back arc (270→90; 300→60)",
+            backBounds.MinX < 640 - 15 && backBounds.MaxX < 640 + 0.1
+            && backBounds.MinY < 205 && backBounds.MaxY > 515
+            && Math.Abs((longBackBounds.MaxX - 640) - 10) < 0.8
+            && longBackBounds.MinX < 640 - 15
+            && longBackBounds.MinY < 205 && longBackBounds.MaxY > 515);
+
+        var ringLabels = ringMain.Where(p => p.SlotId.EndsWith(".label", StringComparison.Ordinal)).Select(p => p.Text).ToHashSet();
+        Check("ringTape: labels around ring, current label hidden, value text present",
+            ringLabels.Contains("90") && ringLabels.Contains("270") && !ringLabels.Contains("0")
+            && ringMain.Any(p => p.SlotId.EndsWith(".value", StringComparison.Ordinal) && p.Text == "0"));
+
+        var ringTemplate = HudCustomModuleTemplates.Create("selftest.ring", "verticalRing");
+        var ringPreset = HudCustomModuleTemplates.All.FirstOrDefault(t => t.Id == "verticalRing");
+        Check("ringTape: editor preset '纵向立体圆环' exists with ringTape part",
+            ringPreset?.Name == "纵向立体圆环"
+            && ringTemplate.Elements.TryGetValue("ring", out var ringPart)
+            && ringPart.Slots["shape"].Text?.Literal == "ringTape"
+            && ringPart.Slots["value"].Text?.Expression == ""
+            && ringPart.Parameters.GetValueOrDefault("currentAngleDeg") == 30
+            && Math.Abs(ringPart.Parameters.GetValueOrDefault("deflectionPx")) > 0.01);
+        var ringLayout = WtHud.Customization.HudDefaults.CreateLayout();
+        ringLayout.Modules["selftest.ring"] = ringTemplate;
+        var ringErrors = WtHud.Customization.HudLayoutValidator.Validate(ringLayout);
+        Check("ringTape: legacy layout validation accepts ringTape shape",
+            ringErrors.All(e => !e.Contains("未知图元") && !e.Contains("selftest.ring")));
+        var ringWarnings = new List<string>();
+        var ringProject = WtHud.Engine.HudLegacyProjectConverter.Convert(ringLayout, null, null, null, ringWarnings);
+        var ringUnit = ringProject.Modules.Modules.GetValueOrDefault("selftest.ring")?.Units.FirstOrDefault();
+        Check("ringTape: legacy template converts to 1.0 RingTape unit + placeholder expression",
+            ringUnit is { Primitive: HudUnitPrimitive.RingTape }
+            && ringUnit.Data.TryGetValue("valueExpression", out var ringExpr) && ringExpr == ""
+            && ringUnit.Data.GetValueOrDefault("visibleStartDeg") == "0"
+            && ringUnit.Data.GetValueOrDefault("visibleEndDeg") == "360"
+            && ringUnit.Data.GetValueOrDefault("currentAngleDeg") == "30"
+            && ringUnit.Data.GetValueOrDefault("deflectionPx") == "64"
+            && !ringWarnings.Any(w => w.Contains("selftest.ring")));
+        var ringBack = WtHud.Engine.HudProjectBridge.ToLegacySet(ringProject, Path.Combine(Path.GetTempPath(), "wthud-ring-selftest"));
+        var ringBackModule = ringBack.Layout.Modules.GetValueOrDefault("selftest.ring");
+        Check("ringTape: project→editor bridge restores ringTape shape and parameters",
+            ringBackModule is not null
+            && ringBackModule.Elements.TryGetValue("ring", out var ringBackPart)
+            && ringBackPart.Slots["shape"].Text?.Literal == "ringTape"
+            && ringBackPart.Parameters.GetValueOrDefault("currentAngleDeg") == 30
+            && ringBackPart.Parameters.GetValueOrDefault("visibleEndDeg") == 360
+            && ringBackPart.Parameters.GetValueOrDefault("deflectionPx") == 64);
+        var ringProject2 = WtHud.Engine.HudProjectBridge.ProjectFromSet(ringBack);
+        var ringUnit2 = ringProject2.Modules.Modules.GetValueOrDefault("selftest.ring")?.Units.FirstOrDefault();
+        Check("ringTape: editor save round-trip keeps RingTape unit and data",
+            ringUnit2 is { Primitive: HudUnitPrimitive.RingTape }
+            && ringUnit2.Data.GetValueOrDefault("currentAngleDeg") == "30"
+            && ringUnit2.Data.GetValueOrDefault("visibleEndDeg") == "360"
+            && ringUnit2.Data.GetValueOrDefault("deflectionPx") == "64");
+
         var shapeLayout = WtHud.Customization.HudDefaults.CreateLayout();
         shapeLayout.Modules["test.poly"] = WtHud.Customization.HudCustomModuleTemplates.Create("test.poly", "polyline");
         shapeLayout.Modules["test.tape"] = WtHud.Customization.HudCustomModuleTemplates.Create("test.tape", "tape");

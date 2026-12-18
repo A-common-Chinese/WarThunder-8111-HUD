@@ -57,6 +57,8 @@ public enum HudUnitPrimitive
     Arc,
     /// <summary>Curved tape: arc + radial ticks + labels + current value box/caret (see HudArcTapeSpec).</summary>
     ArcTape,
+    /// <summary>Upright pseudo-3D ring tape (vertical ring, horizontal normal, depth→X deflection).</summary>
+    RingTape,
     Tape,
     Gauge,
     Group,
