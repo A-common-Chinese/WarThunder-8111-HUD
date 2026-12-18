@@ -123,7 +123,12 @@ public sealed class MfdItem
     public MfdItem WithSubPage(Func<MfdPage>? subPage) =>
         With(LabelKey, LabelText, subPage);
 
-    private MfdItem With(string labelKey, string? labelText, Func<MfdPage>? subPage) => new()
+    /// <summary>Grey out a row that belongs to another HUD view (layout), keeping its value visible.</summary>
+    public MfdItem WithDisabled(string reason) =>
+        With(LabelKey, LabelText, SubPage, _ => false, _ => reason);
+
+    private MfdItem With(string labelKey, string? labelText, Func<MfdPage>? subPage,
+        Func<HudConfig, bool>? enabledWhen = null, Func<HudConfig, string>? disabledText = null) => new()
     {
         LabelKey = labelKey,
         LabelText = labelText,
@@ -147,8 +152,8 @@ public sealed class MfdItem
         Choices = Choices,
         GetChoice = GetChoice,
         SetChoice = SetChoice,
-        EnabledWhen = EnabledWhen,
-        DisabledText = DisabledText,
+        EnabledWhen = enabledWhen ?? EnabledWhen,
+        DisabledText = disabledText ?? DisabledText,
         SubPage = subPage,
         SubSummary = SubSummary,
         ValueOverride = ValueOverride,
@@ -328,7 +333,7 @@ public sealed class MfdPage
 
     public MfdPage WithItems(List<MfdItem> items, string? titleText = null, string? menuText = null) => new()
     {
-        Key = Key,
+        Key = string.IsNullOrEmpty(Key) ? TitleKey : Key,
         TitleKey = TitleKey,
         MenuKey = MenuKey,
         MenuHintKey = MenuHintKey,
@@ -1482,6 +1487,4 @@ internal static class DiagState
         return dup.Length == 0 ? "OK" : string.Join(",", dup);
     }
 }
-
-
 

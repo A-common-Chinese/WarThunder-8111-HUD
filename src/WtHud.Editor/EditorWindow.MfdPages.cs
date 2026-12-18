@@ -337,6 +337,7 @@ public sealed partial class EditorWindow
         unitsNav.Click += (_, _) => OnEngineUnits(this, new RoutedEventArgs());
         var busRow = ToolButton("新增总线开关…");
         var remarksBtn = ToolButton("备注…");
+        var quickBtn = ToolButton("快捷页…");
         var exportMfd = ToolButton("导出 MFD…");
         var importMfd = ToolButton("导入 MFD…");
         var newMfd = ToolButton("新建 MFD");
@@ -381,6 +382,11 @@ public sealed partial class EditorWindow
             CommitCurrent();
             EditBusRemarks(window, document, s => status.Text = s);
             ReloadFromDisk();
+        };
+        quickBtn.Click += (_, _) =>
+        {
+            CommitCurrent();
+            EditQuickPage(window, document, s => status.Text = s);
         };
         exportMfd.Click += (_, _) =>
         {
@@ -780,6 +786,7 @@ public sealed partial class EditorWindow
                      open, refresh, apply, save, addPage, removePage, pageMoveUp, pageMoveDown,
                      itemMoveUp, itemMoveDown, duplicate, addRow, remove, bindingsBtn, unitsNav,
                      busRow, remarksBtn, exportMfd, importMfd, newMfd, restoreMfd, backupsMfd,
+                     quickBtn,
                  })
             toolbar.Children.Add(button);
         toolbar.Children.Add(status);

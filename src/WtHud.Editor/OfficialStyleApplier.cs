@@ -159,6 +159,7 @@ public static class OfficialStyleApplier
                 // Role bindings / shared-control view configuration live only on the 1.0 layout
                 // bus; the legacy bridge round-trip would otherwise drop them on style import.
                 saved.Layout.Bus = layout.Bus;
+                saved.Layout.ViewId = layout.ViewId;
                 saved.Layout.Name = string.IsNullOrWhiteSpace(project.Layout.Name) ? title : project.Layout.Name;
                 saved.Layout.Description = project.Layout.Description;
                 HudProjectStore.Save(saved, dataDir);

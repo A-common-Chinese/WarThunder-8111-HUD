@@ -100,3 +100,38 @@
 - 新 `configs/styles/布局1/` 为 1.0 工程三件套 + `hud-features.json`（空）；15 个 feature 模块（与旧 0.7.4 布局模块同 ID / 位置 / 颜色默认绿）。旧 `hud-layout.json` + 三色旧版 + 旧预览归档 `archive/legacy/布局1-0.7.4/`。
 - 旧版与新版的已知视觉差异：预览无运行时导航友军单位第二行 `AFI ↑`（`opt.NavUnit*` 由实时威胁扫描填充，实机才会出现）；旧版 bankScale 的指针/数值在 1.0 中按 `showPointer/showReadout=false` 关闭以对齐旧外观；其余 FPM/梯/地平线/鼻基准/速度带/高度带/数据块/导航/告警位置一致。
 - 编辑器官方风格：`布局1` 单项（1.0 重写）；`布局1:绿色/紫色/黄色` 旧 spec 兼容映射到新布局（默认绿）。
+
+
+## 9. MFD 1.0 页面结构（六页 + 二级入口 + 快捷页）
+
+### 9.1 顶层页面（顺序固定）
+
+| 顺序 | 页面 | 内容 |
+|---|---|---|
+| 1 | **快捷** `page.quick` | 玩家在编辑器标记的常用项；本机 `hud-quick.json` 引用行 `LabelKey`，不复制状态；空时显示引导行 |
+| 2 | **显示** `page.display` | 10 个二级入口：显示开关 / 姿态元素 / 航向·速度·高度 / 燃油·AOA / 数据元素 / 导航与提示 / 告警显示 / 吊舱·导引头 / 显示效果 / 面板与语言（50 行） |
+| 3 | **数值** `page.values` | 8 个二级入口：单位制 / 显示参数 / 告警阈值 / 姿态与校准 / 编队基础 / 编队翼机 / 编队长机与转向 / 经典校准（布局1 专属） |
+| 4 | **功能** `page.functions` | 8 个二级入口：自动编队辅助 / 数据链 / 数据链状态 / 配置传递 / 配置收件箱（动态）/ 引擎 / 高级自定义（旧）/ 其他功能 |
+| 5 | **记录** `page.records` | 4 个二级入口：快照（特殊页 `page.snapshots`）/ 飞行记录（`page.flightlog`）/ 机型（Builder `page.airframe`）/ 诊断（16 行含 source） |
+| 6 | **键位** `page.keys` | 5 个二级入口：显示与界面按键 / 功能按键 / 姿态与转向按键 / 键位工具 / 面板按键 |
+
+- 生成/迁移：`MfdOfficialLayout` 的声明式 `Tree`（`SubSpec.Rows` = 旧 `(pageId, labelKey)` 引用）；`Restructure(doc)` 从旧扁平文档复制行（保留 `ControlId` 覆盖/标签/动作/绑定），并把动态页 `page.snapshots/page.flightlog/page.airframe` 与配置收件箱 `datalink.conn.row.cfgMenu.6.sub.row.cfgInbox.1.sub` 重新挂到新父页；用户自建页追加保留。旧扁平文档迁移幂等、不追加 MFD ID。
+- 二级入口行只有 `{Kind:"Submenu", LabelText, SubPageId}`；`MfdPageRenderer.ResolveItems` 对无 `BindingKey/ActionId` 的 Submenu 直接合成 `MfdItem` 并挂载 `SubPage`。
+- `MfdPageDocumentAdapter.Export` 不再包含 `page.elements` 顶层页；31 个共享控件分布在显示页 7 个二级入口里（显示开关含 `show_hud`；姿态、航向速度高度、燃油AOA、数据元素、导航提示、告警显示）。`EnsureOfficialControlsPage` 对新树返回 false（幂等 no-op）。
+
+### 9.2 快捷页 `hud-quick.json`
+
+```json
+{ "schemaVersion": 1, "items": [ { "key": "row.show_hud" }, { "key": "row.fov" }, { "key": "row.spdOffX" } ] }
+```
+
+- 存储：`<dataDir>\hud-quick.json`，本机用户偏好，不随官方风格/项目导出；损坏时回退空快捷页。
+- 编辑器：MFD 页面工具栏「快捷页…」→ 列出全部官方二级页行（Toggle/Number/Enum/Text/ReadOnly/KeyBinding/Preset）；勾选、右侧排序（上移/下移/移除），保存即写文件；快捷页引用的是同一 `MfdItem`（来自解析后的页面行），切换/编辑作用于同一总线控件或同一设置。
+- 解析：`MfdPageRenderer.BuildEffective` 解析完全部子页后，按 `hud-quick.json` 顺序从 `LabelKey → MfdItem` 取项；缺失引用跳过；无有效项显示 `row.quickEmpty` 引导。`GetStamp` 包含 `hud-quick.json` 与布局文件，改动后 MFD 刷新。
+- 视图专属：行带 `views:["classic"]` 时在其他布局下 `WithDisabled("当前布局未使用")` 灰显（快捷页同样）；共享行（如 FOV/FPM）不受影响。
+
+### 9.3 视图身份
+
+- `hud-layout.hudlayout` 新增 `viewId`：布局1=`classic`、布局2=`target`、FFR-41MR=`ffr-41mr`（`OfficialStyleApplier.ImportFolder` 保留）。旧布局无 `viewId` 时 `MfdViewContext` 按模块名推断（`sci.*`→ffr、`target.*`→target、否则 classic）。
+- `MfdViewContext.Resolve(dataDir)` 在 `BuildEffective` 调用；`HudPageItemRecord.views` 与当前 view 不匹配 → `MfdItem.WithDisabled` 禁用并显示原因。
+- 当前视图专属行：`数值 → 经典校准（布局1）` 的 16 行（旧 `display.layout` 的速度/高度/航向/数据块/导航/构型/编队偏移与缩放——classic `BuildFeature` 仍读取）。其它两视图灰显；经典视图可用。

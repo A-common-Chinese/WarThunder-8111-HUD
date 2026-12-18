@@ -957,7 +957,8 @@
           }
         ],
         "parents": {}
-      }
+      },
+      "viewId": "target"
     }
   }
 }

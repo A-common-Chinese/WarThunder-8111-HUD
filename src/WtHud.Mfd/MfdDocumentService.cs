@@ -60,6 +60,7 @@ public static class MfdDocumentService
         var doc = MfdPageDocumentAdapter.Export(MfdPages.Build());
         doc.Id = MfdId.OfficialRoot;
         MfdOfficialControls.EnsureOfficialControlsPage(doc);
+        MfdOfficialLayout.Restructure(doc);
         return doc;
     }
 
@@ -74,6 +75,7 @@ public static class MfdDocumentService
                 if (doc is not null && doc.Validate().Count == 0 && doc.Pages.Count > 0)
                 {
                     MfdOfficialControls.EnsureOfficialControlsPage(doc);
+                    MfdOfficialLayout.Restructure(doc);
                     return doc;
                 }
             }
@@ -130,6 +132,10 @@ public static class MfdDocumentService
 
     public static MfdImportPlan Analyze(HudPageDocument current, HudPageDocument incoming)
     {
+        // Incoming documents produced by an older build still use the flat official pages:
+        // migrate them to the six-page tree before comparing/merging.
+        if (!MfdOfficialLayout.IsNewLayout(incoming) && MfdOfficialLayout.HasLegacyOfficialPages(incoming))
+            MfdOfficialLayout.Restructure(incoming);
         var plan = new MfdImportPlan { Current = current, Incoming = incoming, Relation = MfdId.Relate(incoming.Id, current.Id) };
         plan.CanMerge = plan.Relation is MfdIdRelation.Equal or MfdIdRelation.IncomingAncestor;
         if (!plan.CanMerge)
@@ -295,7 +301,7 @@ public static class MfdDocumentService
     {
         Id = i.Id, LabelKey = i.LabelKey, LabelText = i.LabelText, Kind = i.Kind, Unit = i.Unit, Step = i.Step,
         Min = i.Min, Max = i.Max, Choices = i.Choices?.ToArray(), BindingKey = i.BindingKey, ActionId = i.ActionId,
-        SubPageId = i.SubPageId, EnabledWhen = i.EnabledWhen, ControlId = i.ControlId,
+        SubPageId = i.SubPageId, EnabledWhen = i.EnabledWhen, ControlId = i.ControlId, Views = i.Views?.ToArray(),
     };
 
     // ---------------------------------------------------------------- official backup / restore / scratch

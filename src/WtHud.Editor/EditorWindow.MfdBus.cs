@@ -268,4 +268,127 @@ public sealed partial class EditorWindow
         if (!res.Ok) { MessageBox.Show(owner, res.Message, "恢复备份", MessageBoxButton.OK, MessageBoxImage.Warning); return false; }
         status(res.Message); return true;
     }
+
+    /// <summary>Editor dialog: pick rows from the official MFD tree and order them on the quick page.
+    /// Saved locally to hud-quick.json; the quick page is a reference view, values stay in the source row.</summary>
+    private void EditQuickPage(Window owner, HudPageDocument doc, Action<string> status)
+    {
+        var dir = WtHud.AppPaths.DataDirectory;
+        MfdOfficialLayout.Restructure(doc);
+        var quick = MfdQuickOptions.Load(dir);
+        var picked = quick.Items.Select(i => i.Key).Where(k => !string.IsNullOrWhiteSpace(k)).ToList();
+        var rows = new List<(string Key, string Label, string Group, string? View)>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var top in doc.Pages.Where(p => string.IsNullOrEmpty(p.ParentTitleKey) && p.Id != MfdOfficialLayout.QuickId))
+        {
+            var topTitle = top.TitleText ?? top.TitleKey;
+            foreach (var sub in doc.Pages.Where(p => p.ParentTitleKey == top.Id))
+            {
+                var subTitle = sub.TitleText ?? sub.TitleKey;
+                foreach (var row in sub.Items)
+                {
+                    if (row.Kind is "Submenu" or "Action" || string.IsNullOrWhiteSpace(row.LabelKey)) continue;
+                    if (!seen.Add(row.LabelKey)) continue;
+                    var label = string.IsNullOrWhiteSpace(row.LabelText) ? row.LabelKey : row.LabelText!;
+                    rows.Add((row.LabelKey, label, topTitle + " › " + subTitle, row.Views?.FirstOrDefault()));
+                }
+            }
+        }
+        var byKey = rows.ToDictionary(r => r.Key, r => r, StringComparer.Ordinal);
+        var win = new Window
+        {
+            Title = "快捷页选项（hud-quick.json · 本机）", Owner = owner, Width = 980, Height = 660,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = EditorUi.Background, Foreground = EditorUi.Text,
+        };
+        var root = new Grid { Margin = new Thickness(14) };
+        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(360) });
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var left = new DockPanel { Margin = new Thickness(0, 0, 12, 0) };
+        var hint = new TextBlock
+        {
+            Text = "勾选要在「快捷页」显示的项；快捷页按右侧顺序展示，可直接切换开关、编辑数值或查看只读项。\n视图专属项在其他布局下会灰显（当前布局未使用）。",
+            Foreground = EditorUi.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8),
+        };
+        DockPanel.SetDock(hint, Dock.Top); left.Children.Add(hint);
+        var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var listPanel = new StackPanel();
+        var boxes = new Dictionary<string, CheckBox>(StringComparer.Ordinal);
+        var rightList = new ListBox { Background = EditorUi.Input, Foreground = EditorUi.Text, BorderBrush = EditorUi.Border, Height = 430 };
+        void RefreshPicked()
+        {
+            var sel = rightList.SelectedIndex;
+            rightList.Items.Clear();
+            foreach (var k in picked)
+            {
+                if (!byKey.TryGetValue(k, out var r)) { rightList.Items.Add("（已失效）" + k); continue; }
+                rightList.Items.Add(r.Label + "   — " + r.Group + (r.View is null ? "" : "  [" + r.View + " 专属]"));
+            }
+            if (sel >= 0 && sel < rightList.Items.Count) rightList.SelectedIndex = sel;
+        }
+        void SetPicked(string key, bool on)
+        {
+            picked.Remove(key);
+            if (on) picked.Add(key);
+            RefreshPicked();
+        }
+        string? lastGroup = null;
+        foreach (var r in rows)
+        {
+            if (r.Group != lastGroup)
+            {
+                lastGroup = r.Group;
+                listPanel.Children.Add(new TextBlock { Text = r.Group, Foreground = EditorUi.Accent, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 2) });
+            }
+            var cb = new CheckBox { Content = r.Label + (r.View is null ? "" : "  [" + r.View + " 专属]"), IsChecked = picked.Contains(r.Key), Foreground = EditorUi.Text, Margin = new Thickness(0, 2, 0, 2) };
+            cb.Checked += (_, _) => SetPicked(r.Key, true);
+            cb.Unchecked += (_, _) => SetPicked(r.Key, false);
+            boxes[r.Key] = cb;
+            listPanel.Children.Add(cb);
+        }
+        scroll.Content = listPanel; left.Children.Add(scroll); Grid.SetColumn(left, 0); root.Children.Add(left);
+        var right = new StackPanel { Margin = new Thickness(8, 0, 0, 0) };
+        right.Children.Add(new TextBlock { Text = "快捷页顺序（首屏第一行是快捷页）", Foreground = EditorUi.Muted, Margin = new Thickness(0, 0, 0, 4) });
+        right.Children.Add(rightList);
+        var orderBar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
+        Button Small(string t) => new() { Content = t, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 6, 0), Background = EditorUi.Input, Foreground = EditorUi.Text, BorderBrush = EditorUi.Border };
+        var up = Small("上移"); var down = Small("下移"); var remove = Small("移除");
+        void Move(int delta)
+        {
+            var i = rightList.SelectedIndex;
+            if (i < 0 || i >= picked.Count) return;
+            var j = i + delta;
+            if (j < 0 || j >= picked.Count) return;
+            (picked[i], picked[j]) = (picked[j], picked[i]);
+            RefreshPicked(); rightList.SelectedIndex = j;
+        }
+        up.Click += (_, _) => Move(-1); down.Click += (_, _) => Move(1);
+        remove.Click += (_, _) =>
+        {
+            var i = rightList.SelectedIndex;
+            if (i < 0 || i >= picked.Count) return;
+            var key = picked[i];
+            picked.RemoveAt(i);
+            if (boxes.TryGetValue(key, out var cb)) cb.IsChecked = false;
+            RefreshPicked();
+        };
+        orderBar.Children.Add(up); orderBar.Children.Add(down); orderBar.Children.Add(remove);
+        right.Children.Add(orderBar);
+        right.Children.Add(new TextBlock { Text = "保存位置：data\\hud-quick.json；不随官方风格/项目导出。", Foreground = EditorUi.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) });
+        Grid.SetColumn(right, 1); root.Children.Add(right);
+        var bar = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 10, 0, 0) };
+        var cancel = new Button { Content = "取消", Padding = new Thickness(14, 5, 14, 5), Margin = new Thickness(0, 0, 8, 0) };
+        cancel.Click += (_, _) => win.DialogResult = false;
+        var ok = new Button { Content = "保存快捷页", Padding = new Thickness(14, 5, 14, 5), Background = EditorUi.Accent, Foreground = EditorUi.Background };
+        ok.Click += (_, _) => win.DialogResult = true;
+        bar.Children.Add(cancel); bar.Children.Add(ok);
+        Grid.SetRow(bar, 1); Grid.SetColumnSpan(bar, 2); root.Children.Add(bar);
+        win.Content = root;
+        RefreshPicked();
+        if (win.ShowDialog() != true) return;
+        var file = new MfdQuickFile { Items = picked.Select(k => new MfdQuickEntry { Key = k, Label = byKey.TryGetValue(k, out var r) ? r.Label : null }).ToList() };
+        MfdQuickOptions.Save(dir, file);
+        status($"已保存快捷页：{file.Items.Count} 项（hud-quick.json · 本机）");
+    }
 }

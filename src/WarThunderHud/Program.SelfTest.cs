@@ -3927,25 +3927,31 @@ public static partial class Program
             roleBad.Bindings.Add(new WtHud.Bus.HudLayoutBusBinding { Role = "no_such_role", Target = "module:x" });
             Check("official roles: unknown role rejected", WtHud.Bus.HudControlBus.Validate(officialBus, roleBad).Any(e => e.Contains("unknown role")));
             var officialDoc = WtHud.UI.Mfd.MfdDocumentService.OfficialDocument();
-            var elementsPage = officialDoc.FindPage(WtHud.UI.Mfd.MfdOfficialControls.PageId);
-            Check("official mfd page: page.elements covers every shared control with ControlId rows",
-                elementsPage is not null && elementsPage.Items.Count == officialLayout.Controls.Count
-                && officialLayout.Controls.All(c => elementsPage.Items.Any(i => i.ControlId == c.Id && i.Kind == "Toggle"))
-                && !officialDoc.Pages.Any(p => p.Id == "ffr-41mr"));
-            Check("official mfd page: ensure is idempotent", !WtHud.UI.Mfd.MfdOfficialControls.EnsureOfficialControlsPage(officialDoc)
-                && officialDoc.FindPage(WtHud.UI.Mfd.MfdOfficialControls.PageId)!.Items.Count == officialLayout.Controls.Count);
+            var sharedRows = officialDoc.Pages.SelectMany(p => p.Items).Where(i => !string.IsNullOrWhiteSpace(i.ControlId)).ToList();
+            Check("official mfd: six top-level pages in order quick/display/values/functions/records/keys",
+                officialDoc.Pages.Where(p => string.IsNullOrEmpty(p.ParentTitleKey)).Select(p => p.Id).SequenceEqual(WtHud.UI.Mfd.MfdOfficialLayout.TopIds)
+                && officialDoc.Pages.Where(p => string.IsNullOrEmpty(p.ParentTitleKey)).Select(p => p.MenuText).SequenceEqual(new[] { "快捷", "显示", "数值", "功能", "记录", "键位" }));
+            Check("official mfd: every shared control lives in the display subpages with ControlId rows",
+                sharedRows.Count == officialLayout.Controls.Count
+                && officialLayout.Controls.All(c => sharedRows.Any(i => i.ControlId == c.Id && i.Kind == "Toggle"))
+                && officialDoc.FindPage("page.elements") is null
+                && officialDoc.FindPage("mfdp.display.switches")!.Items.Any(i => i.ControlId == "show_hud")
+                && officialDoc.FindPage("mfdp.display.pod")!.Items.Any(i => i.LabelKey == "row.podViewEnabled"));
+            Check("official mfd: ensure is idempotent on new tree", !WtHud.UI.Mfd.MfdOfficialControls.EnsureOfficialControlsPage(officialDoc)
+                && officialDoc.FindPage("page.elements") is null);
             var unusedBefore = WtHud.Bus.HudControlBus.EffectiveBool(officialBus, "show_fpm");
             WtHud.Bus.HudControlBus.SetBool(officialBus, "show_splash", false);
             Check("official controls: toggling an unused switch does not affect other elements",
                 WtHud.Bus.HudControlBus.EffectiveBool(officialBus, "show_fpm") == unusedBefore
                 && WtHud.Bus.HudControlBus.EffectiveBool(officialBus, "show_hud"));
-            var displayPg = officialDoc.FindPage("page.display");
-            Check("official mfd page: display rows showHud/ladder/fpm/splash bound to shared controls",
-                displayPg is not null
-                && displayPg.Items.FirstOrDefault(i => i.LabelKey == "row.showHud")?.ControlId == "show_hud"
-                && displayPg.Items.FirstOrDefault(i => i.LabelKey == "row.ladder")?.ControlId == "show_pitch_ladder"
-                && displayPg.Items.FirstOrDefault(i => i.LabelKey == "row.fpm")?.ControlId == "show_fpm"
-                && displayPg.Items.FirstOrDefault(i => i.LabelKey == "row.splashEnabled")?.ControlId == "show_splash");
+            Check("official mfd: display entries are second-level submenus; shared switches live inside",
+                officialDoc.FindPage("page.display")!.Items.Count == 10
+                && officialDoc.FindPage("page.display")!.Items.All(i => i.Kind == "Submenu" && !string.IsNullOrWhiteSpace(i.SubPageId))
+                && officialDoc.FindPage("mfdp.display.switches")!.Items.Any(i => i.ControlId == "show_hud")
+                && officialDoc.FindPage("mfdp.display.attitude")!.Items.Any(i => i.ControlId == "show_fpm")
+                && officialDoc.FindPage("mfdp.display.attitude")!.Items.Any(i => i.ControlId == "show_pitch_ladder")
+                && officialDoc.FindPage("mfdp.display.nav")!.Items.Any(i => i.ControlId == "show_splash")
+                && officialDoc.Pages.Where(p => !string.IsNullOrEmpty(p.ParentTitleKey)).All(p => p.ParentTitleKey is not null && officialDoc.FindPage(p.ParentTitleKey) is not null));
             // MFD SAVE copies the working HudConfig and calls Save(): a stale legacy field must not
             // overwrite a shared bus control that was toggled through a bus-bound MFD row.
             var syncBus = new WtHud.Bus.HudBusFile();
@@ -3960,6 +3966,66 @@ public static partial class Program
                 && !WtHud.Bus.HudControlBus.GetLocalBool(syncBus, "show_fpm")
                 && !WtHud.Bus.HudControlBus.EffectiveBool(syncBus, "show_hud")
                 && !rebuiltCfg.ShowFpm && !rebuiltCfg.HudVisible);
+
+            // New six-page MFD tree: second-level entries, quick page (hud-quick.json), view gating.
+            var treeDir = Path.Combine(busTemp, "mfdnew");
+            Directory.CreateDirectory(treeDir);
+            HudProjectStore.Save(new HudProject
+            {
+                Layout = new HudProjectLayoutFile { ViewId = WtHud.UI.Mfd.MfdViewContext.Classic },
+            }, treeDir);
+            WtHud.UI.Mfd.MfdDocumentService.OfficialDocument().SaveRaw(WtHud.UI.Mfd.MfdDocumentService.PathFor(treeDir));
+            WtHud.UI.Mfd.MfdQuickOptions.Save(treeDir, new WtHud.UI.Mfd.MfdQuickFile
+            {
+                Items =
+                {
+                    new WtHud.UI.Mfd.MfdQuickEntry { Key = "row.show_hud" },
+                    new WtHud.UI.Mfd.MfdQuickEntry { Key = "row.fov" },
+                    new WtHud.UI.Mfd.MfdQuickEntry { Key = "row.spdOffX" },
+                    new WtHud.UI.Mfd.MfdQuickEntry { Key = "row.diagState" },
+                },
+            });
+            var treeEff = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(treeDir);
+            Check("mfd tree: quick is first page and follows hud-quick.json order",
+                treeEff.Count == WtHud.UI.Mfd.MfdOfficialLayout.TopLevelCount
+                && treeEff[0].Key == "page.quick"
+                && treeEff[0].Items.Select(i => i.LabelKey).SequenceEqual(new[] { "row.show_hud", "row.fov", "row.spdOffX", "row.diagState" }));
+            var treeDisplay = treeEff.First(p => p.Key == "page.display");
+            var treeSwitches = treeDisplay.Items.First(i => i.LabelKey == "menu.mfdp.display.switches").SubPage!.Invoke();
+            var quickHud = treeEff[0].Items[0];
+            quickHud.SetBool!(new HudConfig(), false);
+            Check("mfd tree: second-level display entry resolves switches and quick toggle shares bus state",
+                treeSwitches.Items.Count == 6 && treeSwitches.Items[0].LabelKey == "row.show_hud"
+                && !WtHud.Bus.HudControlBus.EffectiveBool(WtHud.Bus.HudControlBus.LoadOrCreate(treeDir), "show_hud")
+                && !treeSwitches.Items[0].GetBool!(new HudConfig()));
+            var quickClassic = treeEff[0].Items[2];
+            var quickRead = treeEff[0].Items[3];
+            Check("mfd tree: quick supports number/readonly and classic calibration is enabled on classic view",
+                quickClassic.LabelKey == "row.spdOffX" && quickClassic.IsEnabled(new HudConfig())
+                && quickRead.LabelKey == "row.diagState" && quickRead.Kind == WtHud.UI.Mfd.ItemKind.ReadOnly && quickRead.GetText is not null);
+            HudProjectStore.Save(new HudProject
+            {
+                Layout = new HudProjectLayoutFile { ViewId = WtHud.UI.Mfd.MfdViewContext.Ffr },
+            }, treeDir);
+            var treeFfr = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(treeDir);
+            var quickClassicOff = treeFfr[0].Items.First(i => i.LabelKey == "row.spdOffX");
+            var fovFfr = treeFfr[0].Items.First(i => i.LabelKey == "row.fov");
+            Check("mfd tree: view-specific row is greyed out on another layout, shared row stays enabled",
+                !quickClassicOff.IsEnabled(new HudConfig())
+                && quickClassicOff.DisabledText?.Invoke(new HudConfig()) == "当前布局未使用"
+                && fovFfr.IsEnabled(new HudConfig()));
+            var secondLevelCount = 0;
+            var emptySecondLevel = new List<string>();
+            foreach (var top in treeFfr)
+                foreach (var entry in top.Items.Where(i => i.Kind == WtHud.UI.Mfd.ItemKind.Submenu))
+                {
+                    secondLevelCount++;
+                    var sub = entry.SubPage?.Invoke();
+                    var special = sub is not null && (sub.TitleKey == "page.snapshots" || sub.TitleKey == "page.flightlog");
+                    if (sub is null || (sub.Items.Count == 0 && !special)) emptySecondLevel.Add(entry.LabelKey);
+                }
+            Check("mfd tree: every second-level entry resolves to rows (动态快照/记录页除外)",
+                secondLevelCount >= 35 && emptySecondLevel.Count == 0);
         }
         finally
         {
@@ -4742,17 +4808,19 @@ public static partial class Program
         Directory.CreateDirectory(overlayDir);
         try
         {
-            var overlayDocument = WtHud.UI.Mfd.MfdPageDocumentAdapter.Export(WtHud.UI.Mfd.MfdPages.Build());
-            var firstPage = overlayDocument.Pages[0];
+            var overlayDocument = WtHud.UI.Mfd.MfdDocumentService.OfficialDocument();
+            var firstPage = overlayDocument.FindPage("mfdp.display.switches")!;
             var originalItemCount = firstPage.Items.Count;
             firstPage.Items[0].LabelText = "OVERLAY";
             firstPage.Items.RemoveAt(firstPage.Items.Count - 1);
             overlayDocument.Save(Path.Combine(overlayDir, "mfd-pages.json"));
             var effective = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(overlayDir);
+            var effSwitches = effective.First(p => p.Key == "page.display").Items
+                .First(i => i.LabelKey == "menu.mfdp.display.switches").SubPage!.Invoke();
             Check("engine: mfd page overlay applies labels and order",
-                effective.Count == WtHud.UI.Mfd.MfdPages.Build().Count + 1
-                && effective[0].Items[0].Label == "OVERLAY"
-                && effective[0].Items.Count == originalItemCount - 1);
+                effective.Count == WtHud.UI.Mfd.MfdOfficialLayout.TopLevelCount
+                && effSwitches.Items[0].Label == "OVERLAY"
+                && effSwitches.Items.Count == originalItemCount - 1);
         }
         finally
         {
@@ -4760,7 +4828,7 @@ public static partial class Program
         }
         Check("engine: mfd page overlay falls back without file",
             WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))).Count
-            == WtHud.UI.Mfd.MfdPages.Build().Count + 1);
+            == WtHud.UI.Mfd.MfdOfficialLayout.TopLevelCount);
 
         var editDoc = WtHud.UI.Mfd.MfdPageDocumentAdapter.Export(WtHud.UI.Mfd.MfdPages.Build());
         var editPage = editDoc.Pages[0];
@@ -4778,16 +4846,18 @@ public static partial class Program
         Directory.CreateDirectory(duplicateDir);
         try
         {
-            var duplicateDocument = WtHud.UI.Mfd.MfdPageDocumentAdapter.Export(WtHud.UI.Mfd.MfdPages.Build());
-            var duplicatePage = duplicateDocument.Pages[0];
+            var duplicateDocument = WtHud.UI.Mfd.MfdDocumentService.OfficialDocument();
+            var duplicatePage = duplicateDocument.FindPage("mfdp.display.switches")!;
             var sourceId = duplicatePage.Items[0].Id;
             var copy = duplicateDocument.DuplicateItem(duplicatePage.Id, sourceId);
             copy!.LabelText = "COPY-ROW";
             duplicateDocument.Save(Path.Combine(duplicateDir, "mfd-pages.json"));
             var duplicateEffective = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(duplicateDir);
+            var dupSub = duplicateEffective.First(p => p.Key == "page.display").Items
+                .First(i => i.LabelKey == "menu.mfdp.display.switches").SubPage!.Invoke();
             Check("engine: mfd duplicate row resolves binding key",
-                duplicateEffective[0].Items.Any(i => i.Label == "COPY-ROW")
-                && duplicateEffective[0].Items.Count == duplicatePage.Items.Count);
+                dupSub.Items.Any(i => i.Label == "COPY-ROW")
+                && dupSub.Items.Count == duplicatePage.Items.Count);
         }
         finally
         {
@@ -4798,20 +4868,22 @@ public static partial class Program
         Directory.CreateDirectory(catalogDir);
         try
         {
-            var catalogDocument = WtHud.UI.Mfd.MfdPageDocumentAdapter.Export(WtHud.UI.Mfd.MfdPages.Build());
-            var targetPage = catalogDocument.Pages[0];
+            var catalogDocument = WtHud.UI.Mfd.MfdDocumentService.OfficialDocument();
+            var targetPage = catalogDocument.FindPage("mfdp.display.switches")!;
             var sourceRow = catalogDocument.Pages
                 .SelectMany(p => p.Items)
                 .First(i => (i.BindingKey is not null || i.ActionId is not null)
-                            && !targetPage.Items.Contains(i));
+                            && i.LabelKey == "row.fov");
             var added = catalogDocument.AddItemFrom(targetPage.Id, sourceRow.Id);
             added!.LabelText = "ADDED-ROW";
             catalogDocument.Save(Path.Combine(catalogDir, "mfd-pages.json"));
             var catalogEffective = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(catalogDir);
+            var addedSub = catalogEffective.First(p => p.Key == "page.display").Items
+                .First(i => i.LabelKey == "menu.mfdp.display.switches").SubPage!.Invoke();
             Check("engine: mfd added row reuses binding from another page",
                 added is not null
                 && catalogDocument.Validate().Count == 0
-                && catalogEffective[0].Items.Any(i => i.Label == "ADDED-ROW"));
+                && addedSub.Items.Any(i => i.Label == "ADDED-ROW"));
         }
         finally
         {
@@ -4929,7 +5001,7 @@ public static partial class Program
             stampDoc.Save(Path.Combine(stampDir, "mfd-pages.json"));
             var stampChanged = WtHud.UI.Mfd.MfdPageRenderer.GetStamp(stampDir);
             Check("engine: mfd page document stamp detects changes",
-                stampBefore == "|" && stampAfter != stampBefore && stampChanged != stampAfter);
+                stampBefore.All(c => c == '|') && stampAfter != stampBefore && stampChanged != stampAfter);
         }
         finally
         {
@@ -5079,16 +5151,14 @@ public static partial class Program
 
         var effectiveFull = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(
             Path.Combine(Path.GetTempPath(), "wthud-mfd-full-" + Guid.NewGuid().ToString("N")));
-        var cfgInbox = effectiveFull
-            .FirstOrDefault(p => p.Key == "datalink.conn")?.Items
-            .FirstOrDefault(i => i.LabelKey == "row.cfgMenu")?.SubPage?.Invoke();
-        var docInboxPage = cfgInbox?.Items.FirstOrDefault(i => i.LabelKey == "row.cfgInbox")?.SubPage?.Invoke();
+        var funcPage = effectiveFull.FirstOrDefault(p => p.Key == "page.functions");
+        var docInboxPage = funcPage?.Items.FirstOrDefault(i => i.LabelKey == "menu.mfdp.functions.dlinbox")?.SubPage?.Invoke();
+        var cfgPage = funcPage?.Items.FirstOrDefault(i => i.LabelKey == "menu.mfdp.functions.dlcfg")?.SubPage?.Invoke();
         Check("engine: mfd runtime pages come from the full document including dynamic subpages",
-            effectiveFull.Count == WtHud.UI.Mfd.MfdPages.Build().Count + 1
-            && cfgInbox is not null && cfgInbox.Key == "datalink.conn.row.cfgMenu.6.sub"
-            && cfgInbox.ParentTitleKey == "page.datalink"
-            && docInboxPage is not null && docInboxPage.Key == "datalink.cfg.inbox"
-            && pageDocument.Pages.Any(p => p.BuilderKey == "datalink.conn.row.cfgMenu.6.sub.row.cfgInbox.1.sub"));
+            effectiveFull.Count == WtHud.UI.Mfd.MfdOfficialLayout.TopLevelCount
+            && cfgPage is not null && cfgPage.Items.Any(i => i.LabelKey == "row.cfgBroadcast")
+            && docInboxPage is not null && docInboxPage.Items.Count > 0
+            && WtHud.UI.Mfd.MfdDocumentService.OfficialDocument().Pages.Any(p => p.BuilderKey == "datalink.conn.row.cfgMenu.6.sub.row.cfgInbox.1.sub"));
         var partialDir = Path.Combine(Path.GetTempPath(), "wthud-mfd-partial-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(partialDir);
         try
@@ -5098,13 +5168,14 @@ public static partial class Program
             partialDoc.Save(Path.Combine(partialDir, "mfd-pages.json"));
             var partialEffective = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(partialDir);
             var migratedDoc = HudPageDocument.Load(Path.Combine(partialDir, "mfd-pages.json"));
-            var migratedMenu = partialEffective.FirstOrDefault(p => p.Key == "datalink.conn")?.Items
-                .FirstOrDefault(i => i.LabelKey == "row.cfgMenu")?.SubPage?.Invoke();
+            var migratedInbox = partialEffective.FirstOrDefault(p => p.Key == "page.functions")?.Items
+                .FirstOrDefault(i => i.LabelKey == "menu.mfdp.functions.dlinbox")?.SubPage?.Invoke();
             Check("engine: old partial mfd document migrates to full document with subpages",
                 migratedDoc is not null && migratedDoc.Pages.Count >= 20
+                && WtHud.UI.Mfd.MfdOfficialLayout.IsNewLayout(migratedDoc)
                 && migratedDoc.Pages.Any(p => p.BuilderKey == "datalink.conn.row.cfgMenu.6.sub.row.cfgInbox.1.sub")
-                && partialEffective.Count == WtHud.UI.Mfd.MfdPages.Build().Count + 1
-                && migratedMenu is not null && migratedMenu.Key == "datalink.conn.row.cfgMenu.6.sub");
+                && partialEffective.Count == WtHud.UI.Mfd.MfdOfficialLayout.TopLevelCount
+                && migratedInbox is not null);
         }
         finally
         {

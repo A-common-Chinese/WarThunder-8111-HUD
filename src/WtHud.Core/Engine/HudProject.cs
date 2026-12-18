@@ -1,4 +1,4 @@
-﻿// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 A-common-Chinese
 // This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
 
@@ -54,6 +54,8 @@ public sealed class HudProjectLayoutFile
     [JsonPropertyName("description")] public string Description { get; set; } = "";
     /// <summary>Global HUD scale (1.0 = design composition; the target layout ships 0.65 for live readability).</summary>
     [JsonPropertyName("uiScale")] public double UiScale { get; set; } = 1.0;
+    /// <summary>1.0 view identity used by MFD view-specific rows (classic / target / ffr-41mr).</summary>
+    [JsonPropertyName("viewId")] public string? ViewId { get; set; }
     [JsonPropertyName("groups")] public Dictionary<string, HudGroupDef> Groups { get; set; } = new();
     [JsonPropertyName("profiles")] public List<HudProfileDef> Profiles { get; set; } = new();
     [JsonPropertyName("placements")] public List<HudPlacementDef> Placements { get; set; } = new();

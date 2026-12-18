@@ -19,6 +19,8 @@ public static class MfdOfficialControls
     public static bool EnsureOfficialControlsPage(HudPageDocument doc)
     {
         var changed = false;
+        // New six-page tree already carries every shared control in its display subpages.
+        if (MfdOfficialLayout.IsNewLayout(doc)) return false;
         var layout = OfficialControlLayout.Current;
         // Official display-page rows that historically edited legacy HudConfig fields are rebound
         // to the shared bus controls (same switch as page.elements; no duplicate state).

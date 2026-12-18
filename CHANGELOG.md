@@ -1,3 +1,16 @@
+## Unreleased — MFD 1.0 页面重构（快捷/显示/数值/功能/记录/键位 + 二级入口 + hud-quick.json）
+
+- **顶层 6 页**：快捷 → 显示 → 数值 → 功能 → 记录 → 键位（首屏第一行=快捷页）；每页均为二级入口菜单，不再把所有开关挤在一起。旧扁平官方页（显示/编队/数据链/相机/告警/按键/面板/机型/快照/飞行记录/诊断/引擎/HUD 元素）自动迁移到新树；旧文档迁移不升 MFD ID、不产生 `backup-mfd-*`。
+- **显示**：显示开关（HUD 总开关+座舱/机头/地面隐藏+插值+雷达高度显示）、姿态元素、航向/速度/高度、燃油/AOA、数据元素、导航与提示、告警显示、吊舱/导引头（`podViewEnabled`/`podViewCount`/`seekerViewEnabled`）、显示效果、面板与语言 = 10 个二级入口（共 50 行）。
+- **数值**：单位制、显示参数（FOV/偏移/光标孔/地面隐藏速度/延迟/续航）、告警阈值（10 项）、姿态与校准、编队基础/编队翼机/编队长机与转向、经典校准（布局1 专属，16 行；其他布局灰显「当前布局未使用」）。
+- **功能**：自动编队辅助（formation/formationOnly/fLeadFeed/formationOmni/turnBcast）、数据链（dataLinkOn/fMapOnly/dataLinkPeer/PeerNow/Id）、数据链状态、配置传递（cfgBroadcast/Export/Import）、配置收件箱（动态 Builder）、引擎（旧 8 行）、高级自定义（旧）、其他功能（aimRmb）。
+- **记录**：快照（原 page.snapshots 特殊页）、飞行记录（page.flightlog 特殊页）、机型（airframe 动态 Builder）、诊断（原 15 行 + source 只读，共 16 行）。
+- **键位**：显示与界面按键、功能按键、姿态与转向按键（相机 4 键 + turnKey）、键位工具、面板按键（realisticKeys）。
+- **快捷页**：新 `hud-quick.json`（本机、不随官方风格/项目导出），保存 `{schemaVersion, items:[{key,label}]}`；引用行 `LabelKey`（不复制状态），支持 Toggle/Number/Enum/Text/ReadOnly（查看）/Action/Submenu 等克隆；快捷页始终存在，空时显示引导行；顺序按文件；引用的行失效自动跳过。编辑器 MFD 页新增「快捷页…」按钮：勾选所有官方二级页行、右侧已选列表可上移/下移/移除并保存到 `data\hud-quick.json`；`MfdPageRenderer.GetStamp` 纳入 `hud-quick.json` 与布局文件。
+- **视图专属灰显**：`HudProjectLayoutFile.viewId`（`classic`/`target`/`ffr-41mr`）+ `HudPageItemRecord.views` + `MfdViewContext`；`MfdItem.WithDisabled` 门控，非当前视图的行保留显示但灰显并显示「当前布局未使用」（快捷页同样生效）；当前「经典校准（布局1）」16 行为 classic 专属。
+- **迁移/引擎**：`MfdOfficialLayout.Restructure` 声明式重建；`MfdPageRenderer.LoadDocument` 先补齐旧 partial 文档缺失页再迁移；`ResolveItems` 支持纯 Submenu 入口行（label+subPageId，无需绑定 delegate）、视图门控；`MfdPage.WithItems` 保留非空 Key（修复旧 built 页 Key 为空）；`MfdDocumentService.Analyze` 先迁移旧版 incoming 文档；`EnsureOfficialControlsPage` 在新树幂等 no-op。
+- **验证**：selftest 874/874（新增 6 页顺序/31 共享控件位置/二级入口全部解析非空/快捷页顺序与共享总线/只读/视图专属灰显/classic 启用测试）；MFD 实拍 `mfd-v2-menu.png`、`mfd-v2-quick.png`、`mfd-v2-display.png`、`mfd-v2-values.png`、`mfd-v2-functions.png`、`mfd-v2-records.png`、`mfd-v2-keys.png`；test data 迁移后 41 页、ID 仍官方根；仍不打包。
+
 ## Unreleased — 三布局共享控制布局（官方 HUD 元素页 / role 绑定 / 布局1 重写 1.0）
 
 - **共享控制布局**：新增 `configs/control/official-control-layout.json`（`OfficialControlLayout`）：唯一官方控制集 + 语义 role 表；`hud-bus.json` 启动/迁移时自动合并官方控件（`show_hud` 总开关、`show_fpm`、`show_pitch_ladder`、`show_horizon`、`show_heading`、`show_speed`、`show_alt`、`show_fuel`、`show_aoa`、`show_bank_scale`、`show_w`、`show_data_block`＋`show_g/mach/tas/accel/vy`、`show_nose_ref`、`show_nav`、`show_edge`、`show_notice`、`show_splash`、`show_formation`、`show_custom`、7 个 `show_alert_*`），保留既有用户值并从旧 feature 控件（`feature_heading`/`tapes`/`dataBlock`/`bankScale`/`navigation`/`formation`/`alerts`/`splash_enabled`）播种默认值。
