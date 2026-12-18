@@ -1,3 +1,8 @@
+## Unreleased — 机场方向指示平面倾角 10° → 5°
+
+- FFR `sci.airfield` 共享倾斜平面 `tiltX` 从 10° 降为 **5°**（仅极轻微倾斜；其余不变）。
+- 预览 `ffr-airfield-est.png` / `ffr-airfield-aim.png` 已刷新；不打包。
+
 ## Unreleased — 机场方向指示平面倾角 55° → 10°
 
 - FFR `sci.airfield` 共享倾斜平面 `tiltX` 从 55° 降为 **10°**（只保留轻微倾斜；原点 (0°,+5.6°)、distanceDeg 6.5°、箭头尺寸/颜色/距离字不变）。
