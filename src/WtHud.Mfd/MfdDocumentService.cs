@@ -326,9 +326,12 @@ public static class MfdDocumentService
         var current = LoadCurrent(dataDir);
         if (current is not null && current.Id != MfdId.OfficialRoot || current?.Pages.Count > 0)
             MfdDocumentPolicy.Archive(current!, dataDir, current!.Id, "new-scratch");
-        var doc = new HudPageDocument { Id = MfdDocumentPolicy.NewScratchId(dataDir) };
-        var page = doc.AddPage("自定义 MFD");
-        page.MenuText = page.TitleText;
+        // New MFD layouts start from the classic MFD functional placeholder set: every
+        // official page/row (controls, bindings, actions, sub-pages, dynamic-page metadata)
+        // is real and usable, but the document gets a fresh numeric root id so the user can
+        // freely reorganise pages/rows without touching the official document.
+        var doc = OfficialDocument();
+        doc.Id = MfdDocumentPolicy.NewScratchId(dataDir);
         doc.SaveRaw(PathFor(dataDir));
         return doc;
     }

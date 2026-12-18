@@ -80,7 +80,7 @@ public sealed partial class EditorWindow
     }
 
     private void OnNewProject(object sender, RoutedEventArgs e) =>
-        ShowNewProjectDialog("style:布局2", "我的HUD", "新建 HUD 项目");
+        ShowNewProjectDialog("style:经典功能占位符", "我的HUD", "新建 HUD 项目");
 
     private void OnSaveProjectAs(object sender, RoutedEventArgs e) =>
         ShowNewProjectDialog("current", (_project?.Name ?? "我的HUD") + "-副本", "另存为 HUD 项目");
@@ -115,7 +115,7 @@ public sealed partial class EditorWindow
         panel.Children.Add(new TextBlock
         {
             Text = "新项目会写入独立的数据目录，不影响当前项目。\n" +
-                   "来源可以是空白、当前布局副本、官方布局1/2/FFR-41MR、或任意布局文件夹；旧布局会在新项目里转换为 1.0 工程。\n" +
+                   "默认来源「功能占位符 · 经典全功能」：自动带上布局1的全部经典功能（中性极简占位图形，可逐个替换）；也可选空白、当前布局副本、官方布局1/2/FFR-41MR 或任意布局文件夹；旧布局会在新项目里转换为 1.0 工程。\n" +
                    "新项目会继承当前 hud-config.json（按键/玩家名/击落播报）和当前自定义 MFD/变量/单元/功能（来源里已有的不覆盖）。",
             Foreground = EditorUi.Muted,
             TextWrapping = TextWrapping.Wrap,
@@ -136,12 +136,13 @@ public sealed partial class EditorWindow
         panel.Children.Add(nameBox);
         var choices = new[]
         {
-            new BaseChoice("empty", "空白 1.0 工程（没有预置布局）"),
+            new BaseChoice("style:经典功能占位符", "功能占位符 · 经典全功能（推荐）"),
             new BaseChoice("current", "当前布局副本（含当前模式，旧布局会转为 1.0）"),
             new BaseChoice("style:FFR-41MR", "官方 FFR-41MR · 科幻三环（新布局）"),
             new BaseChoice("style:布局2", "官方 布局2 · 目标（新布局）"),
             new BaseChoice("style:布局1", "官方 布局1 · 经典（1.0 重写）"),
             new BaseChoice("folder", "从布局文件夹…（1.0 三件套或旧布局；旧布局会转为 1.0）"),
+            new BaseChoice("empty", "空白 1.0 工程（没有预置布局）"),
         };
         var baseBox = new ComboBox
         {
@@ -291,13 +292,25 @@ public sealed partial class EditorWindow
         else if (baseKey.StartsWith("style:", StringComparison.Ordinal))
         {
             var spec = baseKey["style:".Length..];
-            var isNew = spec is "布局2" or "FFR-41MR" or "布局1" || spec.StartsWith("布局1:", StringComparison.Ordinal);
+            var isNew = spec is "布局2" or "FFR-41MR" or "布局1" or "经典功能占位符" || spec.StartsWith("布局1:", StringComparison.Ordinal);
             var styleName = spec.StartsWith("布局1", StringComparison.Ordinal) ? "布局1" : spec;
             string? color = null;
             var styleDir = OfficialStyleApplier.FindStyleDirectory(styleName, current);
             if (styleDir is null) throw new DirectoryNotFoundException("找不到官方风格目录：" + styleName);
-            var result = OfficialStyleApplier.ImportFolder(styleDir, dest, color, "new", preserveFeatures: !isNew);
-            if (!result.Ok) throw new InvalidOperationException(result.Message);
+            if (isNew)
+            {
+                // 1.0 official/new-layout seeds: copy the native 1.0 files verbatim. Going through
+                // the legacy bridge here would flatten custom units (line/circle/polyline/expressions),
+                // which is exactly what a new layout seed must preserve.
+                Directory.CreateDirectory(dest);
+                foreach (var file in Directory.EnumerateFiles(styleDir, "hud-*"))
+                    File.Copy(file, Path.Combine(dest, Path.GetFileName(file)), overwrite: true);
+            }
+            else
+            {
+                var result = OfficialStyleApplier.ImportFolder(styleDir, dest, color, "new", preserveFeatures: false);
+                if (!result.Ok) throw new InvalidOperationException(result.Message);
+            }
         }
         else if (baseKey == "folder")
         {

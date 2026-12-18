@@ -1,3 +1,14 @@
+## Unreleased — 新建 HUD/MFD 布局：经典功能占位符（P1）
+
+- **新 HUD 项目默认来源「功能占位符 · 经典全功能（推荐）」**：新增风格目录 `configs/styles/经典功能占位符`（17 个占位模块 / 42 个 units，`placements=17, modules=17, errors=0`）。覆盖布局1全部经典功能：heading / bankScale / speedTape / altTape / speedAlerts / pitchLadder / horizon / fpm / noseRef / dataBlock / bottomAlerts / edgeReturn / navFriendly / navEnemy / navUnits / formation / classic.formation；全部接真实遥测/表达式/控件（`speed_value`、`alt_value`、`alert_*`、`fpm_*`、`formation_*`、`nav_*` 等），不是假数据。
+  - 视觉为**中性极简占位图形**：白/冷灰文字读数 + 细线/圆圈/十字/水平线；不复制经典布局装饰。源模块 id 统一 `ph.*`（如 `ph.heading`），`source=placeholder`，模块名「占位符 · …」、description 记录对应经典功能；17 个模块可在编辑器逐个替换。
+  - 布局 `layout.bus` 与 `formation.only.keep` 已按 `ph.*` 重建（面板开关/仅显示编队等照常）；中性 `hud-color.hudcolor`、`hud-features.json`；`README.md` 列出功能映射；`preview.png` 已生成。
+  - 编辑器「新建 HUD 项目」对话框：新增并默认选中 `功能占位符 · 经典全功能（推荐）`（仍可选当前副本/官方布局1/2/FFR/文件夹/空白）；`OnNewProject` 默认 base 改为 `style:经典功能占位符`。提示语更新。
+  - **修复新建 1.0 风格工程路径**：`CreateProjectFromBase` 对 `isNew` 风格（占位符/布局1/布局2/FFR）改为**直接复制原生 `hud-*` 文件**，不再走旧 legacy bridge（后者会把自定义 units 压平成 Text/丢 `offset*Expression`/颜色等，已实测）；新项目仍然提取 `hud-project.json` 并继承当前 config/extras。
+- **新建 MFD 默认经典 MFD 功能占位符**：`MfdDocumentService.NewScratch` 不再创建空白单页，而是复制官方完整功能文档（全部 pages/items/controls/bindings/actions/动态页元数据），仅替换为新的随机数字根 ID（旧 MFD 仍先归档 `backup-mfd-*`）；用户可自由重排页面/行/标题/可见性，功能入口不丢。编辑器「新建 MFD」提示与状态文案更新为「经典功能占位符」。
+- 验证：selftest 887/887（MFD new 检查扩展为：新根 ID + pages/items 与官方完整文档一致且 >200 行）；占位符风格 `projectvalidate` errors=0；`preview` est 正常（prims=38, project=17/17）；`all` 变体告警文本/颜色正常。
+- 说明：P1 仅新建默认与静态占位；尚未加入 P2 的编辑器“功能占位符”清单/覆盖检查/插入缺失与 P3 替换/同步；已有工程不会自动改动。
+
 ## Unreleased — DSH MCP 插件整理为 @wthud/dsh-mcp（npm 分发）
 
 - `integrations/dsh/wthud-mcp` 从本地 `@local/wthud-mcp` 升级为可发布包 **`@wthud/dsh-mcp@1.0.0-rc.2`**：`license`、`repository`、`engines.dsh: ^0.3.0-rc.4`、`files` 白名单、README；`npm pack` 7 文件（约 104 KB）。

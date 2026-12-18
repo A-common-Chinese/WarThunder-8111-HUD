@@ -3858,9 +3858,13 @@ public static partial class Program
             // replace: importing a longer/diverged id replaces current
             var scratch = WtHud.UI.Mfd.MfdDocumentService.NewScratch(ctlMfdDir);
             var scratch2 = HudPageDocument.Load(WtHud.UI.Mfd.MfdDocumentService.PathFor(ctlMfdDir))!;
-            Check("mfd new: scratch doc gets a new random numeric root",
+            var officialRef = WtHud.UI.Mfd.MfdDocumentService.OfficialDocument();
+            Check("mfd new: scratch doc gets a new random root and classic full-MFD placeholder pages/rows",
                 !WtHud.Bus.MfdId.IsOfficialRoot(scratch2.Id) && WtHud.Bus.MfdId.Segments(scratch2.Id).Length == 1
-                && WtHud.Bus.MfdId.IsValid(scratch2.Id, out _));
+                && WtHud.Bus.MfdId.IsValid(scratch2.Id, out _)
+                && scratch2.Pages.Count == officialRef.Pages.Count
+                && scratch2.Pages.Sum(p => p.Items.Count) == officialRef.Pages.Sum(p => p.Items.Count)
+                && scratch2.Pages.Sum(p => p.Items.Count) > 200);
             var incomingNew = HudPageDocument.FromJson(scratch.ToJson())!;
             incomingNew.Id = WtHud.Bus.MfdId.Append(incomingNew.Id, dev3, new[] { incomingNew.Id });
             var rep = WtHud.UI.Mfd.MfdDocumentService.Import(ctlMfdDir, incomingNew);

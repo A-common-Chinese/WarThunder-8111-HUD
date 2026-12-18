@@ -1,0 +1,35 @@
+{
+  "wthud": {
+    "format": "color",
+    "version": 2,
+    "data": {
+      "schemaVersion": 2,
+      "kind": "wthud-color",
+      "themes": {
+        "default": {
+          "fontFamily": "Consolas",
+          "fontSize": 16,
+          "fontWeight": "Normal",
+          "italic": false,
+          "colors": {
+            "hud": "#E6EEF8",
+            "ink": "#E6F4FF",
+            "accent": "#9FC4E8",
+            "muted": "#8FA3B8",
+            "warn": "#FFD24A",
+            "danger": "#FF6B6B",
+            "info": "#9FC4E8",
+            "success": "#7CFFB2",
+            "white": "#F2F6FC",
+            "green": "#7CFFB2",
+            "red": "#FF6B6B",
+            "orange": "#FFB347",
+            "yellow": "#FFD878",
+            "cyan": "#9FC4E8"
+          }
+        }
+      },
+      "overrides": {}
+    }
+  }
+}

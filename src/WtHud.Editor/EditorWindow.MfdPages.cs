@@ -400,11 +400,11 @@ public sealed partial class EditorWindow
         };
         newMfd.Click += (_, _) =>
         {
-            if (MessageBox.Show(window, "新建空白 MFD（分配新的随机根 ID；当前 MFD 会先归档到 backup-mfd-*）。继续？", "新建 MFD",
+            if (MessageBox.Show(window, "新建 MFD 布局：从经典 MFD 功能占位符开始（保留全部官方页面/行/控件绑定，分配新的随机根 ID；当前 MFD 会先归档到 backup-mfd-*）。继续？", "新建 MFD",
                     MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             MfdDocumentService.NewScratch(WtHud.AppPaths.DataDirectory);
             ReloadFromDisk();
-            status.Text = "已新建 MFD：" + MfdShortId(document);
+            status.Text = "已新建 MFD（经典功能占位符）：" + MfdShortId(document);
         };
         restoreMfd.Click += (_, _) =>
         {

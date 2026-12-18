@@ -1,0 +1,521 @@
+{
+  "wthud": {
+    "format": "layout",
+    "version": 2,
+    "data": {
+      "schemaVersion": 2,
+      "kind": "wthud-layout",
+      "name": "经典功能占位符",
+      "description": "中性极简功能占位符：覆盖布局1的全部经典功能（17个功能模块），可整体替换为自定义模块。",
+      "uiScale": 1,
+      "groups": {
+        "top": {
+          "anchor": "TopCenter",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "scaleMode": "Uniform",
+          "regions": {
+            "left": {
+              "anchor": "Center",
+              "offset": {
+                "x": 0,
+                "y": 0
+              },
+              "scale": 1,
+              "scaleMode": "Uniform"
+            },
+            "center": {
+              "anchor": "Center",
+              "offset": {
+                "x": 0,
+                "y": 0
+              },
+              "scale": 1,
+              "scaleMode": "Uniform"
+            },
+            "right": {
+              "anchor": "Center",
+              "offset": {
+                "x": 0,
+                "y": 0
+              },
+              "scale": 1,
+              "scaleMode": "Uniform"
+            }
+          }
+        },
+        "middle": {
+          "anchor": "Center",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "scaleMode": "Uniform",
+          "regions": {
+            "left": {
+              "anchor": "Center",
+              "offset": {
+                "x": 0,
+                "y": 0
+              },
+              "scale": 1,
+              "scaleMode": "Uniform"
+            },
+            "center": {
+              "anchor": "Center",
+              "offset": {
+                "x": 0,
+                "y": 0
+              },
+              "scale": 1,
+              "scaleMode": "Uniform"
+            },
+            "right": {
+              "anchor": "Center",
+              "offset": {
+                "x": 0,
+                "y": 0
+              },
+              "scale": 1,
+              "scaleMode": "Uniform"
+            }
+          }
+        },
+        "bottom": {
+          "anchor": "BottomCenter",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "scaleMode": "Uniform",
+          "regions": {
+            "left": {
+              "anchor": "Center",
+              "offset": {
+                "x": 0,
+                "y": 0
+              },
+              "scale": 1,
+              "scaleMode": "Uniform"
+            },
+            "center": {
+              "anchor": "Center",
+              "offset": {
+                "x": 0,
+                "y": 0
+              },
+              "scale": 1,
+              "scaleMode": "Uniform"
+            },
+            "right": {
+              "anchor": "Center",
+              "offset": {
+                "x": 0,
+                "y": 0
+              },
+              "scale": 1,
+              "scaleMode": "Uniform"
+            }
+          }
+        }
+      },
+      "profiles": [
+        {
+          "id": "default",
+          "match": [
+            "*"
+          ],
+          "groups": {},
+          "modules": {}
+        }
+      ],
+      "placements": [
+        {
+          "id": "ph.heading",
+          "module": "ph.heading",
+          "group": "top.center",
+          "space": "parent",
+          "anchor": "Center",
+          "widthDeg": 0,
+          "heightDeg": 0,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "order": 100,
+          "enabled": true
+        },
+        {
+          "id": "ph.bankScale",
+          "module": "ph.bankScale",
+          "group": "top.center",
+          "space": "parent",
+          "anchor": "Center",
+          "widthDeg": 0,
+          "heightDeg": 0,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "order": 101,
+          "enabled": true
+        },
+        {
+          "id": "ph.altTape",
+          "module": "ph.altTape",
+          "group": "middle.right",
+          "space": "parent",
+          "anchor": "Center",
+          "widthDeg": 0,
+          "heightDeg": 0,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "order": 110,
+          "enabled": true
+        },
+        {
+          "id": "ph.speedAlerts",
+          "module": "ph.speedAlerts",
+          "group": "middle.left",
+          "space": "parent",
+          "anchor": "Center",
+          "widthDeg": 0,
+          "heightDeg": 0,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "order": 111,
+          "enabled": true
+        },
+        {
+          "id": "ph.speedTape",
+          "module": "ph.speedTape",
+          "group": "middle.left",
+          "space": "parent",
+          "anchor": "Center",
+          "widthDeg": 0,
+          "heightDeg": 0,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "order": 112,
+          "enabled": true
+        },
+        {
+          "id": "ph.pitchLadder",
+          "module": "ph.pitchLadder",
+          "group": "middle.center",
+          "space": "parent",
+          "anchor": "Center",
+          "widthDeg": 0,
+          "heightDeg": 0,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "order": 120,
+          "enabled": true
+        },
+        {
+          "id": "ph.horizon",
+          "module": "ph.horizon",
+          "group": "middle.center",
+          "space": "parent",
+          "anchor": "Center",
+          "widthDeg": 0,
+          "heightDeg": 0,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "order": 121,
+          "enabled": true
+        },
+        {
+          "id": "ph.noseRef",
+          "module": "ph.noseRef",
+          "group": "middle.center",
+          "space": "parent",
+          "anchor": "Center",
+          "widthDeg": 0,
+          "heightDeg": 0,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "order": 122,
+          "enabled": true
+        },
+        {
+          "id": "ph.fpm",
+          "module": "ph.fpm",
+          "group": "middle.center",
+          "space": "parent",
+          "anchor": "Center",
+          "widthDeg": 0,
+          "heightDeg": 0,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "order": 123,
+          "enabled": true
+        },
+        {
+          "id": "ph.dataBlock",
+          "module": "ph.dataBlock",
+          "group": "bottom.left",
+          "space": "parent",
+          "anchor": "Center",
+          "widthDeg": 0,
+          "heightDeg": 0,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "order": 130,
+          "enabled": true
+        },
+        {
+          "id": "ph.navFriendly",
+          "module": "ph.navFriendly",
+          "group": "bottom.right",
+          "space": "parent",
+          "anchor": "Center",
+          "widthDeg": 0,
+          "heightDeg": 0,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "order": 140,
+          "enabled": true
+        },
+        {
+          "id": "ph.navEnemy",
+          "module": "ph.navEnemy",
+          "group": "bottom.right",
+          "space": "parent",
+          "anchor": "Center",
+          "widthDeg": 0,
+          "heightDeg": 0,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "order": 141,
+          "enabled": true
+        },
+        {
+          "id": "ph.navUnits",
+          "module": "ph.navUnits",
+          "group": "bottom.right",
+          "space": "parent",
+          "anchor": "Center",
+          "widthDeg": 0,
+          "heightDeg": 0,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "order": 142,
+          "enabled": true
+        },
+        {
+          "id": "ph.classicformation",
+          "module": "ph.classicformation",
+          "group": "bottom.center",
+          "space": "parent",
+          "anchor": "Center",
+          "widthDeg": 0,
+          "heightDeg": 0,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "order": 150,
+          "enabled": true
+        },
+        {
+          "id": "ph.formation",
+          "module": "ph.formation",
+          "group": "bottom.center",
+          "space": "parent",
+          "anchor": "Center",
+          "widthDeg": 0,
+          "heightDeg": 0,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "order": 151,
+          "enabled": true
+        },
+        {
+          "id": "ph.bottomAlerts",
+          "module": "ph.bottomAlerts",
+          "group": "bottom.center",
+          "space": "parent",
+          "anchor": "Center",
+          "widthDeg": 0,
+          "heightDeg": 0,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "order": 152,
+          "enabled": true
+        },
+        {
+          "id": "ph.edgeReturn",
+          "module": "ph.edgeReturn",
+          "group": "bottom.center",
+          "space": "parent",
+          "anchor": "Center",
+          "widthDeg": 0,
+          "heightDeg": 0,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "order": 153,
+          "enabled": true
+        }
+      ],
+      "bus": {
+        "schemaVersion": 1,
+        "bindings": [
+          {
+            "role": "master",
+            "target": "layout",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "fpm",
+            "target": "module:ph.fpm",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "heading",
+            "target": "module:ph.heading",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "pitch_ladder",
+            "target": "module:ph.pitchLadder",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "horizon",
+            "target": "module:ph.horizon",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "bank_scale",
+            "target": "module:ph.bankScale",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "nose_ref",
+            "target": "module:ph.noseRef",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "data_block",
+            "target": "module:ph.dataBlock",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "speed",
+            "target": "module:ph.speedTape",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "alt",
+            "target": "module:ph.altTape",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "nav",
+            "target": "module:ph.navFriendly",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "edge",
+            "target": "module:ph.edgeReturn",
+            "effect": "visible",
+            "scope": "global"
+          }
+        ],
+        "parents": {}
+      },
+      "viewId": "classic",
+      "formation": {
+        "core": {
+          "enabled": true
+        },
+        "only": {
+          "keep": [
+            "ph.heading",
+            "ph.bankScale",
+            "ph.speedTape",
+            "ph.altTape",
+            "ph.speedAlerts",
+            "ph.pitchLadder",
+            "ph.horizon",
+            "ph.fpm",
+            "ph.noseRef",
+            "ph.dataBlock",
+            "ph.bottomAlerts",
+            "ph.edgeReturn",
+            "ph.navFriendly",
+            "ph.navEnemy",
+            "ph.navUnits",
+            "ph.formation",
+            "ph.classicformation"
+          ]
+        },
+        "cues": {
+          "headingTarget": true
+        }
+      }
+    }
+  }
+}
