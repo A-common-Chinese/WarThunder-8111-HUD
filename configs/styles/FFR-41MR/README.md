@@ -20,7 +20,7 @@ configs/styles/FFR-41MR/preview.png
 
 | 模块 | 内容 |
 |---|---|
-| `sci.heading` | 顶部半环航向（180°，0..180；`currentAngle=90`；竖直刻度 `tickOrientation=angle`、`tickAngleDeg=90`）；标签 `HDG`。 |
+| `sci.heading` | 顶部半环航向（180°，0..180；`currentAngle=90`；竖直刻度 `tickOrientation=angle`、`tickAngleDeg=90`）；标签 `HDG`。`tape/marker/caption` 均 `visibleExpression:"hasHeading"`：无 compass 时引擎用地图航迹角（course over ground）兜底，真罗盘优先；无航迹（半初始化/机库）隐藏，不显示假 0/-6.5 刻环。 |
 | `sci.speed` | 左侧纵向立体环（270°，45..315；水平向外刻度，顶点自动减密；`tickStep=2`、`anglePerUnitDeg=-2.25`、`labelStep=20` → 4.5° 刻度 / 45° 标签）；`IAS` 标签 + 值框/指针/深色底板；`min/max=0/3000`。 |
 | `sci.alt` | 右侧纵向立体环（270°，-135..135；水平向外刻度，与速度环完全对称的 4.5° 刻度 / 45° 标签）；`ALT` 标签；`min/max=0/30000`。 |
 | `sci.pitch` | 俯仰梯 `RingTape` 左右半环（`deflectionPx=380`，`labelOffsetDeg=1.2`；`valueExpression=pitch`，`rotationExpression=-bank`）；位于滚转指示器外侧。 |
