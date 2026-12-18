@@ -260,7 +260,8 @@ public sealed partial class EditorWindow
             message + "。\n当前数据：\n" + dataDir +
             (string.IsNullOrEmpty(backupDir) ? "" : "\n旧数据备份：" + backupDir) +
             note +
-            "\n\nhud-config.json（按键/玩家名/击落播报）未改动，需在本机设置；重启 HUD 后生效。",
+            "\n\nhud-config.json（按键/玩家名/击落播报）未改动，需在本机设置。\n"
+            + "布局/项目已通知正在运行的 HUD 自动热重载；若未生效，重启 HUD 即可。",
             "导入布局", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 

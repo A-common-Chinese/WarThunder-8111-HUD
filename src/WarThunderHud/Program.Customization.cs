@@ -14,6 +14,11 @@ public static partial class Program
 {
     /// <summary>当前进程使用的 0.6 自定义配置；MFD 编辑器保存后原地替换。</summary>
     internal static HudCustomizationSet? CurrentCustomization { get; private set; }
+    /// <summary>1.0 工程（项目模式）的当前快照；编辑器导入/保存后由 ReloadCustomization 热替换。</summary>
+    private static volatile WtHud.Engine.HudProject? liveProject;
+    private static long _customizationVersion;
+    /// <summary>每次成功热重载递增，用于让 FrameKey 失效、重建画布。</summary>
+    internal static long CustomizationVersion => System.Threading.Volatile.Read(ref _customizationVersion);
     private static bool _customizationEditorOpen;
 
     internal static void ReloadCustomization(HudConfig cfg, string? vehicle = null)
@@ -28,11 +33,22 @@ public static partial class Program
             CurrentCustomization.EffectiveLayout = CurrentCustomization.BuildEffectiveLayout(null);
             foreach (var warning in project.Warnings) Log.Warn("项目布局：" + warning);
             foreach (var warning in CurrentCustomization.Warnings) Log.Warn("自定义配置：" + warning);
+            // The renderer switches to HudProjectRenderer whenever liveProject is non-null.
+            // Without replacing this startup snapshot, a legacy -> 1.0 import would keep drawing
+            // the old engine prims and then overlay the reloaded project on top (old+new overlap).
+            liveProject = project;
+            System.Threading.Interlocked.Increment(ref _customizationVersion);
+            Log.Info("1.0 项目布局已热重载",
+                ("placements", project.Layout.Placements.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                ("modules", project.Modules.Modules.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                ("missing", project.MissingModules.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)));
             return;
         }
+        liveProject = null;
         CurrentCustomization = HudCustomizationLoader.Load(
             WtHud.AppPaths.DataDirectory, cfg, vehicle ?? CurrentVehicleType, createIfMissing: true);
         foreach (var warning in CurrentCustomization.Warnings) Log.Warn("自定义配置：" + warning);
+        System.Threading.Interlocked.Increment(ref _customizationVersion);
     }
 
     /// <summary>MFD「自定义编辑器」入口：编辑三个独立 JSON，保存后立刻重新加载。</summary>

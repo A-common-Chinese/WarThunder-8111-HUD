@@ -1,3 +1,9 @@
+## Unreleased — 修复：导入 1.0 布局后关闭编辑器，旧布局与目标布局重叠
+
+- **现象**：HUD 以旧布局（legacy）运行时，在编辑器「导入布局」为 1.0 项目后直接关闭编辑器，HUD 同时绘制旧布局（速度/高度带、左上数据块等）与新项目（弧形准星/目标布局等），画面重叠；重启 HUD 后正常。
+- **原因**：`RunOverlay` 的项目快照 `liveProject` 只在启动时读取一次（局部变量）。编辑器导入/保存/关闭后发出 `HudReloadSignal.Notify()`，`ReloadCustomization` 只热更新了 `CurrentCustomization`（legacy 桥接模型），`liveProject` 仍为 null；渲染走 `HudCustomizationRenderer.Apply(旧 engine prims, 新 CurrentCustomization)`，于是旧布局 prims + 新项目叠加。
+- **修复**：把 `liveProject` 改为 `Program.Customization` 中的静态快照；`ReloadCustomization` 在 1.0 项目分支重新 `HudProjectStore.Load` 并替换 `liveProject`，legacy 分支置空；每次成功重载递增 `CustomizationVersion` 并混入 `FrameKey` 强制重建。导入/保存后 HUD 自动切换为仅新项目；无需重启（重启仍可用）。同时更新导入完成提示文案：已通知 HUD 自动热重载。
+- **验证**：以旧布局（`data/import-20261218-115856`）启动 HUD，替换为 1.0 布局2 三件套并发送 `Local\WtHud.ReloadConfig`：日志出现 `1.0 项目布局已热重载 placements=30 modules=30 missing=0`；4 秒后截图仅剩余目标布局（旧速度带/左上中文数据块消失），无叠加。`selftest 799/799`，MCP 冒烟 30/30。已重新启动 HUD（PID 16620）加载当前 `data`（布局2 30/30）。
 ## Unreleased — 曲线图元 Arc / ArcTape + glow（参考图科幻 HUD 实验）
 
 - **新增 `Arc` primitive**：`radiusDeg/startAngle/sweepAngle/lineWidth` 任意弧；可用于底部角落弧、准星局部弧、俯仰梯弧段。

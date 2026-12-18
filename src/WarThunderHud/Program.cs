@@ -1136,7 +1136,7 @@ public static partial class Program
         bool demo = args.Length > 2 && args[2].Equals("demo", StringComparison.OrdinalIgnoreCase);
         bool perf = args.Any(a => a.Equals("--perf", StringComparison.OrdinalIgnoreCase));
         var engineFeatures = WtHud.Engine.HudFeatureFile.Load(WtHud.AppPaths.DataDirectory);
-        var liveProject = WtHud.Engine.HudProjectStore.IsNewPackage(WtHud.AppPaths.DataDirectory)
+        liveProject = WtHud.Engine.HudProjectStore.IsNewPackage(WtHud.AppPaths.DataDirectory)
             ? WtHud.Engine.HudProjectStore.Load(WtHud.AppPaths.DataDirectory, persistConverted: false)
             : null;
         if (liveProject is not null)
@@ -4198,9 +4198,10 @@ public static partial class Program
                 k ^= (long)Math.Round(v / q);
                 k *= 1099511628211;
             }
-            Mix(draw ? 1 : 0, 1);
-            Mix(hiddenByView ? 1 : 0, 1);
-            Mix(o.BodyFixedOnly ? 1 : 0, 1);
+  Mix(draw ? 1 : 0, 1);
+  Mix(hiddenByView ? 1 : 0, 1);
+  Mix(o.BodyFixedOnly ? 1 : 0, 1);
+  Mix(CustomizationVersion, 1);
             Mix(o.ZoomBlend, 0.01);
             Mix(c.VerticalFovDeg, 0.01);
             Mix(c.LayoutOffsetYDeg, 0.01);
@@ -7743,7 +7744,6 @@ public static partial class Program
         thread.Join();
         return 0;
     }}
-
 
 
 
