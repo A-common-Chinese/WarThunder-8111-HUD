@@ -140,6 +140,9 @@ internal static class HudProjectRenderer
             var sourceColor = att.Source == AttitudeSource.Estimated
                 ? warnColor
                 : new HudColor(hudColor.R, hudColor.G, hudColor.B, (byte)(hudColor.A * 0.55));
+            var sourceLabel = project.Layout.SourceLabel;
+            var sourceX = sourceLabel?.OffsetX ?? 9.0;
+            var sourceY = sourceLabel?.OffsetY ?? 7.8;
             prims.Add(new HudPrim
             {
                 ModuleId = "sourceLabel",
@@ -149,7 +152,7 @@ internal static class HudProjectRenderer
                 FontSize = 0.72 * px,
                 FontFamily = theme.FontFamily,
                 Color = sourceColor,
-                Points = { (w * 0.5 + 9.0 * px, h * 0.5 - cal.LayoutOffsetYDeg * px + 7.8 * px) },
+                Points = { (w * 0.5 + sourceX * px, h * 0.5 - cal.LayoutOffsetYDeg * px + sourceY * px) },
             });
         }
         if (Math.Abs(uiScale - 1.0) > 1e-9)

@@ -1,3 +1,9 @@
+## Unreleased — FFR AHRS 源标识移到左下角
+
+- `hud-layout.hudlayout` 新增 `sourceLabel: { offsetX, offsetY }`（相对屏幕中心，度；默认 9 / 7.8，保持其它布局现状）；`HudProjectLayoutFile.SourceLabel` + `OfficialStyleApplier` 保留。
+- FFR 布局设置 `offsetX=-37.5、offsetY=20.5` → `AHRS GAME/EST` 移到左下角（约 40px,660px）；`HudProjectRenderer` 源标识坐标读取该配置；yoff 仍参与。
+- 预览 `ffr-airfield-est.png` 已更新；不打包。
+
 ## Unreleased — FFR 机场/边缘箭头半径翻倍
 
 - `sci.airfield` 三个箭头（友军、敌军、EDGE）`distanceDeg` 6.5° → **13.0°**（r 加倍）；原点/倾斜/乘数/尺寸/闪烁等不变。

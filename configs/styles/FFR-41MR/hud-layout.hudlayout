@@ -282,6 +282,10 @@
         "cues": {
           "headingTarget": true
         }
+      },
+      "sourceLabel": {
+        "offsetX": -37.5,
+        "offsetY": 20.5
       }
     }
   }

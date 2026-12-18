@@ -161,6 +161,7 @@ public static class OfficialStyleApplier
                 saved.Layout.Bus = layout.Bus;
                 saved.Layout.ViewId = layout.ViewId;
                 saved.Layout.Formation = layout.Formation;
+                saved.Layout.SourceLabel = layout.SourceLabel;
                 saved.Layout.Name = string.IsNullOrWhiteSpace(project.Layout.Name) ? title : project.Layout.Name;
                 saved.Layout.Description = project.Layout.Description;
                 HudProjectStore.Save(saved, dataDir);

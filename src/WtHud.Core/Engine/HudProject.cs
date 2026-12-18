@@ -63,6 +63,16 @@ public sealed class HudProjectLayoutFile
     [JsonPropertyName("bus")] public WtHud.Bus.HudLayoutBusConfig? Bus { get; set; }
     /// <summary>Formation mode presentation profile: which normal modules stay in FormationOnly and layout cues.</summary>
     [JsonPropertyName("formation")] public HudFormationConfig? Formation { get; set; }
+    /// <summary>Per-layout AHRS source label placement (offset in degrees from screen centre; optional).</summary>
+    [JsonPropertyName("sourceLabel")] public HudSourceLabelConfig? SourceLabel { get; set; }
+}
+
+public sealed class HudSourceLabelConfig
+{
+    /// <summary>Horizontal offset from screen centre in degrees (negative = left).</summary>
+    [JsonPropertyName("offsetX")] public double OffsetX { get; set; } = 9.0;
+    /// <summary>Vertical offset from screen centre in degrees, before yoff (positive = down).</summary>
+    [JsonPropertyName("offsetY")] public double OffsetY { get; set; } = 7.8;
 }
 
 public sealed class HudFormationConfig

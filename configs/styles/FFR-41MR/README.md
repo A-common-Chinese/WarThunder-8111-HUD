@@ -57,6 +57,10 @@ configs/styles/FFR-41MR/preview.png
 - **瞄准布局（aim）**：`aim_blend` 来自 `opt.ZoomBlend`（0→1 平滑）；`sci.reticle` aim y +7.5°；`sci.pitch` 左右半环 aim X ±4.0°；其它模块（航向/速度/高度/燃油/FPM/编队 cues）保持原位。
 - 实现：`HudProjectRenderer` role→target 显隐 + `sci.*` 的 `visibleExpression`/`colorExpression` + 官方 `show_hud` 总清屏。
 
+## AHRS 标识位置
+
+- 布局文件新增 `sourceLabel: { offsetX: -37.5, offsetY: 20.5 }`：把 AHRS 源标识（`AHRS GAME` / `AHRS EST`）移到**左下角**（约 40px, 660px）；其它布局未配置时保持默认（屏幕中心右下 9°/7.8°）。
+
 ## 使用
 
 - 编辑器：「文件 → 导入布局…」→ 官方布局 **FFR-41MR · 科幻三环**；或「新建 HUD 项目…」→ 布局来源 **官方 FFR-41MR**。
