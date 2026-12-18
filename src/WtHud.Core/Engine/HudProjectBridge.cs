@@ -389,6 +389,10 @@ public static class HudProjectBridge
                 P("emphasisTickLineWidth", 0); P("emphasisTickStep", 0);
                 P("emphasisCount", 4); P("emphasisGapDeg", 2.0);
                 element.Parameters["tickHorizontal"] = Flag("tickHorizontal") ? 1 : 0;
+                var tickOrientation = Str(unit, "tickOrientation", "");
+                if (!string.IsNullOrWhiteSpace(tickOrientation))
+                    element.Slots["tickOrientation"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Literal = tickOrientation } };
+                P("tickAngleDeg", 0);
                 P("tickDirection", 1); P("labelDirection", 1); P("valueDirection", 1);
                 P("labelGapDeg", 0.45); P("fontScale", 1.0);
                 P("tickLineWidth", NumValue(unit, "lineWidth", 1.6) * 0.7);

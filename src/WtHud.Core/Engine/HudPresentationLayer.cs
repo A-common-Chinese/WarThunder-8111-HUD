@@ -553,6 +553,8 @@ public sealed class HudPresentationLayer
             EmphasisCount = (int)Math.Round(UnitValue(unit, "emphasisCount", 4)),
             EmphasisGapDeg = UnitValue(unit, "emphasisGapDeg", 2.0),
             TickHorizontal = !unit.Data.TryGetValue("tickHorizontal", out var tickHorizontal) || tickHorizontal.AsBool(),
+            TickOrientation = UnitText(unit, "tickOrientation", ""),
+            TickAngleDeg = UnitValue(unit, "tickAngleDeg", 0),
             TickDirection = (int)Math.Round(UnitValue(unit, "tickDirection", 1)),
             LabelDirection = (int)Math.Round(UnitValue(unit, "labelDirection", 1)),
             ValueDirection = (int)Math.Round(UnitValue(unit, "valueDirection", 1)),

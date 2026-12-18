@@ -958,6 +958,8 @@ public sealed class HudGeometry
                     EmphasisCount = (int)Math.Round(Param("emphasisCount", 4)),
                     EmphasisGapDeg = Param("emphasisGapDeg", 2.0),
                     TickHorizontal = Param("tickHorizontal", 1) > 0.5,
+                    TickOrientation = SlotText("tickOrientation") ?? "",
+                    TickAngleDeg = Param("tickAngleDeg", 0),
                     TickDirection = Param("tickDirection", 1) >= 0 ? 1 : -1,
                     LabelDirection = Param("labelDirection", 1) >= 0 ? 1 : -1,
                     ValueDirection = Param("valueDirection", 1) >= 0 ? 1 : -1,
@@ -3272,7 +3274,6 @@ public sealed class HudGeometry
         _ = pxDeg;
     }
 }
-
 
 
 

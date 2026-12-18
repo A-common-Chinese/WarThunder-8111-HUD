@@ -332,6 +332,9 @@ public static class HudLegacyProjectConverter
                 record.Data["emphasisCount"] = Num(Param("emphasisCount", 4));
                 record.Data["emphasisGapDeg"] = Num(Param("emphasisGapDeg", 2.0));
                 record.Data["tickHorizontal"] = Param("tickHorizontal", 1) > 0.5 ? "true" : "false";
+                var tickOrientation = SlotText(module, element, "tickOrientation");
+                if (!string.IsNullOrWhiteSpace(tickOrientation)) record.Data["tickOrientation"] = tickOrientation!;
+                record.Data["tickAngleDeg"] = Num(Param("tickAngleDeg", 0));
                 record.Data["tickDirection"] = Num(Param("tickDirection", 1));
                 record.Data["labelDirection"] = Num(Param("labelDirection", 1));
                 record.Data["valueDirection"] = Num(Param("valueDirection", 1));

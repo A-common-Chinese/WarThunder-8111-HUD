@@ -1,3 +1,10 @@
+## Unreleased — RingTape 刻度朝向参数 + 草稿三环收紧/径向刻度
+
+- `RingTape` 新增 `tickOrientation`（`horizontal` / `radial` / `tangent` / `angle`）+ `tickAngleDeg`：控制刻度线朝向；留空兼容旧 `tickHorizontal`。`radial` 沿半径随环旋转；`tangent` 沿切线；`angle` 为固定屏幕角度（0=右/90=下/180=左）。`HudGeometry` legacy、Converter/Bridge、编辑器 Inspector、MCP KnownDataKeys/guide 同步。
+- 草稿三环收紧角度：速度/高度 `visible` 270°（speed 45..315、alt -135..135），航向 240°（-30..210）；航向环 `radiusDeg=4`、`deflectionPx=440`（顶宽环），速度/高度 `radiusDeg=12`/`deflectionPx=64`；三环改用 `tickOrientation:"radial"`、`tickDirection:-1`、`labelDirection:1`、`labelAlign:center`，刻度随环朝向不再统一水平。
+- 速度/高度映射随范围调整：speed `anglePerUnit=-6`（45..315 可见 890..930）、alt `.45`（-135..135 可见 3300..3800）、heading `-10`（-30..210 可见 12..33）；值框/指针/910/3500 保留。
+- 验证：selftest 824/824（新增 tickOrientation 四模式断言）；草稿 validate errors/warnings 空；预览 `draft-smallrings-preview1.png`。
+
 ## Unreleased — 环形航向/速度/高度带改圆环 + RingTape 非循环刻度防别名
 
 - 修复 `RingTape` 非循环模式（`wrap=0`）的刻度别名：此前 tick 循环会按 `360°/|anglePerUnit|` 周期性把远处数值重新映射进可见弧（如速度 930 与 1080、高度 3400 与 13400 等叠字）；现在 `wrap=0` 只接受单次原始角度窗口 `visibleStartDeg..visibleEndDeg` 内的刻度，不取模。`HudRingTapeSpec.Wrap` 默认仍 360（循环带）；速度/高度这类非循环带必须显式 `wrap=0`。

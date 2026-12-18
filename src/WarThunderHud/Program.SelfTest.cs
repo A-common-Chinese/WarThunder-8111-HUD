@@ -5301,6 +5301,35 @@ public static partial class Program
             && !speedRingLabels.Contains("1080") && !speedRingLabels.Contains("10")
             && speedRingPrims.Count(p => p.Kind == HudPrimKind.Line) < 90);
 
+        List<HudPrim> OrientationTicks(string orientation, double angle = 0)
+        {
+            var list = new List<HudPrim>();
+            HudDraw.RingTape(list, new HudRingTapeSpec
+            {
+                CenterX = 640, CenterY = 360, RadiusPx = 100, DeflectionPx = 40,
+                CurrentAngleDeg = 0, Value = 0, TickStep = 90, LabelStep = 90, MajorTickStep = 90,
+                TickHorizontal = false, TickOrientation = orientation, TickAngleDeg = angle,
+                TickDirection = -1, LabelDirection = 1, TickLenPx = 12, MajorTickLenPx = 12,
+                ShowSpine = false, ShowLabels = false, ShowValue = false, Glow = false,
+                Perspective = 0, FarFade = 0,
+            });
+            return list.Where(p => p.SlotId.EndsWith(".tick", StringComparison.Ordinal)).ToList();
+        }
+        var ticksHorizontal = OrientationTicks("horizontal");
+        var ticksRadial = OrientationTicks("radial");
+        var ticksTangent = OrientationTicks("tangent");
+        var ticksAngle = OrientationTicks("angle", 30);
+        static (double Dx, double Dy) TickDelta(HudPrim p) => (p.Points[1].X - p.Points[0].X, p.Points[1].Y - p.Points[0].Y);
+        Check("ringTape: tickOrientation controls horizontal / radial / tangent / fixed-angle ticks",
+            ticksHorizontal.Count == 4 && ticksHorizontal.All(p => Math.Abs(TickDelta(p).Dy) < 0.01)
+            && ticksRadial.Any(p => Math.Abs(TickDelta(p).Dx) < 0.01 && Math.Abs(TickDelta(p).Dy) > 2)
+            && ticksTangent.Any(p => Math.Abs(TickDelta(p).Dy) < 0.01 && Math.Abs(TickDelta(p).Dx) > 2)
+            && ticksAngle.Count == 4 && ticksAngle.All(p =>
+            {
+                var d = TickDelta(p);
+                return Math.Abs(d.Dy / d.Dx - Math.Tan(30 * Math.PI / 180)) < 0.01;
+            }));
+
         var leftLabelPrims = new List<HudPrim>();
         HudDraw.RingTape(leftLabelPrims, new HudRingTapeSpec
         {

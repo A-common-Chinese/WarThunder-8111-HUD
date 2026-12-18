@@ -47,6 +47,13 @@ public sealed class HudRingTapeSpec
     public double EmphasisGapDeg { get; init; } = 2.0;
     /// <summary>true: ticks are always horizontal (not rotated with the ring); false: radial ticks.</summary>
     public bool TickHorizontal { get; init; } = true;
+    /// <summary>
+    /// Tick orientation: "" = legacy TickHorizontal mode; "horizontal" | "radial" | "tangent" |
+    /// "angle" (fixed screen angle <see cref="TickAngleDeg"/>; 0=right, 90=down). Overrides TickHorizontal.
+    /// </summary>
+    public string TickOrientation { get; init; } = "";
+    /// <summary>Fixed tick line direction in screen degrees for TickOrientation="angle".</summary>
+    public double TickAngleDeg { get; init; }
     /// <summary>radial: +1 outward / -1 inward; horizontal: +1 away from the vertical centreline / -1 toward it.</summary>
     public int TickDirection { get; init; } = 1;
     public int LabelDirection { get; init; } = 1;
@@ -99,6 +106,39 @@ public static partial class HudDraw
         var anglePerUnit = Math.Abs(spec.AnglePerUnitDeg) < 1e-9 ? 1.0 : spec.AnglePerUnitDeg;
         var tickDirection = spec.TickDirection >= 0 ? 1 : -1;
         var labelDirection = spec.LabelDirection >= 0 ? 1 : -1;
+        var tickOrientation = (spec.TickOrientation ?? "").Trim().ToLowerInvariant();
+        if (tickOrientation.Length == 0) tickOrientation = spec.TickHorizontal ? "horizontal" : "radial";
+        var fixedAngleRad = spec.TickAngleDeg * Math.PI / 180.0;
+        // Returns tick direction and label direction (unit vectors) for a point with the given
+        // outward radial vector and depth, under the selected tick orientation.
+        (double Dx, double Dy, double Lx, double Ly, HudAlign Align) TickVectors(
+            double outX, double outY, double depth)
+        {
+            switch (tickOrientation)
+            {
+                case "horizontal":
+                {
+                    var hs = (depth >= 0 ? 1 : -1) * tickDirection;
+                    var ls = (depth >= 0 ? 1 : -1) * labelDirection;
+                    return (hs, 0, ls, 0, ls < 0 ? HudAlign.Right : HudAlign.Left);
+                }
+                case "tangent":
+                    return (-outY * tickDirection, outX * tickDirection,
+                        -outY * labelDirection, outX * labelDirection, spec.LabelAlign);
+                case "angle":
+                {
+                    var cx = Math.Cos(fixedAngleRad);
+                    var sy = Math.Sin(fixedAngleRad);
+                    var lx = cx * labelDirection;
+                    var ly = sy * labelDirection;
+                    var al = Math.Abs(lx) < 0.2 ? HudAlign.Center : lx < 0 ? HudAlign.Right : HudAlign.Left;
+                    return (cx * tickDirection, sy * tickDirection, lx, ly, al);
+                }
+                default: // radial
+                    return (outX * tickDirection, outY * tickDirection,
+                        outX * labelDirection, outY * labelDirection, spec.LabelAlign);
+            }
+        }
         var valueDirection = spec.ValueDirection >= 0 ? 1 : -1;
         var valueAngle = double.IsNaN(spec.ValueAngleDeg) ? spec.CurrentAngleDeg : spec.ValueAngleDeg;
         var emphasisLen = spec.EmphasisTickLenPx > 0 ? spec.EmphasisTickLenPx : spec.MajorTickLenPx;
@@ -209,17 +249,15 @@ public static partial class HudDraw
             var p = Point(tick.Angle);
             var scale = SizeScale(p.Depth);
             var color = Fade(spec.Color, Alpha(p.Depth));
-            // Horizontal ticks never rotate with the ring: front/right half points right,
-            // back/left half points left (tickDirection flips to point toward the centre).
-            var horizontalSign = (p.Depth >= 0 ? 1 : -1) * tickDirection;
             if (spec.ShowTicks)
             {
-                void EmitTick(double angle, int kind, double hSign)
+                void EmitTick(double angle, int kind)
                 {
                     var q = Point(angle);
                     var qs = SizeScale(q.Depth);
                     var len = (kind == 2 ? emphasisLen : kind == 1 ? spec.MajorTickLenPx : spec.TickLenPx) * qs;
                     var width = (kind == 2 ? emphasisLineWidth : kind == 1 ? majorLineWidth : spec.TickLineWidth) * qs;
+                    var dir = TickVectors(q.OutX, q.OutY, q.Depth);
                     items.Add((q.Depth, new HudPrim
                     {
                         ModuleId = spec.ModuleId,
@@ -230,9 +268,7 @@ public static partial class HudDraw
                         Points =
                         {
                             (q.X, q.Y),
-                            spec.TickHorizontal
-                                ? (q.X + hSign * len, q.Y)
-                                : (q.X + q.OutX * tickDirection * len, q.Y + q.OutY * tickDirection * len),
+                            (q.X + dir.Dx * len, q.Y + dir.Dy * len),
                         },
                     }));
                 }
@@ -245,12 +281,12 @@ public static partial class HudDraw
                     for (var ci = 0; ci < count; ci++)
                     {
                         var a = tick.Angle + (ci - (count - 1) * 0.5) * gap;
-                        if (Visible(a)) EmitTick(a, 2, horizontalSign);
+                        if (Visible(a)) EmitTick(a, 2);
                     }
                 }
                 else
                 {
-                    EmitTick(tick.Angle, tick.Kind, horizontalSign);
+                    EmitTick(tick.Angle, tick.Kind);
                 }
             }
             if (spec.ShowLabels && spec.LabelStep > 1e-9 && IsMultiple(tick.Label, spec.LabelStep))
@@ -260,15 +296,10 @@ public static partial class HudDraw
                 var nearValueBox = Math.Abs(AngleDiff(tick.Angle, valueAngle)) < 2.0;
                 if (spec.HideCurrentLabel && (nearCurrent || nearValueBox)) continue;
                 var labelOffset = (maxTickLen + spec.LabelGapPx) * scale;
-                var labelX = spec.TickHorizontal
-                    ? p.X + horizontalSign * labelDirection * labelOffset
-                    : p.X + p.OutX * labelDirection * labelOffset;
-                var labelY = spec.TickHorizontal
-                    ? p.Y
-                    : p.Y + p.OutY * labelDirection * labelOffset;
-                var labelAlign = spec.TickHorizontal
-                    ? (horizontalSign * labelDirection < 0 ? HudAlign.Right : HudAlign.Left)
-                    : spec.LabelAlign;
+                var labelDir = TickVectors(p.OutX, p.OutY, p.Depth);
+                var labelX = p.X + labelDir.Lx * labelOffset;
+                var labelY = p.Y + labelDir.Ly * labelOffset;
+                var labelAlign = labelDir.Align;
                 items.Add((p.Depth, new HudPrim
                 {
                     ModuleId = spec.ModuleId,

@@ -1956,6 +1956,18 @@ public sealed partial class EditorWindow : System.Windows.Window
             PartParam("tickLenDeg", "小刻度长度（度）", 0.55);
             PartParam("majorTickLenDeg", "长刻度长度（度）", 0.95);
             PartParam("tickHorizontal", "刻度水平固定（1=水平不旋转 / 0=径向）", 1);
+            if (!element.Slots.TryGetValue("tickOrientation", out var ringOrientSlot))
+            {
+                ringOrientSlot = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Literal = "" } };
+                element.Slots["tickOrientation"] = ringOrientSlot;
+            }
+            ringOrientSlot.Text ??= new HudTextSpec { Literal = "" };
+            TextField("刻度朝向（horizontal / radial / tangent / angle；空=用 tickHorizontal）", ringOrientSlot.Text.Literal ?? "", v =>
+            {
+                ringOrientSlot.Text.Literal = v.Trim();
+                MarkDirty();
+            }, mono: true);
+            PartParam("tickAngleDeg", "固定朝向角度（度；0=右 / 90=下 / 180=左）", 0);
             PartParam("tickDirection", "刻度方向（水平：1 向外 / -1 向内；径向：1 外 / -1 内）", 1);
             PartParam("labelDirection", "标签方向（1 外 / -1 内）", 1);
             PartParam("valueDirection", "值框方向（1 外 / -1 内）", 1);
