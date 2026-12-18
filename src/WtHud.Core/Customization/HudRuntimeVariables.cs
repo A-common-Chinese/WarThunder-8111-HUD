@@ -1,4 +1,4 @@
-﻿// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 A-common-Chinese
 // This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
 
@@ -37,6 +37,10 @@ public sealed class HudRuntimeState
     /// <summary>Estimated remaining fuel time in seconds (-1 = unknown).</summary>
     public double FuelTimeSeconds { get; init; } = -1;
     public string FuelTimeText { get; init; } = "--:--";
+    /// <summary>MFD HUD-display switches: let 1.0 project layouts hide/show their own units.</summary>
+    public bool ShowFpm { get; init; } = true;
+    public bool ShowPitchLadder { get; init; } = true;
+    public bool ShowHorizon { get; init; } = true;
 }
 
 public static class HudRuntimeVariables
@@ -50,6 +54,7 @@ public static class HudRuntimeVariables
         "nav_friendly", "nav_enemy", "nav_units", "edge_arrow", "notice_text",
         "airbrake_text", "airbrake_transit_text",
         "fuel_time", "fuel_time_text",
+        "show_fpm", "show_pitch_ladder", "show_horizon",
     };
 
     public static bool Contains(string name) => ReservedNames.Contains(name);
@@ -91,6 +96,9 @@ public static class HudRuntimeVariables
         Text("notice_text", state.Notice);
         Text("airbrake_text", state.AirbrakeSteadyText);
         Text("airbrake_transit_text", state.AirbrakeTransitText);
+        Bool("show_fpm", state.ShowFpm);
+        Bool("show_pitch_ladder", state.ShowPitchLadder);
+        Bool("show_horizon", state.ShowHorizon);
         return result;
     }
 }

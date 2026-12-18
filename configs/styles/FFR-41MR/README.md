@@ -41,6 +41,12 @@ configs/styles/FFR-41MR/preview.png
 - 告警变量由引擎 `HudRuntimeState` 填入，触发阈值/延时与老版本共用同一评估器（超速 IAS/Mach、AOA、失速 L1/L2、下降率 `SinkRateAlert = !PullUpAlert && sinkNow`）。
 - 与老 HUD 的显示差异：本布局为**常亮变色，不闪烁**；失速 L1 也变红（老 HUD 文字 L1 为琥珀、L2 红）；SINK RATE 按用户要求也用红色（老文字为琥珀）。详见 `docs/1.0-acceptance.md` §47。
 
+## MFD 联动
+
+- **生效**：MFD「HUD 显示」→ **FPM** 开关（隐藏 `sci.fpm`）；**俯仰梯** 开关（隐藏 `sci.pitch` 与 `sci.horizon`，W 不动）；HUD 总开关 / 座舱 / 机头 / 地面隐藏等全局开关。
+- **不生效**：速度/长度单位（本布局固定 km/h、m、kg 与英文标签）、仪表块布局微调（旧 block 专用）、`hud-features.json` 引擎开关（旧引擎 feature 专用；本布局是自定义 units）。
+- 实现：`show_fpm` / `show_pitch_ladder` / `show_horizon` 运行时变量 + 各 unit 的 `visibleExpression`。
+
 ## 使用
 
 - 编辑器：「文件 → 导入布局…」→ 官方布局 **FFR-41MR · 科幻三环**；或「新建 HUD 项目…」→ 布局来源 **官方 FFR-41MR**。

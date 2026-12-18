@@ -4463,6 +4463,9 @@ public static partial class Program
         NavUnits = string.Join("  ", new[] { o.NavUnit1, o.NavUnit2 }.Where(x => !string.IsNullOrWhiteSpace(x))),
         FuelTimeSeconds = o.EnduranceSeconds,
         FuelTimeText = FormatFuelTime(o.EnduranceSeconds),
+        ShowFpm = o.ShowFpm,
+        ShowPitchLadder = o.ShowPitchLadder,
+        ShowHorizon = o.ShowHorizon,
         };
     }
 
@@ -6193,6 +6196,9 @@ public static partial class Program
         };
 
         var opt = new HudOptions();
+        // MFD HUD-display switches: preview should react to the same config the live HUD uses.
+        opt.ShowFpm = pcfg.ShowFpm;
+        opt.ShowPitchLadder = pcfg.ShowPitchLadder;
         var previewEngineLegacy = Environment.GetEnvironmentVariable("WTHUD_ENGINE_HUD") == "1";
         var previewEngineFormation = previewEngineLegacy || Environment.GetEnvironmentVariable("WTHUD_ENGINE_FORMATION") == "1";
         var previewEngineTapes = previewEngineLegacy || Environment.GetEnvironmentVariable("WTHUD_ENGINE_TAPES") == "1";
@@ -7760,5 +7766,4 @@ public static partial class Program
         thread.Join();
         return 0;
     }}
-
 

@@ -373,6 +373,8 @@ internal static class HudProjectRenderer
         double P(string key, double fallback) =>
             module.Parameters.TryGetValue(key, out var value) ? value : fallback;
         var feature = module.Feature;
+        if (string.Equals(feature, "pitchLadder", StringComparison.OrdinalIgnoreCase) && !opt.ShowPitchLadder) return;
+        if (string.Equals(feature, "fpm", StringComparison.OrdinalIgnoreCase) && !opt.ShowFpm) return;
         if (string.Equals(feature, "heading", StringComparison.OrdinalIgnoreCase))
         {
             new EngineHeadingFeature

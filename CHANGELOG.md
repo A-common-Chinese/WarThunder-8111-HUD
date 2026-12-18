@@ -1,3 +1,10 @@
+## Unreleased — FFR-41MR 联动 MFD「HUD 显示」开关（FPM / 俯仰梯）
+
+- 新增运行时变量 `show_fpm`、`show_pitch_ladder`、`show_horizon`（`HudRuntimeVariables`；`BuildRuntimeState` 取自 `opt.ShowFpm/ShowPitchLadder/ShowHorizon`）；预览也按 `hud-config` 的 `showFpm/showPitchLadder` 设置 opt，便于验证。
+- FFR 数据：`sci.fpm.*` → `visibleExpression:"show_fpm"`；`sci.pitch.*` → `visibleExpression:"show_pitch_ladder"`；`sci.horizon.left/right` → `visibleExpression:"show_pitch_ladder && show_horizon"`（与老 HUD 相同：关俯仰梯同时隐藏地平线，W 不动）。style/draft 同步并 apply（备份 `backup-mcp-20261218-180649`）。
+- `HudProjectRenderer.BuildFeature`：`pitchLadder` 遵守 `opt.ShowPitchLadder`、`fpm` 遵守 `opt.ShowFpm`（feature 型项目也生效）。
+- 实机/预览验证（FFR 1280×720）：baseline prims=955 sha b3fbd796ec；`showFpm=false` → 943 / 8abb8cd467；`showPitchLadder=false` → 891 / 5bd188dba2；`layoutTune` 与 `speedUnit/lengthUnit` 仍 955 同图（不联动，见下）。
+- 仍未联动（有意/待定）：速度/长度单位（FFR 固定 km/h、m、kg 与英文标签）、仪表块布局微调（老 HUD 专用）、`hud-features.json` 引擎开关（老引擎 feature 专用，FFR 为自定义 units）；全局开关（HUD 总开关/座舱/机头/地面隐藏、FOV 缩放、EnduranceScale）照常生效。
 ## Unreleased — FFR-41MR 俯仰梯/地平线跟随融合姿态（修“俯仰梯不动”）
 
 - 现象：f_15ex 等无原生姿态机型上，8111 `/indicators` 无 `aviahorizon_pitch`/`bank`（日志 `pitch= n/a bank= n/a`），HUD 融合层已给 `att=Estimated pitch=4.1 bank=0/75.7`，但 FFR 的 `valueExpression:"pitch"`、`rotationExpression:"-bank"` 读 snapshot 原生字段为 null → Missing→0，俯仰梯/地平线被冻在 0。
