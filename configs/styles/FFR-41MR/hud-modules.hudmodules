@@ -1329,7 +1329,7 @@
               "visible": true,
               "color": "#FFFFD24A",
               "data": {
-                "tiltXDeg": "55",
+                "tiltXDeg": "10",
                 "tiltYDeg": "0",
                 "tiltZDeg": "0",
                 "distanceDeg": "6.5",
@@ -1369,7 +1369,7 @@
               "visible": true,
               "color": "#FFFF3B3B",
               "data": {
-                "tiltXDeg": "55",
+                "tiltXDeg": "10",
                 "tiltYDeg": "0",
                 "tiltZDeg": "0",
                 "distanceDeg": "6.5",
