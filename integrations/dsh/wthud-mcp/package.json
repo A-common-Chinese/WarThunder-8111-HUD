@@ -1,9 +1,19 @@
 {
-  "name": "@local/wthud-mcp",
-  "version": "0.1.0",
-  "private": true,
-  "type": "module",
+  "name": "@wthud/dsh-mcp",
+  "version": "1.0.0-rc.2",
   "description": "WtHud HUD template tools for DeepSeek Harness: reference image to editable draft, validate, preview, compare, export and apply.",
+  "license": "AGPL-3.0-or-later",
+  "author": "A-common-Chinese",
+  "homepage": "https://github.com/A-common-Chinese/WarThunder-8111-HUD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/A-common-Chinese/WarThunder-8111-HUD.git",
+    "directory": "integrations/dsh/wthud-mcp"
+  },
+  "bugs": {
+    "url": "https://github.com/A-common-Chinese/WarThunder-8111-HUD/issues"
+  },
+  "type": "module",
   "exports": {
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.png"
@@ -12,8 +22,12 @@
     "cordis.patch.yml",
     "locale/*.json",
     "docs",
-    "icon.png"
+    "icon.png",
+    "README.md"
   ],
+  "engines": {
+    "dsh": "^0.3.0-rc.4"
+  },
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"

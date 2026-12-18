@@ -11,6 +11,7 @@
 |---|---|---|
 | `WtHud-1.0.0-rc.2-portable-win-x64.zip`（免安装，推荐先试） | 145,081,067 B | `4D682A5946FC9F09C3C9E1B708D7CFC33E9E319D182E2683483EDBB7375955C6` |
 | `WtHud-1.0.0-rc.2-setup.exe`（安装器，可覆盖安装） | 7,103,763 B | `E35B1AC68F4E6BEBD1636FF84E54DD5757FA22FF947C790FDB2AE6DD23B07F98` |
+| `wthud-dsh-mcp-1.0.0-rc.2.tgz`（DSH MCP 插件，npm 离线兜底） | 104,197 B | `A98D1D0C5ECC48A9334B02A7403A969F2556BA23BF0154F6238762DA983313EC` |
 
 校验：`Get-FileHash .\WtHud-1.0.0-rc.2-setup.exe -Algorithm SHA256`，或见 `SHA256.txt`。
 
@@ -80,14 +81,25 @@
 - **AHRS 源标识**（`AHRS GAME` / `AHRS EST`）移至**左下角**（布局级 `sourceLabel: { offsetX: -37.5, offsetY: 20.5 }`）；其它布局默认位置不变。
 - FFR 视觉元素：三环（航向半环/速度环/高度环）、外置俯仰梯、固定 W+地平线、自定义 FPM、右下燃油环表；四类告警变色。
 
-## 5. 其它修复与规则
+## 5. DSH MCP 插件：`@wthud/dsh-mcp@1.0.0-rc.2`（npm，随本 Release 同批）
+
+DSH（DeepSeek Harness）侧的 MCP 接入整理为独立 npm bundle，**名称 `@wthud/dsh-mcp`**，版本与 WtHud 同批：`1.0.0-rc.2`；要求 DSH `^0.3.0-rc.4`（`engines.dsh` 已声明，实测 DSH 0.3.0-rc.4）。
+
+- 包内容（`npm pack` 7 文件，约 104 KB）：`cordis.patch.yml`、`package.json`、`README.md`、`locale/en.json`、`locale/zh.json`、`docs/DETAIL.md`、`icon.png`；**不内嵌** WtHud 运行时（启动 WtHud 安装包里的 `mcp\WtHud.Mcp.exe`，16 个 `mcp__wthud__*` 工具）。
+- 动态路径解析：`cordis.patch.yml` 用 Loader `!!js` 在加载时定位 WtHud 根目录：`%WTHUD_HOME%` → `%USERPROFILE%\.wthud\home.txt` → `%LocalAppData%\Programs\WtHud`（安装器默认）→ `%ProgramFiles%\WtHud`；按便携版（`data\` / `portable.flag`）或安装器版自动生成 `--data/--drafts/--styles/--runtime/--workspace`。便携版用户设 `WTHUD_HOME`（或写覆盖文件）后重启 DSH。
+- 安装（npm）：`plugin_manager { action: "install_bundle", target: "@wthud/dsh-mcp@1.0.0-rc.2" }`，或 DSH **Plugins → Add plugin** 输入 `@wthud/dsh-mcp@1.0.0-rc.2`（预发布走 `next` 标签，请固定版本）。
+- 离线：下载本 Release 的 `wthud-dsh-mcp-1.0.0-rc.2.tgz`，Plugins → Add plugin 选 tarball，或 `install_bundle` target 指向该 `.tgz` 绝对路径。**本机已用 tgz 安装并验证** `mcp__wthud__list_styles` 正常（`@wthud/dsh-mcp@1.0.0-rc.2`，DSH profile 从旧 `@local/wthud-mcp` 迁移）。
+- 维护者发布（需手动）：先登录 npm 并确保 `@wthud` npm org/scope 存在，然后在 `integrations/dsh/wthud-mcp/` 执行 `npm publish --access public --tag next`（预发布不要移动 `latest`）；本机当前 `npm whoami` 未登录、`@wthud` scope 在 npm 尚未创建，因此**尚未发布到 npm**，仅完成了 `.tgz` 打包与 Release 附件准备。
+- 安全边界与工具列表见包内 README / DETAIL；草稿写入 `mcp-drafts`，`apply_draft(confirm:true)` 先备份。
+
+## 6. 其它修复与规则
 
 - 航向：无罗盘时用地图航迹角（course over ground）兜底；真罗盘优先；无航向时 FFR 航向环/标记隐藏。
 - 1.0 MFD 自动迁移与旧文档兼容；旧 `.hud-layout.json` 自动/编辑器转为 1.0 项目。
 - 玩家/机体/布局数据不再写入布局自带控件；设备 ID 在启动生成。
 - 键位/面板/语言/主题等共享项保留。
 
-## 6. 已知限制
+## 7. 已知限制
 
 - FFR 的 EDGE 告警需要有效航向（无 compass 且无航迹时不给方向箭头）；机场方向指示同样依赖航向。
 - 3D 平面箭头在 tilt 接近 ±90° 时平面投影本身会接近一条线；`tiltRollMultiplier` 只能救箭头形状，不能改变平面轨迹坍缩。
@@ -96,15 +108,16 @@
 - 无代码签名证书，SmartScreen 可能提示未知发布者；仅从本仓库 Release 下载。
 - 当前为预发布版；更新通道不覆盖 stable。
 
-## 7. 验证
+## 8. 验证
 
 - `selftest` **887/887 PASS**（含 3D 平面箭头投影/倾斜/向内/标签/倾斜角乘数、编辑预设转换与桥往返、编队共享变量、airfield/EDGE 变量、animationGate 高低频闪烁、MFD IA 迁移等）。
 - `mcp-smoke` PASS。
 - 便携包内 `WtHud.exe selftest` **887/887 PASS**；便携包与安装器由 `scripts/build-release.ps1 -Version 1.0.0-rc.2` 生成。
 - 构建日志：`build-1.0.0-rc.2.log`（随 Release 附件归档）。
 - 预览：`FFR-41MR-preview.png`（本 Release 附件；已含 −70° 机场环、EDGE 样式、左下 AHRS 标识与当前状态）。
+- DSH MCP 插件：`wthud-dsh-mcp-1.0.0-rc.2.tgz`（`@wthud/dsh-mcp@1.0.0-rc.2`）已打包，并在本机 DSH 0.3.0-rc.4 从 tgz 实际安装验证通过（`list_styles` 返回正常）；npm 正式发布待维护者执行。
 
-## 8. 从 rc.1 / 0.7.4 升级
+## 9. 从 rc.1 / 0.7.4 升级
 
 - 直接覆盖安装或替换便携目录即可；首次启动 1.0 项目会自动迁移旧 MFD 页面文档（备份旧 `mfd-pages.json`）。
 - 旧布局1/2/FFR 的样式文件已更新为共享控件 role 绑定；不要混用旧版 `hud-layout.json` 与新 `configs/control` 配置。

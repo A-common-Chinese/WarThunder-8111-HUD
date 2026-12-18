@@ -20,16 +20,14 @@
 
 ## 配置与路径
 
-当前 bundle 的 `cordis.patch.yml` 指向本机测试部署：
+`@wthud/dsh-mcp` 是配置型 bundle：`cordis.patch.yml` 在加载时用 DSH Loader 的 `!!js` 自动寻找 WtHud 安装根目录（含 `WtHud.exe` 与 `mcp\WtHud.Mcp.exe`），按安装形态解析：
 
-- MCP 程序：`wt-hud-test\mcp\WtHud.Mcp.exe`（自包含 win-x64）
-- 激活数据：`wt-hud-test\data`（**只在 apply_draft(confirm:true) 时写入**）
-- 草稿沙箱：`wt-hud-test\mcp-drafts`（所有生成/编辑在这里）
-- 风格基底：`wt-hud-test\configs\styles`（默认用 `布局2`）
-- 预览运行时：`wt-hud-test\WtHud.exe`
-- 工作区：`wt-hud-test`（相对路径解析、导出默认落点）
+- 查找顺序：`%WTHUD_HOME%` → `%USERPROFILE%\.wthud\home.txt`（可选本机覆盖文件，一行绝对路径）→ `%LocalAppData%\Programs\WtHud`（安装器默认）→ `%ProgramFiles%\WtHud`。便携版请设置 `WTHUD_HOME` 指向解压目录，或写覆盖文件。
+- **便携版**（根目录有 `portable.flag` 或 `data\`）：`--data <root>\data`、`--drafts <root>\mcp-drafts`、`--styles <data>\configs\styles`（否则 `<root>\configs\styles`）、`--runtime <root>\WtHud.exe`、`--workspace <root>`。
+- **安装器版**：程序在 `%LocalAppData%\Programs\WtHud`；`--data %LocalAppData%\WtHud`、`--drafts %LocalAppData%\WtHud\mcp-drafts`、`--styles` 同上回退、`--runtime` 同上、`--workspace` 用数据目录。
+- MCP 程序：`<root>\mcp\WtHud.Mcp.exe`（随 WtHud 1.0 便携包/安装器提供；本 bundle 不内嵌约 100MB+ 运行时）。
 
-迁移到别的安装：改 `cordis.patch.yml` 的 `command`、`args`（`--data/--drafts/--styles/--runtime/--workspace`）、`cwd`，然后重新安装或让 DSH 重载配置。
+需要强制指定、或便携版不在默认位置时：设 `WTHUD_HOME` 环境变量后重启 DSH，或创建 `%USERPROFILE%\.wthud\home.txt` 写入 WtHud 根目录。
 
 ## 安全边界
 
@@ -42,7 +40,7 @@
 
 ## 在 DSH 中使用
 
-1. 确认 bundle 已安装并在 Plugins 里启用（`@local/wthud-mcp`）。
+1. 确认 bundle 已安装并在 Plugins 里启用（`@wthud/dsh-mcp`，版本 `1.0.0-rc.2`）。
 2. 打开一个**新会话**，选择支持图片输入的多模态模型。
 3. 把参考图路径（或附件）给出，说：  
    「用 WtHud MCP 把这张参考图做成 HUD 草稿：先看 guide，不改当前数据；生成后给我预览和对照图。」
@@ -52,7 +50,7 @@
 ## 验证与排障
 
 - 直接协议烟雾测试：`python scripts\mcp-smoke.py`（在 `wt-hud` 仓库根；验证 initialize/tools/list/草稿/参考图/预览/修补/导出/应用）。
-- 只读探测：`wt-hud-test\mcp\WtHud.Mcp.exe --data ... --drafts ... --styles ... --runtime ... --workspace ...` 手工按 MCP 行协议发 `initialize`、`tools/list`。
+- 只读探测：`WtHud.Mcp.exe --data ... --drafts ... --styles ... --runtime ... --workspace ...`（或使用自动解析的 WtHud 根目录） 手工按 MCP 行协议发 `initialize`、`tools/list`。
 - 日志：MCP 写到 stderr；DSH 的 MCP 连接日志会显示启动/握手错误。DSH 工具名是 `mcp__wthud__<rawName>`。
 - 启动失败时先看 `--runtime` 指向的 `WtHud.exe` 是否存在、`--styles` 是否包含 `布局2`、`--data` 是否可写。
 - 不要同时开多个 DSH/脚本对同一 `data` 做 `apply_draft`；应用前关闭 HUD/编辑器，应用后重启。

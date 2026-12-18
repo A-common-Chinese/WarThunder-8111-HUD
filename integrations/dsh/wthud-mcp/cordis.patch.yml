@@ -1,30 +1,132 @@
-# WtHud MCP for DeepSeek Harness.
-# This is a configuration-only bundle: it inserts @deepseek-ai/dsh-mcp-client
-# with serverName "wthud", exposing tools as mcp__wthud__<tool>.
+# WtHud MCP for DeepSeek Harness — npm distribution bundle (@wthud/dsh-mcp).
+# Configuration-only bundle: inserts @deepseek-ai/dsh-mcp-client with serverName
+# "wthud", exposing tools as mcp__wthud__<tool>.
 #
-# Paths below point at this machine's test deployment (wt-hud-test).
-# For another install, change --data / --drafts / --styles / --runtime / --workspace
-# and the command/cwd to that WtHud folder. Do not point --data at a folder you
-# are not willing to let apply_draft modify (it always backs up first).
+# WtHud executable lookup (evaluated at load time by the DSH Loader):
+#   1. %WTHUD_HOME% (WtHud install root: the folder containing WtHud.exe and mcp\WtHud.Mcp.exe)
+#   2. %USERPROFILE%\.wthud\home.txt (optional local override file, one absolute path)
+#   3. %LocalAppData%\Programs\WtHud (default installer location)
+#   4. %ProgramFiles%\WtHud
+# Portable installs: set WTHUD_HOME to the extracted folder (or create the override file).
+# Data/drafts/styles/runtime are then resolved automatically for portable (portable.flag or data\
+# present) and installed (data in %LocalAppData%\WtHud) layouts.
 - insert:
     - id: wthud-mcp
       name: '@deepseek-ai/dsh-mcp-client'
       config:
         serverName: wthud
         transport: stdio
-        command: 'D:\Documents\deepseek-harness\default-workspace\wt-hud-test\mcp\WtHud.Mcp.exe'
+        command: !!js >-
+          (function(){
+            var fs=process.getBuiltinModule('node:fs'), p=process.getBuiltinModule('node:path'), o=process.getBuiltinModule('node:os');
+            var c=[];
+            if(process.env.WTHUD_HOME) c.push(process.env.WTHUD_HOME);
+            try { var f=p.join(o.homedir(),'.wthud','home.txt'); if(fs.existsSync(f)){ var v=fs.readFileSync(f,'utf8').trim(); if(v) c.push(v); } } catch(e){}
+            c.push(p.join(process.env.LOCALAPPDATA||'', 'Programs', 'WtHud'));
+            c.push(p.join(process.env.ProgramFiles||'', 'WtHud'));
+            var r='';
+            for(var i=0;i<c.length;i++){ var x=c[i]; if(x && fs.existsSync(p.join(x,'WtHud.exe')) && fs.existsSync(p.join(x,'mcp','WtHud.Mcp.exe'))){ r=x; break; } }
+            if(!r){ for(var j=0;j<c.length;j++){ if(c[j]){ r=c[j]; break; } } }
+            var portable = fs.existsSync(p.join(r,'portable.flag')) || fs.existsSync(p.join(r,'data'));
+            var data = portable ? p.join(r,'data') : p.join(process.env.LOCALAPPDATA||'', 'WtHud');
+            return p.join(r,'mcp','WtHud.Mcp.exe');
+          })()
         args:
-          - '--data'
-          - 'D:\Documents\deepseek-harness\default-workspace\wt-hud-test\data'
-          - '--drafts'
-          - 'D:\Documents\deepseek-harness\default-workspace\wt-hud-test\mcp-drafts'
-          - '--styles'
-          - 'D:\Documents\deepseek-harness\default-workspace\wt-hud-test\configs\styles'
-          - '--runtime'
-          - 'D:\Documents\deepseek-harness\default-workspace\wt-hud-test\WtHud.exe'
-          - '--workspace'
-          - 'D:\Documents\deepseek-harness\default-workspace\wt-hud-test'
-        cwd: 'D:\Documents\deepseek-harness\default-workspace\wt-hud-test'
+          - --data
+          - !!js >-
+              (function(){
+                var fs=process.getBuiltinModule('node:fs'), p=process.getBuiltinModule('node:path'), o=process.getBuiltinModule('node:os');
+                var c=[];
+                if(process.env.WTHUD_HOME) c.push(process.env.WTHUD_HOME);
+                try { var f=p.join(o.homedir(),'.wthud','home.txt'); if(fs.existsSync(f)){ var v=fs.readFileSync(f,'utf8').trim(); if(v) c.push(v); } } catch(e){}
+                c.push(p.join(process.env.LOCALAPPDATA||'', 'Programs', 'WtHud'));
+                c.push(p.join(process.env.ProgramFiles||'', 'WtHud'));
+                var r='';
+                for(var i=0;i<c.length;i++){ var x=c[i]; if(x && fs.existsSync(p.join(x,'WtHud.exe')) && fs.existsSync(p.join(x,'mcp','WtHud.Mcp.exe'))){ r=x; break; } }
+                if(!r){ for(var j=0;j<c.length;j++){ if(c[j]){ r=c[j]; break; } } }
+                var portable = fs.existsSync(p.join(r,'portable.flag')) || fs.existsSync(p.join(r,'data'));
+                var data = portable ? p.join(r,'data') : p.join(process.env.LOCALAPPDATA||'', 'WtHud');
+                return data;
+              })()
+          - --drafts
+          - !!js >-
+              (function(){
+                var fs=process.getBuiltinModule('node:fs'), p=process.getBuiltinModule('node:path'), o=process.getBuiltinModule('node:os');
+                var c=[];
+                if(process.env.WTHUD_HOME) c.push(process.env.WTHUD_HOME);
+                try { var f=p.join(o.homedir(),'.wthud','home.txt'); if(fs.existsSync(f)){ var v=fs.readFileSync(f,'utf8').trim(); if(v) c.push(v); } } catch(e){}
+                c.push(p.join(process.env.LOCALAPPDATA||'', 'Programs', 'WtHud'));
+                c.push(p.join(process.env.ProgramFiles||'', 'WtHud'));
+                var r='';
+                for(var i=0;i<c.length;i++){ var x=c[i]; if(x && fs.existsSync(p.join(x,'WtHud.exe')) && fs.existsSync(p.join(x,'mcp','WtHud.Mcp.exe'))){ r=x; break; } }
+                if(!r){ for(var j=0;j<c.length;j++){ if(c[j]){ r=c[j]; break; } } }
+                var portable = fs.existsSync(p.join(r,'portable.flag')) || fs.existsSync(p.join(r,'data'));
+                var data = portable ? p.join(r,'data') : p.join(process.env.LOCALAPPDATA||'', 'WtHud');
+                return portable ? p.join(r,'mcp-drafts') : p.join(data,'mcp-drafts');
+              })()
+          - --styles
+          - !!js >-
+              (function(){
+                var fs=process.getBuiltinModule('node:fs'), p=process.getBuiltinModule('node:path'), o=process.getBuiltinModule('node:os');
+                var c=[];
+                if(process.env.WTHUD_HOME) c.push(process.env.WTHUD_HOME);
+                try { var f=p.join(o.homedir(),'.wthud','home.txt'); if(fs.existsSync(f)){ var v=fs.readFileSync(f,'utf8').trim(); if(v) c.push(v); } } catch(e){}
+                c.push(p.join(process.env.LOCALAPPDATA||'', 'Programs', 'WtHud'));
+                c.push(p.join(process.env.ProgramFiles||'', 'WtHud'));
+                var r='';
+                for(var i=0;i<c.length;i++){ var x=c[i]; if(x && fs.existsSync(p.join(x,'WtHud.exe')) && fs.existsSync(p.join(x,'mcp','WtHud.Mcp.exe'))){ r=x; break; } }
+                if(!r){ for(var j=0;j<c.length;j++){ if(c[j]){ r=c[j]; break; } } }
+                var portable = fs.existsSync(p.join(r,'portable.flag')) || fs.existsSync(p.join(r,'data'));
+                var data = portable ? p.join(r,'data') : p.join(process.env.LOCALAPPDATA||'', 'WtHud');
+                var a=p.join(data,'configs','styles'); return fs.existsSync(a)?a:p.join(r,'configs','styles');
+              })()
+          - --runtime
+          - !!js >-
+              (function(){
+                var fs=process.getBuiltinModule('node:fs'), p=process.getBuiltinModule('node:path'), o=process.getBuiltinModule('node:os');
+                var c=[];
+                if(process.env.WTHUD_HOME) c.push(process.env.WTHUD_HOME);
+                try { var f=p.join(o.homedir(),'.wthud','home.txt'); if(fs.existsSync(f)){ var v=fs.readFileSync(f,'utf8').trim(); if(v) c.push(v); } } catch(e){}
+                c.push(p.join(process.env.LOCALAPPDATA||'', 'Programs', 'WtHud'));
+                c.push(p.join(process.env.ProgramFiles||'', 'WtHud'));
+                var r='';
+                for(var i=0;i<c.length;i++){ var x=c[i]; if(x && fs.existsSync(p.join(x,'WtHud.exe')) && fs.existsSync(p.join(x,'mcp','WtHud.Mcp.exe'))){ r=x; break; } }
+                if(!r){ for(var j=0;j<c.length;j++){ if(c[j]){ r=c[j]; break; } } }
+                var portable = fs.existsSync(p.join(r,'portable.flag')) || fs.existsSync(p.join(r,'data'));
+                var data = portable ? p.join(r,'data') : p.join(process.env.LOCALAPPDATA||'', 'WtHud');
+                return p.join(r,'WtHud.exe');
+              })()
+          - --workspace
+          - !!js >-
+              (function(){
+                var fs=process.getBuiltinModule('node:fs'), p=process.getBuiltinModule('node:path'), o=process.getBuiltinModule('node:os');
+                var c=[];
+                if(process.env.WTHUD_HOME) c.push(process.env.WTHUD_HOME);
+                try { var f=p.join(o.homedir(),'.wthud','home.txt'); if(fs.existsSync(f)){ var v=fs.readFileSync(f,'utf8').trim(); if(v) c.push(v); } } catch(e){}
+                c.push(p.join(process.env.LOCALAPPDATA||'', 'Programs', 'WtHud'));
+                c.push(p.join(process.env.ProgramFiles||'', 'WtHud'));
+                var r='';
+                for(var i=0;i<c.length;i++){ var x=c[i]; if(x && fs.existsSync(p.join(x,'WtHud.exe')) && fs.existsSync(p.join(x,'mcp','WtHud.Mcp.exe'))){ r=x; break; } }
+                if(!r){ for(var j=0;j<c.length;j++){ if(c[j]){ r=c[j]; break; } } }
+                var portable = fs.existsSync(p.join(r,'portable.flag')) || fs.existsSync(p.join(r,'data'));
+                var data = portable ? p.join(r,'data') : p.join(process.env.LOCALAPPDATA||'', 'WtHud');
+                return portable ? r : data;
+              })()
+        cwd: !!js >-
+          (function(){
+            var fs=process.getBuiltinModule('node:fs'), p=process.getBuiltinModule('node:path'), o=process.getBuiltinModule('node:os');
+            var c=[];
+            if(process.env.WTHUD_HOME) c.push(process.env.WTHUD_HOME);
+            try { var f=p.join(o.homedir(),'.wthud','home.txt'); if(fs.existsSync(f)){ var v=fs.readFileSync(f,'utf8').trim(); if(v) c.push(v); } } catch(e){}
+            c.push(p.join(process.env.LOCALAPPDATA||'', 'Programs', 'WtHud'));
+            c.push(p.join(process.env.ProgramFiles||'', 'WtHud'));
+            var r='';
+            for(var i=0;i<c.length;i++){ var x=c[i]; if(x && fs.existsSync(p.join(x,'WtHud.exe')) && fs.existsSync(p.join(x,'mcp','WtHud.Mcp.exe'))){ r=x; break; } }
+            if(!r){ for(var j=0;j<c.length;j++){ if(c[j]){ r=c[j]; break; } } }
+            var portable = fs.existsSync(p.join(r,'portable.flag')) || fs.existsSync(p.join(r,'data'));
+            var data = portable ? p.join(r,'data') : p.join(process.env.LOCALAPPDATA||'', 'WtHud');
+            return portable ? r : data;
+          })()
         toolCallTimeoutMs: 120000
         startupTimeoutMs: 30000
         failOnStartupError: true

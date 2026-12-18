@@ -29,12 +29,12 @@ DeepSeek Harness
 当前机器已经安装并验证：
 
 - DSH 版本：`0.3.0-rc.4`（profile `desktop`）
-- bundle：`@local/wthud-mcp`（配置型 bundle，源码在 `integrations/dsh/wthud-mcp`）
+- bundle：**`@wthud/dsh-mcp@1.0.0-rc.2`**（npm 可发布配置型 bundle，源码在 `integrations/dsh/wthud-mcp`；本机从 `wthud-dsh-mcp-1.0.0-rc.2.tgz` 安装，已替代旧 `@local/wthud-mcp`）
 - 工具命名：`mcp__wthud__*`（16 个，见下表）
-- MCP 程序：`wt-hud-test\mcp\WtHud.Mcp.exe`（自包含 win-x64，约 145MB）
-- 激活数据：`wt-hud-test\data`（**只在 `apply_draft(confirm:true)` 时写入**）
-- 草稿沙箱：`wt-hud-test\mcp-drafts`
-- 风格基底：`wt-hud-test\configs\styles`（`布局2` 可直接用；`布局1` 是旧版不适用）
+- MCP 程序：由 WtHud 安装包提供（本机 `wt-hud-test\mcp\WtHud.Mcp.exe`，自包含 win-x64）；bundle 不内嵌运行时
+- 激活数据：本机 `wt-hud-test\data`（**只在 `apply_draft(confirm:true)` 时写入**）
+- 草稿沙箱：本机 `wt-hud-test\mcp-drafts`
+- 风格基底：本机 `wt-hud-test\data\configs\styles`（`布局2` 默认；`布局1` / `FFR-41MR` 可用于新建草稿）
 
 使用：
 
@@ -43,25 +43,42 @@ DeepSeek Harness
    > 用 WtHud MCP 把这张参考图做成 HUD 草稿。先 `get_guide`；不要改当前数据；做完给我预览和对照图。
 3. 模型会按 `get_guide` 的流程调用 `mcp__wthud__*`；确认草稿后，再说「应用到当前数据」才会 `apply_draft(confirm:true)`。
 
-迁移到其他安装：编辑 `integrations/dsh/wthud-mcp/cordis.patch.yml` 里的 `command`、`args`、`cwd`，然后重新安装或在 DSH 里重载该 MCP 配置。`--data` 必须是你可以接受 `apply_draft` 写入的目录。
+### 分发与路径解析（`@wthud/dsh-mcp`）
 
-### 当前机器的安装 / 重载
+bundle 已改为**自动解析 WtHud 根目录**（`cordis.patch.yml` 使用 DSH Loader `!!js`），不再写死本机路径；查找顺序：
+
+1. `%WTHUD_HOME%`（含 `WtHud.exe` 与 `mcp\WtHud.Mcp.exe` 的目录）
+2. `%USERPROFILE%\.wthud\home.txt`（可选本机覆盖文件，一行绝对路径）
+3. `%LocalAppData%\Programs\WtHud`（安装器默认）
+4. `%ProgramFiles%\WtHud`
+
+便携版（根目录有 `portable.flag` 或 `data\`）自动用 `<root>\data`、`<root>\mcp-drafts`、`data\configs\styles`（回退 `<root>\configs\styles`）、`<root>\WtHud.exe`、`--workspace <root>`；安装器版用 `%LocalAppData%\WtHud` 作数据/草稿/工作区，程序与样式按安装根解析。便携版用户请设置 `WTHUD_HOME` 后重启 DSH，或写覆盖文件。
+
+**安装（npm）**（需 `@wthud` npm scope 已创建且维护者已登录；预发布版用 `next` 标签）：
 
 ```powershell
-# 构建并发布 MCP（到 wt-hud-test\mcp）
-dotnet publish src\WtHud.Mcp\WtHud.Mcp.csproj -c Release -r win-x64 --self-contained true `
-    -o ..\wt-hud-test\mcp --nologo
+cd integrations\dsh\wthud-mcp
+npm publish --access public --tag next
+# 用户在 DSH：Plugins → Add plugin → @wthud/dsh-mcp@1.0.0-rc.2
+# 或 plugin_manager { action: "install_bundle", target: "@wthud/dsh-mcp@1.0.0-rc.2" }
+```
 
-# DSH 里：Plugins → 安装本地 bundle（目录选 integrations\dsh\wthud-mcp）
-# 或让工具安装；安装/重载后当前会话即可看到 mcp__wthud__* 工具。
+离线：把 `wthud-dsh-mcp-1.0.0-rc.2.tgz` 传给用户，DSH Plugins → Add plugin 选 tarball，或 `install_bundle` target 填 `.tgz` 绝对路径。开发：`install_bundle` target 填 `integrations/dsh/wthud-mcp` 目录（Junction；发布前用 `npm pack` 验证真实包）。
 
+### 当前机器的维护 / 重载
+
+```powershell
+# 重新打包 DSH bundle（在 integrations\dsh\wthud-mcp）
+npm pack
+
+# 重新安装/升级：plugin_manager { action: "install_bundle", target: "<tgz 绝对路径>" }
 # 更新已安装的 MCP 后重载连接（不必彻底重启 DSH）：
 # plugin_manager set_plugin include:wthud-mcp enabled=false → 发布新 exe → enabled=true
 ```
 
 DSH 的 MCP 客户端会先探测再连接；`failOnStartupError: true` 时 MCP 启动失败会拒绝激活该行。当前 bundle 的 `startupTimeoutMs=30000`、`toolCallTimeoutMs=120000`。
 
-详细 bundle 说明见 `integrations/dsh/README.md` 和 `integrations/dsh/wthud-mcp/docs/DETAIL.md`。
+详细 bundle 说明见 `integrations/dsh/README.md` 和 `integrations/dsh/wthud-mcp/README.md` / `docs/DETAIL.md`。
 
 ## 3. 工具（16 个）
 

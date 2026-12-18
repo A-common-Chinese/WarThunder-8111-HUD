@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "WtHud HUD template tools",
-    "description": "Lets DeepSeek Harness work with WtHud 1.0 HUD templates: import a reference image, build an isolated draft, validate it, render previews, compare with the reference, export it, or apply it with an automatic backup.",
+    "description": "Lets DeepSeek Harness work with WtHud 1.0 HUD templates: import a reference image, build an isolated draft, validate it, render previews, compare with the reference, export it, or apply it with an automatic backup. Requires WtHud 1.0 with mcp\\\\WtHud.Mcp.exe installed.",
     "detail": "docs/DETAIL.md"
   }
 }
