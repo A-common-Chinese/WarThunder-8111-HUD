@@ -3948,7 +3948,7 @@ public static partial class Program
                 WtHud.Bus.HudControlBus.EffectiveBool(officialBus, "show_fpm") == unusedBefore
                 && WtHud.Bus.HudControlBus.EffectiveBool(officialBus, "show_hud"));
             Check("official mfd: display entries are second-level submenus; shared switches live inside",
-                officialDoc.FindPage("page.display")!.Items.Count == 14
+                officialDoc.FindPage("page.display")!.Items.Count == 13
                 && officialDoc.FindPage("page.display")!.Items.All(i => i.Kind == "Submenu" && !string.IsNullOrWhiteSpace(i.SubPageId))
                 && officialDoc.FindPage("mfdp.display.switches")!.Items.Any(i => i.ControlId == "show_hud")
                 && officialDoc.FindPage("mfdp.display.attitude")!.Items.Any(i => i.ControlId == "show_fpm")
@@ -3957,7 +3957,6 @@ public static partial class Program
                 && officialDoc.FindPage("mfdp.display.units")!.Items.Any(i => i.LabelKey == "row.speedUnit")
                 && officialDoc.FindPage("mfdp.display.params")!.Items.Any(i => i.LabelKey == "row.fov")
                 && officialDoc.FindPage("mfdp.display.calibration")!.Items.Any(i => i.LabelKey == "row.rollCoupleMode")
-                && officialDoc.FindPage("mfdp.display.switches")!.Items.Any(i => i.LabelKey == "row.formationOnly")
                 && officialDoc.FindPage("mfdp.display.switches")!.Items.Any(i => i.LabelKey == "row.aimRmb")
                 && officialDoc.FindPage("mfdp.display.heading")!.Items.Any(i => i.LabelKey == "row.tapeRadar")
                 && officialDoc.FindPage("mfdp.display.nav")!.Items.Any(i => i.LabelKey == "row.mapFlip")
@@ -3966,8 +3965,36 @@ public static partial class Program
                 && officialDoc.FindPage("mfdp.values.units") is null
                 && officialDoc.FindPage("mfdp.values.display") is null
                 && officialDoc.FindPage("mfdp.values.attitude") is null
+                && officialDoc.FindPage("mfdp.values.formation") is null
+                && officialDoc.FindPage("mfdp.values.wing") is null
+                && officialDoc.FindPage("mfdp.values.lead") is null
+                && officialDoc.FindPage("mfdp.display.formation") is null
                 && officialDoc.FindPage("mfdp.functions.other") is null
                 && officialDoc.Pages.Where(p => !string.IsNullOrEmpty(p.ParentTitleKey)).All(p => p.ParentTitleKey is not null && officialDoc.FindPage(p.ParentTitleKey) is not null));
+            var formMainPage = officialDoc.FindPage("mfdp.functions.formation")!;
+            var formShapePage = officialDoc.FindPage("mfdp.functions.formation.shape");
+            var formWingPage = officialDoc.FindPage("mfdp.functions.formation.wing");
+            var formLeadPage = officialDoc.FindPage("mfdp.functions.formation.lead");
+            var formTurnPage = officialDoc.FindPage("mfdp.functions.formation.lead.turn");
+            Check("official mfd formation: all formation tuning lives under 功能→编队辅助 (nested like old page)",
+                formMainPage.Items.Any(i => i.LabelKey == "row.role")
+                && formMainPage.Items.Any(i => i.LabelKey == "row.formation")
+                && formMainPage.Items.Any(i => i.LabelKey == "row.formationOnly")
+                && formMainPage.Items.Any(i => i.Kind == "Submenu" && i.SubPageId == "mfdp.functions.formation.shape")
+                && formMainPage.Items.Any(i => i.Kind == "Submenu" && i.SubPageId == "mfdp.functions.formation.wing")
+                && formMainPage.Items.Any(i => i.Kind == "Submenu" && i.SubPageId == "mfdp.functions.formation.lead")
+                && formShapePage is not null && formShapePage.Items.Any(i => i.LabelKey == "row.fWingOffset")
+                && formWingPage is not null && formWingPage.Items.Any(i => i.LabelKey == "row.leadIcon")
+                && formWingPage.Items.Any(i => i.LabelKey == "row.fCallsign")
+                && formWingPage.Items.Any(i => i.LabelKey == "row.fLeadFeed")
+                && formLeadPage is not null && formLeadPage.Items.Any(i => i.LabelKey == "row.formationOmni")
+                && formLeadPage.Items.Any(i => i.Kind == "Submenu" && i.SubPageId == "mfdp.functions.formation.lead.turn")
+                && formTurnPage is not null && formTurnPage.Items.Any(i => i.LabelKey == "row.turnKey")
+                && formTurnPage.Items.Any(i => i.LabelKey == "row.turnBcast")
+                && formTurnPage.Items.Any(i => i.LabelKey == "row.turnG")
+                && officialDoc.FindPage("mfdp.display.switches")!.Items.All(i => i.LabelKey != "row.formationOnly")
+                && officialDoc.FindPage("mfdp.values.alerts") is not null
+                && officialDoc.FindPage("page.values")!.Items.Count == 1);
             var oldIa = new HudPageDocument { Id = "000000000000.00000000" };
             oldIa.Pages.Add(new HudPageRecord { Id = "page.quick", TitleKey = "page.quick", TitleText = "快捷", MenuKey = "page.quick" });
             oldIa.Pages.Add(new HudPageRecord
@@ -4004,6 +4031,7 @@ public static partial class Program
                 iaMigrated
                 && iaUnitRow is not null && iaUnitRow.LabelText == "我的速度单位" && iaUnitRow.ControlId == "speed_unit"
                 && oldIa.FindPage("mfdp.values.units") is null && oldIa.FindPage("mfdp.functions.other") is null
+                && oldIa.FindPage("mfdp.functions.formation.shape") is not null
                 && oldIa.FindPage("custom.mine")?.Items.Any(i => i.LabelKey == "row.custom") == true
                 && !WtHud.UI.Mfd.MfdOfficialLayout.UpgradeNewTree(oldIa));
             // MFD SAVE copies the working HudConfig and calls Save(): a stale legacy field must not
@@ -4049,7 +4077,7 @@ public static partial class Program
             var quickHud = treeEff[0].Items[0];
             quickHud.SetBool!(new HudConfig(), false);
             Check("mfd tree: second-level display entry resolves switches and quick toggle shares bus state",
-                treeSwitches.Items.Count == 9 && treeSwitches.Items[0].LabelKey == "row.show_hud"
+                treeSwitches.Items.Count == 8 && treeSwitches.Items[0].LabelKey == "row.show_hud"
                 && !WtHud.Bus.HudControlBus.EffectiveBool(WtHud.Bus.HudControlBus.LoadOrCreate(treeDir), "show_hud")
                 && !treeSwitches.Items[0].GetBool!(new HudConfig()));
             var quickClassic = treeEff[0].Items[2];
@@ -4079,7 +4107,18 @@ public static partial class Program
                     if (sub is null || (sub.Items.Count == 0 && !special)) emptySecondLevel.Add(entry.LabelKey);
                 }
             Check("mfd tree: every second-level entry resolves to rows (动态快照/记录页除外)",
-                secondLevelCount >= 33 && emptySecondLevel.Count == 0);
+                secondLevelCount >= 29 && emptySecondLevel.Count == 0);
+            var nestedForm = treeFfr.First(p => p.Key == "page.functions").Items
+                .First(i => i.LabelKey == "menu.mfdp.functions.formation").SubPage!.Invoke();
+            var nestedFormWing = nestedForm.Items.First(i => i.LabelKey == "menu.mfdp.functions.formation.wing").SubPage!.Invoke();
+            var nestedFormTurn = nestedForm.Items.First(i => i.LabelKey == "menu.mfdp.functions.formation.lead").SubPage!.Invoke()
+                .Items.First(i => i.LabelKey == "menu.mfdp.functions.formation.lead.turn").SubPage!.Invoke();
+            Check("mfd tree: nested formation pages resolve (wing rows, turn key, key page no longer duplicates turn key)",
+                nestedFormWing.Items.Any(i => i.LabelKey == "row.leadIcon")
+                && nestedFormTurn.Items.Any(i => i.LabelKey == "row.turnKey")
+                && treeFfr.First(p => p.Key == "page.keys").Items
+                    .First(i => i.LabelKey == "menu.mfdp.keys.attitude").SubPage!.Invoke()
+                    .Items.All(i => i.LabelKey != "row.turnKey"));
         }
         finally
         {

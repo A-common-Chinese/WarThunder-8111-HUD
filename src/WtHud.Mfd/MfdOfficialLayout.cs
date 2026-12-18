@@ -54,7 +54,7 @@ public static class MfdOfficialLayout
         "page.display.row.layoutTune.19.sub", AC,
     };
 
-    private sealed record RowRef(string Page, string Label);
+    private sealed record RowRef(string Page, string Label, SubSpec? Sub = null);
     private sealed class SubSpec
     {
         public required string Id { get; init; }
@@ -81,14 +81,48 @@ public static class MfdOfficialLayout
     };
 
     private static RowRef R(string page, string label) => new(page, label);
+    private static RowRef Menu(SubSpec sub) => new("", sub.Id, sub);
     private static RowRef[] Rows(string page, params string[] labels) => labels.Select(l => new RowRef(page, l)).ToArray();
+
+    // Formation tuning hierarchy (mirrors the old formation tuning page: shape / wing / lead / turn assist).
+    private static SubSpec FormationShapeSpec() => new()
+    {
+        Id = "mfdp.functions.formation.shape", Title = "队形",
+        Rows = Rows(FS, "row.fShape", "row.fSlot", "row.fSpacing", "row.fSlant", "row.fMargin", "row.wingSide",
+            "row.fWingOffset", "row.fStationBack", "row.fUpM"),
+    };
+
+    private static SubSpec FormationWingSpec() => new()
+    {
+        Id = "mfdp.functions.formation.wing", Title = "僚机参数",
+        Rows = Rows(FW, "row.leadIcon", "row.fCallsign", "row.fAlignDeg", "row.fSteadyDeg", "row.fSteadyKmh",
+            "row.fVertFirst", "row.fVertGate", "row.fVertMax", "row.fFarRange", "row.fKp", "row.fKpNear", "row.fKi",
+            "row.fKv", "row.fBlendM", "row.fTau", "row.fLeadFeed", "row.fLeadMin", "row.fLeadMax", "row.formationWarnG",
+            "row.fMaxRatio", "row.fMinRatio"),
+    };
+
+    private static SubSpec FormationTurnSpec() => new()
+    {
+        Id = "mfdp.functions.formation.lead.turn", Title = "转向辅助",
+        Rows = Rows(FT, "row.turnKey", "row.turnG", "row.turnTol", "row.turnBcast", "row.turnBank", "row.turnStatus", "row.turnWing"),
+    };
+
+    private static SubSpec FormationLeadSpec() => new()
+    {
+        Id = "mfdp.functions.formation.lead", Title = "长机参数",
+        Rows = new[]
+        {
+            R(FL, "row.leadHeading"), R(FL, "row.formationOmni"), R(FL, "row.leadMach"),
+            Menu(FormationTurnSpec()),
+        },
+    };
 
     private static readonly TopSpec[] Tree =
     {
         new() { Id = QuickId, Title = "快捷", Subs = Array.Empty<SubSpec>() },
         new() { Id = DisplayId, Title = "显示", Subs = new[]
         {
-            new SubSpec { Id = "mfdp.display.switches", Title = "显示开关", Rows = new[] { R(E, "row.show_hud"), R(D, "row.hideCockpit"), R(D, "row.hideNose"), R(D, "row.hideGround"), R(D, "row.groundSpeed"), R(D, "row.groundDelay"), R(D, "row.extrapolate"), R(F, "row.formationOnly"), R(C, "row.aimRmb") } },
+            new SubSpec { Id = "mfdp.display.switches", Title = "显示开关", Rows = new[] { R(E, "row.show_hud"), R(D, "row.hideCockpit"), R(D, "row.hideNose"), R(D, "row.hideGround"), R(D, "row.groundSpeed"), R(D, "row.groundDelay"), R(D, "row.extrapolate"), R(C, "row.aimRmb") } },
             new SubSpec { Id = "mfdp.display.attitude", Title = "姿态元素", Rows = Rows(E, "row.show_fpm", "row.show_pitch_ladder", "row.show_horizon", "row.show_bank_scale", "row.show_w", "row.show_nose_ref") },
             new SubSpec { Id = "mfdp.display.heading", Title = "航向 · 速度 · 高度", Rows = new[] { R(E, "row.show_heading"), R(E, "row.show_speed"), R(E, "row.show_alt"), R(C, "row.tapeRadar") } },
             new SubSpec { Id = "mfdp.display.fuel", Title = "燃油 · AOA", Rows = new[] { R(E, "row.show_fuel"), R(E, "row.show_aoa"), R(C, "row.aoaIndexer") } },
@@ -96,7 +130,6 @@ public static class MfdOfficialLayout
             new SubSpec { Id = "mfdp.display.nav", Title = "导航与提示", Rows = new[] { R(E, "row.show_nav"), R(E, "row.show_edge"), R(E, "row.show_notice"), R(E, "row.show_splash"), R(DG, "row.mapFlip") } },
             new SubSpec { Id = "mfdp.display.alerts", Title = "告警显示", Rows = Rows(E, "row.show_alert_overspeed", "row.show_alert_aoa", "row.show_alert_stall", "row.show_alert_sinkrate", "row.show_alert_pullup", "row.show_alert_bingo", "row.show_alert_status") },
             new SubSpec { Id = "mfdp.display.pod", Title = "吊舱 / 导引头", Rows = Rows(D, "row.podViewEnabled", "row.podViewCount", "row.seekerViewEnabled") },
-            new SubSpec { Id = "mfdp.display.formation", Title = "编队显示", Rows = Rows(FW, "row.leadIcon", "row.fCallsign") },
             new SubSpec { Id = "mfdp.display.units", Title = "单位制", Rows = new[] { R(D, "row.speedUnit"), R(D, "row.lengthUnit"), R(C, "row.radarAltUnit") } },
             new SubSpec { Id = "mfdp.display.calibration", Title = "姿态与校准", Rows = new[] { R(C, "row.pitchzero"), R(C, "row.rollCoupleMode"), R(C, "row.rollCouple"), R(C, "row.bankSign"), R(C, "row.pitchSign"), R(C, "row.pitchSignRedetect"), R(C, "row.bankTrim"), R(C, "row.fpmTrim") } },
             new SubSpec { Id = "mfdp.display.params", Title = "显示参数", Rows = new[] { R(D, "row.fov"), R(D, "row.yoff"), R(D, "row.ladderOffset"), R(D, "row.holeX"), R(D, "row.holeY"), R(D, "row.hole"), R(D, "row.endurance") } },
@@ -106,13 +139,20 @@ public static class MfdOfficialLayout
         new() { Id = ValuesId, Title = "数值", Subs = new[]
         {
             new SubSpec { Id = "mfdp.values.alerts", Title = "告警阈值", Rows = Rows(A, "row.stallAoa", "row.spaaRange", "row.aoaWarn", "row.overspeedMach", "row.overspeedIas", "row.pullUp", "row.sinkRate", "row.bingo", "row.afAlert", "row.edgeMargin") },
-            new SubSpec { Id = "mfdp.values.formation", Title = "编队基础", Rows = new[] { R(F, "row.role"), R(FS, "row.fShape"), R(FS, "row.fSlot"), R(FS, "row.fSpacing"), R(FS, "row.fSlant"), R(FS, "row.fMargin"), R(FS, "row.wingSide"), R(FS, "row.fWingOffset"), R(FS, "row.fStationBack"), R(FS, "row.fUpM"), R(F, "row.fDoneHold"), R(F, "row.fDoneBand"), R(F, "row.fDropBand") } },
-            new SubSpec { Id = "mfdp.values.wing", Title = "编队翼机", Rows = Rows(FW, "row.fAlignDeg", "row.fSteadyDeg", "row.fSteadyKmh", "row.fVertFirst", "row.fVertGate", "row.fVertMax", "row.fFarRange", "row.fKp", "row.fKpNear", "row.fKi", "row.fKv", "row.fBlendM", "row.fTau", "row.fLeadMin", "row.fLeadMax", "row.formationWarnG", "row.fMaxRatio", "row.fMinRatio") },
-            new SubSpec { Id = "mfdp.values.lead", Title = "编队长机与转向", Rows = new[] { R(FL, "row.leadHeading"), R(FL, "row.leadMach"), R(FT, "row.turnG"), R(FT, "row.turnTol"), R(FT, "row.turnBank"), R(FT, "row.turnStatus"), R(FT, "row.turnWing") } },
         } },
         new() { Id = FunctionsId, Title = "功能", Subs = new[]
         {
-            new SubSpec { Id = "mfdp.functions.formation", Title = "编队辅助", Rows = new[] { R(F, "row.formation"), R(FW, "row.fLeadFeed"), R(FL, "row.formationOmni"), R(FT, "row.turnBcast") } },
+            new SubSpec
+            {
+                Id = "mfdp.functions.formation", Title = "编队辅助",
+                Rows = new[]
+                {
+                    R(F, "row.role"), R(F, "row.formation"), R(F, "row.formationOnly"),
+                    Menu(FormationShapeSpec()), R(F, "row.fDoneHold"),
+                    Menu(FormationWingSpec()), Menu(FormationLeadSpec()),
+                    R(F, "row.fDoneBand"), R(F, "row.fDropBand"),
+                },
+            },
             new SubSpec { Id = "mfdp.functions.datalink", Title = "数据链", Rows = new[] { R(DC, "row.dataLinkOn"), R(DC, "row.fMapOnly"), R(DC, "row.dataLinkPeer"), R(DC, "row.dataLinkPeerNow"), R(DC, "row.dataLinkId"), R(FW, "row.dataLinkLeadId"), R(FW, "row.dataLinkLeadState") } },
             new SubSpec { Id = "mfdp.functions.dlstatus", Title = "数据链状态", Rows = Rows(DLS, "row.apiHealth", "row.dataLinkRole", "row.dataLinkState", "row.dataLinkNodes", "row.dataLinkTeam", "row.dataLinkWings", "row.dataLinkPort", "row.dataLinkDesc") },
             new SubSpec { Id = "mfdp.functions.dlcfg", Title = "配置传递", Rows = Rows(DCF, "row.cfgBroadcast", "row.cfgExport", "row.cfgImport") },
@@ -130,7 +170,7 @@ public static class MfdOfficialLayout
         {
             new SubSpec { Id = "mfdp.keys.display", Title = "显示与界面按键", Rows = Rows(K, "row.keyShow", "row.keyZoom", "row.keyView", "row.keyMap", "row.keyScore", "row.keyBrake", "row.keySave", "row.keyHole", "row.keySettings") },
             new SubSpec { Id = "mfdp.keys.functions", Title = "功能按键", Rows = Rows(K, "row.keyFormation", "row.keyExit", "row.keyHoldHide", "row.keySeeker", "row.keyPod", "row.keyTps", "row.keySeekerToggle", "row.keyManLoop", "row.keyManLoopHeli", "row.keyAoaCheck", "row.keyHideReset") },
-            new SubSpec { Id = "mfdp.keys.attitude", Title = "姿态与转向按键", Rows = new[] { R(C, "row.keyPitchZero"), R(C, "row.keyBankFlip"), R(C, "row.keyBodyFixed"), R(C, "row.keyReset"), R(FT, "row.turnKey") } },
+            new SubSpec { Id = "mfdp.keys.attitude", Title = "姿态与转向按键", Rows = new[] { R(C, "row.keyPitchZero"), R(C, "row.keyBankFlip"), R(C, "row.keyBodyFixed"), R(C, "row.keyReset") } },
             new SubSpec { Id = "mfdp.keys.tools", Title = "键位工具", Rows = Rows(K, "row.keyFix1", "row.keyFix2", "row.keyFix3", "row.importWt") },
             new SubSpec { Id = "mfdp.keys.panel", Title = "面板按键", Rows = Rows(P, "row.realisticKeys") },
         } },
@@ -161,6 +201,39 @@ public static class MfdOfficialLayout
             Id = QuickId, TitleKey = "page.quick", TitleText = "快捷", MenuText = "快捷", MenuKey = QuickId,
             MenuHintKey = "menu.hint.custompage", NoCache = true,
         });
+        HudPageRecord BuildStatic(SubSpec sub, string parentId)
+        {
+            var pageRec = new HudPageRecord
+            {
+                Id = sub.Id, TitleKey = sub.Id, TitleText = sub.Title, MenuText = sub.Title, MenuKey = sub.Id,
+                MenuHintKey = "menu.hint.custompage", ParentTitleKey = parentId,
+            };
+            var added = 0;
+            foreach (var rr in sub.Rows)
+            {
+                if (rr.Sub is { } child)
+                {
+                    var childPage = BuildStatic(child, sub.Id);
+                    pageRec.Items.Add(new HudPageItemRecord
+                    {
+                        Id = sub.Id + ".menu." + child.Id, LabelKey = "menu." + child.Id, LabelText = child.Title,
+                        Kind = "Submenu", SubPageId = childPage.Id,
+                    });
+                    continue;
+                }
+                if (!rowLookup.TryGetValue((rr.Page, rr.Label), out var srcRow)) continue;
+                var row = CloneRow(srcRow);
+                if (sub.Views is { Length: > 0 }) row.Views = sub.Views.ToArray();
+                else if (RowViews.TryGetValue(row.LabelKey, out var rv)) row.Views = rv.ToArray();
+                // Keep ids unique and deterministic in the new tree.
+                row.Id = sub.Id + "." + row.LabelKey;
+                if (pageRec.Items.Any(i => i.Id == row.Id)) row.Id += "." + (++added);
+                pageRec.Items.Add(row);
+                added++;
+            }
+            newPages.Add(pageRec);
+            return pageRec;
+        }
         foreach (var top in Tree)
         {
             if (top.Id == QuickId) continue;
@@ -215,25 +288,7 @@ public static class MfdOfficialLayout
                     }
                     continue;
                 }
-                var pageRec = new HudPageRecord
-                {
-                    Id = sub.Id, TitleKey = sub.Id, TitleText = sub.Title, MenuText = sub.Title, MenuKey = sub.Id,
-                    MenuHintKey = "menu.hint.custompage", ParentTitleKey = top.Id,
-                };
-                var added = 0;
-                foreach (var rr in sub.Rows)
-                {
-                    if (!rowLookup.TryGetValue((rr.Page, rr.Label), out var srcRow)) continue;
-                    var row = CloneRow(srcRow);
-                    if (sub.Views is { Length: > 0 }) row.Views = sub.Views.ToArray();
-                    else if (RowViews.TryGetValue(row.LabelKey, out var rv)) row.Views = rv.ToArray();
-                    // Keep ids unique and deterministic in the new tree.
-                    row.Id = sub.Id + "." + row.LabelKey;
-                    if (pageRec.Items.Any(i => i.Id == row.Id)) row.Id += "." + (++added);
-                    pageRec.Items.Add(row);
-                    added++;
-                }
-                newPages.Add(pageRec);
+                BuildStatic(sub, top.Id);
             }
         }
         // Preserve user-created pages (and their subpages) after official pages.
@@ -304,11 +359,18 @@ public static class MfdOfficialLayout
         doc.FindPage("mfdp.display.units") is not null
         && doc.FindPage("mfdp.display.calibration") is not null
         && doc.FindPage("mfdp.display.params") is not null
-        && doc.FindPage("mfdp.display.formation") is not null
         && doc.FindPage("mfdp.records.settings") is not null
+        && doc.FindPage("mfdp.functions.formation.shape") is not null
+        && doc.FindPage("mfdp.functions.formation.wing") is not null
+        && doc.FindPage("mfdp.functions.formation.lead") is not null
+        && doc.FindPage("mfdp.functions.formation.lead.turn") is not null
+        && doc.FindPage("mfdp.display.formation") is null
         && doc.FindPage("mfdp.values.units") is null
         && doc.FindPage("mfdp.values.display") is null
         && doc.FindPage("mfdp.values.attitude") is null
+        && doc.FindPage("mfdp.values.formation") is null
+        && doc.FindPage("mfdp.values.wing") is null
+        && doc.FindPage("mfdp.values.lead") is null
         && doc.FindPage("mfdp.functions.other") is null;
 
     private static HudPageRecord ClonePage(HudPageRecord s) => new()
@@ -346,6 +408,42 @@ public static class MfdOfficialLayout
         var newPages = new List<HudPageRecord>();
         var quick = oldPages.FirstOrDefault(p => p.Id == QuickId) ?? reference.FindPage(QuickId);
         if (quick is not null) newPages.Add(ClonePage(quick));
+        HudPageRecord BuildStatic(SubSpec sub, string parentId)
+        {
+            var refPage = reference.FindPage(sub.Id);
+            var pageRec = new HudPageRecord
+            {
+                Id = sub.Id, TitleKey = refPage?.TitleKey ?? sub.Id, TitleText = sub.Title,
+                MenuText = sub.Title, MenuKey = sub.Id, MenuHintKey = "menu.hint.custompage",
+                ParentTitleKey = parentId,
+            };
+            foreach (var rr in sub.Rows)
+            {
+                if (rr.Sub is { } child)
+                {
+                    var childPage = BuildStatic(child, sub.Id);
+                    pageRec.Items.Add(new HudPageItemRecord
+                    {
+                        Id = sub.Id + ".menu." + child.Id, LabelKey = "menu." + child.Id, LabelText = child.Title,
+                        Kind = "Submenu", SubPageId = childPage.Id,
+                    });
+                    continue;
+                }
+                HudPageItemRecord? row = null;
+                if (oldRows.TryGetValue(rr.Label, out var oldRow)) row = CloneRow(oldRow);
+                else if (referenceRows.TryGetValue(rr.Label, out var refRow)) row = CloneRow(refRow);
+                if (row is null) continue;
+                if (sub.Views is { Length: > 0 }) row.Views = sub.Views.ToArray();
+                else if (RowViews.TryGetValue(row.LabelKey, out var rv)) row.Views = rv.ToArray();
+                else row.Views = null;
+                row.Id = sub.Id + "." + row.LabelKey;
+                var n = 0;
+                while (pageRec.Items.Any(i => i.Id == row.Id)) row.Id = sub.Id + "." + row.LabelKey + "." + (++n);
+                pageRec.Items.Add(row);
+            }
+            newPages.Add(pageRec);
+            return pageRec;
+        }
         foreach (var top in Tree)
         {
             if (top.Id == QuickId) continue;
@@ -374,51 +472,35 @@ public static class MfdOfficialLayout
                 }
                 else
                 {
-                    var refPage = reference.FindPage(sub.Id);
-                    pageRec = new HudPageRecord
-                    {
-                        Id = sub.Id, TitleKey = refPage?.TitleKey ?? sub.Id, TitleText = sub.Title,
-                        MenuText = sub.Title, MenuKey = sub.Id, MenuHintKey = "menu.hint.custompage",
-                        ParentTitleKey = top.Id,
-                    };
-                    foreach (var rr in sub.Rows)
-                    {
-                        HudPageItemRecord? row = null;
-                        if (oldRows.TryGetValue(rr.Label, out var oldRow)) row = CloneRow(oldRow);
-                        else if (referenceRows.TryGetValue(rr.Label, out var refRow)) row = CloneRow(refRow);
-                        if (row is null) continue;
-                        if (sub.Views is { Length: > 0 }) row.Views = sub.Views.ToArray();
-                        else if (RowViews.TryGetValue(row.LabelKey, out var rv)) row.Views = rv.ToArray();
-                        else row.Views = null;
-                        row.Id = sub.Id + "." + row.LabelKey;
-                        var n = 0;
-                        while (pageRec.Items.Any(i => i.Id == row.Id)) row.Id = sub.Id + "." + row.LabelKey + "." + (++n);
-                        pageRec.Items.Add(row);
-                    }
+                    pageRec = BuildStatic(sub, top.Id);
                 }
-                newPages.Add(pageRec);
                 topRec.Items.Add(new HudPageItemRecord
                 {
                     Id = top.Id + ".menu." + sub.Id, LabelKey = "menu." + sub.Id, LabelText = sub.Title,
                     Kind = "Submenu", SubPageId = pageRec.Id,
                 });
+                if (sub.DynamicOldId is not null) newPages.Add(pageRec);
             }
             newPages.Add(topRec);
         }
         // Keep user-created pages and any dynamic pages outside the spec.
         var officialIds = new HashSet<string>(StringComparer.Ordinal);
+        void CollectIds(SubSpec sub)
+        {
+            officialIds.Add(sub.Id);
+            foreach (var rr in sub.Rows)
+                if (rr.Sub is { } child) CollectIds(child);
+            if (sub.DynamicOldId is null) return;
+            officialIds.Add(sub.DynamicOldId);
+            foreach (var p in oldPages)
+                if (!string.IsNullOrWhiteSpace(p.BuilderKey) && p.BuilderKey == sub.DynamicOldId)
+                    officialIds.Add(p.Id);
+        }
         foreach (var top in Tree)
         {
             officialIds.Add(top.Id);
             foreach (var sub in top.Subs)
-            {
-                officialIds.Add(sub.Id);
-                if (sub.DynamicOldId is null) continue;
-                officialIds.Add(sub.DynamicOldId);
-                foreach (var p in oldPages)
-                    if (!string.IsNullOrWhiteSpace(p.BuilderKey) && p.BuilderKey == sub.DynamicOldId)
-                        officialIds.Add(p.Id);
-            }
+                CollectIds(sub);
         }
         foreach (var id in OldOfficialIds) officialIds.Add(id);
         foreach (var p in oldPages)
