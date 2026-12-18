@@ -113,8 +113,6 @@ DSH（DeepSeek Harness）侧的 MCP 接入整理为独立 npm bundle，**名称 
 - `selftest` **887/887 PASS**（含 3D 平面箭头投影/倾斜/向内/标签/倾斜角乘数、编辑预设转换与桥往返、编队共享变量、airfield/EDGE 变量、animationGate 高低频闪烁、MFD IA 迁移等）。
 - `mcp-smoke` PASS。
 - 便携包内 `WtHud.exe selftest` **887/887 PASS**；便携包与安装器由 `scripts/build-release.ps1 -Version 1.0.0-rc.2` 生成。
-- 构建日志：`build-1.0.0-rc.2.log`（随 Release 附件归档）。
-- 预览：`FFR-41MR-preview.png`（本 Release 附件；已含 −70° 机场环、EDGE 样式、左下 AHRS 标识与当前状态）。
 - DSH MCP 插件：`@wthud/dsh-mcp@1.0.0-rc.2` 已发布到 npm（`npm view @wthud/dsh-mcp@1.0.0-rc.2` 正常；注册表 tarball SHA-256 与 Release 附件 `wthud-dsh-mcp-1.0.0-rc.2.tgz` 一致），并在本机 DSH 0.3.0-rc.4 从 tgz 实际安装验证通过（`list_styles` 返回正常）。
 
 ## 9. 从 rc.1 / 0.7.4 升级
