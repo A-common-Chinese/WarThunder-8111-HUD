@@ -6578,6 +6578,14 @@ public static partial class Program
             opt.OnlyConfigBoxes = true;
             opt.ForceTransitVisible = true;
         }
+        if (variant == "cfgtransit")
+        {
+            // FFR configuration indicator: all three parts moving (yellow + blinking labels).
+            opt.GearTransitActive = true;
+            opt.FlapsTransitActive = true;
+            opt.AirbrakeTransitActive = true;
+            opt.ForceTransitVisible = true;
+        }
         if (variant == "hg") snap = WithNy(snap, 13.0);
         if (variant == "mg") snap = WithNy(snap, 9.5);
         if (variant == "nw") snap = WithNy(snap, -2.5);

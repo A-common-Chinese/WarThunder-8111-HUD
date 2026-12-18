@@ -1,3 +1,16 @@
+## Unreleased — FFR 构型提示（抽象飞机轮廓 + 三态剪影）
+
+- 新增 `sci.config` 模块 / placement：位于左下（1280×720 约 x 268–430 / y 575–665px，红框示意区域；`offset (-20.5°, +17.2°)`），不与 FFR 其它元素重叠（仅显示编队时隐藏）。
+- 抽象飞机俯视轮廓：深色填充 `#7A091218` + 浅色描边 `#D8E6EEF8`（机身/机翼/左右尾翼/中线），中性不抢风格；22 units（8 轮廓填充/描边 + 2 减速板 + 2 襟翼 + 3 起落架 + 3 连线 + 3 标签）。
+- 可动部分三态：
+  - 收起：蓝 `#FF4DA6FF`；
+  - 移动中：黄 `#FFFFD24A`，标签变为 `减速板 ....` / `起落架 ....` / `襟翼 ....`，以 2.5Hz 闪烁（`animationMode=blink, animationSpeed=2.5, animationMin=0.25, animationMax=1, animationGate=<state>_transit`）；剪影与连线黄色常亮；
+  - 展开：绿 `#FF5CFF8F`，标签恢复 `减速板` / `起落架` / `襟翼`，停止闪烁。
+  - 状态全部复用运行时变量：`airbrake_out/airbrake_transit`、`flaps_down/flaps_transit`、`gear_down/gear_transit`（取值沿用现有经典状态机；部分襟翼/减速板展开按 `*_down/*_out` 为绿）。
+- 每个剪影用 2–3 段状态色折线连到右侧中文文本；连线/标签与剪影同色；文字 `Bold`、0.82×；状态色常亮/闪烁由 `colorExpression` + `animationGate` 实现，无需新引擎代码。
+- 预览新增 `cfgtransit` 变体（三者同时移动）；`gear` 变体用于起落架移动中；`all` 三者展开；`est` 全部收起。截图：`ffr-airfield-est.png`（全蓝）、`ffr-cfg-crop.png`（特写）、`ffr-cfg-gear.png`、`ffr-cfg-cfgtransit.png`、`ffr-cfg-all.png`（新增/已刷新）；FFR `preview.png` 同步。
+- 验证：`preview` est/aim/gear/cfgtransit/all 均 project=11/11 errors=0（预览输出无渲染错误；FFR 独立 `projectvalidate` 的 21 条均为已知 `show_alert_*`/`show_nav`/`show_edge` 控制变量告警，与本次无关）；移动态闪烁实测标签黄色像素 290（on）vs 34（off）；部署后 selftest 887/887；test HUD PID 35632（11 placements / 11 modules，errors=0）。
+
 ## Unreleased — 新建 HUD/MFD 布局：经典功能占位符（P1）
 
 - **新 HUD 项目默认来源「功能占位符 · 经典全功能（推荐）」**：新增风格目录 `configs/styles/经典功能占位符`（17 个占位模块 / 42 个 units，`placements=17, modules=17, errors=0`）。覆盖布局1全部经典功能：heading / bankScale / speedTape / altTape / speedAlerts / pitchLadder / horizon / fpm / noseRef / dataBlock / bottomAlerts / edgeReturn / navFriendly / navEnemy / navUnits / formation / classic.formation；全部接真实遥测/表达式/控件（`speed_value`、`alt_value`、`alert_*`、`fpm_*`、`formation_*`、`nav_*` 等），不是假数据。

@@ -216,6 +216,22 @@
           "scale": 1,
           "order": 150,
           "enabled": true
+        },
+        {
+          "id": "sci.config",
+          "module": "sci.config",
+          "group": "middle",
+          "space": "parent",
+          "anchor": "Center",
+          "widthDeg": 0,
+          "heightDeg": 0,
+          "offset": {
+            "x": -20.5,
+            "y": 17.2
+          },
+          "scale": 1,
+          "order": 165,
+          "enabled": true
         }
       ],
       "bus": {
