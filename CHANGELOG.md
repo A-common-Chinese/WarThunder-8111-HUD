@@ -6,6 +6,13 @@
 - **预设**：`HudCustomModuleTemplates` 新增 `verticalRing`「纵向立体圆环」（和刻度带并列）；`HudGeometry` 支持 legacy `shape="ringTape"`；`HudLegacyProjectConverter` 映射为 RingTape 单元；`HudProjectBridge` 反向还原；编辑器图元下拉与 Inspector 增加 RingTape 参数（视觉半圈显示范围/圆环半径/圆环偏转/当前值角度/刻度/伪3D/柔光等）。编辑→保存→重开往返保留 RingTape。
 - **其他**：`HudLayoutValidator` 允许 `ringTape`；MCP `KnownDataKeys`/guide/catalog 补充 RingTape；旧自定义图元文本不映射到 `shape` 槽，避免把数字标签替换成 `ringTape` 字面量。
 - **验证**：`selftest 808/808`（新增 9 条 `ringTape:`）；legacy fixture `preview` 渲染正常；MCP `validate_draft` 无未知键警告；MCP 冒烟 30/30。
+
+### 补充（12-18）：刻度水平 + 数值框放最左侧（可编辑）
+
+- `RingTape` 新增 `tickHorizontal`（默认 true）：预设刻度线**始终水平、不随环旋转**；前/右半向右、后/左半向左，标签放刻度外端水平方向并保持正立；`tickHorizontal=false` 可切回径向。
+- 数值框位置独立可编辑：`valueAngleDeg`（预设 **180°=环最左侧**）、`valueOffsetX` / `valueOffsetY`（px 微调）、`valueGapDeg`（预设 3.0°）、`valueDirection`；当前值刻度/菱形仍由 `currentAngleDeg=30` 控制。数值框不随远侧缩小/淡化，保持全尺寸可读；`hideCurrentLabel` 也隐藏数值框附近标签。编辑器 Inspector、模板、Converter/Bridge、MCP 键与文档同步。
+- `selftest 812/812`（新增 4 条：水平刻度、左侧值框全尺寸、值框角度+像素偏移、数值框附近标签隐藏）；legacy fixture preview 复验通过。
+
 ## Unreleased — 修复：导入 1.0 布局后关闭编辑器，旧布局与目标布局重叠
 
 - **现象**：HUD 以旧布局（legacy）运行时，在编辑器「导入布局」为 1.0 项目后直接关闭编辑器，HUD 同时绘制旧布局（速度/高度带、左上数据块等）与新项目（弧形准星/目标布局等），画面重叠；重启 HUD 后正常。

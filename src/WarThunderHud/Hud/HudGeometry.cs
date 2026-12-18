@@ -574,6 +574,8 @@ public sealed class HudGeometry
             if (element is not null && element.Parameters.TryGetValue(key, out var local)) return local;
             return module.Parameters.GetValueOrDefault(key, fallback);
         }
+        bool HasParam(string key) =>
+            (element is not null && element.Parameters.ContainsKey(key)) || module.Parameters.ContainsKey(key);
 
         double fontSize = Param("fontSize", 16);
         double width = Param("widthDeg", 10) * c.PxDeg;
@@ -938,13 +940,17 @@ public sealed class HudGeometry
                     VisibleStartDeg = Param("visibleStartDeg", 0),
                     VisibleEndDeg = Param("visibleEndDeg", 360),
                     CurrentAngleDeg = Param("currentAngleDeg", 30),
+                    ValueAngleDeg = HasParam("valueAngleDeg") ? Param("valueAngleDeg", 30) : double.NaN,
+                    ValueOffsetXPx = Param("valueOffsetX", 0),
+                    ValueOffsetYPx = Param("valueOffsetY", 0),
                     AnglePerUnitDeg = Param("anglePerUnitDeg", 1.0),
                     TickStep = Param("tickStep", 15),
                     LabelStep = Param("labelStep", 45),
                     MajorTickStep = Param("majorTickStep", Param("labelStep", 45)),
                     TickLenPx = Param("tickLenDeg", 0.55) * c.PxDeg,
                     MajorTickLenPx = Param("majorTickLenDeg", 0.95) * c.PxDeg,
-                    TickDirection = Param("tickDirection", -1) >= 0 ? 1 : -1,
+                    TickHorizontal = Param("tickHorizontal", 1) > 0.5,
+                    TickDirection = Param("tickDirection", 1) >= 0 ? 1 : -1,
                     LabelDirection = Param("labelDirection", 1) >= 0 ? 1 : -1,
                     ValueDirection = Param("valueDirection", 1) >= 0 ? 1 : -1,
                     LabelGapPx = Param("labelGapDeg", 0.45) * c.PxDeg,
@@ -3250,8 +3256,6 @@ public sealed class HudGeometry
         _ = pxDeg;
     }
 }
-
-
 
 
 

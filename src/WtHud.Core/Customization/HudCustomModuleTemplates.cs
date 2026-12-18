@@ -97,6 +97,9 @@ public static class HudCustomModuleTemplates
                 part.Parameters["visibleEndDeg"] = 360;
                 part.Parameters["deflectionPx"] = 64;
                 part.Parameters["currentAngleDeg"] = 30;
+                part.Parameters["valueAngleDeg"] = 180;
+                part.Parameters["valueOffsetX"] = 0;
+                part.Parameters["valueOffsetY"] = 0;
                 part.Parameters["anglePerUnitDeg"] = 1.0;
                 part.Parameters["wrap"] = 360;
                 part.Parameters["min"] = 0;
@@ -106,7 +109,8 @@ public static class HudCustomModuleTemplates
                 part.Parameters["majorTickStep"] = 45;
                 part.Parameters["tickLenDeg"] = 0.55;
                 part.Parameters["majorTickLenDeg"] = 0.95;
-                part.Parameters["tickDirection"] = -1;
+                part.Parameters["tickHorizontal"] = 1;
+                part.Parameters["tickDirection"] = 1;
                 part.Parameters["labelDirection"] = 1;
                 part.Parameters["valueDirection"] = 1;
                 part.Parameters["labelGapDeg"] = 0.45;
@@ -119,7 +123,7 @@ public static class HudCustomModuleTemplates
                 part.Parameters["showValue"] = 1;
                 part.Parameters["valueBox"] = 1;
                 part.Parameters["hideCurrentLabel"] = 1;
-                part.Parameters["valueGapDeg"] = 1.8;
+                part.Parameters["valueGapDeg"] = 3.0;
                 part.Parameters["valueFontScale"] = 1.15;
                 part.Parameters["valueBoxLineWidth"] = 1.8;
                 part.Parameters["perspective"] = 0.25;

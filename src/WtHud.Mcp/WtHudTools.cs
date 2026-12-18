@@ -283,7 +283,7 @@ internal sealed class WtHudTools
                 "布局2 以 feature 模块（heading/bankScale/pitchLadder/tapes/dataBlock/...）和 units 模块（target.*）为主；参考图可直接改 placements 的 offset/scale/enabled/aim，也可以新增 kind=units 的自定义模块。",
                 "不要添加或启用 navEnemy/navUnits 模块；只做本机遥测仪表、装饰与官方已有的导航文本。",
                 "重要：项目渲染时 unit.placement.anchor 会被归一化为 Center；unit 的 offsetXDeg/offsetYDeg 是相对模块 placement 原点的度偏移。要贴四角，请把 layout placement.anchor 设为 BottomLeft/TopRight 等，或给 unit 足够的 offset。",
-                "曲线：Arc 画任意弧；ArcTape 画弧+径向刻度+标签+当前值框+中心 caret；labelDirection/tickDirection/centerMarkerDirection 可分别设 +1（外）/-1（内）。RingTape 是纵向立体圆环（立式环带）：角度 0=正前方中央、90=顶点、180=正后方中央、270=底点；visibleStartDeg/visibleEndDeg 为显示范围（起点>终点时走背后长弧）；deflectionPx 是圆环偏转（像素总跨度，+右/-左，0=正立侧视）；radiusDeg 为圆环半径，currentAngleDeg 默认 30；valueExpression 为空占位时可按 value 静态显示。glow=true 用于任意线状图元（Line/Polyline/Circle/Arc/ArcTape/RingTape/Gauge）自动叠宽柔光，glowWidth/glowAlpha 可调；RingTape 的 glow 自带远近层次。",
+                "曲线：Arc 画任意弧；ArcTape 画弧+径向刻度+标签+当前值框+中心 caret；labelDirection/tickDirection/centerMarkerDirection 可分别设 +1（外）/-1（内）。RingTape 是纵向立体圆环（立式环带）：角度 0=正前方中央、90=顶点、180=正后方中央、270=底点；visibleStartDeg/visibleEndDeg 为显示范围（起点>终点时走背后长弧）；deflectionPx 是圆环偏转（像素总跨度，+右/-左，0=正立侧视）；radiusDeg 为圆环半径，currentAngleDeg 默认 30（当前标记/刻度）；valueAngleDeg 是固定数值框角度（预设 180=最左侧，配 valueOffsetX/valueOffsetY 像素微调）；tickHorizontal 默认 true（刻度线水平、不随环旋转）；valueExpression 为空占位时可按 value 静态显示。glow=true 用于任意线状图元（Line/Polyline/Circle/Arc/ArcTape/RingTape/Gauge）自动叠宽柔光，glowWidth/glowAlpha 可调；RingTape 的 glow 自带远近层次。",
             },
         };
         return ToolOutcome.Ok(JsonSerializer.Serialize(catalog, JsonDefaults.Indented));

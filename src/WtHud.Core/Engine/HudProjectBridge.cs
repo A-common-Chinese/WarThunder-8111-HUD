@@ -379,10 +379,13 @@ public static class HudProjectBridge
                 void P(string key, double fallback) => element.Parameters[key] = NumValue(unit, key, fallback);
                 P("radiusDeg", 12); P("deflectionPx", 64);
                 P("visibleStartDeg", 0); P("visibleEndDeg", 360); P("currentAngleDeg", 30);
+                P("valueAngleDeg", NumValue(unit, "currentAngleDeg", 30));
+                P("valueOffsetX", 0); P("valueOffsetY", 0);
                 P("anglePerUnitDeg", 1.0); P("wrap", 360); P("min", 0); P("max", 360);
                 P("tickStep", 15); P("labelStep", 45); P("majorTickStep", 45);
                 P("tickLenDeg", 0.55); P("majorTickLenDeg", 0.95);
-                P("tickDirection", -1); P("labelDirection", 1); P("valueDirection", 1);
+                element.Parameters["tickHorizontal"] = Flag("tickHorizontal") ? 1 : 0;
+                P("tickDirection", 1); P("labelDirection", 1); P("valueDirection", 1);
                 P("labelGapDeg", 0.45); P("fontScale", 1.0);
                 P("tickLineWidth", NumValue(unit, "lineWidth", 1.6) * 0.7);
                 P("valueGapDeg", 1.8); P("valueFontScale", 1.25);

@@ -260,11 +260,12 @@
 
 - `radiusDeg`*：圆环半径（度，720p 下 1°≈16px；默认 12）；
 - `deflectionPx`*：圆环偏转，**像素**，+向右 / -向左；数值 = 最右点与最左点的水平差。投影 `x = cx + (deflectionPx/2)·cosφ`、`y = cy - R·sinφ`；`0` 时严格正立侧视（退化成竖线），默认 64；
-- `currentAngleDeg`*：当前值固定在环上的角度，默认 30（正前偏上）。
+- `currentAngleDeg`*：当前值刻度/菱形标记固定在环上的角度，默认 30（正前偏上）；
+- `valueAngleDeg`：**固定数值框**所在角度（默认跟随 currentAngleDeg；预设为 **180°=环的最左侧**，+偏转时位于左侧外）；`valueOffsetX` / `valueOffsetY`（px 微调数值框，+右/+下）；`valueGapDeg`（环点到值框中心沿径向的间距）；`valueDirection`（1 外 / -1 内）。数值框不随远侧淡化/缩小，始终保持全尺寸可读。
 
 **数据**：`valueExpression`（空字符串=占位/静态，可用 `value` 字面量）、`anglePerUnitDeg`（1 单位值对应角度，默认 1）、`wrap`（循环周期，默认 360；0=不循环，配合 `min`/`max`）。
 
-**刻度/标签/值框**：`tickStep`、`labelStep`、`majorTickStep`、`tickLenDeg`、`majorTickLenDeg`、`tickDirection`（-1 内 / 1 外）、`labelDirection`（1 外 / -1 内）、`labelGapDeg`、`fontScale`、`labelFormat`、`labelAlign`；`showSpine`、`showTicks`、`showLabels`、`showValue`、`valueBox`、`hideCurrentLabel`、`valueGapDeg`、`valueFontScale`、`valueBoxLineWidth`。
+**刻度/标签/值框**：`tickStep`、`labelStep`、`majorTickStep`、`tickLenDeg`、`majorTickLenDeg`、`tickHorizontal`（**默认 true：刻度线始终水平、不随环旋转**；false=径向刻度）、`tickDirection`（水平/径向：1 向外、-1 向内）、`labelDirection`（1 外 / -1 内）、`labelGapDeg`、`fontScale`、`labelFormat`、`labelAlign`；`showSpine`、`showTicks`、`showLabels`、`showValue`、`valueBox`、`hideCurrentLabel`（隐藏当前标记/数值框附近的刻度标签）、`valueGapDeg`、`valueFontScale`、`valueBoxLineWidth`。水平刻度时，标签放在刻度外端的水平方向并保持正立；预设 `valueAngleDeg=180` 把固定数值框放在最左侧。
 
 **伪 3D 层次**：`perspective`（0..0.6，近侧刻度/标签/线宽放大、远侧缩小；不改变 `deflectionPx` 的 X 跨度）、`farFade`（0..1，远侧透明度衰减）；绘制顺序远→近。`glow`/`glowWidth`/`glowAlpha`/`glowLayers` 自带深度分层。
 
@@ -276,8 +277,10 @@
   "data": {
     "radiusDeg": "12", "deflectionPx": "64",
     "visibleStartDeg": "0", "visibleEndDeg": "360", "currentAngleDeg": "30",
+    "valueAngleDeg": "180", "valueOffsetX": "0", "valueOffsetY": "0",
     "valueExpression": "", "value": "0", "anglePerUnitDeg": "1", "wrap": "360",
     "tickStep": "15", "labelStep": "45", "majorTickStep": "45",
+    "tickHorizontal": "true", "tickDirection": "1",
     "perspective": "0.25", "farFade": "0.45", "glow": "true"
   }
 }

@@ -35,9 +35,17 @@ public sealed class HudRingTapeSpec
     public double MajorTickStep { get; init; } = 45;
     public double TickLenPx { get; init; } = 9;
     public double MajorTickLenPx { get; init; } = 15;
-    public int TickDirection { get; init; } = -1;
+    /// <summary>true: ticks are always horizontal (not rotated with the ring); false: radial ticks.</summary>
+    public bool TickHorizontal { get; init; } = true;
+    /// <summary>radial: +1 outward / -1 inward; horizontal: +1 away from the vertical centreline / -1 toward it.</summary>
+    public int TickDirection { get; init; } = 1;
     public int LabelDirection { get; init; } = 1;
     public int ValueDirection { get; init; } = 1;
+    /// <summary>Angle where the fixed value box is anchored (NaN = CurrentAngleDeg). 180 = leftmost for +deflection.</summary>
+    public double ValueAngleDeg { get; init; } = double.NaN;
+    /// <summary>Extra screen-pixel nudge for the fixed value box after its angle/gap placement.</summary>
+    public double ValueOffsetXPx { get; init; }
+    public double ValueOffsetYPx { get; init; }
     public double LabelGapPx { get; init; } = 7;
     public double FontSize { get; init; } = 14;
     public string LabelFormat { get; init; } = "0";
@@ -82,6 +90,7 @@ public static partial class HudDraw
         var tickDirection = spec.TickDirection >= 0 ? 1 : -1;
         var labelDirection = spec.LabelDirection >= 0 ? 1 : -1;
         var valueDirection = spec.ValueDirection >= 0 ? 1 : -1;
+        var valueAngle = double.IsNaN(spec.ValueAngleDeg) ? spec.CurrentAngleDeg : spec.ValueAngleDeg;
         var items = new List<(double Depth, HudPrim Prim)>();
 
         double Norm(double a) => ((a % 360) + 360) % 360;
@@ -174,6 +183,9 @@ public static partial class HudDraw
             var p = Point(tick.Angle);
             var scale = SizeScale(p.Depth);
             var color = Fade(spec.Color, Alpha(p.Depth));
+            // Horizontal ticks never rotate with the ring: front/right half points right,
+            // back/left half points left (tickDirection flips to point toward the centre).
+            var horizontalSign = (p.Depth >= 0 ? 1 : -1) * tickDirection;
             if (spec.ShowTicks)
             {
                 var len = (tick.Major ? spec.MajorTickLenPx : spec.TickLenPx) * scale;
@@ -187,49 +199,66 @@ public static partial class HudDraw
                     Points =
                     {
                         (p.X, p.Y),
-                        (p.X + p.OutX * tickDirection * len, p.Y + p.OutY * tickDirection * len),
+                        spec.TickHorizontal
+                            ? (p.X + horizontalSign * len, p.Y)
+                            : (p.X + p.OutX * tickDirection * len, p.Y + p.OutY * tickDirection * len),
                     },
                 }));
             }
             if (spec.ShowLabels && spec.LabelStep > 1e-9 && IsMultiple(tick.Label, spec.LabelStep))
             {
-                var isCurrent = wrap > 0
-                    ? Math.Abs(((tick.Label - curNorm + wrap * 0.5) % wrap + wrap) % wrap - wrap * 0.5) < 1e-6
-                    : Math.Abs(tick.Label - spec.Value) < 1e-6;
-                if (spec.HideCurrentLabel && isCurrent) continue;
+                static double AngleDiff(double a, double b) => ((a - b + 540) % 360 + 360) % 360 - 180;
+                var nearCurrent = Math.Abs(AngleDiff(tick.Angle, spec.CurrentAngleDeg)) < 2.0;
+                var nearValueBox = Math.Abs(AngleDiff(tick.Angle, valueAngle)) < 2.0;
+                if (spec.HideCurrentLabel && (nearCurrent || nearValueBox)) continue;
                 var labelOffset = (Math.Max(spec.MajorTickLenPx, spec.TickLenPx) + spec.LabelGapPx) * scale;
+                var labelX = spec.TickHorizontal
+                    ? p.X + horizontalSign * labelDirection * labelOffset
+                    : p.X + p.OutX * labelDirection * labelOffset;
+                var labelY = spec.TickHorizontal
+                    ? p.Y
+                    : p.Y + p.OutY * labelDirection * labelOffset;
+                var labelAlign = spec.TickHorizontal
+                    ? (horizontalSign * labelDirection < 0 ? HudAlign.Right : HudAlign.Left)
+                    : spec.LabelAlign;
                 items.Add((p.Depth, new HudPrim
                 {
                     ModuleId = spec.ModuleId,
                     SlotId = spec.SlotId + ".label",
                     Kind = HudPrimKind.Text,
                     Text = tick.Label.ToString(spec.LabelFormat, CultureInfo.InvariantCulture),
-                    Align = spec.LabelAlign,
+                    Align = labelAlign,
                     FontSize = spec.FontSize * scale,
                     Color = color,
-                    Points = { (p.X + p.OutX * labelDirection * labelOffset, p.Y + p.OutY * labelDirection * labelOffset) },
+                    Points = { (labelX, labelY) },
                 }));
             }
         }
 
-        // --- current value marker + box at CurrentAngleDeg ---
-        if (spec.ShowValue && Visible(spec.CurrentAngleDeg))
+        // --- current value marker on the ring (CurrentAngleDeg) and fixed readout box
+        // (ValueAngleDeg; default = CurrentAngleDeg; preset uses 180° = leftmost) ---
+        if (spec.ShowValue)
         {
-            var p = Point(spec.CurrentAngleDeg);
-            var scale = SizeScale(p.Depth);
-            var color = Fade(spec.Color, Alpha(p.Depth));
-            var vx = p.X + p.OutX * valueDirection * spec.ValueGapPx * scale;
-            var vy = p.Y + p.OutY * valueDirection * spec.ValueGapPx * scale;
-            var fs = spec.ValueFontSize * scale;
-            var text = spec.Value.ToString(spec.LabelFormat, CultureInfo.InvariantCulture);
-            // small diamond marker on the ring point.
-            var mr = Math.Max(2.5, spec.TickLineWidth * 2.0);
-            items.Add((p.Depth, new HudPrim
+            if (Visible(spec.CurrentAngleDeg))
             {
-                ModuleId = spec.ModuleId, SlotId = spec.SlotId + ".marker", Kind = HudPrimKind.Polyline,
-                Closed = true, Width = Math.Max(1.0, spec.LineWidth * 0.8), Color = color,
-                Points = { (p.X, p.Y - mr), (p.X + mr, p.Y), (p.X, p.Y + mr), (p.X - mr, p.Y), (p.X, p.Y - mr) },
-            }));
+                var mp = Point(spec.CurrentAngleDeg);
+                var mr = Math.Max(2.5, spec.TickLineWidth * 2.0);
+                items.Add((mp.Depth, new HudPrim
+                {
+                    ModuleId = spec.ModuleId, SlotId = spec.SlotId + ".marker", Kind = HudPrimKind.Polyline,
+                    Closed = true, Width = Math.Max(1.0, spec.LineWidth * 0.8),
+                    Color = Fade(spec.Color, Alpha(mp.Depth)),
+                    Points = { (mp.X, mp.Y - mr), (mp.X + mr, mp.Y), (mp.X, mp.Y + mr), (mp.X - mr, mp.Y), (mp.X, mp.Y - mr) },
+                }));
+            }
+            // The fixed readout is deliberately NOT depth-scaled / depth-faded: at 180° it
+            // sits at the far-left of the ring and must stay readable.
+            var p = Point(valueAngle);
+            var color = Fade(spec.Color, 1.0);
+            var vx = p.X + p.OutX * valueDirection * spec.ValueGapPx + spec.ValueOffsetXPx;
+            var vy = p.Y + p.OutY * valueDirection * spec.ValueGapPx + spec.ValueOffsetYPx;
+            var fs = spec.ValueFontSize;
+            var text = spec.Value.ToString(spec.LabelFormat, CultureInfo.InvariantCulture);
             items.Add((p.Depth, new HudPrim
             {
                 ModuleId = spec.ModuleId, SlotId = spec.SlotId + ".value", Kind = HudPrimKind.Text,
@@ -244,7 +273,7 @@ public static partial class HudDraw
                 items.Add((p.Depth, new HudPrim
                 {
                     ModuleId = spec.ModuleId, SlotId = spec.SlotId + ".valuebox", Kind = HudPrimKind.Polyline,
-                    Closed = true, Width = spec.ValueBoxLineWidth * scale, Color = color,
+                    Closed = true, Width = spec.ValueBoxLineWidth, Color = color,
                     Points =
                     {
                         (vx - halfW + cut, vy - halfH), (vx + halfW - cut, vy - halfH),

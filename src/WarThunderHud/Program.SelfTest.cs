@@ -5199,6 +5199,60 @@ public static partial class Program
             ringLabels.Contains("90") && ringLabels.Contains("270") && !ringLabels.Contains("0")
             && ringMain.Any(p => p.SlotId.EndsWith(".value", StringComparison.Ordinal) && p.Text == "0"));
 
+        var ringTicks = ringMain.Where(p => p.SlotId.EndsWith(".tick", StringComparison.Ordinal)).ToList();
+        var radialTicks = new List<HudPrim>();
+        HudDraw.RingTape(radialTicks, new HudRingTapeSpec
+        {
+            CenterX = 640, CenterY = 360, RadiusPx = 160, DeflectionPx = 64,
+            TickHorizontal = false, ValueAngleDeg = 180, Glow = false,
+        });
+        Check("ringTape: preset ticks are horizontal (not rotated with the ring); radial remains optional",
+            ringTicks.Count > 20
+            && ringTicks.All(p => p.Points.Count == 2 && Math.Abs(p.Points[0].Y - p.Points[1].Y) < 0.01
+                                 && Math.Abs(p.Points[1].X - p.Points[0].X) > 2)
+            && radialTicks.Where(p => p.SlotId.EndsWith(".tick", StringComparison.Ordinal))
+                .Any(p => Math.Abs(p.Points[0].Y - p.Points[1].Y) > 2));
+
+        var leftBoxSpec = new HudRingTapeSpec
+        {
+            CenterX = 640, CenterY = 360, RadiusPx = 160, DeflectionPx = 64,
+            CurrentAngleDeg = 30, ValueAngleDeg = 180, Value = 123,
+            Glow = false, ShowSpine = false, ShowTicks = false, ShowLabels = false,
+            ValueFontSize = 18,
+        };
+        var leftBoxPrims = new List<HudPrim>();
+        HudDraw.RingTape(leftBoxPrims, leftBoxSpec);
+        var leftValueBox = leftBoxPrims.FirstOrDefault(p => p.SlotId.EndsWith(".valuebox", StringComparison.Ordinal));
+        var leftValueText = leftBoxPrims.FirstOrDefault(p => p.Kind == HudPrimKind.Text && p.SlotId.EndsWith(".value", StringComparison.Ordinal));
+        Check("ringTape: fixed value box at 180° sits at far-left of ring, full size/alpha",
+            leftValueBox is not null && leftValueText is not null && leftValueText.Text == "123"
+            && leftValueBox.Points.Average(p => p.X) < 640 - 32 - 10
+            && Math.Abs((leftValueBox.Points.Min(p => p.Y) + leftValueBox.Points.Max(p => p.Y)) * 0.5 - 360) < 1.0
+            && Math.Abs(leftValueText.FontSize - 18) < 0.01
+            && leftValueText.Color.A == leftBoxSpec.Color.A);
+        var shiftedPrims = new List<HudPrim>();
+        HudDraw.RingTape(shiftedPrims, new HudRingTapeSpec
+        {
+            CenterX = 640, CenterY = 360, RadiusPx = 160, DeflectionPx = 64,
+            CurrentAngleDeg = 30, ValueAngleDeg = 180, Value = 123,
+            ValueOffsetXPx = -10, ValueOffsetYPx = 15,
+            Glow = false, ShowSpine = false, ShowTicks = false, ShowLabels = false,
+        });
+        var shiftedText = shiftedPrims.First(p => p.Kind == HudPrimKind.Text);
+        Check("ringTape: value box position is editable via angle + X/Y pixel offsets",
+            leftValueText is not null && Math.Abs((shiftedText.Points[0].X - leftValueText.Points[0].X) + 10) < 0.01
+            && Math.Abs((shiftedText.Points[0].Y - leftValueText.Points[0].Y) - 15) < 0.01);
+        var leftLabelPrims = new List<HudPrim>();
+        HudDraw.RingTape(leftLabelPrims, new HudRingTapeSpec
+        {
+            CenterX = 640, CenterY = 360, RadiusPx = 160, DeflectionPx = 64,
+            CurrentAngleDeg = 30, ValueAngleDeg = 180, Value = 0, Glow = false,
+            TickStep = 10, LabelStep = 30, MajorTickStep = 30, ShowValue = true,
+        });
+        Check("ringTape: labels under the fixed value box are hidden",
+            !leftLabelPrims.Any(p => p.SlotId.EndsWith(".label", StringComparison.Ordinal) && p.Text == "150")
+            && !leftLabelPrims.Any(p => p.SlotId.EndsWith(".label", StringComparison.Ordinal) && p.Text == "0"));
+
         var ringTemplate = HudCustomModuleTemplates.Create("selftest.ring", "verticalRing");
         var ringPreset = HudCustomModuleTemplates.All.FirstOrDefault(t => t.Id == "verticalRing");
         Check("ringTape: editor preset '纵向立体圆环' exists with ringTape part",
@@ -5207,6 +5261,9 @@ public static partial class Program
             && ringPart.Slots["shape"].Text?.Literal == "ringTape"
             && ringPart.Slots["value"].Text?.Expression == ""
             && ringPart.Parameters.GetValueOrDefault("currentAngleDeg") == 30
+            && ringPart.Parameters.GetValueOrDefault("valueAngleDeg") == 180
+            && ringPart.Parameters.GetValueOrDefault("tickHorizontal") == 1
+            && ringPart.Parameters.GetValueOrDefault("tickDirection") == 1
             && Math.Abs(ringPart.Parameters.GetValueOrDefault("deflectionPx")) > 0.01);
         var ringLayout = WtHud.Customization.HudDefaults.CreateLayout();
         ringLayout.Modules["selftest.ring"] = ringTemplate;
@@ -5222,6 +5279,10 @@ public static partial class Program
             && ringUnit.Data.GetValueOrDefault("visibleStartDeg") == "0"
             && ringUnit.Data.GetValueOrDefault("visibleEndDeg") == "360"
             && ringUnit.Data.GetValueOrDefault("currentAngleDeg") == "30"
+            && ringUnit.Data.GetValueOrDefault("valueAngleDeg") == "180"
+            && ringUnit.Data.GetValueOrDefault("valueOffsetX") == "0"
+            && ringUnit.Data.GetValueOrDefault("tickHorizontal") == "true"
+            && ringUnit.Data.GetValueOrDefault("tickDirection") == "1"
             && ringUnit.Data.GetValueOrDefault("deflectionPx") == "64"
             && !ringWarnings.Any(w => w.Contains("selftest.ring")));
         var ringBack = WtHud.Engine.HudProjectBridge.ToLegacySet(ringProject, Path.Combine(Path.GetTempPath(), "wthud-ring-selftest"));
@@ -5232,6 +5293,8 @@ public static partial class Program
             && ringBackPart.Slots["shape"].Text?.Literal == "ringTape"
             && ringBackPart.Parameters.GetValueOrDefault("currentAngleDeg") == 30
             && ringBackPart.Parameters.GetValueOrDefault("visibleEndDeg") == 360
+            && ringBackPart.Parameters.GetValueOrDefault("valueAngleDeg") == 180
+            && ringBackPart.Parameters.GetValueOrDefault("tickHorizontal") == 1
             && ringBackPart.Parameters.GetValueOrDefault("deflectionPx") == 64);
         var ringProject2 = WtHud.Engine.HudProjectBridge.ProjectFromSet(ringBack);
         var ringUnit2 = ringProject2.Modules.Modules.GetValueOrDefault("selftest.ring")?.Units.FirstOrDefault();
@@ -5239,6 +5302,8 @@ public static partial class Program
             ringUnit2 is { Primitive: HudUnitPrimitive.RingTape }
             && ringUnit2.Data.GetValueOrDefault("currentAngleDeg") == "30"
             && ringUnit2.Data.GetValueOrDefault("visibleEndDeg") == "360"
+            && ringUnit2.Data.GetValueOrDefault("valueAngleDeg") == "180"
+            && ringUnit2.Data.GetValueOrDefault("tickHorizontal") == "true"
             && ringUnit2.Data.GetValueOrDefault("deflectionPx") == "64");
 
         var shapeLayout = WtHud.Customization.HudDefaults.CreateLayout();

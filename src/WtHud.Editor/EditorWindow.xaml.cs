@@ -1801,6 +1801,9 @@ public sealed partial class EditorWindow : System.Windows.Window
             PartParam("visibleEndDeg", "视觉半圈显示范围·终点（0正前/90顶/180正后/270底）", 360);
             PartParam("deflectionPx", "圆环偏转（px；+右/-左；0=正立）", 64);
             PartParam("currentAngleDeg", "当前值固定角度（度）", 30);
+            PartParam("valueAngleDeg", "数值框角度（0前/90顶/180后·左/270底）", 180);
+            PartParam("valueOffsetX", "数值框 X 微调（px，+右/-左）", 0);
+            PartParam("valueOffsetY", "数值框 Y 微调（px，+下/-上）", 0);
             PartParam("anglePerUnitDeg", "每单位角度（度）", 1.0);
             PartParam("wrap", "循环周期（0=不循环）", 360);
             PartParam("min", "最小值", 0);
@@ -1810,11 +1813,12 @@ public sealed partial class EditorWindow : System.Windows.Window
             PartParam("majorTickStep", "长刻度步长", 45);
             PartParam("tickLenDeg", "小刻度长度（度）", 0.55);
             PartParam("majorTickLenDeg", "长刻度长度（度）", 0.95);
-            PartParam("tickDirection", "刻度方向（-1 内 / 1 外）", -1);
+            PartParam("tickHorizontal", "刻度水平固定（1=水平不旋转 / 0=径向）", 1);
+            PartParam("tickDirection", "刻度方向（水平：1 向外 / -1 向内；径向：1 外 / -1 内）", 1);
             PartParam("labelDirection", "标签方向（1 外 / -1 内）", 1);
             PartParam("valueDirection", "值框方向（1 外 / -1 内）", 1);
             PartParam("labelGapDeg", "标签外距（度）", 0.45);
-            PartParam("valueGapDeg", "值框外距（度）", 1.8);
+            PartParam("valueGapDeg", "值框外距（度）", 3.0);
             PartParam("valueFontScale", "值字号倍数", 1.15);
             PartParam("perspective", "近大远小强度（0..0.6）", 0.25);
             PartParam("farFade", "远侧淡化（0..1）", 0.45);

@@ -295,7 +295,9 @@ $env:WT_PREVIEW_G="1.1"; $env:WT_PREVIEW_MACH="1.1"; $env:WT_PREVIEW_TAS="1360";
   - `起点 < 终点`：沿角度增大方向画（`0→180` 正前→顶→后；`90→270` 顶→后→底）；
   - `起点 > 终点`：沿角度减小方向、经过背后 180° 画长弧（`270→90` 底→后→顶；`300→60` 240° 背弧）；
   - `0→360` / `360→0`：整圈；相等：不显示；
-- `当前值固定角度`：`currentAngleDeg`，默认 **30°**；当前值框/菱形标记固定在环上该角度，刻度/标签随值沿环滚动；
+- `当前值固定角度`：`currentAngleDeg`，默认 **30°**；菱形标记固定在环上该角度，刻度/标签随值沿环滚动；
+- `数值框角度`：`valueAngleDeg`；固定数值框（可编辑位置）独立于当前标记：默认跟随 `currentAngleDeg`，预设为 **180° = 环的最左侧**（+偏转时在左外侧）；`valueOffsetX`/`valueOffsetY` 为像素微调（+右/+下），`valueGapDeg`/`valueDirection` 控制径向间距/方向；固定数值框不做远侧缩小/淡化，始终可读；
+- 刻度方向：`tickHorizontal` 默认 **true**：刻度线**始终水平**（不随环旋转；前半/右侧向右、后半/左侧向左；标签放在刻度外端水平方向并保持正立）；`tickDirection` 1 向外 / -1 向内；设 `tickHorizontal=false` 可回到径向刻度；
 - 默认 `valueExpression` 为空占位；可填 `heading` 等表达式；留空可显示字面量 `value`（默认 0）。
 
 ### 7.2 参数（预设默认）
@@ -305,14 +307,15 @@ $env:WT_PREVIEW_G="1.1"; $env:WT_PREVIEW_MACH="1.1"; $env:WT_PREVIEW_TAS="1360";
 | `visibleStartDeg` / `visibleEndDeg` | 视觉半圈显示范围（起点/终点） | 0 / 360 |
 | `radiusDeg` | 圆环半径（度） | 12 |
 | `deflectionPx` | 圆环偏转（像素，+右/-左） | 64 |
-| `currentAngleDeg` | 当前值固定角度（度） | 30 |
+| `currentAngleDeg` | 当前值标记/刻度固定角度（度） | 30 |
+| `valueAngleDeg` / `valueOffsetX` / `valueOffsetY` | 固定数值框角度（180=最左侧）与像素微调 | 180（预设）/ 0 / 0 |
 | `anglePerUnitDeg` / `wrap` / `min` / `max` | 数值→角度、循环、钳制 | 1 / 360 / 0 / 360 |
 | `tickStep` / `labelStep` / `majorTickStep` | 刻度、标签、长刻度步长 | 15 / 45 / 45 |
 | `tickLenDeg` / `majorTickLenDeg` / `tickLineWidth` / `lineWidth` | 尺寸线宽 | 0.55 / 0.95 / 1.1 / 1.6 |
-| `tickDirection` / `labelDirection` / `valueDirection` | -1 内 / +1 外 | -1 / 1 / 1 |
+| `tickHorizontal` / `tickDirection` / `labelDirection` / `valueDirection` | 刻度水平固定（1=水平不旋转） / 方向 | 1 / 1 / 1 / 1 |
 | `labelGapDeg` / `fontScale` / `labelFormat` | 标签 | 0.45 / 0.95 / 0 |
 | `showSpine` / `showTicks` / `showLabels` / `showValue` / `valueBox` / `hideCurrentLabel` | 开关（1/0） | 1 |
-| `valueGapDeg` / `valueFontScale` / `valueBoxLineWidth` | 值框 | 1.8 / 1.15 / 1.8 |
+| `valueGapDeg` / `valueFontScale` / `valueBoxLineWidth` | 值框（预设把框放最左侧，间距 3°） | 3.0（预设）/ 1.15 / 1.8 |
 | `perspective` / `farFade` | 近大远小 / 远侧淡化 | 0.25 / 0.45 |
 | `glow` / `glowWidth` / `glowAlpha` / `glowLayers` | 深度分层柔光 | 1 / 4.2 / 0.16 / 2 |
 
@@ -320,6 +323,6 @@ $env:WT_PREVIEW_G="1.1"; $env:WT_PREVIEW_MACH="1.1"; $env:WT_PREVIEW_TAS="1360";
 
 ### 7.3 验证
 
-- `selftest` 新增 9 条 `ringTape:`：整圈 X 跨度=偏转 40px、当前值框在 30° 外侧、偏转 0=竖线、270→90 / 300→60 背后长弧、标签/当前标签避让、预设存在、legacy 校验、模板→1.0 转换、工程↔编辑器往返。
+- `selftest` 新增 12 条 `ringTape:`：整圈 X 跨度=偏转 40px、当前值框在 30° 外侧、偏转 0=竖线、270→90 / 300→60 背后长弧、标签/当前标签避让、预设存在、legacy 校验、模板→1.0 转换、工程↔编辑器往返。
 - 旧布局 fixture 以 `verticalRing` 模板渲染 `preview`：环线、刻度、标签（45/90/...）、30° 处值框 `0`、远侧淡化与 glow 正常，无 "ringTape" 字面量泄漏（自定义图元文本不可映射到 `shape` 槽）。
 - MCP `KnownDataKeys` / `get_catalog` / `get_guide` 已补 `RingTape`；`validate_draft` 不再对 RingTape 键报未知警告。

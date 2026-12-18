@@ -312,6 +312,9 @@ public static class HudLegacyProjectConverter
                 record.Data["visibleStartDeg"] = Num(Param("visibleStartDeg", 0));
                 record.Data["visibleEndDeg"] = Num(Param("visibleEndDeg", 360));
                 record.Data["currentAngleDeg"] = Num(Param("currentAngleDeg", 30));
+                record.Data["valueAngleDeg"] = Num(Param("valueAngleDeg", Param("currentAngleDeg", 30)));
+                record.Data["valueOffsetX"] = Num(Param("valueOffsetX", 0));
+                record.Data["valueOffsetY"] = Num(Param("valueOffsetY", 0));
                 record.Data["anglePerUnitDeg"] = Num(Param("anglePerUnitDeg", 1.0));
                 record.Data["wrap"] = Num(Param("wrap", 360));
                 record.Data["min"] = Num(Param("min", 0));
@@ -321,7 +324,8 @@ public static class HudLegacyProjectConverter
                 record.Data["majorTickStep"] = Num(Param("majorTickStep", Param("labelStep", 45)));
                 record.Data["tickLenDeg"] = Num(Param("tickLenDeg", 0.55));
                 record.Data["majorTickLenDeg"] = Num(Param("majorTickLenDeg", 0.95));
-                record.Data["tickDirection"] = Num(Param("tickDirection", -1));
+                record.Data["tickHorizontal"] = Param("tickHorizontal", 1) > 0.5 ? "true" : "false";
+                record.Data["tickDirection"] = Num(Param("tickDirection", 1));
                 record.Data["labelDirection"] = Num(Param("labelDirection", 1));
                 record.Data["valueDirection"] = Num(Param("valueDirection", 1));
                 record.Data["labelGapDeg"] = Num(Param("labelGapDeg", 0.45));

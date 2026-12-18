@@ -507,6 +507,7 @@ public sealed class HudPresentationLayer
             _ => HudAlign.Center,
         };
         var lineWidth = UnitValue(unit, "lineWidth", context.LineWidth);
+        var currentAngle = UnitValue(unit, "currentAngleDeg", 30);
         HudDraw.RingTape(output, new HudRingTapeSpec
         {
             Value = value,
@@ -519,16 +520,20 @@ public sealed class HudPresentationLayer
             DeflectionPx = UnitValue(unit, "deflectionPx", 64) * placementScale,
             VisibleStartDeg = UnitValue(unit, "visibleStartDeg", 0),
             VisibleEndDeg = UnitValue(unit, "visibleEndDeg", 360),
-            CurrentAngleDeg = UnitValue(unit, "currentAngleDeg", 30),
+            CurrentAngleDeg = currentAngle,
             AnglePerUnitDeg = UnitValue(unit, "anglePerUnitDeg", 1.0),
             TickStep = UnitValue(unit, "tickStep", 15),
             LabelStep = labelStep,
             MajorTickStep = UnitValue(unit, "majorTickStep", labelStep),
             TickLenPx = UnitValue(unit, "tickLenDeg", 0.55) * px * placementScale,
             MajorTickLenPx = UnitValue(unit, "majorTickLenDeg", 0.95) * px * placementScale,
-            TickDirection = (int)Math.Round(UnitValue(unit, "tickDirection", -1)),
+            TickHorizontal = !unit.Data.TryGetValue("tickHorizontal", out var tickHorizontal) || tickHorizontal.AsBool(),
+            TickDirection = (int)Math.Round(UnitValue(unit, "tickDirection", 1)),
             LabelDirection = (int)Math.Round(UnitValue(unit, "labelDirection", 1)),
             ValueDirection = (int)Math.Round(UnitValue(unit, "valueDirection", 1)),
+            ValueAngleDeg = unit.Data.ContainsKey("valueAngleDeg") ? UnitValue(unit, "valueAngleDeg", currentAngle) : double.NaN,
+            ValueOffsetXPx = UnitValue(unit, "valueOffsetX", 0) * placementScale,
+            ValueOffsetYPx = UnitValue(unit, "valueOffsetY", 0) * placementScale,
             LabelGapPx = UnitValue(unit, "labelGapDeg", 0.45) * px * placementScale,
             FontSize = context.FontSize * UnitValue(unit, "fontScale", 0.95),
             LabelFormat = UnitText(unit, "labelFormat", "0"),
