@@ -428,6 +428,7 @@ public static class HudProjectBridge
                 }
                 void P(string key, double fallback) => element.Parameters[key] = NumValue(unit, key, fallback);
                 P("tiltXDeg", 0); P("tiltYDeg", 0); P("tiltZDeg", 0);
+                P("tiltRollMultiplier", 1.0);
                 P("distanceDeg", 4); P("lengthDeg", 3.4); P("widthDeg", 1.0);
                 P("notch", 0.28); P("perspectiveDeg", 60);
                 element.Parameters["inward"] = Bool(unit, "inward") ? 1 : 0;

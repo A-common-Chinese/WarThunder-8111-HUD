@@ -1867,6 +1867,7 @@ public sealed partial class EditorWindow : System.Windows.Window
             PartParam("tiltXDeg", "平面倾斜 X（度）", 35);
             PartParam("tiltYDeg", "平面倾斜 Y（度）", 0);
             PartParam("tiltZDeg", "平面倾斜 Z（度）", 0);
+            PartParam("tiltRollMultiplier", "倾斜角乘数（侧向滚转补偿 0..4）", 1.0);
             PartParam("distanceDeg", "箭头距离（度）", 4);
             PartParam("lengthDeg", "箭头长度（度）", 3.2);
             PartParam("widthDeg", "箭头宽度（度）", 1.05);

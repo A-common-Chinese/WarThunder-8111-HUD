@@ -4214,7 +4214,7 @@ public static partial class Program
             == "9d9e19fb6794b55251fc4186398aebff15808d0641a48212c5a03b0fcf853793");
 
         // 3D plane arrow: cursor-dart on a tilted HUD-fixed plane, direction expression + tail label.
-        HudUnit MakePlaneArrow(double tiltX, bool inward) => new()
+        HudUnit MakePlaneArrow(double tiltX, bool inward, double rollMultiplier = 1.0) => new()
         {
             Id = "arrow.test", Source = "selftest.arrow", Role = HudUnitRole.Guidance,
             Primitive = HudUnitPrimitive.PlaneArrow,
@@ -4225,6 +4225,7 @@ public static partial class Program
                 ["directionExpression"] = HudValue.FromText("dir"),
                 ["tiltXDeg"] = HudValue.FromText(tiltX.ToString(CultureInfo.InvariantCulture)),
                 ["tiltYDeg"] = HudValue.FromText("0"), ["tiltZDeg"] = HudValue.FromText("0"),
+                ["tiltRollMultiplier"] = HudValue.FromText(rollMultiplier.ToString(CultureInfo.InvariantCulture)),
                 ["lengthDeg"] = HudValue.FromText("3"), ["widthDeg"] = HudValue.FromText("1"),
                 ["notch"] = HudValue.FromText("0.28"), ["inward"] = HudValue.FromBool(inward),
                 ["labelExpression"] = HudValue.FromText("disttext"),
@@ -4232,18 +4233,18 @@ public static partial class Program
                 ["labelBackDeg"] = HudValue.FromText("0.3"), ["lineWidth"] = HudValue.FromText("2"),
             },
         };
-        List<HudPrim> RenderArrow(double tiltX, bool inward)
+        List<HudPrim> RenderArrow(double tiltX, bool inward, double direction = 90, double rollMultiplier = 1.0)
         {
             var eval = new HudEvalContext
             {
                 Snapshot = new TelemetrySnapshot { Valid = true },
                 Variables = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
                 {
-                    ["dir"] = HudValue.FromNumber(90), ["disttext"] = HudValue.FromText("9km"),
+                    ["dir"] = HudValue.FromNumber(direction), ["disttext"] = HudValue.FromText("9km"),
                 },
             };
             var prims = new List<HudPrim>();
-            new HudPresentationLayer().Present(new[] { MakePlaneArrow(tiltX, inward) }, new HudPresentationContext
+            new HudPresentationLayer().Present(new[] { MakePlaneArrow(tiltX, inward, rollMultiplier) }, new HudPresentationContext
             {
                 WidthPx = 1280, HeightPx = 720, PxPerDeg = 16, FontSize = 16, Eval = eval,
             }, prims);
@@ -4262,6 +4263,22 @@ public static partial class Program
             flatDart is not null && tiltDart is not null && inDart is not null
             && Math.Abs(tiltDart.Points[0].Y - tiltDart.Points[1].Y) < Math.Abs(flatDart.Points[0].Y - flatDart.Points[1].Y) * 0.75
             && inDart.Points[0].Y > inDart.Points[1].Y);
+        double ScreenArea(HudPrim? p)
+        {
+            if (p is null) return 0;
+            double sum = 0;
+            for (var i = 0; i < p.Points.Count; i++)
+            {
+                var a = p.Points[i]; var b = p.Points[(i + 1) % p.Points.Count];
+                sum += a.X * b.Y - b.X * a.Y;
+            }
+            return Math.Abs(sum) * 0.5;
+        }
+        var sideNoRoll = Dart(RenderArrow(85, false, 0, 0));
+        var sideRoll = Dart(RenderArrow(85, false, 0, 1.2));
+        Check("engine: tilt-angle multiplier rolls sideways dart about heading axis, restoring screen area at 85° tilt",
+            sideNoRoll is not null && sideRoll is not null
+            && ScreenArea(sideRoll) > ScreenArea(sideNoRoll) * 2.0);
 
         var lowRadarUnits = new List<HudUnit>();
         new EngineTapeFeature
@@ -6184,6 +6201,7 @@ public static partial class Program
             && arrowPart.Parameters.GetValueOrDefault("lengthDeg") == 3.2
             && arrowPart.Parameters.GetValueOrDefault("widthDeg") == 1.05
             && arrowPart.Parameters.GetValueOrDefault("notch") == 0.28
+            && arrowPart.Parameters.GetValueOrDefault("tiltRollMultiplier") == 1.0
             && arrowErrors.All(e => !e.Contains("未知图元") && !e.Contains("selftest.planeArrow"))
             && arrowUnit is { Primitive: HudUnitPrimitive.PlaneArrow }
             && arrowUnit.Data.GetValueOrDefault("directionExpression") == "0"
@@ -6191,6 +6209,7 @@ public static partial class Program
             && arrowUnit.Data.GetValueOrDefault("distanceDeg") == "4"
             && arrowUnit.Data.GetValueOrDefault("inward") == "false"
             && arrowUnit.Data.GetValueOrDefault("glow") == "true"
+            && arrowUnit.Data.GetValueOrDefault("tiltRollMultiplier") == "1"
             && !arrowWarnings.Any(w => w.Contains("selftest.planeArrow")));
         var arrowBack = WtHud.Engine.HudProjectBridge.ToLegacySet(arrowProject, Path.Combine(Path.GetTempPath(), "wthud-arrow-selftest"));
         var arrowBackPart = arrowBack.Layout.Modules.GetValueOrDefault("selftest.planeArrow")?.Elements.GetValueOrDefault("arrow");
@@ -6201,6 +6220,7 @@ public static partial class Program
             && arrowBackPart.Parameters.GetValueOrDefault("tiltXDeg") == 35
             && arrowBackPart.Parameters.GetValueOrDefault("distanceDeg") == 4
             && arrowBackPart.Parameters.GetValueOrDefault("labelBackDeg") == 0.35
+            && arrowBackPart.Parameters.GetValueOrDefault("tiltRollMultiplier") == 1.0
             && arrowRound is { Primitive: HudUnitPrimitive.PlaneArrow }
             && arrowRound.Data.GetValueOrDefault("distanceDeg") == "4"
             && arrowRound.Data.GetValueOrDefault("labelBackDeg") == "0.35");

@@ -378,6 +378,7 @@ public static class HudLegacyProjectConverter
                 record.Data["tiltXDeg"] = Num(Param("tiltXDeg", 0));
                 record.Data["tiltYDeg"] = Num(Param("tiltYDeg", 0));
                 record.Data["tiltZDeg"] = Num(Param("tiltZDeg", 0));
+                record.Data["tiltRollMultiplier"] = Num(Param("tiltRollMultiplier", 1.0));
                 record.Data["distanceDeg"] = Num(Param("distanceDeg", 4));
                 record.Data["lengthDeg"] = Num(Param("lengthDeg", 3.4));
                 record.Data["widthDeg"] = Num(Param("widthDeg", 1.0));

@@ -230,6 +230,7 @@ public static class HudCustomModuleTemplates
                 part.Parameters["tiltXDeg"] = 35;
                 part.Parameters["tiltYDeg"] = 0;
                 part.Parameters["tiltZDeg"] = 0;
+                part.Parameters["tiltRollMultiplier"] = 1.0;
                 part.Parameters["distanceDeg"] = 4.0;
                 part.Parameters["lengthDeg"] = 3.2;
                 part.Parameters["widthDeg"] = 1.05;

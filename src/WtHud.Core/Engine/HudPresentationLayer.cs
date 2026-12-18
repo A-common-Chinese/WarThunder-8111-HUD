@@ -539,18 +539,18 @@ public sealed class HudPresentationLayer
         var inward = unit.Data.TryGetValue("inward", out var inwardValue) && inwardValue.AsBool();
 
         // Plane-local (x right, y up, z toward viewer) → HUD axes, rotation order X → Y → Z.
-        (double X, double Y, double Z) Rotate(double u, double v)
+        (double X, double Y, double Z) Rotate3(double u, double v, double w)
         {
             var cx = Math.Cos(tx); var sx = Math.Sin(tx);
-            var y1 = v * cx; var z1 = v * sx;
+            var y1 = v * cx - w * sx; var z1 = v * sx + w * cx;
             var cy = Math.Cos(ty); var sy = Math.Sin(ty);
             var x2 = u * cy + z1 * sy; var z2 = -u * sy + z1 * cy;
             var cz = Math.Cos(tz); var sz = Math.Sin(tz);
             return (x2 * cz - y1 * sz, x2 * sz + y1 * cz, z2);
         }
-        (double X, double Y) Project(double u, double v)
+        (double X, double Y) Project3(double u, double v, double w)
         {
-            var p = Rotate(u, v);
+            var p = Rotate3(u, v, w);
             var depth = Math.Max(1.0, cameraDeg - p.Z);
             var sxDeg = (ox + p.X) * cameraDeg / depth;
             var syDeg = (oy + p.Y) * cameraDeg / depth;
@@ -563,14 +563,43 @@ public sealed class HudPresentationLayer
         var phi = theta + (inward ? Math.PI : 0.0);
         var fx = Math.Cos(phi); var fy = Math.Sin(phi);
         var rx = fy; var ry = -fx; // right of the arrow's forward direction
+        // Tilt-angle multiplier: when the arrow points sideways (its width axis is nearly
+        // edge-on to the camera), roll the dart about its forward heading axis so the width
+        // opens back toward the screen. Multiplier scales how much tilt is allowed to roll it.
+        var rollMultiplier = Math.Clamp(Num("tiltRollMultiplier", 1.0), 0.0, 4.0);
+        var roll = 0.0;
+        if (Math.Abs(tx) > 1e-9 || Math.Abs(ty) > 1e-9 || Math.Abs(tz) > 1e-9)
+        {
+            var fw = Rotate3(fx, fy, 0);
+            var rw = Rotate3(rx, ry, 0);
+            var nw = Rotate3(0, 0, 1);
+            var bx = fw.Y * rw.Z - fw.Z * rw.Y;
+            var by = fw.Z * rw.X - fw.X * rw.Z;
+            // Screen-space shape flattening: 2D cross of forward/width projections
+            // (1 = full face-on dart, 0 = collapsed to a line). Choose the roll direction that
+            // grows |area| without flipping the arrow's width through zero.
+            var area = fw.X * rw.Y - fw.Y * rw.X;
+            var areaGain = fw.X * by - fw.Y * bx;
+            var signA = area >= 0 ? 1.0 : -1.0;
+            var psiOpt = Math.Atan2(signA * areaGain, Math.Abs(area));
+            var tiltEffective = Math.Acos(Math.Clamp(Math.Abs(nw.Z), 0.0, 1.0));
+            var compression = Math.Clamp(1.0 - Math.Abs(area), 0.0, 1.0);
+            var rollLimit = tiltEffective * rollMultiplier * compression;
+            roll = Math.Clamp(psiOpt, -rollLimit, rollLimit);
+        }
+        var rollCos = Math.Cos(roll); var rollSin = Math.Sin(roll);
+        (double X, double Y) ArrowPoint(double s, double t) =>
+            Project3(pu + fx * s + rx * t * rollCos, pv + fy * s + ry * t * rollCos, -t * rollSin);
         var halfLen = length * 0.5;
         var halfWid = width * 0.5;
-        var tip = (U: pu + fx * halfLen, V: pv + fy * halfLen);
         var baseCenter = (U: pu - fx * halfLen, V: pv - fy * halfLen);
-        var baseRight = (U: baseCenter.U + rx * halfWid, V: baseCenter.V + ry * halfWid);
-        var baseLeft = (U: baseCenter.U - rx * halfWid, V: baseCenter.V - ry * halfWid);
-        var notchPoint = (U: baseCenter.U + fx * notch * length, V: baseCenter.V + fy * notch * length);
-        var polygon = new[] { Project(tip.U, tip.V), Project(baseRight.U, baseRight.V), Project(notchPoint.U, notchPoint.V), Project(baseLeft.U, baseLeft.V) };
+        var polygon = new[]
+        {
+            ArrowPoint(halfLen, 0),
+            ArrowPoint(-halfLen, halfWid),
+            ArrowPoint(-halfLen + notch * length, 0),
+            ArrowPoint(-halfLen, -halfWid),
+        };
         var filled = unit.Data.TryGetValue("filled", out var filledValue) && filledValue.AsBool();
         var arrow = new HudPrim
         {
@@ -592,7 +621,7 @@ public sealed class HudPresentationLayer
         // Keep the label beyond the arrow tail (in plane space, away from the tip) so it never
         // sits on the arrow body when the arrow points down/sideways; small screen-space nudge down.
         var labelBack = Num("labelBackDeg", 0.35) * scale;
-        var (labelX, labelY) = Project(baseCenter.U - fx * labelBack, baseCenter.V - fy * labelBack);
+        var (labelX, labelY) = Project3(baseCenter.U - fx * labelBack, baseCenter.V - fy * labelBack, 0);
         var labelGap = Num("labelGapDeg", 0.15) * px * scale;
         var labelUnit = new HudUnit
         {

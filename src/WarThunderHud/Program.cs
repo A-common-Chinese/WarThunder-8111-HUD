@@ -6491,9 +6491,9 @@ public static partial class Program
         opt.NavFriendly = "AF  " + (char)0x2193 + " " + Units.NavDistance(4200, opt.LengthUnit);
         opt.NavEnemy = "AF! " + (char)0x2197 + " " + Units.NavDistance(9800, opt.LengthUnit);
         opt.AirfieldFriendlyDistM = 4200;
-        opt.AirfieldFriendlyRelDeg = 155;
+        opt.AirfieldFriendlyRelDeg = 95;
         opt.AirfieldEnemyDistM = 9800;
-        opt.AirfieldEnemyRelDeg = 45;
+        opt.AirfieldEnemyRelDeg = 260;
         if (Environment.GetEnvironmentVariable("WT_PREVIEW_NAV") == "0")
         {
             opt.NavFriendly = "";

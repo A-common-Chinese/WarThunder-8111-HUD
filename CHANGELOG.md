@@ -1,3 +1,14 @@
+## Unreleased — PlaneArrow 新增「倾斜角乘数」侧向滚转补偿；FFR 机场环 tiltX=85°
+
+- **`tiltRollMultiplier`（倾斜角乘数，默认 1.0，0..4）**：`PlaneArrow` 在倾斜平面上投影时，若箭头宽度/整体被压扁（平面接近侧视），沿箭头**朝向轴**滚转一定角度使箭头面重新张开：
+  - 以箭头中心处前向/右向/法线经平面旋转后的屏幕投影计算投影面积 `area`（1=正对，0=压成线）；压扁度 `compression=1-|area|`；
+  - 求使屏幕面积增大的最优滚转 `ψopt`（不翻面），限制 `|roll| ≤ tiltEffective × tiltRollMultiplier × compression`（tiltEffective = 平面法线与屏幕法线夹角）；
+  - 仅倾斜轴有效（tiltZ 纯屏内旋转不触发）；`0` = 关闭补偿、严格贴在平面上。
+- **FFR `sci.airfield`**：`tiltX` → **85°**，`tiltRollMultiplier=1.2`；两箭头仍共用原点 `(0°,+5.6°)`、`distanceDeg=6.5°`；85° 时环接近水平线，但箭头侧向时被滚转张开（selftest：85°、方向 0° 时补偿后屏幕面积 > 2× 未补偿）；友黄/敌红、无 SPAA、整数距离、show_nav 门控不变。
+- 预设模板/legacy converter/bridge/validator/编辑器/DraftStore 均新增 `tiltRollMultiplier`；解析器/渲染见 `HudPresentationLayer.AddPlaneArrow`。
+- 预览 mock 调整为友军 95°、敌军 260°（左右分开，贴近红环示意）；`ffr-airfield-est/aim.png`、`ffr-airfield-crop.png` 已更新。
+- 验证：selftest 886/886（新增滚转补偿面积测试）；不打包。
+
 ## Unreleased — 机场方向指示平面倾角 10° → 5°
 
 - FFR `sci.airfield` 共享倾斜平面 `tiltX` 从 10° 降为 **5°**（仅极轻微倾斜；其余不变）。

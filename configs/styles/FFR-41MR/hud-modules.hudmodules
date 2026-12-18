@@ -1329,7 +1329,7 @@
               "visible": true,
               "color": "#FFFFD24A",
               "data": {
-                "tiltXDeg": "5",
+                "tiltXDeg": "85",
                 "tiltYDeg": "0",
                 "tiltZDeg": "0",
                 "distanceDeg": "6.5",
@@ -1349,7 +1349,8 @@
                 "labelFontScale": "0.8",
                 "labelGapDeg": "0.15",
                 "visibleExpression": "show_nav && airfield_friendly_ok",
-                "labelBackDeg": "1.0"
+                "labelBackDeg": "1.0",
+                "tiltRollMultiplier": "1.2"
               }
             },
             {
@@ -1369,7 +1370,7 @@
               "visible": true,
               "color": "#FFFF3B3B",
               "data": {
-                "tiltXDeg": "5",
+                "tiltXDeg": "85",
                 "tiltYDeg": "0",
                 "tiltZDeg": "0",
                 "distanceDeg": "6.5",
@@ -1389,7 +1390,8 @@
                 "labelFontScale": "0.8",
                 "labelGapDeg": "0.15",
                 "visibleExpression": "show_nav && airfield_enemy_ok",
-                "labelBackDeg": "1.0"
+                "labelBackDeg": "1.0",
+                "tiltRollMultiplier": "1.2"
               }
             }
           ]
