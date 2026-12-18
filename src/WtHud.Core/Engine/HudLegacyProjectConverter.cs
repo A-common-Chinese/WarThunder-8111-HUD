@@ -339,6 +339,7 @@ public static class HudLegacyProjectConverter
                 record.Data["labelDirection"] = Num(Param("labelDirection", 1));
                 record.Data["valueDirection"] = Num(Param("valueDirection", 1));
                 record.Data["labelGapDeg"] = Num(Param("labelGapDeg", 0.45));
+                record.Data["labelOffsetDeg"] = Num(Param("labelOffsetDeg", 0));
                 record.Data["fontScale"] = Num(fontSize / Math.Max(1.0, baseFont));
                 record.Data["labelFormat"] = SlotText(module, element, "labelFormat") ?? "0";
                 record.Data["labelAlign"] = SlotText(module, element, "labelAlign") ?? "center";

@@ -567,6 +567,7 @@ public sealed class HudPresentationLayer
             ValueOffsetXPx = UnitValue(unit, "valueOffsetX", 0) * designScale * placementScale,
             ValueOffsetYPx = UnitValue(unit, "valueOffsetY", 0) * designScale * placementScale,
             LabelGapPx = UnitValue(unit, "labelGapDeg", 0.45) * px * placementScale,
+            LabelOffsetPx = UnitValue(unit, "labelOffsetDeg", 0) * px * placementScale,
             FontSize = context.FontSize * UnitValue(unit, "fontScale", 0.95),
             LabelFormat = UnitText(unit, "labelFormat", "0"),
             LabelAlign = labelAlign,

@@ -1,3 +1,8 @@
+## Unreleased — RingTape 标签径向距离 labelOffsetDeg + 俯仰梯/滚转指示器/左右环对位
+
+- `RingTape` 新增 `labelOffsetDeg`（可选，>0 覆盖 `maxTickLen+labelGapDeg`）：直接指定标签离环点的径向距离；`HudGeometry`、Converter/Bridge、Inspector、KnownDataKeys、guide 同步。用于俯仰梯 5° 强调刻度较长时把标签拉近环，防止与外移后的侧环标签相撞。
+- 草稿：俯仰梯 `deflectionPx 300→380`（回到外圈，位于滚转指示器之外）；`labelOffsetDeg=1.2`；滚转指示器（地平线）每段 `5.5°→4.375°`（79.5%，约短 1/5），径向 60..130px（W 与俯仰梯之间），仍只 `-bank` 旋转；俯仰梯 0° 刻度径向约 136..190px，位于指示器之外，最小间隙约 5px。左右环密度/标签间距保持对称（tick pitch 4.5°、label pitch 45°）；侧环 `labelGapDeg=0.2`。
+- 验证：selftest 827/827；默认/拟真预览（IAS686 ALT886 HDG215 bank20）无叠字；validate 无错误；apply → data 备份 `backup-mcp-20261218-144716`；HUD PID 15476。
 ## Unreleased — 修复 RingTape 发光被二次缩放（实机边缘大块光晕）
 
 - 实机反馈：缩放修复后线条/刻度边缘出现巨大方块状“过渡像素”。根因：`glowWidth` 是**线宽倍数**，但 `AddRingTape` 和 legacy ringTape 在上次缩放修复中把它也乘了 `designScale`；`HudDraw.RingTape` 再 clamp 到 12 → 3× 分辨率下 tick 光晕宽度 = 基础 4.8px × 12 = 57.6px，形成大块矩形光晕。

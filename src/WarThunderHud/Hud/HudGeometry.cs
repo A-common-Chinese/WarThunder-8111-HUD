@@ -965,6 +965,7 @@ public sealed class HudGeometry
                     LabelDirection = Param("labelDirection", 1) >= 0 ? 1 : -1,
                     ValueDirection = Param("valueDirection", 1) >= 0 ? 1 : -1,
                     LabelGapPx = Param("labelGapDeg", 0.45) * c.PxDeg,
+                    LabelOffsetPx = Param("labelOffsetDeg", 0) * c.PxDeg,
                     FontSize = fontSize * Param("fontScale", 0.95),
                     LabelFormat = SlotText("labelFormat") ?? "0",
                     LabelAlign = (SlotText("labelAlign") ?? "center").ToLowerInvariant() switch
@@ -3275,7 +3276,6 @@ public sealed class HudGeometry
         _ = pxDeg;
     }
 }
-
 
 
 

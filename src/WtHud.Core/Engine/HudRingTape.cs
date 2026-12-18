@@ -64,6 +64,9 @@ public sealed class HudRingTapeSpec
     public double ValueOffsetXPx { get; init; }
     public double ValueOffsetYPx { get; init; }
     public double LabelGapPx { get; init; } = 7;
+    /// <summary>Optional explicit label distance from the ring point (px). &gt;0 overrides
+    /// maxTickLen + LabelGapPx, so long emphasis rungs can keep labels closer to the ring.</summary>
+    public double LabelOffsetPx { get; init; }
     public double FontSize { get; init; } = 14;
     public string LabelFormat { get; init; } = "0";
     public HudAlign LabelAlign { get; init; } = HudAlign.Center;
@@ -319,7 +322,7 @@ public static partial class HudDraw
                 var nearCurrent = Math.Abs(AngleDiff(tick.Angle, spec.CurrentAngleDeg)) < 2.0;
                 var nearValueBox = Math.Abs(AngleDiff(tick.Angle, valueAngle)) < 2.0;
                 if (spec.HideCurrentLabel && (nearCurrent || nearValueBox)) continue;
-                var labelOffset = (maxTickLen + spec.LabelGapPx) * scale;
+                var labelOffset = (spec.LabelOffsetPx > 1e-6 ? spec.LabelOffsetPx : maxTickLen + spec.LabelGapPx) * scale;
                 var labelDir = TickVectors(p.OutX, p.OutY, p.Depth);
                 var labelX = p.X + labelDir.Lx * labelOffset;
                 var labelY = p.Y + labelDir.Ly * labelOffset;

@@ -394,7 +394,7 @@ public static class HudProjectBridge
                     element.Slots["tickOrientation"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Literal = tickOrientation } };
                 P("tickAngleDeg", 0);
                 P("tickDirection", 1); P("labelDirection", 1); P("valueDirection", 1);
-                P("labelGapDeg", 0.45); P("fontScale", 1.0);
+                P("labelGapDeg", 0.45); P("labelOffsetDeg", 0); P("fontScale", 1.0);
                 P("tickLineWidth", NumValue(unit, "lineWidth", 1.6) * 0.7);
                 P("valueGapDeg", 1.8); P("valueFontScale", 1.25);
                 P("valueBoxLineWidth", NumValue(unit, "lineWidth", 1.6) * 1.15);

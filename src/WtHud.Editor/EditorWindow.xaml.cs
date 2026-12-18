@@ -1972,6 +1972,7 @@ public sealed partial class EditorWindow : System.Windows.Window
             PartParam("labelDirection", "标签方向（1 外 / -1 内）", 1);
             PartParam("valueDirection", "值框方向（1 外 / -1 内）", 1);
             PartParam("labelGapDeg", "标签外距（度）", 0.45);
+            PartParam("labelOffsetDeg", "标签径向距离（度；0=自动，覆盖标签间距）", 0);
             PartParam("valueGapDeg", "值框外距（度）", 3.0);
             PartParam("valueFontScale", "值字号倍数", 1.15);
             PartParam("perspective", "近大远小强度（0..0.6）", 0.25);
