@@ -6521,7 +6521,7 @@ public static partial class Program
         if (variant == "speed") { opt.OverspeedAlert = true; opt.OnlyAlerts = true; opt.ForceTransitVisible = true; }
         if (variant == "stall") { opt.StallWarnLevel = 2; opt.ForceTransitVisible = true; }
         if (variant == "stallaoa") { opt.StallWarnLevel = 2; opt.AoaWarnAlert = true; opt.OnlyAlerts = true; opt.ForceTransitVisible = true; }
-        if (variant == "bingo") { opt.BingoFuelAlert = true; opt.ForceTransitVisible = true; }
+        if (variant == "bingo") { opt.BingoFuelAlert = true; opt.ForceTransitVisible = true; opt.EnduranceSeconds = 110; }
         if (variant == "warnings")
         {
             // 告警全开动态样张：失速/超速/PullUp/SinkRate/AOA/Bingo/Edge 一次全亮。

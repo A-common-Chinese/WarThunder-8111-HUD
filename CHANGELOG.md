@@ -1,3 +1,15 @@
+## Unreleased — FFR 构型提示 v5.2 + 燃油环低续航告警
+
+- `sci.config`（仍 21 units）：
+  - `减速板` 标签/引线按红线重画：标签移到左中下（右对齐，右缘 x≈215 / y≈623）；引线 `(-6.55,-0.05)→(-4.42,-0.05)→(-3.33,1.84)→(-0.18,1.86)`（水平→斜下→水平到中央减速板左下缘）。
+  - 整个模块**上移+右移**：`offset (-21.0,+18.8)` → `(-20.0,+16.5)`；图标中心 `(320,624)` 与右侧燃油表中心 y=624 对齐（`sci.fuel` offsetY=16.5）；整组约 x≈170–356 / y≈551–674px，仍避开游戏自身文字（x≥372）/AHRS。
+  - 起落架/襟翼标签与引线相对位置不变；三条引线互不交叉。三态颜色/闪烁不变。
+- **`sci.fuel` 低续航（低于设置内燃料告警时间）告警**：
+  - 触发：`alert_bingo`（`EnduranceSeconds >= 0 && EnduranceSeconds < bingoFuelSeconds`，默认 180s，可在设置中调整）且 `show_alert_bingo` 开启。
+  - 视觉（按用户补充“只让蓝色内圈变色闪烁”收窄）：**仅内圈 `sci.fuel.inner`、内圈描边 `rim.inner`、时间数字 `time`** 由青变红 `#FFFF3B3B`，并以 2.5Hz 闪烁（`animationMode=blink`、`animationSpeed=2.5`、`animationMin=0.2`、`animationMax=1`、`animationGate=(show_alert_bingo && alert_bingo)`）；**白色外圈 `outer`、外描边 `rim.outer`、黄色指针 `marker`、`TIME` 标签、燃油总量大字、`FUEL kg` 标题全部保持原色不动**（已从告警中还原）。
+  - 修复：FFR fuel 单元原本用 fixed `color` 覆盖了 `colorExpression`，已 pop `color` 让表达式生效；正常状态颜色与原来一致。
+- 预览变体：`bingo` 现设 `EnduranceSeconds=110`（1:50）以便展示有效续航时间的红色告警（`prims=986`）；渲染告警图时用 `WT_PREVIEW_ENDURANCE=110` 保证续航有效。新增 `ffr-fuel-bingo.png` / `ffr-fuel-normal.png` / `ffr-fuel-bingo-blink-off.png` 验收图；闪烁 on 红像素 557 → off 0（仅内环/时间区域），外环不变。
+
 ## Unreleased — FFR 构型提示 v5.1：按红线示意重排标签与引线
 
 - 按用户在实机截图上的红线示意重排（剪影/部件不动；21 units）：

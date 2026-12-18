@@ -862,7 +862,7 @@
         "sci.fuel": {
           "id": "sci.fuel",
           "name": "燃油环表",
-          "description": "右下角燃油环表：外圈=剩余燃油重量（0..10000 kg，当前值在正下方），内圈=剩余时间（0..60 min，当前值在正下方），中心显示 kg 数值和 mm:ss；黄三角为当前值指针；参考图风格。",
+          "description": "右下燃油环表：外圈 fuel 0..10000 kg（白）、内圈 fuel_time/60 0..60 min（青）、中央 fuel 大数字（白）、时间数字（青）、TIME、黄色指针。低续航告警（alert_bingo 且 show_alert_bingo）：仅蓝色内圈（含描边）与时间数字变红 #FFFF3B3B 并 2.5Hz 闪烁；外圈/指针/TIME/大数字保持原色。",
           "kind": "units",
           "feature": "",
           "parameters": {},
@@ -992,9 +992,14 @@
                 "glowWidth": "2.0",
                 "glowAlpha": "0.13",
                 "glowLayers": "2",
-                "visibleExpression": "fuel_time >= 0"
-              },
-              "color": "#F83AD8E8"
+                "visibleExpression": "fuel_time >= 0",
+                "colorExpression": "(show_alert_bingo && alert_bingo) ? '#FFFF3B3B' : '#F83AD8E8'",
+                "animationMode": "blink",
+                "animationSpeed": "2.5",
+                "animationMin": "0.2",
+                "animationMax": "1",
+                "animationGate": "(show_alert_bingo && alert_bingo)"
+              }
             },
             {
               "id": "sci.fuel.marker",
@@ -1072,9 +1077,14 @@
                 "textExpression": "fuel_time_text",
                 "fontScale": "0.85",
                 "align": "center",
-                "fontWeight": "Bold"
-              },
-              "color": "#F83AD8E8"
+                "fontWeight": "Bold",
+                "colorExpression": "(show_alert_bingo && alert_bingo) ? '#FFFF3B3B' : '#F83AD8E8'",
+                "animationMode": "blink",
+                "animationSpeed": "2.5",
+                "animationMin": "0.2",
+                "animationMax": "1",
+                "animationGate": "(show_alert_bingo && alert_bingo)"
+              }
             },
             {
               "id": "sci.fuel.timelabel",
@@ -1134,9 +1144,14 @@
                 "glow": "true",
                 "glowWidth": "2.0",
                 "glowAlpha": "0.13",
-                "visibleExpression": "fuel_time >= 0"
-              },
-              "color": "#F83AD8E8"
+                "visibleExpression": "fuel_time >= 0",
+                "colorExpression": "(show_alert_bingo && alert_bingo) ? '#FFFF3B3B' : '#F83AD8E8'",
+                "animationMode": "blink",
+                "animationSpeed": "2.5",
+                "animationMin": "0.2",
+                "animationMax": "1",
+                "animationGate": "(show_alert_bingo && alert_bingo)"
+              }
             }
           ]
         },
@@ -2013,7 +2028,7 @@
               "animationId": "",
               "visible": true,
               "data": {
-                "points": "-5.85,2.36; -3.75,2.36; -1.60,2.18; -0.10,1.90",
+                "points": "-6.55,-0.05; -4.42,-0.05; -3.33,1.84; -0.18,1.86",
                 "closed": "false",
                 "lineWidth": "1.2",
                 "filled": "false",
@@ -2098,8 +2113,8 @@
               "primitive": "Text",
               "placement": {
                 "anchor": "Center",
-                "offsetXDeg": -5.85,
-                "offsetYDeg": 2.36,
+                "offsetXDeg": -6.55,
+                "offsetYDeg": -0.05,
                 "scale": 1,
                 "widthDeg": 0,
                 "heightDeg": 0,
