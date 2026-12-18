@@ -1,3 +1,13 @@
+## Unreleased — FFR 构型提示按参考图重做轮廓与部件位置
+
+- 按参考图重做 `sci.config`（27 units，placement `(-20.0°, +18.8°)`）：**黑色实心俯视战机剪影**（`#E6090F16` 填充 + FFR HUD 色 `#D8F8D6FC` 描边；机身、后掠双翼、双垂尾、双喷口、座舱、中线/发动机线）；替代原线框小图标。
+- 部件按参考图位置/形状：
+  - **起落架 = 3 个方框**（绿色方框位置）：前轮在座舱中线 `(0,-2.02)`；左右主轮在翼根两侧 `(±0.58,+0.06)`；尺寸 0.42×0.58 / 0.48×0.80；
+  - **减速板 = 中央单个矩形**（黄色矩形位置）：`(0,+1.06)`，0.42×1.04；
+  - **襟翼 = 左右翼后缘长条带**（灰色矩形位置）：x 1.02..2.72、y 0.66..1.10 的外侧条带，左右镜像。
+- 连线/标签重排：三条引线从减速板右侧/右主轮/右襟翼连到右侧三行标签（x≈378px）；三态语义不变：收起=FFR HUD 同色 `#F8D6FCF4`、移动=黄 `#FFFFD24A` + `… ....` 2.5Hz 闪烁、展开=绿 `#FF5CFF8F` 常亮；状态变量不变（`gear_*/flaps_*/airbrake_*`）。只参考参考图的黑色轮廓与部件位置，不复制其 AI 文字/配色/水印。
+- 预览 `ffr-cfg-crop.png`、`ffr-airfield-est/aim.png`、`ffr-cfg-gear/cfgtransit/all.png` 已刷新；部署 test 目录（11/11）。验证：projectvalidate（FFR 独立 21 条既有控制变量告警不变，sci.config 无新增错误）、preview est/aim/gear/cfgtransit/all 正常、闪烁 on/off、selftest 887/887。
+
 ## Unreleased — FFR 构型提示配色修正
 
 - `sci.config` 收起（一般状态）颜色由蓝 `#FF4DA6FF` 改为 **与 FFR HUD 相同的 `#F8D6FCF4`**（FFR 主体 HUD 色）；轮廓描边改为 `#D8F8D6FC`；移动黄 `#FFFFD24A` / 展开绿 `#FF5CFF8F` 不变。预览与 README 同步。
