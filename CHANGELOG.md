@@ -1,3 +1,11 @@
+## Unreleased — 续航系数移入 数值
+
+- `row.endurance`（续航系数）从 显示 → 显示参数 移到 **数值 → 续航**（新二级页，单行）；显示参数剩 FOV、垂直偏移、俯仰梯偏移、光标洞 X/Y/半径。
+- 数值入口：告警阈值、续航。
+- `IsCurrentTree` 增加 `mfdp.values.endurance` 与「显示参数不含 endurance」判断；旧文档自动重建迁移（保留行对象/覆盖/动态页/自定义页，幂等）。
+- test data 迁移为 40 页 / 223 项；备份 `backup-mfd-ia-20261218/before-endurance-move/`；预览 `mfd-ia-values.png` 待更新。
+- 验证：selftest 880/880；mcp-smoke PASS；不打包。
+
 ## Unreleased — FFR-41MR（雪风）新增瞄准布局
 
 - **瞄准时（右键瞄准 / Z，`aim_blend` 0→1）**：

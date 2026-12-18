@@ -3956,6 +3956,8 @@ public static partial class Program
                 && officialDoc.FindPage("mfdp.display.nav")!.Items.Any(i => i.ControlId == "show_splash")
                 && officialDoc.FindPage("mfdp.display.units")!.Items.Any(i => i.LabelKey == "row.speedUnit")
                 && officialDoc.FindPage("mfdp.display.params")!.Items.Any(i => i.LabelKey == "row.fov")
+                && officialDoc.FindPage("mfdp.display.params")!.Items.All(i => i.LabelKey != "row.endurance")
+                && officialDoc.FindPage("mfdp.values.endurance")!.Items.Any(i => i.LabelKey == "row.endurance")
                 && officialDoc.FindPage("mfdp.display.calibration")!.Items.Any(i => i.LabelKey == "row.rollCoupleMode")
                 && officialDoc.FindPage("mfdp.display.switches")!.Items.Any(i => i.LabelKey == "row.aimRmb")
                 && officialDoc.FindPage("mfdp.display.heading")!.Items.Any(i => i.LabelKey == "row.tapeRadar")
@@ -3994,7 +3996,7 @@ public static partial class Program
                 && formTurnPage.Items.Any(i => i.LabelKey == "row.turnG")
                 && officialDoc.FindPage("mfdp.display.switches")!.Items.All(i => i.LabelKey != "row.formationOnly")
                 && officialDoc.FindPage("mfdp.values.alerts") is not null
-                && officialDoc.FindPage("page.values")!.Items.Count == 1);
+                && officialDoc.FindPage("page.values")!.Items.Count == 2);
             var oldIa = new HudPageDocument { Id = "000000000000.00000000" };
             oldIa.Pages.Add(new HudPageRecord { Id = "page.quick", TitleKey = "page.quick", TitleText = "快捷", MenuKey = "page.quick" });
             oldIa.Pages.Add(new HudPageRecord
