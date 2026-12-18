@@ -5363,6 +5363,60 @@ public static partial class Program
             && denseTickLines.Any(p => Math.Abs(p.Points[0].Y - 155.5) < 2)
             && denseTickLines.Any(p => Math.Abs(p.Points[0].Y - 540) < 2));
 
+        // Resolution independence: RingTape pixel values (deflectionPx, tick widths, glow) are
+        // authored on the 1280x720 design canvas and must scale with PxPerDeg/ReferencePxPerDeg.
+        // Before the fix deflectionPx stayed absolute (64px) while radiusDeg scaled, so at
+        // 2560x1440 / the live overlay the rings became tall, narrow combs.
+        HudUnit ScaledRingUnit() => new()
+        {
+            Id = "ring.scale.test", Source = "selftest.ring", Role = HudUnitRole.Readout,
+            Primitive = HudUnitPrimitive.RingTape,
+            Placement = new HudUnitPlacement { Anchor = HudAnchor.Center },
+            Data = new Dictionary<string, HudValue>
+            {
+                ["radiusDeg"] = HudValue.FromNumber(12), ["deflectionPx"] = HudValue.FromNumber(64),
+                ["visibleStartDeg"] = HudValue.FromNumber(0), ["visibleEndDeg"] = HudValue.FromNumber(360),
+                ["currentAngleDeg"] = HudValue.FromNumber(0), ["value"] = HudValue.FromNumber(0),
+                ["tickStep"] = HudValue.FromNumber(90), ["labelStep"] = HudValue.FromNumber(90),
+                ["majorTickStep"] = HudValue.FromNumber(90), ["tickLenDeg"] = HudValue.FromNumber(0.9),
+                ["majorTickLenDeg"] = HudValue.FromNumber(1.25), ["tickHorizontal"] = HudValue.FromBool(false),
+                ["tickOrientation"] = HudValue.FromText("radial"), ["tickDirection"] = HudValue.FromNumber(1),
+                ["labelDirection"] = HudValue.FromNumber(1), ["showSpine"] = HudValue.FromBool(true),
+                ["showTicks"] = HudValue.FromBool(true), ["showLabels"] = HudValue.FromBool(false),
+                ["showValue"] = HudValue.FromBool(false), ["hideCurrentLabel"] = HudValue.FromBool(false),
+                ["glow"] = HudValue.FromBool(false), ["lineWidth"] = HudValue.FromNumber(2.2),
+                ["tickLineWidth"] = HudValue.FromNumber(1.6),
+            },
+        };
+        HudPresentationContext ScaleCtx(double w, double h, double px) => new()
+        {
+            WidthPx = w, HeightPx = h, PxPerDeg = px, ReferencePxPerDeg = 16,
+            FontSize = 16 * px / 16, LineWidth = 2.2, Color = new HudColor(255, 255, 255),
+        };
+        var previewScalePrims = new List<HudPrim>();
+        var hiScalePrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { ScaledRingUnit() }, ScaleCtx(1280, 720, 16), previewScalePrims);
+        new HudPresentationLayer().Present(new[] { ScaledRingUnit() }, ScaleCtx(2560, 1440, 32), hiScalePrims);
+        static (double MinX, double MaxX, double MinY, double MaxY) PrimBounds(List<HudPrim> ps)
+        {
+            var xs = ps.SelectMany(p => p.Points).Select(q => q.X).ToList();
+            var ys = ps.SelectMany(p => p.Points).Select(q => q.Y).ToList();
+            return (xs.Min(), xs.Max(), ys.Min(), ys.Max());
+        }
+        var pBounds = PrimBounds(previewScalePrims);
+        var hBounds = PrimBounds(hiScalePrims);
+        var previewTick = previewScalePrims.First(p => p.SlotId.EndsWith(".tick", StringComparison.Ordinal));
+        var hiTick = hiScalePrims.First(p => p.SlotId.EndsWith(".tick", StringComparison.Ordinal));
+        double PreviewLen() => Math.Sqrt(Math.Pow(previewTick.Points[1].X - previewTick.Points[0].X, 2) + Math.Pow(previewTick.Points[1].Y - previewTick.Points[0].Y, 2));
+        double HiLen() => Math.Sqrt(Math.Pow(hiTick.Points[1].X - hiTick.Points[0].X, 2) + Math.Pow(hiTick.Points[1].Y - hiTick.Points[0].Y, 2));
+        Check("ringTape: pixel geometry scales with resolution (1280×720 design canvas → 2560×1440)",
+            Math.Abs((hBounds.MaxX - hBounds.MinX) / (pBounds.MaxX - pBounds.MinX) - 2) < 0.02
+            && Math.Abs((hBounds.MaxY - hBounds.MinY) / (pBounds.MaxY - pBounds.MinY) - 2) < 0.02
+            && Math.Abs(hiTick.Width / previewTick.Width - 2) < 0.02
+            && Math.Abs(HiLen() / PreviewLen() - 2) < 0.02
+            && Math.Abs((hBounds.MinX + hBounds.MaxX) / 2 - 2 * (pBounds.MinX + pBounds.MaxX) / 2) < 0.1
+            && Math.Abs((hBounds.MinY + hBounds.MaxY) / 2 - 2 * (pBounds.MinY + pBounds.MaxY) / 2) < 0.1);
+
         var leftLabelPrims = new List<HudPrim>();
         HudDraw.RingTape(leftLabelPrims, new HudRingTapeSpec
         {

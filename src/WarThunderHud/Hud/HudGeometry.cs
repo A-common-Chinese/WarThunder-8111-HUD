@@ -928,6 +928,7 @@ public sealed class HudGeometry
             case "ringTape":
             {
                 // Upright pseudo-3D ring tape; shares the same projection as the 1.0 RingTape unit.
+                var design = c.PxDeg / 16.0;
                 var ringPrims = new List<HudPrim>();
                 WtHud.Engine.HudDraw.RingTape(ringPrims, new WtHud.Engine.HudRingTapeSpec
                 {
@@ -938,13 +939,13 @@ public sealed class HudGeometry
                     CenterX = px,
                     CenterY = py,
                     RadiusPx = Math.Max(1, radius),
-                    DeflectionPx = Param("deflectionPx", 64),
+                    DeflectionPx = Param("deflectionPx", 64) * design,
                     VisibleStartDeg = Param("visibleStartDeg", 0),
                     VisibleEndDeg = Param("visibleEndDeg", 360),
                     CurrentAngleDeg = Param("currentAngleDeg", 30),
                     ValueAngleDeg = HasParam("valueAngleDeg") ? Param("valueAngleDeg", 30) : double.NaN,
-                    ValueOffsetXPx = Param("valueOffsetX", 0),
-                    ValueOffsetYPx = Param("valueOffsetY", 0),
+                    ValueOffsetXPx = Param("valueOffsetX", 0) * design,
+                    ValueOffsetYPx = Param("valueOffsetY", 0) * design,
                     AnglePerUnitDeg = Param("anglePerUnitDeg", 1.0),
                     TickStep = Param("tickStep", 15),
                     LabelStep = Param("labelStep", 45),
@@ -952,8 +953,8 @@ public sealed class HudGeometry
                     TickLenPx = Param("tickLenDeg", 0.55) * c.PxDeg,
                     MajorTickLenPx = Param("majorTickLenDeg", 0.95) * c.PxDeg,
                     EmphasisTickLenPx = Param("emphasisTickLenDeg", 0) * c.PxDeg,
-                    MajorTickLineWidth = Param("majorTickLineWidth", 0),
-                    EmphasisTickLineWidth = Param("emphasisTickLineWidth", 0),
+                    MajorTickLineWidth = Param("majorTickLineWidth", 0) * design,
+                    EmphasisTickLineWidth = Param("emphasisTickLineWidth", 0) * design,
                     EmphasisTickStep = Param("emphasisTickStep", 0),
                     EmphasisCount = (int)Math.Round(Param("emphasisCount", 4)),
                     EmphasisGapDeg = Param("emphasisGapDeg", 2.0),
@@ -972,8 +973,8 @@ public sealed class HudGeometry
                         "right" => HudAlign.Right,
                         _ => HudAlign.Center,
                     },
-                    LineWidth = lineWidth,
-                    TickLineWidth = Param("tickLineWidth", lineWidth * 0.7),
+                    LineWidth = lineWidth * design,
+                    TickLineWidth = Param("tickLineWidth", lineWidth * 0.7) * design,
                     Color = color,
                     ModuleId = moduleId,
                     SlotId = element is null ? "value" : partId + ".shape",
@@ -985,11 +986,11 @@ public sealed class HudGeometry
                     HideCurrentLabel = Param("hideCurrentLabel", 1) > 0.5,
                     ValueGapPx = Param("valueGapDeg", 1.8) * c.PxDeg,
                     ValueFontSize = fontSize * Param("valueFontScale", 1.15),
-                    ValueBoxLineWidth = Param("valueBoxLineWidth", lineWidth * 1.15),
+                    ValueBoxLineWidth = Param("valueBoxLineWidth", lineWidth * 1.15) * design,
                     Perspective = Param("perspective", 0.25),
                     FarFade = Param("farFade", 0.45),
                     Glow = Param("glow", 1) > 0.5,
-                    GlowWidth = Param("glowWidth", 4.2),
+                    GlowWidth = Param("glowWidth", 4.2) * design,
                     GlowAlpha = Param("glowAlpha", 0.16),
                     GlowLayers = (int)Math.Round(Param("glowLayers", 2)),
                 });
@@ -3274,7 +3275,6 @@ public sealed class HudGeometry
         _ = pxDeg;
     }
 }
-
 
 
 

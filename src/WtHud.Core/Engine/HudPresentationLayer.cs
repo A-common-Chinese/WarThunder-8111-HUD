@@ -12,6 +12,10 @@ public sealed class HudPresentationContext
     public double WidthPx { get; init; }
     public double HeightPx { get; init; }
     public double PxPerDeg { get; init; } = 1;
+    /// <summary>Px-per-degree of the 1280x720 design canvas (720 / VerticalFovDeg, normally 16).
+    /// Pixel-valued fields such as RingTape.deflectionPx are authored in design pixels and scaled
+    /// by PxPerDeg / ReferencePxPerDeg so ring proportion is identical at every resolution.</summary>
+    public double ReferencePxPerDeg { get; init; } = 16;
     public HudColor Color { get; init; } = new(255, 255, 255);
     public double LineWidth { get; init; } = 1;
     public double FontSize { get; init; } = 14;
@@ -492,6 +496,7 @@ public sealed class HudPresentationLayer
                                     HudPresentationContext context, double x, double y)
     {
         var px = context.PxPerDeg;
+        var designScale = px / Math.Max(1e-6, context.ReferencePxPerDeg);
         var placementScale = EffectiveScale(unit.Placement, context);
         var radius = UnitValue(unit, "radiusDeg", 12) * px * placementScale;
         if (radius <= 0) return;
@@ -513,7 +518,7 @@ public sealed class HudPresentationLayer
             "right" => HudAlign.Right,
             _ => HudAlign.Center,
         };
-        var lineWidth = UnitValue(unit, "lineWidth", context.LineWidth);
+        var lineWidth = UnitValue(unit, "lineWidth", context.LineWidth / designScale) * designScale;
         var currentAngle = UnitValue(unit, "currentAngleDeg", 30);
         var rotationDeg = UnitValue(unit, "rotationDeg", 0);
         if (unit.Data.TryGetValue("rotationExpression", out var rotationExpr) && context.Eval is not null
@@ -536,7 +541,7 @@ public sealed class HudPresentationLayer
             CenterX = x,
             CenterY = y,
             RadiusPx = radius,
-            DeflectionPx = UnitValue(unit, "deflectionPx", 64) * placementScale,
+            DeflectionPx = UnitValue(unit, "deflectionPx", 64) * designScale * placementScale,
             VisibleStartDeg = UnitValue(unit, "visibleStartDeg", 0),
             VisibleEndDeg = UnitValue(unit, "visibleEndDeg", 360),
             CurrentAngleDeg = currentAngle,
@@ -547,8 +552,8 @@ public sealed class HudPresentationLayer
             TickLenPx = UnitValue(unit, "tickLenDeg", 0.55) * px * placementScale,
             MajorTickLenPx = UnitValue(unit, "majorTickLenDeg", 0.95) * px * placementScale,
             EmphasisTickLenPx = UnitValue(unit, "emphasisTickLenDeg", 0) * px * placementScale,
-            MajorTickLineWidth = UnitValue(unit, "majorTickLineWidth", 0),
-            EmphasisTickLineWidth = UnitValue(unit, "emphasisTickLineWidth", 0),
+            MajorTickLineWidth = UnitValue(unit, "majorTickLineWidth", 0) * designScale,
+            EmphasisTickLineWidth = UnitValue(unit, "emphasisTickLineWidth", 0) * designScale,
             EmphasisTickStep = UnitValue(unit, "emphasisTickStep", 0),
             EmphasisCount = (int)Math.Round(UnitValue(unit, "emphasisCount", 4)),
             EmphasisGapDeg = UnitValue(unit, "emphasisGapDeg", 2.0),
@@ -559,14 +564,14 @@ public sealed class HudPresentationLayer
             LabelDirection = (int)Math.Round(UnitValue(unit, "labelDirection", 1)),
             ValueDirection = (int)Math.Round(UnitValue(unit, "valueDirection", 1)),
             ValueAngleDeg = unit.Data.ContainsKey("valueAngleDeg") ? UnitValue(unit, "valueAngleDeg", currentAngle) : double.NaN,
-            ValueOffsetXPx = UnitValue(unit, "valueOffsetX", 0) * placementScale,
-            ValueOffsetYPx = UnitValue(unit, "valueOffsetY", 0) * placementScale,
+            ValueOffsetXPx = UnitValue(unit, "valueOffsetX", 0) * designScale * placementScale,
+            ValueOffsetYPx = UnitValue(unit, "valueOffsetY", 0) * designScale * placementScale,
             LabelGapPx = UnitValue(unit, "labelGapDeg", 0.45) * px * placementScale,
             FontSize = context.FontSize * UnitValue(unit, "fontScale", 0.95),
             LabelFormat = UnitText(unit, "labelFormat", "0"),
             LabelAlign = labelAlign,
             LineWidth = lineWidth,
-            TickLineWidth = UnitValue(unit, "tickLineWidth", lineWidth * 0.7),
+            TickLineWidth = UnitValue(unit, "tickLineWidth", lineWidth * 0.7 / designScale) * designScale,
             Color = EffectiveColor(unit, context),
             ModuleId = unit.Source,
             SlotId = unit.Id,
@@ -578,11 +583,11 @@ public sealed class HudPresentationLayer
             HideCurrentLabel = !unit.Data.TryGetValue("hideCurrentLabel", out var hideCurrent) || hideCurrent.AsBool(),
             ValueGapPx = UnitValue(unit, "valueGapDeg", 1.8) * px * placementScale,
             ValueFontSize = context.FontSize * UnitValue(unit, "valueFontScale", 1.15),
-            ValueBoxLineWidth = UnitValue(unit, "valueBoxLineWidth", lineWidth * 1.15),
+            ValueBoxLineWidth = UnitValue(unit, "valueBoxLineWidth", lineWidth * 1.15 / designScale) * designScale,
             Perspective = UnitValue(unit, "perspective", 0.25),
             FarFade = UnitValue(unit, "farFade", 0.45),
             Glow = unit.Data.TryGetValue("glow", out var glow) && glow.AsBool(),
-            GlowWidth = UnitValue(unit, "glowWidth", 4.2),
+            GlowWidth = UnitValue(unit, "glowWidth", 4.2) * designScale,
             GlowAlpha = UnitValue(unit, "glowAlpha", 0.16),
             GlowLayers = (int)Math.Round(UnitValue(unit, "glowLayers", 2)),
         });

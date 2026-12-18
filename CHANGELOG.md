@@ -1,3 +1,9 @@
+## Unreleased — RingTape 随分辨率等比缩放 + 草稿实机适配
+
+- **实机诡异根因**：`RingTape.deflectionPx`（以及线宽/发光宽度/valueOffset）是 1280×720 设计像素，却未按分辨率缩放；`radiusDeg` 随 `PxPerDeg` 放大后，在 2730×1536 / 4K overlay 上环变得又高又窄（速度/高度像单列梳子、俯仰梯变窄），2560×1440 预览可复现。
+- 修复：`HudPresentationContext` 新增 `ReferencePxPerDeg`（`HudProjectRenderer` 设为 `720/VerticalFovDeg`，标准 16）；`AddRingTape` 以 `designScale = PxPerDeg / ReferencePxPerDeg` 缩放 `deflectionPx`、`valueOffsetX/Y`、`lineWidth/tickLineWidth/major/emphasis/valueBoxLineWidth`、`glowWidth`；legacy `HudGeometry.ringTape` 以 `c.PxDeg/16` 同等缩放。1280×720 下 designScale=1，预览不变；2560×1440/2730×1536 下环比例与 720p 预览一致。
+- 草稿：高度环 `min/max` 由 3300/3900 放宽为 **0/30000**（实机高度 4712 时原范围外导致右环整个消失）；速度环 0/3000。新增 `IAS` / `ALT` / `HDG` 小标签；顶部环可见角 240°→**180°**（0..180）；已再次 apply 进当前 data。
+- 验证：selftest 826/826（新增 1280→2560 几何/线宽/刻度长/发光尺寸 2× 断言）；2560×1440 预览 `preview-2560-after.png`、2730×1536 applied 数据预览 `preview-applied-2730.png` 比例正常；HUD 重启加载 6/6。
 ## Unreleased — RingTape 水平刻度顶点自动减密（恢复密集刻度）
 
 - `HudRingTape` 水平刻度模式新增长/窄环顶点自动减密：只对同侧纵向间距 <3px 的**次刻度**跳过，主刻度/标签刻度始终保留；不改变刻度映射与角度，只去掉上下顶点会叠线的个别次刻度。`tickOrientation=radial/tangent/angle` 不受影响。
