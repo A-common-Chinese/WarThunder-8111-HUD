@@ -197,9 +197,9 @@ internal sealed class DraftStore
     public static readonly Dictionary<string, string[]> KnownDataKeys = new(StringComparer.OrdinalIgnoreCase)
     {
         ["Text"] = new[] { "textExpression", "fontScale", "align", "fontWeight", "fontFamily", "italic", "color", "visibleExpression", "opacity", "glow", "glowWidth", "glowAlpha", "glowLayers", "animationMode", "animationSpeed", "animationMin", "animationMax", "animationCondition" },
-        ["Line"] = new[] { "dxDeg", "dyDeg", "lineWidth", "color", "visibleExpression", "opacity", "glow", "glowWidth", "glowAlpha", "glowLayers" },
+        ["Line"] = new[] { "dxDeg", "dyDeg", "lineWidth", "rotationExpression", "offsetXExpression", "offsetYExpression", "scaleExpression", "color", "visibleExpression", "opacity", "glow", "glowWidth", "glowAlpha", "glowLayers" },
         ["Polyline"] = new[] { "points", "closed", "lineWidth", "rotationExpression", "offsetXExpression", "offsetYExpression", "scaleExpression", "dashDeg", "gapDeg", "filled", "color", "visibleExpression", "opacity", "glow", "glowWidth", "glowAlpha", "glowLayers" },
-        ["Circle"] = new[] { "radiusDeg", "lineWidth", "filled", "color", "visibleExpression", "opacity", "glow", "glowWidth", "glowAlpha", "glowLayers" },
+        ["Circle"] = new[] { "radiusDeg", "lineWidth", "filled", "rotationExpression", "offsetXExpression", "offsetYExpression", "scaleExpression", "color", "visibleExpression", "opacity", "glow", "glowWidth", "glowAlpha", "glowLayers" },
         ["Box"] = new[] { "halfWidthDeg", "halfHeightDeg", "lineWidth", "filled", "color", "visibleExpression", "opacity", "glow", "glowWidth", "glowAlpha", "glowLayers" },
         ["Bracket"] = new[] { "halfWidthDeg", "halfHeightDeg", "lineWidth", "color", "visibleExpression", "opacity", "glow", "glowWidth", "glowAlpha", "glowLayers" },
         ["Marker"] = new[] { "onTape", "direction", "color", "visibleExpression", "opacity", "glow", "glowWidth", "glowAlpha", "glowLayers" },

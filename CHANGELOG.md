@@ -1,3 +1,9 @@
+## Unreleased — 草稿加入 FPM（淡薄荷色）+ 关闭旧引擎 FPM 叠画
+
+- 草稿新增 `sci.fpm` 模块（order 145，Center）与 placement：沿用旧 FPM 形状（r=0.72° 圆 + 左右水平线 + 顶部短竖线），位置表达式 `x=-aos`、`y=aoa - 1.8`（旧 LayoutOffsetY 1.8），颜色改为 HUD 主色 **#F8D6FCF4**；glow 2.0/0.12。
+- 草稿 `hud-features.json` 设 `features.fpm=false`，关闭旧引擎 FPM，避免与自定义 FPM 重影；导出/apply 作为 extra 一并写入。
+- MCP `KnownDataKeys`：`Line`/`Circle` 增加 `rotationExpression`、`offsetXExpression`、`offsetYExpression`、`scaleExpression`（引擎 `EffectivePlacement` 本就支持 data 表达式键），消除 validate 警告。
+- 验证：草稿 validate errors/warnings 空；预览 prims=554，FPM 在 W 上方偏左（aoa=5.2/aos=1.1）；apply → 备份 `backup-mcp-20261218-145339`；HUD PID 25020，6/6。
 ## Unreleased — RingTape 标签径向距离 labelOffsetDeg + 俯仰梯/滚转指示器/左右环对位
 
 - `RingTape` 新增 `labelOffsetDeg`（可选，>0 覆盖 `maxTickLen+labelGapDeg`）：直接指定标签离环点的径向距离；`HudGeometry`、Converter/Bridge、Inspector、KnownDataKeys、guide 同步。用于俯仰梯 5° 强调刻度较长时把标签拉近环，防止与外移后的侧环标签相撞。
