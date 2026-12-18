@@ -30,6 +30,11 @@ public static partial class Program
     public static int Main(string[] args)
     {
         WtHud.AppPaths.EnsureInitialized();
+        // Assign the 8-digit device id at install / first portable run; later runs reuse the fixed file.
+        if (args.Length == 0 || args[0] is not ("selftest" or "help" or "mfdpreview" or "preview"))
+        {
+            try { WtHud.Bus.DeviceId.GetOrCreate(); } catch { }
+        }
         InitializeMfdRuntimeHost();
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
