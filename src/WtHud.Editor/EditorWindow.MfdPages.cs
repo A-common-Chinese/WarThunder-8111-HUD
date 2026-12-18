@@ -335,6 +335,83 @@ public sealed partial class EditorWindow
         var bindingsBtn = ToolButton("绑定/动作…");
         var unitsNav = ToolButton("HUD 单元…");
         unitsNav.Click += (_, _) => OnEngineUnits(this, new RoutedEventArgs());
+        var busRow = ToolButton("新增总线开关…");
+        var remarksBtn = ToolButton("备注…");
+        var exportMfd = ToolButton("导出 MFD…");
+        var importMfd = ToolButton("导入 MFD…");
+        var newMfd = ToolButton("新建 MFD");
+        var restoreMfd = ToolButton("恢复官方 MFD");
+        var backupsMfd = ToolButton("备份/恢复…");
+
+        void CommitCurrent()
+        {
+            ApplyFields();
+            var errs = bindingCatalog is null
+                ? document.Validate(null, knownVariables)
+                : document.Validate(bindingCatalog.KnownKeys, knownVariables);
+            if (errs.Count > 0) { SetProblems(errs); status.Foreground = EditorUi.Warning; status.Text = "校验失败：" + errs.Count + " 项"; return; }
+            SetProblems(Array.Empty<string>());
+            document.Save(path);
+        }
+        void ReloadFromDisk()
+        {
+            var reloaded = HudPageDocument.Load(path);
+            if (reloaded is null) return;
+            document = reloaded;
+            selectedPageId = document.Pages.FirstOrDefault()?.Id;
+            selectedItemId = null;
+            RebuildTree(selectedPageId, null);
+        }
+        busRow.Click += (_, _) =>
+        {
+            if (string.IsNullOrWhiteSpace(selectedPageId) || document.FindPage(selectedPageId) is null)
+            {
+                MessageBox.Show(window, "先在左侧选择一个页面。", "新增总线开关", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            CommitCurrent();
+            if (AddBusControlRow(window, document, selectedPageId, s => status.Text = s))
+            {
+                document.Save(path);
+                ReloadFromDisk();
+            }
+        };
+        remarksBtn.Click += (_, _) =>
+        {
+            CommitCurrent();
+            EditBusRemarks(window, document, s => status.Text = s);
+            ReloadFromDisk();
+        };
+        exportMfd.Click += (_, _) =>
+        {
+            CommitCurrent();
+            ExportMfdDocument(window, document, s => status.Text = s);
+        };
+        importMfd.Click += (_, _) =>
+        {
+            CommitCurrent();
+            if (ImportMfdDocument(window, document, s => status.Text = s)) ReloadFromDisk();
+        };
+        newMfd.Click += (_, _) =>
+        {
+            if (MessageBox.Show(window, "新建空白 MFD（分配新的随机根 ID；当前 MFD 会先归档到 backup-mfd-*）。继续？", "新建 MFD",
+                    MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            MfdDocumentService.NewScratch(WtHud.AppPaths.DataDirectory);
+            ReloadFromDisk();
+            status.Text = "已新建 MFD：" + MfdShortId(document);
+        };
+        restoreMfd.Click += (_, _) =>
+        {
+            if (MessageBox.Show(window, "恢复官方 MFD：当前自定义页、增量与对官方的覆盖会一起归档到 backup-mfd-*，界面回到纯官方。继续？", "恢复官方 MFD",
+                    MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            var res = MfdDocumentService.RestoreOfficial(WtHud.AppPaths.DataDirectory);
+            ReloadFromDisk();
+            status.Text = res.Message;
+        };
+        backupsMfd.Click += (_, _) =>
+        {
+            if (SelectBackupAndRestore(window, s => status.Text = s)) ReloadFromDisk();
+        };
 
         bindingsBtn.Click += (_, _) =>
         {
@@ -702,6 +779,7 @@ public sealed partial class EditorWindow
                  {
                      open, refresh, apply, save, addPage, removePage, pageMoveUp, pageMoveDown,
                      itemMoveUp, itemMoveDown, duplicate, addRow, remove, bindingsBtn, unitsNav,
+                     busRow, remarksBtn, exportMfd, importMfd, newMfd, restoreMfd, backupsMfd,
                  })
             toolbar.Children.Add(button);
         toolbar.Children.Add(status);
@@ -725,6 +803,7 @@ public sealed partial class EditorWindow
 
         selectedPageId = document.Pages.FirstOrDefault()?.Id;
         RebuildTree(selectedPageId, null);
+        status.Text = "ID " + MfdShortId(document);
         _mfdNavigate = (pageId, itemId) =>
         {
             selectedPageId = pageId;

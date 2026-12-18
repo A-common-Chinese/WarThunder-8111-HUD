@@ -15,6 +15,15 @@ namespace WtHud.Engine;
 public sealed class HudPageDocument
 {
     public int SchemaVersion { get; set; } = 1;
+    /// <summary>
+    /// Numeric path id: official root 000000000000.00000000; a new segment is appended only
+    /// when existing control keys change non-incrementally. Pure additions / presentation edits keep it.
+    /// </summary>
+    public string Id { get; set; } = WtHud.Bus.MfdId.OfficialRoot;
+    /// <summary>Control keys introduced by this MFD document (can also be declared by a layout bus).</summary>
+    public List<HudMfdControlRecord> Controls { get; set; } = new();
+    /// <summary>Remarks carried with this MFD for its control ids; merged into global remarks on import.</summary>
+    public Dictionary<string, string> Remarks { get; set; } = new(StringComparer.Ordinal);
     public List<HudPageRecord> Pages { get; set; } = new();
     public List<HudUserBindingRecord> Bindings { get; set; } = new();
     public List<HudUserActionRecord> Actions { get; set; } = new();
@@ -31,7 +40,14 @@ public sealed class HudPageDocument
     public static HudPageDocument? FromJson(string json) =>
         JsonSerializer.Deserialize<HudPageDocument>(json, Options);
 
-    public void Save(string path) => File.WriteAllText(path, ToJson());
+    public void Save(string path)
+    {
+        WtHud.Bus.MfdDocumentPolicy.PrepareSave(this, path);
+        File.WriteAllText(path, ToJson());
+    }
+
+    /// <summary>Write without id policy (used for backup archives).</summary>
+    public void SaveRaw(string path) => File.WriteAllText(path, ToJson());
 
     public static HudPageDocument? Load(string path) =>
         File.Exists(path) ? FromJson(File.ReadAllText(path)) : null;
@@ -133,6 +149,7 @@ public sealed class HudPageDocument
         ActionId = source.ActionId,
         SubPageId = source.SubPageId,
         EnabledWhen = source.EnabledWhen,
+        ControlId = source.ControlId,
     };
 
     public static readonly IReadOnlySet<string> KnownKinds = new HashSet<string>(StringComparer.Ordinal)
@@ -146,6 +163,15 @@ public sealed class HudPageDocument
     {
         var errors = new List<string>();
         if (SchemaVersion != 1) errors.Add("unsupported schemaVersion: " + SchemaVersion);
+        if (!WtHud.Bus.MfdId.IsValid(Id, out var idError)) errors.Add("id: " + idError);
+        var controlDefs = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var c in Controls)
+        {
+            if (string.IsNullOrWhiteSpace(c.Id)) errors.Add("control id is empty");
+            else if (!controlDefs.Add(c.Id)) errors.Add("duplicate control id: " + c.Id);
+            else if (!WtHud.Bus.HudControlBus.IsValidControlId(c.Id))
+                errors.Add("invalid control id or collides with read-only field: " + c.Id);
+        }
         var known = knownBindings is null
             ? null
             : new HashSet<string>(knownBindings, StringComparer.Ordinal);
@@ -267,11 +293,11 @@ public sealed class HudPageDocument
             case "KeyBinding":
             case "Text":
             case "Preset":
-                if (string.IsNullOrWhiteSpace(item.BindingKey))
+                if (string.IsNullOrWhiteSpace(item.BindingKey) && string.IsNullOrWhiteSpace(item.ControlId))
                     errors.Add(item.Kind + " requires bindingKey");
                 break;
             case "Number":
-                if (string.IsNullOrWhiteSpace(item.BindingKey))
+                if (string.IsNullOrWhiteSpace(item.BindingKey) && string.IsNullOrWhiteSpace(item.ControlId))
                     errors.Add("Number requires bindingKey");
                 if (!double.IsFinite(item.Step) || item.Step <= 0)
                     errors.Add("Number step must be finite and > 0");
@@ -279,7 +305,7 @@ public sealed class HudPageDocument
                     errors.Add("Number min/max must be finite and min <= max");
                 break;
             case "Enum":
-                if (string.IsNullOrWhiteSpace(item.BindingKey))
+                if (string.IsNullOrWhiteSpace(item.BindingKey) && string.IsNullOrWhiteSpace(item.ControlId))
                     errors.Add("Enum requires bindingKey");
                 if (item.Choices is null || item.Choices.Length == 0)
                     errors.Add("Enum requires choices");
@@ -359,6 +385,18 @@ public sealed class HudPageItemRecord
     public string? ActionId { get; set; }
     public string? SubPageId { get; set; }
     public string? EnabledWhen { get; set; }
+    /// <summary>Bus control id bound to this row (custom page rows or overrides of built-in rows).</summary>
+    public string? ControlId { get; set; }
+}
+
+public sealed class HudMfdControlRecord
+{
+    public string Id { get; set; } = "";
+    public string Type { get; set; } = "toggle";
+    public System.Text.Json.Nodes.JsonNode? Default { get; set; }
+    public string? Parent { get; set; }
+    public string Scope { get; set; } = "project";
+    public string? Remark { get; set; }
 }
 
 

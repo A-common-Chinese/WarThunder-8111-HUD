@@ -636,6 +636,20 @@ public sealed class HudConfig
 
     public static HudConfig Load()
     {
+        // 1.0 control layer: hud-bus.json is authoritative. On first 1.0 load with old files,
+        // LoadOrCreate migrates hud-config.json / hud-features.json once (backing them up).
+        var dataDir = WtHud.AppPaths.DataDirectory;
+        var bus = WtHud.Bus.HudControlBus.LoadOrCreate(dataDir);
+        if (File.Exists(WtHud.Bus.HudControlBus.PathFor(dataDir)))
+        {
+            var fromBus = WtHud.Bus.HudControlBus.BuildConfig(bus);
+            if (fromBus.FormationModel < 3)
+            {
+                fromBus.MigrateFormation();
+                fromBus.Save();
+            }
+            return fromBus;
+        }
         var path = PathFor();
         if (!File.Exists(path))
         {
@@ -769,7 +783,33 @@ public sealed class HudConfig
         FormationUpM = FormationCustomUpM;
     }
 
-    public SaveResult Save() => SaveTo(PathFor());
+    /// <summary>
+    /// 1.0: writes hud-bus.json (authoritative); legacy hud-config.json is no longer written.
+    /// SaveTo(path) remains for migration/tests that need a raw legacy file.
+    /// </summary>
+    public SaveResult Save()
+    {
+        try
+        {
+            var dataDir = WtHud.AppPaths.DataDirectory;
+            var bus = WtHud.Bus.HudControlBus.LoadOrCreate(dataDir);
+            WtHud.Bus.HudControlBus.SyncFromConfig(bus, this);
+            WtHud.Bus.HudControlBus.Save(bus, dataDir);
+            return SaveResult.Success;
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return new SaveResult(false, SaveError.Access, ex.Message);
+        }
+        catch (IOException ex)
+        {
+            return new SaveResult(false, SaveError.Busy, ex.Message);
+        }
+        catch (Exception ex)
+        {
+            return new SaveResult(false, SaveError.Other, ex.Message);
+        }
+    }
 
     /// <summary>保存失败的原因，只够用来给用户一句短话 —— 完整异常在 <see cref="SaveResult.Detail"/>。</summary>
     public enum SaveError

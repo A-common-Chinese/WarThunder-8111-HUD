@@ -57,6 +57,8 @@ public sealed class HudProjectLayoutFile
     [JsonPropertyName("groups")] public Dictionary<string, HudGroupDef> Groups { get; set; } = new();
     [JsonPropertyName("profiles")] public List<HudProfileDef> Profiles { get; set; } = new();
     [JsonPropertyName("placements")] public List<HudPlacementDef> Placements { get; set; } = new();
+    /// <summary>Optional control-bus config (scope, bindings, parent hierarchy); exported with the layout.</summary>
+    [JsonPropertyName("bus")] public WtHud.Bus.HudLayoutBusConfig? Bus { get; set; }
 }
 
 public sealed class HudPlacementDef

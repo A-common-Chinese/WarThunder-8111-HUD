@@ -41,6 +41,12 @@ configs/styles/FFR-41MR/preview.png
 - 告警变量由引擎 `HudRuntimeState` 填入，触发阈值/延时与老版本共用同一评估器（超速 IAS/Mach、AOA、失速 L1/L2、下降率 `SinkRateAlert = !PullUpAlert && sinkNow`）。
 - 与老 HUD 的显示差异：本布局为**常亮变色，不闪烁**；失速 L1 也变红（老 HUD 文字 L1 为琥珀、L2 红）；SINK RATE 按用户要求也用红色（老文字为琥珀）。详见 `docs/1.0-acceptance.md` §47。
 
+## 总线联动（hud-bus / MFD 页）
+
+- 布局 `bus`：`hud_master`（总开关，target `layout`）→ `show_fpm`→`sci.fpm`、`show_pitch_ladder`→`sci.pitch` + `unit:sci.horizon.`、`ffr_fuel_show`→`sci.fuel`、`ffr_heading_show`→`sci.heading`；父关子失效、子不改父。
+- 自定义 MFD 页 `ffr-41mr`（增量、官方根 ID `000000000000.00000000`）：FFR 总开关 / FPM 显示 / 俯仰梯 / 燃油环表 / 航向环，全部绑定总线控件。
+- 备注全局 `hud-bus-remarks.json`；项目导出经 layout.bus.remarks 携带并合并。
+
 ## MFD 联动
 
 - **生效**：MFD「HUD 显示」→ **FPM** 开关（隐藏 `sci.fpm`）；**俯仰梯** 开关（隐藏 `sci.pitch` 与 `sci.horizon`，W 不动）；HUD 总开关 / 座舱 / 机头 / 地面隐藏等全局开关。

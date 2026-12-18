@@ -2459,6 +2459,21 @@ public static partial class Program
             opt.SinkRateAlert = !pullUpNow && sinkNow;
             opt.ShowPitchLadder = cfg.ShowPitchLadder;
             opt.ShowFpm = cfg.ShowFpm;
+            // 1.0 control bus: effective toggle values (parent AND child) drive the legacy opt
+            // flags too, so MFD bus pages and built-in display rows share one state.
+            try
+            {
+                var bus = WtHud.Bus.HudControlBus.LoadOrCreate(WtHud.AppPaths.DataDirectory);
+                if (liveProject is not null)
+                    WtHud.Bus.HudControlBus.ApplyLayoutBus(bus, liveProject.Layout.Bus);
+                if (bus.Controls.ContainsKey("show_fpm"))
+                    opt.ShowFpm = WtHud.Bus.HudControlBus.EffectiveBool(bus, "show_fpm");
+                if (bus.Controls.ContainsKey("show_pitch_ladder"))
+                    opt.ShowPitchLadder = WtHud.Bus.HudControlBus.EffectiveBool(bus, "show_pitch_ladder");
+                if (bus.Controls.ContainsKey("show_horizon"))
+                    opt.ShowHorizon = WtHud.Bus.HudControlBus.EffectiveBool(bus, "show_horizon");
+            }
+            catch { /* bus errors must never stop the overlay */ }
             opt.DebugShowAll = cfg.DebugShowAll;
             // 单位制：每帧同步，面板里一改立刻生效（不需要重启，和显示开关同一处理方式）。
             opt.SpeedUnit = cfg.SpeedUnits;
@@ -7766,4 +7781,3 @@ public static partial class Program
         thread.Join();
         return 0;
     }}
-

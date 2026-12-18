@@ -3698,6 +3698,214 @@ public static partial class Program
         Check("update: invalid manifest signature is rejected",
             !WtHud.Update.UpdateVerifier.VerifyManifest(new byte[] { 1, 2, 3 }, new byte[64]));
 
+        // ---- control layer: device id / numeric MFD id / bus migration / hierarchy / merge ----
+        var busTemp = Path.Combine(Path.GetTempPath(), "wthud-bus-selftest-" + Guid.NewGuid().ToString("N")[..8]);
+        var prevDeviceEnv = Environment.GetEnvironmentVariable(WtHud.Bus.DeviceId.EnvOverride);
+        try
+        {
+            Directory.CreateDirectory(busTemp);
+            Environment.SetEnvironmentVariable(WtHud.Bus.DeviceId.EnvOverride, Path.Combine(busTemp, "device.id"));
+            var dev1 = WtHud.Bus.DeviceId.GetOrCreate();
+            var dev2 = WtHud.Bus.DeviceId.GetOrCreate();
+            Check("device id: issued 8 digits and reused from fixed file",
+                dev1.Length == 8 && dev1.All(char.IsAsciiDigit) && dev1 != "00000000" && dev1 == dev2
+                && File.Exists(Path.Combine(busTemp, "device.id")));
+            File.WriteAllText(Path.Combine(busTemp, "device.id"), "bad");
+            var dev3 = WtHud.Bus.DeviceId.GetOrCreate();
+            Check("device id: invalid file is reissued", dev3.Length == 8 && dev3 != "00000000");
+
+            var segA = WtHud.Bus.MfdId.NewSegment(dev3, Array.Empty<string>());
+            var segB = WtHud.Bus.MfdId.NewSegment(dev3, new[] { segA });
+            Check("mfd id: segment is 12 random digits + dot + 8 digit device",
+                segA.Length == 21 && segA[12] == '.' && segA[13..] == dev3
+                && segA[..12].All(char.IsAsciiDigit) && segA != segB);
+            var rootId = WtHud.Bus.MfdId.NewRoot(dev3, new[] { segA, segB });
+            var child1 = WtHud.Bus.MfdId.Append(WtHud.Bus.MfdId.OfficialRoot, dev3, new[] { rootId });
+            var child2 = WtHud.Bus.MfdId.Append(child1, dev3, new[] { rootId });
+            Check("mfd id: official root, append path, modified detection",
+                WtHud.Bus.MfdId.IsOfficialRoot("000000000000.00000000")
+                && WtHud.Bus.MfdId.IsValid("000000000000.00000000", out _)
+                && WtHud.Bus.MfdId.IsValid(child2, out _)
+                && WtHud.Bus.MfdId.Segments(child2).Length == 3
+                && !WtHud.Bus.MfdId.IsModified("000000000000.00000000")
+                && WtHud.Bus.MfdId.IsModified(child1)
+                && WtHud.Bus.MfdId.Relate("000000000000.00000000", child1) == WtHud.Bus.MfdIdRelation.IncomingAncestor
+                && WtHud.Bus.MfdId.Relate(child1, child1) == WtHud.Bus.MfdIdRelation.Equal
+                && WtHud.Bus.MfdId.Relate(child2, child1) == WtHud.Bus.MfdIdRelation.Replace);
+            Check("mfd id: rejects malformed / reserved all-zero random", // reserved random part must not be generated
+                !WtHud.Bus.MfdId.IsValid("000000000000.00000000-000000000000." + dev3, out _)
+                && !WtHud.Bus.MfdId.IsValid("123", out _));
+
+            // legacy config + features -> new bus (with backup), old files not rewritten
+            var legacy = new HudConfig { ShowFpm = false, ShowPitchLadder = true, SpeedUnit = 1 };
+            File.WriteAllText(Path.Combine(busTemp, "hud-config.json"),
+                System.Text.Json.JsonSerializer.Serialize(legacy, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+            File.WriteAllText(Path.Combine(busTemp, "hud-features.json"),
+                "{\"schemaVersion\":1,\"features\":{\"fpm\":false}}");
+            var migratedBus = WtHud.Bus.HudControlBus.LoadOrCreate(busTemp);
+            Check("bus: migrates old config + features and backs them up",
+                File.Exists(Path.Combine(busTemp, "hud-bus.json"))
+                && Directory.EnumerateDirectories(busTemp, "backup-migrate-*").Any()
+                && migratedBus.Controls.ContainsKey("show_fpm") && migratedBus.Controls.ContainsKey("show_pitch_ladder")
+                && migratedBus.Controls.ContainsKey("speed_unit") && migratedBus.Controls.ContainsKey("fpm")
+                && !WtHud.Bus.HudControlBus.GetLocalBool(migratedBus, "show_fpm")
+                && WtHud.Bus.HudControlBus.GetLocalBool(migratedBus, "show_pitch_ladder")
+                && !migratedBus.Controls["fpm"].Value!.GetValue<bool>());
+            Check("bus: legacy config projection round-trips",
+                !WtHud.Bus.HudControlBus.BuildConfig(migratedBus).ShowFpm
+                && WtHud.Bus.HudControlBus.BuildConfig(migratedBus).ShowPitchLadder
+                && WtHud.Bus.HudControlBus.BuildConfig(migratedBus).SpeedUnit == 1);
+            migratedBus.Controls["hud_master"] = new WtHud.Bus.HudControlDef { Id = "hud_master", Type = "toggle", Value = true, Default = true, Source = "control" };
+            migratedBus.Controls["show_fpm"].Parent = "hud_master";
+            migratedBus.Controls["show_pitch_ladder"].Parent = "hud_master";
+            WtHud.Bus.HudControlBus.SetBool(migratedBus, "hud_master", false);
+            Check("bus: parent off gates child; child local state retained",
+                !WtHud.Bus.HudControlBus.EffectiveBool(migratedBus, "show_fpm")
+                && !WtHud.Bus.HudControlBus.EffectiveBool(migratedBus, "show_pitch_ladder")
+                && WtHud.Bus.HudControlBus.GetLocalBool(migratedBus, "show_pitch_ladder"));
+            WtHud.Bus.HudControlBus.SetBool(migratedBus, "hud_master", true);
+            var layoutBus = new WtHud.Bus.HudLayoutBusConfig();
+            layoutBus.Bindings.Add(new WtHud.Bus.HudLayoutBusBinding { Control = "show_fpm", Target = "module:sci.fpm" });
+            layoutBus.Bindings.Add(new WtHud.Bus.HudLayoutBusBinding { Control = "show_pitch_ladder", Target = "module:sci.fpm" });
+            var busErrors = WtHud.Bus.HudControlBus.Validate(migratedBus, layoutBus);
+            Check("bus: sibling controls binding same target are rejected",
+                busErrors.Any(e => e.Contains("target conflict")));
+            layoutBus.Bindings.Clear();
+            layoutBus.Bindings.Add(new WtHud.Bus.HudLayoutBusBinding { Control = "hud_master", Target = "layout" });
+            layoutBus.Bindings.Add(new WtHud.Bus.HudLayoutBusBinding { Control = "show_fpm", Target = "module:sci.fpm" });
+            Check("bus: ancestor chain targeting same subtree is valid",
+                WtHud.Bus.HudControlBus.Validate(migratedBus, layoutBus).Count == 0);
+            var remarked = WtHud.Bus.HudControlBus.LoadRemarks(busTemp);
+            Check("bus: remarks map has defaults and file",
+                remarked["show_fpm"] == "FPM 显示" && File.Exists(WtHud.Bus.HudControlBus.RemarksPathFor(busTemp)));
+
+            // MFD single document: id policy, archive, merge / conflict / replace / restore
+            var ctlMfdDir = Path.Combine(busTemp, "mfd");
+            Directory.CreateDirectory(ctlMfdDir);
+            var official = WtHud.UI.Mfd.MfdDocumentService.OfficialDocument();
+            official.SaveRaw(WtHud.UI.Mfd.MfdDocumentService.PathFor(ctlMfdDir));
+            Check("mfd doc: official baseline uses 12-zero root",
+                official.Id == "000000000000.00000000"
+                && WtHud.UI.Mfd.MfdDocumentService.OfficialDocument().Id == "000000000000.00000000");
+            var docA = WtHud.UI.Mfd.MfdDocumentService.OfficialDocument();
+            var cp = docA.AddPage("FFR Test");
+            cp.Items.Add(new HudPageItemRecord
+            {
+                Id = cp.Id + ".row.ffr_fuel_show.0", LabelKey = "row.ffr_fuel_show", LabelText = "燃油环表",
+                Kind = "Toggle", ControlId = "ffr_fuel_show", BindingKey = "ffr_fuel_show",
+            });
+            docA.Controls.Add(new HudMfdControlRecord
+            {
+                Id = "ffr_fuel_show", Type = "toggle", Default = System.Text.Json.Nodes.JsonValue.Create(true),
+                Parent = "hud_master", Scope = "project", Remark = "燃油环表",
+            });
+            // pure addition: id stays official root
+            WtHud.UI.Mfd.MfdDocumentService.SaveDocument(ctlMfdDir, docA);
+            var savedA = HudPageDocument.Load(WtHud.UI.Mfd.MfdDocumentService.PathFor(ctlMfdDir))!;
+            Check("mfd save: pure additions keep official-root id",
+                savedA.Id == "000000000000.00000000" && WtHud.Bus.HudControlBus.LoadOrCreate(ctlMfdDir).Controls.ContainsKey("ffr_fuel_show"));
+            // label-only change: id stays
+            savedA.FindPage(cp.Id)!.Items[0].LabelText = "燃油表";
+            WtHud.UI.Mfd.MfdDocumentService.SaveDocument(ctlMfdDir, savedA);
+            var savedLabel = HudPageDocument.Load(WtHud.UI.Mfd.MfdDocumentService.PathFor(ctlMfdDir))!;
+            Check("mfd save: label-only change keeps id", savedLabel.Id == "000000000000.00000000");
+            // non-incremental control-key change -> append id and archive previous
+            savedLabel.Controls[0].Default = System.Text.Json.Nodes.JsonValue.Create(false);
+            WtHud.UI.Mfd.MfdDocumentService.SaveDocument(ctlMfdDir, savedLabel);
+            var mod = HudPageDocument.Load(WtHud.UI.Mfd.MfdDocumentService.PathFor(ctlMfdDir))!;
+            Check("mfd save: control-key change appends numeric id and archives old doc",
+                WtHud.Bus.MfdId.IsModified(mod.Id) && mod.Id.StartsWith("000000000000.00000000-")
+                && WtHud.UI.Mfd.MfdDocumentService.ListBackups(ctlMfdDir).Count >= 1);
+            // second non-incremental -> 3 segments
+            mod.Controls[0].Default = System.Text.Json.Nodes.JsonValue.Create(true);
+            WtHud.UI.Mfd.MfdDocumentService.SaveDocument(ctlMfdDir, mod);
+            var mod2 = HudPageDocument.Load(WtHud.UI.Mfd.MfdDocumentService.PathFor(ctlMfdDir))!;
+            Check("mfd save: second control change extends id path", WtHud.Bus.MfdId.Segments(mod2.Id).Length == 3);
+            // restore official archives current
+            var restored = WtHud.UI.Mfd.MfdDocumentService.RestoreOfficial(ctlMfdDir);
+            Check("mfd restore: official pages restored and current archived",
+                restored.Ok && HudPageDocument.Load(WtHud.UI.Mfd.MfdDocumentService.PathFor(ctlMfdDir))!.Id == "000000000000.00000000"
+                && WtHud.UI.Mfd.MfdDocumentService.ListBackups(ctlMfdDir).Count >= 3);
+            // two universal docs same official id merge; control conflict requires choice
+            var u1 = WtHud.UI.Mfd.MfdDocumentService.OfficialDocument();
+            var p1 = u1.AddPage("Addon A");
+            p1.Items.Add(new HudPageItemRecord { Id = p1.Id + ".a.0", LabelKey = "row.a", LabelText = "A 开关", Kind = "Toggle", ControlId = "addon_a", BindingKey = "addon_a" });
+            u1.Controls.Add(new HudMfdControlRecord { Id = "addon_a", Type = "toggle", Default = System.Text.Json.Nodes.JsonValue.Create(true), Remark = "A 开关" });
+            var r1 = WtHud.UI.Mfd.MfdDocumentService.Import(ctlMfdDir, u1);
+            var u2 = WtHud.UI.Mfd.MfdDocumentService.OfficialDocument();
+            var p2 = u2.AddPage("Addon B");
+            p2.Items.Add(new HudPageItemRecord { Id = p2.Id + ".b.0", LabelKey = "row.b", LabelText = "B 开关", Kind = "Toggle", ControlId = "addon_b", BindingKey = "addon_b" });
+            u2.Controls.Add(new HudMfdControlRecord { Id = "addon_b", Type = "toggle", Default = System.Text.Json.Nodes.JsonValue.Create(true), Remark = "B 开关" });
+            var r2 = WtHud.UI.Mfd.MfdDocumentService.Import(ctlMfdDir, u2);
+            var merged = HudPageDocument.Load(WtHud.UI.Mfd.MfdDocumentService.PathFor(ctlMfdDir))!;
+            Check("mfd merge: two universal addons merge with same id",
+                r1.Ok && r2.Ok && merged.FindPage(p1.Id) is not null && merged.FindPage(p2.Id) is not null
+                && merged.Id == "000000000000.00000000");
+            var u3 = WtHud.UI.Mfd.MfdDocumentService.OfficialDocument();
+            var p3 = u3.AddPage("Addon C");
+            p3.Items.Add(new HudPageItemRecord { Id = p3.Id + ".a.0", LabelKey = "row.a", LabelText = "A 开关", Kind = "Toggle", ControlId = "addon_a", BindingKey = "addon_a" });
+            u3.Controls.Add(new HudMfdControlRecord { Id = "addon_a", Type = "toggle", Default = System.Text.Json.Nodes.JsonValue.Create(false), Remark = "A 开关" });
+            var plan = WtHud.UI.Mfd.MfdDocumentService.Analyze(merged, u3);
+            Check("mfd merge: same control id with different definition is listed as conflict",
+                plan.CanMerge && plan.Conflicts.Any(c => c.Kind == "control" && c.Id == "addon_a"));
+            var need = WtHud.UI.Mfd.MfdDocumentService.Import(ctlMfdDir, u3);
+            Check("mfd merge: conflicts require explicit choice", need.NeedsChoices && !need.Ok);
+            var r3 = WtHud.UI.Mfd.MfdDocumentService.Import(ctlMfdDir, u3, new Dictionary<string, bool> { ["control:addon_a"] = false });
+            var merged3 = HudPageDocument.Load(WtHud.UI.Mfd.MfdDocumentService.PathFor(ctlMfdDir))!;
+            var keptCtrl = merged3.Controls.FirstOrDefault(c => c.Id == "addon_a");
+            Check("mfd merge: keep-current choice keeps one switch definition and id",
+                r3.Ok && keptCtrl is not null && keptCtrl.Default!.GetValue<bool>() && merged3.Id == "000000000000.00000000");
+            // replace: importing a longer/diverged id replaces current
+            var scratch = WtHud.UI.Mfd.MfdDocumentService.NewScratch(ctlMfdDir);
+            var scratch2 = HudPageDocument.Load(WtHud.UI.Mfd.MfdDocumentService.PathFor(ctlMfdDir))!;
+            Check("mfd new: scratch doc gets a new random numeric root",
+                !WtHud.Bus.MfdId.IsOfficialRoot(scratch2.Id) && WtHud.Bus.MfdId.Segments(scratch2.Id).Length == 1
+                && WtHud.Bus.MfdId.IsValid(scratch2.Id, out _));
+            var incomingNew = HudPageDocument.FromJson(scratch.ToJson())!;
+            incomingNew.Id = WtHud.Bus.MfdId.Append(incomingNew.Id, dev3, new[] { incomingNew.Id });
+            var rep = WtHud.UI.Mfd.MfdDocumentService.Import(ctlMfdDir, incomingNew);
+            Check("mfd import: longer incoming id replaces current",
+                rep.Ok && rep.Replaced && HudPageDocument.Load(WtHud.UI.Mfd.MfdDocumentService.PathFor(ctlMfdDir))!.Id == incomingNew.Id);
+
+            // custom page row bound to a bus control: parent gates it, set updates hud-bus.json
+            var pageDir = Path.Combine(busTemp, "mfdpage");
+            Directory.CreateDirectory(pageDir);
+            var pageBus = new WtHud.Bus.HudBusFile();
+            pageBus.Controls["hud_master"] = new WtHud.Bus.HudControlDef { Id = "hud_master", Type = "toggle", Value = true, Default = true, Source = "control" };
+            pageBus.Controls["addon_toggle"] = new WtHud.Bus.HudControlDef
+            {
+                Id = "addon_toggle", Type = "toggle", Value = true, Default = true, Parent = "hud_master", Source = "mfd",
+            };
+            WtHud.Bus.HudControlBus.Save(pageBus, pageDir);
+            var pageDoc = new HudPageDocument { Id = WtHud.Bus.MfdId.OfficialRoot };
+            pageDoc.Controls.Add(new HudMfdControlRecord { Id = "addon_toggle", Type = "toggle", Default = System.Text.Json.Nodes.JsonValue.Create(true), Parent = "hud_master" });
+            var customPg = pageDoc.AddPage("Bus Test");
+            customPg.Items.Add(new HudPageItemRecord { Id = customPg.Id + ".bus.addon_toggle.0", LabelKey = "row.addon_toggle", LabelText = "总线开关", Kind = "Toggle", ControlId = "addon_toggle" });
+            pageDoc.SaveRaw(WtHud.UI.Mfd.MfdDocumentService.PathFor(pageDir));
+            var effective = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(pageDir);
+            var builtPg = effective.FirstOrDefault(p => p.Key == customPg.Id);
+            var builtRow = builtPg?.Items.FirstOrDefault(i => i.LabelKey == "row.addon_toggle");
+            Check("mfd bus row: custom page resolves a bus-bound toggle",
+                builtRow?.GetBool is not null && builtRow.SetBool is not null && builtRow.GetBool(new HudConfig()));
+            builtRow!.SetBool!(new HudConfig(), false);
+            Check("mfd bus row: toggling writes hud-bus.json value",
+                !WtHud.Bus.HudControlBus.GetLocalBool(WtHud.Bus.HudControlBus.LoadOrCreate(pageDir), "addon_toggle"));
+            WtHud.Bus.HudControlBus.SetBool(pageBus, "addon_toggle", true);
+            WtHud.Bus.HudControlBus.Save(pageBus, pageDir);
+            var builtRow2 = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(pageDir).First(p => p.Key == customPg.Id)
+                .Items.First(i => i.LabelKey == "row.addon_toggle");
+            WtHud.Bus.HudControlBus.SetBool(pageBus, "hud_master", false);
+            WtHud.Bus.HudControlBus.Save(pageBus, pageDir);
+            Check("mfd bus row: disabled when parent switch is off, child local retained",
+                builtRow2.EnabledWhen is not null && !builtRow2.EnabledWhen(new HudConfig())
+                && WtHud.Bus.HudControlBus.GetLocalBool(pageBus, "addon_toggle"));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(WtHud.Bus.DeviceId.EnvOverride, prevDeviceEnv);
+            try { Directory.Delete(busTemp, recursive: true); } catch { }
+        }
+
         var engineTape = new List<HudPrim>();
         HudDraw.Tape(engineTape, new HudTapeSpec
         {

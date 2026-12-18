@@ -1,0 +1,645 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 A-common-Chinese
+// This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3.0 or later.
+
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+using WtHud.Customization;
+using WtHud.Engine;
+using WtHud.Hud;
+
+namespace WtHud.Bus;
+
+public static class HudControlTypes
+{
+    public const string Toggle = "toggle";
+    public const string Number = "number";
+    public const string Text = "text";
+    public const string Enum = "enum";
+}
+
+/// <summary>One control in the HUD↔MFD adapter layer. Ids are flat (existing runtime names).</summary>
+public sealed class HudControlDef
+{
+    public string Id { get; set; } = "";
+    public string Type { get; set; } = HudControlTypes.Toggle;
+    public JsonNode? Value { get; set; }
+    public JsonNode? Default { get; set; }
+    public string? Parent { get; set; }
+    public string Scope { get; set; } = "global";
+    /// <summary>config | feature | control | layout | mfd.</summary>
+    public string Source { get; set; } = "control";
+    /// <summary>For legacy config/feature controls: JSON path inside settings/features (e.g. showFpm, layout.SpeedOffsetX).</summary>
+    public string? SourcePath { get; set; }
+    public double? Min { get; set; }
+    public double? Max { get; set; }
+    public double? Step { get; set; }
+    public string[]? Choices { get; set; }
+    public string? Remark { get; set; }
+}
+
+public sealed class HudBusFile
+{
+    public int SchemaVersion { get; set; } = 1;
+    public Dictionary<string, HudControlDef> Controls { get; set; } = new(StringComparer.Ordinal);
+    /// <summary>Full legacy HudConfig JSON projection (non-scalar fields live here unchanged).</summary>
+    public JsonObject? Settings { get; set; }
+    public string CreatedUtc { get; set; } = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+    public string UpdatedUtc { get; set; } = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+}
+
+/// <summary>
+/// The control adapter layer. hud-bus.json is the single authoritative store after migration:
+/// old hud-config.json / hud-features.json are converted once (backed up) and never read/written
+/// by 1.0 code again. All runtime snapshots and layout/MFD bindings read from here.
+/// </summary>
+public static class HudControlBus
+{
+    public const string FileName = "hud-bus.json";
+    public const string RemarksFileName = "hud-bus-remarks.json";
+    private static readonly JsonSerializerOptions Opts = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
+    private static readonly object Gate = new();
+    private static string _cacheDir = "";
+    private static string _cacheStamp = "";
+    private static HudBusFile? _cache;
+
+    /// <summary>Default remarks (global); stored in hud-bus-remarks.json and editable there.</summary>
+    public static readonly IReadOnlyDictionary<string, string> DefaultRemarks = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["hud_master"] = "FFR 总开关",
+        ["show_fpm"] = "FPM 显示",
+        ["show_pitch_ladder"] = "俯仰梯",
+        ["show_horizon"] = "地平线",
+        ["hud_visible"] = "HUD 总开关",
+        ["show_hud"] = "HUD 总开关",
+        ["speed_unit"] = "速度单位",
+        ["length_unit"] = "长度单位",
+        ["vertical_fov_deg"] = "垂直视场",
+        ["layout_offset_y_deg"] = "整体上下偏移",
+        ["ladder_offset_y_deg"] = "俯仰梯偏移",
+        ["endurance_scale"] = "续航时间倍率",
+        ["ffr_fuel_show"] = "燃油环表",
+        ["ffr_heading_show"] = "航向环",
+        ["ffr_alerts_show"] = "告警变色",
+        ["fpm"] = "旧引擎 FPM",
+        ["attitude"] = "旧引擎姿态梯",
+        ["heading"] = "旧引擎航向带",
+        ["tapes"] = "旧引擎速度/高度带",
+        ["dataBlock"] = "旧引擎数据块",
+        ["alerts"] = "旧引擎告警",
+        ["navigation"] = "旧引擎导航",
+        ["formation"] = "旧引擎编队",
+        ["custom"] = "旧引擎用户单元",
+        ["status"] = "旧引擎状态栏",
+        ["bankScale"] = "旧引擎坡度盘",
+        ["legacyEngine"] = "旧 HUD 全量引擎",
+    };
+
+    public static string PathFor(string dataDir) => Path.Combine(dataDir, FileName);
+    public static string RemarksPathFor(string dataDir) => Path.Combine(dataDir, RemarksFileName);
+
+    public static string[] KnownControlIds => DefaultRemarks.Keys.Concat(HudFeatureSwitches.All.Select(s => s.Id))
+        .Distinct(StringComparer.Ordinal).ToArray();
+
+    // ---------------------------------------------------------------- load / migrate / save
+    public static HudBusFile LoadOrCreate(string? dataDir = null)
+    {
+        dataDir = dataDir ?? WtHud.AppPaths.DataDirectory;
+        var path = PathFor(dataDir);
+        if (File.Exists(path))
+        {
+            var stamp = Stamp(path);
+            lock (Gate)
+            {
+                if (_cache is not null && _cacheDir == dataDir && _cacheStamp == stamp) return _cache;
+            }
+            try
+            {
+                var bus = JsonSerializer.Deserialize<HudBusFile>(File.ReadAllText(path), Opts) ?? new HudBusFile();
+                Normalize(bus);
+                lock (Gate) { _cache = bus; _cacheDir = dataDir; _cacheStamp = stamp; }
+                return bus;
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("hud-bus.json 解析失败，尝试从旧配置恢复", ("error", ex.Message));
+            }
+        }
+        var migrated = Migrate(dataDir, out var hadOld);
+        lock (Gate) { _cache = migrated; _cacheDir = dataDir; _cacheStamp = ""; }
+        if (hadOld || File.Exists(path))
+        {
+            try { Save(migrated, dataDir); } catch (Exception ex) { Log.Warn("hud-bus.json 写入失败", ("error", ex.Message)); }
+        }
+        return migrated;
+    }
+
+    private static string Stamp(string path)
+    {
+        try { var fi = new FileInfo(path); return fi.Length + ":" + fi.LastWriteTimeUtc.Ticks; }
+        catch { return ""; }
+    }
+
+    public static void Save(HudBusFile bus, string? dataDir = null)
+    {
+        dataDir = dataDir ?? WtHud.AppPaths.DataDirectory;
+        Normalize(bus);
+        bus.UpdatedUtc = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+        Directory.CreateDirectory(dataDir);
+        var path = PathFor(dataDir);
+        var tmp = path + ".tmp";
+        File.WriteAllText(tmp, JsonSerializer.Serialize(bus, Opts), new UTF8Encoding(false));
+        if (File.Exists(path))
+        {
+            try { File.Replace(tmp, path, null); } catch (PlatformNotSupportedException) { File.Move(tmp, path, overwrite: true); }
+        }
+        else File.Move(tmp, path);
+        lock (Gate) { _cache = bus; _cacheDir = dataDir; _cacheStamp = Stamp(path); }
+        EnsureRemarks(dataDir);
+    }
+
+    public static void InvalidateCache()
+    {
+        lock (Gate) { _cache = null; _cacheDir = ""; _cacheStamp = ""; }
+    }
+
+    private static void Normalize(HudBusFile bus)
+    {
+        var controls = new Dictionary<string, HudControlDef>(StringComparer.Ordinal);
+        foreach (var (key, def) in bus.Controls)
+        {
+            def.Id = key;
+            if (string.IsNullOrWhiteSpace(def.Type)) def.Type = HudControlTypes.Toggle;
+            if (string.IsNullOrWhiteSpace(def.Scope)) def.Scope = "global";
+            controls[key] = def;
+        }
+        bus.Controls = controls;
+    }
+
+    public static HudBusFile Migrate(string dataDir, out bool hadOld)
+    {
+        var bus = new HudBusFile();
+        var oldCfgPath = Path.Combine(dataDir, "hud-config.json");
+        var oldFeatPath = Path.Combine(dataDir, "hud-features.json");
+        hadOld = File.Exists(oldCfgPath) || File.Exists(oldFeatPath);
+        JsonObject settings;
+        if (File.Exists(oldCfgPath))
+        {
+            try { settings = JsonNode.Parse(File.ReadAllText(oldCfgPath)) as JsonObject ?? new JsonObject(); }
+            catch { settings = SerializeConfig(new HudConfig()); }
+        }
+        else settings = SerializeConfig(new HudConfig());
+
+        // Backup old files before they stop being authoritative.
+        if (hadOld)
+        {
+            try
+            {
+                var backup = Path.Combine(dataDir, "backup-migrate-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture));
+                Directory.CreateDirectory(backup);
+                if (File.Exists(oldCfgPath)) File.Copy(oldCfgPath, Path.Combine(backup, "hud-config.json"), overwrite: true);
+                if (File.Exists(oldFeatPath)) File.Copy(oldFeatPath, Path.Combine(backup, "hud-features.json"), overwrite: true);
+            }
+            catch (Exception ex) { Log.Warn("旧配置备份失败", ("error", ex.Message)); }
+        }
+
+        var defaults = SerializeConfig(new HudConfig());
+        // 1) flatten old config scalars (top-level + layout.*) into controls.
+        foreach (var (path, node) in FlattenScalars(settings))
+        {
+            var id = ControlIdForPath(path);
+            if (id is null) continue;
+            var type = node is JsonValue v
+                ? (v.TryGetValue<bool>(out _) ? HudControlTypes.Toggle
+                    : v.TryGetValue<double>(out _) ? HudControlTypes.Number : HudControlTypes.Text)
+                : HudControlTypes.Text;
+            JsonNode? dflt = null;
+            _ = defaults.TryGetPropertyValue(path, out dflt);
+            if (dflt is null) _ = TryGetAt(defaults, path, out dflt);
+            bus.Controls[id] = new HudControlDef
+            {
+                Id = id, Type = type, Value = node.DeepClone(), Default = dflt?.DeepClone(),
+                Scope = "global", Source = "config", SourcePath = path,
+            };
+        }
+        // naming aliases matching existing runtime variables
+        Alias(bus, "showFpm", "show_fpm");
+        Alias(bus, "showPitchLadder", "show_pitch_ladder");
+        Alias(bus, "hudVisible", "hud_visible");
+        if (!bus.Controls.ContainsKey("show_horizon"))
+            bus.Controls["show_horizon"] = new HudControlDef
+            {
+                Id = "show_horizon", Type = HudControlTypes.Toggle, Value = true, Default = true,
+                Scope = "global", Source = "control",
+            };
+
+        // 2) old hud-features.json switches -> flat feature controls (ids unchanged).
+        var features = new HudFeatureFile();
+        if (File.Exists(oldFeatPath))
+        {
+            try { features = HudFeatureFile.FromJson(File.ReadAllText(oldFeatPath)); } catch { }
+        }
+        foreach (var sw in HudFeatureSwitches.All)
+        {
+            var value = features.Features.TryGetValue(sw.Id, out var enabled) ? enabled : true;
+            if (bus.Controls.ContainsKey(sw.Id) || HudFields.Names.Contains(sw.Id, StringComparer.OrdinalIgnoreCase))
+            {
+                // collision with config scalar: keep config control but don't lose engine feature; prefix internally
+                bus.Controls["feature_" + sw.Id] = new HudControlDef
+                {
+                    Id = "feature_" + sw.Id, Type = HudControlTypes.Toggle, Value = value, Default = true,
+                    Scope = "global", Source = "feature", SourcePath = sw.Id,
+                };
+            }
+            else bus.Controls[sw.Id] = new HudControlDef
+            {
+                Id = sw.Id, Type = HudControlTypes.Toggle, Value = value, Default = true,
+                Scope = "global", Source = "feature", SourcePath = sw.Id,
+            };
+        }
+        bus.Settings = settings;
+        return bus;
+    }
+
+    private static void Alias(HudBusFile bus, string oldPath, string newId)
+    {
+        if (!bus.Controls.TryGetValue(ControlIdForPath(oldPath) ?? "", out var c)) return;
+        if (newId == c.Id) return;
+        bus.Controls.Remove(c.Id);
+        c.Id = newId;
+        bus.Controls[newId] = c;
+    }
+
+    private static string? ControlIdForPath(string path) => path switch
+    {
+        "showFpm" => "show_fpm",
+        "showPitchLadder" => "show_pitch_ladder",
+        "hudVisible" => "hud_visible",
+        "verticalFovDeg" => "vertical_fov_deg",
+        "layoutOffsetYDeg" => "layout_offset_y_deg",
+        "ladderOffsetYDeg" => "ladder_offset_y_deg",
+        "speedUnit" => "speed_unit",
+        "lengthUnit" => "length_unit",
+        _ => path.StartsWith("layout.", StringComparison.Ordinal) ? "layout_" + ToSnake(path["layout.".Length..])
+            : ToSnake(path),
+    };
+
+    public static string ToSnake(string s)
+    {
+        var sb = new StringBuilder();
+        for (var i = 0; i < s.Length; i++)
+        {
+            var c = s[i];
+            if (char.IsUpper(c))
+            {
+                if (i > 0 && (char.IsLower(s[i - 1]) || (i + 1 < s.Length && char.IsLower(s[i + 1])))) sb.Append('_');
+                sb.Append(char.ToLowerInvariant(c));
+            }
+            else sb.Append(c);
+        }
+        return sb.ToString();
+    }
+
+    /// <summary>Valid flat control id: identifier-shaped, not a read-only telemetry/clock field.
+    /// Existing runtime variable names (show_fpm, alert_overspeed, ...) are allowed as controls.</summary>
+    public static bool IsValidControlId(string? id) =>
+        !string.IsNullOrWhiteSpace(id) && id.Length <= 64
+        && (char.IsAsciiLetter(id[0]) || id[0] == '_')
+        && id.All(c => char.IsAsciiLetterOrDigit(c) || c == '_')
+        && !HudFields.Names.Contains(id, StringComparer.OrdinalIgnoreCase)
+        && !HudClockVariables.Contains(id);
+
+    private static IEnumerable<(string Path, JsonNode Node)> FlattenScalars(JsonObject obj, string prefix = "")
+    {
+        foreach (var (k, v) in obj)
+        {
+            var path = prefix.Length == 0 ? k : prefix + "." + k;
+            if (v is JsonObject child && (k is "layout"))
+            {
+                foreach (var pair in FlattenScalars(child, path)) yield return pair;
+            }
+            else if (v is JsonValue) yield return (path, v);
+        }
+    }
+
+    private static bool TryGetAt(JsonObject obj, string path, out JsonNode? node)
+    {
+        node = obj;
+        foreach (var part in path.Split('.'))
+        {
+            if (node is JsonObject o && o.TryGetPropertyValue(part, out var next)) node = next;
+            else { node = null; return false; }
+        }
+        return true;
+    }
+
+    private static bool SetAt(JsonObject obj, string path, JsonNode? value)
+    {
+        var parts = path.Split('.');
+        var cur = obj;
+        for (var i = 0; i < parts.Length - 1; i++)
+        {
+            if (cur[parts[i]] is not JsonObject next) { next = new JsonObject(); cur[parts[i]] = next; }
+            cur = next;
+        }
+        cur[parts[^1]] = value?.DeepClone();
+        return true;
+    }
+
+    public static JsonObject SerializeConfig(HudConfig cfg) =>
+        JsonNode.Parse(JsonSerializer.Serialize(cfg, new JsonSerializerOptions { WriteIndented = false })) as JsonObject ?? new JsonObject();
+
+    public static JsonObject? SerializeConfigNode(HudConfig cfg) => SerializeConfig(cfg);
+
+    /// <summary>Project bus control values back into the full legacy config JSON, then deserialize.</summary>
+    public static HudConfig BuildConfig(HudBusFile bus, HudConfig? fallback = null)
+    {
+        var settings = bus.Settings?.DeepClone() as JsonObject ?? SerializeConfig(fallback ?? new HudConfig());
+        foreach (var c in bus.Controls.Values)
+        {
+            if (c.Source != "config" || string.IsNullOrWhiteSpace(c.SourcePath) || c.Value is null) continue;
+            SetAt(settings, c.SourcePath!, c.Value);
+        }
+        try
+        {
+            return settings.Deserialize<HudConfig>(new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? new HudConfig();
+        }
+        catch
+        {
+            return fallback ?? new HudConfig();
+        }
+    }
+
+    /// <summary>Capture all legacy config scalar values into config controls + Settings projection.</summary>
+    public static void SyncFromConfig(HudBusFile bus, HudConfig cfg)
+    {
+        var obj = SerializeConfig(cfg);
+        bus.Settings = obj.DeepClone() as JsonObject ?? new JsonObject();
+        foreach (var c in bus.Controls.Values)
+        {
+            if (c.Source != "config" || string.IsNullOrWhiteSpace(c.SourcePath)) continue;
+            if (TryGetAt(obj, c.SourcePath!, out var node) && node is JsonValue) c.Value = node.DeepClone();
+        }
+        // keep aliases/special in sync
+        if (bus.Controls.TryGetValue("show_horizon", out var hz) && hz.Source == "control" && hz.Value is null)
+            hz.Value = true;
+    }
+
+    public static HudFeatureFile BuildFeatures(HudBusFile bus)
+    {
+        var file = new HudFeatureFile();
+        foreach (var sw in HudFeatureSwitches.All)
+        {
+            var id = bus.Controls.ContainsKey(sw.Id) && bus.Controls[sw.Id].Source == "feature" ? sw.Id : "feature_" + sw.Id;
+            if (bus.Controls.TryGetValue(id, out var c) && c.Value is not null && c.Value.GetValueKind() is JsonValueKind.True or JsonValueKind.False)
+                file.Features[sw.Id] = c.Value.GetValue<bool>();
+        }
+        return file;
+    }
+
+    public static void SyncFeatures(HudBusFile bus, HudFeatureFile features)
+    {
+        foreach (var sw in HudFeatureSwitches.All)
+        {
+            var id = bus.Controls.ContainsKey(sw.Id) && bus.Controls[sw.Id].Source == "feature" ? sw.Id : "feature_" + sw.Id;
+            if (!bus.Controls.TryGetValue(id, out var c)) continue;
+            c.Value = JsonValue.Create(features.Features.TryGetValue(sw.Id, out var v) ? v : true);
+        }
+    }
+
+    // ---------------------------------------------------------------- values / hierarchy
+    public static JsonNode? GetValue(HudBusFile bus, string id) =>
+        bus.Controls.TryGetValue(id, out var c) ? c.Value : null;
+
+    public static bool GetLocalBool(HudBusFile bus, string id) =>
+        bus.Controls.TryGetValue(id, out var c) && c.Value is not null
+        && c.Value.GetValueKind() is JsonValueKind.True or JsonValueKind.False && c.Value.GetValue<bool>();
+
+    public static bool SetBool(HudBusFile bus, string id, bool value, bool syncLegacy = true)
+    {
+        if (!bus.Controls.TryGetValue(id, out var c))
+        {
+            c = new HudControlDef { Id = id, Type = HudControlTypes.Toggle, Default = value, Source = "mfd", Scope = "global" };
+            bus.Controls[id] = c;
+        }
+        c.Value = JsonValue.Create(value);
+        if (syncLegacy && c.Source == "config" && !string.IsNullOrWhiteSpace(c.SourcePath) && bus.Settings is not null)
+            SetAt(bus.Settings, c.SourcePath!, JsonValue.Create(value));
+        return true;
+    }
+
+    public static void SetValue(HudBusFile bus, string id, JsonNode? value)
+    {
+        if (!bus.Controls.TryGetValue(id, out var c))
+            c = bus.Controls[id] = new HudControlDef { Id = id, Type = HudControlTypes.Toggle, Source = "mfd" };
+        c.Value = value?.DeepClone();
+        if (bus.Settings is not null && c.Source == "config" && !string.IsNullOrWhiteSpace(c.SourcePath) && value is not null)
+            SetAt(bus.Settings, c.SourcePath!, value);
+    }
+
+    /// <summary>Effective toggle: parent chain AND local value. Parent off keeps child's local value.</summary>
+    public static bool EffectiveBool(HudBusFile bus, string id)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var cur = id;
+        while (!string.IsNullOrWhiteSpace(cur) && seen.Add(cur))
+        {
+            if (!bus.Controls.TryGetValue(cur, out var c)) return false;
+            if (!GetLocalBool(bus, cur)) return false;
+            cur = c.Parent;
+        }
+        return true;
+    }
+
+    /// <summary>Any registered control values as expression variables (effective bools for toggles).</summary>
+    public static IReadOnlyDictionary<string, HudValue> AsVariables(HudBusFile bus, IReadOnlyDictionary<string, HudValue>? baseVars = null)
+    {
+        var dict = baseVars is null
+            ? new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, HudValue>(baseVars, StringComparer.OrdinalIgnoreCase);
+        foreach (var c in bus.Controls.Values)
+        {
+            var kind = c.Value?.GetValueKind() ?? JsonValueKind.Null;
+            if (c.Type == HudControlTypes.Toggle)
+            {
+                dict[c.Id] = HudValue.FromBool(EffectiveBool(bus, c.Id));
+                continue;
+            }
+            if (kind == JsonValueKind.Number && c.Value is JsonValue jv && jv.TryGetValue<double>(out var num)) dict[c.Id] = HudValue.FromNumber(num);
+            else if (kind == JsonValueKind.String) dict[c.Id] = HudValue.FromText(c.Value!.GetValue<string>());
+            else if (kind == JsonValueKind.True) dict[c.Id] = HudValue.FromBool(EffectiveBool(bus, c.Id));
+            else if (kind == JsonValueKind.False) dict[c.Id] = HudValue.FromBool(false);
+        }
+        return dict;
+    }
+
+    // ---------------------------------------------------------------- layout bus merge / validation
+    public static void ApplyLayoutBus(HudBusFile bus, HudLayoutBusConfig? layoutBus)
+    {
+        if (layoutBus is null) return;
+        foreach (var def in layoutBus.Controls ?? new())
+        {
+            if (string.IsNullOrWhiteSpace(def.Id)) continue;
+            var id = def.Id;
+            if (bus.Controls.TryGetValue(id, out var existing))
+            {
+                if (!string.IsNullOrWhiteSpace(def.Parent)) existing.Parent = def.Parent;
+                if (!string.IsNullOrWhiteSpace(def.Scope)) existing.Scope = def.Scope;
+                if (def.Default is not null && existing.Value is null) existing.Value = def.Default.DeepClone();
+                if (def.Value is not null && existing.Value is null) existing.Value = def.Value.DeepClone();
+                if (def.Default is not null) existing.Default ??= def.Default.DeepClone();
+                if (!string.IsNullOrWhiteSpace(def.Type) && def.Type != existing.Type && existing.Source is "layout" or "mfd") existing.Type = def.Type;
+                if (!string.IsNullOrWhiteSpace(def.Remark)) existing.Remark = def.Remark;
+            }
+            else
+            {
+                bus.Controls[id] = new HudControlDef
+                {
+                    Id = id, Type = string.IsNullOrWhiteSpace(def.Type) ? HudControlTypes.Toggle : def.Type,
+                    Value = (def.Value ?? def.Default ?? JsonValue.Create(true)).DeepClone(),
+                    Default = def.Default?.DeepClone() ?? def.Value?.DeepClone(),
+                    Parent = def.Parent, Scope = string.IsNullOrWhiteSpace(def.Scope) ? "project" : def.Scope,
+                    Source = "layout", Remark = def.Remark,
+                };
+            }
+        }
+        if (layoutBus.Parents is not null)
+            foreach (var (child, parent) in layoutBus.Parents)
+                if (bus.Controls.TryGetValue(child, out var c)) c.Parent = parent;
+        if (layoutBus.Remarks is not null)
+            foreach (var (id, remark) in layoutBus.Remarks)
+                if (!string.IsNullOrWhiteSpace(remark) && bus.Controls.TryGetValue(id, out var rc)) rc.Remark = remark;
+    }
+
+    public static List<string> Validate(HudBusFile bus, HudLayoutBusConfig? layoutBus = null)
+    {
+        var errors = new List<string>();
+        var ids = bus.Controls.Keys.ToHashSet(StringComparer.Ordinal);
+        if (layoutBus?.Controls is not null)
+            foreach (var c in layoutBus.Controls) if (!string.IsNullOrWhiteSpace(c.Id)) ids.Add(c.Id);
+        foreach (var c in bus.Controls.Values)
+        {
+            if (string.IsNullOrWhiteSpace(c.Id)) { errors.Add("control id is empty"); continue; }
+            if (!IsValidControlId(c.Id)) errors.Add($"control id invalid or collides with a read-only field: {c.Id}");
+            if (c.Type is not (HudControlTypes.Toggle or HudControlTypes.Number or HudControlTypes.Text or HudControlTypes.Enum))
+                errors.Add($"{c.Id}: unsupported type {c.Type}");
+        }
+        // parent existence + cycles
+        foreach (var c in bus.Controls.Values)
+        {
+            if (string.IsNullOrWhiteSpace(c.Parent)) continue;
+            if (!ids.Contains(c.Parent)) { errors.Add($"{c.Id}: unknown parent {c.Parent}"); continue; }
+            var seen = new HashSet<string>(StringComparer.Ordinal) { c.Id };
+            var cur = c.Parent;
+            while (!string.IsNullOrWhiteSpace(cur))
+            {
+                if (!seen.Add(cur)) { errors.Add($"{c.Id}: parent cycle via {cur}"); break; }
+                cur = bus.Controls.TryGetValue(cur, out var p) ? p.Parent : null;
+            }
+        }
+        // bindings: target conflicts must be ancestor chains
+        if (layoutBus?.Bindings is not null)
+        {
+            foreach (var b in layoutBus.Bindings)
+            {
+                if (string.IsNullOrWhiteSpace(b.Control) || string.IsNullOrWhiteSpace(b.Target))
+                    errors.Add("layout bus binding requires control and target");
+                else if (!ids.Contains(b.Control))
+                    errors.Add($"layout bus binding references unknown control: {b.Control}");
+            }
+            foreach (var group in layoutBus.Bindings
+                         .Where(b => !string.IsNullOrWhiteSpace(b.Control) && !string.IsNullOrWhiteSpace(b.Target))
+                         .GroupBy(b => b.Target, StringComparer.Ordinal))
+            {
+                var ctrls = group.Select(b => b.Control).Distinct(StringComparer.Ordinal).ToList();
+                for (var i = 0; i < ctrls.Count; i++)
+                    for (var j = i + 1; j < ctrls.Count; j++)
+                        if (!SameHierarchy(bus, ctrls[i], ctrls[j]))
+                            errors.Add($"target conflict on {group.Key}: {ctrls[i]} vs {ctrls[j]} (must be parent/child chain)");
+            }
+        }
+        return errors;
+    }
+
+    public static bool IsAncestor(HudBusFile bus, string ancestor, string descendant)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var cur = descendant;
+        while (!string.IsNullOrWhiteSpace(cur) && seen.Add(cur))
+        {
+            if (string.Equals(cur, ancestor, StringComparison.Ordinal)) return true;
+            cur = bus.Controls.TryGetValue(cur, out var c) ? c.Parent : null;
+        }
+        return false;
+    }
+
+    public static bool SameHierarchy(HudBusFile bus, string a, string b) =>
+        string.Equals(a, b, StringComparison.Ordinal) || IsAncestor(bus, a, b) || IsAncestor(bus, b, a);
+
+    // ---------------------------------------------------------------- remarks
+    public static Dictionary<string, string> LoadRemarks(string? dataDir = null, bool persist = true)
+    {
+        dataDir = dataDir ?? WtHud.AppPaths.DataDirectory;
+        var path = RemarksPathFor(dataDir);
+        var map = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (k, v) in DefaultRemarks) map[k] = v;
+        if (File.Exists(path))
+        {
+            try
+            {
+                var raw = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(path));
+                if (raw is not null) foreach (var (k, v) in raw) if (!string.IsNullOrWhiteSpace(k)) map[k] = v ?? "";
+            }
+            catch { }
+        }
+        if (persist && !File.Exists(path)) SaveRemarks(map, dataDir);
+        return map;
+    }
+
+    public static void SaveRemarks(Dictionary<string, string> map, string? dataDir = null)
+    {
+        dataDir ??= WtHud.AppPaths.DataDirectory;
+        try
+        {
+            Directory.CreateDirectory(dataDir);
+            var path = RemarksPathFor(dataDir);
+            var tmp = path + ".tmp";
+            File.WriteAllText(tmp, JsonSerializer.Serialize(map, Opts), new UTF8Encoding(false));
+            File.Move(tmp, path, overwrite: true);
+        }
+        catch { }
+    }
+
+    public static void EnsureRemarks(string dataDir)
+    {
+        var path = RemarksPathFor(dataDir);
+        if (File.Exists(path)) return;
+        SaveRemarks(new Dictionary<string, string>(DefaultRemarks, StringComparer.Ordinal), dataDir);
+    }
+
+    public static void MergeRemarks(IEnumerable<KeyValuePair<string, string>> incoming, string? dataDir = null)
+    {
+        dataDir ??= WtHud.AppPaths.DataDirectory;
+        var map = LoadRemarks(dataDir, persist: false);
+        foreach (var (k, v) in incoming) if (!string.IsNullOrWhiteSpace(k) && !string.IsNullOrWhiteSpace(v)) map[k] = v;
+        SaveRemarks(map, dataDir);
+    }
+
+    public static string RemarkFor(string id, string? dataDir = null)
+    {
+        var bus = LoadOrCreate(dataDir);
+        if (bus.Controls.TryGetValue(id, out var c) && !string.IsNullOrWhiteSpace(c.Remark)) return c.Remark!;
+        var map = LoadRemarks(dataDir, persist: false);
+        return map.TryGetValue(id, out var r) && !string.IsNullOrWhiteSpace(r) ? r : id;
+    }
+}

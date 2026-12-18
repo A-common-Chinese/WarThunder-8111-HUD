@@ -6,6 +6,7 @@ using WtHud.Customization;
 using WtHud.Engine;
 using WtHud.Hud;
 using WtHud.Telemetry;
+using WtHud.Bus;
 
 namespace WtHud;
 
@@ -26,6 +27,12 @@ internal static class HudProjectRenderer
         // 直接读 snapshot，pitch/bank 为 Missing → 0，俯仰梯就“冻住”。这里把融合后的姿态注入
         // 表达式变量（变量优先于 snapshot 字段），让 pitch/bank 始终跟随实际显示的 att。
         eval = WithAttitudeVariables(eval, snap, att);
+        // Control bus: layout bus definitions (scope/parents) + all control values as expression
+        // variables; layout bus bindings gate modules/units below.
+        var controlBus = HudControlBus.LoadOrCreate(WtHud.AppPaths.DataDirectory);
+        HudControlBus.ApplyLayoutBus(controlBus, project.Layout.Bus);
+        eval = WithControlVariables(eval, controlBus);
+        var busBindings = project.Layout.Bus?.Bindings ?? new List<HudLayoutBusBinding>();
         var theme = project.ResolveTheme(profileId);
         var hudColor = HudStyleResolver.ResolveColor("hud", theme);
         var warnColor = HudStyleResolver.ResolveColor("warn", theme);
@@ -72,6 +79,7 @@ internal static class HudProjectRenderer
             if (string.IsNullOrWhiteSpace(placement.Module)) continue;
             if (!project.Modules.Modules.TryGetValue(placement.Module, out var module)) continue;
             if (!ModuleVisible(module, eval)) continue;
+            if (BusHidden(controlBus, busBindings, placement.Module, null)) continue;
             if (placement.Aim?.Visible == false && aimBlend > 0.5) continue;
             var origin = OriginDeg(placement, w, h, px, aimBlend);
             if (IsSplashFeature(module))
@@ -89,6 +97,7 @@ internal static class HudProjectRenderer
             {
                 foreach (var record in module.Units)
                 {
+                    if (BusHidden(controlBus, busBindings, placement.Module, record.Id)) continue;
                     var unit = record.ToUnit();
                     units.Add(ApplyPlacement(unit, placement, origin, module, resolutionScale, lineScale, aimBlend));
                 }
@@ -165,6 +174,41 @@ internal static class HudProjectRenderer
             Snapshot = eval?.Snapshot ?? snap,
             Variables = vars,
         };
+    }
+
+    /// <summary>Merge control-bus variables (already effective for toggles) over the eval context.</summary>
+    internal static HudEvalContext WithControlVariables(HudEvalContext? eval, HudBusFile bus)
+    {
+        var vars = HudControlBus.AsVariables(bus, eval?.Variables);
+        return new HudEvalContext
+        {
+            Snapshot = eval?.Snapshot ?? new WtHud.Telemetry.TelemetrySnapshot { Valid = false },
+            Variables = vars,
+        };
+    }
+
+    /// <summary>Layout bus binding check: target layout / module:&lt;id&gt; / unit:&lt;prefix&gt;.</summary>
+    internal static bool BusHidden(HudBusFile bus, IReadOnlyList<HudLayoutBusBinding>? bindings,
+        string? moduleId, string? unitId)
+    {
+        if (bindings is null || bindings.Count == 0) return false;
+        foreach (var binding in bindings)
+        {
+            if (!binding.Enabled || !string.Equals(binding.Effect, "visible", StringComparison.OrdinalIgnoreCase)) continue;
+            if (string.IsNullOrWhiteSpace(binding.Control) || string.IsNullOrWhiteSpace(binding.Target)) continue;
+            var target = binding.Target.Trim();
+            var matches = target switch
+            {
+                "layout" or "*" => true,
+                _ when target.StartsWith("module:", StringComparison.OrdinalIgnoreCase) =>
+                    moduleId is not null && string.Equals(target["module:".Length..], moduleId, StringComparison.Ordinal),
+                _ when target.StartsWith("unit:", StringComparison.OrdinalIgnoreCase) =>
+                    unitId is not null && unitId.StartsWith(target["unit:".Length..], StringComparison.Ordinal),
+                _ => false,
+            };
+            if (matches && !HudControlBus.EffectiveBool(bus, binding.Control)) return true;
+        }
+        return false;
     }
 
     private static bool IsSplashFeature(HudModuleDefinition module) =>

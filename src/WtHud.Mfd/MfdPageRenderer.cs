@@ -176,7 +176,14 @@ public static class MfdPageRenderer
         {
             MfdItem? item = null;
             var resolveId = itemRecord.BindingKey ?? itemRecord.ActionId ?? itemRecord.Id;
-            if (registry.TryGetItem(resolveId, out var builtItem))
+            if (!string.IsNullOrWhiteSpace(itemRecord.ControlId))
+            {
+                // Bus-bound row (custom page or explicit override of a built-in row).
+                item = MfdBusControlFactory.Create(itemRecord, dataDirectory);
+                if (item is not null && !string.IsNullOrWhiteSpace(itemRecord.LabelText))
+                    item = item.WithLabel(itemRecord.LabelKey, itemRecord.LabelText);
+            }
+            else if (registry.TryGetItem(resolveId, out var builtItem))
             {
                 item = builtItem;
                 if (itemRecord.LabelKey != item.LabelKey || itemRecord.LabelText != item.LabelText)

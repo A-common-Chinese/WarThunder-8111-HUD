@@ -1,4 +1,4 @@
-﻿// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 A-common-Chinese
 // This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
 
@@ -108,6 +108,17 @@ public static class HudProjectStore
             if (legacyTheme is not null) color.Themes = legacyTheme.Themes;
         }
         if (modules.SchemaVersion < 2) modules.SchemaVersion = HudModulesFile.CurrentSchemaVersion;
+        // Project export carries remarks for its new control ids in layout.bus; merge them into the
+        // global remarks map on import (existing ids keep last-writer values; page labels can override).
+        if (layout.Bus is { } lbus)
+        {
+            var carry = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var (id, remark) in lbus.Remarks)
+                if (!string.IsNullOrWhiteSpace(remark)) carry[id] = remark;
+            foreach (var c in lbus.Controls)
+                if (!string.IsNullOrWhiteSpace(c.Remark)) carry[c.Id] = c.Remark!;
+            if (carry.Count > 0) WtHud.Bus.HudControlBus.MergeRemarks(carry, dataDir);
+        }
         return Finish(dataDir, layout, modules, color, warnings, converted: false);
     }
 

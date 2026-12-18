@@ -66,6 +66,11 @@ public sealed class HudFeatureFile
 
     public static HudFeatureFile Load(string dataDirectory)
     {
+        // 1.0: engine feature switches are controls in hud-bus.json. Loading the legacy file is
+        // only used during migration (LoadOrCreate converts it and writes the bus file).
+        var bus = WtHud.Bus.HudControlBus.LoadOrCreate(dataDirectory);
+        if (File.Exists(WtHud.Bus.HudControlBus.PathFor(dataDirectory)))
+            return WtHud.Bus.HudControlBus.BuildFeatures(bus);
         var path = Path.Combine(dataDirectory, FileName);
         if (!File.Exists(path)) return new HudFeatureFile();
         try
@@ -80,8 +85,15 @@ public sealed class HudFeatureFile
 
     public void Save(string dataDirectory)
     {
+        var bus = WtHud.Bus.HudControlBus.LoadOrCreate(dataDirectory);
+        WtHud.Bus.HudControlBus.SyncFeatures(bus, this);
+        WtHud.Bus.HudControlBus.Save(bus, dataDirectory);
+        return;
+        // Legacy raw write kept below for reference/migration tooling only (unreachable in 1.0).
+#pragma warning disable CS0162
         var path = Path.Combine(dataDirectory, FileName);
         File.WriteAllText(path, ToJson());
+#pragma warning restore CS0162
     }
 }
 
