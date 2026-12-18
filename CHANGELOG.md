@@ -1,3 +1,10 @@
+## Unreleased — 航向缺失兜底（compass missing → 地图航迹角；无数据隐藏）
+
+- 报告分析（0.7.4 build 日志 3 份）：303 条快照全部 `hasHdg=False/Hdg 0.0`；早期 `state=True ind=False map=False` 为 8111 HALF-READY；新对局 `saab_jas39e` 后 `ind=True map=True` 但 `/indicators` 无 compass/attitude（pitch/bank n/a，att=Estimated）；另发现 14:58:50 重复启动了第二个 overlay（日志占用/热键注册失败）。
+- 修复：`TelemetrySnapshot.WithHeading()`；`Program.ApplyHeadingFallback(snap, map.CourseDeg)` 仅在没有 compass 且地图有 course-over-ground 时兜底（移动>250m 后），真罗盘优先；无 course 时保持 `HasHeading=false`。live 循环应用 fallback（FrameKey 会触发重绘）。
+- FFR-41MR：`sci.heading.tape / marker / caption` 加 `visibleExpression:"hasHeading"`，无航向且无航迹时隐藏，不再显示假 0/-6.5 刻环；有航迹兜底时正常显示（显示的是地面航迹，不是磁航向）。
+- 1.0.0 的 API 健康度已能区分 HALF-READY / NoIndicatorsOnly / NoMapOnly / Ok。
+- 验证：selftest 830/830（3 条 heading fallback 断言）；FFR 重新导出/apply → 备份 `backup-mcp-20261218-151652`；runtime 重发，HUD PID 32120 7/7。
 ## Unreleased — 新官方布局「FFR-41MR」（科幻三环）
 
 - 新增官方 1.0 风格 `configs/styles/FFR-41MR/`：`hud-layout.hudlayout`（name=FFR-41MR）、`hud-modules.hudmodules`、`hud-color.hudcolor`、`hud-features.json`（`fpm:false`，旧引擎 FPM 关闭）、`preview.png`、`README.md`；**7 placements / 7 modules / 38 units**。

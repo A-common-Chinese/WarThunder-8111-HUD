@@ -141,6 +141,26 @@ public sealed class TelemetrySnapshot
 
     public double FuelFraction => Fuel0Kg > 1 ? Math.Clamp(FuelKg / Fuel0Kg, 0, 1) : 0;
 
+    /// <summary>
+    /// Clone with a derived heading (used when 8111 omits /indicators.compass, e.g. some
+    /// compass-less airframes or a partial indicator payload): heading can then fall back to
+    /// the map course-over-ground while every other telemetry field is preserved.
+    /// </summary>
+    public TelemetrySnapshot WithHeading(double headingDeg) => new()
+    {
+        Seq = Seq, TimestampUtc = TimestampUtc, ElapsedSeconds = ElapsedSeconds,
+        Valid = Valid, InFlight = InFlight, VehicleType = VehicleType,
+        IasKmh = IasKmh, TasKmh = TasKmh, Mach = Mach, AltM = AltM, VyMs = VyMs,
+        AoaDeg = AoaDeg, AosDeg = AosDeg, NyG = NyG, RollRateDegS = RollRateDegS,
+        HasHeading = true, AoaIndexer = AoaIndexer, VneMs = VneMs, RadioAltM = RadioAltM,
+        AirbrakePercent = AirbrakePercent, FlapsPercent = FlapsPercent, GearPercent = GearPercent,
+        AileronPercent = AileronPercent, ElevatorPercent = ElevatorPercent, RudderPercent = RudderPercent,
+        Trimmer = Trimmer, StickAilerons = StickAilerons, StickElevator = StickElevator, Pedals = Pedals,
+        HeadingDeg = headingDeg, FuelKg = FuelKg, Fuel0Kg = Fuel0Kg,
+        PitchDeg = PitchDeg, BankDeg = BankDeg, TurnRateDegS = TurnRateDegS,
+        Ammo = Ammo, Caps = Caps,
+    };
+
     /// <summary>Flight path angle (gamma) from vertical speed and true airspeed.</summary>
     public double FlightPathAngleDeg
     {
@@ -158,7 +178,6 @@ public sealed class TelemetrySnapshot
         $"Vy {VyMs,6:F1}  AoA {AoaDeg,5:F1}  Ny {NyG,4:F1}  Hdg {HeadingDeg,5:F1}  " +
         $"pitch={(PitchDeg.HasValue ? PitchDeg.Value.ToString("F1") : "n/a"),6}  bank={(BankDeg.HasValue ? BankDeg.Value.ToString("F1") : "n/a"),6}  fuel {FuelKg:F0}/{Fuel0Kg:F0}";
 }
-
 
 
 

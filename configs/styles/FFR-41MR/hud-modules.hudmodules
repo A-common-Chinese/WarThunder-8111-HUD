@@ -67,7 +67,8 @@
                 "glowAlpha": "0.12",
                 "glowLayers": "2",
                 "tickOrientation": "angle",
-                "tickAngleDeg": "90"
+                "tickAngleDeg": "90",
+                "visibleExpression": "hasHeading"
               },
               "color": "#F8D6FCF4"
             },
@@ -88,7 +89,8 @@
                 "lineWidth": "2.0",
                 "glow": "true",
                 "glowWidth": "2.0",
-                "glowAlpha": "0.11"
+                "glowAlpha": "0.11",
+                "visibleExpression": "hasHeading"
               },
               "color": "#F8D6FCF4"
             },
@@ -107,7 +109,8 @@
                 "fontScale": "0.86",
                 "align": "center",
                 "fontWeight": "Bold",
-                "textExpression": "\"HDG\""
+                "textExpression": "\"HDG\"",
+                "visibleExpression": "hasHeading"
               },
               "color": "#D8E8FFF4"
             }

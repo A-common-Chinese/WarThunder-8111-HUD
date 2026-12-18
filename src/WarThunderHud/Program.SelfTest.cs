@@ -1377,6 +1377,27 @@ public static partial class Program
             ApiHealthZh(ApiHealth.HalfReady).Contains("重启"));
 
         // ---- 回包：手填目标 + 来包来源合并（三人编队里长机只填一个地址也不会漏人） ----
+        var noCompassSnap = new TelemetrySnapshot
+        {
+            Valid = true, InFlight = true, VehicleType = "saab_jas39e", IasKmh = 919, AltM = 746,
+            HeadingDeg = 0, HasHeading = false, FuelKg = 1020, Fuel0Kg = 6072, AoaDeg = 0.9,
+        };
+        var fallbackSnap = ApplyHeadingFallback(noCompassSnap, 123.4);
+        Check("heading fallback: missing compass uses map course over ground",
+            fallbackSnap.HasHeading && Math.Abs(fallbackSnap.HeadingDeg - 123.4) < 0.001
+            && fallbackSnap.VehicleType == "saab_jas39e" && Math.Abs(fallbackSnap.IasKmh - 919) < 0.001
+            && Math.Abs(fallbackSnap.FuelKg - 1020) < 0.001 && Math.Abs(fallbackSnap.AoaDeg - 0.9) < 0.001);
+        Check("heading fallback: no course leaves heading unavailable (no fake 0)",
+            ReferenceEquals(ApplyHeadingFallback(noCompassSnap, null), noCompassSnap)
+            && !ApplyHeadingFallback(noCompassSnap, null).HasHeading);
+        var compassSnap = new TelemetrySnapshot
+        {
+            Valid = true, InFlight = true, HeadingDeg = 200, HasHeading = true,
+        };
+        Check("heading fallback: real compass always wins over course",
+            ReferenceEquals(ApplyHeadingFallback(compassSnap, 50), compassSnap)
+            && Math.Abs(ApplyHeadingFallback(compassSnap, 50).HeadingDeg - 200) < 0.001);
+
         var rtA = new System.Net.IPEndPoint(System.Net.IPAddress.Parse("26.1.1.1"), 48017);
         var rtB = new System.Net.IPEndPoint(System.Net.IPAddress.Parse("26.1.1.2"), 48017);
         var rtC = new System.Net.IPEndPoint(System.Net.IPAddress.Parse("26.1.1.3"), 48017);

@@ -2072,6 +2072,11 @@ public static partial class Program
             var att = rawAtt;
             double frac = cfg.Extrapolate ? ExtrapolationFraction(prevSnapshot, latest, DateTime.UtcNow) : 0;
             var snap = frac > 0.02 ? Extrapolate(prevSnapshot, rawSnap, frac) : rawSnap;
+            // 8111 may omit /indicators.compass (compass-less airframe, or an indicator payload
+            // that is still half-filled after a game restart). Fall back to the map course over
+            // ground, the same source UpdateNavigation already uses for compass-less types, so
+            // heading tapes/rings keep showing a usable direction instead of 0/stale data.
+            snap = ApplyHeadingFallback(snap, mapData.CourseDeg);
 
             // 飞行数据记录：样本由轮询线程按「每个新快照」写（见 SnapshotReceived 回调），
             // 这里只做断流看护 —— 轮询线程不再回调（游戏退出/8111 停了）时由主循环负责写 end。
@@ -5803,6 +5808,14 @@ public static partial class Program
         return ApiHealth.Ok;
     }
 
+    /// <summary>
+    /// Use map course-over-ground as display heading only when the aircraft/8111 gave no compass.
+    /// A real compass always wins; no course (hangar / half-ready with no self position) leaves
+    /// HasHeading=false so heading displays can hide or show a no-data state instead of a fake 0.
+    /// </summary>
+    internal static TelemetrySnapshot ApplyHeadingFallback(TelemetrySnapshot snap, double? courseDeg)
+        => !snap.HasHeading && courseDeg is double course ? snap.WithHeading(course) : snap;
+
     /// <summary>健康度的一句话说明。给日志用英文、给面板用中文。</summary>
     internal static string ApiHealthText(ApiHealth h) => h switch
     {
@@ -7744,7 +7757,6 @@ public static partial class Program
         thread.Join();
         return 0;
     }}
-
 
 
 
