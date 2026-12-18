@@ -21,6 +21,11 @@ internal static class HudProjectRenderer
         AttitudeSolution att, HudCalibration cal, HudConfig cfg, HudEvalContext? eval,
         int w, int h, string? profileId = null)
     {
+        // FFR-41MR 的俯仰梯/地平线用表达式 pitch / bank。8111 对部分现代战机不提供原生姿态
+        // （snapshot.PitchDeg/BankDeg = null），HUD 的融合层却已经给出 Estimated 的 att。若表达式
+        // 直接读 snapshot，pitch/bank 为 Missing → 0，俯仰梯就“冻住”。这里把融合后的姿态注入
+        // 表达式变量（变量优先于 snapshot 字段），让 pitch/bank 始终跟随实际显示的 att。
+        eval = WithAttitudeVariables(eval, snap, att);
         var theme = project.ResolveTheme(profileId);
         var hudColor = HudStyleResolver.ResolveColor("hud", theme);
         var warnColor = HudStyleResolver.ResolveColor("warn", theme);
@@ -138,6 +143,28 @@ internal static class HudProjectRenderer
             }
         }
         return prims;
+    }
+
+    /// <summary>
+    /// 为项目表达式注入统一姿态变量（pitch/pitchDeg/bank/bankDeg），优先于 snapshot 的原生姿态
+    /// （后者在无原生姿态机型上为 null）。不修改调用方的 eval 字典，返回新上下文。
+    /// </summary>
+    internal static HudEvalContext WithAttitudeVariables(HudEvalContext? eval, TelemetrySnapshot snap, AttitudeSolution att)
+    {
+        var vars = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase);
+        if (eval?.Variables is not null)
+        {
+            foreach (var pair in eval.Variables) vars[pair.Key] = pair.Value;
+        }
+        vars["pitch"] = HudValue.FromNumber(att.PitchDeg);
+        vars["pitchDeg"] = HudValue.FromNumber(att.PitchDeg);
+        vars["bank"] = HudValue.FromNumber(att.BankDeg);
+        vars["bankDeg"] = HudValue.FromNumber(att.BankDeg);
+        return new HudEvalContext
+        {
+            Snapshot = eval?.Snapshot ?? snap,
+            Variables = vars,
+        };
     }
 
     private static bool IsSplashFeature(HudModuleDefinition module) =>

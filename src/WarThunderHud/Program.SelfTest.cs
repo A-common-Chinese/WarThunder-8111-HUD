@@ -3241,6 +3241,33 @@ public static partial class Program
         Check("custom expr: unknown field rejected at compile", badFieldThrew);
         Check("custom expr: compile cache returns same instance",
             ReferenceEquals(HudExpression.CompileCached("ias"), HudExpression.CompileCached("ias")));
+        // FFR-41MR: no native attitude (f_15ex / top jets) — pitch ladder/horizon must follow the
+        // fused Estimated attitude, not the snapshot's null pitch/bank (which froze the ladder at 0).
+        var projEstSnap = new TelemetrySnapshot
+        {
+            Valid = true, InFlight = true, VehicleType = "f_15ex", PitchDeg = null, BankDeg = null,
+        };
+        var projEstAtt = new AttitudeSolution
+        {
+            PitchDeg = 7.25, BankDeg = -24.5, Source = AttitudeSource.Estimated, Confidence = 1,
+        };
+        var projEstCtx = HudProjectRenderer.WithAttitudeVariables(new HudEvalContext
+        {
+            Snapshot = projEstSnap,
+            Variables = new Dictionary<string, WtHud.Customization.HudValue>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["customVar"] = WtHud.Customization.HudValue.FromNumber(3),
+            },
+        }, projEstSnap, projEstAtt);
+        double Est(string src) => HudExpression.Compile(src, new[] { "customVar" }).Evaluate(projEstCtx).AsNumber();
+        Check("project expr: estimated pitch/bank override missing native attitude",
+            Math.Abs(Est("pitch") - 7.25) < 1e-9
+            && Math.Abs(Est("pitchDeg") - 7.25) < 1e-9
+            && Math.Abs(Est("bank") + 24.5) < 1e-9
+            && Math.Abs(Est("bankDeg") + 24.5) < 1e-9
+            && Math.Abs(Est("-bank") - 24.5) < 1e-9);
+        Check("project expr: attitude injection keeps existing variables",
+            Math.Abs(Est("customVar") - 3) < 1e-9);
         Check("custom kind: tapes numeric, attitude animated",
             HudModuleKind.ScaleTape.CategoryOf() == HudModuleCategory.Numeric
             && HudModuleKind.AttitudeReference.CategoryOf() == HudModuleCategory.Animated);

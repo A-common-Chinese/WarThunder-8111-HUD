@@ -1,3 +1,9 @@
+## Unreleased — FFR-41MR 俯仰梯/地平线跟随融合姿态（修“俯仰梯不动”）
+
+- 现象：f_15ex 等无原生姿态机型上，8111 `/indicators` 无 `aviahorizon_pitch`/`bank`（日志 `pitch= n/a bank= n/a`），HUD 融合层已给 `att=Estimated pitch=4.1 bank=0/75.7`，但 FFR 的 `valueExpression:"pitch"`、`rotationExpression:"-bank"` 读 snapshot 原生字段为 null → Missing→0，俯仰梯/地平线被冻在 0。
+- 根因在 HUD 表达式绑定，不是 8111 没给姿态数据（8111 本来就不给这些机型原生姿态，老 HUD 用 fusion 的 att）。修复：`HudProjectRenderer.WithAttitudeVariables(eval, snap, att)` 把统一姿态注入项目表达式变量 `pitch/pitchDeg/bank/bankDeg`（变量优先于 snapshot 字段），`Render` 开头统一替换 eval；FFR 俯仰梯/地平线立即跟随 Estimated；W/FPM/航向不变。
+- 验证：selftest 833/833（新增 2 条 project expr 断言：null 原生姿态下 pitch=7.25/bank=-24.5/-bank=24.5，保留已有变量）；预览 att pitch=8 bank=24 → 俯仰梯倾斜 24°、标签随姿态偏移、地平线倾斜（prims 955）；FFR preview.png 更新。
+- 影响：仅项目（1.0 自定义工程）表达式；旧 v1 自定义/legacy 模块不在本次范围。
 # WtHud 1.0.0-rc.1（Pre-release，2026-12-18）
 
 首个 1.0.0 预发布版，用于验证 1.0 自定义工程引擎、新官方布局 **FFR-41MR**、燃油环表/告警变色，以及针对 0.7.4 反馈的**航向缺失兜底**。下方 `Unreleased` 条目均包含在本预发布中；1.0.0 正式版前的最后验证请以本包为准。
