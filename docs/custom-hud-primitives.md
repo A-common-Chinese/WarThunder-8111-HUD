@@ -354,6 +354,13 @@ $env:WT_PREVIEW_G="1.1"; $env:WT_PREVIEW_MACH="1.1"; $env:WT_PREVIEW_TAS="1360";
 - `RingTape`：已有 `tickLenDeg` / `majorTickLenDeg`，新增 `emphasisTickLenDeg`（三级）；以及对应三级线宽。
 - 编辑器旧自定义 `tape` 图元：新增 `majorTickLenDeg`（0=旧 1.6×）；`tickLenDeg` 仍控制普通刻度；`HudCustomModuleTemplates` 的「刻度带」预设已带 `majorTickLenDeg=1.44`；转换到 1.0 时同时写入 `tickLenDeg` 与 `majorTickLenDeg`，桥接反向也保留。
 
+### 8.6 随机体姿态滚转（rotationExpression）
+
+- `RingTape` 新增支持 `rotationExpression`（数据键）：整组 spine/刻度/标签/值框的位置绕 unit 原点（环心）按角度旋转；按旧 HUD / `EngineAttitudeFeature` 的约定用 `-bank`（`rotationExpression: "-bank"`）；文字只旋转位置、保持水平正立（与 `RotatedText` 一致）。
+- 复合俯仰梯的两半环同时写 `rotationExpression: "-bank"` 即随机体姿态滚转；中间固定 W 不写旋转，地平线本身用 `-bank` + `offsetYExpression: pitch` 独立变化。`RingTape` 同时支持 `offsetXExpression` / `offsetYExpression` / `scaleExpression` 放置表达式。
+- `HudGeometry` legacy `ringTape` 也应用 `rotation` 表达式。
+- 验证：`selftest` 的 `ringTape: rotationExpression rolls ladder around centre (bank → -bank)` 断言旋转后值框位置与期望矩阵一致；草稿 `WT_PREVIEW_ATT=10,20` 预览（`draft-roll-att-test2.png`）显示俯仰梯/地平线一起 -20° 滚转、W 固定、俯仰梯随 pitch=10 居中。
+
 ### 8.5 验证
 
 `selftest 820/820`：新增 ringLadder 5 条（镜像同高、±20 强调簇 8 条/两侧、模板、校验/转换、桥接/保存往返）、tape 1 条（显式刻度长度生效）。legacy fixture 预设预览 `ladder-preview*.png`（1280×720）显示左右镜像 20..-20、径向内伸横杆、±20 强调簇；MCP 冒烟 30/30。

@@ -515,7 +515,19 @@ public sealed class HudPresentationLayer
         };
         var lineWidth = UnitValue(unit, "lineWidth", context.LineWidth);
         var currentAngle = UnitValue(unit, "currentAngleDeg", 30);
-        HudDraw.RingTape(output, new HudRingTapeSpec
+        var rotationDeg = UnitValue(unit, "rotationDeg", 0);
+        if (unit.Data.TryGetValue("rotationExpression", out var rotationExpr) && context.Eval is not null
+            && !string.IsNullOrWhiteSpace(rotationExpr.AsText()))
+        {
+            try
+            {
+                rotationDeg = HudExpression.CompileCached(rotationExpr.AsText(), context.Eval.Variables?.Keys)
+                    .Evaluate(context.Eval).AsNumber();
+            }
+            catch (HudExpressionException) { }
+        }
+        var localRing = new List<HudPrim>();
+        HudDraw.RingTape(localRing, new HudRingTapeSpec
         {
             Value = value,
             Min = UnitValue(unit, "min", 0),
@@ -572,6 +584,24 @@ public sealed class HudPresentationLayer
             GlowAlpha = UnitValue(unit, "glowAlpha", 0.16),
             GlowLayers = (int)Math.Round(UnitValue(unit, "glowLayers", 2)),
         });
+        if (Math.Abs(rotationDeg) > 1e-9)
+        {
+            // Roll the whole ladder around the ring centre (like the built-in attitude ladder):
+            // positions rotate; text stays upright, matching EngineAttitudeFeature.RotatedText.
+            var rad = rotationDeg * Math.PI / 180.0;
+            var cos = Math.Cos(rad);
+            var sin = Math.Sin(rad);
+            foreach (var prim in localRing)
+            {
+                for (var pi = 0; pi < prim.Points.Count; pi++)
+                {
+                    var dx = prim.Points[pi].X - x;
+                    var dy = prim.Points[pi].Y - y;
+                    prim.Points[pi] = (x + dx * cos - dy * sin, y + dx * sin + dy * cos);
+                }
+            }
+        }
+        foreach (var prim in localRing) output.Add(prim);
     }
 
     /// <summary>Cheap faux glow: wider translucent copies behind line-like primitives when data.glow=true.</summary>

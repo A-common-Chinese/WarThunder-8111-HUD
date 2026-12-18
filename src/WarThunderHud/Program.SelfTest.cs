@@ -5242,6 +5242,43 @@ public static partial class Program
         Check("ringTape: value box position is editable via angle + X/Y pixel offsets",
             leftValueText is not null && Math.Abs((shiftedText.Points[0].X - leftValueText.Points[0].X) + 10) < 0.01
             && Math.Abs((shiftedText.Points[0].Y - leftValueText.Points[0].Y) - 15) < 0.01);
+
+        HudUnit RollRingUnit(string rotation) => new()
+        {
+            Id = "selftest.rollring", Source = "selftest.rollring", Primitive = HudUnitPrimitive.RingTape,
+            Color = new HudColor(240, 240, 240, 255),
+            Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["radiusDeg"] = HudValue.FromNumber(10), ["deflectionPx"] = HudValue.FromNumber(40),
+                ["visibleStartDeg"] = HudValue.FromNumber(0), ["visibleEndDeg"] = HudValue.FromNumber(360),
+                ["currentAngleDeg"] = HudValue.FromNumber(30), ["valueAngleDeg"] = HudValue.FromNumber(180),
+                ["value"] = HudValue.FromNumber(123), ["rotationExpression"] = HudValue.FromText(rotation),
+                ["showSpine"] = HudValue.FromBool(false), ["showTicks"] = HudValue.FromBool(false),
+                ["showLabels"] = HudValue.FromBool(false), ["showValue"] = HudValue.FromBool(true),
+                ["glow"] = HudValue.FromBool(false), ["perspective"] = HudValue.FromNumber(0), ["farFade"] = HudValue.FromNumber(0),
+            },
+        };
+        var rollRingCtx = new HudPresentationContext
+        {
+            WidthPx = 1280, HeightPx = 720, PxPerDeg = 16, FontSize = 16,
+            Eval = new HudEvalContext { Snapshot = new TelemetrySnapshot { Valid = true, BankDeg = 20 } },
+        };
+        var flatRingPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { RollRingUnit("0") }, rollRingCtx, flatRingPrims);
+        var rolledRingPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { RollRingUnit("-bank") }, rollRingCtx, rolledRingPrims);
+        var flatValue = flatRingPrims.First(p => p.Kind == HudPrimKind.Text);
+        var rolledValue = rolledRingPrims.First(p => p.Kind == HudPrimKind.Text);
+        var rollRad = -20.0 * Math.PI / 180.0;
+        var rdx = flatValue.Points[0].X - 640;
+        var rdy = flatValue.Points[0].Y - 360;
+        var expectX = 640 + rdx * Math.Cos(rollRad) - rdy * Math.Sin(rollRad);
+        var expectY = 360 + rdx * Math.Sin(rollRad) + rdy * Math.Cos(rollRad);
+        Check("ringTape: rotationExpression rolls ladder around centre (bank → -bank)",
+            Math.Abs(rolledValue.Points[0].X - expectX) < 0.05
+            && Math.Abs(rolledValue.Points[0].Y - expectY) < 0.05
+            && Math.Abs(rolledValue.FontSize - flatValue.FontSize) < 0.01);
+
         var leftLabelPrims = new List<HudPrim>();
         HudDraw.RingTape(leftLabelPrims, new HudRingTapeSpec
         {

@@ -991,6 +991,14 @@ public sealed class HudGeometry
                     GlowAlpha = Param("glowAlpha", 0.16),
                     GlowLayers = (int)Math.Round(Param("glowLayers", 2)),
                 });
+                if (Math.Abs(rotationDeg) > 1e-9)
+                {
+                    foreach (var prim in ringPrims)
+                    {
+                        for (var pi = 0; pi < prim.Points.Count; pi++)
+                            prim.Points[pi] = Rot(prim.Points[pi].X, prim.Points[pi].Y);
+                    }
+                }
                 // Do not map these prims to the element's "shape" slot: HudCustomizationRenderer
                 // resolves every text prim in a slot to the slot's text (which would replace
                 // the numeric ring labels with the literal "ringTape").
@@ -3264,7 +3272,6 @@ public sealed class HudGeometry
         _ = pxDeg;
     }
 }
-
 
 
 

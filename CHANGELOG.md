@@ -1,3 +1,9 @@
+## Unreleased — RingTape 随机体姿态滚转（rotationExpression）
+
+- `HudPresentationLayer.AddRingTape` 读取 `rotationExpression`，把整组 RingTape 图元绕 unit 原点（环心）旋转（文字位置旋转、字形保持正立）；`HudGeometry` legacy `ringTape` 也应用 `rotation`。`KnownDataKeys` / guide 增加 `rotationExpression`、`offsetXExpression`、`offsetYExpression`、`scaleExpression`。
+- 草稿 `sci.pitch` 两个 RingTape 半环都加 `rotationExpression: "-bank"`：俯仰梯像旧 HUD 一样随机体姿态滚转；固定 W 与地平线独立（W 不动，地平线 `-bank` + `offsetYExpression: pitch`）。
+- 验证：selftest 822/822（新增 bank→-bank 旋转断言）；`WT_PREVIEW_ATT=10,20` 预览 `draft-roll-att-test2.png` 正常；草稿 validate errors/warnings 空。
+
 ## Unreleased — 填充面（filled）落地
 
 - `HudDrawer` 真正消费 `HudPrim.Filled`：`Circle` → `FillEllipse`；闭合 `Polyline` / `Box` → `FigureBegin.Filled` + `FillGeometry`；open Polyline 不填充；fill-only（要填充+描边用两个 unit）。
