@@ -70,6 +70,14 @@ public static class MfdOfficialLayout
         public required SubSpec[] Subs { get; init; }
     }
 
+    // View-specific rows: shown greyed out ("当前布局未使用") on other layouts.
+    private static readonly Dictionary<string, string[]> RowViews = new(StringComparer.Ordinal)
+    {
+        ["row.tapeRadar"] = new[] { MfdViewContext.Classic },   // classic tapes only (radar altitude)
+        ["row.configDebug"] = new[] { MfdViewContext.Classic }, // classic bottom-alert debug block
+        ["row.playerName"] = new[] { MfdViewContext.Target },   // layout2 splash name only
+    };
+
     private static RowRef R(string page, string label) => new(page, label);
     private static RowRef[] Rows(string page, params string[] labels) => labels.Select(l => new RowRef(page, l)).ToArray();
 
@@ -83,7 +91,7 @@ public static class MfdOfficialLayout
             new SubSpec { Id = "mfdp.display.heading", Title = "航向 · 速度 · 高度", Rows = Rows(E, "row.show_heading", "row.show_speed", "row.show_alt") },
             new SubSpec { Id = "mfdp.display.fuel", Title = "燃油 · AOA", Rows = Rows(E, "row.show_fuel", "row.show_aoa") },
             new SubSpec { Id = "mfdp.display.data", Title = "数据元素", Rows = Rows(E, "row.show_data_block", "row.show_g", "row.show_mach", "row.show_tas", "row.show_accel", "row.show_vy") },
-            new SubSpec { Id = "mfdp.display.nav", Title = "导航与提示", Rows = Rows(E, "row.show_nav", "row.show_edge", "row.show_notice", "row.show_splash", "row.show_formation", "row.show_custom") },
+            new SubSpec { Id = "mfdp.display.nav", Title = "导航与提示", Rows = Rows(E, "row.show_nav", "row.show_edge", "row.show_notice", "row.show_splash") },
             new SubSpec { Id = "mfdp.display.alerts", Title = "告警显示", Rows = Rows(E, "row.show_alert_overspeed", "row.show_alert_aoa", "row.show_alert_stall", "row.show_alert_sinkrate", "row.show_alert_pullup", "row.show_alert_bingo", "row.show_alert_status") },
             new SubSpec { Id = "mfdp.display.pod", Title = "吊舱 / 导引头", Rows = Rows(D, "row.podViewEnabled", "row.podViewCount", "row.seekerViewEnabled") },
             new SubSpec { Id = "mfdp.display.fx", Title = "显示效果", Rows = Rows(D, "row.configDebug", "row.playerName") },
@@ -98,17 +106,14 @@ public static class MfdOfficialLayout
             new SubSpec { Id = "mfdp.values.formation", Title = "编队基础", Rows = new[] { R(F, "row.role"), R(FS, "row.fShape"), R(FS, "row.fSlot"), R(FS, "row.fSpacing"), R(FS, "row.fSlant"), R(FS, "row.fMargin"), R(FS, "row.wingSide"), R(FS, "row.fWingOffset"), R(FS, "row.fStationBack"), R(FS, "row.fUpM"), R(F, "row.fDoneHold"), R(F, "row.fDoneBand"), R(F, "row.fDropBand") } },
             new SubSpec { Id = "mfdp.values.wing", Title = "编队翼机", Rows = Rows(FW, "row.leadIcon", "row.fCallsign", "row.dataLinkLeadId", "row.dataLinkLeadState", "row.fAlignDeg", "row.fSteadyDeg", "row.fSteadyKmh", "row.fVertFirst", "row.fVertGate", "row.fVertMax", "row.fFarRange", "row.fKp", "row.fKpNear", "row.fKi", "row.fKv", "row.fBlendM", "row.fTau", "row.fLeadMin", "row.fLeadMax", "row.formationWarnG", "row.fMaxRatio", "row.fMinRatio") },
             new SubSpec { Id = "mfdp.values.lead", Title = "编队长机与转向", Rows = new[] { R(FL, "row.leadHeading"), R(FL, "row.leadMach"), R(FL, "row.dataLinkWings"), R(FT, "row.turnG"), R(FT, "row.turnTol"), R(FT, "row.turnBank"), R(FT, "row.turnStatus"), R(FT, "row.turnWing") } },
-            new SubSpec { Id = "mfdp.values.classic", Title = "经典校准（布局1）", Views = new[] { MfdViewContext.Classic }, Rows = Rows(LT, "row.spdOffX", "row.spdOffY", "row.spdScale", "row.altOffX", "row.altOffY", "row.altScale", "row.hdgOffY", "row.hdgScale", "row.dbOffY", "row.dbScale", "row.navOffY", "row.navScale", "row.trOffY", "row.trScale", "row.fmOffY", "row.fmScale") },
         } },
         new() { Id = FunctionsId, Title = "功能", Subs = new[]
         {
-            new SubSpec { Id = "mfdp.functions.formation", Title = "自动编队辅助", Rows = new[] { R(F, "row.formation"), R(F, "row.formationOnly"), R(FW, "row.fLeadFeed"), R(FL, "row.formationOmni"), R(FT, "row.turnBcast") } },
+            new SubSpec { Id = "mfdp.functions.formation", Title = "编队辅助", Rows = new[] { R(F, "row.formation"), R(F, "row.formationOnly"), R(FW, "row.fLeadFeed"), R(FL, "row.formationOmni"), R(FT, "row.turnBcast") } },
             new SubSpec { Id = "mfdp.functions.datalink", Title = "数据链", Rows = Rows(DC, "row.dataLinkOn", "row.fMapOnly", "row.dataLinkPeer", "row.dataLinkPeerNow", "row.dataLinkId") },
             new SubSpec { Id = "mfdp.functions.dlstatus", Title = "数据链状态", Rows = Rows(DLS, "row.apiHealth", "row.dataLinkRole", "row.dataLinkState", "row.dataLinkNodes", "row.dataLinkTeam", "row.dataLinkWings", "row.dataLinkPort", "row.dataLinkDesc") },
             new SubSpec { Id = "mfdp.functions.dlcfg", Title = "配置传递", Rows = Rows(DCF, "row.cfgBroadcast", "row.cfgExport", "row.cfgImport") },
             new SubSpec { Id = "mfdp.functions.dlinbox", Title = "配置收件箱", DynamicOldId = DCI },
-            new SubSpec { Id = "mfdp.functions.engine", Title = "引擎", Rows = Rows(EN, "row.engineFormation", "row.engineTapes", "row.engineData", "row.engineNavigation", "row.engineAlerts", "row.engineCustom", "row.engineState", "row.engineFile") },
-            new SubSpec { Id = "mfdp.functions.custom", Title = "高级自定义（旧）", Rows = Rows(AC, "row.customEditor", "row.customProfile") },
             new SubSpec { Id = "mfdp.functions.other", Title = "其他功能", Rows = Rows(C, "row.aimRmb") },
         } },
         new() { Id = RecordsId, Title = "记录", Subs = new[]
@@ -218,6 +223,7 @@ public static class MfdOfficialLayout
                     if (!rowLookup.TryGetValue((rr.Page, rr.Label), out var srcRow)) continue;
                     var row = CloneRow(srcRow);
                     if (sub.Views is { Length: > 0 }) row.Views = sub.Views.ToArray();
+                    else if (RowViews.TryGetValue(row.LabelKey, out var rv)) row.Views = rv.ToArray();
                     // Keep ids unique and deterministic in the new tree.
                     row.Id = sub.Id + "." + row.LabelKey;
                     if (pageRec.Items.Any(i => i.Id == row.Id)) row.Id += "." + (++added);
@@ -231,6 +237,55 @@ public static class MfdOfficialLayout
         newPages.AddRange(custom);
         doc.Pages = newPages;
         return true;
+    }
+
+    /// <summary>
+    /// Upgrade a document that was already migrated to the six-page tree by an earlier build:
+    /// drop retired legacy subpages/rows and add view tags to the remaining view-specific rows.
+    /// Idempotent; row removals/title changes never append an MFD id segment.
+    /// </summary>
+    public static bool UpgradeNewTree(HudPageDocument doc)
+    {
+        if (!IsNewLayout(doc)) return false;
+        var changed = false;
+        var retired = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "mfdp.values.classic", "mfdp.functions.engine", "mfdp.functions.custom",
+        };
+        foreach (var pg in doc.Pages)
+        {
+            var before = pg.Items.Count;
+            pg.Items.RemoveAll(i => i.Kind == "Submenu" && i.SubPageId is not null && retired.Contains(i.SubPageId));
+            if (pg.Items.Count != before) changed = true;
+            if (pg.Id == "page.functions")
+                foreach (var item in pg.Items)
+                    if (item.LabelText == "自动编队辅助") { item.LabelText = "编队辅助"; changed = true; }
+            if (pg.Id == "mfdp.display.nav")
+            {
+                var navBefore = pg.Items.Count;
+                pg.Items.RemoveAll(i => i.LabelKey is "row.show_formation" or "row.show_custom");
+                if (pg.Items.Count != navBefore) changed = true;
+            }
+            if (pg.Id == "mfdp.functions.formation" || pg.Id == "mfdp.display.nav")
+            {
+                if (pg.TitleText == "自动编队辅助") { pg.TitleText = "编队辅助"; changed = true; }
+                if (pg.MenuText == "自动编队辅助") { pg.MenuText = "编队辅助"; changed = true; }
+            }
+        }
+        var retiredBefore = doc.Pages.Count;
+        doc.Pages.RemoveAll(p => retired.Contains(p.Id));
+        if (doc.Pages.Count != retiredBefore) changed = true;
+        foreach (var pg in doc.Pages)
+            foreach (var item in pg.Items)
+                if (RowViews.TryGetValue(item.LabelKey, out var views))
+                {
+                    if (item.Views is null || !item.Views.SequenceEqual(views))
+                    {
+                        item.Views = views.ToArray();
+                        changed = true;
+                    }
+                }
+        return changed;
     }
 
     private static HudPageItemRecord CloneRow(HudPageItemRecord s) => new()

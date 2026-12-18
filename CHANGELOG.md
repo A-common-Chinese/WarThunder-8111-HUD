@@ -1,3 +1,18 @@
+## Unreleased — MFD 清理：编队辅助改名 / 撤掉无用旧设置 / 视图专属行扩展
+
+- **改名**：「功能 → 自动编队辅助」→「编队辅助」（菜单/子页标题/文档一致）。
+- **撤掉无用/过时项**（1.0 项目渲染路径不消费者）：
+  - `数值 → 经典校准（布局1）` 整页（原「布局微调」16 行）：1.0 布局调参应在编辑器/工程文件里；这些旧 `cfg.Layout.*` 偏移/缩放只服务旧 classic 引擎。相关 `cfg.Layout` 字段仍保留为旧配置兼容读取（默认值不变），但不再作为 MFD 设置暴露。（其中 `hdgOffY/hdgScale/trOffY/trScale/fmOffY/fmScale` 6 行在当前 classic BuildFeature 中也已无消费者。）
+  - `功能 → 引擎` 整页（旧的 6 个 `row.engine*` feature 开关 + state/file 只读）：1.0 项目走 `HudProjectRenderer`，不再读 `HudFeatureFile` 开关；仅旧非项目旧引擎路径使用。
+  - `功能 → 高级自定义（旧）` 整页（`customEditor`/`customProfile`）：旧 0.6 自定义编辑器入口，1.0 工程请用 WtHud.Editor。
+  - 共享控件 `show_formation`、`show_custom`：三套布局均无 role/binding/表达式消费者，从官方控制集移除（31→29 控件、31→29 role）。
+- **视图专属扩展**（非当前布局灰显「当前布局未使用」，快捷页同样）：
+  - `row.tapeRadar`（高度带雷达，`显示→显示开关`）→ classic 专属；
+  - `row.configDebug`（配置调试，`显示→显示效果`）→ classic 专属；
+  - `row.playerName`（玩家名，`显示→显示效果`）→ target（布局2 击落播报）专属。
+- 树规模：41→38 文档页；数值 8→7 个二级入口；功能 8→6 个二级入口。`MfdOfficialLayout.UpgradeNewTree` 对已迁移到六页树的文档做幂等清理（删旧子页/菜单入口/旧共享控件行、改名、补 Views），不升 MFD ID、无 backup-mfd；`Restructure` 对新旧文档同样生效；`MfdOfficialControls` 29 行。
+- 验证：selftest 874/874；test data 升级后 38 页、数值 7 入口、功能 6 入口（编队辅助…）、无 classic/engine/custom 页、无 show_formation/custom 行；`row.tapeRadar/configDebug=classic`、`row.playerName=target`；MFD 实拍更新：`mfd-v2-menu.png`、`mfd-v2-quick.png`（7 项，高度带雷达灰显）、`mfd-v2-values.png`、`mfd-v2-functions.png`；仍不打包。
+
 ## Unreleased — MFD 1.0 页面重构（快捷/显示/数值/功能/记录/键位 + 二级入口 + hud-quick.json）
 
 - **顶层 6 页**：快捷 → 显示 → 数值 → 功能 → 记录 → 键位（首屏第一行=快捷页）；每页均为二级入口菜单，不再把所有开关挤在一起。旧扁平官方页（显示/编队/数据链/相机/告警/按键/面板/机型/快照/飞行记录/诊断/引擎/HUD 元素）自动迁移到新树；旧文档迁移不升 MFD ID、不产生 `backup-mfd-*`。

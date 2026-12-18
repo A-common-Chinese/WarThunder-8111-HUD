@@ -43,14 +43,14 @@ configs/styles/FFR-41MR/preview.png
 
 ## 共享控制（官方 HUD 元素页 / 角色绑定）
 
-- 本布局**不再自带控件、总开关或独立 FFR MFD 页**；所有元素开关来自 `configs/control/official-control-layout.json` 的共享控制集，官方 MFD 新增「HUD 元素」页（`page.elements`，4 页/共 31 个开关），原 `ffr-41mr` 页已合并进官方共享 MFD。
+- 本布局**不再自带控件、总开关或独立 FFR MFD 页**；所有元素开关来自 `configs/control/official-control-layout.json` 的共享控制集，官方 MFD 为 1.0 六页结构（快捷/显示/数值/功能/记录/键位），共享开关在 显示 的二级页里（共 29 个控件），原 `ffr-41mr` 页已合并进官方共享 MFD。
 - 布局 `bus.bindings` 只用 role：`master`→`layout`（官方 `show_hud` 总开关）、`fpm`→`module:sci.fpm`、`pitch_ladder`→`module:sci.pitch`、`horizon`→`unit:sci.horizon.`、`heading`→`module:sci.heading`、`speed`→`module:sci.speed`、`alt`→`module:sci.alt`、`fuel`→`module:sci.fuel`、`w`→`unit:sci.reticle.w`。
-- 告警变色改由共享告警开关门控：`show_alert_overspeed` / `show_alert_aoa` / `show_alert_stall` / `show_alert_sinkrate` 与 `alert_*` 相与；关闭某告警只停止变色、不隐藏元素。其余共享开关（航向/速度/高度/燃油等）按 role 隐藏对应模块/unit；本布局没有的元素（数据块、导航、击落播报、坡度盘等）的开关只改总线值、**不影响 FFR 显示**。
+- 告警变色改由共享告警开关门控：`show_alert_overspeed` / `show_alert_aoa` / `show_alert_stall` / `show_alert_sinkrate` 与 `alert_*` 相与；关闭某告警只停止变色、不隐藏元素。其余共享开关（航向/速度/高度/燃油等）按 role 隐藏对应模块/unit；本布局没有的元素（数据块、导航、击落播报、坡度盘等）的开关只改总线值、**不影响 FFR 显示**。视图专属行（高度带雷达、配置调试=布局1；玩家名=布局2）在本布局下灰显「当前布局未使用」。
 - 备注全局 `hud-bus-remarks.json`；项目导出经 layout.bus.remarks 携带并合并。
 
 ## MFD 联动
 
-- **生效**：官方「HUD 元素」页全部共享开关；「显示」页的 HUD 总开关、FPM 显示、俯仰梯、击落播报（已绑定同一总线控件 `show_hud` / `show_fpm` / `show_pitch_ladder` / `show_splash`）；座舱/机头/地面隐藏等全局开关。
+- **生效**：显示→显示开关/姿态元素/告警显示等二级页的共享开关（`show_hud` / `show_fpm` / `show_pitch_ladder` / `show_horizon` 等）；座舱/机头/地面隐藏等全局开关。
 - **不生效**：速度/长度单位（本布局固定 km/h、m、kg）、仪表块布局微调（旧 block 专用）。
 - 实现：`HudProjectRenderer` role→target 显隐 + `sci.*` 的 `visibleExpression`/`colorExpression` + 官方 `show_hud` 总清屏。
 

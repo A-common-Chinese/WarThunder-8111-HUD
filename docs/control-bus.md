@@ -65,7 +65,7 @@
 
 ### 8.1 唯一官方控制集：`configs/control/official-control-layout.json`
 
-- `controls`：31 个共享控件（`show_hud` 总开关 + 元素开关），均由 `HudControlBus.ApplyOfficialLayout` 在 `LoadOrCreate` 时合并进 `hud-bus.json`（已有值保留，旧 feature 控件 `feature_heading` / `tapes` / `dataBlock` / `bankScale` / `navigation` / `formation` / `alerts` / `splash_enabled` 作为缺省播种）。
+- `controls`：29 个共享控件（`show_hud` 总开关 + 元素开关），均由 `HudControlBus.ApplyOfficialLayout` 在 `LoadOrCreate` 时合并进 `hud-bus.json`（已有值保留，旧 feature 控件 `feature_heading` / `tapes` / `dataBlock` / `bankScale` / `navigation` / `formation` / `alerts` / `splash_enabled` 作为缺省播种）。
 - `roles`：语义角色 → 控件（`master`→`show_hud`、`fpm`→`show_fpm`、`pitch_ladder`→`show_pitch_ladder`、`horizon`→`show_horizon`、`heading`→`show_heading`、`speed`、`alt`、`fuel`、`aoa`、`bank_scale`、`w`、`data_block`、`g`、`mach`、`tas`、`accel`、`vy`、`nose_ref`、`nav`、`edge`、`notice`、`splash`、`formation`、`custom`、`alert_overspeed`、`alert_aoa`、`alert_stall`、`alert_sinkrate`、`alert_pullup`、`alert_bingo`、`alert_status`）。
 - 总开关 `show_hud`（官方 `showHud`，默认 true）：`Program` 实时循环/预览在 prims 生成后清空；所有子控件 `parent=show_hud`（`show_horizon` 的父是 `show_pitch_ladder`；`show_g/mach/tas/accel/vy` 的父是 `show_data_block`）。
 - 未被某布局调用的开关只改 `hud-bus.json` 的值，不影响该布局显示（no-op）。
@@ -117,7 +117,7 @@
 
 - 生成/迁移：`MfdOfficialLayout` 的声明式 `Tree`（`SubSpec.Rows` = 旧 `(pageId, labelKey)` 引用）；`Restructure(doc)` 从旧扁平文档复制行（保留 `ControlId` 覆盖/标签/动作/绑定），并把动态页 `page.snapshots/page.flightlog/page.airframe` 与配置收件箱 `datalink.conn.row.cfgMenu.6.sub.row.cfgInbox.1.sub` 重新挂到新父页；用户自建页追加保留。旧扁平文档迁移幂等、不追加 MFD ID。
 - 二级入口行只有 `{Kind:"Submenu", LabelText, SubPageId}`；`MfdPageRenderer.ResolveItems` 对无 `BindingKey/ActionId` 的 Submenu 直接合成 `MfdItem` 并挂载 `SubPage`。
-- `MfdPageDocumentAdapter.Export` 不再包含 `page.elements` 顶层页；31 个共享控件分布在显示页 7 个二级入口里（显示开关含 `show_hud`；姿态、航向速度高度、燃油AOA、数据元素、导航提示、告警显示）。`EnsureOfficialControlsPage` 对新树返回 false（幂等 no-op）。
+- `MfdPageDocumentAdapter.Export` 不再包含 `page.elements` 顶层页；29 个共享控件分布在显示页 7 个二级入口里（显示开关含 `show_hud`；姿态、航向速度高度、燃油AOA、数据元素、导航提示、告警显示）。`EnsureOfficialControlsPage` 对新树返回 false（幂等 no-op）。
 
 ### 9.2 快捷页 `hud-quick.json`
 
@@ -135,3 +135,13 @@
 - `hud-layout.hudlayout` 新增 `viewId`：布局1=`classic`、布局2=`target`、FFR-41MR=`ffr-41mr`（`OfficialStyleApplier.ImportFolder` 保留）。旧布局无 `viewId` 时 `MfdViewContext` 按模块名推断（`sci.*`→ffr、`target.*`→target、否则 classic）。
 - `MfdViewContext.Resolve(dataDir)` 在 `BuildEffective` 调用；`HudPageItemRecord.views` 与当前 view 不匹配 → `MfdItem.WithDisabled` 禁用并显示原因。
 - 当前视图专属行：`数值 → 经典校准（布局1）` 的 16 行（旧 `display.layout` 的速度/高度/航向/数据块/导航/构型/编队偏移与缩放——classic `BuildFeature` 仍读取）。其它两视图灰显；经典视图可用。
+
+
+### 9.4 清理（当前最终形态）
+
+- 共享控件/role：**29** 个（移除三视图都无消费者的 `show_formation`、`show_custom`）。
+- 顶层 6 页，二级入口：显示 10 / 数值 7 / 功能 6 / 记录 4 / 键位 5；文档页 **38**。
+- 数值页已撤掉「经典校准（布局1）」（原布局微调 16 行）；`cfg.Layout.*` 仍为旧配置兼容读取但不作为 MFD 设置。
+- 功能页已撤掉「引擎」（旧 `row.engine*` 开关只影响旧非项目引擎，1.0 project 不读）和「高级自定义（旧）」（旧 0.6 自定义编辑器入口）；功能页最终入口：编队辅助（原“自动编队辅助”）、数据链、数据链状态、配置传递、配置收件箱、其他功能。
+- 视图专属行：`row.tapeRadar`=classic、`row.configDebug`=classic、`row.playerName`=target；其它布局灰显「当前布局未使用」（快捷页同样）。
+- `MfdOfficialLayout.UpgradeNewTree` 幂等升级旧六页树文档：删旧子页/菜单/共享控件行、改名、补 Views；不升 ID、无 backup-mfd。

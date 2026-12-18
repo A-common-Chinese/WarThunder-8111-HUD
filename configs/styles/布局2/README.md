@@ -29,9 +29,9 @@ configs/styles/布局2/
 
 ## 共享控制（官方 HUD 元素页 / 角色绑定）
 
-- 不自带控件/总开关；全部元素开关来自共享 `configs/control/official-control-layout.json`，官方 MFD「HUD 元素」页 `page.elements` 集中提供（31 个开关）。
+- 不自带控件/总开关；全部元素开关来自共享 `configs/control/official-control-layout.json`，官方 MFD 为 1.0 六页结构（快捷/显示/数值/功能/记录/键位），共享开关在 显示 的二级页里（29 个控件）。
 - `bus.bindings` 用 role 映射：`master`→`layout`；`fpm`→`fpm`；`pitch_ladder`→`pitchLadder`；`horizon`→`horizon`；`heading`→`heading`；`bank_scale`→`bankScale`；`speed`→`target.speedTape` + `target.gauges.ias.`；`alt`→`target.altTape`；`fuel`→`target.gauges.fuel.`；`aoa`→`target.gauges.aoa.`；`w`→`target.w`；`data_block`→`target.dataTL/dataTR/accel/vy/is/b`；`g/mach/tas`→`target.dataTL.g/m/ts`；`accel`→`target.accel`；`vy`→`target.vy`；`nav`→`target.nav`；`edge`→`target.edge`；`notice`→`target.notice`；`splash`→`target.splash`；`alert_*`→`target.alerts.*` 对应单位。
-- 本布局没有的元素（如 FFR 专属/旧引擎 `speedAlerts`/`bottomAlerts` 等）的共享开关只改总线值、不影响显示；「显示」页 FPM/俯仰梯/总开关/击落播报改绑同一总线控件。
+- 本布局没有的元素（如 FFR 专属/旧引擎 `speedAlerts`/`bottomAlerts` 等）的共享开关只改总线值、不影响显示；`显示 → 显示开关 / 姿态元素 / 导航与提示` 里的 FPM/俯仰梯/总开关/击落播报改绑同一总线控件；`playerName` 为布局2 专属 `views:["target"]`（其它布局灰显）。
 - 告警分项：`show_alert_overspeed`/`show_alert_aoa`/`show_alert_stall`/`show_alert_sinkrate`/`show_alert_pullup`/`show_alert_bingo`/`show_alert_status` 分别控制对应 `target.alerts` 单位；关一个不影响其他。
 
 ## 在编辑器里一键切换

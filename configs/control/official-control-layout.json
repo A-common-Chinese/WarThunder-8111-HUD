@@ -179,22 +179,6 @@
       "remark": "击落播报"
     },
     {
-      "id": "show_formation",
-      "type": "toggle",
-      "default": true,
-      "parent": "show_hud",
-      "scope": "global",
-      "remark": "编队辅助"
-    },
-    {
-      "id": "show_custom",
-      "type": "toggle",
-      "default": true,
-      "parent": "show_hud",
-      "scope": "global",
-      "remark": "自定义单元"
-    },
-    {
       "id": "show_alert_overspeed",
       "type": "toggle",
       "default": true,
@@ -274,8 +258,6 @@
     "edge": "show_edge",
     "notice": "show_notice",
     "splash": "show_splash",
-    "formation": "show_formation",
-    "custom": "show_custom",
     "alert_overspeed": "show_alert_overspeed",
     "alert_aoa": "show_alert_aoa",
     "alert_stall": "show_alert_stall",

@@ -61,6 +61,7 @@ public static class MfdDocumentService
         doc.Id = MfdId.OfficialRoot;
         MfdOfficialControls.EnsureOfficialControlsPage(doc);
         MfdOfficialLayout.Restructure(doc);
+        MfdOfficialLayout.UpgradeNewTree(doc);
         return doc;
     }
 
@@ -76,6 +77,7 @@ public static class MfdDocumentService
                 {
                     MfdOfficialControls.EnsureOfficialControlsPage(doc);
                     MfdOfficialLayout.Restructure(doc);
+                    MfdOfficialLayout.UpgradeNewTree(doc);
                     return doc;
                 }
             }

@@ -196,6 +196,7 @@ public static class MfdPageRenderer
         }
         // Old flat official pages (including just-migrated partial docs) → new six-page tree.
         if (MfdOfficialLayout.Restructure(document!)) changed = true;
+        if (MfdOfficialLayout.IsNewLayout(document!) && MfdOfficialLayout.UpgradeNewTree(document!)) changed = true;
         if (changed)
         {
             try

@@ -3907,7 +3907,7 @@ public static partial class Program
                 && officialLayout.Find("show_fpm")?.Parent == "show_hud"
                 && officialLayout.Find("show_horizon")?.Parent == "show_pitch_ladder"
                 && officialLayout.Find("show_g")?.Parent == "show_data_block"
-                && officialLayout.Controls.Count >= 31
+                && officialLayout.Controls.Count == 29
                 && officialLayout.Roles["master"] == "show_hud"
                 && officialLayout.Roles["fpm"] == "show_fpm"
                 && officialLayout.Roles["fuel"] == "show_fuel"
@@ -3936,7 +3936,10 @@ public static partial class Program
                 && officialLayout.Controls.All(c => sharedRows.Any(i => i.ControlId == c.Id && i.Kind == "Toggle"))
                 && officialDoc.FindPage("page.elements") is null
                 && officialDoc.FindPage("mfdp.display.switches")!.Items.Any(i => i.ControlId == "show_hud")
-                && officialDoc.FindPage("mfdp.display.pod")!.Items.Any(i => i.LabelKey == "row.podViewEnabled"));
+                && officialDoc.FindPage("mfdp.display.pod")!.Items.Any(i => i.LabelKey == "row.podViewEnabled")
+                && officialDoc.FindPage("mfdp.values.classic") is null
+                && officialDoc.FindPage("mfdp.functions.engine") is null && officialDoc.FindPage("mfdp.functions.custom") is null
+                && officialDoc.Pages.SelectMany(p => p.Items).All(i => i.ControlId is not ("show_formation" or "show_custom")));
             Check("official mfd: ensure is idempotent on new tree", !WtHud.UI.Mfd.MfdOfficialControls.EnsureOfficialControlsPage(officialDoc)
                 && officialDoc.FindPage("page.elements") is null);
             var unusedBefore = WtHud.Bus.HudControlBus.EffectiveBool(officialBus, "show_fpm");
@@ -3981,7 +3984,7 @@ public static partial class Program
                 {
                     new WtHud.UI.Mfd.MfdQuickEntry { Key = "row.show_hud" },
                     new WtHud.UI.Mfd.MfdQuickEntry { Key = "row.fov" },
-                    new WtHud.UI.Mfd.MfdQuickEntry { Key = "row.spdOffX" },
+                    new WtHud.UI.Mfd.MfdQuickEntry { Key = "row.tapeRadar" },
                     new WtHud.UI.Mfd.MfdQuickEntry { Key = "row.diagState" },
                 },
             });
@@ -3989,7 +3992,7 @@ public static partial class Program
             Check("mfd tree: quick is first page and follows hud-quick.json order",
                 treeEff.Count == WtHud.UI.Mfd.MfdOfficialLayout.TopLevelCount
                 && treeEff[0].Key == "page.quick"
-                && treeEff[0].Items.Select(i => i.LabelKey).SequenceEqual(new[] { "row.show_hud", "row.fov", "row.spdOffX", "row.diagState" }));
+                && treeEff[0].Items.Select(i => i.LabelKey).SequenceEqual(new[] { "row.show_hud", "row.fov", "row.tapeRadar", "row.diagState" }));
             var treeDisplay = treeEff.First(p => p.Key == "page.display");
             var treeSwitches = treeDisplay.Items.First(i => i.LabelKey == "menu.mfdp.display.switches").SubPage!.Invoke();
             var quickHud = treeEff[0].Items[0];
@@ -4001,14 +4004,14 @@ public static partial class Program
             var quickClassic = treeEff[0].Items[2];
             var quickRead = treeEff[0].Items[3];
             Check("mfd tree: quick supports number/readonly and classic calibration is enabled on classic view",
-                quickClassic.LabelKey == "row.spdOffX" && quickClassic.IsEnabled(new HudConfig())
+                quickClassic.LabelKey == "row.tapeRadar" && quickClassic.IsEnabled(new HudConfig())
                 && quickRead.LabelKey == "row.diagState" && quickRead.Kind == WtHud.UI.Mfd.ItemKind.ReadOnly && quickRead.GetText is not null);
             HudProjectStore.Save(new HudProject
             {
                 Layout = new HudProjectLayoutFile { ViewId = WtHud.UI.Mfd.MfdViewContext.Ffr },
             }, treeDir);
             var treeFfr = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(treeDir);
-            var quickClassicOff = treeFfr[0].Items.First(i => i.LabelKey == "row.spdOffX");
+            var quickClassicOff = treeFfr[0].Items.First(i => i.LabelKey == "row.tapeRadar");
             var fovFfr = treeFfr[0].Items.First(i => i.LabelKey == "row.fov");
             Check("mfd tree: view-specific row is greyed out on another layout, shared row stays enabled",
                 !quickClassicOff.IsEnabled(new HudConfig())
@@ -4025,7 +4028,7 @@ public static partial class Program
                     if (sub is null || (sub.Items.Count == 0 && !special)) emptySecondLevel.Add(entry.LabelKey);
                 }
             Check("mfd tree: every second-level entry resolves to rows (动态快照/记录页除外)",
-                secondLevelCount >= 35 && emptySecondLevel.Count == 0);
+                secondLevelCount >= 32 && emptySecondLevel.Count == 0);
         }
         finally
         {
