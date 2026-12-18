@@ -26,6 +26,7 @@ configs/styles/FFR-41MR/preview.png
 | `sci.pitch` | 俯仰梯 `RingTape` 左右半环（`deflectionPx=380`，`labelOffsetDeg=1.2`；`valueExpression=pitch`，`rotationExpression=-bank_coupled` 随机体滚转耦合，`offsetYExpression=ladder_offset_ydg - layout_offset_ydg`；**瞄准时** `offsetXExpression=±aim_blend*4.0`，左右半环分别外移、边缘抵到左右环带）；位于滚转指示器外侧。 |
 | `sci.reticle` | 固定 W + 地平线（滚转指示器）左右段：`rotationExpression=-bank_coupled`，**无 pitch 平移**；每段 4.375°（原 5.5° 的 79.5%，约短 1/5），径向 60..130px，在 W 与俯仰梯之间。**瞄准布局**：placement `aim.offset.y=+7.5°` → 滚转指示器与 W 一起下移，让出中心瞄准视野。 |
 | `sci.fpm` | 自定义 FPM（圆 r0.72° + 左右 0.84° 水平翼线 + 顶部 0.56° 短竖线）；`offsetXExpression=fpm_aos_sign * aos`、`offsetYExpression=aoa - 1.8 + fpm_trim - layout_offset_ydg`（保留旧 LayoutOffsetY 1.8 基线，支持 FPM 配平/AOS 符号）；颜色 `#F8D6FCF4`。| |
+| `sci.airfield` | 最近友军/敌军机场方向指示（**3D 平面箭头**，`PlaneArrow`）：敌机机场红色 `#FFFF3B3B`、友军黄色 `#FFFFD24A`；原点在左下（友 -25°/14°、敌 -15.5°/14°），`tiltX=35°` 的 HUD 固定平面；`distanceDeg=2.8`、长 3.2° / 宽 1.05° / 缺口 0.28（拉长光标形）；方向表达式 `airfield_friendly_dir` / `airfield_enemy_dir`（正前=上），指向外侧；底部小字 `4km` / `10km`（整数、无小数，跟随后端距离单位）。无 SPAA 指示；受 `show_nav` 与 `airfield_*_ok` 控制；数据来自 `Program.UpdateNavigation`（`AirfieldFriendly/EnemyDistM/RelDeg` → `airfield_*_dir/dist_text/ok`）。 |
 | `sci.fuel` | 右下燃油环表（中心 1280×720 设计坐标 `(1053,624)`，背景半径 4.05°）：外圈 `fuel` 0..10000 kg（0.036°/kg，100 kg 小刻度 / 1000 kg 长刻度 / 2000 kg 标签），内圈 `fuel_time/60` 0..60 min（6°/min，2 min / 10 min，`fuel_time<0` 时隐藏），中心 `fmt(fuel,0)` kg + `fuel_time_text` + `TIME`，黄色三角形当前值指针；外/内 rim 用 Circle。 |
 
 ## 告警变色（`colorExpression`，未告警保持原色）

@@ -154,6 +154,7 @@ public static class HudLegacyModuleAdapter
             "ring" => HudUnitPrimitive.Gauge,
             "polyline" => HudUnitPrimitive.Polyline,
             "ringTape" => HudUnitPrimitive.RingTape,
+            "planeArrow" => HudUnitPrimitive.PlaneArrow,
             _ => HudUnitPrimitive.Text,
         };
     }
@@ -170,6 +171,8 @@ public static class HudLegacyModuleAdapter
             "circle" => HudUnitPrimitive.Circle,
             "ring" => HudUnitPrimitive.Gauge,
             "ringTape" => HudUnitPrimitive.RingTape,
+            "polyline" => HudUnitPrimitive.Polyline,
+            "planeArrow" => HudUnitPrimitive.PlaneArrow,
             _ => HudUnitPrimitive.Text,
         };
     }

@@ -200,6 +200,22 @@
           "scale": 1,
           "order": 175,
           "enabled": true
+        },
+        {
+          "id": "sci.airfield",
+          "module": "sci.airfield",
+          "group": "nav",
+          "space": "parent",
+          "anchor": "Center",
+          "widthDeg": 0,
+          "heightDeg": 0,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "order": 150,
+          "enabled": true
         }
       ],
       "bus": {

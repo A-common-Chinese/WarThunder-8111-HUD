@@ -1578,7 +1578,7 @@ public sealed partial class EditorWindow : System.Windows.Window
         shapeSlot.Text ??= new HudTextSpec { Literal = "text" };
         var combo = new ComboBox
         {
-        ItemsSource = new[] { "text", "line", "circle", "box", "cross", "ring", "polyline", "tape", "ringTape" },
+        ItemsSource = new[] { "text", "line", "circle", "box", "cross", "ring", "polyline", "tape", "ringTape", "planeArrow" },
             SelectedItem = shapeSlot.Text.Literal ?? "text",
             Width = 180,
             HorizontalAlignment = HorizontalAlignment.Left,
@@ -1818,7 +1818,7 @@ public sealed partial class EditorWindow : System.Windows.Window
         shapeSlot.Text ??= new HudTextSpec { Literal = "text" };
         var combo = new ComboBox
         {
-            ItemsSource = new[] { "text", "line", "circle", "box", "cross", "ring", "polyline", "tape", "ringTape" },
+            ItemsSource = new[] { "text", "line", "circle", "box", "cross", "ring", "polyline", "tape", "ringTape", "planeArrow" },
             SelectedItem = shapeSlot.Text.Literal ?? "text",
             Width = 180,
             HorizontalAlignment = HorizontalAlignment.Left,
@@ -1862,6 +1862,24 @@ public sealed partial class EditorWindow : System.Windows.Window
         PartParam("gapDeg", "虚线间隔（度）", 0);
         PartParam("filled", "填充面（1/0；circle / box / 闭合 polyline）", 0);
         var currentShape = shapeSlot.Text?.Literal ?? "text";
+        if (currentShape == "planeArrow")
+        {
+            PartParam("tiltXDeg", "平面倾斜 X（度）", 35);
+            PartParam("tiltYDeg", "平面倾斜 Y（度）", 0);
+            PartParam("tiltZDeg", "平面倾斜 Z（度）", 0);
+            PartParam("distanceDeg", "箭头距离（度）", 4);
+            PartParam("lengthDeg", "箭头长度（度）", 3.2);
+            PartParam("widthDeg", "箭头宽度（度）", 1.05);
+            PartParam("notch", "底部缺口比例（0..0.95）", 0.28);
+            PartParam("inward", "指向对内（1/0；0=对外）", 0);
+            PartParam("perspectiveDeg", "透视距离（度）", 60);
+            PartParam("labelFontScale", "底部数字字号", 0.85);
+            PartParam("labelGapDeg", "底部数字屏幕下移（度）", 0.15);
+            PartParam("labelBackDeg", "底部数字沿尾部外移（度）", 0.35);
+            PartParam("glowWidth", "发光宽度", 3.6);
+            PartParam("glowAlpha", "发光强度", 0.22);
+            PartParam("glowLayers", "发光层数", 2);
+        }
         if (currentShape == "polyline")
         {
             if (!element.Slots.TryGetValue("points", out var pointsSlot))

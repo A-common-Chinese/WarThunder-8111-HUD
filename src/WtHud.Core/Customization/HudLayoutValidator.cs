@@ -8,7 +8,7 @@ namespace WtHud.Customization;
 public static class HudLayoutValidator
 {
     private static readonly HashSet<string> CustomShapes =
-        new(StringComparer.Ordinal) { "text", "line", "circle", "box", "cross", "ring", "polyline", "tape", "ringTape" };
+        new(StringComparer.Ordinal) { "text", "line", "circle", "box", "cross", "ring", "polyline", "tape", "ringTape", "planeArrow" };
     private static readonly HashSet<string> AnimationModes =
         new(StringComparer.OrdinalIgnoreCase) { "none", "blink", "pulse" };
     private static readonly HashSet<string> Easings =

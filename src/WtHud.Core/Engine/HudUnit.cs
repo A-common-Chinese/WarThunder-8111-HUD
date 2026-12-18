@@ -62,6 +62,9 @@ public enum HudUnitPrimitive
     Tape,
     Gauge,
     Group,
+    /// <summary>Flat arrow (cursor-dart shape) lying on a tilted 3D plane at the unit origin;
+    /// direction/tilt/distance are in data; projected with HUD FOV perspective.</summary>
+    PlaneArrow,
 }
 
 /// <summary>Placement is screen-space for now; layout groups can adapt it later.</summary>

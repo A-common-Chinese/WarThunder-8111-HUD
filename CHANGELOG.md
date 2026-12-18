@@ -1,3 +1,18 @@
+## Unreleased — 新预设图元「3D 平面箭头」+ FFR 机场方向指示
+
+- **新 primitive `PlaneArrow`**（1.0 单位图元 + 编辑器预设「3D 平面箭头（光标形）」）：
+  - 平面固定于 HUD（不随机体姿态旋转）；原点 = 单位 placement 偏移（`offsetXDeg/offsetYDeg`）；`tiltXDeg/tiltYDeg/tiltZDeg` 绕 HUD X/Y/Z 轴，按 **X→Y→Z** 顺序倾斜；虚拟透视距离 `perspectiveDeg`（默认 60°），透视投影使用 HUD FOV。
+  - 方向：`directionExpression` 求值为角度 θ（0°=平面 +X 右，90°=+Y 上）；位置 = 原点 + `distanceDeg`·(cosθ, sinθ)；箭头指向 θ 方向；`inward=true` 时改为指向原点（θ+180°），位置不变。
+  - 形状：细长光标/飞镖形（主三角 + 底部反向三角缺口）：`lengthDeg`、`widthDeg`、`notch`（缺口深度 0..0.95）；`filled`、`lineWidth`、`glow/glowWidth/glowAlpha/glowLayers`、颜色/`colorExpression`、`visibleExpression` 等。
+  - **底部距离小字**：`labelExpression`（如 `airfield_enemy_dist_text`）画在箭头尾部外侧；`labelBackDeg`（沿尾方向外移，默认 0.35°）、`labelGapDeg`（屏幕下移）、`labelFontScale`；与箭头同色、粗体。
+  - 接入：`HudUnitPrimitive.PlaneArrow`、`HudPresentationLayer.AddPlaneArrow`、`HudUnitDocument` 表达式校验（`directionExpression`/`labelExpression`）、`DraftStore.KnownDataKeys["PlaneArrow"]`、`HudLegacyModuleAdapter`/`HudLegacyProjectConverter`/`HudProjectBridge` 双向映射、`HudLayoutValidator`、编辑器形状下拉与参数面板、`HudCustomModuleTemplates` 预设。
+- **FFR-41MR 机场方向指示**（`sci.airfield`，单位：friendly/enemy 两个 `PlaneArrow` + 标签）：
+  - 友军黄色 `#FFFFD24A`、敌军红色 `#FFFF3B3B`；无 SPAA 指示；受 `show_nav` 控制。
+  - 原点：友 `(-25°, +14°)`、敌 `(-15.5°, +14°)`；`tiltX=35°`、`tiltY=tiltZ=0`；`distanceDeg=2.8`；长 3.2° × 宽 1.05°、缺口 0.28、描边+发光（非填充），拉长光标形。
+  - 数据：`Program.UpdateNavigation` 新增 `opt.AirfieldFriendlyDistM/RelDeg`、`opt.AirfieldEnemyDistM/RelDeg`（仅当有航向时给相对角）；`WithFlightVariables` 注入 `airfield_*_ok`、`airfield_*_dir`（`90 - rel`：0°=前→上，90°=右→右）、`airfield_*_dist_text`（整数：公制 `<1000m` 显示 `850m`，否则 `4km`/`10km`；英制 `NM` 取整）。
+  - 预览 mock：友军 4200m/155°、敌军 9800m/45° → `4km`/`10km`；`WT_PREVIEW_NAV=0` 同时隐藏。
+- **验证**：`ffr-airfield-est.png`、`ffr-airfield-aim.png`、`ffr-airfield-crop.png`；selftest 885/885（新增 PlaneArrow 投影/倾斜/向内/标签测试、airfield 变量测试、预设转换+桥往返测试）；mcp-smoke PASS；不打包。
+
 ## Unreleased — 续航系数移入 数值
 
 - `row.endurance`（续航系数）从 显示 → 显示参数 移到 **数值 → 续航**（新二级页，单行）；显示参数剩 FOV、垂直偏移、俯仰梯偏移、光标洞 X/Y/半径。

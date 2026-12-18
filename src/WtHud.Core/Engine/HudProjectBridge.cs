@@ -409,6 +409,36 @@ public static class HudProjectBridge
                 P("glowWidth", 4.2); P("glowAlpha", 0.16); P("glowLayers", 2);
                 break;
             }
+            case HudUnitPrimitive.PlaneArrow:
+            {
+                element.Slots["shape"] = ShapeSlot("planeArrow");
+                var dir = Str(unit, "directionExpression", "");
+                if (string.IsNullOrWhiteSpace(dir)) dir = Str(unit, "directionDeg", "0");
+                element.Slots["value"] = new HudSlotDef
+                {
+                    Type = HudSlotType.Text, Text = new HudTextSpec { Expression = dir },
+                };
+                var label = Str(unit, "labelExpression", "");
+                if (!string.IsNullOrWhiteSpace(label))
+                {
+                    element.Slots["secondary"] = new HudSlotDef
+                    {
+                        Type = HudSlotType.Text, Text = new HudTextSpec { Expression = label },
+                    };
+                }
+                void P(string key, double fallback) => element.Parameters[key] = NumValue(unit, key, fallback);
+                P("tiltXDeg", 0); P("tiltYDeg", 0); P("tiltZDeg", 0);
+                P("distanceDeg", 4); P("lengthDeg", 3.4); P("widthDeg", 1.0);
+                P("notch", 0.28); P("perspectiveDeg", 60);
+                element.Parameters["inward"] = Bool(unit, "inward") ? 1 : 0;
+                element.Parameters["filled"] = Bool(unit, "filled") ? 1 : 0;
+                P("labelFontScale", 0.85); P("labelGapDeg", 0.4);
+                P("labelBackDeg", 0.35);
+                P("lineWidth", 1.6);
+                element.Parameters["glow"] = Bool(unit, "glow") ? 1 : 0;
+                P("glowWidth", 3.6); P("glowAlpha", 0.22); P("glowLayers", 2);
+                break;
+            }
             default:
                 element.Slots["shape"] = ShapeSlot("text");
                 element.Slots["value"] = ValueSlot(unit);

@@ -365,6 +365,39 @@ public static class HudLegacyProjectConverter
                 }
                 break;
             }
+            case "planeArrow":
+            {
+                record.Primitive = HudUnitPrimitive.PlaneArrow;
+                record.Role = HudUnitRole.Guidance;
+                var direction = ValueTextSpec(module, element);
+                var directionText = !string.IsNullOrWhiteSpace(direction?.Expression)
+                    ? direction!.Expression! : (direction?.Literal ?? "0");
+                record.Data["directionExpression"] = directionText;
+                var label = SlotExpression(module, element, "secondary");
+                if (!string.IsNullOrWhiteSpace(label)) record.Data["labelExpression"] = label!;
+                record.Data["tiltXDeg"] = Num(Param("tiltXDeg", 0));
+                record.Data["tiltYDeg"] = Num(Param("tiltYDeg", 0));
+                record.Data["tiltZDeg"] = Num(Param("tiltZDeg", 0));
+                record.Data["distanceDeg"] = Num(Param("distanceDeg", 4));
+                record.Data["lengthDeg"] = Num(Param("lengthDeg", 3.4));
+                record.Data["widthDeg"] = Num(Param("widthDeg", 1.0));
+                record.Data["notch"] = Num(Param("notch", 0.28));
+                record.Data["perspectiveDeg"] = Num(Param("perspectiveDeg", 60));
+                record.Data["inward"] = Param("inward", 0) > 0.5 ? "true" : "false";
+                record.Data["filled"] = Param("filled", 0) > 0.5 ? "true" : "false";
+                record.Data["labelFontScale"] = Num(Param("labelFontScale", 0.85));
+                record.Data["labelGapDeg"] = Num(Param("labelGapDeg", 0.15));
+                record.Data["labelBackDeg"] = Num(Param("labelBackDeg", 0.35));
+                record.Data["lineWidth"] = Num(lineWidth);
+                if (Param("glow", 0) > 0.5)
+                {
+                    record.Data["glow"] = "true";
+                    record.Data["glowWidth"] = Num(Param("glowWidth", 3.6));
+                    record.Data["glowAlpha"] = Num(Param("glowAlpha", 0.22));
+                    record.Data["glowLayers"] = Num(Param("glowLayers", 2));
+                }
+                break;
+            }
             default:
                 warnings.Add($"模块 {module.Id}: 自定义图元 '{shape}' 尚未映射到新引擎，已跳过");
                 return null;

@@ -4213,6 +4213,56 @@ public static partial class Program
             HudPrimSnapshot.Compute(tapePrims)
             == "9d9e19fb6794b55251fc4186398aebff15808d0641a48212c5a03b0fcf853793");
 
+        // 3D plane arrow: cursor-dart on a tilted HUD-fixed plane, direction expression + tail label.
+        HudUnit MakePlaneArrow(double tiltX, bool inward) => new()
+        {
+            Id = "arrow.test", Source = "selftest.arrow", Role = HudUnitRole.Guidance,
+            Primitive = HudUnitPrimitive.PlaneArrow,
+            Placement = new HudUnitPlacement { Anchor = HudAnchor.Center, Scale = 1.0 },
+            Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["distanceDeg"] = HudValue.FromText("6"),
+                ["directionExpression"] = HudValue.FromText("dir"),
+                ["tiltXDeg"] = HudValue.FromText(tiltX.ToString(CultureInfo.InvariantCulture)),
+                ["tiltYDeg"] = HudValue.FromText("0"), ["tiltZDeg"] = HudValue.FromText("0"),
+                ["lengthDeg"] = HudValue.FromText("3"), ["widthDeg"] = HudValue.FromText("1"),
+                ["notch"] = HudValue.FromText("0.28"), ["inward"] = HudValue.FromBool(inward),
+                ["labelExpression"] = HudValue.FromText("disttext"),
+                ["labelFontScale"] = HudValue.FromText("0.8"), ["labelGapDeg"] = HudValue.FromText("0.1"),
+                ["labelBackDeg"] = HudValue.FromText("0.3"), ["lineWidth"] = HudValue.FromText("2"),
+            },
+        };
+        List<HudPrim> RenderArrow(double tiltX, bool inward)
+        {
+            var eval = new HudEvalContext
+            {
+                Snapshot = new TelemetrySnapshot { Valid = true },
+                Variables = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["dir"] = HudValue.FromNumber(90), ["disttext"] = HudValue.FromText("9km"),
+                },
+            };
+            var prims = new List<HudPrim>();
+            new HudPresentationLayer().Present(new[] { MakePlaneArrow(tiltX, inward) }, new HudPresentationContext
+            {
+                WidthPx = 1280, HeightPx = 720, PxPerDeg = 16, FontSize = 16, Eval = eval,
+            }, prims);
+            return prims;
+        }
+        var arrowFlat = RenderArrow(0, false);
+        var arrowTilt = RenderArrow(60, false);
+        var arrowIn = RenderArrow(0, true);
+        HudPrim? Dart(List<HudPrim> list) => list.FirstOrDefault(p => p.Kind == HudPrimKind.Polyline && p.Closed && p.Points.Count == 4);
+        var flatDart = Dart(arrowFlat); var tiltDart = Dart(arrowTilt); var inDart = Dart(arrowIn);
+        Check("engine: 3D plane arrow renders cursor dart + tail label, points along direction",
+            flatDart is not null && flatDart.Points[0].Y < flatDart.Points[1].Y
+            && arrowFlat.Any(p => p.Kind == HudPrimKind.Text && p.Text == "9km")
+            && Math.Abs(flatDart.Points[1].X - 640) < 20);
+        Check("engine: 3D plane arrow tilt foreshortens; inward flips tip vs base",
+            flatDart is not null && tiltDart is not null && inDart is not null
+            && Math.Abs(tiltDart.Points[0].Y - tiltDart.Points[1].Y) < Math.Abs(flatDart.Points[0].Y - flatDart.Points[1].Y) * 0.75
+            && inDart.Points[0].Y > inDart.Points[1].Y);
+
         var lowRadarUnits = new List<HudUnit>();
         new EngineTapeFeature
         {
@@ -4870,6 +4920,27 @@ public static partial class Program
             && FS("formation_lead_status") == "LEAD 275" && FS("formation_wing_status").Contains("W1 820m")
             && Math.Abs(FV2("aim_blend") - 1.0) < 1e-9
             && Math.Abs(FV2("layout_offset_ydg") - fvarsCal.LayoutOffsetYDeg) < 1e-9);
+        var afOpt = new HudOptions
+        {
+            LengthUnit = LengthUnit.Metric,
+            AirfieldFriendlyDistM = 4200, AirfieldFriendlyRelDeg = 0,
+            AirfieldEnemyDistM = 850, AirfieldEnemyRelDeg = 90,
+        };
+        var afVars = HudProjectRenderer.WithFlightVariables(new HudEvalContext { Snapshot = fvarsSnap },
+            fvarsSnap, fvarsAtt, afOpt, new HudCalibration(), new HudConfig()).Variables;
+        string AFT(string k) => afVars.TryGetValue(k, out var v) ? v.AsText() : "";
+        double AFN(string k) => afVars.TryGetValue(k, out var v) ? v.AsNumber() : double.NaN;
+        bool AFB(string k) => afVars.TryGetValue(k, out var v) && v.AsBool();
+        afOpt.AirfieldFriendlyRelDeg = null;
+        var afNoHeading = HudProjectRenderer.WithFlightVariables(new HudEvalContext { Snapshot = fvarsSnap },
+            fvarsSnap, fvarsAtt, afOpt, new HudCalibration(), new HudConfig()).Variables;
+        Check("airfield: direction (up=forward), integer distance label and no-heading hide",
+            AFB("airfield_friendly_ok") && AFB("airfield_enemy_ok")
+            && Math.Abs(AFN("airfield_friendly_dir") - 90) < 1e-9
+            && Math.Abs(AFN("airfield_enemy_dir") - 0) < 1e-9
+            && AFT("airfield_friendly_dist_text") == "4km"
+            && AFT("airfield_enemy_dist_text") == "850m"
+            && afNoHeading.TryGetValue("airfield_friendly_ok", out var nhOk) && !nhOk.AsBool());
 
         var alertUnits = new List<HudUnit>();
         new EngineAlertFeature
@@ -6094,6 +6165,45 @@ public static partial class Program
             && ringUnit2.Data.GetValueOrDefault("valueAngleDeg") == "180"
             && ringUnit2.Data.GetValueOrDefault("tickHorizontal") == "true"
             && ringUnit2.Data.GetValueOrDefault("deflectionPx") == "64");
+
+        // 3D plane arrow preset: cursor-dart primitive available as editor template and convertible both ways.
+        var arrowTemplate = HudCustomModuleTemplates.Create("selftest.planeArrow", "planeArrow");
+        var arrowPreset = HudCustomModuleTemplates.All.FirstOrDefault(t => t.Id == "planeArrow");
+        var arrowLayout = WtHud.Customization.HudDefaults.CreateLayout();
+        arrowLayout.Modules["selftest.planeArrow"] = arrowTemplate;
+        var arrowErrors = WtHud.Customization.HudLayoutValidator.Validate(arrowLayout);
+        var arrowWarnings = new List<string>();
+        var arrowProject = WtHud.Engine.HudLegacyProjectConverter.Convert(arrowLayout, null, null, null, arrowWarnings);
+        var arrowUnit = arrowProject.Modules.Modules.GetValueOrDefault("selftest.planeArrow")?.Units.FirstOrDefault();
+        Check("planeArrow: editor preset '3D 平面箭头（光标形）' exists and converts to 1.0 PlaneArrow unit",
+            arrowPreset?.Name == "3D 平面箭头（光标形）"
+            && arrowTemplate.Elements.TryGetValue("arrow", out var arrowPart)
+            && arrowPart.Slots["shape"].Text?.Literal == "planeArrow"
+            && arrowPart.Parameters.GetValueOrDefault("tiltXDeg") == 35
+            && arrowPart.Parameters.GetValueOrDefault("distanceDeg") == 4
+            && arrowPart.Parameters.GetValueOrDefault("lengthDeg") == 3.2
+            && arrowPart.Parameters.GetValueOrDefault("widthDeg") == 1.05
+            && arrowPart.Parameters.GetValueOrDefault("notch") == 0.28
+            && arrowErrors.All(e => !e.Contains("未知图元") && !e.Contains("selftest.planeArrow"))
+            && arrowUnit is { Primitive: HudUnitPrimitive.PlaneArrow }
+            && arrowUnit.Data.GetValueOrDefault("directionExpression") == "0"
+            && arrowUnit.Data.GetValueOrDefault("tiltXDeg") == "35"
+            && arrowUnit.Data.GetValueOrDefault("distanceDeg") == "4"
+            && arrowUnit.Data.GetValueOrDefault("inward") == "false"
+            && arrowUnit.Data.GetValueOrDefault("glow") == "true"
+            && !arrowWarnings.Any(w => w.Contains("selftest.planeArrow")));
+        var arrowBack = WtHud.Engine.HudProjectBridge.ToLegacySet(arrowProject, Path.Combine(Path.GetTempPath(), "wthud-arrow-selftest"));
+        var arrowBackPart = arrowBack.Layout.Modules.GetValueOrDefault("selftest.planeArrow")?.Elements.GetValueOrDefault("arrow");
+        var arrowRound = WtHud.Engine.HudProjectBridge.ProjectFromSet(arrowBack)
+            .Modules.Modules.GetValueOrDefault("selftest.planeArrow")?.Units.FirstOrDefault();
+        Check("planeArrow: project→editor bridge round-trip keeps shape, tilt, distance and label config",
+            arrowBackPart is not null && arrowBackPart.Slots["shape"].Text?.Literal == "planeArrow"
+            && arrowBackPart.Parameters.GetValueOrDefault("tiltXDeg") == 35
+            && arrowBackPart.Parameters.GetValueOrDefault("distanceDeg") == 4
+            && arrowBackPart.Parameters.GetValueOrDefault("labelBackDeg") == 0.35
+            && arrowRound is { Primitive: HudUnitPrimitive.PlaneArrow }
+            && arrowRound.Data.GetValueOrDefault("distanceDeg") == "4"
+            && arrowRound.Data.GetValueOrDefault("labelBackDeg") == "0.35");
 
         var ladderTemplate = HudCustomModuleTemplates.Create("selftest.ladder", "verticalRingLadder");
         var ladderPreset = HudCustomModuleTemplates.All.FirstOrDefault(t => t.Id == "verticalRingLadder");

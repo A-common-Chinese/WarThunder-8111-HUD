@@ -235,6 +235,23 @@ internal static class HudProjectRenderer
         vars["formation_speed_current"] = guide is { CurrentKmh: > 1 } gc ? HudValue.FromNumber(gc.CurrentKmh / speedFactor) : HudValue.Missing;
         vars["formation_lead_status"] = HudValue.FromText(opt.LeadStatusMain ?? "");
         vars["formation_wing_status"] = HudValue.FromText(string.Join("  ", opt.LeadWingRows.Take(3).Select(r => r.Label + " " + r.State)));
+        // Nearest airfield direction/distance for the FFR 3D plane-arrow indicators.
+        string IntDist(double metres)
+        {
+            if (opt.LengthUnit == LengthUnit.Imperial)
+                return Math.Round(metres / Units.MetresPerNm).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + "NM";
+            return metres < 1000.0
+                ? Math.Round(metres).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + "m"
+                : Math.Round(metres / 1000.0).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + "km";
+        }
+        var friendlyAirfieldOk = opt.AirfieldFriendlyDistM.HasValue && opt.AirfieldFriendlyRelDeg.HasValue;
+        vars["airfield_friendly_ok"] = HudValue.FromBool(friendlyAirfieldOk);
+        vars["airfield_friendly_dir"] = friendlyAirfieldOk ? HudValue.FromNumber(90.0 - opt.AirfieldFriendlyRelDeg!.Value) : HudValue.Missing;
+        vars["airfield_friendly_dist_text"] = HudValue.FromText(friendlyAirfieldOk ? IntDist(opt.AirfieldFriendlyDistM!.Value) : "");
+        var enemyAirfieldOk = opt.AirfieldEnemyDistM.HasValue && opt.AirfieldEnemyRelDeg.HasValue;
+        vars["airfield_enemy_ok"] = HudValue.FromBool(enemyAirfieldOk);
+        vars["airfield_enemy_dir"] = enemyAirfieldOk ? HudValue.FromNumber(90.0 - opt.AirfieldEnemyRelDeg!.Value) : HudValue.Missing;
+        vars["airfield_enemy_dist_text"] = HudValue.FromText(enemyAirfieldOk ? IntDist(opt.AirfieldEnemyDistM!.Value) : "");
         // Aim/zoom blend (0 = normal HUD, 1 = full aim layout): used by layout units that shift in aim mode.
         var aimRaw = Math.Clamp(opt.ZoomBlend, 0.0, 1.0);
         vars["aim_blend"] = HudValue.FromNumber(aimRaw * aimRaw * (3.0 - 2.0 * aimRaw));

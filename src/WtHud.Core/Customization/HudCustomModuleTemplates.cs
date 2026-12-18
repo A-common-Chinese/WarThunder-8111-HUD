@@ -19,6 +19,7 @@ public static class HudCustomModuleTemplates
         new("tape", "刻度带"),
         new("verticalRing", "纵向立体圆环"),
         new("verticalRingLadder", "纵向圆环俯仰梯"),
+        new("planeArrow", "3D 平面箭头（光标形）"),
     ];
 
     public static HudModuleDef Create(string moduleId, string templateId)
@@ -213,6 +214,39 @@ public static class HudCustomModuleTemplates
                 module.Slots["value"].Text = new HudTextSpec { Expression = "pitch" };
                 module.Elements["right"] = right;
                 module.Elements["left"] = left;
+                break;
+            }
+            case "planeArrow":
+            {
+                var part = Part("arrow", "planeArrow", 0, 0, lineWidth: 2.0);
+                part.Slots["value"] = new HudSlotDef
+                {
+                    Type = HudSlotType.Text, Text = new HudTextSpec { Expression = "0" },
+                };
+                part.Slots["secondary"] = new HudSlotDef
+                {
+                    Type = HudSlotType.Text, Text = new HudTextSpec { Expression = "" },
+                };
+                part.Parameters["tiltXDeg"] = 35;
+                part.Parameters["tiltYDeg"] = 0;
+                part.Parameters["tiltZDeg"] = 0;
+                part.Parameters["distanceDeg"] = 4.0;
+                part.Parameters["lengthDeg"] = 3.2;
+                part.Parameters["widthDeg"] = 1.05;
+                part.Parameters["notch"] = 0.28;
+                part.Parameters["inward"] = 0;
+                part.Parameters["perspectiveDeg"] = 60;
+                part.Parameters["filled"] = 0;
+                part.Parameters["labelFontScale"] = 0.85;
+                part.Parameters["labelGapDeg"] = 0.15;
+                part.Parameters["labelBackDeg"] = 0.35;
+                part.Parameters["glow"] = 1;
+                part.Parameters["glowWidth"] = 3.6;
+                part.Parameters["glowAlpha"] = 0.22;
+                part.Parameters["glowLayers"] = 2;
+                module.Elements["arrow"] = part;
+                module.Slots["shape"].Text = new HudTextSpec { Literal = "planeArrow" };
+                module.Slots["value"].Text = new HudTextSpec { Expression = "0" };
                 break;
             }
             case "ringDial":

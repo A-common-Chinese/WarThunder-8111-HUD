@@ -58,6 +58,7 @@ public sealed class HudUnitDocument
                  {
                      "textExpression", "valueExpression", "offsetXExpression", "offsetYExpression",
                      "scaleExpression", "visibleExpression", "colorExpression", "rotationExpression",
+                     "directionExpression", "labelExpression",
                  })
         {
             if (!unit.Data.TryGetValue(key, out var expression) || string.IsNullOrWhiteSpace(expression))

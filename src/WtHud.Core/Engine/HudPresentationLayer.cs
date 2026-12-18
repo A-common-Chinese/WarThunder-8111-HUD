@@ -109,6 +109,9 @@ public sealed class HudPresentationLayer
             case HudUnitPrimitive.RingTape:
                 AddRingTape(sink, renderUnit, context, x, y);
                 break;
+            case HudUnitPrimitive.PlaneArrow:
+                AddPlaneArrow(sink, renderUnit, context, x, y);
+                break;
             case HudUnitPrimitive.Polyline:
                 AddPolyline(sink, renderUnit, context, x, y);
                 break;
@@ -490,6 +493,126 @@ public sealed class HudPresentationLayer
             CenterMarkerSizePx = UnitValue(unit, "centerMarkerSizeDeg", 0.7) * px,
             CenterMarkerGapPx = UnitValue(unit, "centerMarkerGapDeg", 0.5) * px,
         });
+    }
+
+    /// <summary>
+    /// 3D planar arrow: a flat cursor-dart lying on a HUD-fixed plane through the unit origin.
+    /// The plane is tilted by tiltX/Y/Z (degrees, applied in X → Y → Z order around the HUD axes);
+    /// the arrow sits at origin + distance·(cos θ, sin θ) in plane space and points along θ
+    /// (or θ+180 when inward). Vertices are perspective-projected with the HUD FOV. Optional
+    /// labelExpression is drawn just below the projected arrow base.
+    /// </summary>
+    private static void AddPlaneArrow(ICollection<HudPrim> output, HudUnit unit,
+                                      HudPresentationContext context, double x, double y)
+    {
+        var px = context.PxPerDeg;
+        var scale = EffectiveScale(unit.Placement, context);
+        var ox = (x - context.WidthPx * 0.5) / px;
+        var oy = (context.HeightPx * 0.5 - y) / px;
+        double Num(string key, double fallback)
+        {
+            if (!unit.Data.TryGetValue(key, out var value)) return fallback;
+            var text = value.AsText().Trim();
+            return double.TryParse(text, System.Globalization.NumberStyles.Any,
+                System.Globalization.CultureInfo.InvariantCulture, out var parsed) ? parsed : fallback;
+        }
+        double Eval(string key, double fallback)
+        {
+            if (context.Eval is null || !unit.Data.TryGetValue(key, out var expr)
+                || string.IsNullOrWhiteSpace(expr.AsText())) return fallback;
+            try
+            {
+                return HudExpression.CompileCached(expr.AsText(), context.Eval.Variables?.Keys)
+                    .Evaluate(context.Eval).AsNumber();
+            }
+            catch (HudExpressionException) { return fallback; }
+        }
+        var theta = Eval("directionExpression", Num("directionDeg", 0)) * Math.PI / 180.0;
+        var tx = Num("tiltXDeg", 0) * Math.PI / 180.0;
+        var ty = Num("tiltYDeg", 0) * Math.PI / 180.0;
+        var tz = Num("tiltZDeg", 0) * Math.PI / 180.0;
+        var distance = Math.Max(0.0, Num("distanceDeg", 8.0)) * scale;
+        var length = Math.Max(0.01, Num("lengthDeg", 3.0)) * scale;
+        var width = Math.Max(0.01, Num("widthDeg", 1.0)) * scale;
+        var notch = Math.Clamp(Num("notch", 0.28), 0.0, 0.95);
+        var cameraDeg = Math.Max(8.0, Num("perspectiveDeg", 60.0));
+        var inward = unit.Data.TryGetValue("inward", out var inwardValue) && inwardValue.AsBool();
+
+        // Plane-local (x right, y up, z toward viewer) → HUD axes, rotation order X → Y → Z.
+        (double X, double Y, double Z) Rotate(double u, double v)
+        {
+            var cx = Math.Cos(tx); var sx = Math.Sin(tx);
+            var y1 = v * cx; var z1 = v * sx;
+            var cy = Math.Cos(ty); var sy = Math.Sin(ty);
+            var x2 = u * cy + z1 * sy; var z2 = -u * sy + z1 * cy;
+            var cz = Math.Cos(tz); var sz = Math.Sin(tz);
+            return (x2 * cz - y1 * sz, x2 * sz + y1 * cz, z2);
+        }
+        (double X, double Y) Project(double u, double v)
+        {
+            var p = Rotate(u, v);
+            var depth = Math.Max(1.0, cameraDeg - p.Z);
+            var sxDeg = (ox + p.X) * cameraDeg / depth;
+            var syDeg = (oy + p.Y) * cameraDeg / depth;
+            return (context.WidthPx * 0.5 + sxDeg * px, context.HeightPx * 0.5 - syDeg * px);
+        }
+
+        // Arrow centre on the plane: origin + distance·(cos θ, sin θ).
+        var pu = distance * Math.Cos(theta);
+        var pv = distance * Math.Sin(theta);
+        var phi = theta + (inward ? Math.PI : 0.0);
+        var fx = Math.Cos(phi); var fy = Math.Sin(phi);
+        var rx = fy; var ry = -fx; // right of the arrow's forward direction
+        var halfLen = length * 0.5;
+        var halfWid = width * 0.5;
+        var tip = (U: pu + fx * halfLen, V: pv + fy * halfLen);
+        var baseCenter = (U: pu - fx * halfLen, V: pv - fy * halfLen);
+        var baseRight = (U: baseCenter.U + rx * halfWid, V: baseCenter.V + ry * halfWid);
+        var baseLeft = (U: baseCenter.U - rx * halfWid, V: baseCenter.V - ry * halfWid);
+        var notchPoint = (U: baseCenter.U + fx * notch * length, V: baseCenter.V + fy * notch * length);
+        var polygon = new[] { Project(tip.U, tip.V), Project(baseRight.U, baseRight.V), Project(notchPoint.U, notchPoint.V), Project(baseLeft.U, baseLeft.V) };
+        var filled = unit.Data.TryGetValue("filled", out var filledValue) && filledValue.AsBool();
+        var arrow = new HudPrim
+        {
+            ModuleId = unit.Source,
+            SlotId = unit.Id,
+            Kind = HudPrimKind.Polyline,
+            Closed = true,
+            Filled = filled,
+            Width = UnitValue(unit, "lineWidth", context.LineWidth),
+            Color = EffectiveColor(unit, context),
+        };
+        foreach (var point in polygon) arrow.Points.Add(point);
+        output.Add(arrow);
+
+        // Optional small label (e.g. distance) under the projected arrow base.
+        var labelExpression = unit.Data.TryGetValue("labelExpression", out var labelExpr) ? labelExpr.AsText() : "";
+        var labelLiteral = unit.Data.TryGetValue("labelText", out var labelText) ? labelText.AsText() : "";
+        if (string.IsNullOrWhiteSpace(labelExpression) && string.IsNullOrWhiteSpace(labelLiteral)) return;
+        // Keep the label beyond the arrow tail (in plane space, away from the tip) so it never
+        // sits on the arrow body when the arrow points down/sideways; small screen-space nudge down.
+        var labelBack = Num("labelBackDeg", 0.35) * scale;
+        var (labelX, labelY) = Project(baseCenter.U - fx * labelBack, baseCenter.V - fy * labelBack);
+        var labelGap = Num("labelGapDeg", 0.15) * px * scale;
+        var labelUnit = new HudUnit
+        {
+            Id = unit.Id + ".label",
+            Source = unit.Source,
+            Role = unit.Role,
+            Primitive = HudUnitPrimitive.Text,
+            Placement = new HudUnitPlacement { Anchor = HudAnchor.Center, Scale = 1.0 },
+            Color = EffectiveColor(unit, context),
+            Text = labelLiteral,
+            Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["fontScale"] = HudValue.FromNumber(Num("labelFontScale", 0.85)),
+                ["align"] = HudValue.FromText("center"),
+                ["fontWeight"] = HudValue.FromText("SemiBold"),
+            },
+        };
+        if (!string.IsNullOrWhiteSpace(labelExpression))
+            labelUnit.Data["textExpression"] = HudValue.FromText(labelExpression);
+        output.Add(TextPrim(labelUnit, context, labelX, labelY + labelGap));
     }
 
     private static void AddRingTape(ICollection<HudPrim> output, HudUnit unit,

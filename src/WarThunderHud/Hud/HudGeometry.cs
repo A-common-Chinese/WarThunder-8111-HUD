@@ -455,6 +455,11 @@ public sealed class HudOptions
     /// <summary>Navigation readouts for the nearest friendly / enemy airfield.</summary>
     public string NavFriendly { get; set; } = "";
     public string NavEnemy { get; set; } = "";
+    /// <summary>Nearest airfield data for direction-arrow layouts (null when unknown / no compass).</summary>
+    public double? AirfieldFriendlyDistM { get; set; }
+    public double? AirfieldFriendlyRelDeg { get; set; }
+    public double? AirfieldEnemyDistM { get; set; }
+    public double? AirfieldEnemyRelDeg { get; set; }
 
     /// <summary>Two nearest friendly ground units, e.g. "AA ↗ 83° 3.1km".</summary>
     public string NavUnit1 { get; set; } = "";
@@ -3276,7 +3281,6 @@ public sealed class HudGeometry
         _ = pxDeg;
     }
 }
-
 
 
 

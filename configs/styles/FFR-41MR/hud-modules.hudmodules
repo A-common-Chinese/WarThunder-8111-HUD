@@ -1303,6 +1303,96 @@
               "children": []
             }
           ]
+        },
+        "sci.airfield": {
+          "id": "sci.airfield",
+          "name": "sci.airfield",
+          "description": "Nearest friendly/enemy airfield 3D plane arrows (FFR)",
+          "kind": "units",
+          "feature": "",
+          "parameters": {},
+          "units": [
+            {
+              "id": "sci.airfield.friendly",
+              "source": "sci.airfield",
+              "role": "Guidance",
+              "primitive": "PlaneArrow",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": -25.0,
+                "offsetYDeg": 14.0,
+                "scale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "color": "#FFFFD24A",
+              "data": {
+                "tiltXDeg": "35",
+                "tiltYDeg": "0",
+                "tiltZDeg": "0",
+                "distanceDeg": "2.8",
+                "directionExpression": "airfield_friendly_dir",
+                "inward": "false",
+                "lengthDeg": "3.2",
+                "widthDeg": "1.05",
+                "notch": "0.28",
+                "perspectiveDeg": "60",
+                "filled": "false",
+                "lineWidth": "2.0",
+                "glow": "true",
+                "glowWidth": "3.2",
+                "glowAlpha": "0.18",
+                "glowLayers": "2",
+                "labelExpression": "airfield_friendly_dist_text",
+                "labelFontScale": "0.8",
+                "labelGapDeg": "0.15",
+                "visibleExpression": "show_nav && airfield_friendly_ok",
+                "labelBackDeg": "1.0"
+              }
+            },
+            {
+              "id": "sci.airfield.enemy",
+              "source": "sci.airfield",
+              "role": "Guidance",
+              "primitive": "PlaneArrow",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": -15.5,
+                "offsetYDeg": 14.0,
+                "scale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "color": "#FFFF3B3B",
+              "data": {
+                "tiltXDeg": "35",
+                "tiltYDeg": "0",
+                "tiltZDeg": "0",
+                "distanceDeg": "2.8",
+                "directionExpression": "airfield_enemy_dir",
+                "inward": "false",
+                "lengthDeg": "3.2",
+                "widthDeg": "1.05",
+                "notch": "0.28",
+                "perspectiveDeg": "60",
+                "filled": "false",
+                "lineWidth": "2.0",
+                "glow": "true",
+                "glowWidth": "3.2",
+                "glowAlpha": "0.18",
+                "glowLayers": "2",
+                "labelExpression": "airfield_enemy_dist_text",
+                "labelFontScale": "0.8",
+                "labelGapDeg": "0.15",
+                "visibleExpression": "show_nav && airfield_enemy_ok",
+                "labelBackDeg": "1.0"
+              }
+            }
+          ]
         }
       },
       "texts": {},

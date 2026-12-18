@@ -3136,6 +3136,10 @@ public static partial class Program
         opt.EdgeWarning = false;
         opt.NavFriendly = "";
         opt.NavEnemy = "";
+        opt.AirfieldFriendlyDistM = null;
+        opt.AirfieldFriendlyRelDeg = null;
+        opt.AirfieldEnemyDistM = null;
+        opt.AirfieldEnemyRelDeg = null;
 
         // 没有自机坐标（8111 半初始化 / 不在对局）：站位判定无从谈起。
         // ★ 必须主动清掉上一帧的状态：否则本机一边报着「到位」、报文里却没有坐标，
@@ -3701,6 +3705,12 @@ public static partial class Program
         }
 
         string Arrow(double rel) => Arrows[(int)Math.Round(rel / 45.0) % 8];
+
+        // Continuous bearing/distance for 3D-plane-arrow airfield indicators (FFR).
+        opt.AirfieldFriendlyDistM = bestFriendly < double.MaxValue ? bestFriendly : null;
+        opt.AirfieldFriendlyRelDeg = bestFriendly < double.MaxValue && hasHeading ? relFriendly : null;
+        opt.AirfieldEnemyDistM = bestEnemy < double.MaxValue ? bestEnemy : null;
+        opt.AirfieldEnemyRelDeg = bestEnemy < double.MaxValue && hasHeading ? relEnemy : null;
 
         // Without a compass the "relative to nose" bearing is meaningless (heading reads 0), so
         // Without a compass the relative bearing is meaningless: distance only.
@@ -6480,10 +6490,18 @@ public static partial class Program
         opt.GridText = "F6";
         opt.NavFriendly = "AF  " + (char)0x2193 + " " + Units.NavDistance(4200, opt.LengthUnit);
         opt.NavEnemy = "AF! " + (char)0x2197 + " " + Units.NavDistance(9800, opt.LengthUnit);
+        opt.AirfieldFriendlyDistM = 4200;
+        opt.AirfieldFriendlyRelDeg = 155;
+        opt.AirfieldEnemyDistM = 9800;
+        opt.AirfieldEnemyRelDeg = 45;
         if (Environment.GetEnvironmentVariable("WT_PREVIEW_NAV") == "0")
         {
             opt.NavFriendly = "";
             opt.NavEnemy = "";
+            opt.AirfieldFriendlyDistM = null;
+            opt.AirfieldFriendlyRelDeg = null;
+            opt.AirfieldEnemyDistM = null;
+            opt.AirfieldEnemyRelDeg = null;
         }
         if (variant == "edge") { opt.EdgeWarning = true; opt.EdgeArrow = "↑"; opt.ForceTransitVisible = true; }
         if (variant == "pullup") { opt.PullUpAlert = true; opt.ForceTransitVisible = true; }
