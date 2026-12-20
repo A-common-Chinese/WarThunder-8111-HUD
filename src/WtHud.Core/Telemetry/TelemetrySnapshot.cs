@@ -139,6 +139,22 @@ public sealed class TelemetrySnapshot
 
     public Capabilities Caps { get; init; } = new();
 
+    /// <summary>
+    /// All numeric keys of the last raw <c>/state</c> response (original 8111 key names such as
+    /// <c>throttle 1, %</c>). Exposed to custom modules through <c>HudFields</c> / the editor
+    /// field catalog; empty for synthetic snapshots that did not come from 8111.
+    /// </summary>
+    public IReadOnlyDictionary<string, double> StateNumbers { get; init; } =
+        new Dictionary<string, double>(StringComparer.Ordinal);
+
+    /// <summary>All numeric keys of the last raw <c>/indicators</c> response.</summary>
+    public IReadOnlyDictionary<string, double> IndicatorNumbers { get; init; } =
+        new Dictionary<string, double>(StringComparer.Ordinal);
+
+    /// <summary>String-valued <c>/indicators</c> fields (e.g. <c>wing_sweep_lever</c>).</summary>
+    public IReadOnlyDictionary<string, string> IndicatorTexts { get; init; } =
+        new Dictionary<string, string>(StringComparer.Ordinal);
+
     public double FuelFraction => Fuel0Kg > 1 ? Math.Clamp(FuelKg / Fuel0Kg, 0, 1) : 0;
 
     /// <summary>
@@ -158,7 +174,8 @@ public sealed class TelemetrySnapshot
         Trimmer = Trimmer, StickAilerons = StickAilerons, StickElevator = StickElevator, Pedals = Pedals,
         HeadingDeg = headingDeg, FuelKg = FuelKg, Fuel0Kg = Fuel0Kg,
         PitchDeg = PitchDeg, BankDeg = BankDeg, TurnRateDegS = TurnRateDegS,
-        Ammo = Ammo, Caps = Caps,
+        Ammo = Ammo, Caps = Caps, StateNumbers = StateNumbers, IndicatorNumbers = IndicatorNumbers,
+        IndicatorTexts = IndicatorTexts,
     };
 
     /// <summary>Flight path angle (gamma) from vertical speed and true airspeed.</summary>
@@ -178,7 +195,6 @@ public sealed class TelemetrySnapshot
         $"Vy {VyMs,6:F1}  AoA {AoaDeg,5:F1}  Ny {NyG,4:F1}  Hdg {HeadingDeg,5:F1}  " +
         $"pitch={(PitchDeg.HasValue ? PitchDeg.Value.ToString("F1") : "n/a"),6}  bank={(BankDeg.HasValue ? BankDeg.Value.ToString("F1") : "n/a"),6}  fuel {FuelKg:F0}/{Fuel0Kg:F0}";
 }
-
 
 
 

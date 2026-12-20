@@ -221,6 +221,8 @@
                 <MenuItem Header="HUD 单元…" Click="OnEngineUnits" />
                 <MenuItem Header="MFD 自定义页面…" Click="OnMfdPages" />
                 <MenuItem Header="变量…" Click="OnEngineVariables" />
+                <MenuItem Header="遥测字段…" Click="OnEngineFields" />
+                <MenuItem Header="字段对照表（原始字段 / 单位）…" Click="OnFieldReference" />
                 <MenuItem Header="引擎功能与功能包…" Click="OnEngineFeatures" />
             </MenuItem>
         </Menu>
@@ -301,6 +303,8 @@
                                     <ComboBox x:Name="PreviewScenarioBox" Width="128" Height="26" Margin="0,0,10,0" SelectionChanged="OnPreviewOptionChanged" />
                                     <TextBlock Text="分辨率" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,4,0" />
                                     <ComboBox x:Name="PreviewSizeBox" Width="112" Height="26" Margin="0,0,10,0" SelectionChanged="OnPreviewOptionChanged" />
+                                    <TextBlock Text="数据样本" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                    <ComboBox x:Name="PreviewFixtureBox" Width="128" Height="26" Margin="0,0,10,0" SelectionChanged="OnPreviewOptionChanged" />
                                     <TextBlock Text="WtHud.exe preview" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
                                 </StackPanel>
                                 <Button Content="刷新预览" Click="OnRefreshPreview" HorizontalAlignment="Right" Padding="10,4" />
@@ -357,6 +361,9 @@
                     </TabItem>
                     <TabItem Header="引擎功能">
                         <ContentControl x:Name="EngineFeaturesHost" Margin="12" />
+                    </TabItem>
+                    <TabItem Header="遥测字段">
+                        <ContentControl x:Name="FieldsHost" Margin="12" />
                     </TabItem>
                 </TabControl>
             </Border>

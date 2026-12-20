@@ -35,11 +35,15 @@ public static class TelemetryParser
         double? vne = null;
         double? aoaIndexer = null;
         bool stateValid = false;
+        var stateNumbers = new Dictionary<string, double>(StringComparer.Ordinal);
+        var indicatorNumbers = new Dictionary<string, double>(StringComparer.Ordinal);
+        var indicatorTexts = new Dictionary<string, string>(StringComparer.Ordinal);
 
         if (!string.IsNullOrWhiteSpace(stateJson))
         {
             using var doc = JsonDocument.Parse(stateJson);
             var r = doc.RootElement;
+            ReadNumbersInto(r, stateNumbers);
             stateValid = GetBool(r, "valid");
             ias = GetDouble(r, "IAS, km/h");
             tas = GetDouble(r, "TAS, km/h");
@@ -75,6 +79,8 @@ public static class TelemetryParser
         {
             using var doc = JsonDocument.Parse(indicatorsJson);
             var r = doc.RootElement;
+            ReadNumbersInto(r, indicatorNumbers);
+            ReadTextsInto(r, indicatorTexts);
             indValid = GetBool(r, "valid");
             indKeyCount = r.EnumerateObject().Count();
             vehicle = GetString(r, "type");
@@ -170,7 +176,37 @@ public static class TelemetryParser
             TurnRateDegS = turn,
             Ammo = ammo,
             Caps = caps,
+            StateNumbers = stateNumbers,
+            IndicatorNumbers = indicatorNumbers,
+            IndicatorTexts = indicatorTexts,
         };
+    }
+
+    /// <summary>Copy every numeric property of a raw 8111 payload into an ordinal-keyed map.</summary>
+    private static void ReadNumbersInto(JsonElement r, Dictionary<string, double> target)
+    {
+        if (r.ValueKind != JsonValueKind.Object) return;
+        foreach (var p in r.EnumerateObject())
+        {
+            switch (p.Value.ValueKind)
+            {
+                case JsonValueKind.Number when p.Value.TryGetDouble(out var n) && double.IsFinite(n):
+                    target[p.Name] = n;
+                    break;
+                case JsonValueKind.String when double.TryParse(p.Value.GetString(), NumberStyles.Float,
+                    CultureInfo.InvariantCulture, out var sn) && double.IsFinite(sn):
+                    target[p.Name] = sn;
+                    break;
+            }
+        }
+    }
+
+    private static void ReadTextsInto(JsonElement r, Dictionary<string, string> target)
+    {
+        if (r.ValueKind != JsonValueKind.Object) return;
+        foreach (var p in r.EnumerateObject())
+            if (p.Value.ValueKind == JsonValueKind.String)
+                target[p.Name] = p.Value.GetString() ?? "";
     }
 
     /// <summary>
@@ -212,7 +248,6 @@ public static class TelemetryParser
         return e.ValueKind == JsonValueKind.String ? (e.GetString() ?? "") : "";
     }
 }
-
 
 
 

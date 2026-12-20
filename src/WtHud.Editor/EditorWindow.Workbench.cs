@@ -66,13 +66,26 @@ public sealed partial class EditorWindow
         PreviewScenarioBox.SelectedValue = "est";
         PreviewSizeBox.ItemsSource = new[] { "1280x720", "1920x1080", "2560x1440", "3440x1440" };
         PreviewSizeBox.SelectedItem = "1280x720";
+        if (PreviewFixtureBox is not null)
+        {
+            PreviewFixtureBox.DisplayMemberPath = "Label";
+            PreviewFixtureBox.SelectedValuePath = "Key";
+            PreviewFixtureBox.ItemsSource = new[]
+            {
+                new PreviewOption("full", "full · 完整双源"),
+                new PreviewOption("modern", "modern · 现代喷气"),
+                new PreviewOption("default", "default · 保留旧预览数值"),
+            };
+            PreviewFixtureBox.SelectedValue = "full";
+        }
         _suppressPreviewOption = false;
     }
 
     private void OnPreviewOptionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_suppressPreviewOption) return;
-        if (!ReferenceEquals(e.Source, PreviewScenarioBox) && !ReferenceEquals(e.Source, PreviewSizeBox)) return;
+        if (!ReferenceEquals(e.Source, PreviewScenarioBox) && !ReferenceEquals(e.Source, PreviewSizeBox)
+            && !ReferenceEquals(e.Source, PreviewFixtureBox)) return;
         SchedulePreviewRefresh();
     }
 
@@ -155,6 +168,9 @@ public sealed partial class EditorWindow
                 break;
             case 6:
                 if (EngineFeaturesHost.Content is null) EngineFeaturesHost.Content = BuildEngineFeaturesView();
+                break;
+            case 7:
+                if (FieldsHost.Content is null) FieldsHost.Content = BuildTelemetryFieldsView();
                 break;
         }
         if (!_restoringProject) SaveProjectState();
@@ -362,6 +378,16 @@ public sealed partial class EditorWindow
                     if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
                     File.WriteAllText(target, content);
                 }
+                // Workbench telemetry fixtures (raw /state + /indicators samples) must follow the
+                // temporary data dir so the preview process can resolve them.
+                var fixtureDir = Path.Combine(previewDataDir, "telemetry-fixtures");
+                if (Directory.Exists(fixtureDir))
+                {
+                    var targetFixtureDir = Path.Combine(tempDataDir, "telemetry-fixtures");
+                    Directory.CreateDirectory(targetFixtureDir);
+                    foreach (var fixtureFile in Directory.GetFiles(fixtureDir, "*.json"))
+                        File.Copy(fixtureFile, Path.Combine(targetFixtureDir, Path.GetFileName(fixtureFile)), overwrite: true);
+                }
                 if (_set.ProjectMode)
                 {
                     HudProjectStore.Save(HudProjectBridge.ProjectFromSet(_set), tempDataDir);
@@ -396,12 +422,14 @@ public sealed partial class EditorWindow
             var width = parts.Length == 2 && int.TryParse(parts[0], out var wv) ? wv : 1280;
             var height = parts.Length == 2 && int.TryParse(parts[1], out var hv) ? hv : 720;
             var scenario = (PreviewScenarioBox?.SelectedValue as string) ?? "est";
+            var fixtureKey = (PreviewFixtureBox?.SelectedValue as string) ?? "full";
             psi.ArgumentList.Add("preview");
             psi.ArgumentList.Add(png);
             psi.ArgumentList.Add(width.ToString(System.Globalization.CultureInfo.InvariantCulture));
             psi.ArgumentList.Add(height.ToString(System.Globalization.CultureInfo.InvariantCulture));
             psi.ArgumentList.Add(scenario);
             psi.Environment["WTHUD_DATA_DIR"] = previewDataDir;
+            psi.Environment["WT_PREVIEW_FIXTURE"] = fixtureKey;
             using var process = Process.Start(psi);
             if (process is null)
             {

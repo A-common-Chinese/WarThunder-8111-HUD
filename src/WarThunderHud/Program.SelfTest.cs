@@ -6852,6 +6852,66 @@ public static partial class Program
             && legacyUnits.Any(u => u.Id == "speedTape" && u.Primitive == HudUnitPrimitive.Tape)
             && legacyUnits.Any(u => u.Id == "pitchLadder" && u.Primitive == HudUnitPrimitive.Group));
 
+        // ---- 1.0 telemetry field exposure: /state + /indicators, source suffix, catalog ----
+        var fieldSnap = TelemetryParser.Parse("""
+        {"valid":true,"M":0.87,"IAS, km/h":912,"throttle 1, %":95,"throttle 2, %":97,
+         "RPM 1":12000,"RPM 2":12100,"thrust 1, kgs":100,"thrust 2, kgs":150,
+         "gear, %":100,"flaps, %":20,"airbrake, %":0,"aileron, %":-3,
+         "Mfuel, kg":5000,"Mfuel0, kg":9000,"water temp 1, C":90}
+        """, """
+        {"valid":true,"army":"tank","type":"j_16","compass":270,"mach":0.86,
+         "gears":1.0,"gears1":0.0,"flaps":0.2,"flaps1":0.2,"airbrake_indicator":0.25,
+         "throttle":0.95,"throttle1":0.96,"throttle2":0.97,
+         "g_meter":1.1,"g_meter_max":6.5,"g_meter_min":-1.2,"blister3":1,
+         "ammo_counter1":50,"ammo_counter2":-1,"wing_sweep_lever":"40",
+         "speed":250,"rpm":12000,"rpm1":12100,"altitude_hour":3520,"vario":12.4,
+         "fuel":5000,"crew_total":3,"stabilizer":1}
+        """, TimeSpan.Zero, DateTime.UtcNow);
+        bool F(string name, out HudValue val) => HudFields.TryGet(name, fieldSnap, out val);
+        Check("fields: /state and /indicators share a base name with .state / .indicators suffix",
+            F("mach.state", out var fsMachState) && Math.Abs(fsMachState.AsNumber() - 0.87) < 1e-9
+            && F("mach.indicators", out var fsMachInd) && Math.Abs(fsMachInd.AsNumber() - 0.86) < 1e-9);
+        Check("fields: indicator ratios normalised to % (gear/flaps/airbrake/throttle)",
+            F("gear.indicators", out var fsGear) && Math.Abs(fsGear.AsNumber() - 100) < 1e-9
+            && F("flaps.indicators", out var fsFlaps) && Math.Abs(fsFlaps.AsNumber() - 20) < 1e-9
+            && F("airbrake.indicators", out var fsBrake) && Math.Abs(fsBrake.AsNumber() - 25) < 1e-9
+            && F("throttle1.indicators", out var fsThrInd) && Math.Abs(fsThrInd.AsNumber() - 96) < 1e-9
+            && F("throttle1.state", out var fsThrState) && Math.Abs(fsThrState.AsNumber() - 95) < 1e-9);
+        Check("fields: engine families & aggregates from /state",
+            F("throttleMax", out var fsThrMax) && Math.Abs(fsThrMax.AsNumber() - 97) < 1e-9
+            && F("rpmMax", out var fsRpmMax) && Math.Abs(fsRpmMax.AsNumber() - 12100) < 1e-9
+            && F("thrustTotal", out var fsThrust) && Math.Abs(fsThrust.AsNumber() - 250) < 1e-9
+            && F("engineCount", out var fsEng) && Math.Abs(fsEng.AsNumber() - 2) < 1e-9
+            && F("waterTemp1.state", out var fsWater) && Math.Abs(fsWater.AsNumber() - 90) < 1e-9);
+        Check("fields: G meter, lamps, ammo, wing sweep, surface deflection",
+            F("gMeterMax.indicators", out var fsGmax) && Math.Abs(fsGmax.AsNumber() - 6.5) < 1e-9
+            && F("blister3.indicators", out var fsBlist) && Math.Abs(fsBlist.AsNumber() - 1) < 1e-9
+            && F("ammo1.indicators", out var fsAmmo1) && Math.Abs(fsAmmo1.AsNumber() - 50) < 1e-9
+            && F("ammo2.indicators", out var fsAmmo2) && fsAmmo2.Kind == HudValueKind.Missing
+            && F("wingSweep.indicators", out var fsSweep) && Math.Abs(fsSweep.AsNumber() - 40) < 1e-9
+            && F("aileron.state", out var fsAil) && Math.Abs(fsAil.AsNumber() + 3) < 1e-9);
+        Check("fields: army and ground-only fields are filtered from the workbench catalog",
+            !HudFields.Names.Contains("army") && !HudFields.Names.Contains("crew_total")
+            && !HudFields.Names.Contains("stabilizer") && !HudFieldCatalog.ByName.ContainsKey("army")
+            && HudFieldCatalog.ByName.Values.All(f => !f.Raw.Contains("crew_") && !f.Raw.Contains("stabilizer")));
+        Check("fields: catalog and expression map are in sync",
+            HudFields.Names.Count >= 200
+            && HudFields.Names.All(n => HudFieldCatalog.ByName.ContainsKey(n))
+            && HudFieldCatalog.Fields.All(f => HudFields.Contains(f.Name))
+            && HudFieldCatalog.Fields.Select(f => f.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count()
+                == HudFieldCatalog.Fields.Count);
+        var dottedCtx = new HudEvalContext { Snapshot = fieldSnap };
+        double dottedVal = HudExpression.Compile("mach.state * 100 + mach.indicators * 100").Evaluate(dottedCtx).AsNumber();
+        Check("fields: dotted identifiers compile and evaluate", Math.Abs(dottedVal - 173) < 1e-6);
+        var badDottedThrew = false;
+        try { HudExpression.Compile("mach.nope + 1"); }
+        catch (HudExpressionException) { badDottedThrew = true; }
+        Check("fields: unknown dotted suffix is rejected", badDottedThrew);
+        Check("fields: legacy names stay compatible",
+            F("mach", out var fsLegacyMach) && Math.Abs(fsLegacyMach.AsNumber() - 0.87) < 1e-9
+            && F("gear", out var fsLegacyGear) && Math.Abs(fsLegacyGear.AsNumber() - 100) < 1e-9
+            && F("ias", out var fsLegacyIas) && Math.Abs(fsLegacyIas.AsNumber() - 912) < 1e-9);
+
         Console.WriteLine("selftest done");
         return Environment.ExitCode;
     }

@@ -1,307 +1,2239 @@
 {
   "version": 1,
-  "description": "WtHud 表达式字段与函数目录。字段值使用快照原始单位，显示换算由槽位单位决定。",
+  "description": "WtHud 表达式字段与函数目录。字段值使用快照的规范单位（显示换算由槽位单位决定）；name→原始 8111 输出（raw）→单位（unit）见字段表，也可在编辑器“遥测字段 → 字段对照表”弹窗内搜索。新字段以 .state / .indicators 后缀标明来源；旧名字保留为兼容别名。",
   "fields": [
     {
       "name": "ias",
-      "aliases": [
-        "iasKmh"
-      ],
       "type": "number",
+      "group": "core",
+      "groupLabel": "核心飞行",
+      "label": "指示空速",
+      "raw": "/state IAS, km/h",
       "unit": "km/h",
-      "desc": "指示空速"
+      "desc": "指示空速（IAS）",
+      "stability": "stable"
+    },
+    {
+      "name": "iasKmh",
+      "type": "number",
+      "group": "core",
+      "groupLabel": "核心飞行",
+      "label": "指示空速",
+      "raw": "/state IAS, km/h",
+      "unit": "km/h",
+      "desc": "兼容别名 → ias",
+      "stability": "stable"
     },
     {
       "name": "tas",
-      "aliases": [
-        "tasKmh"
-      ],
       "type": "number",
+      "group": "core",
+      "groupLabel": "核心飞行",
+      "label": "真空速",
+      "raw": "/state TAS, km/h",
       "unit": "km/h",
-      "desc": "真空速"
+      "desc": "真空速（TAS）",
+      "stability": "stable"
+    },
+    {
+      "name": "tasKmh",
+      "type": "number",
+      "group": "core",
+      "groupLabel": "核心飞行",
+      "label": "真空速",
+      "raw": "/state TAS, km/h",
+      "unit": "km/h",
+      "desc": "兼容别名 → tas",
+      "stability": "stable"
     },
     {
       "name": "mach",
-      "aliases": [],
       "type": "number",
+      "group": "core",
+      "groupLabel": "核心飞行",
+      "label": "马赫数",
+      "raw": "/state M",
       "unit": "Mach",
-      "desc": "马赫数"
+      "desc": "马赫数；兼容别名 → mach.state",
+      "stability": "stable"
     },
     {
       "name": "alt",
-      "aliases": [
-        "altM"
-      ],
       "type": "number",
+      "group": "core",
+      "groupLabel": "核心飞行",
+      "label": "海拔高度",
+      "raw": "/state H, m",
       "unit": "m",
-      "desc": "海拔高度"
+      "desc": "气压/海拔高度（兼容别名 → altM）",
+      "stability": "stable"
     },
     {
-      "name": "radioAlt",
-      "aliases": [
-        "radioAltM"
-      ],
-      "type": "number?",
+      "name": "altM",
+      "type": "number",
+      "group": "core",
+      "groupLabel": "核心飞行",
+      "label": "海拔高度",
+      "raw": "/state H, m",
       "unit": "m",
-      "desc": "无线电高度，无数据时为空"
+      "desc": "兼容别名 → alt",
+      "stability": "stable"
     },
     {
       "name": "vy",
-      "aliases": [
-        "vyMs"
-      ],
       "type": "number",
+      "group": "core",
+      "groupLabel": "核心飞行",
+      "label": "垂直速度",
+      "raw": "/state Vy, m/s",
       "unit": "m/s",
-      "desc": "垂直速度"
+      "desc": "爬升/下降率",
+      "stability": "stable"
     },
     {
-      "name": "accel",
-      "aliases": [],
+      "name": "vyMs",
       "type": "number",
-      "unit": "m/s²",
-      "desc": "纵向加速度，由 TAS 历史计算；仅运行时 HUD 注入"
+      "group": "core",
+      "groupLabel": "核心飞行",
+      "label": "垂直速度",
+      "raw": "/state Vy, m/s",
+      "unit": "m/s",
+      "desc": "兼容别名 → vy",
+      "stability": "stable"
     },
     {
       "name": "aoa",
-      "aliases": [
-        "aoaDeg"
-      ],
       "type": "number",
-      "unit": "deg",
-      "desc": "迎角"
+      "group": "core",
+      "groupLabel": "核心飞行",
+      "label": "迎角",
+      "raw": "/state AoA, deg",
+      "unit": "°",
+      "desc": "迎角 AoA",
+      "stability": "stable"
+    },
+    {
+      "name": "aoaDeg",
+      "type": "number",
+      "group": "core",
+      "groupLabel": "核心飞行",
+      "label": "迎角",
+      "raw": "/state AoA, deg",
+      "unit": "°",
+      "desc": "兼容别名 → aoa",
+      "stability": "stable"
     },
     {
       "name": "aos",
-      "aliases": [
-        "aosDeg"
-      ],
       "type": "number",
-      "unit": "deg",
-      "desc": "侧滑角"
+      "group": "core",
+      "groupLabel": "核心飞行",
+      "label": "侧滑角",
+      "raw": "/state AoS, deg",
+      "unit": "°",
+      "desc": "侧滑角 AoS",
+      "stability": "stable"
+    },
+    {
+      "name": "aosDeg",
+      "type": "number",
+      "group": "core",
+      "groupLabel": "核心飞行",
+      "label": "侧滑角",
+      "raw": "/state AoS, deg",
+      "unit": "°",
+      "desc": "兼容别名 → aos",
+      "stability": "stable"
     },
     {
       "name": "ny",
-      "aliases": [
-        "gLoad"
-      ],
       "type": "number",
+      "group": "core",
+      "groupLabel": "核心飞行",
+      "label": "法向过载",
+      "raw": "/state Ny",
       "unit": "G",
-      "desc": "法向过载"
+      "desc": "法向过载 Ny",
+      "stability": "stable"
+    },
+    {
+      "name": "gLoad",
+      "type": "number",
+      "group": "core",
+      "groupLabel": "核心飞行",
+      "label": "法向过载",
+      "raw": "/state Ny",
+      "unit": "G",
+      "desc": "兼容别名 → ny",
+      "stability": "stable"
     },
     {
       "name": "rollRate",
-      "aliases": [
-        "rollRateDegS"
-      ],
       "type": "number",
-      "unit": "deg/s",
-      "desc": "滚转角速度"
+      "group": "core",
+      "groupLabel": "核心飞行",
+      "label": "滚转角速度",
+      "raw": "/state Wx, deg/s",
+      "unit": "°/s",
+      "desc": "滚转角速度 Wx",
+      "stability": "stable"
+    },
+    {
+      "name": "rollRateDegS",
+      "type": "number",
+      "group": "core",
+      "groupLabel": "核心飞行",
+      "label": "滚转角速度",
+      "raw": "/state Wx, deg/s",
+      "unit": "°/s",
+      "desc": "兼容别名 → rollRate",
+      "stability": "stable"
     },
     {
       "name": "heading",
-      "aliases": [
-        "headingDeg"
-      ],
       "type": "number",
-      "unit": "deg",
-      "desc": "航向"
+      "group": "core",
+      "groupLabel": "核心飞行",
+      "label": "航向",
+      "raw": "/indicators compass",
+      "unit": "°",
+      "desc": "罗盘航向（原生仪表）",
+      "stability": "stable"
     },
     {
-      "name": "pitch",
-      "aliases": [
-        "pitchDeg"
-      ],
-      "type": "number?",
-      "unit": "deg",
-      "desc": "俯仰角，无姿态时为空"
-    },
-    {
-      "name": "bank",
-      "aliases": [
-        "bankDeg"
-      ],
-      "type": "number?",
-      "unit": "deg",
-      "desc": "坡度，无姿态时为空"
-    },
-    {
-      "name": "flightPathAngle",
-      "aliases": [],
+      "name": "headingDeg",
       "type": "number",
-      "unit": "deg",
-      "desc": "航迹角"
+      "group": "core",
+      "groupLabel": "核心飞行",
+      "label": "航向",
+      "raw": "/indicators compass",
+      "unit": "°",
+      "desc": "兼容别名 → heading",
+      "stability": "stable"
     },
     {
       "name": "fuel",
-      "aliases": [
-        "fuelKg"
-      ],
       "type": "number",
+      "group": "core",
+      "groupLabel": "核心飞行",
+      "label": "当前燃油量",
+      "raw": "/state Mfuel, kg",
       "unit": "kg",
-      "desc": "剩余燃油"
+      "desc": "当前燃油量；兼容别名 → fuel.state",
+      "stability": "stable"
+    },
+    {
+      "name": "fuelKg",
+      "type": "number",
+      "group": "core",
+      "groupLabel": "核心飞行",
+      "label": "当前燃油量",
+      "raw": "/state Mfuel, kg",
+      "unit": "kg",
+      "desc": "兼容别名 → fuel",
+      "stability": "stable"
     },
     {
       "name": "fuel0",
-      "aliases": [
-        "fuel0Kg"
-      ],
       "type": "number",
+      "group": "core",
+      "groupLabel": "核心飞行",
+      "label": "满油基准量",
+      "raw": "/state Mfuel0, kg",
       "unit": "kg",
-      "desc": "初始燃油"
+      "desc": "满油基准量 Mfuel0",
+      "stability": "stable"
     },
     {
-      "name": "fuelFrac",
-      "aliases": [],
+      "name": "fuel0Kg",
       "type": "number",
-      "unit": "0..1",
-      "desc": "剩余燃油比例"
+      "group": "core",
+      "groupLabel": "核心飞行",
+      "label": "满油基准量",
+      "raw": "/state Mfuel0, kg",
+      "unit": "kg",
+      "desc": "兼容别名 → fuel0",
+      "stability": "stable"
+    },
+    {
+      "name": "radioAlt",
+      "type": "number",
+      "group": "core",
+      "groupLabel": "核心飞行",
+      "label": "雷达高度",
+      "raw": "/state radio_altitude（缺则 /indicators radio_altitude）",
+      "unit": "m",
+      "desc": "离地雷达高度；原始值按机型可能为 ft，内部已×0.3048 换算为 m",
+      "stability": "stable"
+    },
+    {
+      "name": "radioAltM",
+      "type": "number",
+      "group": "core",
+      "groupLabel": "核心飞行",
+      "label": "雷达高度",
+      "raw": "/state radio_altitude（缺则 /indicators radio_altitude）",
+      "unit": "m",
+      "desc": "兼容别名 → radioAlt",
+      "stability": "stable"
     },
     {
       "name": "gear",
-      "aliases": [
-        "gearPercent"
-      ],
       "type": "number",
+      "group": "config",
+      "groupLabel": "构型与告警灯",
+      "label": "起落架位置",
+      "raw": "/state gear, %",
       "unit": "%",
-      "desc": "起落架放下比例"
+      "desc": "0=收起，100=放下；兼容别名 → gear.state",
+      "stability": "stable"
+    },
+    {
+      "name": "gearPercent",
+      "type": "number",
+      "group": "config",
+      "groupLabel": "构型与告警灯",
+      "label": "起落架位置",
+      "raw": "/state gear, %",
+      "unit": "%",
+      "desc": "兼容别名 → gear",
+      "stability": "stable"
     },
     {
       "name": "flaps",
-      "aliases": [
-        "flapsPercent"
-      ],
       "type": "number",
+      "group": "config",
+      "groupLabel": "构型与告警灯",
+      "label": "襟翼位置",
+      "raw": "/state flaps, %",
       "unit": "%",
-      "desc": "襟翼放下比例"
+      "desc": "襟翼位置；兼容别名 → flaps.state",
+      "stability": "stable"
+    },
+    {
+      "name": "flapsPercent",
+      "type": "number",
+      "group": "config",
+      "groupLabel": "构型与告警灯",
+      "label": "襟翼位置",
+      "raw": "/state flaps, %",
+      "unit": "%",
+      "desc": "兼容别名 → flaps",
+      "stability": "stable"
     },
     {
       "name": "airbrake",
-      "aliases": [
-        "airbrakePercent"
-      ],
       "type": "number",
+      "group": "config",
+      "groupLabel": "构型与告警灯",
+      "label": "减速板位置",
+      "raw": "/state airbrake, %",
       "unit": "%",
-      "desc": "减速板打开比例"
+      "desc": "减速板位置；兼容别名 → airbrake.state",
+      "stability": "stable"
+    },
+    {
+      "name": "airbrakePercent",
+      "type": "number",
+      "group": "config",
+      "groupLabel": "构型与告警灯",
+      "label": "减速板位置",
+      "raw": "/state airbrake, %",
+      "unit": "%",
+      "desc": "兼容别名 → airbrake",
+      "stability": "stable"
     },
     {
       "name": "vne",
-      "aliases": [
-        "vneMs"
-      ],
-      "type": "number?",
+      "type": "number",
+      "group": "core",
+      "groupLabel": "核心飞行",
+      "label": "Vne 限制速度",
+      "raw": "/indicators vne",
       "unit": "m/s",
-      "desc": "不可超过速度"
+      "desc": "座舱 Vne（超速阈值；缺失=机型不提供）",
+      "stability": "stable"
+    },
+    {
+      "name": "vneMs",
+      "type": "number",
+      "group": "core",
+      "groupLabel": "核心飞行",
+      "label": "Vne 限制速度",
+      "raw": "/indicators vne",
+      "unit": "m/s",
+      "desc": "兼容别名 → vne",
+      "stability": "stable"
     },
     {
       "name": "turnRate",
-      "aliases": [
-        "turnRateDegS"
-      ],
-      "type": "number?",
-      "unit": "deg/s",
-      "desc": "转弯角速度"
+      "type": "number",
+      "group": "gauges",
+      "groupLabel": "G 表与传统仪表",
+      "label": "转弯仪",
+      "raw": "/indicators turn",
+      "unit": "原始值",
+      "desc": "仪表 turn 原始值（旧名 turnRateDegS；量纲随机型）",
+      "stability": "stable"
     },
     {
-      "name": "elapsed",
-      "aliases": [
-        "elapsedSeconds"
-      ],
+      "name": "turnRateDegS",
       "type": "number",
-      "unit": "s",
-      "desc": "本局已用时间"
+      "group": "gauges",
+      "groupLabel": "G 表与传统仪表",
+      "label": "转弯仪",
+      "raw": "/indicators turn",
+      "unit": "原始值",
+      "desc": "兼容别名 → turnRate",
+      "stability": "stable"
     },
     {
-      "name": "seq",
-      "aliases": [],
+      "name": "pitch",
       "type": "number",
-      "unit": "-",
-      "desc": "快照序号"
+      "group": "gauges",
+      "groupLabel": "G 表与传统仪表",
+      "label": "俯仰角",
+      "raw": "/indicators aviahorizon_pitch",
+      "unit": "°",
+      "desc": "原生仪表俯仰角；缺失=机型不提供",
+      "stability": "stable"
+    },
+    {
+      "name": "pitchDeg",
+      "type": "number",
+      "group": "gauges",
+      "groupLabel": "G 表与传统仪表",
+      "label": "俯仰角",
+      "raw": "/indicators aviahorizon_pitch",
+      "unit": "°",
+      "desc": "兼容别名 → pitch",
+      "stability": "stable"
+    },
+    {
+      "name": "bank",
+      "type": "number",
+      "group": "gauges",
+      "groupLabel": "G 表与传统仪表",
+      "label": "滚转角",
+      "raw": "/indicators aviahorizon_roll（取反；缺则 bank）",
+      "unit": "°",
+      "desc": "原生仪表滚转角；优先 aviahorizon_roll 取反，缺失时回退 bank",
+      "stability": "stable"
+    },
+    {
+      "name": "bankDeg",
+      "type": "number",
+      "group": "gauges",
+      "groupLabel": "G 表与传统仪表",
+      "label": "滚转角",
+      "raw": "/indicators aviahorizon_roll（取反；缺则 bank）",
+      "unit": "°",
+      "desc": "兼容别名 → bank",
+      "stability": "stable"
     },
     {
       "name": "aoaIndexer",
-      "aliases": [],
-      "type": "number?",
-      "unit": "-",
-      "desc": "AOA 指示器原始读数"
+      "type": "number",
+      "group": "core",
+      "groupLabel": "核心飞行",
+      "label": "迎角指示器",
+      "raw": "/indicators aoa_indexer1",
+      "unit": "原始值",
+      "desc": "座舱 AOA indexer（缺失=机型不提供）",
+      "stability": "stable"
+    },
+    {
+      "name": "fuelFrac",
+      "type": "number",
+      "group": "derived",
+      "groupLabel": "聚合与派生",
+      "label": "燃油余量比例",
+      "raw": "派生：Mfuel / Mfuel0",
+      "unit": "0..1",
+      "desc": "燃油余量比例",
+      "stability": "stable"
+    },
+    {
+      "name": "flightPathAngle",
+      "type": "number",
+      "group": "derived",
+      "groupLabel": "聚合与派生",
+      "label": "航迹倾角",
+      "raw": "派生：asin(Vy / TAS)",
+      "unit": "°",
+      "desc": "由 Vy 与 TAS 派生的航迹倾角 γ",
+      "stability": "stable"
+    },
+    {
+      "name": "elapsed",
+      "type": "number",
+      "group": "derived",
+      "groupLabel": "聚合与派生",
+      "label": "快照时间",
+      "raw": "派生：快照时间（秒）",
+      "unit": "s",
+      "desc": "HUD 运行时间",
+      "stability": "stable"
+    },
+    {
+      "name": "elapsedSeconds",
+      "type": "number",
+      "group": "derived",
+      "groupLabel": "聚合与派生",
+      "label": "快照时间",
+      "raw": "派生：快照时间（秒）",
+      "unit": "s",
+      "desc": "兼容别名 → elapsed",
+      "stability": "stable"
+    },
+    {
+      "name": "seq",
+      "type": "number",
+      "group": "derived",
+      "groupLabel": "聚合与派生",
+      "label": "轮询序号",
+      "raw": "派生：轮询序号",
+      "unit": "—",
+      "desc": "遥测轮询序号",
+      "stability": "stable"
     },
     {
       "name": "valid",
-      "aliases": [],
       "type": "bool",
-      "unit": "-",
-      "desc": "遥测是否有效"
+      "group": "meta",
+      "groupLabel": "状态与能力",
+      "label": "数据有效",
+      "raw": "/state valid 或 /indicators valid",
+      "unit": "bool",
+      "desc": "任一来源 valid 即为 true",
+      "stability": "stable"
     },
     {
       "name": "inflight",
-      "aliases": [],
       "type": "bool",
-      "unit": "-",
-      "desc": "是否在飞行中"
+      "group": "meta",
+      "groupLabel": "状态与能力",
+      "label": "飞行中",
+      "raw": "派生：valid 且 IAS > 30 km/h",
+      "unit": "bool",
+      "desc": "是否已离地飞行",
+      "stability": "stable"
     },
     {
       "name": "hasHeading",
-      "aliases": [],
       "type": "bool",
-      "unit": "-",
-      "desc": "是否有航向数据"
+      "group": "meta",
+      "groupLabel": "状态与能力",
+      "label": "有航向",
+      "raw": "/indicators compass 是否存在",
+      "unit": "bool",
+      "desc": "机型是否提供罗盘航向",
+      "stability": "stable"
     },
     {
       "name": "stateValid",
-      "aliases": [],
       "type": "bool",
-      "unit": "-",
-      "desc": "状态接口是否有效"
+      "group": "meta",
+      "groupLabel": "状态与能力",
+      "label": "state 有效",
+      "raw": "/state valid",
+      "unit": "bool",
+      "desc": "/state 本次是否有效",
+      "stability": "stable"
     },
     {
       "name": "indicatorsValid",
-      "aliases": [],
       "type": "bool",
-      "unit": "-",
-      "desc": "指示器接口是否有效"
+      "group": "meta",
+      "groupLabel": "状态与能力",
+      "label": "indicators 有效",
+      "raw": "/indicators valid",
+      "unit": "bool",
+      "desc": "/indicators 本次是否有效",
+      "stability": "stable"
     },
     {
       "name": "hasNativeAttitude",
-      "aliases": [],
       "type": "bool",
-      "unit": "-",
-      "desc": "是否有原生姿态"
+      "group": "meta",
+      "groupLabel": "状态与能力",
+      "label": "有原生姿态",
+      "raw": "/indicators aviahorizon_pitch / bank 是否存在",
+      "unit": "bool",
+      "desc": "机型是否提供原生姿态仪表",
+      "stability": "stable"
     },
     {
       "name": "hasAmmo",
-      "aliases": [],
       "type": "bool",
-      "unit": "-",
-      "desc": "是否有弹药数据"
+      "group": "meta",
+      "groupLabel": "状态与能力",
+      "label": "有弹药计数",
+      "raw": "/indicators ammo_counter1..4 是否存在",
+      "unit": "bool",
+      "desc": "是否提供弹药计数",
+      "stability": "stable"
     },
     {
       "name": "hasFuelIndicator",
-      "aliases": [],
       "type": "bool",
-      "unit": "-",
-      "desc": "是否有燃油指示器"
+      "group": "meta",
+      "groupLabel": "状态与能力",
+      "label": "有燃油仪表",
+      "raw": "/indicators fuel 是否存在",
+      "unit": "bool",
+      "desc": "是否提供燃油仪表值",
+      "stability": "stable"
     },
     {
       "name": "hasAltimeterIndicator",
-      "aliases": [],
       "type": "bool",
-      "unit": "-",
-      "desc": "是否有高度表"
+      "group": "meta",
+      "groupLabel": "状态与能力",
+      "label": "有高度表",
+      "raw": "/indicators altitude_hour 是否存在",
+      "unit": "bool",
+      "desc": "是否提供传统高度表",
+      "stability": "stable"
     },
     {
       "name": "hasVariometer",
-      "aliases": [],
       "type": "bool",
-      "unit": "-",
-      "desc": "是否有升降速度表"
+      "group": "meta",
+      "groupLabel": "状态与能力",
+      "label": "有升降速度表",
+      "raw": "/indicators vario 是否存在",
+      "unit": "bool",
+      "desc": "是否提供升降速度表",
+      "stability": "stable"
     },
     {
       "name": "vehicle",
-      "aliases": [
-        "vehicleType"
-      ],
       "type": "text",
-      "unit": "-",
-      "desc": "机型内部名称"
+      "group": "meta",
+      "groupLabel": "状态与能力",
+      "label": "载具类型",
+      "raw": "/indicators type",
+      "unit": "text",
+      "desc": "8111 机型/载具标识",
+      "stability": "stable"
+    },
+    {
+      "name": "vehicleType",
+      "type": "text",
+      "group": "meta",
+      "groupLabel": "状态与能力",
+      "label": "载具类型",
+      "raw": "/indicators type",
+      "unit": "text",
+      "desc": "兼容别名 → vehicle",
+      "stability": "stable"
+    },
+    {
+      "name": "throttle1.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "1 号发动机油门",
+      "raw": "/state throttle 1, %",
+      "unit": "%",
+      "desc": "油门百分比（>100 表示加力/过推力）；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "throttle2.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "2 号发动机油门",
+      "raw": "/state throttle 2, %",
+      "unit": "%",
+      "desc": "油门百分比（>100 表示加力/过推力）；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "throttle3.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "3 号发动机油门",
+      "raw": "/state throttle 3, %",
+      "unit": "%",
+      "desc": "油门百分比（>100 表示加力/过推力）；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "throttle4.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "4 号发动机油门",
+      "raw": "/state throttle 4, %",
+      "unit": "%",
+      "desc": "油门百分比（>100 表示加力/过推力）；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "rpm1.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "1 号发动机转速",
+      "raw": "/state RPM 1",
+      "unit": "rpm",
+      "desc": "发动机转速；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "rpm2.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "2 号发动机转速",
+      "raw": "/state RPM 2",
+      "unit": "rpm",
+      "desc": "发动机转速；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "rpm3.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "3 号发动机转速",
+      "raw": "/state RPM 3",
+      "unit": "rpm",
+      "desc": "发动机转速；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "rpm4.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "4 号发动机转速",
+      "raw": "/state RPM 4",
+      "unit": "rpm",
+      "desc": "发动机转速；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "thrust1.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "1 号发动机推力",
+      "raw": "/state thrust 1, kgs",
+      "unit": "kgf",
+      "desc": "发动机推力（原始 kgs，按 kgf 计）；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "thrust2.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "2 号发动机推力",
+      "raw": "/state thrust 2, kgs",
+      "unit": "kgf",
+      "desc": "发动机推力（原始 kgs，按 kgf 计）；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "thrust3.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "3 号发动机推力",
+      "raw": "/state thrust 3, kgs",
+      "unit": "kgf",
+      "desc": "发动机推力（原始 kgs，按 kgf 计）；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "thrust4.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "4 号发动机推力",
+      "raw": "/state thrust 4, kgs",
+      "unit": "kgf",
+      "desc": "发动机推力（原始 kgs，按 kgf 计）；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "manifold1.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "1 号发动机进气压力",
+      "raw": "/state manifold pressure 1, atm",
+      "unit": "atm",
+      "desc": "进气歧管压力；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "manifold2.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "2 号发动机进气压力",
+      "raw": "/state manifold pressure 2, atm",
+      "unit": "atm",
+      "desc": "进气歧管压力；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "manifold3.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "3 号发动机进气压力",
+      "raw": "/state manifold pressure 3, atm",
+      "unit": "atm",
+      "desc": "进气歧管压力；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "manifold4.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "4 号发动机进气压力",
+      "raw": "/state manifold pressure 4, atm",
+      "unit": "atm",
+      "desc": "进气歧管压力；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "oilTemp1.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "1 号发动机机油温度",
+      "raw": "/state oil temp 1, C",
+      "unit": "°C",
+      "desc": "机油温度；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "oilTemp2.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "2 号发动机机油温度",
+      "raw": "/state oil temp 2, C",
+      "unit": "°C",
+      "desc": "机油温度；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "oilTemp3.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "3 号发动机机油温度",
+      "raw": "/state oil temp 3, C",
+      "unit": "°C",
+      "desc": "机油温度；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "oilTemp4.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "4 号发动机机油温度",
+      "raw": "/state oil temp 4, C",
+      "unit": "°C",
+      "desc": "机油温度；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "waterTemp1.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "1 号发动机水温",
+      "raw": "/state water temp 1, C",
+      "unit": "°C",
+      "desc": "冷却液温度；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "waterTemp2.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "2 号发动机水温",
+      "raw": "/state water temp 2, C",
+      "unit": "°C",
+      "desc": "冷却液温度；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "waterTemp3.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "3 号发动机水温",
+      "raw": "/state water temp 3, C",
+      "unit": "°C",
+      "desc": "冷却液温度；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "waterTemp4.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "4 号发动机水温",
+      "raw": "/state water temp 4, C",
+      "unit": "°C",
+      "desc": "冷却液温度；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "power1.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "1 号发动机功率",
+      "raw": "/state power 1, hp",
+      "unit": "hp",
+      "desc": "发动机功率；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "power2.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "2 号发动机功率",
+      "raw": "/state power 2, hp",
+      "unit": "hp",
+      "desc": "发动机功率；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "power3.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "3 号发动机功率",
+      "raw": "/state power 3, hp",
+      "unit": "hp",
+      "desc": "发动机功率；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "power4.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "4 号发动机功率",
+      "raw": "/state power 4, hp",
+      "unit": "hp",
+      "desc": "发动机功率；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "efficiency1.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "1 号发动机效率",
+      "raw": "/state efficiency 1, %",
+      "unit": "%",
+      "desc": "发动机效率；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "efficiency2.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "2 号发动机效率",
+      "raw": "/state efficiency 2, %",
+      "unit": "%",
+      "desc": "发动机效率；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "efficiency3.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "3 号发动机效率",
+      "raw": "/state efficiency 3, %",
+      "unit": "%",
+      "desc": "发动机效率；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "efficiency4.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "4 号发动机效率",
+      "raw": "/state efficiency 4, %",
+      "unit": "%",
+      "desc": "发动机效率；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "mixture1.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "1 号发动机混合比",
+      "raw": "/state mixture 1, %",
+      "unit": "%",
+      "desc": "混合比；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "mixture2.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "2 号发动机混合比",
+      "raw": "/state mixture 2, %",
+      "unit": "%",
+      "desc": "混合比；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "mixture3.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "3 号发动机混合比",
+      "raw": "/state mixture 3, %",
+      "unit": "%",
+      "desc": "混合比；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "mixture4.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "4 号发动机混合比",
+      "raw": "/state mixture 4, %",
+      "unit": "%",
+      "desc": "混合比；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "radiator1.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "1 号发动机散热器",
+      "raw": "/state radiator 1, %",
+      "unit": "%",
+      "desc": "散热器开度；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "radiator2.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "2 号发动机散热器",
+      "raw": "/state radiator 2, %",
+      "unit": "%",
+      "desc": "散热器开度；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "radiator3.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "3 号发动机散热器",
+      "raw": "/state radiator 3, %",
+      "unit": "%",
+      "desc": "散热器开度；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "radiator4.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "4 号发动机散热器",
+      "raw": "/state radiator 4, %",
+      "unit": "%",
+      "desc": "散热器开度；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "magneto1.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "1 号发动机磁电机档位",
+      "raw": "/state magneto 1",
+      "unit": "原始值",
+      "desc": "磁电机档位（原始）；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "magneto2.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "2 号发动机磁电机档位",
+      "raw": "/state magneto 2",
+      "unit": "原始值",
+      "desc": "磁电机档位（原始）；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "magneto3.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "3 号发动机磁电机档位",
+      "raw": "/state magneto 3",
+      "unit": "原始值",
+      "desc": "磁电机档位（原始）；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "magneto4.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "4 号发动机磁电机档位",
+      "raw": "/state magneto 4",
+      "unit": "原始值",
+      "desc": "磁电机档位（原始）；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "pitch1.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "1 号发动机桨距角",
+      "raw": "/state pitch 1, deg",
+      "unit": "°",
+      "desc": "螺旋桨/风扇桨距角；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "pitch2.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "2 号发动机桨距角",
+      "raw": "/state pitch 2, deg",
+      "unit": "°",
+      "desc": "螺旋桨/风扇桨距角；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "pitch3.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "3 号发动机桨距角",
+      "raw": "/state pitch 3, deg",
+      "unit": "°",
+      "desc": "螺旋桨/风扇桨距角；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "pitch4.state",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "4 号发动机桨距角",
+      "raw": "/state pitch 4, deg",
+      "unit": "°",
+      "desc": "螺旋桨/风扇桨距角；/state 发动机族，缺失=该机型无此发动机数据",
+      "stability": "stable"
+    },
+    {
+      "name": "mach.state",
+      "type": "number",
+      "group": "core",
+      "groupLabel": "核心飞行",
+      "label": "马赫数（/state）",
+      "raw": "/state M",
+      "unit": "Mach",
+      "desc": "/state 来源；与 mach.indicators 同名成对",
+      "stability": "stable"
+    },
+    {
+      "name": "gear.state",
+      "type": "number",
+      "group": "config",
+      "groupLabel": "构型与告警灯",
+      "label": "起落架位置（/state）",
+      "raw": "/state gear, %",
+      "unit": "%",
+      "desc": "/state 来源（0..100）",
+      "stability": "stable"
+    },
+    {
+      "name": "flaps.state",
+      "type": "number",
+      "group": "config",
+      "groupLabel": "构型与告警灯",
+      "label": "襟翼位置（/state）",
+      "raw": "/state flaps, %",
+      "unit": "%",
+      "desc": "/state 来源（0..100）",
+      "stability": "stable"
+    },
+    {
+      "name": "airbrake.state",
+      "type": "number",
+      "group": "config",
+      "groupLabel": "构型与告警灯",
+      "label": "减速板位置（/state）",
+      "raw": "/state airbrake, %",
+      "unit": "%",
+      "desc": "/state 来源（0..100）",
+      "stability": "stable"
+    },
+    {
+      "name": "fuel.state",
+      "type": "number",
+      "group": "core",
+      "groupLabel": "核心飞行",
+      "label": "当前燃油量（/state）",
+      "raw": "/state Mfuel, kg",
+      "unit": "kg",
+      "desc": "/state 来源；兼容名 fuel",
+      "stability": "stable"
+    },
+    {
+      "name": "aileron.state",
+      "type": "number",
+      "group": "controls",
+      "groupLabel": "操纵与配平",
+      "label": "副翼偏转",
+      "raw": "/state aileron, %",
+      "unit": "%",
+      "desc": "舵面实际偏转 −100..100（缺失=机型不提供）",
+      "stability": "stable"
+    },
+    {
+      "name": "elevator.state",
+      "type": "number",
+      "group": "controls",
+      "groupLabel": "操纵与配平",
+      "label": "升降舵偏转",
+      "raw": "/state elevator, %",
+      "unit": "%",
+      "desc": "舵面实际偏转 −100..100（缺失=机型不提供）",
+      "stability": "stable"
+    },
+    {
+      "name": "rudder.state",
+      "type": "number",
+      "group": "controls",
+      "groupLabel": "操纵与配平",
+      "label": "方向舵偏转",
+      "raw": "/state rudder, %",
+      "unit": "%",
+      "desc": "舵面实际偏转 −100..100（缺失=机型不提供）",
+      "stability": "stable"
+    },
+    {
+      "name": "gear.indicators",
+      "type": "number",
+      "group": "config",
+      "groupLabel": "构型与告警灯",
+      "label": "起落架位置（仪表）",
+      "raw": "/indicators gears",
+      "unit": "%",
+      "desc": "原始 0..1 ×100 换算为 %，与 gear.state 同量纲",
+      "stability": "stable"
+    },
+    {
+      "name": "gear1.indicators",
+      "type": "number",
+      "group": "config",
+      "groupLabel": "构型与告警灯",
+      "label": "起落架通道 1（仪表）",
+      "raw": "/indicators gears1",
+      "unit": "%",
+      "desc": "原始 0..1 ×100 换算为 %",
+      "stability": "raw"
+    },
+    {
+      "name": "gearLampDown.indicators",
+      "type": "number",
+      "group": "config",
+      "groupLabel": "构型与告警灯",
+      "label": "起落架下位灯",
+      "raw": "/indicators gear_lamp_down",
+      "unit": "0/1",
+      "desc": "起落架放下指示灯（原始 0/1）",
+      "stability": "stable"
+    },
+    {
+      "name": "gearLampUp.indicators",
+      "type": "number",
+      "group": "config",
+      "groupLabel": "构型与告警灯",
+      "label": "起落架上位灯",
+      "raw": "/indicators gear_lamp_up",
+      "unit": "0/1",
+      "desc": "起落架收起指示灯（原始 0/1）",
+      "stability": "stable"
+    },
+    {
+      "name": "gearLampOff.indicators",
+      "type": "number",
+      "group": "config",
+      "groupLabel": "构型与告警灯",
+      "label": "起落架灯灭",
+      "raw": "/indicators gear_lamp_off",
+      "unit": "0/1",
+      "desc": "起落架指示灯灭（原始 0/1）",
+      "stability": "stable"
+    },
+    {
+      "name": "gearsLamp.indicators",
+      "type": "number",
+      "group": "config",
+      "groupLabel": "构型与告警灯",
+      "label": "起落架告警灯",
+      "raw": "/indicators gears_lamp",
+      "unit": "0/1",
+      "desc": "起落架灯组原值（原始 0/1）",
+      "stability": "stable"
+    },
+    {
+      "name": "flaps.indicators",
+      "type": "number",
+      "group": "config",
+      "groupLabel": "构型与告警灯",
+      "label": "襟翼位置（仪表）",
+      "raw": "/indicators flaps",
+      "unit": "%",
+      "desc": "原始 0..1 ×100 换算为 %，与 flaps.state 同量纲",
+      "stability": "stable"
+    },
+    {
+      "name": "flaps1.indicators",
+      "type": "number",
+      "group": "config",
+      "groupLabel": "构型与告警灯",
+      "label": "襟翼通道 1（仪表）",
+      "raw": "/indicators flaps1",
+      "unit": "%",
+      "desc": "原始 0..1 ×100 换算为 %",
+      "stability": "raw"
+    },
+    {
+      "name": "flapsIndicator.indicators",
+      "type": "number",
+      "group": "config",
+      "groupLabel": "构型与告警灯",
+      "label": "襟翼指示器",
+      "raw": "/indicators flaps_indicator",
+      "unit": "%",
+      "desc": "原始 0..1 ×100 换算为 %（实测样本）",
+      "stability": "stable"
+    },
+    {
+      "name": "airbrake.indicators",
+      "type": "number",
+      "group": "config",
+      "groupLabel": "构型与告警灯",
+      "label": "减速板指示器",
+      "raw": "/indicators airbrake_indicator",
+      "unit": "%",
+      "desc": "原始 0..1 ×100 换算为 %；与 airbrake.state 对照",
+      "stability": "stable"
+    },
+    {
+      "name": "airbrakeLever.indicators",
+      "type": "number",
+      "group": "config",
+      "groupLabel": "构型与告警灯",
+      "label": "减速板手柄",
+      "raw": "/indicators airbrake_lever",
+      "unit": "%",
+      "desc": "原始 0..1 ×100 换算为 %",
+      "stability": "stable"
+    },
+    {
+      "name": "wingSweep.indicators",
+      "type": "number|text",
+      "group": "config",
+      "groupLabel": "构型与告警灯",
+      "label": "后掠翼手柄",
+      "raw": "/indicators wing_sweep_lever",
+      "unit": "原始值",
+      "desc": "可变后掠翼角度/手柄原始值；可能为字符串或数值，缺失=机型不提供",
+      "stability": "unverified"
+    },
+    {
+      "name": "mach.indicators",
+      "type": "number",
+      "group": "core",
+      "groupLabel": "核心飞行",
+      "label": "马赫数（仪表）",
+      "raw": "/indicators mach",
+      "unit": "Mach",
+      "desc": "仪表马赫数，与 mach.state 同名成对",
+      "stability": "stable"
+    },
+    {
+      "name": "speed.indicators",
+      "type": "number",
+      "group": "core",
+      "groupLabel": "核心飞行",
+      "label": "仪表速度",
+      "raw": "/indicators speed",
+      "unit": "km/h",
+      "desc": "空速表原始 m/s；×3.6 换算为 km/h（实测早期喷气）",
+      "stability": "stable"
+    },
+    {
+      "name": "fuel.indicators",
+      "type": "number",
+      "group": "core",
+      "groupLabel": "核心飞行",
+      "label": "燃油仪表值",
+      "raw": "/indicators fuel",
+      "unit": "原始值（未换算）",
+      "desc": "燃油表原始读数；与 /state Mfuel kg 不一定同量纲",
+      "stability": "raw"
+    },
+    {
+      "name": "fuel1.indicators",
+      "type": "number",
+      "group": "core",
+      "groupLabel": "核心飞行",
+      "label": "燃油仪表通道 1",
+      "raw": "/indicators fuel1",
+      "unit": "原始值（未换算）",
+      "desc": "燃油表第二路/通道原始读数",
+      "stability": "raw"
+    },
+    {
+      "name": "throttle.indicators",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "油门仪表量（总）",
+      "raw": "/indicators throttle",
+      "unit": "%",
+      "desc": "原始 0..1 ×100 换算为 %；可 >100（加力）",
+      "stability": "stable"
+    },
+    {
+      "name": "throttle1.indicators",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "油门仪表量（1 号）",
+      "raw": "/indicators throttle1",
+      "unit": "%",
+      "desc": "原始 0..1 ×100 换算为 %；与 throttleN.state 同名成对",
+      "stability": "stable"
+    },
+    {
+      "name": "throttle2.indicators",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "油门仪表量（2 号）",
+      "raw": "/indicators throttle2",
+      "unit": "%",
+      "desc": "原始 0..1 ×100 换算为 %；与 throttleN.state 同名成对",
+      "stability": "stable"
+    },
+    {
+      "name": "throttle3.indicators",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "油门仪表量（3 号）",
+      "raw": "/indicators throttle3",
+      "unit": "%",
+      "desc": "原始 0..1 ×100 换算为 %；与 throttleN.state 同名成对",
+      "stability": "stable"
+    },
+    {
+      "name": "rpm.indicators",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "转速表（总）",
+      "raw": "/indicators rpm",
+      "unit": "rpm",
+      "desc": "发动机转速表读数，与 rpm1.state 同类",
+      "stability": "stable"
+    },
+    {
+      "name": "rpm1.indicators",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "转速表（通道 1）",
+      "raw": "/indicators rpm1",
+      "unit": "rpm",
+      "desc": "转速表通道 1，与 rpm1.state 同名成对",
+      "stability": "stable"
+    },
+    {
+      "name": "rpmMin.indicators",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "转速下限",
+      "raw": "/indicators rpm_min",
+      "unit": "rpm",
+      "desc": "转速表下限刻度/原始值",
+      "stability": "raw"
+    },
+    {
+      "name": "rpm1Min.indicators",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "转速下限（通道 1）",
+      "raw": "/indicators rpm1_min",
+      "unit": "rpm",
+      "desc": "转速表通道 1 下限",
+      "stability": "raw"
+    },
+    {
+      "name": "rpmHour.indicators",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "转速小时表",
+      "raw": "/indicators rpm_hour",
+      "unit": "原始值",
+      "desc": "转速小时计读数",
+      "stability": "raw"
+    },
+    {
+      "name": "rpm1Hour.indicators",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "转速小时表（通道 1）",
+      "raw": "/indicators rpm1_hour",
+      "unit": "原始值",
+      "desc": "转速通道 1 小时计读数",
+      "stability": "raw"
+    },
+    {
+      "name": "oilPressure.indicators",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "滑油压力",
+      "raw": "/indicators oil_pressure",
+      "unit": "原始值",
+      "desc": "油压表原始读数（单位随机型）",
+      "stability": "raw"
+    },
+    {
+      "name": "oilPressure1.indicators",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "滑油压力（通道 1）",
+      "raw": "/indicators oil_pressure1",
+      "unit": "原始值",
+      "desc": "油压表通道 1 原始读数",
+      "stability": "raw"
+    },
+    {
+      "name": "headTemp.indicators",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "缸头温度",
+      "raw": "/indicators head_temperature",
+      "unit": "原始值",
+      "desc": "缸头温度原始读数",
+      "stability": "raw"
+    },
+    {
+      "name": "headTemp1.indicators",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "缸头温度（通道 1）",
+      "raw": "/indicators head_temperature1",
+      "unit": "原始值",
+      "desc": "缸头温度通道 1 原始读数",
+      "stability": "raw"
+    },
+    {
+      "name": "waterTemp.indicators",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "水温（仪表）",
+      "raw": "/indicators water_temperature",
+      "unit": "原始值",
+      "desc": "水温表原始读数；量纲随机型",
+      "stability": "raw"
+    },
+    {
+      "name": "waterTemp1.indicators",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "水温（通道 1）",
+      "raw": "/indicators water_temperature1",
+      "unit": "原始值",
+      "desc": "水温通道 1 原始读数",
+      "stability": "raw"
+    },
+    {
+      "name": "fuelPressure.indicators",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "燃油压力",
+      "raw": "/indicators fuel_pressure",
+      "unit": "原始值",
+      "desc": "燃油压力表原始读数",
+      "stability": "raw"
+    },
+    {
+      "name": "fuelPressure1.indicators",
+      "type": "number",
+      "group": "engine",
+      "groupLabel": "发动机",
+      "label": "燃油压力（通道 1）",
+      "raw": "/indicators fuel_pressure1",
+      "unit": "原始值",
+      "desc": "燃油压力通道 1 原始读数",
+      "stability": "raw"
+    },
+    {
+      "name": "gMeter.indicators",
+      "type": "number",
+      "group": "gauges",
+      "groupLabel": "G 表与传统仪表",
+      "label": "G 表瞬时过载",
+      "raw": "/indicators g_meter",
+      "unit": "G",
+      "desc": "座舱 G 表瞬时值",
+      "stability": "stable"
+    },
+    {
+      "name": "gMeterMin.indicators",
+      "type": "number",
+      "group": "gauges",
+      "groupLabel": "G 表与传统仪表",
+      "label": "G 表最小过载",
+      "raw": "/indicators g_meter_min",
+      "unit": "G",
+      "desc": "座舱 G 表最小读数",
+      "stability": "stable"
+    },
+    {
+      "name": "gMeterMax.indicators",
+      "type": "number",
+      "group": "gauges",
+      "groupLabel": "G 表与传统仪表",
+      "label": "G 表最大过载",
+      "raw": "/indicators g_meter_max",
+      "unit": "G",
+      "desc": "座舱 G 表最大读数",
+      "stability": "stable"
+    },
+    {
+      "name": "vario.indicators",
+      "type": "number",
+      "group": "gauges",
+      "groupLabel": "G 表与传统仪表",
+      "label": "升降速度表",
+      "raw": "/indicators vario",
+      "unit": "m/s",
+      "desc": "垂直速度表（实测与 /state Vy 同量级）",
+      "stability": "stable"
+    },
+    {
+      "name": "altimeterHour.indicators",
+      "type": "number",
+      "group": "gauges",
+      "groupLabel": "G 表与传统仪表",
+      "label": "高度表总高度",
+      "raw": "/indicators altitude_hour",
+      "unit": "m",
+      "desc": "高度表高位读数（实测≈/state H；随机型）",
+      "stability": "stable"
+    },
+    {
+      "name": "altimeterMin.indicators",
+      "type": "number",
+      "group": "gauges",
+      "groupLabel": "G 表与传统仪表",
+      "label": "高度表低位余量",
+      "raw": "/indicators altitude_min",
+      "unit": "m",
+      "desc": "高度表低位/余量读数（原始）",
+      "stability": "stable"
+    },
+    {
+      "name": "altimeter10k.indicators",
+      "type": "number",
+      "group": "gauges",
+      "groupLabel": "G 表与传统仪表",
+      "label": "高度表 10k 鼓轮",
+      "raw": "/indicators altitude_10k",
+      "unit": "m",
+      "desc": "高度表 10k 档读数（原始，机型可用性不一）",
+      "stability": "stable"
+    },
+    {
+      "name": "clockHour.indicators",
+      "type": "number",
+      "group": "gauges",
+      "groupLabel": "G 表与传统仪表",
+      "label": "座舱时钟（时）",
+      "raw": "/indicators clock_hour",
+      "unit": "h",
+      "desc": "座舱时钟小时",
+      "stability": "stable"
+    },
+    {
+      "name": "clockMin.indicators",
+      "type": "number",
+      "group": "gauges",
+      "groupLabel": "G 表与传统仪表",
+      "label": "座舱时钟（分）",
+      "raw": "/indicators clock_min",
+      "unit": "min",
+      "desc": "座舱时钟分钟",
+      "stability": "stable"
+    },
+    {
+      "name": "clockSec.indicators",
+      "type": "number",
+      "group": "gauges",
+      "groupLabel": "G 表与传统仪表",
+      "label": "座舱时钟（秒）",
+      "raw": "/indicators clock_sec",
+      "unit": "s",
+      "desc": "座舱时钟秒",
+      "stability": "stable"
+    },
+    {
+      "name": "compass1.indicators",
+      "type": "number",
+      "group": "gauges",
+      "groupLabel": "G 表与传统仪表",
+      "label": "罗盘通道 1",
+      "raw": "/indicators compass1",
+      "unit": "°",
+      "desc": "罗盘第二通道读数",
+      "stability": "raw"
+    },
+    {
+      "name": "compass2.indicators",
+      "type": "number",
+      "group": "gauges",
+      "groupLabel": "G 表与传统仪表",
+      "label": "罗盘通道 2",
+      "raw": "/indicators compass2",
+      "unit": "°",
+      "desc": "罗盘第三通道读数",
+      "stability": "raw"
+    },
+    {
+      "name": "bank1.indicators",
+      "type": "number",
+      "group": "gauges",
+      "groupLabel": "G 表与传统仪表",
+      "label": "仪表滚转通道 1",
+      "raw": "/indicators bank1",
+      "unit": "原始值",
+      "desc": "滚转/侧滑辅助仪表原始值",
+      "stability": "raw"
+    },
+    {
+      "name": "trimmer.indicators",
+      "type": "number",
+      "group": "controls",
+      "groupLabel": "操纵与配平",
+      "label": "俯仰配平量",
+      "raw": "/indicators trimmer",
+      "unit": "−1..1",
+      "desc": "俯仰配平输入；只在关闭增稳/教练模式时有效",
+      "stability": "stable"
+    },
+    {
+      "name": "stickAilerons.indicators",
+      "type": "number",
+      "group": "controls",
+      "groupLabel": "操纵与配平",
+      "label": "副翼指令轴",
+      "raw": "/indicators stick_ailerons",
+      "unit": "−1..1",
+      "desc": "含配平与增稳后的最终副翼指令（高精度）",
+      "stability": "stable"
+    },
+    {
+      "name": "stickElevator.indicators",
+      "type": "number",
+      "group": "controls",
+      "groupLabel": "操纵与配平",
+      "label": "升降舵指令轴",
+      "raw": "/indicators stick_elevator",
+      "unit": "−1..1",
+      "desc": "含配平与增稳后的最终升降舵指令",
+      "stability": "stable"
+    },
+    {
+      "name": "pedals.indicators",
+      "type": "number",
+      "group": "controls",
+      "groupLabel": "操纵与配平",
+      "label": "方向舵脚蹬指令轴",
+      "raw": "/indicators pedals",
+      "unit": "−1..1",
+      "desc": "含配平与增稳后的方向舵指令",
+      "stability": "stable"
+    },
+    {
+      "name": "pedals1.indicators",
+      "type": "number",
+      "group": "controls",
+      "groupLabel": "操纵与配平",
+      "label": "脚蹬通道 1",
+      "raw": "/indicators pedals1",
+      "unit": "−1..1",
+      "desc": "多通道脚蹬输入（原始，通道语义未公开）",
+      "stability": "raw"
+    },
+    {
+      "name": "pedals2.indicators",
+      "type": "number",
+      "group": "controls",
+      "groupLabel": "操纵与配平",
+      "label": "脚蹬通道 2",
+      "raw": "/indicators pedals2",
+      "unit": "−1..1",
+      "desc": "多通道脚蹬输入（原始，通道语义未公开）",
+      "stability": "raw"
+    },
+    {
+      "name": "pedals3.indicators",
+      "type": "number",
+      "group": "controls",
+      "groupLabel": "操纵与配平",
+      "label": "脚蹬通道 3",
+      "raw": "/indicators pedals3",
+      "unit": "−1..1",
+      "desc": "多通道脚蹬输入（原始，通道语义未公开）",
+      "stability": "raw"
+    },
+    {
+      "name": "pedals4.indicators",
+      "type": "number",
+      "group": "controls",
+      "groupLabel": "操纵与配平",
+      "label": "脚蹬通道 4",
+      "raw": "/indicators pedals4",
+      "unit": "−1..1",
+      "desc": "多通道脚蹬输入（原始，通道语义未公开）",
+      "stability": "raw"
+    },
+    {
+      "name": "pedals5.indicators",
+      "type": "number",
+      "group": "controls",
+      "groupLabel": "操纵与配平",
+      "label": "脚蹬通道 5",
+      "raw": "/indicators pedals5",
+      "unit": "−1..1",
+      "desc": "多通道脚蹬输入（原始，通道语义未公开）",
+      "stability": "raw"
+    },
+    {
+      "name": "pedals6.indicators",
+      "type": "number",
+      "group": "controls",
+      "groupLabel": "操纵与配平",
+      "label": "脚蹬通道 6",
+      "raw": "/indicators pedals6",
+      "unit": "−1..1",
+      "desc": "多通道脚蹬输入（原始，通道语义未公开）",
+      "stability": "raw"
+    },
+    {
+      "name": "pedals7.indicators",
+      "type": "number",
+      "group": "controls",
+      "groupLabel": "操纵与配平",
+      "label": "脚蹬通道 7",
+      "raw": "/indicators pedals7",
+      "unit": "−1..1",
+      "desc": "多通道脚蹬输入（原始，通道语义未公开）",
+      "stability": "raw"
+    },
+    {
+      "name": "pedals8.indicators",
+      "type": "number",
+      "group": "controls",
+      "groupLabel": "操纵与配平",
+      "label": "脚蹬通道 8",
+      "raw": "/indicators pedals8",
+      "unit": "−1..1",
+      "desc": "多通道脚蹬输入（原始，通道语义未公开）",
+      "stability": "raw"
+    },
+    {
+      "name": "stickAilerons1.indicators",
+      "type": "number",
+      "group": "controls",
+      "groupLabel": "操纵与配平",
+      "label": "副翼指令轴（通道 1）",
+      "raw": "/indicators stick_ailerons1",
+      "unit": "−1..1",
+      "desc": "副翼指令辅助通道（原始）",
+      "stability": "raw"
+    },
+    {
+      "name": "stickElevator1.indicators",
+      "type": "number",
+      "group": "controls",
+      "groupLabel": "操纵与配平",
+      "label": "升降舵指令轴（通道 1）",
+      "raw": "/indicators stick_elevator1",
+      "unit": "−1..1",
+      "desc": "升降舵指令辅助通道（原始）",
+      "stability": "raw"
+    },
+    {
+      "name": "weapon1.indicators",
+      "type": "number",
+      "group": "weapons",
+      "groupLabel": "武器与告警灯",
+      "label": "武器位 1",
+      "raw": "/indicators weapon1",
+      "unit": "原始值",
+      "desc": "武器/挂点原始状态值（语义随机型）",
+      "stability": "unverified"
+    },
+    {
+      "name": "weapon2.indicators",
+      "type": "number",
+      "group": "weapons",
+      "groupLabel": "武器与告警灯",
+      "label": "武器位 2",
+      "raw": "/indicators weapon2",
+      "unit": "原始值",
+      "desc": "武器/挂点原始状态值（语义随机型）",
+      "stability": "unverified"
+    },
+    {
+      "name": "weapon3.indicators",
+      "type": "number",
+      "group": "weapons",
+      "groupLabel": "武器与告警灯",
+      "label": "武器位 3",
+      "raw": "/indicators weapon3",
+      "unit": "原始值",
+      "desc": "武器/挂点原始状态值（语义随机型）",
+      "stability": "unverified"
+    },
+    {
+      "name": "weapon4.indicators",
+      "type": "number",
+      "group": "weapons",
+      "groupLabel": "武器与告警灯",
+      "label": "武器位 4",
+      "raw": "/indicators weapon4",
+      "unit": "原始值",
+      "desc": "武器/挂点原始状态值（语义随机型）",
+      "stability": "unverified"
+    },
+    {
+      "name": "weaponLockLamp2.indicators",
+      "type": "number",
+      "group": "weapons",
+      "groupLabel": "武器与告警灯",
+      "label": "武器锁定灯 2",
+      "raw": "/indicators weapon_lock_lamp2",
+      "unit": "0/1",
+      "desc": "武器锁定告警灯原始值",
+      "stability": "unverified"
+    },
+    {
+      "name": "blister1.indicators",
+      "type": "number",
+      "group": "weapons",
+      "groupLabel": "武器与告警灯",
+      "label": "告警灯位 1",
+      "raw": "/indicators blister1",
+      "unit": "0/1",
+      "desc": "告警/信号灯位原始值（语义未公开）",
+      "stability": "unverified"
+    },
+    {
+      "name": "blister2.indicators",
+      "type": "number",
+      "group": "weapons",
+      "groupLabel": "武器与告警灯",
+      "label": "告警灯位 2",
+      "raw": "/indicators blister2",
+      "unit": "0/1",
+      "desc": "告警/信号灯位原始值（语义未公开）",
+      "stability": "unverified"
+    },
+    {
+      "name": "blister3.indicators",
+      "type": "number",
+      "group": "weapons",
+      "groupLabel": "武器与告警灯",
+      "label": "告警灯位 3",
+      "raw": "/indicators blister3",
+      "unit": "0/1",
+      "desc": "告警/信号灯位原始值（语义未公开）",
+      "stability": "unverified"
+    },
+    {
+      "name": "blister4.indicators",
+      "type": "number",
+      "group": "weapons",
+      "groupLabel": "武器与告警灯",
+      "label": "告警灯位 4",
+      "raw": "/indicators blister4",
+      "unit": "0/1",
+      "desc": "告警/信号灯位原始值（语义未公开）",
+      "stability": "unverified"
+    },
+    {
+      "name": "blister5.indicators",
+      "type": "number",
+      "group": "weapons",
+      "groupLabel": "武器与告警灯",
+      "label": "告警灯位 5",
+      "raw": "/indicators blister5",
+      "unit": "0/1",
+      "desc": "告警/信号灯位原始值（语义未公开）",
+      "stability": "unverified"
+    },
+    {
+      "name": "blister6.indicators",
+      "type": "number",
+      "group": "weapons",
+      "groupLabel": "武器与告警灯",
+      "label": "告警灯位 6",
+      "raw": "/indicators blister6",
+      "unit": "0/1",
+      "desc": "告警/信号灯位原始值（语义未公开）",
+      "stability": "unverified"
+    },
+    {
+      "name": "blister7.indicators",
+      "type": "number",
+      "group": "weapons",
+      "groupLabel": "武器与告警灯",
+      "label": "告警灯位 7",
+      "raw": "/indicators blister7",
+      "unit": "0/1",
+      "desc": "告警/信号灯位原始值（语义未公开）",
+      "stability": "unverified"
+    },
+    {
+      "name": "blister8.indicators",
+      "type": "number",
+      "group": "weapons",
+      "groupLabel": "武器与告警灯",
+      "label": "告警灯位 8",
+      "raw": "/indicators blister8",
+      "unit": "0/1",
+      "desc": "告警/信号灯位原始值（语义未公开）",
+      "stability": "unverified"
+    },
+    {
+      "name": "blister9.indicators",
+      "type": "number",
+      "group": "weapons",
+      "groupLabel": "武器与告警灯",
+      "label": "告警灯位 9",
+      "raw": "/indicators blister9",
+      "unit": "0/1",
+      "desc": "告警/信号灯位原始值（语义未公开）",
+      "stability": "unverified"
+    },
+    {
+      "name": "blister10.indicators",
+      "type": "number",
+      "group": "weapons",
+      "groupLabel": "武器与告警灯",
+      "label": "告警灯位 10",
+      "raw": "/indicators blister10",
+      "unit": "0/1",
+      "desc": "告警/信号灯位原始值（语义未公开）",
+      "stability": "unverified"
+    },
+    {
+      "name": "blister11.indicators",
+      "type": "number",
+      "group": "weapons",
+      "groupLabel": "武器与告警灯",
+      "label": "告警灯位 11",
+      "raw": "/indicators blister11",
+      "unit": "0/1",
+      "desc": "告警/信号灯位原始值（语义未公开）",
+      "stability": "unverified"
+    },
+    {
+      "name": "blister12.indicators",
+      "type": "number",
+      "group": "weapons",
+      "groupLabel": "武器与告警灯",
+      "label": "告警灯位 12",
+      "raw": "/indicators blister12",
+      "unit": "0/1",
+      "desc": "告警/信号灯位原始值（语义未公开）",
+      "stability": "unverified"
+    },
+    {
+      "name": "blister13.indicators",
+      "type": "number",
+      "group": "weapons",
+      "groupLabel": "武器与告警灯",
+      "label": "告警灯位 13",
+      "raw": "/indicators blister13",
+      "unit": "0/1",
+      "desc": "告警/信号灯位原始值（语义未公开）",
+      "stability": "unverified"
+    },
+    {
+      "name": "blister14.indicators",
+      "type": "number",
+      "group": "weapons",
+      "groupLabel": "武器与告警灯",
+      "label": "告警灯位 14",
+      "raw": "/indicators blister14",
+      "unit": "0/1",
+      "desc": "告警/信号灯位原始值（语义未公开）",
+      "stability": "unverified"
+    },
+    {
+      "name": "blister15.indicators",
+      "type": "number",
+      "group": "weapons",
+      "groupLabel": "武器与告警灯",
+      "label": "告警灯位 15",
+      "raw": "/indicators blister15",
+      "unit": "0/1",
+      "desc": "告警/信号灯位原始值（语义未公开）",
+      "stability": "unverified"
+    },
+    {
+      "name": "blister16.indicators",
+      "type": "number",
+      "group": "weapons",
+      "groupLabel": "武器与告警灯",
+      "label": "告警灯位 16",
+      "raw": "/indicators blister16",
+      "unit": "0/1",
+      "desc": "告警/信号灯位原始值（语义未公开）",
+      "stability": "unverified"
+    },
+    {
+      "name": "ammo1.indicators",
+      "type": "number",
+      "group": "weapons",
+      "groupLabel": "武器与告警灯",
+      "label": "弹药计数 1",
+      "raw": "/indicators ammo_counter1",
+      "unit": "发",
+      "desc": "弹药计数器（-1/缺失视为 Missing）",
+      "stability": "stable"
+    },
+    {
+      "name": "ammo2.indicators",
+      "type": "number",
+      "group": "weapons",
+      "groupLabel": "武器与告警灯",
+      "label": "弹药计数 2",
+      "raw": "/indicators ammo_counter2",
+      "unit": "发",
+      "desc": "弹药计数器（-1/缺失视为 Missing）",
+      "stability": "stable"
+    },
+    {
+      "name": "ammo3.indicators",
+      "type": "number",
+      "group": "weapons",
+      "groupLabel": "武器与告警灯",
+      "label": "弹药计数 3",
+      "raw": "/indicators ammo_counter3",
+      "unit": "发",
+      "desc": "弹药计数器（-1/缺失视为 Missing）",
+      "stability": "stable"
+    },
+    {
+      "name": "ammo4.indicators",
+      "type": "number",
+      "group": "weapons",
+      "groupLabel": "武器与告警灯",
+      "label": "弹药计数 4",
+      "raw": "/indicators ammo_counter4",
+      "unit": "发",
+      "desc": "弹药计数器（-1/缺失视为 Missing）",
+      "stability": "stable"
+    },
+    {
+      "name": "engineCount",
+      "type": "number",
+      "group": "derived",
+      "groupLabel": "聚合与派生",
+      "label": "发动机数量",
+      "raw": "派生：/state throttle/RPM/thrust/power 存在的最大编号",
+      "unit": "个",
+      "desc": "按 /state 发动机族推断出的发动机数量（0=无数据）",
+      "stability": "stable"
+    },
+    {
+      "name": "throttleMax",
+      "type": "number",
+      "group": "derived",
+      "groupLabel": "聚合与派生",
+      "label": "最大油门",
+      "raw": "派生：max(/state throttle 1..4, %)",
+      "unit": "%",
+      "desc": "所有发动机中最大油门百分比",
+      "stability": "stable"
+    },
+    {
+      "name": "rpmMax",
+      "type": "number",
+      "group": "derived",
+      "groupLabel": "聚合与派生",
+      "label": "最大转速",
+      "raw": "派生：max(/state RPM 1..4)",
+      "unit": "rpm",
+      "desc": "所有发动机中最大转速",
+      "stability": "stable"
+    },
+    {
+      "name": "thrustTotal",
+      "type": "number",
+      "group": "derived",
+      "groupLabel": "聚合与派生",
+      "label": "总推力",
+      "raw": "派生：sum(/state thrust 1..4, kgs)",
+      "unit": "kgf",
+      "desc": "所有发动机推力之和",
+      "stability": "stable"
     }
   ],
   "functions": [
@@ -427,6 +2359,48 @@
     {
       "syntax": "条件 ? 真值 : 假值",
       "desc": "三元"
+    }
+  ],
+  "groups": [
+    {
+      "key": "core",
+      "label": "核心飞行",
+      "count": 34
+    },
+    {
+      "key": "engine",
+      "label": "发动机",
+      "count": 66
+    },
+    {
+      "key": "config",
+      "label": "构型与告警灯",
+      "count": 21
+    },
+    {
+      "key": "gauges",
+      "label": "G 表与传统仪表",
+      "count": 19
+    },
+    {
+      "key": "controls",
+      "label": "操纵与配平",
+      "count": 17
+    },
+    {
+      "key": "weapons",
+      "label": "武器与告警灯",
+      "count": 25
+    },
+    {
+      "key": "derived",
+      "label": "聚合与派生",
+      "count": 9
+    },
+    {
+      "key": "meta",
+      "label": "状态与能力",
+      "count": 12
     }
   ]
 }

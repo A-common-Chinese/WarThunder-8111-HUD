@@ -1,3 +1,16 @@
+## Unreleased — 工作台遥测字段全量暴露（分组 + 搜索 + 字段对照表 + fixture）
+
+- **字段目录扩到 203 个变量名（原有 57 + 新增 146），8 个分组**：核心飞行 / 发动机 / 构型与告警灯 / G 表与传统仪表 / 操纵与配平 / 武器与告警灯 / 聚合与派生 / 状态与能力。全部来自 `/state` + `/indicators`，过滤 `army` 与 14 个地面载具专属字段；未知字段不进表。
+- **命名**：旧名原样保留（兼容别名）；新字段统一来源后缀 `.state` / `.indicators`：`throttle1.state`、`oilTemp1.state`、`mach.state` / `mach.indicators`、`gear.state` / `gear.indicators`、`gMeterMax.indicators`、`wingSweep.indicators`、`ammo1.indicators`、`aileron.state` 等。重复概念同名成对。表达式词法支持一个点后缀（`mach.nope` 编译期报错）。
+- **解析层**：`TelemetryParser` 额外保留原始数字/文本映射（`StateNumbers` / `IndicatorNumbers` / `IndicatorTexts`）；新增 `/state` 12 个发动机族×1..4、`/indicators` 78 个航空字段、原先只进快照/记录的舵面/配平/指令轴/弹量；聚合 `engineCount` / `throttleMax` / `rpmMax` / `thrustTotal`。比例量规范化（`gears/flaps/throttle/airbrake/flaps_indicator` 0..1→%；`speed` m/s→km/h），原始仪表量在目录中标注未换算。
+- **工作台**（`WtHud.Editor`）：
+  - 新标签页 **遥测字段**（引擎工作台菜单同入口）：按 8 组折叠、支持搜索/分组/来源筛选；主列表只显示变量名（不显示原始字段/单位）。
+  - 每项 `ⓘ` / 右键 / “查所选字段” → **字段对照表**非模态弹窗（可搜索变量名/原始输出/单位/说明，带来源+分组筛选，自动定位所选变量，双击复制变量名）；工具栏另有无条件打开入口。
+  - HUD 预览新增“数据样本”下拉：`full · 完整双源`（默认）/ `modern · 现代喷气` / `default · 保留旧预览数值`；`RefreshPreview` 传 `WT_PREVIEW_FIXTURE`，临时目录复制 `telemetry-fixtures`。
+- **Fixture**：`configs/telemetry-fixtures/{full,modern}.{state,indicators}.json`（原始 8111 JSON；full 42 state + 97 indicators 键；modern 42 + 27 键，覆盖 Missing/`-1` 哨兵/字符串后掠翼）；`WtHud.exe preview` 通过 `WT_PREVIEW_FIXTURE` 使用同一 `TelemetryParser` 解析。
+- **目录/文档**：`docs/expression-catalog.json` 扩为 203 字段（含 raw/unit/group/desc）；新增 `docs/telemetry-fields.md`；`docs/expression-reference.md` 补充点后缀与来源说明；MCP `get_catalog` 增加 `fieldGroups` 与 `fieldReference`。
+- **自测**：新增 9 项（字段映射/比例换算/聚合/过滤/目录同步/点后缀/旧别名兼容），selftest 887 → **896 PASS**；现有布局/样式/预览默认值未改动。
+
 ## Unreleased — FFR 构型提示 v5.2 + 燃油环低续航告警
 
 - `sci.config`（仍 21 units）：

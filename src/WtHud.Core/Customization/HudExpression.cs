@@ -578,6 +578,15 @@ public sealed class HudExpression
                 if (char.IsLetter(c) || c == '_')
                 {
                     while (i < text.Length && (char.IsLetterOrDigit(text[i]) || text[i] == '_')) i++;
+                    // Telemetry fields mirrored from both 8111 endpoints use a single dotted
+                    // source suffix (e.g. mach.state / mach.indicators).  Only letters/underscore
+                    // may start the suffix so numeric literals like 1.0 are untouched.
+                    if (i + 1 < text.Length && text[i] == '.'
+                        && (char.IsLetter(text[i + 1]) || text[i + 1] == '_'))
+                    {
+                        i++;
+                        while (i < text.Length && (char.IsLetterOrDigit(text[i]) || text[i] == '_')) i++;
+                    }
                     tokens.Add(new Token(TokenKind.Ident, text[start..i], 0, start));
                     continue;
                 }

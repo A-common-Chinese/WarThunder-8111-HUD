@@ -6129,6 +6129,7 @@ public static partial class Program
         VyMs = s.VyMs, AoaDeg = s.AoaDeg, AosDeg = s.AosDeg, NyG = ny, RollRateDegS = s.RollRateDegS,
         HeadingDeg = s.HeadingDeg, FuelKg = s.FuelKg, Fuel0Kg = s.Fuel0Kg, PitchDeg = s.PitchDeg,
         BankDeg = s.BankDeg, TurnRateDegS = s.TurnRateDegS, Ammo = s.Ammo, Caps = s.Caps,
+        StateNumbers = s.StateNumbers, IndicatorNumbers = s.IndicatorNumbers, IndicatorTexts = s.IndicatorTexts,
     };
 
     private static TelemetrySnapshot DemoSnapshot() => new()
@@ -6150,7 +6151,38 @@ public static partial class Program
         VyMs = s.VyMs, AoaDeg = s.AoaDeg, AosDeg = s.AosDeg, NyG = s.NyG, RollRateDegS = s.RollRateDegS,
         HeadingDeg = s.HeadingDeg, FuelKg = s.FuelKg, Fuel0Kg = s.Fuel0Kg, PitchDeg = s.PitchDeg,
         BankDeg = s.BankDeg, TurnRateDegS = s.TurnRateDegS, Ammo = s.Ammo, Caps = s.Caps,
+        StateNumbers = s.StateNumbers, IndicatorNumbers = s.IndicatorNumbers, IndicatorTexts = s.IndicatorTexts,
     };
+
+    /// <summary>
+    /// Load a raw 8111 fixture pair (<c>telemetry-fixtures/{name}.state.json</c> +
+    /// <c>{name}.indicators.json</c>) through the real <see cref="TelemetryParser"/>.  Used by the
+    /// editor workbench data-sample selector so every field exposed to expressions can be previewed
+    /// (and missing fields really show up as Missing) without a running game.
+    /// </summary>
+    private static TelemetrySnapshot LoadPreviewFixture(string name, TelemetrySnapshot fallback)
+    {
+        try
+        {
+            var dir = Path.Combine(WtHud.AppPaths.DataDirectory, "telemetry-fixtures");
+            var statePath = Path.Combine(dir, name + ".state.json");
+            var indPath = Path.Combine(dir, name + ".indicators.json");
+            if (!File.Exists(statePath) && !File.Exists(indPath))
+            {
+                Console.Error.WriteLine("preview fixture not found: " + name + " in " + dir);
+                return fallback;
+            }
+            var stateJson = File.Exists(statePath) ? File.ReadAllText(statePath) : null;
+            var indJson = File.Exists(indPath) ? File.ReadAllText(indPath) : null;
+            var fixtureSnap = TelemetryParser.Parse(stateJson, indJson, TimeSpan.Zero, DateTime.UtcNow, 0);
+            return fixtureSnap.Valid ? fixtureSnap : fallback;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine("preview fixture error: " + ex.Message);
+            return fallback;
+        }
+    }
 
     private static int UpdateCheckCli()
     {
@@ -6590,6 +6622,12 @@ public static partial class Program
         if (variant == "mg") snap = WithNy(snap, 9.5);
         if (variant == "nw") snap = WithNy(snap, -2.5);
         if (variant == "nd") snap = WithNy(snap, -4.5);
+        // Workbench data-sample selector: raw /state + /indicators fixture parsed by the same
+        // TelemetryParser as live telemetry.  Unset/"default" keeps the classic preview snapshot.
+        var previewFixture = Environment.GetEnvironmentVariable("WT_PREVIEW_FIXTURE");
+        if (!string.IsNullOrWhiteSpace(previewFixture)
+            && !previewFixture.Equals("default", StringComparison.OrdinalIgnoreCase))
+            snap = LoadPreviewFixture(previewFixture.Trim(), snap);
 
         var previewCal = new HudCalibration { VerticalFovDeg = 45 };
         // Preview should exercise the same calibration/display settings as live.

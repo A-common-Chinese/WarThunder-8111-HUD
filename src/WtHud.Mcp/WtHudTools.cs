@@ -269,9 +269,15 @@ internal sealed class WtHudTools
                 fields = new[] { "id", "name", "description", "kind", "feature", "parameters", "visibility", "style", "animation", "units" },
                 layout2Modules = modules,
             },
-            layout2Placements = placements,
-            fields = HudFields.Names.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray(),
-            runtimeVariables = HudRuntimeVariables.Names.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray(),
+        layout2Placements = placements,
+        fields = HudFields.Names.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray(),
+        fieldGroups = HudFieldCatalog.Groups.Select(g => new { key = g.Key, label = g.Label }).ToArray(),
+        fieldReference = HudFieldCatalog.Fields.Select(f => new
+        {
+            name = f.Name, group = f.Group, label = f.Label, raw = f.Raw, unit = f.Unit,
+            desc = f.Description, stability = f.Stability,
+        }).ToArray(),
+        runtimeVariables = HudRuntimeVariables.Names.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray(),
             blocked = new[]
             {
                 "navEnemy / navUnits 模块（不要启用或新增）",
