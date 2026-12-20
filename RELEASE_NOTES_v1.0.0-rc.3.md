@@ -10,8 +10,8 @@
 
 | 文件 | 大小 | SHA-256 |
 |---|---|---|
-| `WtHud-1.0.0-rc.3-portable-win-x64.zip`（免安装，推荐先试） | 145,175,855 B | `901B3195D98EF7B2097C084051EFAB522AE5C6857A67796481F36A2C6699FE31` |
-| `WtHud-1.0.0-rc.3-setup.exe`（安装器，可覆盖安装） | 7,160,951 B | `D22F32F2EA3900A3733DFF10BA532C428D05B3BC1FDA11A25599D916D4DC367D` |
+| `WtHud-1.0.0-rc.3-portable-win-x64.zip`（免安装，推荐先试） | 145,175,907 B | `711B538785F9B1E959E5F591614718969AAB404FFF2DF8BF527AEBCC065AADD2` |
+| `WtHud-1.0.0-rc.3-setup.exe`（安装器，可覆盖安装） | 7,160,712 B | `DBC96559E9E6CB9EA216F495ADDD166C4008EAB5D47B4345036886B21A7ABF0E` |
 | `wthud-dsh-mcp-1.0.0-rc.3.tgz`（DSH MCP 插件，npm 离线兜底） | 104,353 B | `7AA4AEEC65C0D07F16A215980B6206595018EC1FCBF56B96F0FAA76E8F0C3806` |
 
 校验：`Get-FileHash .\WtHud-1.0.0-rc.3-setup.exe -Algorithm SHA256`，或见 Release 附件 `SHA256.txt` / `dist/release-v1.0.0-rc.3/SHA256.txt`。
@@ -83,7 +83,7 @@
 - `python scripts/mcp-smoke.py`：**36/36 PASS**（17 工具、guide 新章节、203 字段/8 组/`fieldReference`、`eval_expression` full/modern/坏后缀、`render_preview` default full 与 modern、既有回归）。
 - **便携包实测**：解压 `WtHud-1.0.0-rc.3-portable-win-x64.zip` 到独立目录 → `selftest` 896 PASS；portable MCP `eval_expression`/`get_catalog`/`get_guide`/`render_preview(full|modern)` 全通过；FFR test data 预览 `default/full/modern/aim` 均 `project=11/11`（prims 986/986/886/986）。
 - 安装器、便携包由 `scripts/build-release.ps1 -Version 1.0.0-rc.3` 生成（`dist/release-v1.0.0-rc.3/build-1.0.0-rc.3.log`）；`SHA256.txt` 与上表一致。
-- 发布包内 `WtHud.exe` SHA-256 `5DC6BF61…DB94`、`WtHud.Editor.exe` `60C259C3…7B03`、`mcp\WtHud.Mcp.exe` `E6AFD29E…992C`。
+- 发布构建源提交：`69fdafe`（二进制 `ProductVersion=1.0.0-rc.3+69fdafe`）。发布包内 `WtHud.exe` SHA-256 `0AC70420…9382`、`WtHud.Editor.exe` `358C58F5…DF12`、`mcp\WtHud.Mcp.exe` `D91345DA…4827`。
 
 ## 7. 从 rc.2 升级
 
