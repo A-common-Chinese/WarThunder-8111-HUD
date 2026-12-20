@@ -6,14 +6,14 @@
 
 把一张参考图变成一份**可编辑、可校验、可预览、可继续手工校准**的 WtHud 1.0 工程草稿：
 
-`list_styles → create_draft → import_reference → get_draft_summary → read/apply_json_patch → validate_draft → render_preview → compare_reference → export_draft → apply_draft(confirm:true)`
+`list_styles → create_draft → import_reference → get_draft_summary → read/apply_json_patch → eval_expression (试算) → validate_draft → render_preview(fixture=full|modern|default) → compare_reference → export_draft → apply_draft(confirm:true)`
 
-工具以 `mcp__wthud__*` 前缀出现在 DSH 中（16 个）：
+工具以 `mcp__wthud__*` 前缀出现在 DSH 中（17 个）：
 
 - 信息：`get_guide`、`list_styles`、`get_catalog`、`list_drafts`
 - 草稿：`create_draft`、`get_draft_summary`、`import_reference`、`get_reference`
 - 编辑：`read_draft_file`、`write_draft_file`、`apply_json_patch`
-- 验证/预览：`validate_draft`、`render_preview`、`compare_reference`
+- 验证/试算/预览：`validate_draft`、`eval_expression`、`render_preview`、`compare_reference`
 - 交付：`export_draft`、`apply_draft`
 
 `render_preview`、`get_reference`、`compare_reference` 返回 MCP `image` 内容；DSH 是否把图片放进模型上下文取决于当前模型的多模态能力与附件功能。不支持图片时，仍可用 `get_draft_summary`、`validate_draft` 和返回路径工作。
@@ -40,7 +40,7 @@
 
 ## 在 DSH 中使用
 
-1. 确认 bundle 已安装并在 Plugins 里启用（`@wthud/dsh-mcp`，版本 `1.0.0-rc.2`）。
+1. 确认 bundle 已安装并在 Plugins 里启用（`@wthud/dsh-mcp`，版本 `1.0.0-rc.3`）。
 2. 打开一个**新会话**，选择支持图片输入的多模态模型。
 3. 把参考图路径（或附件）给出，说：  
    「用 WtHud MCP 把这张参考图做成 HUD 草稿：先看 guide，不改当前数据；生成后给我预览和对照图。」

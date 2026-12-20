@@ -137,15 +137,23 @@ def main() -> int:
             "get_guide", "list_styles", "get_catalog", "create_draft", "list_drafts",
             "get_draft_summary", "import_reference", "get_reference", "read_draft_file",
             "write_draft_file", "apply_json_patch", "validate_draft", "render_preview",
-            "compare_reference", "export_draft", "apply_draft",
+            "eval_expression", "compare_reference", "export_draft", "apply_draft",
         }
-        check("tools/list exposes all 16 tools", expected <= names, f"missing={expected - names}")
+        check("tools/list exposes all 17 tools", expected <= names, f"missing={expected - names}")
         check("every tool has object inputSchema", all(t.get("inputSchema", {}).get("type") == "object" for t in tl))
 
         res, text, images, obj = c.call("get_guide")
         check("get_guide returns guide", "参考图" in text and len(text) > 2000)
+        check("get_guide documents eval_expression and dotted fields", "eval_expression" in text and "mach.indicators" in text and "fieldReference" in text)
         res, text, images, obj = c.call("get_catalog")
         check("get_catalog lists primitives/fields", obj and "Gauge" in obj["units"]["primitives"] and "ias" in obj["fields"])
+        check("get_catalog exposes 203 field references", obj and len(obj.get("fields", [])) == 203 and len(obj.get("fieldReference", [])) == 203 and len(obj.get("fieldGroups", [])) == 8)
+        res, text, images, obj2 = c.call("eval_expression", {"expression": "fmt(throttle1.state,0)+'%'", "fixture": "full"})
+        check("eval_expression evaluates new field on full fixture", obj2 and obj2.get("ok") and obj2.get("text") == "96%" and obj2.get("fixture") == "full")
+        res, text, images, obj2 = c.call("eval_expression", {"expression": "gMeterMax.indicators", "fixture": "modern"})
+        check("eval_expression reports Missing on modern fixture", obj2 and obj2.get("ok") and obj2.get("missing") is True and obj2.get("type") == "missing")
+        res, text, images, obj2 = c.call("eval_expression", {"expression": "mach.nope"})
+        check("eval_expression reports compile error for bad suffix", obj2 and obj2.get("ok") is False and obj2.get("stage") == "compile" and "mach.nope" in obj2.get("error", ""))
         res, text, images, obj = c.call("list_styles")
         check("list_styles sees 布局2 as ready", obj and any(s["name"] == "布局2" and s["aiDraftReady"] for s in obj["styles"]))
 
@@ -187,9 +195,11 @@ def main() -> int:
         check("enabling navEnemy is blocked by policy", obj and obj.get("ok") is False and any("策略限制" in e for e in obj.get("errors", [])))
 
         res, text, images, obj = c.call("render_preview", {"draftId": did, "scene": "est"})
-        check("render_preview returns PNG image", obj and obj.get("ok") and len(images) == 1 and images[0]["data"].startswith("iVBOR"))
+        check("render_preview returns PNG image (fixture=full default)", obj and obj.get("ok") and obj.get("fixture") == "full" and len(images) == 1 and images[0]["data"].startswith("iVBOR"))
         res, text, images, obj = c.call("render_preview", {"draftId": did, "scene": "aim"})
         check("render_preview(aim) works", obj and obj.get("ok") and len(images) == 1)
+        res, text, images, obj = c.call("render_preview", {"draftId": did, "scene": "est", "fixture": "modern"})
+        check("render_preview accepts fixture=modern", obj and obj.get("ok") and obj.get("fixture") == "modern" and len(images) == 1)
         res, text, images, obj = c.call("compare_reference", {"draftId": did, "overlay": True})
         check("compare_reference returns side-by-side + overlay", obj and obj.get("ok") and len(images) == 2)
 

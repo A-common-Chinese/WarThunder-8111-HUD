@@ -6164,7 +6164,19 @@ public static partial class Program
     {
         try
         {
-            var dir = Path.Combine(WtHud.AppPaths.DataDirectory, "telemetry-fixtures");
+            // Look next to the active data first, then beside the runtime (portable root),
+            // so both the editor workbench and MCP draft previews can resolve fixtures.
+            var baseDir = AppContext.BaseDirectory;
+            var candidates = new[]
+            {
+                Path.Combine(WtHud.AppPaths.DataDirectory, "telemetry-fixtures"),
+                Path.Combine(baseDir, "telemetry-fixtures"),
+                Path.Combine(baseDir, "configs", "telemetry-fixtures"),
+                Path.Combine(WtHud.AppPaths.DataDirectory, "configs", "telemetry-fixtures"),
+            };
+            var dir = candidates.FirstOrDefault(d => File.Exists(Path.Combine(d, name + ".state.json"))
+                                                     || File.Exists(Path.Combine(d, name + ".indicators.json")))
+                      ?? candidates[0];
             var statePath = Path.Combine(dir, name + ".state.json");
             var indPath = Path.Combine(dir, name + ".indicators.json");
             if (!File.Exists(statePath) && !File.Exists(indPath))

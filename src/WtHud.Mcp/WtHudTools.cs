@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using WtHud.Customization;
 using WtHud.Engine;
+using WtHud.Telemetry;
 
 namespace WtHud.Mcp;
 
@@ -29,7 +30,7 @@ internal sealed class WtHudTools
 2. import_reference 导入参考图（imagePath 或 imageBase64），随后 get_reference 查看归一化后的图。
 3. get_draft_summary 理解现有 placements / modules；用 read_draft_file 读取要改的模块（大文件务必带 id 只读一个模块）。
 4. 用 apply_json_patch 做小步修改（支持 add/replace/remove/test，路径是解包后的 JSON，例如 /placements/0/offset/x、/modules/myRing）；大改可用 write_draft_file。每次修改后 validate_draft。
-5. render_preview 生成 WTHUD_DATA_DIR=草稿 的预览图（先 est；如参考图有瞄准态再 aim）；看返回的图片，必要时 compare_reference 生成左右对照。
+5. 写/改表达式前可用 eval_expression（fixture 默认 full；variables 可覆盖 gear_down 等运行时变量）先试算；render_preview 新增 fixture 参数（默认 full 显示新字段样例值，modern 用于验证 Missing，default 保留旧预览数值），生成 WTHUD_DATA_DIR=草稿 的预览图（先 est；如参考图有瞄准态再 aim）；看返回的图片，必要时 compare_reference 生成左右对照。
 6. 反复「改 → 校验 → 预览 → 看差异」，直到结构可用。最后 export_draft 导出；只有用户明确确认后才调用 apply_draft(confirm:true) 写入当前 data。
 
 约束：
@@ -86,9 +87,12 @@ internal sealed class WtHudTools
             new("validate_draft", "Validate draft",
                 "用 WtHud 的轻量校验器检查草稿：schema、placement、module/unit、表达式；返回 errors/warnings。",
                 """{"type":"object","properties":{"draftId":{"type":"string"}},"required":["draftId"],"additionalProperties":false}""", ReadOnly: true, Idempotent: true),
+            new("eval_expression", "Evaluate an expression on a telemetry fixture",
+                "用样例遥测（fixture：full 默认 / modern / default）编译并求值一个 WtHud 表达式；返回 type/value/text 或 compile/evaluate 错误。写/改表达式前先试算；variables 可覆盖或追加变量（如 gear_down:true、mach.indicators:0.5）。字段名/原始输出/单位用 get_catalog.fieldReference 查。",
+                """{"type":"object","properties":{"expression":{"type":"string","description":"WtHud 表达式，如 fmt(throttle1.state,0)+'%' 或 gMeterMax.indicators > 8"},"fixture":{"type":"string","enum":["full","modern","default"],"description":"样例遥测：full（默认，双源齐全）| modern（现代喷气，稀疏 indicators，验证 Missing）| default（旧预览数值）"},"variables":{"type":"object","description":"可选：覆盖/追加变量，值为 number/string/boolean（如 {\"gear_down\":true}）","additionalProperties":true}},"required":["expression"],"additionalProperties":false}""", ReadOnly: true, Idempotent: true),
             new("render_preview", "Render draft preview",
-                "用 WtHud.exe preview 按草稿数据渲染 1280×720 预览并返回图片；scene 支持 est/aim/splash/warnings/gear/cfg/all/bingo。",
-                """{"type":"object","properties":{"draftId":{"type":"string"},"scene":{"type":"string","description":"est（默认）| aim | splash | warnings | gear | cfg | all | bingo"},"width":{"type":"integer","minimum":320,"maximum":3840},"height":{"type":"integer","minimum":240,"maximum":2160}},"required":["draftId"],"additionalProperties":false}"""),
+                "用 WtHud.exe preview 按草稿数据渲染 1280×720 预览并返回图片；scene 支持 est/aim/splash/warnings/gear/cfg/all/bingo；fixture 支持 full（默认，新字段有样例值）/modern（验证 Missing）/default（旧预览数值）。",
+                """{"type":"object","properties":{"draftId":{"type":"string"},"scene":{"type":"string","description":"est（默认）| aim | splash | warnings | gear | cfg | all | bingo"},"fixture":{"type":"string","enum":["full","modern","default"],"description":"样例遥测数据：full（默认）| modern | default（旧预览数值）"},"width":{"type":"integer","minimum":320,"maximum":3840},"height":{"type":"integer","minimum":240,"maximum":2160}},"required":["draftId"],"additionalProperties":false}"""),
             new("compare_reference", "Compare reference and preview",
                 "把参考图和最近一次预览并排成一张对照图（可选叠加图），返回图片与粗略差异值；不把背景差异当 fidelity 分数。",
                 """{"type":"object","properties":{"draftId":{"type":"string"},"referenceIndex":{"type":"integer","description":"1-based；省略=最新参考图"},"previewPath":{"type":"string","description":"可选：草稿内相对路径或绝对路径；省略=最近一次 render_preview"},"overlay":{"type":"boolean","description":"是否额外返回 50/50 叠加图"}},"required":["draftId"],"additionalProperties":false}"""),
@@ -119,6 +123,7 @@ internal sealed class WtHudTools
                 "write_draft_file" => WriteDraftFile(args),
                 "apply_json_patch" => ApplyJsonPatch(args),
                 "validate_draft" => ValidateDraft(args),
+                "eval_expression" => EvalExpression(args),
                 "render_preview" => await RenderPreviewAsync(args),
                 "compare_reference" => CompareReference(args),
                 "export_draft" => ExportDraft(args),
@@ -285,6 +290,8 @@ internal sealed class WtHudTools
             },
             notes = new[]
             {
+                "字段目录共 203 个变量名（8 组）：原有 57 个名字保留；新字段带来源后缀 .state（/state）或 .indicators（/indicators），重复概念同名成对（如 mach.state / mach.indicators、throttle1.state / throttle1.indicators、gear.state / gear.indicators）；army 与地面载具专属字段已过滤。字段名/原始输出/单位/说明看 fieldReference（含 raw/unit/group/desc/stability）。",
+                "表达式工具：写/改表达式前用 eval_expression 以样例遥测试算（fixture=full 默认 | modern | default；variables 可覆盖 gear_down 等运行时变量），返回 type/value/text 或 compile/evaluate 错误；render_preview 新增 fixture 参数（默认 full，新字段有样例值；modern 验证 Missing；default 旧预览数值）。validate_draft 只做编译级校验，不执行表达式。",
                 "坐标单位为度；placement 的 offset 是相对 group 锚点的偏移；unit 的 placement 是相对模块原点的度偏移。",
                 "布局2 以 feature 模块（heading/bankScale/pitchLadder/tapes/dataBlock/...）和 units 模块（target.*）为主；参考图可直接改 placements 的 offset/scale/enabled/aim，也可以新增 kind=units 的自定义模块。",
                 "不要添加或启用 navEnemy/navUnits 模块；只做本机遥测仪表、装饰与官方已有的导航文本。",
@@ -673,6 +680,156 @@ internal sealed class WtHudTools
         }));
     }
 
+    // ------------------------------------------------------------------ expression try-out
+
+    private ToolOutcome EvalExpression(JsonObject args)
+    {
+        var expression = RequireStr(args, "expression").Trim();
+        if (expression.Length == 0) throw new McpToolException("expression 不能为空");
+        var fixture = (Str(args, "fixture") ?? "full").Trim().ToLowerInvariant();
+        if (fixture is not ("full" or "modern" or "default"))
+            throw new McpToolException("不支持的 fixture: " + fixture + "（可用 full/modern/default）");
+        var snapshot = LoadEvalFixture(fixture);
+        var vars = BuildEvalVariables(snapshot, args["variables"] as JsonObject);
+        try
+        {
+            var compiled = HudExpression.CompileCached(expression, vars.Keys);
+            var value = compiled.Evaluate(new HudEvalContext { Snapshot = snapshot, Variables = vars });
+            object? typed = value.Kind switch
+            {
+                HudValueKind.Number => value.Number,
+                HudValueKind.Bool => value.Bool,
+                HudValueKind.Text or HudValueKind.Color => value.Text,
+                _ => null,
+            };
+            return ToolOutcome.Ok(JsonSerializer.Serialize(new
+            {
+                ok = true,
+                expression,
+                fixture,
+                type = value.Kind.ToString().ToLowerInvariant(),
+                value = typed,
+                text = value.Kind == HudValueKind.Missing ? "" : value.AsText(),
+                missing = value.Kind == HudValueKind.Missing,
+                note = "求值成功（只读试算，不会修改草稿）。缺失字段/未提供变量按引擎规则：数字运算当 0，字符串为空，条件为 false。",
+            }, JsonDefaults.Indented));
+        }
+        catch (HudExpressionException ex)
+        {
+            return ToolOutcome.Ok(JsonSerializer.Serialize(new
+            {
+                ok = false, stage = "compile", expression, fixture, error = ex.Message, position = ex.Position,
+                note = "表达式语法/字段/函数校验失败；按 error 修正后再试。字段名与单位查 get_catalog.fieldReference。",
+            }, JsonDefaults.Indented));
+        }
+        catch (Exception ex)
+        {
+            return ToolOutcome.Ok(JsonSerializer.Serialize(new
+            {
+                ok = false, stage = "evaluate", expression, fixture, error = ex.Message,
+                note = "表达式编译通过但求值异常；检查运算符类型/除零/函数参数。",
+            }, JsonDefaults.Indented));
+        }
+    }
+
+    private string? FindFixtureDir()
+    {
+        var candidates = new List<string>();
+        void Add(string? d) { if (!string.IsNullOrWhiteSpace(d)) candidates.Add(d!); }
+        Add(Path.Combine(_o.DataDir, "telemetry-fixtures"));
+        Add(Path.Combine(AppContext.BaseDirectory, "telemetry-fixtures"));
+        Add(Path.Combine(AppContext.BaseDirectory, "configs", "telemetry-fixtures"));
+        Add(Path.Combine(_o.WorkspaceDir, "telemetry-fixtures"));
+        Add(Path.Combine(_o.WorkspaceDir, "configs", "telemetry-fixtures"));
+        var stylesParent = Path.GetDirectoryName(_o.StylesDir);
+        Add(Path.Combine(stylesParent ?? "", "telemetry-fixtures"));
+        Add(Path.Combine(stylesParent ?? "", "..", "telemetry-fixtures"));
+        Add(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "configs", "telemetry-fixtures")));
+        return candidates.FirstOrDefault(d =>
+            File.Exists(Path.Combine(d, "full.state.json")) && File.Exists(Path.Combine(d, "full.indicators.json")));
+    }
+
+    private TelemetrySnapshot LoadEvalFixture(string fixture)
+    {
+        if (fixture == "default")
+        {
+            // Mirrors the classic WtHud.exe preview snapshot (old fields only; new fields Missing).
+            return new TelemetrySnapshot
+            {
+                Valid = true, InFlight = true, VehicleType = "j_16",
+                IasKmh = 912, TasKmh = 1044, Mach = 0.87, AltM = 3520, VyMs = 12.4,
+                AoaDeg = 5.2, AosDeg = 1.1, NyG = 2.4, HeadingDeg = 275, HasHeading = true,
+                FuelKg = 4100, Fuel0Kg = 9400, GearPercent = 0, FlapsPercent = 0, AirbrakePercent = 0,
+            };
+        }
+        var dir = FindFixtureDir()
+            ?? throw new McpToolException("找不到 telemetry-fixtures 目录（full.state.json/full.indicators.json）。请确认 configs/telemetry-fixtures 已随包部署。");
+        var statePath = Path.Combine(dir, fixture + ".state.json");
+        var indPath = Path.Combine(dir, fixture + ".indicators.json");
+        if (!File.Exists(statePath) && !File.Exists(indPath))
+            throw new McpToolException("找不到 fixture: " + fixture);
+        var stateJson = File.Exists(statePath) ? File.ReadAllText(statePath) : null;
+        var indJson = File.Exists(indPath) ? File.ReadAllText(indPath) : null;
+        var snap = TelemetryParser.Parse(stateJson, indJson, TimeSpan.Zero, DateTime.UtcNow, 0);
+        if (!snap.Valid) throw new McpToolException("fixture 解析后 valid=false: " + fixture);
+        return snap;
+    }
+
+    private static Dictionary<string, HudValue> BuildEvalVariables(TelemetrySnapshot snapshot, JsonObject? overrides)
+    {
+        var vars = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase);
+        foreach (var pair in HudClockVariables.Create()) vars[pair.Key] = pair.Value;
+        foreach (var reserved in HudRuntimeVariables.Names) vars[reserved] = HudValue.Missing;
+        foreach (var pair in HudRuntimeVariables.Create(null, new HudRuntimeState())) vars[pair.Key] = pair.Value;
+        // Approximate the shared flight/display variables normally added by HudProjectRenderer.WithFlightVariables.
+        vars["roll_coupling"] = HudValue.FromNumber(1);
+        vars["bank_coupled"] = HudValue.FromNumber(snapshot.BankDeg ?? 0);
+        vars["fpm_trim"] = HudValue.FromNumber(0);
+        vars["fpm_aos_sign"] = HudValue.FromNumber(-1);
+        vars["ladder_offset_ydg"] = HudValue.FromNumber(0);
+        vars["speed_value"] = HudValue.FromNumber(snapshot.IasKmh);
+        vars["tas_value"] = HudValue.FromNumber(snapshot.TasKmh);
+        vars["speed_unit_label"] = HudValue.FromText("KM/H");
+        vars["alt_value"] = HudValue.FromNumber(snapshot.AltM);
+        vars["alt_unit_label"] = HudValue.FromText("M");
+        vars["radio_alt_value"] = snapshot.RadioAltM is double ra ? HudValue.FromNumber(ra) : HudValue.Missing;
+        vars["alt_tape_value"] = HudValue.FromNumber(snapshot.AltM);
+        vars["layout_offset_ydg"] = HudValue.FromNumber(0);
+        vars["aim_blend"] = HudValue.FromNumber(0);
+        vars["formation_active"] = HudValue.FromBool(false);
+        vars["formation_only"] = HudValue.FromBool(false);
+        vars["formation_has_guide"] = HudValue.FromBool(false);
+        vars["formation_target_heading_ok"] = HudValue.FromBool(false);
+        vars["formation_target_heading"] = HudValue.Missing;
+        vars["formation_target_bank_ok"] = HudValue.FromBool(false);
+        vars["formation_target_bank_deg"] = HudValue.Missing;
+        vars["formation_target_speed_ok"] = HudValue.FromBool(false);
+        vars["formation_speed_target"] = HudValue.Missing;
+        vars["formation_speed_current"] = HudValue.Missing;
+        vars["formation_lead_status"] = HudValue.FromText("");
+        vars["formation_wing_status"] = HudValue.FromText("");
+        vars["airfield_friendly_dir"] = HudValue.Missing;
+        vars["airfield_enemy_dir"] = HudValue.Missing;
+        vars["airfield_friendly_dist_text"] = HudValue.FromText("");
+        vars["airfield_enemy_dist_text"] = HudValue.FromText("");
+        vars["airfield_friendly_ok"] = HudValue.FromBool(false);
+        vars["airfield_enemy_ok"] = HudValue.FromBool(false);
+        vars["airfield_enemy_alert"] = HudValue.FromBool(false);
+        vars["edge_ok"] = HudValue.FromBool(false);
+        vars["edge_dir"] = HudValue.Missing;
+        if (overrides is not null)
+        {
+            foreach (var (k, v) in overrides)
+            {
+                if (v is not JsonValue jv) continue;
+                if (jv.TryGetValue<double>(out var num) && double.IsFinite(num)) vars[k] = HudValue.FromNumber(num);
+                else if (jv.TryGetValue<bool>(out var b)) vars[k] = HudValue.FromBool(b);
+                else if (jv.TryGetValue<string>(out var s)) vars[k] = HudValue.FromText(s);
+            }
+        }
+        return vars;
+    }
+
     // ------------------------------------------------------------------ preview and compare
 
     private async Task<ToolOutcome> RenderPreviewAsync(JsonObject args)
@@ -682,6 +839,9 @@ internal sealed class WtHudTools
         var scene = (Str(args, "scene") ?? "est").Trim().ToLowerInvariant();
         var allowed = new HashSet<string> { "est", "aim", "splash", "warnings", "gear", "cfg", "all", "bingo" };
         if (!allowed.Contains(scene)) throw new McpToolException("不支持的 scene: " + scene + "（可用 est/aim/splash/warnings/gear/cfg/all/bingo）");
+        var fixture = (Str(args, "fixture") ?? "full").Trim().ToLowerInvariant();
+        if (fixture is not ("full" or "modern" or "default"))
+            throw new McpToolException("不支持的 fixture: " + fixture + "（可用 full/modern/default）");
         var width = Math.Clamp(Int(args, "width") ?? 1280, 320, 3840);
         var height = Math.Clamp(Int(args, "height") ?? 720, 240, 2160);
         var project = HudProjectStore.Load(dir, false);
@@ -711,6 +871,7 @@ internal sealed class WtHudTools
         psi.ArgumentList.Add(height.ToString());
         psi.ArgumentList.Add(scene);
         psi.Environment["WTHUD_DATA_DIR"] = dir;
+        psi.Environment["WT_PREVIEW_FIXTURE"] = fixture;
         foreach (var k in new[] { "WTHUD_ENGINE_HUD", "WTHUD_ENGINE_TAPES", "WTHUD_ENGINE_DATA", "WTHUD_ENGINE_NAV", "WTHUD_ENGINE_ALERTS", "WTHUD_ENGINE_FORMATION", "WTHUD_ENGINE_CUSTOM", "WTHUD_ENGINE_HEADING", "WTHUD_ENGINE_ATTITUDE", "WTHUD_ENGINE_BANK", "WTHUD_ENGINE_STATUS" })
             psi.Environment.Remove(k);
         using var proc = new Process { StartInfo = psi };
@@ -737,14 +898,14 @@ internal sealed class WtHudTools
         var bytes = File.ReadAllBytes(outPath);
         var meta = _store.LoadMeta(dir);
         var rel = Path.GetRelativePath(dir, outPath).Replace('\\', '/');
-        meta.LastPreview = new PreviewInfo { File = rel, Scene = scene, Width = width, Height = height, CreatedUtc = DateTime.UtcNow.ToString("O") };
+        meta.LastPreview = new PreviewInfo { File = rel, Scene = scene, Fixture = fixture, Width = width, Height = height, CreatedUtc = DateTime.UtcNow.ToString("O") };
         _store.SaveMeta(dir, meta);
         var text = JsonSerializer.Serialize(new
         {
-            ok = true, draftId = id, scene, width, height, file = rel,
+            ok = true, draftId = id, scene, fixture, width, height, file = rel,
             elapsedMs = sw.ElapsedMilliseconds,
             previewOutput = Tail(stdout, 800),
-            note = "下面附预览图。对照参考图看结构/位置/颜色；继续用 apply_json_patch 小步调整。",
+            note = "下面附预览图（fixture=" + fixture + "；full 显示新字段样例值，modern 验证 Missing，default 为旧预览数值）。对照参考图看结构/位置/颜色；继续用 apply_json_patch 小步调整。",
         }, JsonDefaults.Indented);
         return ToolOutcome.Ok(text, (bytes, "image/png"));
     }

@@ -1,6 +1,6 @@
 {
   "name": "@wthud/dsh-mcp",
-  "version": "1.0.0-rc.2",
+  "version": "1.0.0-rc.3",
   "description": "WtHud HUD template tools for DeepSeek Harness: reference image to editable draft, validate, preview, compare, export and apply.",
   "license": "AGPL-3.0-or-later",
   "author": "A-common-Chinese",

@@ -70,3 +70,10 @@ fixture 为原始 8111 JSON 键名，不是预烘焙快照；修改 fixture 即�
 - 预览 fixture：`src/WarThunderHud/Program.cs`（`LoadPreviewFixture` / `WT_PREVIEW_FIXTURE`）、`configs/telemetry-fixtures/`
 - 工作台：`src/WtHud.Editor/EditorWindow.TelemetryFields.cs`、`EditorWindow.xaml`（“遥测字段”标签页、预览“数据样本”下拉）
 - 机器可读目录：`docs/expression-catalog.json`；MCP `get_catalog` 附带 `fieldGroups` 与 `fieldReference`（name/raw/unit/group/desc）。
+
+## 7. MCP 里的表达式辅助
+
+- `get_catalog.fieldReference` 与工作台字段对照表同源（`HudFieldCatalog`）：`name / group / label / raw / unit / desc / stability`，共 203 条；`fields` 为完整变量名单，`fieldGroups` 为 8 组。
+- **`eval_expression`**：`{expression, fixture?: "full"|"modern"|"default", variables?: {...}}`，用与 HUD 相同的 `HudExpression` 编译器和真实 fixture 快照只读试算，返回 `{ok, type, value, text, missing}` 或 `{ok:false, stage:"compile"|"evaluate", error, position}`。时钟、运行时默认量、常用显示变量自动提供；`variables` 可覆盖/追加（如 `{"gear_down": true}`）。写表达式前先试算，再 `apply_json_patch` → `validate_draft` → `render_preview`。
+- **`render_preview` 的 `fixture`**：`full`（默认；新字段有样例值）/`modern`（验证 Missing）/`default`（旧预览数值，新字段 Missing）。MCP 草稿预览会通过 `WT_PREVIEW_FIXTURE` 使用同一批 `configs/telemetry-fixtures`；运行时在 draft 数据目录、运行时根目录、`configs/telemetry-fixtures` 中按顺序查找 fixture。
+- `get_guide` §5 已重写：203 字段分组/命名/单位/Missing、`eval_expression` 用法、fixture 预览与常见写法。`scripts/mcp-smoke.py` 覆盖 17 个工具、203 `fieldReference`、`eval_expression`（full/modern/编译错误）与 `render_preview(fixture=...)`。

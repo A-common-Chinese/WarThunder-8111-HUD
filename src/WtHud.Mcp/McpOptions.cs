@@ -88,6 +88,7 @@ internal sealed class PreviewInfo
 {
     public string File { get; set; } = "";
     public string Scene { get; set; } = "est";
+    public string Fixture { get; set; } = "full";
     public int Width { get; set; }
     public int Height { get; set; }
     public string CreatedUtc { get; set; } = "";

@@ -29,8 +29,8 @@ DeepSeek Harness
 当前机器已经安装并验证：
 
 - DSH 版本：`0.3.0-rc.4`（profile `desktop`）
-- bundle：**`@wthud/dsh-mcp@1.0.0-rc.2`**（npm 可发布配置型 bundle，源码在 `integrations/dsh/wthud-mcp`；本机从 `wthud-dsh-mcp-1.0.0-rc.2.tgz` 安装，已替代旧 `@local/wthud-mcp`）
-- 工具命名：`mcp__wthud__*`（16 个，见下表）
+- bundle：**`@wthud/dsh-mcp@1.0.0-rc.3`**（npm 可发布配置型 bundle，源码在 `integrations/dsh/wthud-mcp`；本机从 `wthud-dsh-mcp-1.0.0-rc.3.tgz` 安装，已替代旧 `@local/wthud-mcp`）
+- 工具命名：`mcp__wthud__*`（17 个，见下表）
 - MCP 程序：由 WtHud 安装包提供（本机 `wt-hud-test\mcp\WtHud.Mcp.exe`，自包含 win-x64）；bundle 不内嵌运行时
 - 激活数据：本机 `wt-hud-test\data`（**只在 `apply_draft(confirm:true)` 时写入**）
 - 草稿沙箱：本机 `wt-hud-test\mcp-drafts`
@@ -59,11 +59,11 @@ bundle 已改为**自动解析 WtHud 根目录**（`cordis.patch.yml` 使用 DSH
 ```powershell
 cd integrations\dsh\wthud-mcp
 npm publish --access public --tag next
-# 用户在 DSH：Plugins → Add plugin → @wthud/dsh-mcp@1.0.0-rc.2
-# 或 plugin_manager { action: "install_bundle", target: "@wthud/dsh-mcp@1.0.0-rc.2" }
+# 用户在 DSH：Plugins → Add plugin → @wthud/dsh-mcp@1.0.0-rc.3
+# 或 plugin_manager { action: "install_bundle", target: "@wthud/dsh-mcp@1.0.0-rc.3" }
 ```
 
-离线：把 `wthud-dsh-mcp-1.0.0-rc.2.tgz` 传给用户，DSH Plugins → Add plugin 选 tarball，或 `install_bundle` target 填 `.tgz` 绝对路径。开发：`install_bundle` target 填 `integrations/dsh/wthud-mcp` 目录（Junction；发布前用 `npm pack` 验证真实包）。
+离线：把 `wthud-dsh-mcp-1.0.0-rc.3.tgz` 传给用户，DSH Plugins → Add plugin 选 tarball，或 `install_bundle` target 填 `.tgz` 绝对路径。开发：`install_bundle` target 填 `integrations/dsh/wthud-mcp` 目录（Junction；发布前用 `npm pack` 验证真实包）。
 
 ### 当前机器的维护 / 重载
 
@@ -80,13 +80,13 @@ DSH 的 MCP 客户端会先探测再连接；`failOnStartupError: true` 时 MCP 
 
 详细 bundle 说明见 `integrations/dsh/README.md` 和 `integrations/dsh/wthud-mcp/README.md` / `docs/DETAIL.md`。
 
-## 3. 工具（16 个）
+## 3. 工具（17 个）
 
 | 工具 | 作用 |
 |---|---|
 | `get_guide` | 完整工作流、工程结构、图元/表达式示例、限制 |
 | `list_styles` | 可用基底：`布局2`、`empty`（以及本地 1.0 风格） |
-| `get_catalog` | 图元/角色/锚点、placement 字段、遥测字段、布局2模块与 data 键示例 |
+| `get_catalog` | 图元/角色/锚点、placement 字段、遥测字段（203 个，`fieldReference` 含 raw/unit/group/desc）、布局2模块与 data 键示例 |
 | `create_draft` | 创建草稿：`base=layout2`（默认）/`empty`/本地 1.0 风格；可选 `name` |
 | `list_drafts` | 列出草稿 |
 | `get_draft_summary` | placements（含 aim）、模块清单、校验错误、参考图、最近预览 |
@@ -95,11 +95,14 @@ DSH 的 MCP 客户端会先探测再连接；`failOnStartupError: true` 时 MCP 
 | `read_draft_file` | 读取解包后的 layout/modules/color；`id` 只取一个 placement/module/theme |
 | `write_draft_file` | 整份替换某部分（大改才用）；校验失败回滚 |
 | `apply_json_patch` | RFC6902 子集（add/replace/remove/test）小步改；校验失败回滚 |
-| `validate_draft` | WtHud 结构/表达式校验 + MCP 策略；返回 errors/warnings |
-| `render_preview` | 调 `WtHud.exe preview` 渲染：`est`（默认）/`aim`/`splash`/`warnings`/`gear`/`cfg`/`all`/`bingo`；返回图片 |
+| `validate_draft` | WtHud 结构/表达式校验 + MCP 策略；返回 errors/warnings（只编译表达式，不执行） |
+| `eval_expression` | **表达式试算**：用样例遥测（`fixture: full` 默认 / `modern` / `default`）编译并求值；`variables` 可覆盖变量；返回 `type/value/text` 或 `compile`/`evaluate` 错误；只读 |
+| `render_preview` | 调 `WtHud.exe preview` 渲染：`est`（默认）/`aim`/`splash`/`warnings`/`gear`/`cfg`/`all`/`bingo`；`fixture: full`（默认，新字段有样例值）/`modern`（验证 Missing）/`default`（旧预览数值）；返回图片 |
 | `compare_reference` | 参考图 vs 最近预览：左参考/右预览并排图；可选 50/50 overlay；返回粗差数值与说明 |
 | `export_draft` | 导出文件夹或 `.wthudpkg`（先校验）；默认草稿 `exports/` |
 | `apply_draft` | **危险操作**：必须 `confirm:true`；自动备份 `hud-*`/`mfd-*`，写入当前 `data`，保留 `hud-config.json` |
+
+**表达式辅助流程**：`get_catalog.fieldReference` 查字段（名/原始输出/单位/说明）→ 用 `eval_expression` 试算表达式（语法、单位、Missing、运行时变量）→ `apply_json_patch` 写入 → `validate_draft` → `render_preview(fixture:"full"/"modern")` 看实际渲染。`eval_expression` 支持自动提供时钟、运行时默认变量和常用显示变量；`gear_down:true` 之类可通过 `variables` 覆盖。
 
 `get_reference` / `import_reference` / `render_preview` / `compare_reference` 返回 MCP `image` 内容。DSH 只有在当前模型接受图片输入且附件功能可用时才把它放进上下文；否则会显示诊断文本，仍可继续用文本/路径工作。
 
@@ -139,6 +142,7 @@ mcp-drafts/<draftId>/
 ## 6. 预览与对照
 
 - `render_preview` 的 `est` 是普通估算态；`aim` 是瞄准态（检查 aim 覆盖/隐藏）；其余场景同编辑器预览。
+- **`fixture`**：`full`（默认；`/state` + `/indicators` 双源齐全，新字段有样例值）、`modern`（仅 `/state` 发动机族 + 稀疏 `/indicators`，验证 Missing/不可用）、`default`（旧预览数值，新字段 Missing）。返回值/`lastPreview` 记录 `fixture`。fixture 来自 `configs/telemetry-fixtures/` 的原始 8111 JSON，走同一个 `TelemetryParser`。
 - 结果 PNG 同时保存到草稿 `previews/`，并记录为 `lastPreview`。
 - `compare_reference` 生成 1600×484 的并排图（左 REFERENCE / 右 WTHUD PREVIEW）；`overlay:true` 再返回 1280×720 的 50/50 叠加图。
 - `meanAbsDifference` 只是粗差提示：参考图可能带游戏背景/不同相机/不同数据，不是 fidelity 分数；最终看结构、刻度、线宽、字号和人工校准。
@@ -151,18 +155,19 @@ python scripts\mcp-smoke.py
 
 脚本用临时 `data` 副本（不会碰活跃数据），覆盖：
 
-- `initialize`、`tools/list`（16 工具、inputSchema）、`get_guide`、`get_catalog`、`list_styles`
+- `initialize`、`tools/list`（17 工具、inputSchema）、`get_guide`（含 `eval_expression`/点后缀/字段对照表说明）、`get_catalog`、`list_styles`
 - layout2 草稿、参考图导入/读取（图片内容）、summary、validate、按 id 读取模块
 - `apply_json_patch` 数值修改；非法 patch 回滚；启用 `navEnemy` 被策略拒绝
+- `get_catalog` 的 203 字段 / 8 组 / `fieldReference` 校验；`eval_expression` 在 `full`/`modern` 下的数值、Missing、编译错误；`render_preview` 默认 `fixture=full` 与 `fixture=modern`
 - `render_preview(est/aim)`、`compare_reference`（并排 + overlay）
 - `empty` 基底 + 通过 patch 新增 `Circle` unit 模块/placement + 预览
 - `export_draft` 文件夹与 `.wthudpkg`
 - `apply_draft` 未确认拒绝；`confirm:true` 写入临时 data、生成备份、保留 `hud-config.json`
 
-当前结果：**30/30 PASS**。  
+当前结果：**36/36 PASS**（新增 `eval_expression` 3 项、`get_catalog` 字段/组/`fieldReference` 1 项、`render_preview` fixture 2 项、guide 新章节 1 项）。
 DSH 实机：当前 `desktop` profile 已连接 `wthud`，本会话实际调用 `list_styles`、`create_draft`、`import_reference`（返回图片）、`render_preview`（返回图片）、`compare_reference`（返回并排图）均成功。
 
-其它回归：`WtHud.exe selftest` 仍为 799/799；WtHud 编辑器/HUD 未受 MCP 改动影响（MCP 独立项目、独立发布目录）。
+其它回归：`WtHud.exe selftest` 896 PASS；WtHud 编辑器/HUD 未受 MCP 改动影响（MCP 独立项目、独立发布目录）。
 
 ## 7.1 曲线图元（v0.1.1）
 

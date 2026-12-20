@@ -1,4 +1,20 @@
-## Unreleased — 工作台遥测字段全量暴露（分组 + 搜索 + 字段对照表 + fixture）
+# WtHud 1.0.0-rc.3（Pre-release，2026-12-20）
+
+1.0.0 的第三个预发布版，在 rc.2 基础上包含：**工作台遥测字段全量暴露**（203 个变量名、8 组、字段对照表、full/modern fixture）、**MCP 表达式辅助**（`eval_expression` 试算 + `render_preview(fixture=...)` + `get_guide` 重写），以及 rc.2 以来合入的 **FFR 构型提示真机剪影重做 / 燃油环低续航告警 / 新建工程经典功能占位符与 MFD 完整种子 / FFR-41MR × 雪风封面**。下方 `Unreleased` 条目（自 rc.2 之后的条目）均包含在本预发布中；已有布局/样式不自动改动。
+
+- 版本：`1.0.0-rc.3`（tag `v1.0.0-rc.3`；Pre-release，不覆盖 stable 更新通道）。
+- 主要新增：见 `RELEASE_NOTES_v1.0.0-rc.3.md`。
+
+## rc.3 — MCP 表达式辅助：eval_expression、render_preview fixture、guide 重写
+
+- 新工具 **`eval_expression`**（17 个工具）：`{expression, fixture?: "full"|"modern"|"default", variables?: {...}}`，用真实 `HudExpression` 编译器 + 真实 fixture 快照求值；支持 203 个新字段与点后缀、自动提供时钟/运行时默认量/常用显示变量、`variables` 覆盖（如 `gear_down:true`）；返回 `type/value/text/missing` 或 `compile/evaluate` 错误与位置；只读。
+- `render_preview` 新增 `fixture`（默认 `full`；`modern` 验证 Missing；`default` 旧预览数值）；预览过程传 `WT_PREVIEW_FIXTURE` 并记录 `fixture` 到 `lastPreview`。`WtHud.exe preview` 的 fixture 查找新增运行时根目录与 `configs/telemetry-fixtures` 回退，draft 目录无需复制 fixture。
+- `get_guide §5` 重写：203 字段/8 组/`.state`/`.indicators` 命名、原始输出/单位/Missing、常见写法、`eval_expression` 流程、`render_preview` fixture；`get_catalog.notes` 同步；`docs/mcp.md`、插件 README/DETAIL 更新为 17 工具。
+- `TelemetryParser` 从 `WarThunderHud` 移到 `WtHud.Core`（同一 `WtHud.Telemetry` 命名空间），让 MCP 与运行时共用同一解析器；运行时/MCP 行为不变。
+- `scripts/mcp-smoke.py` 新增 6 项：17 工具、guide 新章节、203 字段/8 组/`fieldReference`、`eval_expression` full/modern/坏后缀、`render_preview` 默认 full 与 modern；当前 **36/36 PASS**。
+- 实测：`eval_expression("fmt(throttle1.state,0)+'%'", full)` → `96%`；`gMeterMax.indicators` full→`7.8`、modern→`Missing`；MCP 草稿用新字段渲染 `full` 显示 `THR 96% / GMAX 7.8 / SWEEP 35 / AMMO 510`，`modern` 缺省为 `0.0 / 空 / 0`，`default` 新字段 Missing。
+
+## rc.3 — 工作台遥测字段全量暴露（分组 + 搜索 + 字段对照表 + fixture）
 
 - **字段目录扩到 203 个变量名（原有 57 + 新增 146），8 个分组**：核心飞行 / 发动机 / 构型与告警灯 / G 表与传统仪表 / 操纵与配平 / 武器与告警灯 / 聚合与派生 / 状态与能力。全部来自 `/state` + `/indicators`，过滤 `army` 与 14 个地面载具专属字段；未知字段不进表。
 - **命名**：旧名原样保留（兼容别名）；新字段统一来源后缀 `.state` / `.indicators`：`throttle1.state`、`oilTemp1.state`、`mach.state` / `mach.indicators`、`gear.state` / `gear.indicators`、`gMeterMax.indicators`、`wingSweep.indicators`、`ammo1.indicators`、`aileron.state` 等。重复概念同名成对。表达式词法支持一个点后缀（`mach.nope` 编译期报错）。

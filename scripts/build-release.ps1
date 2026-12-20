@@ -1,4 +1,4 @@
-﻿param(
+param(
     [string]$Version = "1.0.0",
     [string]$Configuration = "Release",
     [switch]$SkipInstaller
@@ -59,6 +59,7 @@ if (Test-Path $docs) {
     Copy-Item (Join-Path $docs "expression-reference.md") (Join-Path $portable "docs") -Force
     Copy-Item (Join-Path $docs "expression-catalog.json") (Join-Path $portable "docs") -Force
     Copy-Item (Join-Path $docs "mcp.md") (Join-Path $portable "docs") -Force
+    Copy-Item (Join-Path $docs "telemetry-fields.md") (Join-Path $portable "docs") -Force
 }
 
 New-Item -ItemType File -Path (Join-Path $portable "portable.flag") -Force | Out-Null
