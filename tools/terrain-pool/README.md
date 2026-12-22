@@ -17,7 +17,7 @@
 - `status`：列出池内地图、分辨率、体积、高程范围、当前 8111/对局检测到的地图；
 - `convert --ids ...`：从**本机** War Thunder + wrpl-acmi 转换器，按 id 转换（`--resume` 可续跑）；
   也可被 `OfflineMap` 在自动识别到未缓存地图时作为 **B 按需转换** 命令调用；
-- `detect`：读取 War Thunder 战斗中的 `%TEMP%\__temp<aces pid>.wrpl` 头（`levels/<id>.bin`）得到当前地图 id。
+- `detect`：读取 `%TEMP%\__temp<aces pid>.wrpl` 头的 `levels/<id>.bin`。**注意：这是上一局打完后的地图（对局结束才更新），不是当前对局**；只用于核对/学习，OfflineMap 现在用 `/map_info`+`/map_obj` 指纹自动识别（见 offline-map README）。
 
 ## 一次性准备转换环境（仅本机）
 
@@ -73,7 +73,7 @@ python tools\terrain-pool\terrain_pool.py detect
 }
 ```
 
-`OfflineMap` 自动识别到当前地图（如 `air_ladoga`）但池里没有时，会在后台运行该命令，期间
+`OfflineMap` 通过已学习的指纹识别到当前地图（如 `air_ladoga`）但池里没有时，会在后台运行该命令，期间
 `agl-feed.json` 写 `valid:false`（WtHud 退回真实雷达或 Missing，不会拿错图）；转换完成后自动
 加载新图并恢复 `valid:true`。脚本里的 `--data` 用来找 `terrain-pool.json`；不配转换器则只报
 “not cached”，需要手动 `convert`。
@@ -87,7 +87,8 @@ python tools\terrain-pool\terrain_pool.py detect
 ## 精度与验证
 
 - 目前 **air_afghan** 已用 213 帧 `H − radio_altitude` 对比验证（残差均值≈0 m、std≈1.8 m、max≈10–12 m）；
-- 其余地图目前只验证“转换/加载/采样正常 + 自动选图正确”，**尚未逐张用真实雷达高度校准基准/翻转**；
+- 其余地图目前只验证“转换/加载/采样正常”；**尚未逐张用真实雷达高度校准基准/翻转**（之前的 6 局曾因
+  temp replay 晚一局导致用错地图，已改为 `/map_info`+`/map_obj` 指纹学习；首次新图需手动选一次或打完一局自动学）；
   建议先用有 `radio_altitude` 的机型飞一张图跑对比，再依赖地形 AGL 的告警；
 - 地形 AGL 是地形表面估算，不含树冠/建筑/桥梁；不要当无线电高度计。
 

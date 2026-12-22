@@ -94,14 +94,19 @@ internal sealed class OfflineMapConfig
 internal static class MapLocator
 {
     /// <summary>
-    /// The map id the current War Thunder session is actually running.
-    /// Source: live temp replay in %TEMP%\__temp&lt;aces pid&gt;.wrpl, whose header contains
-    /// "levels/&lt;map&gt;.bin" (same marker the saved .wrpl replays use).  The 8111 API does NOT
-    /// expose the map id on /map_info.json, so this is the reliable local signal.  Returns null
-    /// when no battle is running or the header cannot be read.
+    /// Map id from %TEMP%\__temp&lt;aces pid&gt;.wrpl (header "levels/&lt;map&gt;.bin").
+    /// WARNING: this is NOT the live battle map.  The temp replay is created at battle start but
+    /// its header only changes to the just-finished battle's map at match end (observed
+    /// 2026-12-22: using it for live selection labelled every match as the previous map; all
+    /// terrain AGL was therefore sampled from the wrong map).  OfflineMap now uses it ONLY to
+    /// label the battle that just ended for learning map fingerprints.  Returns null when no
+    /// temp replay/header is readable.
     /// </summary>
     public static string? DetectCurrentMapId()
     {
+        // Diagnostics/tests only: read a replay file chosen by the caller instead of hunting for aces.
+        var overrideFile = Environment.GetEnvironmentVariable("WTHUD_TEMP_REPLAY_FILE");
+        if (!string.IsNullOrWhiteSpace(overrideFile)) return ReadReplayMapId(overrideFile);
         string temp = Path.GetTempPath();
         try
         {

@@ -8,6 +8,15 @@
 - **原因**：不是代码渲染丢了，而是官方 `configs/styles/布局1/hud-modules.hudmodules` 里 `bankScale.parameters` 写着 `"showPointer": 0, "showReadout": 0`，把三角指针（以及倾角数字/正负号）关掉了；`EngineBankScaleFeature` 一直支持 `showPointer`。1.0 重写时沿用了 0；旧 0.7.4 的 `AddBankScale` 默认是 `showPointer=1`/`showReadout=1`，所以看起来像“三角不见了”。
 - **修复**：布局1（官方 style + test 数据 `data` + `data/configs/styles/布局1`）把 `bankScale.showPointer` 改回 **1**；琥珀色三角指针随坡度沿弧线移动（预览 bank=24° 时在右上方 24° 处）。`showReadout` 仍为 0（不显示数字）；需要数字/正负号可再改 1。
 - **验证**：720 `est` 预览 `WT_PREVIEW_POI_BEARING=12`：`prims=102`，三角指针可见（`wt8111-research/layout1-poi/poi-12-bankptr.png`）；其它姿态元素（俯仰梯/地平线/坡度弧/刻度/标签/FPM/AHRS EST）均正常；未改代码/遥测字段。HUD 已重启（layout1）。
+### 修复：自动选图晚一局 → 全图雷达高度错（改用实时指纹学习；temp replay 不再用于选图）
+
+- **根因（实测对局回放时间线确认）**：`%TEMP%\__temp<aces pid>.wrpl` 虽在开局创建，但头部 `levels/<map>.bin` 到**对局结束**才更新为刚打完的地图。旧实现直接拿它当“当前地图”，于是每个对局都用了**上一局的地图**：21:50–21:57 实际 air_kamchatka 却用 air_mysterious_valley、21:58–22:02 实际 air_vietnam 却用 air_kamchatka、22:03–22:08 实际 air_afghan 却用 air_vietnam、22:09–22:14 实际 air_grand_canyon 却用 air_afghan、22:16–22:21 实际 air_falklands 却用 air_grand_canyon → 所有图的 `terrainAgl`/雷达高度都错。**不是地形栅格或坐标映射错了**；air_afghan 的映射仍有效。
+- **新自动选图**：用 8111 的 `/map_info.json`（map_min/max、grid_size/zero/steps、map_generation、hud_type）+ `/map_obj.json`（airfield 起终点、bombing_point 布局）生成指纹；`<terrain>\map-signatures.json` 保存 `指纹 → mapId`。
+  - **学习**：对局结束时临时回放头变为刚结束的真实地图 id → 把本局观察到的指纹绑定到它（之后同图自动）；手动选图（`offline-map.json map` / Ctrl+Alt+M）也会立即绑定并写盘；`--map` 强制时不写盘。
+  - **未知指纹**：feed 写 `valid:false`（`terrain-status.json` source=unknown；HUD 退回真实雷达或 Missing），**绝不再用上一局地图**。首次遇到某图：可按 Ctrl+Alt+M 立刻选当前图；或打完这局自动学会，下一局自动。
+  - 临时回放现在**只**用于“对局结束后打标签学习”，不参与当前对局选图。新增 `src` ... 实际文件：`MapSignatures.cs`（`MapFingerprint`/`MapSignatureStore`）、`MapSession.cs`（选图/学习/转换/热键，从 Program.cs 拆出）；`Program.cs` 写 `terrain-status.json`、`--list` 显示已学指纹数/上一局结束地图；`--once` 同一套；`WTHUD_TEMP_REPLAY_FILE` 仅测试用。
+- **验证**：隔离 stub API + 临时地形池实测：① 未知指纹 → `valid:false`、`mapId:""`、无错图；② 改 `offline-map.json map=air_falklands` → 自动绑定指纹、`valid:true`、写 signatures；③ 改回 auto → `source=learned-signature`、`valid:true`；④ 模拟对局结束（临时回放头 air_pyrenees → air_falklands）→ 日志 `learned map signature -> air_falklands`，随即自动加载 air_falklands、`valid:true`。测试产生的假指纹已从正式 `terrain` 清除（当前正式库 0 条，需真实对局重新学习）。`selftest`/WtHud 本体未改（919 PASS）。
+- **注意**：之前 6 张图的指纹没有历史记录可迁移，第一次更新后每张图需要你按一次 Ctrl+Alt+M（立刻生效）或打完一局让它自动学；学会后自动。地图栅格/池/按需转换不变（21 张 / 648 MiB）。新 OfflineMap hash 199DAA0DD61B33046EB02F149E792C57606AD0E526E4A8E0BDF3BF93D6606F95。
 ### 地图池：多图离线地形池 + 自动选图 + 按需转换 + 手动兜底（A/B/D）
 
 - **A 本地静态池**：`tools/terrain-pool/terrain_pool.py` 编排本机 wrpl-acmi converter（`batch.py --ids`），把 20 张现代空战图 `air_*` 转进 `<data>\terrain\maps\<id>`（4096；`air_africa_desert` 原生 2048），另加 `arcade_alps` → 测试机共 **21 张 / ~648 MiB**；`status`/`convert`/`detect` 三个命令、`pool.json` 索引、可 `--ids all|air|逗号列表`、`--resolution`；不把 `.data` 放仓库/发布包。

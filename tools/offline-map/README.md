@@ -18,10 +18,16 @@
 
 `<terrain>\maps\<id>\<id>.data + metadata.json` 可以放任意多张图（4096 单图 32 MiB，2048 8 MiB）。
 
-- **自动选图**：`WtHud.OfflineMap` 默认 `map=auto`，从 War Thunder 正在写入的临时回放
-  `%TEMP%\__temp<aces pid>.wrpl` 头部读取 `levels/<map>.bin` 得到真实地图 id（8111 的
-  `/map_info.json` 没有地图 id；这是可靠的本地信号）。每 250 ms 检查，换图时自动重新加载栅格。
-  没有战斗/没有 `__temp` 时 feed 写 `valid:false`，**不会拿上一张图或唯一的一张图乱算**。
+- **自动选图（2026-12-22 修正）**：**不能**从 `%TEMP%\__temp<aces pid>.wrpl` 选当前图！实测该文件虽在开局创建，
+  但头部 `levels/<map>.bin` 到**对局结束**才变成刚打完那张图的 id；直接使用会让**每一个对局都错用上一局的地图**
+  （表现为所有图雷达高度都不对）。现在自动选图用**学习到的 `/map_info.json` + `/map_obj.json` 指纹**
+  （地图 bounds/grid/grid_zero/steps/map_generation/hud_type + 机场跑道/轰炸点布局，存
+  `<terrain>\map-signatures.json`）；临时回放**只**用于在对局结束时给刚打完的对局打标签并学习指纹。
+  换图时自动重新加载栅格；未知指纹时 feed 写 `valid:false`（不会拿上一张图乱算）。
+- **首次遇到一张新图**：指纹还没学过 → feed `valid:false`（HUD 用真实雷达或 Missing，不给错值）；
+  - 想立刻有地形 AGL：**Ctrl+Alt+M** 循环到当前图（或改 `offline-map.json` 的 `map`），选择会立即绑定到当前指纹并写盘；
+  - 不手动也可以：打完这一局后，临时回放头变成刚结束的真实地图 id，自动把该指纹绑定到它；**下一局同一张图就自动识别**。
+  - `terrain-status.json` 记录 `source=unknown / manual / learned-signature`、`infoSignature`、当前 `mapId`，`--list` 可查看已学指纹数。
 - **A 本地池**：用 `tools/terrain-pool/terrain_pool.py` 批量转换并放进 `<data>\terrain\maps`；
   20 张 `air_*` 约 640 MiB（4096；`air_africa_desert` 原生 2048）。`--list` 可查池与当前识别图。
 - **B 按需转换**：`data\offline-map.json` 配置 `autoConvert:true`、`converter`、`converterArgs`
@@ -32,7 +38,7 @@
   - `data\offline-map.json` 的 `"map"`：`"auto"` 或显式 id（如 `"air_pyrenees"`）；运行中改文件即时生效；
   - 游戏内 **Ctrl+Alt+M**：`auto → 缓存图（按 id 排序）→ auto` 循环，并把选择写回该文件；
   - `--map <id|auto>` / 环境变量 `WTHUD_TERRAIN_MAP` 固定本进程地图（忽略配置/热键）；
-  - 识别错误时按热键切到实际图，或把 `map` 改回 `auto`。
+  - 选中的显式图会**记住**为该指纹的映射；切回 `auto` 会清除当前指纹的手动弹绑定（重新学习）。
 - 换图/未缓存/转换中/8111 不在对局时，`agl-feed.json` 都是 `valid:false` → WtHud 的 `AglFeedReader`
   忽略它，`EffectiveAglM` 退回真实 `radioAlt` 或 Missing；不会产生基于错图的告警。
 
@@ -51,8 +57,10 @@
 
 `{map} {pool} {terrain} {data} {game}` 会被替换；`hotkey` 支持 Ctrl/Alt/Shift + A-Z/0-9/F1-F12，空/`none` 关闭。
 `--no-convert` / `--no-hotkey` 可临时关闭。旧配置只有 `{"map":"air_afghan"}` 仍兼容（=手动固定）。
-**当前验证水平**：自动选图/多图池/按需转换/热键在测试机上全部实测；精度仍只有 `air_afghan` 用真实
-`radio_altitude` 验证过（其余图沿用同一坐标公式，尚未逐张校准；先用有雷达高度的机型核对再依赖告警）。
+**当前验证水平**：指纹学习/首次未知→invalid、手动选图绑定→valid、`auto` 走 learned-signature、模拟对局结束学指纹均已在
+隔离 stub API + 临时地形池上实测；**真实对局的每张图仍需你首次跑一遍以学习指纹**（之前 6 张图的旧指纹数据库
+没有记录，需重新学）。精度仍只有 `air_afghan` 用真实 `radio_altitude` 验证过；其余图沿用同一坐标公式
+（等指纹修正后请再用真实对局/带雷达高度机型核对）。
 
 ## 已验证（air_afghan，2026-12-22）
 
@@ -77,10 +85,10 @@
 ## 运行
 
 ```powershell
-# 独立运行（默认 auto：从对局 __temp<pid>.wrpl 自动识别地图；可多图池）
+# 独立运行（默认 auto：按学习到的 /map_info+/map_obj 指纹识别；未知时按 Ctrl+Alt+M 选图并记住）
 .\WtHud.OfflineMap.exe --data "D:\...\wt-hud-test\data" --terrain "D:\...\wt-hud-test\data\terrain" --verbose
 
-# 查看地图池 + 当前识别到的对局地图（不需要 8111）
+# 查看地图池 + 已学指纹数 + 上一局结束地图/最近 status（不需要 8111）
 .\WtHud.OfflineMap.exe --data "D:\...\wt-hud-test\data" --list
 
 # 手动固定地图（D；也可 --map auto 强制自动）

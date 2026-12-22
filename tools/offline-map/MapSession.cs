@@ -1,0 +1,333 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 A-common-Chinese
+// This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
+//
+// Per-process map-pool selection for WtHud.OfflineMap.
+//
+// IMPORTANT (observed 2026-12-22): %TEMP%\__temp<aces pid>.wrpl is created at battle start but
+// its header only changes to the just-finished battle's map at match end.  Every match was thus
+// labelled as the previous map when using it directly.  It is now used ONLY to label the
+// just-ended match for learning; live selection uses the learned map_info/map_obj fingerprint
+// (MapSignatures.cs), with manual override (offline-map.json / Ctrl+Alt+M / --map) as fallback.
+
+using System.Globalization;
+using System.Text.Json;
+
+namespace WtHud.OfflineMap;
+
+internal sealed class MapSession
+{
+    private readonly string _dataDir, _terrainRoot;
+    private readonly TerrainPool _pool;
+    private readonly Log _log;
+    private readonly bool _forcedByCli;
+    private readonly MapSignatureStore _sigs;
+    private OfflineMapConfig _cfg;
+
+    private TerrainStore? _terrain;
+    private string? _loadedMap;
+    private string? _lastRequested;
+    private Task<ConversionResult>? _convertTask;
+    private CancellationTokenSource? _convertCts;
+    private string? _convertingMap;
+    private string? _failedMap;
+    private DateTime _failedAt;
+    private DateTime _convertStarted;
+
+    private string? _infoSig, _afSig;                 // latest observed signatures
+    private string? _matchInfoSig, _matchAfSig;       // signature observed during the active match
+    private string? _lastTempHeader;
+    private bool _tempInit;
+    private readonly HashSet<string> _boundNoted = new(StringComparer.Ordinal);
+
+    public MapSession(OfflineMapConfig cfg, string dataDir, string terrainRoot, TerrainPool pool, Log log, bool forcedByCli)
+    {
+        _cfg = cfg; _dataDir = dataDir; _terrainRoot = terrainRoot; _pool = pool; _log = log; _forcedByCli = forcedByCli;
+        _sigs = MapSignatureStore.Load(terrainRoot, log);
+    }
+
+    public bool ForcedByCli => _forcedByCli;
+    public string ConfiguredMap => _cfg.Map;
+    public string? LoadedMap => _loadedMap;
+    public string LastRequestedMap => _lastRequested ?? _loadedMap ?? "";
+    public string LastSource { get; private set; } = "waiting";
+    public int LearnedCount => _sigs.Count;
+    public string? LastInfoSignature => _infoSig;
+    public string? LastAirdromeSignature => _afSig;
+
+    /// <summary>Called when offline-map.json is edited externally (or by the hotkey); persists a
+    /// manual choice as the learned binding for the current live signature.</summary>
+    public void UpdateConfig(OfflineMapConfig cfg)
+    {
+        _cfg = cfg;
+        bool auto = cfg.Map.Equals("auto", StringComparison.OrdinalIgnoreCase);
+        if (!auto && !_forcedByCli && (_infoSig is not null || _afSig is not null))
+        {
+            if (_sigs.Bind(_infoSig, _afSig, cfg.Map.Trim()))
+            {
+                _sigs.Save();
+                _log.Info($"manual map '{cfg.Map.Trim()}' remembered for the current map signature (learned={_sigs.Count})");
+            }
+        }
+    }
+
+    public async Task<AglSample> PollAsync(HttpClient http, string api, bool allowAutoConvert)
+    {
+        _pool.Refresh(); // pick up maps copied / converted into the pool while running
+        // 1. Finish any background conversion started for a previous poll.
+        if (_convertTask is not null && _convertTask.IsCompleted)
+        {
+            var task = _convertTask; string? map = _convertingMap;
+            _convertTask = null; _convertingMap = null;
+            ConversionResult res;
+            try { res = await task; } catch (Exception ex) { res = new ConversionResult(false, -1, ex.Message); }
+            _pool.Refresh();
+            if (map is not null && res.Ok && _pool.Has(map))
+            {
+                _log.Info($"auto-convert finished for '{map}'; pool now has {_pool.Ids.Count} map(s)");
+                _failedMap = null;
+            }
+            else if (map is not null)
+            {
+                _failedMap = map; _failedAt = DateTime.UtcNow;
+                _log.Info($"auto-convert failed for '{map}' (exit={res.ExitCode}): {res.Summary}");
+            }
+        }
+
+        // 2. Fetch the live API and build a live fingerprint.  state/indicators/map_obj/map_info are
+        //    one coherent poll; map identity comes from map_info + map_obj (never from the temp replay).
+        var state = await GetJsonAsync(http, api + "/state");
+        var indicators = await GetJsonAsync(http, api + "/indicators");
+        var mapObj = await GetJsonAsync(http, api + "/map_obj.json");
+        var mapInfo = await GetJsonOptionalAsync(http, api + "/map_info.json");
+        double? h = TryNumber(state, "H, m");
+        bool stateValid = state.TryGetProperty("valid", out var sv) && sv.ValueKind == JsonValueKind.True;
+        string aircraft = indicators.TryGetProperty("type", out var tv) ? tv.GetString() ?? "" : "";
+        double? ralt = TryNumber(indicators, "radio_altitude");
+        (double X, double Y)? self = FindPlayer(mapObj);
+        bool inMatch = stateValid && h is not null && self is not null;
+
+        string? infoSig = MapFingerprint.BuildInfoSignature(mapInfo);
+        string? afSig = MapFingerprint.BuildAirfieldSignature(mapObj);
+        if (infoSig is not null) _infoSig = infoSig;
+        if (afSig is not null) _afSig = afSig;
+        if (inMatch)
+        {
+            if (infoSig is not null) _matchInfoSig = infoSig;
+            if (afSig is not null) _matchAfSig = afSig;
+        }
+
+        // 3. Learn: when the temp replay header changes, it now names the battle that JUST ended.
+        //    Bind the live signature observed during that battle to its true map id.
+        string? tempHeader = MapLocator.DetectCurrentMapId();
+        if (!_tempInit) { _tempInit = true; _lastTempHeader = tempHeader; }
+        else if (!string.IsNullOrEmpty(tempHeader)
+                 && !string.Equals(tempHeader, _lastTempHeader, StringComparison.OrdinalIgnoreCase))
+        {
+            _lastTempHeader = tempHeader;
+            if (_matchInfoSig is not null || _matchAfSig is not null)
+            {
+                bool changed = _sigs.Bind(_matchInfoSig, _matchAfSig, tempHeader!);
+                _sigs.Save();
+                _log.Info($"learned map signature -> {tempHeader} from finished battle " +
+                          $"(info={MapFingerprint.Short(_matchInfoSig)} af={MapFingerprint.Short(_matchAfSig)}; " +
+                          $"{(changed ? "new" : "refreshed")}; learned={_sigs.Count})");
+                _matchInfoSig = null; _matchAfSig = null;
+            }
+            else _log.Info($"battle ended -> {tempHeader} (no live signature observed; nothing to learn)");
+        }
+
+        // 4. Resolve which map this poll wants: manual override (CLI/config/hotkey) or learned signature.
+        bool auto;
+        string? desired;
+        if (_forcedByCli)
+        {
+            auto = _cfg.Map.Equals("auto", StringComparison.OrdinalIgnoreCase);
+            desired = auto ? null : _cfg.Map.Trim();
+        }
+        else if (_cfg.Map.Equals("auto", StringComparison.OrdinalIgnoreCase)) { auto = true; desired = null; }
+        else { auto = false; desired = _cfg.Map.Trim(); }
+
+        string source;
+        if (!auto)
+        {
+            source = _forcedByCli ? "manual-cli" : "manual";
+            if (!_forcedByCli && inMatch && (infoSig is not null || afSig is not null))
+            {
+                if (_sigs.Bind(infoSig ?? _infoSig, afSig ?? _afSig, desired!))
+                {
+                    _sigs.Save();
+                    _log.Info($"manual map '{desired}' remembered for the current map signature (learned={_sigs.Count})");
+                }
+            }
+        }
+        else
+        {
+            string? learned = _sigs.Lookup(infoSig, afSig);
+            if (learned is null)
+            {
+                _lastRequested = "";
+                LastSource = "unknown";
+                string why = inMatch
+                    ? $"unknown map fingerprint — press Ctrl+Alt+M to pick the current map (it will be remembered), " +
+                      $"or edit offline-map.json map. info={MapFingerprint.Short(infoSig)} af={MapFingerprint.Short(afSig)}"
+                    : "waiting for match map fingerprint (not in a battle yet)";
+                _log.InfoOnce("map id: " + why);
+                return AglSample.Invalid("", why, aircraft, ralt);
+            }
+            desired = learned;
+            source = "learned-signature";
+        }
+
+        desired = desired!.Trim();
+        _lastRequested = desired;
+        LastSource = source;
+
+        // 5. Load the cached raster, or trigger / report on-demand conversion (B).
+        if (_loadedMap is null || !_loadedMap.Equals(desired, StringComparison.OrdinalIgnoreCase))
+        {
+            string? cachedId = _pool.Resolve(desired);
+            if (cachedId is not null)
+            {
+                try
+                {
+                    var store = TerrainStore.Load(_terrainRoot, cachedId, _log);
+                    _terrain = store; _loadedMap = cachedId;
+                    _failedMap = null;
+                    _log.Info($"terrain map loaded: {cachedId} ({store.Width}x{store.Height}) source={source}");
+                }
+                catch (Exception ex)
+                {
+                    _terrain = null; _loadedMap = null;
+                    _log.Info($"terrain load failed for '{cachedId}': {ex.Message}");
+                    return AglSample.Invalid(desired, $"terrain load failed for '{cachedId}': {ex.Message}", aircraft, ralt);
+                }
+            }
+            else
+            {
+                _terrain = null; _loadedMap = null;
+                bool recentFailure = _failedMap is not null
+                                     && _failedMap.Equals(desired, StringComparison.OrdinalIgnoreCase)
+                                     && (DateTime.UtcNow - _failedAt).TotalSeconds < 60;
+                bool configured = allowAutoConvert && auto && _cfg.AutoConvert && MapConverter.IsConfigured(_cfg);
+                if (configured && !recentFailure)
+                {
+                    if (_convertingMap is null || !_convertingMap.Equals(desired, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _convertCts?.Cancel();
+                        _convertCts = new CancellationTokenSource();
+                        _convertingMap = desired; _convertStarted = DateTime.UtcNow;
+                        _log.Info($"terrain map '{desired}' not cached; starting on-demand conversion…");
+                        _convertTask = MapConverter.RunAsync(_cfg, desired, _terrainRoot, _dataDir, _log, _convertCts.Token);
+                        LastSource = "converting";
+                    }
+                    int elapsed = (int)(DateTime.UtcNow - _convertStarted).TotalSeconds;
+                    return AglSample.Invalid(desired, $"converting terrain map '{desired}' ({elapsed}s)…", aircraft, ralt);
+                }
+                string why = recentFailure
+                    ? $"auto-convert failed for '{desired}'; press Ctrl+Alt+M to pick a cached map or edit offline-map.json"
+                    : $"terrain map '{desired}' not cached; run terrain-pool convert, or press Ctrl+Alt+M to pick a cached map";
+                _log.InfoOnce("map missing: " + why);
+                return AglSample.Invalid(desired, why, aircraft, ralt);
+            }
+        }
+
+        // 6. Build the sample from the already-fetched 8111 payload.
+        if (!inMatch)
+        {
+            string why = !stateValid ? "state invalid" : h is null ? "no H" : "no Player icon in map_obj (not in a match?)";
+            _log.InfoOnce("waiting: " + why);
+            return AglSample.Invalid(_terrain!.MapId, why, aircraft, ralt);
+        }
+        double elev = _terrain!.Sample(self!.Value.X, self.Value.Y);
+        double height = h!.Value;
+        return new AglSample
+        {
+            Valid = true,
+            UpdatedUtc = DateTime.UtcNow,
+            MapId = _terrain.MapId,
+            Aircraft = aircraft,
+            X = self.Value.X,
+            Y = self.Value.Y,
+            HeightM = Math.Round(height, 1),
+            TerrainElevationM = Math.Round(elev, 1),
+            TerrainAglM = Math.Round(height - elev, 1),
+            RadioAltM = ralt is double r ? Math.Round(r, 1) : null,
+            Source = "terrain",
+        };
+    }
+
+    /// <summary>Cycle manual override: auto -> cached maps (sorted) -> auto; persists offline-map.json.
+    /// A picked map is remembered for the current live signature; selecting auto clears that binding.
+    /// Only active when no CLI/env --map is forcing the map for this process.</summary>
+    public void CycleMapOverride(Log log)
+    {
+        if (_forcedByCli) { log.Info("hotkey ignored: --map/WTHUD_TERRAIN_MAP fixes the map for this process"); return; }
+        var values = new List<string> { "auto" };
+        values.AddRange(_pool.Ids);
+        int idx = values.FindIndex(v => v.Equals(_cfg.Map, StringComparison.OrdinalIgnoreCase));
+        string next = values[(idx + 1) % values.Count];
+        _cfg.Map = next;
+        OfflineMapConfig.SaveMapOverride(_dataDir, next, log);
+        if (next.Equals("auto", StringComparison.OrdinalIgnoreCase))
+        {
+            bool removed = _sigs.Unbind(_infoSig, _afSig);
+            if (removed) _sigs.Save();
+            log.Info($"hotkey: map override -> auto (saved); cleared learned binding for current signature={removed}");
+        }
+        else
+        {
+            bool bound = _sigs.Bind(_infoSig, _afSig, next);
+            if (bound) _sigs.Save();
+            log.Info($"hotkey: map override -> {next} (saved); remembered for current map signature={bound} (learned={_sigs.Count})");
+        }
+    }
+
+    private static (double X, double Y)? FindPlayer(JsonElement mapObj)
+    {
+        if (mapObj.ValueKind != JsonValueKind.Array) return null;
+        foreach (var e in mapObj.EnumerateArray())
+        {
+            if (e.TryGetProperty("type", out var tp) && tp.GetString() == "aircraft"
+                && e.TryGetProperty("icon", out var ic) && ic.GetString() == "Player")
+            {
+                if (TryNumber(e, "x") is double x && TryNumber(e, "y") is double y) return (x, y);
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private static async Task<JsonElement> GetJsonAsync(HttpClient http, string url)
+    {
+        using var resp = await http.GetAsync(url);
+        resp.EnsureSuccessStatusCode();
+        string text = await resp.Content.ReadAsStringAsync();
+        if (string.IsNullOrWhiteSpace(text)) return default;
+        using var doc = JsonDocument.Parse(text);
+        return doc.RootElement.Clone();
+    }
+
+    /// <summary>map_info.json is absent / 404 while not in a battle; treat that as an empty payload.</summary>
+    private static async Task<JsonElement> GetJsonOptionalAsync(HttpClient http, string url)
+    {
+        try
+        {
+            using var resp = await http.GetAsync(url);
+            if (!resp.IsSuccessStatusCode) return default;
+            string text = await resp.Content.ReadAsStringAsync();
+            if (string.IsNullOrWhiteSpace(text)) return default;
+            using var doc = JsonDocument.Parse(text);
+            return doc.RootElement.Clone();
+        }
+        catch { return default; }
+    }
+
+    private static double? TryNumber(JsonElement e, string name)
+    {
+        if (e.ValueKind != JsonValueKind.Object || !e.TryGetProperty(name, out var p)
+            || p.ValueKind != JsonValueKind.Number || !p.TryGetDouble(out var d) || !double.IsFinite(d))
+            return null;
+        return d;
+    }
+}
