@@ -1,3 +1,8 @@
+### 补充：布局1 滚转刻度显示坡度数字（showReadout 0→1）
+
+- 布局1 `bankScale.parameters` 的 `showReadout` 由 0 改为 **1**（官方 style + test `data` + `data/configs/styles/布局1`）：三角指针内显示坡度绝对值（如 `24`），下方显示正负号（`+` 正常 / `-` 倒飞）；字号/位置沿用旧 0.7.4 经典 `AddBankScale` 的比例（数值 `0.78×`，符号 `1.05×`，位于三角内部）。
+- `EngineBankScaleFeature` 的 `value` / `sign` 单元原本就实现了，无需改代码；只是样式参数关着。此前只开 `showPointer` 时只有三角没有数字；现在两者都开。
+- 验证：720 `est` 预览（bank=24°，`WT_PREVIEW_POI_BEARING=12`）`prims=104`，三角内可见 `24` 与 `+`：`wt8111-research/layout1-poi/poi-12-bankreadout.png`；HUD 已重启（layout1）。
 ### 修复：布局1 滚转刻度三角（bank pointer）不显示
 
 - **原因**：不是代码渲染丢了，而是官方 `configs/styles/布局1/hud-modules.hudmodules` 里 `bankScale.parameters` 写着 `"showPointer": 0, "showReadout": 0`，把三角指针（以及倾角数字/正负号）关掉了；`EngineBankScaleFeature` 一直支持 `showPointer`。1.0 重写时沿用了 0；旧 0.7.4 的 `AddBankScale` 默认是 `showPointer=1`/`showReadout=1`，所以看起来像“三角不见了”。

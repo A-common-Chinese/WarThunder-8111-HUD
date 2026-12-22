@@ -23,7 +23,7 @@
           "feature": "bankScale",
           "parameters": {
             "showPointer": 1,
-            "showReadout": 0
+            "showReadout": 1
           },
           "units": []
         },
