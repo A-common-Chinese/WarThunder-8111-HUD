@@ -8,6 +8,15 @@
 - **原因**：不是代码渲染丢了，而是官方 `configs/styles/布局1/hud-modules.hudmodules` 里 `bankScale.parameters` 写着 `"showPointer": 0, "showReadout": 0`，把三角指针（以及倾角数字/正负号）关掉了；`EngineBankScaleFeature` 一直支持 `showPointer`。1.0 重写时沿用了 0；旧 0.7.4 的 `AddBankScale` 默认是 `showPointer=1`/`showReadout=1`，所以看起来像“三角不见了”。
 - **修复**：布局1（官方 style + test 数据 `data` + `data/configs/styles/布局1`）把 `bankScale.showPointer` 改回 **1**；琥珀色三角指针随坡度沿弧线移动（预览 bank=24° 时在右上方 24° 处）。`showReadout` 仍为 0（不显示数字）；需要数字/正负号可再改 1。
 - **验证**：720 `est` 预览 `WT_PREVIEW_POI_BEARING=12`：`prims=102`，三角指针可见（`wt8111-research/layout1-poi/poi-12-bankptr.png`）；其它姿态元素（俯仰梯/地平线/坡度弧/刻度/标签/FPM/AHRS EST）均正常；未改代码/遥测字段。HUD 已重启（layout1）。
+### 修复：布局1 敌方机场（navEnemy）文字/告警框消失
+
+- **原因**：1.0 引擎导航 `EngineNavigationFeature` 只保留了敌方机场的“行占位”（`EnemyLinePresent`，用于让下面的 navUnits 行距正确），**从未真正输出 `opt.NavEnemy` 文本**；旧版 `HudGeometry.AddNavEnemy` 的绘制只在 legacy 路径。布局1的 navFriendly/navUnits/edgeReturn 都迁移了，`navEnemy` 漏了；日志里 `enemy='AF! ↗ 85.8km'` 一直有值，但 HUD 不画。布局2的 target 导航不走这个 feature，不受影响。
+- **修复**：`EngineNavigationFeature` 新增 `EnemyText` / `EnemyAirfieldAlert` / `WarnColor`，按旧经典 `AddNavEnemy` 输出：
+  - 普通状态：琥珀色 `WarnColor` 左对齐文字（`0.55*px*NavScale` 字号、0.9 alpha），紧跟在 friendly 下一行（+1.55°），`moduleId/source=navEnemy`；
+  - `EnemyAirfieldAlert` 告警：琥珀色闪烁（`NowTicks/300 % 2`）的居中文字 + `Box`（字号 `0.95×`、`lineWidth=0.045*px`，框宽/高沿用旧 `BoxWidthDeg` 公式），闪烁隐藏相位只保留行占位；
+  - 无论是否显示敌方文字，都保留 1.55° 行距；`show_nav` 门控与旧逻辑一致（`showNav ? opt.NavEnemy : ""`）。
+- **接线**：`HudProjectRenderer` 的 nav 分支传 `EnemyText`、`EnemyAirfieldAlert=opt.EnemyAirfieldAlert`、`WarnColor=opt.WarnColor`。
+- **验证**：`selftest` 919 → **921 PASS**（新增：普通敌方机场文字在 friendly 下一行、左对齐、source=navEnemy、navUnits 行距；告警框+文字居中、闪烁隐藏相位不输出 enemy 单元）；720 `warnings` 预览 `prims=122`，右下出现 `AF! ↗ 9.8km` 琥珀色文字（`wt8111-research/layout1-poi/enemy-after.png`）；HUD 已重启（PID 42824，layout1）。无遥测字段/其它布局改动。
 ### 修复：自动选图晚一局 → 全图雷达高度错（改用实时指纹学习；temp replay 不再用于选图）
 
 - **根因（实测对局回放时间线确认）**：`%TEMP%\__temp<aces pid>.wrpl` 虽在开局创建，但头部 `levels/<map>.bin` 到**对局结束**才更新为刚打完的地图。旧实现直接拿它当“当前地图”，于是每个对局都用了**上一局的地图**：21:50–21:57 实际 air_kamchatka 却用 air_mysterious_valley、21:58–22:02 实际 air_vietnam 却用 air_kamchatka、22:03–22:08 实际 air_afghan 却用 air_vietnam、22:09–22:14 实际 air_grand_canyon 却用 air_afghan、22:16–22:21 实际 air_falklands 却用 air_grand_canyon → 所有图的 `terrainAgl`/雷达高度都错。**不是地形栅格或坐标映射错了**；air_afghan 的映射仍有效。

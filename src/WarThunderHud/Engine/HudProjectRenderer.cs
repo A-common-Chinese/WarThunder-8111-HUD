@@ -800,9 +800,11 @@ internal static class HudProjectRenderer
             new EngineNavigationFeature
             {
                 FriendlyText = showNav ? opt.NavFriendly : "",
+                EnemyText = showNav ? opt.NavEnemy : "",
                 Unit1Text = showNav ? opt.NavUnit1 : "",
                 Unit2Text = showNav ? opt.NavUnit2 : "",
                 EnemyLinePresent = showNav && !string.IsNullOrEmpty(opt.NavEnemy),
+                EnemyAirfieldAlert = opt.EnemyAirfieldAlert,
                 EdgeWarning = showEdge && opt.EdgeWarning,
                 EdgeArrow = showEdge ? opt.EdgeArrow : "",
                 ForceTransitVisible = opt.ForceTransitVisible,
@@ -810,6 +812,7 @@ internal static class HudProjectRenderer
                 NavScale = opt.Layout.NavScale, NavOffsetY = opt.Layout.NavOffsetY,
                 Blend = aimBlend,
                 Color = opt.Color, DangerColor = opt.DangerColor,
+                WarnColor = opt.WarnColor,
             }.Collect(new HudFeatureContext
             {
                 Snapshot = new TelemetrySnapshot { Valid = true }, Config = cfg, PxPerDeg = px,

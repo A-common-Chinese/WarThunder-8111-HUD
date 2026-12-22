@@ -16,9 +16,11 @@ namespace WtHud;
 internal sealed class EngineNavigationFeature : IHudFeature
 {
     public string FriendlyText { get; set; } = "";
+    public string EnemyText { get; set; } = "";
     public string Unit1Text { get; set; } = "";
     public string Unit2Text { get; set; } = "";
     public bool EnemyLinePresent { get; set; }
+    public bool EnemyAirfieldAlert { get; set; }
     public bool EdgeWarning { get; set; }
     public string EdgeArrow { get; set; } = "";
     public bool ForceTransitVisible { get; set; }
@@ -29,6 +31,7 @@ internal sealed class EngineNavigationFeature : IHudFeature
     public double NavOffsetY { get; set; }
     public double Blend { get; set; }
     public HudColor Color { get; set; } = new(255, 255, 255);
+    public HudColor WarnColor { get; set; } = new(255, 190, 60);
     public HudColor DangerColor { get; set; } = new(255, 60, 60);
 
     public string Id => "navigation";
@@ -46,7 +49,56 @@ internal sealed class EngineNavigationFeature : IHudFeature
                 FontScale(0.55 * px * NavScale, px), Fade(Color, 0.85), "left", "navFriendly"));
             y += 1.55;
         }
-        if (EnemyLinePresent) y += 1.55;
+        // Enemy airfield readout (layout1 navEnemy): the old engine migration only reserved a row
+        // for it (EnemyLinePresent) and never emitted its text, so it vanished in layout1/1.0.
+        // Match the classic AddNavEnemy: amber left-aligned text, or a blinking amber box when
+        // EnemyAirfieldAlert is active; the row is always reserved so nav units keep their slot.
+        if (!string.IsNullOrEmpty(EnemyText))
+        {
+            bool visible = !EnemyAirfieldAlert || (now / 300) % 2 == 0;
+            if (visible)
+            {
+                if (EnemyAirfieldAlert)
+                {
+                    var enemyFont = 0.55 * px * NavScale * 0.95;
+                    var enemyLine = Math.Max(1.0, 0.045 * px);
+                    var enemyEm = Math.Max(1.8, TextWidthEm(EnemyText));
+                    var enemyWidthPx = Math.Max(enemyFont * 2.0, enemyEm * enemyFont + enemyFont * 0.35);
+                    var enemyWidthDeg = enemyWidthPx / Math.Max(1.0, px);
+                    var enemyHeightDeg = enemyFont * 1.45 / Math.Max(1.0, px);
+                    var amber = Fade(WarnColor, 1.0);
+                    var cyDeg = CenterOffsetYDeg + y;
+                    output.Add(new HudUnit
+                    {
+                        Id = "engine.nav.enemy.box",
+                        Source = "navEnemy",
+                        Role = HudUnitRole.Alert,
+                        Primitive = HudUnitPrimitive.Box,
+                        Placement = new HudUnitPlacement
+                        {
+                            Anchor = HudAnchor.Center,
+                            OffsetXDeg = CenterOffsetXDeg + x + enemyWidthDeg / 2.0,
+                            OffsetYDeg = cyDeg,
+                            WidthDeg = enemyWidthDeg, HeightDeg = enemyHeightDeg,
+                        },
+                        Color = amber,
+                        Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            ["lineWidth"] = HudValue.FromNumber(enemyLine),
+                        },
+                    });
+                    output.Add(Text("engine.nav.enemy.text", x + enemyWidthDeg / 2.0, y, EnemyText,
+                        FontScale(enemyFont, px), amber, "center", "navEnemy"));
+                }
+                else
+                {
+                    output.Add(Text("engine.nav.enemy.text", x, y, EnemyText,
+                        FontScale(0.55 * px * NavScale, px), Fade(WarnColor, 0.9), "left", "navEnemy"));
+                }
+            }
+            y += 1.55;
+        }
+        else if (EnemyLinePresent) y += 1.55;
 
         foreach (var unit in new[] { Unit1Text, Unit2Text })
         {

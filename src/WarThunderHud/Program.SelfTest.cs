@@ -7134,6 +7134,35 @@ public static partial class Program
             && Math.Abs(edgeText.Placement.OffsetXDeg - edgeBox.Placement.OffsetXDeg) < 1e-9
             && Math.Abs(edgeText.Placement.OffsetYDeg - edgeBox.Placement.OffsetYDeg) < 1e-9);
 
+        // ---- layout1 enemy airfield readout: must actually be emitted by the engine nav feature ----
+        var navEnemyCtx = new HudFeatureContext { Snapshot = new TelemetrySnapshot { Valid = true }, Config = new HudConfig(), PxPerDeg = 16 };
+        var navEnemyUnits = new List<HudUnit>();
+        new EngineNavigationFeature { FriendlyText = "AF ↘ 4.0km", EnemyText = "AF! ↗ 8.0km", Unit1Text = "U1", NowTicks = 0 }
+            .Collect(navEnemyCtx, navEnemyUnits);
+        var nf = navEnemyUnits.First(u => u.Id == "engine.nav.friendly");
+        var ne = navEnemyUnits.FirstOrDefault(u => u.Id == "engine.nav.enemy.text");
+        var nu = navEnemyUnits.FirstOrDefault(u => u.Text == "U1");
+        Check("layout1 enemy airfield: amber left-aligned text below friendly; nav units keep their row",
+            ne is not null && ne.Text == "AF! ↗ 8.0km" && ne.Source == "navEnemy"
+            && ne.Data.TryGetValue("align", out var neAlign) && neAlign.AsText() == "left"
+            && Math.Abs(ne.Placement.OffsetXDeg - nf.Placement.OffsetXDeg) < 1e-9
+            && Math.Abs(ne.Placement.OffsetYDeg - nf.Placement.OffsetYDeg - 1.55) < 1e-9
+            && nu is not null && Math.Abs(nu.Placement.OffsetYDeg - ne.Placement.OffsetYDeg - 1.55) < 1e-9);
+        var navAlert = new List<HudUnit>();
+        new EngineNavigationFeature { EnemyText = "AF! ↗ 8.0km", EnemyAirfieldAlert = true, NowTicks = 0 }
+            .Collect(navEnemyCtx, navAlert);
+        var navAlertText = navAlert.FirstOrDefault(u => u.Id == "engine.nav.enemy.text");
+        var navAlertBox = navAlert.FirstOrDefault(u => u.Id == "engine.nav.enemy.box");
+        var navAlertOff = new List<HudUnit>();
+        new EngineNavigationFeature { EnemyText = "AF! ↗ 8.0km", EnemyAirfieldAlert = true, NowTicks = 300 }
+            .Collect(navEnemyCtx, navAlertOff);
+        Check("layout1 enemy airfield alert: blinking boxed text, centred in box; hidden phase emits no enemy unit",
+            navAlertText is not null && navAlertBox is not null
+            && navAlertText.Data.TryGetValue("align", out var naAlign) && naAlign.AsText() == "center"
+            && Math.Abs(navAlertText.Placement.OffsetXDeg - navAlertBox.Placement.OffsetXDeg) < 1e-9
+            && Math.Abs(navAlertText.Placement.OffsetYDeg - navAlertBox.Placement.OffsetYDeg) < 1e-9
+            && !navAlertOff.Any(u => u.Id == "engine.nav.enemy.text" || u.Id == "engine.nav.enemy.box"));
+
         Console.WriteLine("selftest done");
         return Environment.ExitCode;
     }
