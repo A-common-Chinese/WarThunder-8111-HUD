@@ -103,7 +103,9 @@ internal sealed class MapSignatureStore
     private readonly Dictionary<string, string> _byInfo = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _byAirfield = new(StringComparer.Ordinal);
 
-    public int Count => _byInfo.Count + _byAirfield.Count;
+    /// <summary>Distinct learned maps (an entry usually exists in both the info and airfield tables).</summary>
+    public int Count => _byInfo.Values.Concat(_byAirfield.Values)
+        .Distinct(StringComparer.OrdinalIgnoreCase).Count();
 
     private MapSignatureStore(string path, Log log)
     {
