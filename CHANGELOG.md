@@ -1,3 +1,12 @@
+### 新增：新版本游戏自定义视角开关 + 俯仰梯坡度耦合 auto 改视角判定
+
+- **auto 坡度耦合改为按视角判定**：`RollCouplingFor(cfg, CurrentView)` 取代原来的“地图无其它飞机标记→全真”的模式判定。`auto` = 当前在**座舱或机头**视角 → 1.0（俯仰梯随坡度滚转），第三人称/导引头/吊舱 → 0.0；`on` 仍为全开、`off` 仍为全关；旧的手动系数配置仍兼容。每帧随视角切换立即生效（`cal.RollCoupling` 刷新）；启动/换视角/预览同源逻辑。`docs/est-mode.md`、README 已更新说明。
+- **新配置开关（仿 `podViewEnabled` 的视角开关，全局）**：
+  - `viewThirdEnabled` / `viewCockpitEnabled` / `viewNoseEnabled`（默认全开）：控制 WtHud 的 V 键视角循环、直键和自动回退是否包含第三人称/座舱/机头。全开时保持旧序列 第三人称 → 座舱 → 机头；关掉某个后 V 自动跳过；全关兜底保留第三人称；`JumpThird`/`ApplyPodTps` 等直键同样尊重第三人称开关。
+  - `hideInThird`（默认关）：第三人称隐藏 HUD；`HidesHud` 新增第三人称分支，座舱/机头仍各看 `hideInCockpit`/`hideInNose`，吊舱/导引头始终隐藏。
+  - MFD「显示 → 吊舱 / 导引头 / 视角」与「显示开关」子页新增对应行；`L10n` 中英文标签；`mfd-catalog.json` 重新生成（233 entries）；新行追加在显示页末尾以保持既有动态子页行号（layoutTune id 不变）。
+  - 关闭/切换视图导致当前视角不再合法时 `Normalize` 会按允许序列切到下一允许视角并提示（优先回第三人称，第三人称也关掉时按顺序取可用的）。
+- **测试**：`selftest` 910 → **915 PASS**（auto 耦合按视角；V 循环跳过座舱/机头/第三人称；全关兜底；第三人称直键禁用；`hideInThird`；旧序列兼容）；`mfd-catalog` 233 entries；`mfd tree`/官方 MFD 结构测试通过。
 ### 修复：布局1经典字体基准 + 瞄准布局全元素动画（不改 DPI）
 
 - **字体（PULL UP 等）**：布局1 1.0 引擎图元把旧经典的 `0.72*px` 字号直接塞进 `fontScale`，而展示层基数是 `theme.FontSize × DPI 缩放`，导致 PULL UP / SINK RATE / STALL / REDUCE SPEED / 数据块 / 机场距离 / 带子数字等整体偏大 1/0.72≈1.39×，与旧版经典布局1不一致。现统一为**先按主题字号定基准（保留旧经典 0.72/0.55 等相对系数），再走 DPI 缩放**：`EngineStatusFeature` / `EngineAlertFeature` / `EngineLegacyTapeFeature` 的 `fontScale = fontPx/px`；`EngineDataBlockFeature = 0.72×DataBlockScale`；`EngineNavigationFeature` 同 `/px`；`EngineAttitudeFeature` 经典俯仰梯标签、`EngineBankScaleFeature` 弧刻度标签/读数/正负号改回经典比例；PULL UP/SINK RATE 文本现在与盒子/旧经典大小一致（4K 下 em ≈ 0.72×theme×DPI，即 34.5px 而非 48px）。覆盖层 DPI 逻辑保持原样（`dpiScale=1.000`）。

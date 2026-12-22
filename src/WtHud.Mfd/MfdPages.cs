@@ -500,6 +500,12 @@ public static class MfdPages
             Toggle("row.splashEnabled", c => c.SplashEnabled, (c, v) => c.SplashEnabled = v),
             Text("row.playerName", c => c.PlayerName, (c, v) => c.PlayerName = v),
             // 诊断读数统一放 DIAG 页（这里不再重复）
+            // 新版本游戏可自定义 V 键切换哪些经典视角：新增开关放在列表末尾，避免改动已有行号
+            // （layoutTune 动态子页 id 依赖前面的行数）；MfdOfficialLayout 会把它们归入对应子页。
+            Toggle("row.hideThird", c => c.HideInThird, (c, v) => c.HideInThird = v),
+            Toggle("row.viewThirdEnabled", c => c.ViewThirdEnabled, (c, v) => c.ViewThirdEnabled = v),
+            Toggle("row.viewCockpitEnabled", c => c.ViewCockpitEnabled, (c, v) => c.ViewCockpitEnabled = v),
+            Toggle("row.viewNoseEnabled", c => c.ViewNoseEnabled, (c, v) => c.ViewNoseEnabled = v),
         },
     };
 
@@ -1487,4 +1493,3 @@ internal static class DiagState
         return dup.Length == 0 ? "OK" : string.Join(",", dup);
     }
 }
-

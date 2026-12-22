@@ -1441,11 +1441,8 @@ public static partial class Program
         if (!string.IsNullOrEmpty(envPanel)) WtHud.UI.L10n.Panel = envPanel == "zh" ? WtHud.UI.Lang.Zh : WtHud.UI.Lang.En;
         var envScreen = Environment.GetEnvironmentVariable("WT_MFD_SCREEN");
         if (!string.IsNullOrEmpty(envScreen)) WtHud.UI.L10n.Screen = envScreen == "zh" ? WtHud.UI.Lang.Zh : WtHud.UI.Lang.En;
-        // 坡度耦合：auto = 座舱视角开、第三人称关；也可强制开/关
-        var coupling = cfg.RollCouplingMode == "auto"
-            ? 1.0   // 座舱为主的拟真玩法：自动即耦合（普通模式可用“关”）
-            : cfg.RollCouplingMode == "on" ? 1.0
-            : cfg.RollCouplingMode == "off" ? 0.0 : cfg.RollCoupling;
+        // 坡度耦合：auto = 按当前视角判定（座舱/机头 → 1，其它 → 0）；on/off 仍为全开/全关。
+        var coupling = RollCouplingFor(cfg, CurrentView);
         var cal = new HudCalibration { VerticalFovDeg = cfg.VerticalFovDeg, LayoutOffsetYDeg = cfg.LayoutOffsetYDeg, RollCoupling = coupling };
         void ApplyWindowGeometry()
         {
@@ -1881,7 +1878,8 @@ public static partial class Program
                         Console.WriteLine("view key -> aiming layout reset");
                     }
                     ApplyView(PodViewState.Next(CurrentView, cfg.PodViewEnabled, cfg.SeekerViewEnabled,
-                                                cfg.PodViewCount), "V 视角循环");
+                                                cfg.PodViewCount, cfg.ViewThirdEnabled, cfg.ViewCockpitEnabled,
+                                                cfg.ViewNoseEnabled), "V 视角循环");
                 }
 
                 // 导引头 / 吊舱 / 第三人称直键（默认不绑定）：直键幂等 —— 反复按同一视角键不变化；
@@ -1897,7 +1895,8 @@ public static partial class Program
                     if (podEdge || tpsEdge)
                     {
                         bool sameKey = _podViewKeyBinding.SameAs(_tpsViewKeyBinding);
-                        ApplyView(PodViewState.ApplyPodTps(CurrentView, cfg.PodViewEnabled, sameKey, podEdge, tpsEdge),
+                        ApplyView(PodViewState.ApplyPodTps(CurrentView, cfg.PodViewEnabled, sameKey, podEdge, tpsEdge,
+                                                           cfg.ViewThirdEnabled),
                                   sameKey ? "吊舱/第三人称组合键" : (podEdge ? "吊舱直键" : "第三人称直键"));
                     }
                 }
@@ -1910,9 +1909,11 @@ public static partial class Program
                     LogSave(cfg.Save(), "seeker view toggle");
                     if (!cfg.SeekerViewEnabled && CurrentView.Kind == ViewKind.Seeker)
                     {
-                        SetView(ViewState.Third);
-                        Log.Info("导引头视角：关（当前在导引头，已回第三人称）");
-                        opt.ShowNotice("导引头视角：关（已回第三人称）", warn: true);
+                        var fallback = PodViewState.Normalize(ViewState.Third, cfg.PodViewEnabled, cfg.SeekerViewEnabled,
+                            cfg.PodViewCount, cfg.ViewThirdEnabled, cfg.ViewCockpitEnabled, cfg.ViewNoseEnabled);
+                        SetView(fallback);
+                        Log.Info("导引头视角：关（当前在导引头，已切到" + PodViewState.DescribeZh(fallback) + "）");
+                        opt.ShowNotice("导引头视角：关（已切到" + PodViewState.DescribeZh(fallback) + "）", warn: true);
                     }
                     else
                     {
@@ -2139,7 +2140,8 @@ public static partial class Program
             // 总开关关或导引头关导致离开外部相机时，HUD 回第三人称并提示 —— 不能把用户留在黑屏相机里。
             var viewBefore = CurrentView;
             var viewAfter = PodViewState.Normalize(viewBefore, cfg.PodViewEnabled, cfg.SeekerViewEnabled,
-                                                   cfg.PodViewCount);
+                                                   cfg.PodViewCount, cfg.ViewThirdEnabled, cfg.ViewCockpitEnabled,
+                                                   cfg.ViewNoseEnabled);
             if (viewAfter != viewBefore)
             {
                 SetView(viewAfter);
@@ -2154,10 +2156,15 @@ public static partial class Program
                     Log.Info("导引头/吊舱视角已关闭，HUD 回第三人称");
                     opt.ShowNotice("导引头/吊舱视角已关闭：已回第三人称", warn: true);
                 }
+                else
+                {
+                    Log.Info($"视角 {PodViewState.DescribeZh(viewBefore)} 已禁用，自动切到 {PodViewState.DescribeZh(viewAfter)}");
+                    opt.ShowNotice($"视角已切到 {PodViewState.DescribeZh(viewAfter)}", warn: false);
+                }
             }
 
-            // 视角隐藏：导引头/吊舱外部相机总是隐藏；座舱/机头照旧看开关；第三人称显示。
-            bool hiddenByView = PodViewState.HidesHud(CurrentView, cfg.HideInCockpit, cfg.HideInNose);
+            // 视角隐藏：导引头/吊舱外部相机总是隐藏；座舱/机头/第三人称各看自己的隐藏开关。
+            bool hiddenByView = PodViewState.HidesHud(CurrentView, cfg.HideInCockpit, cfg.HideInNose, cfg.HideInThird);
             // 视角隐藏每帧由视角现算，单独写回状态机；地图/记分板/长按由 input-watcher 线程写入。
             // 聚合只看 hideState：多来源叠加时清掉一个不会误放行（issue #2）。
             hideState.Set(HideReason.View, hiddenByView);
@@ -2688,12 +2695,9 @@ public static partial class Program
 
             // Only submit a frame when something actually changed: the API updates at 17-25 Hz
             // while we would otherwise recompose the full 4K surface at 100+ Hz.
-        // 每帧刷新坡度耦合：auto = 地图无其它飞机标记时视为全真（座舱）→ 开
-        var simLike = lastAircraftMarkers == 0;
-        cal.RollCoupling = cfg.RollCouplingMode == "auto"
-            ? (simLike ? 1.0 : 0.0)
-            : cfg.RollCouplingMode == "on" ? 1.0
-            : cfg.RollCouplingMode == "off" ? 0.0 : cfg.RollCoupling;
+        // 每帧刷新坡度耦合：auto = 按当前视角判定 —— 座舱/机头视角启用俯仰梯随坡度滚转，其它视角关。
+        // on / off 仍然是全开 / 全关（不再看地图标记/模式）。
+        cal.RollCoupling = RollCouplingFor(cfg, CurrentView);
 
             // 跟随游戏窗口：覆盖层铺满整屏，只调整 HUD 的中心偏移和角度比例
             if (nowTicks - lastFramePollTicks > 400)
@@ -4753,6 +4757,18 @@ public static partial class Program
         viewKindId = (int)view.Kind;
         viewPodIndex = Math.Max(1, view.PodIndex);
     }
+
+    /// <summary>
+    /// 坡度耦合：auto 现在按<b>当前视角</b>判定 —— 座舱/机头启用俯仰梯随坡度滚转（1），
+    /// 第三人称/导引头/吊舱不耦合（0）。on = 全开，off = 全关；其它值 = 手动系数（旧配置兼容）。
+    /// </summary>
+    internal static double RollCouplingFor(HudConfig cfg, ViewState view) => cfg.RollCouplingMode switch
+    {
+        "auto" => view.Kind is ViewKind.Cockpit or ViewKind.Nose ? 1.0 : 0.0,
+        "on" => 1.0,
+        "off" => 0.0,
+        _ => cfg.RollCoupling,
+    };
 
     /// <summary>应用视角变化；有变化才写日志（视角切换是游戏内事件 → INFO）。</summary>
     private static void ApplyView(ViewState next, string reason)

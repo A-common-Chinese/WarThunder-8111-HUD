@@ -522,7 +522,8 @@ MCP 本身**不调用模型、不保存 API Key、不联网**；多模态识别�
 | `extrapolate` | 速度/高度预测（默认关） | false |
 | `hudVisible` | HUD 总开关 | true |
 | `showPitchLadder` / `showFpm` | 显示俯仰梯 / 飞行矢量 | true / true |
-| `hideInCockpit` / `hideInNose` | 座舱 / 机头视角隐藏 | true / false |
+| `hideInCockpit` / `hideInNose` / `hideInThird` | 座舱 / 机头 / **第三人称**隐藏 | false / false / false |
+| `viewThirdEnabled` / `viewCockpitEnabled` / `viewNoseEnabled` | 启用第三人称 / 座舱 / 机头视角（WtHud 的 V 循环与直键；仿 `podViewEnabled` 的视角开关；新游戏可自定义 V 键视角，按实际开启的视角设置） | true / true / true |
 | `hideOnGround` / `groundHideSpeedKmh` / `groundHideDelayMs` | 地面隐藏 / 判定速度 / 延迟 | true / 5 / 500 |
 | `tapeRadarAltitude` | 高度带优先显示雷达高度（机型支持时） | true |
 | `cursorHoleHalfPx` | 光标洞半径（px，0 = 关闭） | 16 |
@@ -540,7 +541,7 @@ MCP 本身**不调用模型、不保存 API Key、不联网**；多模态识别�
 | `stallKey` / `stallAoaDeg` / `stallAoaByVehicle` | 失速校准键 / 通用阈值 / 每机型校准表 | CTRL+ALT+S / 22 / {} |
 | `enemyAirfieldAlertKm` | 敌机场告警距离（km，0=关闭） | 12 |
 | `friendlySpaaKm` | 友军防空（SPAA）显示距离（km，0=关闭） | 60 |
-| `rollCouplingMode` | 坡度耦合方式：`auto` 自动 / `on` 开 / `off` 关 | auto |
+| `rollCouplingMode` | 坡度耦合方式：`auto` **按当前视角**（座舱/机头 → 开，第三人称/导引头/吊舱 → 关）/ `on` 全开 / `off` 全关 | auto |
 | `pitchSign` | 原生俯仰符号（0=自动判定，±1=强制） | 0 |
 | `aoaWarnDeg` | AOA 告警阈值（度） | 18 |
 | `bingoFuelSeconds` | BINGO 油量阈值（秒） | 180 |

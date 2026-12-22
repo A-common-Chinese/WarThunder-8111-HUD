@@ -74,46 +74,64 @@ public static class PodViewState
     /// 总开关关 → 第三人称；导引头关闭 → 若停在导引头则第三人称；吊舱序号超出数量 → 夹回最后一个。
     /// <para>返回 == 入参表示「不需要动」；调用方据此决定是否提示。</para>
     /// </summary>
-    public static ViewState Normalize(ViewState cur, bool enabled, bool seekerEnabled, int podCount)
+    /// <summary>
+    /// V 循环可用的视角顺序：外部相机（导引头/吊舱，仅总开关开）→ 座舱（若启用）→ 机头（若启用）
+    /// → 第三人称（若启用）。全关时兜底保留第三人称，避免状态机死循环。旧调用（不传新开关）默认全开，
+    /// 因此旧序列 第三人称 → 座舱 → 机头 完全不变。
+    /// </summary>
+    public static List<ViewState> AllowedSequence(bool enabled, bool seekerEnabled, int podCount,
+        bool thirdEnabled = true, bool cockpitEnabled = true, bool noseEnabled = true)
     {
-        // 总开关关闭只收走外部相机（导引头/吊舱）；座舱/机头属于旧序列，必须保留。
-        if (!enabled) return cur.IsPodCamera ? ViewState.Third : cur;
-        if (cur.Kind == ViewKind.Seeker && !seekerEnabled) return ViewState.Third;
+        var seq = new List<ViewState>();
+        if (enabled)
+        {
+            if (seekerEnabled) seq.Add(new ViewState(ViewKind.Seeker, 1));
+            int count = ClampPodCount(podCount);
+            for (int i = 1; i <= count; i++) seq.Add(new ViewState(ViewKind.Pod, i));
+        }
+        if (cockpitEnabled) seq.Add(new ViewState(ViewKind.Cockpit, 1));
+        if (noseEnabled) seq.Add(new ViewState(ViewKind.Nose, 1));
+        if (thirdEnabled || seq.Count == 0) seq.Add(ViewState.Third);
+        return seq;
+    }
+
+    private static int KindRank(ViewKind kind) => kind switch
+    {
+        ViewKind.Seeker => 0,
+        ViewKind.Pod => 1,
+        ViewKind.Cockpit => 2,
+        ViewKind.Nose => 3,
+        _ => 4,
+    };
+
+    public static ViewState Normalize(ViewState cur, bool enabled, bool seekerEnabled, int podCount,
+        bool thirdEnabled = true, bool cockpitEnabled = true, bool noseEnabled = true)
+    {
+        var seq = AllowedSequence(enabled, seekerEnabled, podCount, thirdEnabled, cockpitEnabled, noseEnabled);
         if (cur.Kind == ViewKind.Pod)
-            return new ViewState(ViewKind.Pod, Math.Clamp(cur.PodIndex, 1, ClampPodCount(podCount)));
-        return cur;
+            cur = new ViewState(ViewKind.Pod, Math.Clamp(cur.PodIndex, 1, ClampPodCount(podCount)));
+        if (seq.Contains(cur)) return cur;
+        // 总开关关闭 / 导引头关闭 / 视角开关关闭：
+        // 外部相机与第三人称优先回第三人称（旧行为）；第三人称也被关掉时按循环顺序取下一个允许视角。
+        if (cur.IsPodCamera || cur.Kind == ViewKind.Third)
+        {
+            if (seq.Contains(ViewState.Third)) return ViewState.Third;
+        }
+        ViewState? after = null;
+        foreach (var v in seq)
+            if (KindRank(v.Kind) > KindRank(cur.Kind)) { after = v; break; }
+        return after ?? seq[0];
     }
 
     /// <summary>V 键序列的下一站。</summary>
-    public static ViewState Next(ViewState cur, bool enabled, bool seekerEnabled, int podCount)
+    public static ViewState Next(ViewState cur, bool enabled, bool seekerEnabled, int podCount,
+        bool thirdEnabled = true, bool cockpitEnabled = true, bool noseEnabled = true)
     {
-        if (!enabled)
-        {
-            return cur.Kind switch
-            {
-                ViewKind.Third => new ViewState(ViewKind.Cockpit, 1),
-                ViewKind.Cockpit => new ViewState(ViewKind.Nose, 1),
-                _ => ViewState.Third,
-            };
-        }
-
-        int count = ClampPodCount(podCount);
-        var c = Normalize(cur, enabled: true, seekerEnabled, count);
-        switch (c.Kind)
-        {
-            case ViewKind.Third:
-                return seekerEnabled ? new ViewState(ViewKind.Seeker, 1) : new ViewState(ViewKind.Pod, 1);
-            case ViewKind.Seeker:
-                return new ViewState(ViewKind.Pod, 1);
-            case ViewKind.Pod:
-                return c.PodIndex < count
-                    ? new ViewState(ViewKind.Pod, c.PodIndex + 1)
-                    : new ViewState(ViewKind.Cockpit, 1);
-            case ViewKind.Cockpit:
-                return new ViewState(ViewKind.Nose, 1);
-            default:
-                return ViewState.Third;
-        }
+        var seq = AllowedSequence(enabled, seekerEnabled, podCount, thirdEnabled, cockpitEnabled, noseEnabled);
+        var c = Normalize(cur, enabled, seekerEnabled, podCount, thirdEnabled, cockpitEnabled, noseEnabled);
+        int idx = seq.IndexOf(c);
+        if (idx < 0) idx = 0;
+        return seq[(idx + 1) % seq.Count];
     }
 
     /// <summary>导引头直键：跳到导引头；已在导引头则不变（不退出）。功能关闭时不动。</summary>
@@ -124,8 +142,8 @@ public static class PodViewState
     public static ViewState JumpPodFirst(ViewState cur, bool enabled) =>
         enabled ? new ViewState(ViewKind.Pod, 1) : cur;
 
-    /// <summary>第三人称直键。</summary>
-    public static ViewState JumpThird(ViewState cur) => ViewState.Third;
+    /// <summary>第三人称直键。第三人称被关闭时不动。</summary>
+    public static ViewState JumpThird(ViewState cur, bool thirdEnabled = true) => thirdEnabled ? ViewState.Third : cur;
 
     /// <summary>
     /// 吊舱/第三人称键（<c>Ctrl+V</c> 那种两动作共用一键的情况）：
@@ -135,7 +153,7 @@ public static class PodViewState
     /// </list>
     /// </summary>
     public static ViewState ApplyPodTps(ViewState cur, bool enabled, bool sameKey,
-                                       bool podPressed, bool tpsPressed)
+                                       bool podPressed, bool tpsPressed, bool thirdEnabled = true)
     {
         if (!enabled) return cur;
         bool pressed = podPressed || tpsPressed;
@@ -143,6 +161,8 @@ public static class PodViewState
 
         if (sameKey)
         {
+            if (!thirdEnabled)
+                return cur.Kind == ViewKind.Pod ? cur : new ViewState(ViewKind.Pod, 1);
             return cur.Kind switch
             {
                 ViewKind.Pod => ViewState.Third,
@@ -153,7 +173,7 @@ public static class PodViewState
 
         var next = cur;
         if (podPressed) next = JumpPodFirst(next, enabled);
-        if (tpsPressed) next = JumpThird(next);
+        if (tpsPressed) next = JumpThird(next, thirdEnabled);
         return next;
     }
 
@@ -171,11 +191,12 @@ public static class PodViewState
     /// 该视角是否隐藏 HUD（P1 视角隐藏）：
     /// 导引头/吊舱是外部相机，总是隐藏；座舱/机头照旧看开关；第三人称显示。
     /// </summary>
-    public static bool HidesHud(ViewState view, bool hideInCockpit, bool hideInNose) => view.Kind switch
+    public static bool HidesHud(ViewState view, bool hideInCockpit, bool hideInNose, bool hideInThird = false) => view.Kind switch
     {
         ViewKind.Seeker or ViewKind.Pod => true,
         ViewKind.Cockpit => hideInCockpit,
         ViewKind.Nose => hideInNose,
+        ViewKind.Third => hideInThird,
         _ => false,
     };
 

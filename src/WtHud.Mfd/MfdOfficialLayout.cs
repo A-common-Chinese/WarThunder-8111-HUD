@@ -122,14 +122,14 @@ public static class MfdOfficialLayout
         new() { Id = QuickId, Title = "快捷", Subs = Array.Empty<SubSpec>() },
         new() { Id = DisplayId, Title = "显示", Subs = new[]
         {
-            new SubSpec { Id = "mfdp.display.switches", Title = "显示开关", Rows = new[] { R(E, "row.show_hud"), R(D, "row.hideCockpit"), R(D, "row.hideNose"), R(D, "row.hideGround"), R(D, "row.groundSpeed"), R(D, "row.groundDelay"), R(D, "row.extrapolate"), R(C, "row.aimRmb") } },
+            new SubSpec { Id = "mfdp.display.switches", Title = "显示开关", Rows = new[] { R(E, "row.show_hud"), R(D, "row.hideCockpit"), R(D, "row.hideNose"), R(D, "row.hideThird"), R(D, "row.hideGround"), R(D, "row.groundSpeed"), R(D, "row.groundDelay"), R(D, "row.extrapolate"), R(C, "row.aimRmb") } },
             new SubSpec { Id = "mfdp.display.attitude", Title = "姿态元素", Rows = Rows(E, "row.show_fpm", "row.show_pitch_ladder", "row.show_horizon", "row.show_bank_scale", "row.show_w", "row.show_nose_ref") },
             new SubSpec { Id = "mfdp.display.heading", Title = "航向 · 速度 · 高度", Rows = new[] { R(E, "row.show_heading"), R(E, "row.show_speed"), R(E, "row.show_alt"), R(C, "row.tapeRadar") } },
             new SubSpec { Id = "mfdp.display.fuel", Title = "燃油 · AOA", Rows = new[] { R(E, "row.show_fuel"), R(E, "row.show_aoa"), R(C, "row.aoaIndexer") } },
             new SubSpec { Id = "mfdp.display.data", Title = "数据元素", Rows = Rows(E, "row.show_data_block", "row.show_g", "row.show_mach", "row.show_tas", "row.show_accel", "row.show_vy") },
             new SubSpec { Id = "mfdp.display.nav", Title = "导航与提示", Rows = new[] { R(E, "row.show_nav"), R(E, "row.show_edge"), R(E, "row.show_notice"), R(E, "row.show_splash"), R(DG, "row.mapFlip") } },
             new SubSpec { Id = "mfdp.display.alerts", Title = "告警显示", Rows = Rows(E, "row.show_alert_overspeed", "row.show_alert_aoa", "row.show_alert_stall", "row.show_alert_sinkrate", "row.show_alert_pullup", "row.show_alert_bingo", "row.show_alert_status") },
-            new SubSpec { Id = "mfdp.display.pod", Title = "吊舱 / 导引头", Rows = Rows(D, "row.podViewEnabled", "row.podViewCount", "row.seekerViewEnabled") },
+            new SubSpec { Id = "mfdp.display.pod", Title = "吊舱 / 导引头 / 视角", Rows = Rows(D, "row.podViewEnabled", "row.podViewCount", "row.seekerViewEnabled", "row.viewThirdEnabled", "row.viewCockpitEnabled", "row.viewNoseEnabled") },
             new SubSpec { Id = "mfdp.display.units", Title = "单位制", Rows = new[] { R(D, "row.speedUnit"), R(D, "row.lengthUnit"), R(C, "row.radarAltUnit") } },
             new SubSpec { Id = "mfdp.display.calibration", Title = "姿态与校准", Rows = new[] { R(C, "row.pitchzero"), R(C, "row.rollCoupleMode"), R(C, "row.rollCouple"), R(C, "row.bankSign"), R(C, "row.pitchSign"), R(C, "row.pitchSignRedetect"), R(C, "row.bankTrim"), R(C, "row.fpmTrim") } },
             new SubSpec { Id = "mfdp.display.params", Title = "显示参数", Rows = new[] { R(D, "row.fov"), R(D, "row.yoff"), R(D, "row.ladderOffset"), R(D, "row.holeX"), R(D, "row.holeY"), R(D, "row.hole") } },

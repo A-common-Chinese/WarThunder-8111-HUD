@@ -261,9 +261,13 @@ public static class L10n
         ["unit.imperial"] = ("英尺 / 海里", "ft / NM"),
         ["row.hideCockpit"] = ("座舱隐藏", "HIDE IN COCKPIT"),
         ["row.hideNose"] = ("机头视角隐藏", "HIDE IN NOSE VIEW"),
+        ["row.hideThird"] = ("第三人称隐藏", "HIDE IN THIRD PERSON"),
         ["row.podViewEnabled"] = ("吊舱/导引头", "POD / SEEKER"),
         ["row.podViewCount"] = ("吊舱数量", "POD COUNT"),
         ["row.seekerViewEnabled"] = ("导引头开关", "SEEKER TOGGLE"),
+        ["row.viewThirdEnabled"] = ("启用第三人称", "ENABLE THIRD PERSON"),
+        ["row.viewCockpitEnabled"] = ("启用座舱视角", "ENABLE COCKPIT VIEW"),
+        ["row.viewNoseEnabled"] = ("启用机头视角", "ENABLE NOSE VIEW"),
         ["hint.needPodView"] = ("需先开总开关", "TURN ON POD VIEW"),
         ["row.rollCoupleMode"] = ("坡度耦合方式", "ROLL COUPLING MODE"),
         ["row.rollCouple"] = ("相机随滚转", "ROLL COUPLING"),
@@ -716,7 +720,6 @@ public static class L10n
         ["bingo"] = ("低油量", "BINGO"),
     };
 }
-
 
 
 

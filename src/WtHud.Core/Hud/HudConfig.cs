@@ -167,6 +167,18 @@ public sealed class HudConfig
     /// <summary>导引头快速开关状态（默认开）。关闭后 V 序列里没有导引头，直键也不生效。</summary>
     [JsonPropertyName("seekerViewEnabled")] public bool SeekerViewEnabled { get; set; } = true;
 
+    // ---- 旧经典视角（第三人称 / 座舱 / 机头）开关（全局；新版本游戏可自定义 V 键切换哪些视角）----
+    // 默认全开 = 旧 V 序列 第三人称 → 座舱 → 机头；关掉某个后 WtHud 的 V 循环/直键/自动回退都跳过它。
+
+    /// <summary>启用第三人称视角（默认开）。关闭后 V 循环不包含第三人称。</summary>
+    [JsonPropertyName("viewThirdEnabled")] public bool ViewThirdEnabled { get; set; } = true;
+
+    /// <summary>启用座舱视角（默认开）。关闭后 V 循环不包含座舱。</summary>
+    [JsonPropertyName("viewCockpitEnabled")] public bool ViewCockpitEnabled { get; set; } = true;
+
+    /// <summary>启用机头视角（默认开）。关闭后 V 循环不包含机头。</summary>
+    [JsonPropertyName("viewNoseEnabled")] public bool ViewNoseEnabled { get; set; } = true;
+
     /// <summary>导引头视角直键（.blk: <c>ID_CAMERA_SEEKER</c>），默认不绑定。</summary>
     [JsonPropertyName("seekerViewKey")] public string SeekerViewKey { get; set; } = "";
 
@@ -606,6 +618,9 @@ public sealed class HudConfig
 
     /// <summary>Hide the HUD in the nose / gunner view (V twice). Off by default.</summary>
     [JsonPropertyName("hideInNose")] public bool HideInNose { get; set; }
+
+    /// <summary>Hide the HUD while the third-person view is active. Off by default (old behaviour).</summary>
+    [JsonPropertyName("hideInThird")] public bool HideInThird { get; set; }
 
     /// <summary>Hide the HUD without quitting (same as F10).</summary>
     [JsonPropertyName("hudVisible")] public bool HudVisible { get; set; } = true;

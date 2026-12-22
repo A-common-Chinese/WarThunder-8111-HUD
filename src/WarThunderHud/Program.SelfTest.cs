@@ -4083,7 +4083,7 @@ public static partial class Program
             var quickHud = treeEff[0].Items[0];
             quickHud.SetBool!(new HudConfig(), false);
             Check("mfd tree: second-level display entry resolves switches and quick toggle shares bus state",
-                treeSwitches.Items.Count == 8 && treeSwitches.Items[0].LabelKey == "row.show_hud"
+                treeSwitches.Items.Count == 9 && treeSwitches.Items[0].LabelKey == "row.show_hud"
                 && !WtHud.Bus.HudControlBus.EffectiveBool(WtHud.Bus.HudControlBus.LoadOrCreate(treeDir), "show_hud")
                 && !treeSwitches.Items[0].GetBool!(new HudConfig()));
             var quickClassic = treeEff[0].Items[2];
@@ -7045,6 +7045,44 @@ public static partial class Program
         Check("layout1: aim blend grows bank scale 8.6° → 17.2° and lifts it 0.5°",
             Math.Abs(bankTick0.Placement.OffsetYDeg + 8.6) < 0.01
             && Math.Abs(bankTick1.Placement.OffsetYDeg + 17.2 + 0.5) < 0.01);
+
+        // ---- new-game custom view switches: third/cockpit/nose toggles are like podViewEnabled ----
+        Check("view switches: defaults keep old cycle and allow skipping cockpit/nose/third",
+            new HudConfig() is { ViewThirdEnabled: true, ViewCockpitEnabled: true, ViewNoseEnabled: true, HideInThird: false }
+            && PodViewState.Next(third, false, true, 1, true, false, true) == nose
+            && PodViewState.Next(nose, false, true, 1, true, false, true) == third
+            && PodViewState.Next(cockpit, false, true, 1, true, true, false) == third
+            && PodViewState.Next(nose, false, true, 1, false, true, true) == cockpit
+            && PodViewState.Next(seeker, true, true, 1, false, true, true) == pod1
+            && PodViewState.Next(pod1, true, true, 1, false, false, true) == nose
+            && PodViewState.Next(nose, true, false, 1, false, false, true) == pod1);
+        Check("view switches: normalize leaves a disabled view for the next allowed one",
+            PodViewState.Normalize(cockpit, false, true, 1, true, false, true) == nose
+            && PodViewState.Normalize(third, false, true, 1, false, true, true) == cockpit
+            && PodViewState.Normalize(seeker, false, true, 1, false, true, true) == cockpit
+            && PodViewState.Normalize(nose, false, true, 1, true, true, false) == third
+            && PodViewState.Normalize(seeker, false, true, 1, false, false, false) == third
+            && PodViewState.Next(third, false, false, 1, false, false, false) == third);
+        Check("view switches: direct third key inert when third is disabled",
+            PodViewState.JumpThird(cockpit, false) == cockpit && PodViewState.JumpThird(third, false) == third
+            && PodViewState.JumpThird(cockpit, true) == third
+            && PodViewState.ApplyPodTps(cockpit, true, false, false, true, false) == cockpit);
+        Check("view hide: hideInThird hides only third-person; cockpit/nose/pod unchanged",
+            PodViewState.HidesHud(third, false, false) == false
+            && PodViewState.HidesHud(third, false, false, true) == true
+            && PodViewState.HidesHud(cockpit, true, false, true) == true
+            && PodViewState.HidesHud(cockpit, false, false, true) == false
+            && PodViewState.HidesHud(nose, false, true, false) == true
+            && PodViewState.HidesHud(seeker, false, false, false) == true);
+        Check("roll coupling auto is view-based: cockpit/nose on, third/pod off; on/off unchanged",
+            Math.Abs(WtHud.Program.RollCouplingFor(new HudConfig { RollCouplingMode = "auto" }, cockpit) - 1.0) < 1e-9
+            && Math.Abs(WtHud.Program.RollCouplingFor(new HudConfig { RollCouplingMode = "auto" }, nose) - 1.0) < 1e-9
+            && Math.Abs(WtHud.Program.RollCouplingFor(new HudConfig { RollCouplingMode = "auto" }, third)) < 1e-9
+            && Math.Abs(WtHud.Program.RollCouplingFor(new HudConfig { RollCouplingMode = "auto" }, pod1)) < 1e-9
+            && Math.Abs(WtHud.Program.RollCouplingFor(new HudConfig { RollCouplingMode = "auto" }, seeker)) < 1e-9
+            && Math.Abs(WtHud.Program.RollCouplingFor(new HudConfig { RollCouplingMode = "on" }, third) - 1.0) < 1e-9
+            && Math.Abs(WtHud.Program.RollCouplingFor(new HudConfig { RollCouplingMode = "off" }, cockpit)) < 1e-9
+            && Math.Abs(WtHud.Program.RollCouplingFor(new HudConfig { RollCouplingMode = "manual", RollCoupling = 0.35 }, cockpit) - 0.35) < 1e-9);
 
         Console.WriteLine("selftest done");
         return Environment.ExitCode;
