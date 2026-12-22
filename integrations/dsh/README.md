@@ -1,6 +1,6 @@
 # WtHud × DeepSeek Harness（`@wthud/dsh-mcp`）
 
-本目录是 WtHud 的 **DSH MCP 接入**，现已整理为可发布的 npm bundle：**`@wthud/dsh-mcp@1.0.0-rc.3`**（与 WtHud `1.0.0-rc.3` 同批发布，Pre-release）。
+本目录是 WtHud 的 **DSH MCP 接入**，现已整理为可发布的 npm bundle：**`@wthud/dsh-mcp@1.0.0-rc.3`**（与 WtHud `1.0.0-rc.3` 同批发布，Pre-release；**已发布到 npm，`next` 标签指向 rc.3，`latest` 仍为 rc.2**）。
 
 ## 目录
 

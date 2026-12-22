@@ -4,6 +4,7 @@
 
 - 版本：`1.0.0-rc.3`（tag `v1.0.0-rc.3`；Pre-release，不覆盖 stable 更新通道）。
 - 主要新增：见 `RELEASE_NOTES_v1.0.0-rc.3.md`。
+- npm：`@wthud/dsh-mcp@1.0.0-rc.3` 已发布（`next` 标签；`latest` 仍 rc.2）；发布使用 browser 2FA（EOTP web auth）。
 
 ## rc.3 — MCP 表达式辅助：eval_expression、render_preview fixture、guide 重写
 

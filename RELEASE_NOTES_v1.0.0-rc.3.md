@@ -50,7 +50,7 @@
 - **内部**：`TelemetryParser` 从 `WarThunderHud` 移到 `WtHud.Core`（同命名空间），运行时与 MCP 共用同一解析器。
 - **实测**：`eval_expression("fmt(throttle1.state,0)+'%'", full)` → `96%`；`gMeterMax.indicators` full → `7.8`、modern → `Missing`；MCP 草稿用新字段渲染 `full` → `THR 96% / GMAX 7.8 / SWEEP 35 / AMMO 510`，`modern` → `0.0 / 空 / 0`，`default` 新字段 Missing。
 - **DSH 插件**：`@wthud/dsh-mcp` 版本同步 `1.0.0-rc.3`；README/DETAIL 更新为 17 工具；`scripts/mcp-smoke.py` 扩到 **36/36 PASS**。离线安装用本 Release 的 `wthud-dsh-mcp-1.0.0-rc.3.tgz`（或 `plugin_manager install_bundle` 指向该绝对路径）。
-  - **npm 状态**：本机 npm 登录已失效（`npm whoami` → 401），本次**未执行 `npm publish`**；`next` 标签请以 npm 页面为准，或直接用 tgz。维护者登录后：`cd integrations/dsh/wthud-mcp && npm publish --access public --tag next`。
+  - **npm 已发布**：`@wthud/dsh-mcp@1.0.0-rc.3` → https://www.npmjs.com/package/@wthud/dsh-mcp 。`next` 标签已指向 `1.0.0-rc.3`；`latest` 仍为 `1.0.0-rc.2`，安装请固定版本或使用 `@next`。registry tarball 与 Release 附件 `wthud-dsh-mcp-1.0.0-rc.3.tgz` 逐字节一致（SHA-256 `7AA4AEEC65C0D07F16A215980B6206595018EC1FCBF56B96F0FAA76E8F0C3806`；shasum `dc5d92737f0f3bcbe888601ab1206fc012c14d49`；integrity `sha512-3WQgDpyruYAe3l9KNl8UGKK6T9yyi7y5byAyPJVjIJBrcq19ImxtaMuTSyRPokwRIi4ICC6vdP0QCNQsut5ZEQ==`）。发布经 `acc2007` 浏览器 2FA（EOTP web auth）授权；`npm publish` 返回 202 异步处理，约 2 分钟后可在 registry 查到。
 
 ## 3. FFR-41MR：构型提示重做 + 燃油环低续航告警
 
