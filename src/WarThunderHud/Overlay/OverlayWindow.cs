@@ -335,14 +335,10 @@ public sealed class OverlayWindow : IDisposable
             var dpi = NativeMethods.GetDpiForWindow(_hwnd);
             if (dpi == 0) dpi = 96;
             var scale = 96f / dpi;
-            // The swap-chain buffers are physical pixels (3840x2160 at 150% on a 4K display),
-            // while a composition visual's content size is interpreted in DIPs.  Without the
-            // inverse DPI transform the whole HUD is drawn 1.5x too large (fonts/tapes huge,
-            // right/bottom clipped, aim-layout animation appears to fly off-screen).  Scale the
-            // visual by 96/dpi so one swap-chain pixel maps to exactly one physical pixel;
-            // at 100% this is the identity transform.
-            _visual!.SetTransform(Matrix3x2.CreateScale(scale));
-            DpiScale = scale;
+            // 实测：CreateTargetForHwnd 在 per-monitor aware 进程里按物理像素工作，
+            // 再做 96/dpi 反缩放反而把内容缩到左上角，所以保持 1:1。
+            _visual!.SetTransform(Matrix3x2.Identity);
+            DpiScale = 1f;
         }
         catch (Exception ex)
         {
@@ -511,6 +507,7 @@ public sealed class OverlayWindow : IDisposable
         }
     }
 }
+
 
 
 
