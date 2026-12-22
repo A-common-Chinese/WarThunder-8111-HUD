@@ -1,3 +1,8 @@
+### 布局2 同步：POI 方向指示器
+
+- 把 `poiIndicator`（与布局1同一个 `EnginePoiIndicatorFeature`、同一组默认参数 `halfHeightDeg=5.5 / maxOffsetDeg=35 / lineWidth=1.3`）加入官方 `configs/styles/布局2` 与 test 数据 `configs/styles/布局2`：模块 32→**33**、placements 32→**33**，placement `middle.center` order 0 enabled；README 更新（“包含”列表 + 33/33）。
+- 布局2 的 `uiScale: 0.65` 下按同一 HUD 度坐标缩放；竖线颜色同样用主题 `warnColor`（琥珀）；`WT_PREVIEW_POI_BEARING=12` 预览通过（project=33/33，竖线在中心右侧 12° 位置，线长/粗细随 uiScale 同比缩小），截图 `wt8111-research/layout1-poi/layout2-poi-12.png`。
+- 不改布局2其它元素/动画/颜色；未新增遥测字段（仍 210/9 组）；`selftest` 917 PASS 不变；`mcp-smoke` 41/41 不变。
 ### 新增：布局1 POI 方向指示器（激活 POI 时显示的方位竖线）
 
 - **新布局1模块 `poiIndicator`**（feature：`EnginePoiIndicatorFeature`）：POI 激活时在 HUD 中心区域画一条竖线，横向偏移 = POI 相对机头的方位角（度，+右 / -左）；**竖线在正中间 = 机头对准 POI**；没有 POI 时不显示。默认 `halfHeightDeg=5.5`（上下总长 11°）、`maxOffsetDeg=35`、`lineWidth=1.3`，可在布局1的 `hud-modules.hudmodules` 的 `poiIndicator.parameters` 调整；超出 ±35° 时贴边并在上方画一个小箭头指示方向；颜色暂用 `warnColor`（琥珀）以区别于绿色俯仰梯。

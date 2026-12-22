@@ -9,6 +9,8 @@
 - `uiScale: 0.65`，1280×720 设计基准，4K 等比放大；
 - 三环仪表：AOA（-10..30°）/ IAS（0..1600 km/h）/ FUEL（剩余油量比例 + `hh:mm` 油量时间）；
 - 击落播报 `target.splash`（SPLASH / 击落）；
+- **POI 方向指示器** `poiIndicator`（与布局1同一个 feature/参数）：激活 POI 时中心区域显示竖线，横向=POI 相对机头方位，居中=机头对准；±35° 外贴边+箭头；无 POI 时隐藏；
+
 - 瞄准模式（`Z` / 按住右键）：航向/坡度/W 上移 7°，俯仰梯下移 5°，左右条带与数据块外移 7°，
   三环下移 4°，击落播报上移 7°；
 - 俯仰梯裁剪带（720p y≈195..551，对应参考图红线）、±90° 范围、机头基准线在 A/H 内侧；
@@ -47,4 +49,4 @@ CLI：`WtHud.Editor.exe --import-layout <本风格文件夹> --dir <数据目录
 2. 或编辑器：`文件 → 导入布局…` 选择本文件夹整套导入（或分别选择单文件）；
 3. 不要与旧版 `hud-layout.json` 混放；1.0 目录里有 `.hudlayout` 时以工程模式为准。
 
-来源：`examples/target-hud-approx`（校验：`placements=30 modules=30 missing=0 errors=0`）。
+来源：`examples/target-hud-approx`；布局2加入 POI 方向指示器后为 `placements=33 modules=33`（同一 feature `poiIndicator` 与布局1共享）。
