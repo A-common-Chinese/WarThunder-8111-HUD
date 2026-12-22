@@ -268,6 +268,7 @@ public static class L10n
         ["row.viewThirdEnabled"] = ("启用第三人称", "ENABLE THIRD PERSON"),
         ["row.viewCockpitEnabled"] = ("启用座舱视角", "ENABLE COCKPIT VIEW"),
         ["row.viewNoseEnabled"] = ("启用机头视角", "ENABLE NOSE VIEW"),
+        ["row.hudFps"] = ("HUD 刷新率", "HUD FRAME RATE"),
         ["hint.needPodView"] = ("需先开总开关", "TURN ON POD VIEW"),
         ["row.rollCoupleMode"] = ("坡度耦合方式", "ROLL COUPLING MODE"),
         ["row.rollCouple"] = ("相机随滚转", "ROLL COUPLING"),
@@ -720,7 +721,6 @@ public static class L10n
         ["bingo"] = ("低油量", "BINGO"),
     };
 }
-
 
 
 

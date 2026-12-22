@@ -506,6 +506,9 @@ public static class MfdPages
             Toggle("row.viewThirdEnabled", c => c.ViewThirdEnabled, (c, v) => c.ViewThirdEnabled = v),
             Toggle("row.viewCockpitEnabled", c => c.ViewCockpitEnabled, (c, v) => c.ViewCockpitEnabled = v),
             Toggle("row.viewNoseEnabled", c => c.ViewNoseEnabled, (c, v) => c.ViewNoseEnabled = v),
+            // 性能：HUD 覆盖层刷新率上限（10–60 Hz；瞄准动画至少 60 Hz）。30→20 可省约 1/3 重建/提交。
+            Number("row.hudFps", c => Math.Clamp(c.HudFps, 10, 60),
+                (c, v) => c.HudFps = Math.Clamp((int)v, 10, 60), 5, 10, 60, "fps"),
         },
     };
 

@@ -514,6 +514,7 @@ MCP 本身**不调用模型、不保存 API Key、不联网**；多模态识别�
 | `speedUnit` | 速度单位：0 = km/h，1 = 节（**只影响显示与输入**） | 0 |
 | `lengthUnit` | 高度/距离单位：0 = 米/公里，1 = 英尺/海里（只影响显示与输入） | 0 |
 | `verticalFovDeg` | 垂直视场角（角度→像素换算） | 43 |
+| `hudFps` | HUD 覆盖层刷新率上限（10–60 Hz；瞄准过渡动画至少 60 Hz）；卡顿时可调到 20–24 降 CPU/合成开销 | 30 |
 | `layoutOffsetYDeg` | HUD 整体垂直偏移（度） | 1.8 |
 | `pitchZeroDeg` | 俯仰零位 | 0 |
 | `bankSign` / `bankTrimDeg` | 坡度方向 / 微调 | 1 / 0 |

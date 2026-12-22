@@ -635,6 +635,12 @@ public sealed class HudConfig
     /// <summary>开发调试：强制显示全部 HUD 元素（忽略显示开关/隐藏状态）。默认关。</summary>
     [JsonPropertyName("debugShowAll")] public bool DebugShowAll { get; set; }
 
+    /// <summary>
+    /// HUD 覆盖层刷新率上限（Hz，10–60，默认 30）。降低可减少每帧 HUD 重建/提交的 CPU 与合成开销；
+    /// 瞄准布局过渡动画仍会自动提速到至少 60 Hz。
+    /// </summary>
+    [JsonPropertyName("hudFps")] public int HudFps { get; set; } = 30;
+
     [JsonPropertyName("configDebug")] public bool ConfigDebug { get; set; }
 
     /// <summary>How much of the aircraft roll the camera performs (0 = horizon-stabilised chase cam).</summary>

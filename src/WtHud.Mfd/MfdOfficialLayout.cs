@@ -132,7 +132,7 @@ public static class MfdOfficialLayout
             new SubSpec { Id = "mfdp.display.pod", Title = "吊舱 / 导引头 / 视角", Rows = Rows(D, "row.podViewEnabled", "row.podViewCount", "row.seekerViewEnabled", "row.viewThirdEnabled", "row.viewCockpitEnabled", "row.viewNoseEnabled") },
             new SubSpec { Id = "mfdp.display.units", Title = "单位制", Rows = new[] { R(D, "row.speedUnit"), R(D, "row.lengthUnit"), R(C, "row.radarAltUnit") } },
             new SubSpec { Id = "mfdp.display.calibration", Title = "姿态与校准", Rows = new[] { R(C, "row.pitchzero"), R(C, "row.rollCoupleMode"), R(C, "row.rollCouple"), R(C, "row.bankSign"), R(C, "row.pitchSign"), R(C, "row.pitchSignRedetect"), R(C, "row.bankTrim"), R(C, "row.fpmTrim") } },
-            new SubSpec { Id = "mfdp.display.params", Title = "显示参数", Rows = new[] { R(D, "row.fov"), R(D, "row.yoff"), R(D, "row.ladderOffset"), R(D, "row.holeX"), R(D, "row.holeY"), R(D, "row.hole") } },
+            new SubSpec { Id = "mfdp.display.params", Title = "显示参数", Rows = new[] { R(D, "row.fov"), R(D, "row.yoff"), R(D, "row.ladderOffset"), R(D, "row.holeX"), R(D, "row.holeY"), R(D, "row.hole"), R(D, "row.hudFps") } },
             new SubSpec { Id = "mfdp.display.fx", Title = "显示效果", Rows = new[] { R(D, "row.configDebug"), R(D, "row.playerName"), R(DG, "row.debugShowAll") } },
             new SubSpec { Id = "mfdp.display.panel", Title = "面板与语言", Rows = Rows(P, "row.inkColor", "row.accentColor", "row.mfdScale", "row.mfdCompact", "lang.panel", "lang.screen", "lang.alerts", "lang.follow", "lang.reset") },
         } },

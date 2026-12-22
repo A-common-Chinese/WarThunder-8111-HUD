@@ -7084,6 +7084,14 @@ public static partial class Program
             && Math.Abs(WtHud.Program.RollCouplingFor(new HudConfig { RollCouplingMode = "off" }, cockpit)) < 1e-9
             && Math.Abs(WtHud.Program.RollCouplingFor(new HudConfig { RollCouplingMode = "manual", RollCoupling = 0.35 }, cockpit) - 0.35) < 1e-9);
 
+        Check("perf: hudFps defaults to 30 and caps idle loop; aim transition keeps >=60 Hz",
+            new HudConfig().HudFps == 30
+            && Math.Abs(WtHud.Program.HudFrameBudget(new HudConfig(), false) - 1.0 / 30.0) < 1e-9
+            && Math.Abs(WtHud.Program.HudFrameBudget(new HudConfig { HudFps = 20 }, false) - 1.0 / 20.0) < 1e-9
+            && Math.Abs(WtHud.Program.HudFrameBudget(new HudConfig { HudFps = 20 }, true) - 1.0 / 60.0) < 1e-9
+            && Math.Abs(WtHud.Program.HudFrameBudget(new HudConfig { HudFps = 60 }, true) - 1.0 / 60.0) < 1e-9
+            && Math.Abs(WtHud.Program.HudFrameBudget(new HudConfig { HudFps = 5 }, false) - 1.0 / 10.0) < 1e-9);
+
         // ---- layout1 POI direction indicator: relative bearing from map coords + vertical line ----
         Check("poi bearing: north/east/south/west and heading-relative (0 = nose on POI)",
             WtHud.Program.PoiRelativeBearingDeg(0.5, 0.5, 0.5, 0.4, 0) is double pbn && Math.Abs(pbn) < 0.01

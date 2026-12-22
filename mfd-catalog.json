@@ -776,6 +776,22 @@
       "enabledWhen": null
     },
     {
+      "key": "page.display.row.hudFps.29",
+      "pageId": "page.display",
+      "labelKey": "row.hudFps",
+      "labelText": null,
+      "kind": "Number",
+      "unit": "fps",
+      "step": 5,
+      "min": 10,
+      "max": 60,
+      "choices": null,
+      "bindingKey": "page.display.row.hudFps.29",
+      "actionId": null,
+      "subPageId": null,
+      "enabledWhen": null
+    },
+    {
       "key": "page.formationTune.row.role.0",
       "pageId": "page.formationTune",
       "labelKey": "row.role",
@@ -3837,6 +3853,7 @@
     "page.display.row.viewThirdEnabled.26",
     "page.display.row.viewCockpitEnabled.27",
     "page.display.row.viewNoseEnabled.28",
+    "page.display.row.hudFps.29",
     "page.formationTune.row.role.0",
     "page.formationTune.row.formation.1",
     "page.formationTune.row.formationOnly.2",

@@ -1,3 +1,10 @@
+### 性能：可调 HUD 刷新率 `hudFps` + 瞄准动画降频（90→60 Hz）
+
+- **实测（`WtHud.exe overlay --perf`，布局1，3840×2160，F-35 战斗中）**：`build ≈ 7.4–7.7 ms`、`draw ≈ 0.6–0.7 ms`、`present ≈ 0.1–0.26 ms`、`loop ≈ 25–34 ms`、`fps ≈ 30–39`（含瞄准过渡 60 Hz）。**CPU 的 HUD 重建（build）是主要耗时**；D2D 绘制/提交本身很小（DWM 最终合成 GPU 开销不在这几个数里）。
+- **新增 `hudFps`**（10–60，默认 30）：HUD 循环普通状态按此上限；`HudFrameBudget(cfg, aimAnimating)` 统一计算；瞄准布局 0.28 s 过渡动画从 90 Hz 降到至少 60 Hz（上限仍 90），减少按住右键/按 Z 时的重建与合成压力。设为 20–24 可把 build CPU 降到约 2/3–4/5；低于 60 不影响瞄准动画平滑（仍 60 Hz）。
+- **MFD**：显示 → 显示参数 新增 `HUD 刷新率`（`row.hudFps`，步进 5 fps，10–60）；L10n 中英文；`mfd-catalog.json` 重新生成 234 entries；`HudConfig.HudFps` 默认 30，旧配置缺省即 30。
+- **测试**：`selftest` 918 → **919 PASS**（hudFps 默认 30、20→1/20、aim 20→1/60、60→1/60、下限 10）；`mcp-smoke` 41/41；实机 perf 日志见 `wt-hud-test/data/wthud-overlay.log`（当前 overlay 以 `--perf` 运行）。
+- 后续可选：若降到 20 fps 仍在 2K 掉帧，优先怀疑 DWM 全屏透明合成/GPU 或其它覆盖层；可再做 `hudRenderScale`（降低覆盖层内部分辨率）或裁剪覆盖层区域。
 ### 修复：布局1 RETURN（返回战区）文字错位
 
 - **根因**：`EngineNavigationFeature.Text()` 把文本对齐硬编码为 `"left"`，忽略了调用方传入的 `align`；`edgeReturn` 的 `RETURN ↗` 按居中盒子排版（盒子中心 = HUD 中心），文字却从中心开始左对齐绘制，所以整体向右偏了约半个标签宽。

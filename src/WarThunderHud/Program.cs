@@ -2951,9 +2951,9 @@ public static partial class Program
                     Console.WriteLine($"      nav({gridDebug}) grid={opt.GridText} friendly='{opt.NavFriendly}' enemy='{opt.NavEnemy}' edge={opt.EdgeWarning}");
             }
 
-            // Only spin fast while the aiming layout is animating; otherwise a 30 Hz loop is
-            // plenty because the API itself only delivers 17-25 frames per second.
-            frameBudget = Math.Abs(zoomTarget - zoomBlend) > 0.005 ? 1.0 / 90.0 : 1.0 / 30.0;
+            // Only spin fast while the aiming layout is animating; otherwise respect the
+            // user's HUD refresh cap (hudFps, default 30; API delivers 17-25 fps).
+            frameBudget = HudFrameBudget(cfg, Math.Abs(zoomTarget - zoomBlend) > 0.005);
 
             // frame pacing: a 1 ms Thread.Sleep rounds up to the 15.6 ms timer tick and
             // pins the overlay to ~40 fps, so sleep only for coarse waits and spin the rest.
@@ -4775,6 +4775,16 @@ public static partial class Program
         "off" => 0.0,
         _ => cfg.RollCoupling,
     };
+
+    /// <summary>
+    /// HUD 循环帧间隔：普通状态按 hudFps（10–60，默认 30）；瞄准布局过渡动画至少 60 Hz，
+    /// 上限 90 Hz。降低 hudFps 可明显减少每帧 HUD 重建的 CPU 占用。
+    /// </summary>
+    internal static double HudFrameBudget(HudConfig cfg, bool aimAnimating)
+    {
+        int fps = Math.Clamp(cfg.HudFps, 10, 60);
+        return 1.0 / (aimAnimating ? Math.Min(90, Math.Max(60, fps)) : fps);
+    }
 
     /// <summary>
     /// POI 相对机头的水平方位角（度，+右 / -左，0 = 机头正对 POI）。
