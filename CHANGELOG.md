@@ -1,3 +1,10 @@
+### 修复：4K/150% 缩放下覆盖层整体放大 1.5×（布局1字体异常、瞄准布局/动画飞出屏幕）
+
+- **根因**：覆盖层交换链缓冲按物理像素（4K 3840×2160）创建，而 DirectComposition 视觉按 DIP 解释内容尺寸；`ApplyDpiScale` 之前无条件 `SetTransform(Identity)`，在 150% 缩放显示器上内容被放大 1.5×并以左上角为原点扩张 → 字体/刻度盘整体偏大、右侧高度带与下方数据块被裁掉；按 Z / 右键进入瞄准布局时元素继续按放大坐标移动，看起来像“瞄准动画坏了”。
+- **修复**：`OverlayWindow.ApplyDpiScale` 改为 `_visual.SetTransform(Matrix3x2.CreateScale(96/dpi))`，令 1 交换链像素 = 1 物理像素（100% 缩放时为恒等变换）；`DpiScale` 日志记录实际缩放（4K 150% → 0.667）。
+- **验证（air_afghan，F-16C，3840×2160@150%）**：修复后实机截图与 3840×2160 预览一致：速度带/俯仰梯/高度带/数据块完整居中、字体大小与预览相同；Z 切换瞄准布局后 tapes 外移、俯仰梯展开正常，无裁切/飞出；`[agl-flow] initial source=terrain`、`errors=0` 正常；`selftest` 907 PASS。前后对照截图：`wt8111-research/layout1-dpi/{before-1.5x-clipped,after-est,after-aim}.png`。
+- 说明：这是覆盖层 DPI 变换问题，与布局1样式文件无关（应用后的 layout1 与官方 style 仅 bus/name 及数值归一化差异）；100%/125% 缩放同理按 96/dpi 工作。
+
 ### 高度告警数据流收敛为单一“有效 AGL”变量（post-rc.3）
 
 - **单一变量**：`TelemetrySnapshot.EffectiveAglM` + `AglSource`，每帧由 `EffectiveAglResolver` 解析：真实 `radio_altitude`（按 `radarAltUnit` 换算为米）优先 → 真实雷达消失后**保持最后雷达值 400 ms** → 离线模块 `terrainAgl` → Missing；换机型或无效帧重置保持，避免旧机高度泄漏与来源台阶抖动。
