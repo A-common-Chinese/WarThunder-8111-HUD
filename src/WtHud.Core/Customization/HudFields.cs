@@ -82,6 +82,11 @@ public static class HudFields
             ["poiX"] = s => Nullable(s.PoiX),
             ["poiY"] = s => Nullable(s.PoiY),
             ["poiValid"] = s => HudValue.FromBool(s.PoiX.HasValue && s.PoiY.HasValue),
+            ["terrainElevation"] = s => Nullable(s.TerrainElevationM),
+            ["terrainAgl"] = s => Nullable(s.TerrainAglM),
+            ["agl"] = s => s.RadioAltM is double ra ? HudValue.FromNumber(ra) : Nullable(s.TerrainAglM),
+            ["aglSource"] = s => s.RadioAltM.HasValue ? HudValue.FromText("radio")
+                : s.TerrainAglM.HasValue ? HudValue.FromText("terrain") : HudValue.Missing,
         };
 
         // ---- /state aliases for duplicated concepts (existing legacy names remain) ----

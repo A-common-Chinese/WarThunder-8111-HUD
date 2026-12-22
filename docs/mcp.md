@@ -86,7 +86,7 @@ DSH 的 MCP 客户端会先探测再连接；`failOnStartupError: true` 时 MCP 
 |---|---|
 | `get_guide` | 完整工作流、工程结构、图元/表达式示例、限制 |
 | `list_styles` | 可用基底：`布局2`、`empty`（以及本地 1.0 风格） |
-| `get_catalog` | 图元/角色/锚点、placement 字段、遥测字段（206 个 / 9 组，`fieldReference` 含 raw/unit/group/desc；含地图 POI `poiX/poiY/poiValid`）、布局2模块与 data 键示例 |
+| `get_catalog` | 图元/角色/锚点、placement 字段、遥测字段（210 个 / 9 组，`fieldReference` 含 raw/unit/group/desc；含地图 POI `poiX/poiY/poiValid` 与可选离线地图模块的地形字段 `terrainElevation/terrainAgl/agl/aglSource`）、布局2模块与 data 键示例 |
 | `create_draft` | 创建草稿：`base=layout2`（默认）/`empty`/本地 1.0 风格；可选 `name` |
 | `list_drafts` | 列出草稿 |
 | `get_draft_summary` | placements（含 aim）、模块清单、校验错误、参考图、最近预览 |
@@ -158,13 +158,13 @@ python scripts\mcp-smoke.py
 - `initialize`、`tools/list`（17 工具、inputSchema）、`get_guide`（含 `eval_expression`/点后缀/字段对照表说明）、`get_catalog`、`list_styles`
 - layout2 草稿、参考图导入/读取（图片内容）、summary、validate、按 id 读取模块
 - `apply_json_patch` 数值修改；非法 patch 回滚；启用 `navEnemy` 被策略拒绝
-- `get_catalog` 的 206 字段 / 9 组 / `fieldReference` 校验（含 `poiX` 的原始输出）；`eval_expression` 在 `full`/`modern` 下的数值、Missing、编译错误、POI 坐标（full 有值、modern Missing）；`render_preview` 默认 `fixture=full` 与 `fixture=modern`
+- `get_catalog` 的 210 字段 / 9 组 / `fieldReference` 校验（含 `poiX` 与 `terrainAgl` 的原始输出）；`eval_expression` 在 `full`/`modern` 下的数值、Missing、编译错误、POI 坐标、地形 AGL/source（full 有样例、modern Missing）；`render_preview` 默认 `fixture=full` 与 `fixture=modern`
 - `render_preview(est/aim)`、`compare_reference`（并排 + overlay）
 - `empty` 基底 + 通过 patch 新增 `Circle` unit 模块/placement + 预览
 - `export_draft` 文件夹与 `.wthudpkg`
 - `apply_draft` 未确认拒绝；`confirm:true` 写入临时 data、生成备份、保留 `hud-config.json`
 
-当前结果：**39/39 PASS**（在 36 项基础上新增 POI：`fieldReference` 含 `poiX` 1 项、`eval_expression` full 有值 / modern Missing 2 项）。
+当前结果：**41/41 PASS**（在 36 项基础上新增 POI 3 项 + 地形 AGL 2 项）。
 DSH 实机：当前 `desktop` profile 已连接 `wthud`，本会话实际调用 `list_styles`、`create_draft`、`import_reference`（返回图片）、`render_preview`（返回图片）、`compare_reference`（返回并排图）均成功。
 
 其它回归：`WtHud.exe selftest` 896 PASS；WtHud 编辑器/HUD 未受 MCP 改动影响（MCP 独立项目、独立发布目录）。

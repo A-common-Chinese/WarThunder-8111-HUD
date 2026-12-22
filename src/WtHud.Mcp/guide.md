@@ -312,14 +312,15 @@
 
 ## 5. 字段与表达式
 
-### 5.1 字段目录（206 个变量名，9 个分组）
+### 5.1 字段目录（210 个变量名，9 个分组）
 
-- `get_catalog.fields` 是完整字段名单；`get_catalog.fieldReference` 给出每个字段的 `name / group / label / raw / unit / desc / stability`；`fieldGroups` 是 9 个分组：`core` 核心飞行、`map` 地图与 POI、`engine` 发动机、`config` 构型与告警灯、`gauges` G 表与传统仪表、`controls` 操纵与配平、`weapons` 武器与告警灯、`derived` 聚合与派生、`meta` 状态与能力。
-- **来源**：`/state` 与 `/indicators` 中全部航空字段（`army` 和 14 个地面载具专属字段已过滤，不在目录中），以及 `/map_obj.json point_of_interest` 的当前 POI 坐标。`raw` 列写明原始输出，如 `/state M`、`/indicators mach`、`/state throttle 1, %`、`/indicators ammo_counter1`、`/map_obj.json point_of_interest.x`。
+- `get_catalog.fields` 是完整字段名单；`get_catalog.fieldReference` 给出每个字段的 `name / group / label / raw / unit / desc / stability`；`fieldGroups` 是 9 个分组：`core` 核心飞行、`map` 地图、POI 与地形、`engine` 发动机、`config` 构型与告警灯、`gauges` G 表与传统仪表、`controls` 操纵与配平、`weapons` 武器与告警灯、`derived` 聚合与派生、`meta` 状态与能力。
+- **来源**：`/state` 与 `/indicators` 中全部航空字段（`army` 和 14 个地面载具专属字段已过滤，不在目录中）、`/map_obj.json point_of_interest` 的当前 POI 坐标，以及**可选离线地图模块**经 `agl-feed.json` 提供的当前地形高程/地形 AGL。`raw` 列写明原始输出，如 `/state M`、`/indicators mach`、`/state throttle 1, %`、`/indicators ammo_counter1`、`/map_obj.json point_of_interest.x`。
 - **命名**：旧名字保留（`ias`、`tas`、`mach`、`alt`、`gear`、`flaps`、`fuel`…）；新字段一律带来源后缀 `.state` / `.indicators`。重复概念同名成对，如 `mach.state` / `mach.indicators`、`gear.state` / `gear.indicators`、`flaps.state` / `flaps.indicators`、`airbrake.state` / `airbrake.indicators`、`fuel.state` / `fuel.indicators`、`throttle1..3.state` / `throttle1..3.indicators`、`rpm1.state` / `rpm1.indicators`、`waterTemp1.state` / `waterTemp1.indicators`。
-- **常见字段**：`throttle1.state`（`/state throttle 1, %`）、`throttle1.indicators`（`/indicators throttle1`，原始 0..1→%）、`thrust1.state`、`rpm1.state`、`oilTemp1.state`、`waterTemp1.state`、`mach.indicators`、`speed.indicators`（m/s→km/h）、`gMeterMax.indicators`（G）、`ammo1.indicators`（发；`-1`/缺失=Missing）、`wingSweep.indicators`（可能为数值或字符串）、`aileron.state`、`elevator.state`、`rudder.state`、`trimmer.indicators`、`engineCount` / `throttleMax` / `rpmMax` / `thrustTotal`（`/state` 聚合，缺失=Missing）；**POI**：`poiX` / `poiY`（当前 POI/CCRP/GNSS 瞄准点的 0..1 归一化地图坐标，x 向东、y 向南）、`poiValid`（当前是否有 POI）。完整清单不要凭记忆，查 `fieldReference`。
+- **常见字段**：`throttle1.state`（`/state throttle 1, %`）、`throttle1.indicators`（`/indicators throttle1`，原始 0..1→%）、`thrust1.state`、`rpm1.state`、`oilTemp1.state`、`waterTemp1.state`、`mach.indicators`、`speed.indicators`（m/s→km/h）、`gMeterMax.indicators`（G）、`ammo1.indicators`（发；`-1`/缺失=Missing）、`wingSweep.indicators`（可能为数值或字符串）、`aileron.state`、`elevator.state`、`rudder.state`、`trimmer.indicators`、`engineCount` / `throttleMax` / `rpmMax` / `thrustTotal`（`/state` 聚合，缺失=Missing）；**POI**：`poiX` / `poiY`（当前 POI/CCRP/GNSS 瞄准点的 0..1 归一化地图坐标，x 向东、y 向南）、`poiValid`（当前是否有 POI）；**地形 AGL（可选离线地图模块）**：`terrainElevation`（当前地图坐标处地形高程，m）、`terrainAgl`（地形估算 AGL = H − terrainElevation，m）、`agl`（有效 AGL：有真实 `radioAlt` 用真实值，否则 terrainAgl）、`aglSource`（`radio` / `terrain` / Missing）。完整清单不要凭记忆，查 `fieldReference`。
 - **单位**：`/state` 的 0..1 指示量（`gears`/`flaps`/`throttle`/`airbrake_indicator`/`airbrake_lever`/`flaps_indicator`）已 ×100 换算为 `%`；`speed.indicators` 由 m/s ×3.6 换算为 `km/h`；压力/温度/燃油表/后掠翼等原始仪表量保持原值，说明列标注“原始值（未换算）”，不要直接当 kg/°C 使用。
 - **POI 字段说明**：`poiX` / `poiY` 来自 `/map_obj.json` 的 `type=="point_of_interest"` 对象（`color` 是红色但同敌机同色，不能按颜色判）。8111 只给**当前** POI（多个路径点/瞄准点不单独列出；切换 POI 到某路径点后坐标跟着变），没有高度/z；没有 POI 时 `poiValid=false`、`poiX/poiY=Missing`。坐标是地图归一化值（0..1），不是米；换算距离需用 `/map_info.json grid_size` 与自机 `map_obj` 坐标。
+- **地形 AGL 说明（可选离线地图模块）**：`terrainElevation`/`terrainAgl`/`agl`/`aglSource` 只有在本机运行可选 `WtHud.OfflineMap`（独立程序，写 `<data>\agl-feed.json`）且当前地图有本地转换的栅格时才可用；未安装/未运行/过期时 `terrainElevation`/`terrainAgl` 为 Missing、`agl` 退回真实 `radioAlt` 或 Missing、`aglSource` 缺失。内置雷达高度带、PULL UP、AOA 地面判断已改为使用有效 AGL（真实雷达优先，地形兜底）；`radioAlt`/`radioAltM` 仍是真实 `/indicators radio_altitude` 原始值。地形 AGL 只含地形表面（不含树冠/建筑），是估算不是雷达高度计；`agl` 字段的雷达优先值是原始值（不套 `radarAltUnit` 设置），`radio_alt_value` 运行时变量仍按设置换算。
 - **缺失 = Missing**，不是 0；算术中按 0、字符串为空、条件为 false。`army` 与地面载具字段不可用；`playerName` 不在当前字段目录，不要使用。
 - **运行时/时钟变量**：`get_catalog.runtimeVariables`（如 `gear_down`、`gear_transit`、`alert_bingo`、`fuel_time`、`speed_value`、`alt_value`、`aim_blend`、`airfield_*`…）以及 `clock`/`time`/`seconds`/`date`/`utc`；只使用白名单名字，不要造字段。
 - **语法**：数字、单/双引号字符串、`+ - * / %`、比较/逻辑 `&& || !`、三元 `cond ? a : b`、函数 `fmt(value,digits)` / `round` / `min` / `max` / `clamp` / `abs` / `floor` / `ceil` / `sqrt` / `sign` / `pow` / `if` / `str` / `upper` / `lower` / `len`。字段名可带一个点后缀：`mach.state`、`mach.indicators` 合法；`mach.nope` 会在编译期报错。不要用 `and`/`or`。
@@ -329,14 +330,14 @@
 
 - 调用：`eval_expression({expression, fixture?: "full"|"modern"|"default", variables?: {...}})`。使用真实 `HudExpression` 编译器 + 真实 fixture 快照求值，只读，不写任何文件。
 - 成功返回 `{ok:true, expression, fixture, type:"number|text|bool|missing", value, text, missing}`；失败返回 `{ok:false, stage:"compile"|"evaluate", error, position}`。
-- `fixture` 默认 `full`（双源齐全 + `full.poi.json` 样例 POI，新字段有样例值）；`modern` 用于验证 Missing（G 表/传统仪表/罗盘以及 POI 均缺失）；`default` 是旧预览数值（新字段 Missing）。
+- `fixture` 默认 `full`（双源齐全 + `full.poi.json` + `full.terrain.json` 样例，新字段有样例值；`full` 里 `agl` 因有 `radio_altitude` 取 radio、`aglSource=radio`）；`modern` 用于验证 Missing（G 表/传统仪表/罗盘以及 POI 均缺失）；`default` 是旧预览数值（新字段 Missing）。
 - `variables` 可覆盖/追加数字、布尔、字符串变量，例如 `{"gear_down": true, "mach.indicators": 0.92}`。时钟、运行时默认量与常用显示变量已自动提供；其它变量可自行传入。
 - 建议顺序：**`eval_expression` 试算 → 改草稿 → `validate_draft` → `render_preview(fixture:"full"/"modern")`**。`validate_draft` 只做编译级校验（语法/未知字段/函数参数），不执行表达式；运行时异常（类型/除零等）在真实渲染里可能静默回退，所以边界值先用 `eval_expression` 多测。
 
 ### 5.3 用 fixture 预览新字段
 
 - `render_preview` 新增 `fixture` 参数：`full`（默认；`/state` + `/indicators` 样例齐全，新字段有值）、`modern`（仅 `/state` 发动机族 + 稀疏 `/indicators`，验证 Missing/不可用）、`default`（保留 rc.2 之前的旧预览数值，新字段 Missing）。返回值与最近预览元数据会记录 `fixture`。
-- fixture 是 `configs/telemetry-fixtures/{full,modern}.{state,indicators}.json` 的原始 8111 JSON，与实时遥测共用同一个 `TelemetryParser`；`eval_expression` 与 `render_preview` 都读它。可选 `{fixture}.poi.json` 是 `/map_obj.json point_of_interest` 的原始对象（`full.poi.json` 有样例；`modern`/`default` 没有 → POI Missing）。改 fixture 即可测试单位换算/缺失/字符串字段/POI 字段。
+- fixture 是 `configs/telemetry-fixtures/{full,modern}.{state,indicators}.json` 的原始 8111 JSON，与实时遥测共用同一个 `TelemetryParser`；`eval_expression` 与 `render_preview` 都读它。可选 `{fixture}.poi.json` 是 `/map_obj.json point_of_interest` 的原始对象（`full.poi.json` 有样例；`modern`/`default` 没有 → POI Missing）；可选 `{fixture}.terrain.json` 给离线地图模块字段提供样例（`full.terrain.json`：`terrainElevationM=1606.7`、`terrainAglM=3153.3`、`mapId=air_afghan`；`modern`/`default` 没有 → terrain Missing）。改 fixture 即可测试单位换算/缺失/字符串/POI/地形字段。
 - 预览仍是 2D 合成样例，不连接游戏；实际游戏里的数据与飞机位置不同。字段对照表/`fieldReference` 的样例值只作示例，不要当成真实飞行数据。
 
 ## 6. 参考图 → 布局的实用做法

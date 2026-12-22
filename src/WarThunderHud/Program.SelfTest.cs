@@ -6937,6 +6937,39 @@ public static partial class Program
             && F("poiY", out var fsNoPoiY) && fsNoPoiY.Kind == HudValueKind.Missing
             && F("poiValid", out var fsNoPoiOk) && !fsNoPoiOk.AsBool());
 
+        // ---- optional offline-map module feed -> terrainElevation / terrainAgl / agl / aglSource ----
+        var terrainSnap = fieldSnap.WithTerrain(1606.7, 3153.3, "air_afghan");
+        var aglCtx = new HudEvalContext { Snapshot = terrainSnap };
+        Check("fields: terrainElevation / terrainAgl / agl / aglSource from module feed",
+            HudFields.TryGet("terrainElevation", terrainSnap, out var fsTerr) && Math.Abs(fsTerr.AsNumber() - 1606.7) < 1e-9
+            && HudFields.TryGet("terrainAgl", terrainSnap, out var fsTagl) && Math.Abs(fsTagl.AsNumber() - 3153.3) < 1e-9
+            && HudFields.TryGet("agl", terrainSnap, out var fsAgl) && Math.Abs(fsAgl.AsNumber() - 3153.3) < 1e-9
+            && HudFields.TryGet("aglSource", terrainSnap, out var fsAglSrc) && fsAglSrc.AsText() == "terrain"
+            && Math.Abs(HudExpression.Compile("agl").Evaluate(aglCtx).AsNumber() - 3153.3) < 1e-9);
+        Check("fields: real radio altitude wins over terrain AGL; no terrain -> agl Missing",
+            HudFields.TryGet("agl", fieldSnap, out var fsNoAgl) && fsNoAgl.Kind == HudValueKind.Missing
+            && HudFields.TryGet("aglSource", fieldSnap, out var fsNoSrc) && fsNoSrc.Kind == HudValueKind.Missing
+            && HudFields.TryGet("terrainAgl", fieldSnap, out var fsNoTerr) && fsNoTerr.Kind == HudValueKind.Missing
+            && new TelemetrySnapshot { Valid = true, RadioAltM = 1000, TerrainElevationM = 1600, TerrainAglM = 2000 }
+                is var mixed && HudFields.TryGet("agl", mixed, out var fsMixAgl) && Math.Abs(fsMixAgl.AsNumber() - 1000) < 1e-9
+                && HudFields.TryGet("aglSource", mixed, out var fsMixSrc) && fsMixSrc.AsText() == "radio");
+        var aglCfg = new HudConfig();
+        Check("terrain AGL is used only as effective-AGL fallback (radio priority kept)",
+            WtHud.Program.EffectiveRadioAltM(terrainSnap, aglCfg) is double effTerrain && Math.Abs(effTerrain - 3153.3) < 0.01
+            && WtHud.Program.EffectiveRadioAltM(new TelemetrySnapshot { Valid = true, RadioAltM = 1000, TerrainAglM = 2000 }, aglCfg)
+                is double effRadio && Math.Abs(effRadio - 1000) < 0.01
+            && WtHud.Program.EffectiveRadioAltM(fieldSnap, aglCfg) is null);
+        var feedParsed = AglFeedReader.ParseSample("""
+        {"schema":1,"valid":true,"updatedUtc":"2026-12-22T12:00:17.0182777Z","mapId":"air_afghan",
+         "aircraft":"f_16c_block_52_aesa","x":0.466594,"y":0.753252,"heightM":1540,
+         "terrainElevationM":1537.9,"terrainAglM":2.1,"radioAltM":null,"source":"terrain"}
+        """);
+        Check("offline-map feed: camelCase sample parsed; invalid feed rejected",
+            feedParsed is { Valid: true } fp && fp.MapId == "air_afghan" && fp.Aircraft == "f_16c_block_52_aesa"
+            && fp.TerrainElevationM is double fe && Math.Abs(fe - 1537.9) < 1e-9
+            && fp.TerrainAglM is double fa && Math.Abs(fa - 2.1) < 1e-9
+            && AglFeedReader.ParseSample("""{"valid":false,"updatedUtc":"2026-12-22T12:00:17Z"}""") is { Valid: false });
+
         Console.WriteLine("selftest done");
         return Environment.ExitCode;
     }

@@ -40,7 +40,7 @@ public static class HudFieldCatalog
     public static readonly IReadOnlyList<(string Key, string Label)> Groups = new[]
     {
         (Core, "核心飞行"),
-        (Map, "地图与 POI"),
+        (Map, "地图、POI 与地形"),
         (Engine, "发动机"),
         (Config, "构型与告警灯"),
         (Gauges, "G 表与传统仪表"),
@@ -133,6 +133,14 @@ public static class HudFieldCatalog
             "当前 POI 的归一化地图 Y 坐标（0..1，向南增大，与自机/机场同一地图坐标系）；没有 point_of_interest 时为 Missing", "raw");
         Add("poiValid", Map, "有 POI", "/map_obj.json point_of_interest 是否存在", "bool",
             "当前 /map_obj.json 是否存在 point_of_interest（POI）；false 时 poiX/poiY 为 Missing");
+        Add("terrainElevation", Map, "当前地形高程", "离线地图模块 feed：terrainElevationM（本地地形栅格双线性采样）", "m",
+            "当前自机地图坐标处的地形高程（米，来自可选“离线地图模块”的实时 feed）；模块未运行/缓存未加载/过期时为 Missing", "raw");
+        Add("terrainAgl", Map, "地形离地高", "离线地图模块 feed：terrainAglM = H − terrainElevationM", "m",
+            "地形估算 AGL = H − terrainElevation（米，来自可选“离线地图模块”）；只含地形表面，不含树冠/建筑；模块未运行时为 Missing", "raw");
+        Add("agl", Map, "有效离地高（AGL）", "优先 /indicators radio_altitude；否则离线地图模块 terrainAgl", "m",
+            "有效离地高：有真实 radio_altitude 用真实值，否则用离线地图模块的 terrainAgl；都没有时为 Missing。真实雷达值仍是 raw radioAlt");
+        Add("aglSource", Map, "AGL 来源", "派生：radio / terrain / Missing", "text",
+            "有效 AGL 的来源：radio=真实雷达高度，terrain=地形估算 AGL（离线地图模块），都没有时为 Missing");
 
         // ---- /state engine families (new, suffixed .state) ----
         var stateFamilies = new (string Key, string Label, string Unit, string RawFmt, string Desc)[]

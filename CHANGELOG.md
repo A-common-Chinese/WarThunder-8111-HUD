@@ -1,3 +1,13 @@
+## Unreleased — 可选“离线地图模块”：地形 AGL 补齐雷达高度缺口
+
+- **新可选模块** `tools/offline-map/WtHud.OfflineMap.exe`（不在 `WtHud.sln` / 本体包内）：独立进程读本机 8111 + 本地转换地形栅格（wrpl-acmi 转换器），每 250ms 原子写 `<data>\agl-feed.json`（`mapId/aircraft/x/y/heightM/terrainElevationM/terrainAglM/radioAltM`）；本体不含地形解码、游戏文件读取或转换器。
+- **本体侧最小 feed 钩子**：`AglFeedReader`（2s 新鲜度，环境变量 `WTHUD_AGL_FEED` 可覆盖）；`TelemetrySnapshot.TerrainElevationM/TerrainAglM/TerrainMapId` + `WithTerrain`；新增字段 `terrainElevation` / `terrainAgl` / `agl` / `aglSource`（`map` 组 3→7 项；字段目录 206→**210** / 9 组，组名“地图、POI 与地形”）。
+- **雷达高度缺口兜底**：`EffectiveRadioAltM` 真实 `radio_altitude` 优先、否则地形 `terrainAgl`；雷达高度带、`radio_alt_value`、PULL UP TTI、AOA 地面判断、记录 `Ralt` 使用有效 AGL；`radioAlt` 保持真实原始值；无模块/feed 过期时行为不变。
+- **阿富汗 air_afghan 实测**：本机 `levels/air_afghan.bin` 单图转换 ~0.9s（4096² int16，32MB，bounds ±65536）；映射 `col=x·W−0.5,row=y·H−0.5`（无翻转、零基准偏移）。`mig_23ml`（有 radio_altitude）213 帧（含 667m AGL 俯冲）对比：地形 vs `H−radio_altitude` 均值≈0m、标准差≈1.8m、最大 10–12m；`f_16c_block_52_aesa`（无 radio_altitude）模块实时输出 terrainAgl 2–12m（低空/着陆）并由 `AglFeedReader` 正常读取。
+- **fixture**：`full.terrain.json`（`terrainElevationM=1606.7`, `terrainAglM=3153.3`, `mapId=air_afghan`；样例，非实时）；`full` 带 radio_altitude 所以 `aglSource=radio`；`modern`/`default` 无地形样例 → Missing。`WtHud.exe preview` / MCP `eval_expression` 可读。
+- **文档/测试**：新增 `tools/offline-map/README.md`；`docs/telemetry-fields.md` / `expression-reference.md` / `expression-catalog.json`（210 字段） / `mcp.md` / `guide.md` / fixtures README 更新；`selftest` 900 → **904 PASS**（terrain 字段、radio 优先/无地形 Missing、EffectiveRadioAltM 兜底、feed 解析）；`mcp-smoke` 39→**41/41 PASS**；实时验证：模块连续运行、feed 更新、`AglFeedReader` 读取最新值（age 0.24s，terrainAgl 10.4m，F-16C）。
+- **限制**：仅 air_afghan 已实测坐标/基准；其他地图需逐图验证（`local_bounds` 不同/非方形/基准未知）；地形不含树冠/建筑/障碍物，是估算不是雷达高度计；`agl` 字段雷达优先值为原始值（`radio_alt_value` 仍按雷达单位设置换算）；地图选择目前手动/唯一缓存自动；转换器与 `.data` 不随包分发。
+
 ## Unreleased — 地图 POI 坐标字段：`poiX` / `poiY` / `poiValid`
 
 - **新字段（工作台/表达式/字段对照表自动可见）**：`poiX`、`poiY`、`poiValid`，来自 `/map_obj.json` 的 `type=="point_of_interest"`（当前 POI / CCRP / GNSS 瞄准点）。分组新增 `map`「地图与 POI」（3 项）；字段目录 203 → **206 个变量名 / 9 组**。
