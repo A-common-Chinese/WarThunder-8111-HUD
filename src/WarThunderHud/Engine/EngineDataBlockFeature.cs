@@ -85,7 +85,8 @@ internal sealed class EngineDataBlockFeature : IHudFeature
             Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
             {
                 ["align"] = HudValue.FromText("left"),
-                ["fontScale"] = HudValue.FromNumber(DataBlockScale),
+                // theme base * DPI, with the old classic 0.72 factor (matches legacy 0.72*px font).
+                ["fontScale"] = HudValue.FromNumber(0.72 * DataBlockScale),
             },
         });
         output.Add(new HudUnit
@@ -100,7 +101,7 @@ internal sealed class EngineDataBlockFeature : IHudFeature
             Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
             {
                 ["align"] = HudValue.FromText("right"),
-                ["fontScale"] = HudValue.FromNumber(DataBlockScale),
+                ["fontScale"] = HudValue.FromNumber(0.72 * DataBlockScale),
             },
         });
         y += rowDeg;

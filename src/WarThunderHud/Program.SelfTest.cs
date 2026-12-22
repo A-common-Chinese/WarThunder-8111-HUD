@@ -7006,6 +7006,46 @@ public static partial class Program
             && !WtHud.Program.SinkRateShouldAlert(new TelemetrySnapshot { Valid = true, InFlight = true, AltM = 100, VyMs = -30 }, 40)
             && !WtHud.Program.SinkRateShouldAlert(new TelemetrySnapshot { Valid = true, InFlight = false, AltM = 100, VyMs = -50 }, 40));
 
+        // ---- layout1 classic parity: PULL UP font = old 0.72*px base (theme×DPI), and aim animation ----
+        var l1Ctx = new HudFeatureContext { Snapshot = new TelemetrySnapshot { Valid = true }, Config = new HudConfig(), PxPerDeg = 48 };
+        var l1StatusUnits = new List<HudUnit>();
+        new EngineStatusFeature { PullUpAlert = true, SinkRateAlert = true, ForceTransitVisible = true }
+            .Collect(l1Ctx, l1StatusUnits);
+        bool FontScaleIs(List<HudUnit> us, string id, double expected) =>
+            us.FirstOrDefault(u => u.Id == id) is { } u && u.Data.TryGetValue("fontScale", out var fv)
+            && Math.Abs(fv.AsNumber() - expected) < 1e-6;
+        Check("layout1: PULL UP / SINK RATE font uses old classic 0.72 base, not theme×1.0",
+            FontScaleIs(l1StatusUnits, "engine.status.pullup.text", 0.72)
+            && FontScaleIs(l1StatusUnits, "engine.status.sinkrate.text", 0.72));
+
+        var l1TapeStatic = new List<HudUnit>();
+        new EngineLegacyTapeFeature { ShowSpeed = true, ShowAltitude = true, Blend = 0 }
+            .Collect(new HudFeatureContext { Snapshot = new TelemetrySnapshot { Valid = true }, Config = new HudConfig(), PxPerDeg = 16 }, l1TapeStatic);
+        var l1TapeAim = new List<HudUnit>();
+        new EngineLegacyTapeFeature
+        {
+            ShowSpeed = true, ShowAltitude = true, Blend = 1,
+            AimSpeedOffsetDeg = 19.0, AimAltOffsetDeg = 19.0,
+        }.Collect(new HudFeatureContext { Snapshot = new TelemetrySnapshot { Valid = true }, Config = new HudConfig(), PxPerDeg = 16 }, l1TapeAim);
+        double L1AxisX(List<HudUnit> us, string id) => us.First(u => u.Id == id).Placement.OffsetXDeg;
+        Check("layout1: aim blend moves speed/alt tapes outward 12° → 19°",
+            Math.Abs(L1AxisX(l1TapeStatic, "engine.speed.axis") + 12.0) < 0.01
+            && Math.Abs(L1AxisX(l1TapeAim, "engine.speed.axis") + 19.0) < 0.01
+            && Math.Abs(L1AxisX(l1TapeStatic, "engine.alt.axis") - 12.0) < 0.01
+            && Math.Abs(L1AxisX(l1TapeAim, "engine.alt.axis") - 19.0) < 0.01);
+
+        var l1BankStatic = new List<HudUnit>();
+        new EngineBankScaleFeature { AttAlpha = 1, Blend = 0 }
+            .Collect(new HudFeatureContext { Snapshot = new TelemetrySnapshot { Valid = true }, Config = new HudConfig(), PxPerDeg = 16 }, l1BankStatic);
+        var l1BankAim = new List<HudUnit>();
+        new EngineBankScaleFeature { AttAlpha = 1, Blend = 1, AimRadiusDeg = 17.2, AimCenterUpDeg = 0.5 }
+            .Collect(new HudFeatureContext { Snapshot = new TelemetrySnapshot { Valid = true }, Config = new HudConfig(), PxPerDeg = 16 }, l1BankAim);
+        var bankTick0 = l1BankStatic.First(u => u.Id == "engine.bankScale.tick.90"); // a = 0 → top tick
+        var bankTick1 = l1BankAim.First(u => u.Id == "engine.bankScale.tick.90");
+        Check("layout1: aim blend grows bank scale 8.6° → 17.2° and lifts it 0.5°",
+            Math.Abs(bankTick0.Placement.OffsetYDeg + 8.6) < 0.01
+            && Math.Abs(bankTick1.Placement.OffsetYDeg + 17.2 + 0.5) < 0.01);
+
         Console.WriteLine("selftest done");
         return Environment.ExitCode;
     }

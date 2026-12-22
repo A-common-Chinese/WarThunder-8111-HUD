@@ -16,6 +16,10 @@ internal sealed class EngineBankScaleFeature : IHudFeature
     public double CenterOffsetXDeg { get; set; }
     public double CenterOffsetYDeg { get; set; }
     public double RadiusDeg { get; set; } = 8.6;
+    public double AimRadiusDeg { get; set; } = 17.2;
+    public double AimCenterUpDeg { get; set; } = 0.5;
+    /// <summary>0..1 aim-layout blend: radius doubles and the scale lifts (old classic aim layout).</summary>
+    public double Blend { get; set; }
     public double TickSpanDeg { get; set; } = 60;
     public bool TargetStyle { get; set; }
     public bool Linear { get; set; }
@@ -42,7 +46,10 @@ internal sealed class EngineBankScaleFeature : IHudFeature
             CollectLinearTarget(context, output);
             return;
         }
-        var r = RadiusDeg;
+        var r = RadiusDeg + (AimRadiusDeg - RadiusDeg) * Blend;
+        var centerY = CenterOffsetYDeg - AimCenterUpDeg * Blend;
+        var presentationFont = PresentationFontSize > 0 ? PresentationFontSize : 0.72 * context.PxPerDeg;
+        var unitFontScale = 0.72 * context.PxPerDeg / Math.Max(1.0, presentationFont);
         var span = (int)Math.Round(TickSpanDeg);
         for (var a = -span; a <= span; a += 10)
         {
@@ -59,7 +66,7 @@ internal sealed class EngineBankScaleFeature : IHudFeature
                 Source = Id,
                 Role = HudUnitRole.Decoration,
                 Primitive = HudUnitPrimitive.Line,
-                Placement = Place(CenterOffsetXDeg + x1, CenterOffsetYDeg + y1),
+                Placement = Place(CenterOffsetXDeg + x1, centerY + y1),
                 Color = Fade(Color, AttAlpha * (major ? 1.0 : 0.65)),
                 Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
                 {
@@ -78,8 +85,12 @@ internal sealed class EngineBankScaleFeature : IHudFeature
                     Primitive = HudUnitPrimitive.Text,
                     Text = Math.Abs(a).ToString(),
                     Placement = Place(CenterOffsetXDeg + Math.Cos(ang) * tr,
-                        CenterOffsetYDeg + Math.Sin(ang) * tr),
+                        centerY + Math.Sin(ang) * tr),
                     Color = Fade(Color, AttAlpha * 0.8),
+                    Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        ["fontScale"] = HudValue.FromNumber(unitFontScale * LabelFontScale),
+                    },
                 });
             }
         }
@@ -102,7 +113,7 @@ internal sealed class EngineBankScaleFeature : IHudFeature
             Source = Id,
             Role = HudUnitRole.Marker,
             Primitive = HudUnitPrimitive.Polyline,
-            Placement = Place(CenterOffsetXDeg, CenterOffsetYDeg),
+            Placement = Place(CenterOffsetXDeg, centerY),
             Color = Fade(WarnColor, AttAlpha),
             Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
             {
@@ -122,11 +133,11 @@ internal sealed class EngineBankScaleFeature : IHudFeature
             Primitive = HudUnitPrimitive.Text,
             Text = Math.Round(Math.Abs(BankDeg)).ToString("0"),
             Placement = Place(CenterOffsetXDeg + Math.Cos(pa) * midR,
-                CenterOffsetYDeg + Math.Sin(pa) * midR),
+                centerY + Math.Sin(pa) * midR),
             Color = Fade(WarnColor, AttAlpha),
             Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
             {
-                ["fontScale"] = HudValue.FromNumber(0.78),
+                ["fontScale"] = HudValue.FromNumber(unitFontScale * 0.78),
             },
         });
         var signR = midR - 0.95;
@@ -138,11 +149,11 @@ internal sealed class EngineBankScaleFeature : IHudFeature
             Primitive = HudUnitPrimitive.Text,
             Text = BankDeg >= 0 ? "+" : "-",
             Placement = Place(CenterOffsetXDeg + Math.Cos(pa) * signR,
-                CenterOffsetYDeg + Math.Sin(pa) * signR),
+                centerY + Math.Sin(pa) * signR),
             Color = Fade(WarnColor, AttAlpha),
             Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
             {
-                ["fontScale"] = HudValue.FromNumber(1.05),
+                ["fontScale"] = HudValue.FromNumber(unitFontScale * 1.05),
             },
         });
     }

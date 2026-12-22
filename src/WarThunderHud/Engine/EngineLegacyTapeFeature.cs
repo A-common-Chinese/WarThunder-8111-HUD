@@ -35,6 +35,10 @@ internal sealed class EngineLegacyTapeFeature : IHudFeature
     public LengthUnit DisplayLengthUnit { get; set; } = LengthUnit.Metric;
     public double SpeedOffsetDeg { get; set; } = 12.0;
     public double AltOffsetDeg { get; set; } = 12.0;
+    public double AimSpeedOffsetDeg { get; set; } = 19.0;
+    public double AimAltOffsetDeg { get; set; } = 19.0;
+    /// <summary>0..1 aim-layout blend: tapes glide outward to Aim*OffsetDeg (old classic aim layout).</summary>
+    public double Blend { get; set; }
     public double SpeedOffsetX { get; set; }
     public double SpeedOffsetY { get; set; }
     public double AltOffsetX { get; set; }
@@ -56,13 +60,15 @@ internal sealed class EngineLegacyTapeFeature : IHudFeature
         var line = Math.Max(1.0, 0.05 * px);
         var font = 0.72 * px;
         var fontSmall = 0.55 * px;
-        if (ShowSpeed) Speed(output, px, line, font * SpeedScale, fontSmall * SpeedScale);
-        if (ShowAltitude) Altitude(output, context, px, line, font * AltScale, fontSmall * AltScale);
+        var speedOffset = SpeedOffsetDeg + (AimSpeedOffsetDeg - SpeedOffsetDeg) * Blend;
+        var altOffset = AltOffsetDeg + (AimAltOffsetDeg - AltOffsetDeg) * Blend;
+        if (ShowSpeed) Speed(output, px, line, font * SpeedScale, fontSmall * SpeedScale, speedOffset);
+        if (ShowAltitude) Altitude(output, context, px, line, font * AltScale, fontSmall * AltScale, altOffset);
     }
 
-    private void Speed(ICollection<HudUnit> output, double px, double line, double font, double fontSmall)
+    private void Speed(ICollection<HudUnit> output, double px, double line, double font, double fontSmall, double offsetDeg)
     {
-        var x = -SpeedOffsetDeg - SpeedOffsetX;
+        var x = -offsetDeg - SpeedOffsetX;
         var cy = SpeedOffsetY;
         var span = 6.2;
         var speedUnit = DisplaySpeedUnit;
@@ -137,9 +143,9 @@ internal sealed class EngineLegacyTapeFeature : IHudFeature
     }
 
     private void Altitude(ICollection<HudUnit> output, HudFeatureContext context, double px,
-                          double line, double font, double fontSmall)
+                          double line, double font, double fontSmall, double offsetDeg)
     {
-        var x = AltOffsetDeg + AltOffsetX;
+        var x = offsetDeg + AltOffsetX;
         var cy = AltOffsetY;
         var span = 6.2;
         var lengthUnit = DisplayLengthUnit;
@@ -235,7 +241,8 @@ internal sealed class EngineLegacyTapeFeature : IHudFeature
             Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
             {
                 ["align"] = HudValue.FromText("center"),
-                ["fontScale"] = HudValue.FromNumber(fontPx / Math.Max(0.001, 0.72 * px)),
+                // theme base * DPI; fontPx already includes old classic 0.72 factor.
+                ["fontScale"] = HudValue.FromNumber(fontPx / Math.Max(0.001, px)),
             },
         });
     }
@@ -274,7 +281,7 @@ internal sealed class EngineLegacyTapeFeature : IHudFeature
         Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
         {
             ["align"] = HudValue.FromText(align),
-            ["fontScale"] = HudValue.FromNumber(fontPx / Math.Max(0.001, 0.72 * _px)),
+            ["fontScale"] = HudValue.FromNumber(fontPx / Math.Max(0.001, _px)),
         },
     };
 

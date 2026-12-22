@@ -111,7 +111,9 @@ internal sealed class EngineNavigationFeature : IHudFeature
         },
     };
 
-    private static double FontScale(double fontPx, double px) => fontPx / Math.Max(0.001, 0.72 * px);
+    // Presentation text base is theme.FontSize * DPI; fontPx is the intended legacy-classic pixel
+    // size (0.55*px / 0.72*px etc.), so divide by px — not 0.72*px — to avoid a 1/0.72 blow-up.
+    private static double FontScale(double fontPx, double px) => fontPx / Math.Max(0.001, px);
 
     private static double TextWidthEm(string text)
     {

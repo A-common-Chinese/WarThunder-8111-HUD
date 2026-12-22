@@ -1,3 +1,16 @@
+### 修复：布局1经典字体基准 + 瞄准布局全元素动画（不改 DPI）
+
+- **字体（PULL UP 等）**：布局1 1.0 引擎图元把旧经典的 `0.72*px` 字号直接塞进 `fontScale`，而展示层基数是 `theme.FontSize × DPI 缩放`，导致 PULL UP / SINK RATE / STALL / REDUCE SPEED / 数据块 / 机场距离 / 带子数字等整体偏大 1/0.72≈1.39×，与旧版经典布局1不一致。现统一为**先按主题字号定基准（保留旧经典 0.72/0.55 等相对系数），再走 DPI 缩放**：`EngineStatusFeature` / `EngineAlertFeature` / `EngineLegacyTapeFeature` 的 `fontScale = fontPx/px`；`EngineDataBlockFeature = 0.72×DataBlockScale`；`EngineNavigationFeature` 同 `/px`；`EngineAttitudeFeature` 经典俯仰梯标签、`EngineBankScaleFeature` 弧刻度标签/读数/正负号改回经典比例；PULL UP/SINK RATE 文本现在与盒子/旧经典大小一致（4K 下 em ≈ 0.72×theme×DPI，即 34.5px 而非 48px）。覆盖层 DPI 逻辑保持原样（`dpiScale=1.000`）。
+- **瞄准布局动画（Z / 右键）**：旧经典 `HudGeometry` 的 `aimOffsetDeg` / `aimDropDeg` / `aimRadiusDeg` / `aimCenterUpDeg` 在 1.0 引擎 features 中缺失，只有数据块与机场距离（nav）已有 `Blend`。现补齐：
+  - 速度带/高度带：水平偏移 12° → 19°（平滑 blend）；
+  - 航向带：上移 12.5° → 19.5°；
+  - 俯仰梯 + 独立地平线：下压 0 → 5°（`aimDropDeg`），机头基准 `noseRef` 保持不动；
+  - 滚转刻度：半径 8.6° → 17.2°，上移 0 → 0.5°；
+  - STALL / REDUCE SPEED 告警盒跟随带子外移 12° → 19°；
+  - 数据块 / 底部状态 / 通知 / 机场距离沿用已存在的 +2° 下移；FPM 与机头基准按旧经典保持不动。
+  - 动画走既有 `opt.ZoomBlend` 0.28 s 平滑，不新增配置项；布局1模块 `parameters` 为空时用 `HudAnimationModuleCatalog` 默认值，和旧版一致。
+- **测试**：`selftest` 907 → **910 PASS**（PULL UP/SINK RATE 字号 0.72 基准；tapes 12→19°；bank radius 8.6→17.2° + lift 0.5°）；预览 720/4K：est/aim/warnings 对比一致；实机 4K：`dpiScale=1.000`，PULL UP 字体与旧经典一致，Z 切换时 tapes/heading/ladder/bank/STALL 全部执行动画，`errors=0`。
+- 截图：`wt8111-research/layout1-dpi/fix-est-4k.png`、`fix-aim-4k.png`（修复后实机）；`layout1-fixed/{est,aim,warnings}-1280.png`（预览）。
 ### 高度告警数据流收敛为单一“有效 AGL”变量（post-rc.3）
 
 - **单一变量**：`TelemetrySnapshot.EffectiveAglM` + `AglSource`，每帧由 `EffectiveAglResolver` 解析：真实 `radio_altitude`（按 `radarAltUnit` 换算为米）优先 → 真实雷达消失后**保持最后雷达值 400 ms** → 离线模块 `terrainAgl` → Missing；换机型或无效帧重置保持，避免旧机高度泄漏与来源台阶抖动。

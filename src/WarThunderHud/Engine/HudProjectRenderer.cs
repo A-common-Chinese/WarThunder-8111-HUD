@@ -567,7 +567,9 @@ internal static class HudProjectRenderer
                 HeadingDeg = snap.HeadingDeg,
                 TargetHeadingDeg = opt.TargetHeadingDeg,
                 CenterOffsetXDeg = origin.X,
-                CenterOffsetYDeg = origin.Y - 12.5 - cal.LayoutOffsetYDeg,
+                // Old classic aim layout: heading lifts 12.5° → 19.5° above the boresight.
+                CenterOffsetYDeg = origin.Y - (P("offsetDeg", 12.5)
+                    + (P("aimOffsetDeg", 19.5) - P("offsetDeg", 12.5)) * aimBlend) - cal.LayoutOffsetYDeg,
                 HeadingScale = placement.Scale,
                 HeadingHalfSpanDeg = P("spanDeg", 6.0),
                 PixelsPer10Deg = P("pixelsPer10Deg", 2.4),
@@ -603,6 +605,8 @@ internal static class HudProjectRenderer
                     ShowLadder = true, ShowHorizon = false, ShowNoseRef = On("show_nose_ref", true), TargetStyle = false,
                     GeometryScale = placement.Scale, LadderStepDeg = 5.0,
                     PresentationFontSize = fontSize, Color = hudColor,
+                    // Old classic aim layout drops the ladder 5° (aimDropDeg) and keeps nose ref fixed.
+                    LadderAimOffsetYDeg = P("aimDropDeg", 5.0) * aimBlend,
                 }.Collect(new HudFeatureContext { Snapshot = snap, Config = cfg, Eval = eval, PxPerDeg = px },
                     units);
                 return;
@@ -664,6 +668,7 @@ internal static class HudProjectRenderer
                 ShowLadder = false, ShowHorizon = true, ShowNoseRef = false, TargetStyle = false,
                 GeometryScale = placement.Scale, LadderStepDeg = 5.0,
                 PresentationFontSize = fontSize, Color = hudColor,
+                LadderAimOffsetYDeg = P("aimDropDeg", 5.0) * aimBlend,
             }.Collect(new HudFeatureContext { Snapshot = snap, Config = cfg, Eval = eval, PxPerDeg = px }, units);
             return;
         }
@@ -682,7 +687,9 @@ internal static class HudProjectRenderer
                 IasKmh = snap.IasKmh, TasKmh = snap.TasKmh, Mach = snap.Mach, AccelMs2 = opt.AccelMs2,
                 AltitudeM = opt.AltTapeM, AltitudeIsRadar = opt.AltTapeIsRadar, VyMs = snap.VyMs,
                 DisplaySpeedUnit = opt.SpeedUnit, DisplayLengthUnit = opt.LengthUnit,
-                SpeedOffsetDeg = 12.0, AltOffsetDeg = 12.0,
+                SpeedOffsetDeg = P("offsetDeg", 12.0), AltOffsetDeg = P("offsetDeg", 12.0),
+                AimSpeedOffsetDeg = P("aimOffsetDeg", 19.0), AimAltOffsetDeg = P("aimOffsetDeg", 19.0),
+                Blend = aimBlend,
                 SpeedOffsetX = opt.Layout.SpeedOffsetX, SpeedOffsetY = opt.Layout.SpeedOffsetY,
                 AltOffsetX = opt.Layout.AltOffsetX, AltOffsetY = opt.Layout.AltOffsetY,
                 SpeedScale = opt.Layout.SpeedScale, AltScale = opt.Layout.AltScale,
@@ -712,6 +719,8 @@ internal static class HudProjectRenderer
                 Overspeed = On("show_alert_overspeed", true) && opt.OverspeedAlert,
                 StallLevel = On("show_alert_stall", true) ? opt.StallWarnLevel : 0,
                 ForceTransitVisible = opt.ForceTransitVisible,
+                TapeOffsetDeg = P("offsetDeg", 12.0), AimTapeOffsetDeg = P("aimOffsetDeg", 19.0),
+                Blend = aimBlend,
                 CenterOffsetXDeg = origin.X, CenterOffsetYDeg = origin.Y - cal.LayoutOffsetYDeg,
                 WarnColor = opt.WarnColor, DangerColor = opt.DangerColor,
             }.Collect(new HudFeatureContext
@@ -802,6 +811,8 @@ internal static class HudProjectRenderer
                 CenterOffsetXDeg = origin.X,
                 CenterOffsetYDeg = origin.Y - cal.LayoutOffsetYDeg,
                 TargetStyle = true,
+                RadiusDeg = P("radiusDeg", 8.6), AimRadiusDeg = P("aimRadiusDeg", 17.2),
+                AimCenterUpDeg = P("aimCenterUpDeg", 0.5), Blend = aimBlend,
                 Linear = P("linear", 0.0) > 0.5,
                 TickSpanDeg = P("tickSpanDeg", 60.0),
                 TickEveryDeg = P("tickEveryDeg", 10.0),

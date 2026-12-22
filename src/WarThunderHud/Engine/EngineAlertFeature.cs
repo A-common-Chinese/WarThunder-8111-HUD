@@ -23,6 +23,9 @@ internal sealed class EngineAlertFeature : IHudFeature
     public double CenterOffsetXDeg { get; set; }
     public double CenterOffsetYDeg { get; set; }
     public double TapeOffsetDeg { get; set; } = 12.0;
+    public double AimTapeOffsetDeg { get; set; } = 19.0;
+    /// <summary>0..1 aim-layout blend: STALL / REDUCE SPEED boxes follow the tapes outward.</summary>
+    public double Blend { get; set; }
     public HudColor WarnColor { get; set; } = new(255, 190, 60);
     public HudColor DangerColor { get; set; } = new(255, 60, 60);
 
@@ -37,13 +40,14 @@ internal sealed class EngineAlertFeature : IHudFeature
         var font = 0.72 * px;
         var phase250 = ForceTransitVisible || (now / 250) % 2 == 0;
         var phase220 = ForceTransitVisible || (now / 220) % 2 == 0;
+        var tapeOffset = TapeOffsetDeg + (AimTapeOffsetDeg - TapeOffsetDeg) * Blend;
 
         if (Overspeed && phase250)
         {
             var text = L10n.Get(LangScope.Alerts, "reducespeed");
             var width = BoxWidthDeg(text, font * 0.92, px, 5.4);
-            var left = -TapeOffsetDeg + 2.0;
-            var right = TapeOffsetDeg - 2.0 - width;
+            var left = -tapeOffset + 2.0;
+            var right = tapeOffset - 2.0 - width;
             Boxed(output, "overspeed.left", left, 0.9, width, text, font * 0.92, DangerColor, line);
             Boxed(output, "overspeed.right", right, 0.9, width, text, font * 0.92, DangerColor, line);
         }
@@ -55,8 +59,8 @@ internal sealed class EngineAlertFeature : IHudFeature
             var reduceWidth = BoxWidthDeg(reduceText, font * 0.92, px, 5.4);
             var width = BoxWidthDeg(stallText, font * 0.92, px, reduceWidth);
             var color = StallLevel >= 2 ? DangerColor : WarnColor;
-            var left = -TapeOffsetDeg + 2.0;
-            var right = TapeOffsetDeg - 2.0 - width;
+            var left = -tapeOffset + 2.0;
+            var right = tapeOffset - 2.0 - width;
             Boxed(output, "stall.left", left, -1.5, width, stallText, font * 0.92, color, line);
             Boxed(output, "stall.right", right, -1.5, width, stallText, font * 0.92, color, line);
         }
@@ -101,7 +105,8 @@ internal sealed class EngineAlertFeature : IHudFeature
             Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
             {
                 ["align"] = HudValue.FromText("center"),
-                ["fontScale"] = HudValue.FromNumber(fontPx / Math.Max(0.001, 0.72 * px)),
+                // theme base * DPI, with the legacy 0.72 factor already included in fontPx.
+                ["fontScale"] = HudValue.FromNumber(fontPx / Math.Max(0.001, px)),
             },
         });
     }

@@ -35,6 +35,8 @@ internal sealed class EngineAttitudeFeature : IHudFeature
     public double TargetLineWidth { get; set; } = 3.6;
     public double BaseCenterYDeg { get; set; }
     public double PresentationFontSize { get; set; }
+    /// <summary>Classic aim-layout drop for the ladder/horizon (aimDropDeg * blend), degrees down; nose-ref does not move.</summary>
+    public double LadderAimOffsetYDeg { get; set; }
     public HudColor Color { get; set; } = new(255, 255, 255);
 
     public string Id => "attitude";
@@ -65,6 +67,8 @@ internal sealed class EngineAttitudeFeature : IHudFeature
         var sin = Math.Sin(theta);
         var line = Math.Max(1.0, 0.05 * context.PxPerDeg);
         var font = 0.72 * context.PxPerDeg;
+        var presentationFont = PresentationFontSize > 0 ? PresentationFontSize : 0.72 * context.PxPerDeg;
+        var labelFontScale = font / Math.Max(1.0, presentationFont);
 
         if (ShowLadder)
         {
@@ -86,9 +90,9 @@ internal sealed class EngineAttitudeFeature : IHudFeature
                     Fade(Color, AttAlpha), dashed, context.PxPerDeg);
                 var label = p.ToString("0.#", CultureInfo.InvariantCulture);
                 RotatedText(output, "ladder.label.l." + label, half + LabelGapDeg, dy, label,
-                    font, "left", cos, sin, Fade(Color, AttAlpha * 0.95));
+                    font, "left", cos, sin, Fade(Color, AttAlpha * 0.95), labelFontScale);
                 RotatedText(output, "ladder.label.r." + label, -(half + LabelGapDeg), dy, label,
-                    font, "right", cos, sin, Fade(Color, AttAlpha * 0.95));
+                    font, "right", cos, sin, Fade(Color, AttAlpha * 0.95), labelFontScale);
             }
 
             if (ShowNoseRef)
@@ -345,7 +349,8 @@ internal sealed class EngineAttitudeFeature : IHudFeature
             Source = Id,
             Role = HudUnitRole.Decoration,
             Primitive = HudUnitPrimitive.Line,
-            Placement = Place(CenterOffsetXDeg + a.X, CenterOffsetYDeg + a.Y),
+            Placement = Place(CenterOffsetXDeg + a.X,
+                CenterOffsetYDeg + a.Y + (kind is "ladder" or "horizon" ? LadderAimOffsetYDeg : 0.0)),
             Color = color,
             Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
             {
@@ -368,7 +373,7 @@ internal sealed class EngineAttitudeFeature : IHudFeature
             Role = HudUnitRole.Readout,
             Primitive = HudUnitPrimitive.Text,
             Text = text,
-            Placement = Place(CenterOffsetXDeg + point.X, CenterOffsetYDeg + point.Y),
+            Placement = Place(CenterOffsetXDeg + point.X, CenterOffsetYDeg + point.Y + LadderAimOffsetYDeg),
             Color = color,
             Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
             {

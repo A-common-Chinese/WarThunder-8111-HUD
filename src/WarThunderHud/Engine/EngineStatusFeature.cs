@@ -200,7 +200,10 @@ internal sealed class EngineStatusFeature : IHudFeature
             Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
             {
                 ["align"] = HudValue.FromText("center"),
-                ["fontScale"] = HudValue.FromNumber(fontPx / Math.Max(0.001, 0.72 * px)),
+                // Presentation text base is theme.FontSize * DPI scale; legacy classic layout1 used
+                // 0.72 * pxPerDeg as its base.  fontPx already carries that 0.72 factor, so divide
+                // by px (not 0.72*px) to keep PULL UP / SINK RATE / status boxes at the old size.
+                ["fontScale"] = HudValue.FromNumber(fontPx / Math.Max(0.001, px)),
             },
         });
     }
