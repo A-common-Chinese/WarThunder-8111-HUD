@@ -28,6 +28,7 @@ public sealed record HudFieldInfo(
 public static class HudFieldCatalog
 {
     public const string Core = "core";
+    public const string Map = "map";
     public const string Engine = "engine";
     public const string Config = "config";
     public const string Gauges = "gauges";
@@ -39,6 +40,7 @@ public static class HudFieldCatalog
     public static readonly IReadOnlyList<(string Key, string Label)> Groups = new[]
     {
         (Core, "核心飞行"),
+        (Map, "地图与 POI"),
         (Engine, "发动机"),
         (Config, "构型与告警灯"),
         (Gauges, "G 表与传统仪表"),
@@ -123,6 +125,14 @@ public static class HudFieldCatalog
         Add("hasVariometer", Meta, "有升降速度表", "/indicators vario 是否存在", "bool", "是否提供升降速度表");
         Add("vehicle", Meta, "载具类型", "/indicators type", "text", "8111 机型/载具标识");
         Add("vehicleType", Meta, "载具类型", "/indicators type", "text", "兼容别名 → vehicle");
+
+        // ---- /map_obj.json point_of_interest (current POI / CCRP / GNSS aiming point) ----
+        Add("poiX", Map, "POI 地图 X 坐标", "/map_obj.json point_of_interest.x", "0..1",
+            "当前 POI（火控/CCRP/GNSS 瞄准点）的归一化地图 X 坐标（0..1，向东增大）；没有 point_of_interest 时为 Missing。8111 只给当前 POI，无高度", "raw");
+        Add("poiY", Map, "POI 地图 Y 坐标", "/map_obj.json point_of_interest.y", "0..1",
+            "当前 POI 的归一化地图 Y 坐标（0..1，向南增大，与自机/机场同一地图坐标系）；没有 point_of_interest 时为 Missing", "raw");
+        Add("poiValid", Map, "有 POI", "/map_obj.json point_of_interest 是否存在", "bool",
+            "当前 /map_obj.json 是否存在 point_of_interest（POI）；false 时 poiX/poiY 为 Missing");
 
         // ---- /state engine families (new, suffixed .state) ----
         var stateFamilies = new (string Key, string Label, string Unit, string RawFmt, string Desc)[]

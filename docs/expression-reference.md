@@ -166,14 +166,15 @@ inflight
 
 ## 遥测字段来源与字段对照表
 
-2026-12 起，8111 的 `/state` 与 `/indicators` 中除地面载具专属字段外的航空字段全部暴露给表达式与编辑器工作台（共 203 个名字、8 个分组）：
+2026-12 起，8111 的 `/state` 与 `/indicators` 中除地面载具专属字段外的航空字段全部暴露给表达式与编辑器工作台（共 206 个名字、9 个分组，含 `/map_obj.json` 的当前 POI 坐标）：
 
 - **旧名字全部保留**：`ias`、`tas`、`mach`、`alt`、`gear`、`flaps`、`fuel`… 的单位与行为不变；这些名字是兼容别名，指向 `/state`（或原来源）的默认值。
 - **新字段带来源后缀**：`<概念>.state` 来自 `/state`（如 `throttle1.state`、`oilTemp1.state`、`aileron.state`、`mach.state`）；`<概念>.indicators` 来自 `/indicators`（如 `throttle1.indicators`、`mach.indicators`、`gear.indicators`、`gMeterMax.indicators`、`wingSweep.indicators`、`ammo1.indicators`）。同名成对（`mach.state` / `mach.indicators`、`throttle1.state` / `throttle1.indicators`、`gear.state` / `gear.indicators` 等）可直接互换比较。
 - **缺失值 = Missing**（不是 0）；`ammoN.indicators` 在 8111 返回 `-1` 时也为 Missing；`wingSweep.indicators` 可能是数值或字符串。
 - **单位**：`/state` 的 0..1 指示量（`gears` / `flaps` / `throttle` / `airbrake_indicator` / `airbrake_lever` / `flaps_indicator`）已×100 换算为 `%`；`/indicators speed` 由 m/s ×3.6 换算为 `km/h`；`/state` 的 `thrust N, kgs` 以 `kgf` 标注。其余仪表原始量（油压、水温、燃油表、后掠翼等）在字段对照表的说明中注明“原始值（未换算）”。
-- **工作台**：编辑器 → “引擎工作台”→“遥测字段…”（或工作区“遥测字段”标签页）按分组浏览并可搜索变量名；主列表只显示变量名。点每项右侧 `ⓘ` 或“字段对照表…”打开可搜索弹窗，查看 **变量名 ↔ 原始输出（`/state M`、`/indicators mach`）↔ 单位 ↔ 分组 ↔ 说明**；双击条目复制变量名。
-- **预览 fixture**：工作台“HUD 预览”的“数据样本”可选 `full · 完整双源`（默认；两份原始 JSON 都填满）、`modern · 现代喷气`（仅 `/state` 发动机族 + 稀疏 `/indicators`，用于查看 Missing/不可用）与 `default`（保留旧预览数值）。`WtHud.exe preview` 对应环境变量为 `WT_PREVIEW_FIXTURE=full|modern|default`；fixture 文件位于 `configs/telemetry-fixtures/`，与实时 8111 共用同一个 `TelemetryParser`。
+- **工作台**：编辑器 → “引擎工作台”→“遥测字段…”（或工作区“遥测字段”标签页）按 9 个分组浏览并可搜索变量名；主列表只显示变量名。点每项右侧 `ⓘ` 或“字段对照表…”打开可搜索弹窗，查看 **变量名 ↔ 原始输出（`/state M`、`/indicators mach`）↔ 单位 ↔ 分组 ↔ 说明**；双击条目复制变量名。
+- **预览 fixture**：工作台“HUD 预览”的“数据样本”可选 `full · 完整双源`（默认；两份原始 JSON 都填满）、`modern · 现代喷气`（仅 `/state` 发动机族 + 稀疏 `/indicators`，用于查看 Missing/不可用）与 `default`（保留旧预览数值）。`WtHud.exe preview` 对应环境变量为 `WT_PREVIEW_FIXTURE=full|modern|default`；fixture 文件位于 `configs/telemetry-fixtures/`，与实时 8111 共用同一个 `TelemetryParser`；可选 `full.poi.json` 给 POI 字段提供样例。
+- **地图 POI**：`poiX`、`poiY` 是 `/map_obj.json` 中 `type=="point_of_interest"` 的当前 POI（火控/CCRP/GNSS 瞄准点）的 0..1 归一化地图坐标（`x` 向东、`y` 向南，不是米）；`poiValid` 表示当前是否有 POI。无 POI 时 `poiX/poiY=Missing`。8111 只给当前 POI（多路径点不单独列出，切换 POI 后坐标变化），且无高度；对象 `color` 为红色但必须按 `type` 判断。
 - **过滤**：`army` 本身及地面载具专属字段（`stabilizer`、`crew_*`、`gunner_state`、`driver_state`、`lws`、`ircm`、`first_stage_ammo` 等）不进入暴露目录。
 
 完整的分组计数、字段表与 fixture 说明见 `docs/telemetry-fields.md`；机器可读目录见 `docs/expression-catalog.json`（含 `name` / `raw` / `unit` / `group` / `desc`）。

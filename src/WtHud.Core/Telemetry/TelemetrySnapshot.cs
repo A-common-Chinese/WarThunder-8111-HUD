@@ -155,6 +155,16 @@ public sealed class TelemetrySnapshot
     public IReadOnlyDictionary<string, string> IndicatorTexts { get; init; } =
         new Dictionary<string, string>(StringComparer.Ordinal);
 
+    /// <summary>
+    /// Current Point of Interest (POI / CCRP / GNSS aiming point) normalised map X from
+    /// <c>/map_obj.json point_of_interest</c> (0..1, eastward).  Both coordinates are null when
+    /// no POI is present; the map payload has no altitude / z value.
+    /// </summary>
+    public double? PoiX { get; init; }
+
+    /// <summary>Current POI normalised map Y (0..1, southward when <c>mapYFlip</c> is on).</summary>
+    public double? PoiY { get; init; }
+
     public double FuelFraction => Fuel0Kg > 1 ? Math.Clamp(FuelKg / Fuel0Kg, 0, 1) : 0;
 
     /// <summary>
@@ -175,7 +185,24 @@ public sealed class TelemetrySnapshot
         HeadingDeg = headingDeg, FuelKg = FuelKg, Fuel0Kg = Fuel0Kg,
         PitchDeg = PitchDeg, BankDeg = BankDeg, TurnRateDegS = TurnRateDegS,
         Ammo = Ammo, Caps = Caps, StateNumbers = StateNumbers, IndicatorNumbers = IndicatorNumbers,
-        IndicatorTexts = IndicatorTexts,
+        IndicatorTexts = IndicatorTexts, PoiX = PoiX, PoiY = PoiY,
+    };
+
+    /// <summary>Clone with the current POI coordinates from <c>/map_obj.json</c> attached.</summary>
+    public TelemetrySnapshot WithPoi(double x, double y) => new()
+    {
+        Seq = Seq, TimestampUtc = TimestampUtc, ElapsedSeconds = ElapsedSeconds,
+        Valid = Valid, InFlight = InFlight, VehicleType = VehicleType,
+        IasKmh = IasKmh, TasKmh = TasKmh, Mach = Mach, AltM = AltM, VyMs = VyMs,
+        AoaDeg = AoaDeg, AosDeg = AosDeg, NyG = NyG, RollRateDegS = RollRateDegS,
+        HasHeading = HasHeading, AoaIndexer = AoaIndexer, VneMs = VneMs, RadioAltM = RadioAltM,
+        AirbrakePercent = AirbrakePercent, FlapsPercent = FlapsPercent, GearPercent = GearPercent,
+        AileronPercent = AileronPercent, ElevatorPercent = ElevatorPercent, RudderPercent = RudderPercent,
+        Trimmer = Trimmer, StickAilerons = StickAilerons, StickElevator = StickElevator, Pedals = Pedals,
+        HeadingDeg = HeadingDeg, FuelKg = FuelKg, Fuel0Kg = Fuel0Kg,
+        PitchDeg = PitchDeg, BankDeg = BankDeg, TurnRateDegS = TurnRateDegS,
+        Ammo = Ammo, Caps = Caps, StateNumbers = StateNumbers, IndicatorNumbers = IndicatorNumbers,
+        IndicatorTexts = IndicatorTexts, PoiX = x, PoiY = y,
     };
 
     /// <summary>Flight path angle (gamma) from vertical speed and true airspeed.</summary>
@@ -195,7 +222,6 @@ public sealed class TelemetrySnapshot
         $"Vy {VyMs,6:F1}  AoA {AoaDeg,5:F1}  Ny {NyG,4:F1}  Hdg {HeadingDeg,5:F1}  " +
         $"pitch={(PitchDeg.HasValue ? PitchDeg.Value.ToString("F1") : "n/a"),6}  bank={(BankDeg.HasValue ? BankDeg.Value.ToString("F1") : "n/a"),6}  fuel {FuelKg:F0}/{Fuel0Kg:F0}";
 }
-
 
 
 

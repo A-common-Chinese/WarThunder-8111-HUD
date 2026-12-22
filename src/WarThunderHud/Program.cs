@@ -2082,6 +2082,9 @@ public static partial class Program
             // ground, the same source UpdateNavigation already uses for compass-less types, so
             // heading tapes/rings keep showing a usable direction instead of 0/stale data.
             snap = ApplyHeadingFallback(snap, mapData.CourseDeg);
+            // Current /map_obj.json point_of_interest (POI / CCRP aiming point) -> poiX / poiY / poiValid.
+            // Attached after extrapolation/heading fallback so it always reflects the latest map poll.
+            if (mapData.PointOfInterest is { } poiNow) snap = snap.WithPoi(poiNow.X, poiNow.Y);
 
             // 飞行数据记录：样本由轮询线程按「每个新快照」写（见 SnapshotReceived 回调），
             // 这里只做断流看护 —— 轮询线程不再回调（游戏退出/8111 停了）时由主循环负责写 end。
@@ -6130,6 +6133,7 @@ public static partial class Program
         HeadingDeg = s.HeadingDeg, FuelKg = s.FuelKg, Fuel0Kg = s.Fuel0Kg, PitchDeg = s.PitchDeg,
         BankDeg = s.BankDeg, TurnRateDegS = s.TurnRateDegS, Ammo = s.Ammo, Caps = s.Caps,
         StateNumbers = s.StateNumbers, IndicatorNumbers = s.IndicatorNumbers, IndicatorTexts = s.IndicatorTexts,
+        PoiX = s.PoiX, PoiY = s.PoiY,
     };
 
     private static TelemetrySnapshot DemoSnapshot() => new()
@@ -6152,6 +6156,7 @@ public static partial class Program
         HeadingDeg = s.HeadingDeg, FuelKg = s.FuelKg, Fuel0Kg = s.Fuel0Kg, PitchDeg = s.PitchDeg,
         BankDeg = s.BankDeg, TurnRateDegS = s.TurnRateDegS, Ammo = s.Ammo, Caps = s.Caps,
         StateNumbers = s.StateNumbers, IndicatorNumbers = s.IndicatorNumbers, IndicatorTexts = s.IndicatorTexts,
+        PoiX = s.PoiX, PoiY = s.PoiY,
     };
 
     /// <summary>
@@ -6187,6 +6192,10 @@ public static partial class Program
             var stateJson = File.Exists(statePath) ? File.ReadAllText(statePath) : null;
             var indJson = File.Exists(indPath) ? File.ReadAllText(indPath) : null;
             var fixtureSnap = TelemetryParser.Parse(stateJson, indJson, TimeSpan.Zero, DateTime.UtcNow, 0);
+            // Optional /map_obj sample for the map-derived POI fields (full fixture only).
+            var poiPath = Path.Combine(dir, name + ".poi.json");
+            if (File.Exists(poiPath) && PoiMarkers.TryParseObject(File.ReadAllText(poiPath), out var fixturePoi))
+                fixtureSnap = fixtureSnap.WithPoi(fixturePoi.X, fixturePoi.Y);
             return fixtureSnap.Valid ? fixtureSnap : fallback;
         }
         catch (Exception ex)

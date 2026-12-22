@@ -1,3 +1,15 @@
+## Unreleased — 地图 POI 坐标字段：`poiX` / `poiY` / `poiValid`
+
+- **新字段（工作台/表达式/字段对照表自动可见）**：`poiX`、`poiY`、`poiValid`，来自 `/map_obj.json` 的 `type=="point_of_interest"`（当前 POI / CCRP / GNSS 瞄准点）。分组新增 `map`「地图与 POI」（3 项）；字段目录 203 → **206 个变量名 / 9 组**。
+  - `poiX` / `poiY`：0..1 归一化地图坐标（x 向东、y 向南，与自机/机场同一坐标系）；单位 `0..1`；无 POI 时 Missing；说明注明 8111 只给当前 POI、无高度。
+  - `poiValid`：是否存在 `point_of_interest`；false 时 `poiX/poiY` Missing。
+  - 识别只按 `type`，不按 `color`（POI 的 `color` 是红色 `#fa0C00`，与敌机/bombing_point 同系）；`bombing_point`、敌机等继续忽略。
+- **解析/数据层**：新增 `WtHud.Core/Telemetry/PoiMarkers.cs`（`TryRead` / `TryParseMapObj` / `TryParseObject`）；`MapData.PointOfInterest` 白名单解析并随 `map_obj` 更新（空 body / 无 POI 时清空，避免旧 POI 残留）；`TelemetrySnapshot.PoiX/PoiY` + `WithPoi(...)`；`Program` 实时循环在 heading fallback 后把 `mapData.PointOfInterest` 附到快照；`WithHeading/WithNy/WithTas` 保留 POI。MCP `eval_expression` 与预览共用。
+- **Fixture**：新增 `configs/telemetry-fixtures/full.poi.json`（2026-12-22 19:20 实机捕获的 `point_of_interest` 原始对象：`x=0.540877, y=0.5965`）；`full` 有样例 POI，`modern`/`default` 没有 → `poiValid=false`、`poiX/poiY=Missing`；新增 `configs/telemetry-fixtures/README.md`。`WtHud.exe preview` / MCP `render_preview` / `eval_expression` 都会读可选 `{fixture}.poi.json`。
+- **工具/文档**：`get_catalog` 206 fields / 206 `fieldReference` / 9 `fieldGroups`；`get_guide §5` 增加 POI 字段/用法/限制；`docs/telemetry-fields.md`、`docs/expression-reference.md`、`docs/expression-catalog.json`、`docs/mcp.md` 同步；`scripts/mcp-smoke.py` 增 3 项（`fieldReference` 含 `poiX`、`eval_expression` full 有值 / modern Missing）→ **39/39 PASS**。
+- **自测**：`selftest` 896 → **900 PASS**（4 项：`point_of_interest` 解析、红色 `bombing_point`/敌机不误判、`poiX/poiY/poiValid` 映射、无 POI 时 Missing/false）；实机 `MapData` 探针在试飞中读到 `PointOfInterest`（如 0.296772,0.261585）与 `Self`/`Airfields`。
+- **限制**：8111 只暴露当前 POI；激活多个路径点/瞄准点不单独列出，切换 POI 到某路径点后坐标随之变化；无高度/z、无 id/名称；`poiX/poiY` 是归一化地图坐标，不是米（距离/方位换算可后续再加）。本次仅为字段暴露，不改现有布局；rc.3 发布包（203 字段）未重建，改动进入下一版。
+
 # WtHud 1.0.0-rc.3（Pre-release，2026-12-20）
 
 1.0.0 的第三个预发布版，在 rc.2 基础上包含：**工作台遥测字段全量暴露**（203 个变量名、8 组、字段对照表、full/modern fixture）、**MCP 表达式辅助**（`eval_expression` 试算 + `render_preview(fixture=...)` + `get_guide` 重写），以及 rc.2 以来合入的 **FFR 构型提示真机剪影重做 / 燃油环低续航告警 / 新建工程经典功能占位符与 MFD 完整种子 / FFR-41MR × 雪风封面**。下方 `Unreleased` 条目（自 rc.2 之后的条目）均包含在本预发布中；已有布局/样式不自动改动。

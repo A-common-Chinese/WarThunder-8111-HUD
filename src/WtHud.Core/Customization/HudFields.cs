@@ -79,6 +79,9 @@ public static class HudFields
             ["hasVariometer"] = s => HudValue.FromBool(s.Caps.HasVariometer),
             ["vehicle"] = s => HudValue.FromText(s.VehicleType),
             ["vehicleType"] = s => HudValue.FromText(s.VehicleType),
+            ["poiX"] = s => Nullable(s.PoiX),
+            ["poiY"] = s => Nullable(s.PoiY),
+            ["poiValid"] = s => HudValue.FromBool(s.PoiX.HasValue && s.PoiY.HasValue),
         };
 
         // ---- /state aliases for duplicated concepts (existing legacy names remain) ----

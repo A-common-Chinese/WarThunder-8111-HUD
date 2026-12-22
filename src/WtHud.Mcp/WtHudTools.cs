@@ -290,7 +290,7 @@ internal sealed class WtHudTools
             },
             notes = new[]
             {
-                "字段目录共 203 个变量名（8 组）：原有 57 个名字保留；新字段带来源后缀 .state（/state）或 .indicators（/indicators），重复概念同名成对（如 mach.state / mach.indicators、throttle1.state / throttle1.indicators、gear.state / gear.indicators）；army 与地面载具专属字段已过滤。字段名/原始输出/单位/说明看 fieldReference（含 raw/unit/group/desc/stability）。",
+                "字段目录共 206 个变量名（9 组）：原有 57 个名字保留；新字段带来源后缀 .state（/state）或 .indicators（/indicators），重复概念同名成对（如 mach.state / mach.indicators、throttle1.state / throttle1.indicators、gear.state / gear.indicators）；army 与地面载具专属字段已过滤。地图与 POI 组：poiX / poiY（/map_obj.json point_of_interest 的 0..1 归一化坐标，x 向东、y 向南）、poiValid；8111 只给当前 POI、无高度。字段名/原始输出/单位/说明看 fieldReference（含 raw/unit/group/desc/stability）。",
                 "表达式工具：写/改表达式前用 eval_expression 以样例遥测试算（fixture=full 默认 | modern | default；variables 可覆盖 gear_down 等运行时变量），返回 type/value/text 或 compile/evaluate 错误；render_preview 新增 fixture 参数（默认 full，新字段有样例值；modern 验证 Missing；default 旧预览数值）。validate_draft 只做编译级校验，不执行表达式。",
                 "坐标单位为度；placement 的 offset 是相对 group 锚点的偏移；unit 的 placement 是相对模块原点的度偏移。",
                 "布局2 以 feature 模块（heading/bankScale/pitchLadder/tapes/dataBlock/...）和 units 模块（target.*）为主；参考图可直接改 placements 的 offset/scale/enabled/aim，也可以新增 kind=units 的自定义模块。",
@@ -772,6 +772,10 @@ internal sealed class WtHudTools
         var indJson = File.Exists(indPath) ? File.ReadAllText(indPath) : null;
         var snap = TelemetryParser.Parse(stateJson, indJson, TimeSpan.Zero, DateTime.UtcNow, 0);
         if (!snap.Valid) throw new McpToolException("fixture 解析后 valid=false: " + fixture);
+        // Optional map_obj sample for the map-derived POI fields (full.poi.json; modern/default lack it).
+        var poiPath = Path.Combine(dir, fixture + ".poi.json");
+        if (File.Exists(poiPath) && PoiMarkers.TryParseObject(File.ReadAllText(poiPath), out var poi))
+            snap = snap.WithPoi(poi.X, poi.Y);
         return snap;
     }
 

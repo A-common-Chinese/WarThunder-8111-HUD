@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "WtHud 表达式字段与函数目录。字段值使用快照的规范单位（显示换算由槽位单位决定）；name→原始 8111 输出（raw）→单位（unit）见字段表，也可在编辑器“遥测字段 → 字段对照表”弹窗内搜索。新字段以 .state / .indicators 后缀标明来源；旧名字保留为兼容别名。",
+  "description": "WtHud 表达式字段与函数目录。字段值使用快照的规范单位（显示换算由槽位单位决定）；name→原始 8111 输出（raw）→单位（unit）见字段表，也可在编辑器“遥测字段 → 字段对照表”弹窗内搜索。新字段以 .state / .indicators 后缀标明来源；旧名字保留为兼容别名；地图 POI 字段 poiX/poiY/poiValid 来自 /map_obj.json 的当前 point_of_interest（0..1 归一化坐标，仅当前 POI、无高度）。",
   "fields": [
     {
       "name": "ias",
@@ -2234,6 +2234,39 @@
       "unit": "kgf",
       "desc": "所有发动机推力之和",
       "stability": "stable"
+    },
+    {
+      "name": "poiX",
+      "type": "number",
+      "group": "map",
+      "groupLabel": "地图与 POI",
+      "label": "POI 地图 X 坐标",
+      "raw": "/map_obj.json point_of_interest.x",
+      "unit": "0..1",
+      "desc": "当前 POI（火控/CCRP/GNSS 瞄准点）的归一化地图 X 坐标（0..1，向东增大）；没有 point_of_interest 时为 Missing。8111 只给当前 POI，无高度",
+      "stability": "raw"
+    },
+    {
+      "name": "poiY",
+      "type": "number",
+      "group": "map",
+      "groupLabel": "地图与 POI",
+      "label": "POI 地图 Y 坐标",
+      "raw": "/map_obj.json point_of_interest.y",
+      "unit": "0..1",
+      "desc": "当前 POI 的归一化地图 Y 坐标（0..1，向南增大，与自机/机场同一地图坐标系）；没有 point_of_interest 时为 Missing",
+      "stability": "raw"
+    },
+    {
+      "name": "poiValid",
+      "type": "bool",
+      "group": "map",
+      "groupLabel": "地图与 POI",
+      "label": "有 POI",
+      "raw": "/map_obj.json point_of_interest 是否存在",
+      "unit": "bool",
+      "desc": "当前 /map_obj.json 是否存在 point_of_interest（POI）；false 时 poiX/poiY 为 Missing",
+      "stability": "stable"
     }
   ],
   "functions": [
@@ -2366,6 +2399,11 @@
       "key": "core",
       "label": "核心飞行",
       "count": 34
+    },
+    {
+      "key": "map",
+      "label": "地图与 POI",
+      "count": 3
     },
     {
       "key": "engine",

@@ -6912,6 +6912,31 @@ public static partial class Program
             && F("gear", out var fsLegacyGear) && Math.Abs(fsLegacyGear.AsNumber() - 100) < 1e-9
             && F("ias", out var fsLegacyIas) && Math.Abs(fsLegacyIas.AsNumber() - 912) < 1e-9);
 
+        // ---- map_obj point_of_interest -> poiX / poiY / poiValid ----
+        var poiMapJson = """
+        [{"type":"aircraft","color":"#faC81E","icon":"Player","x":0.390121,"y":0.59871,"dx":0.952,"dy":-0.306},
+         {"type":"point_of_interest","color":"#fa0C00","color[]":[250,12,0],"blink":0,"icon":"point_of_interest","icon_bg":"none","x":0.540877,"y":0.5965},
+         {"type":"bombing_point","color":"#fa0C00","icon":"bombing_point","x":0.427345,"y":0.506830}]
+        """;
+        Check("map: point_of_interest parsed from map_obj array",
+            PoiMarkers.TryParseMapObj(poiMapJson, out var poiParsed)
+            && Math.Abs(poiParsed.X - 0.540877) < 1e-9 && Math.Abs(poiParsed.Y - 0.5965) < 1e-9);
+        Check("map: red bombing_point / enemy-like objects are not treated as POI",
+            !PoiMarkers.TryParseMapObj("""[{"type":"bombing_point","color":"#fa0C00","icon":"bombing_point","x":0.4,"y":0.5}]""", out _)
+            && !PoiMarkers.TryParseMapObj("""[{"type":"aircraft","color":"#fa0C00","icon":"Fighter","x":0.4,"y":0.5}]""", out _)
+            && !PoiMarkers.TryParseMapObj("", out _));
+        var poiSnap = fieldSnap.WithPoi(0.540877, 0.5965);
+        Check("fields: POI coordinates exposed as poiX / poiY / poiValid",
+            HudFields.TryGet("poiX", poiSnap, out var fsPoiX) && Math.Abs(fsPoiX.AsNumber() - 0.540877) < 1e-9
+            && HudFields.TryGet("poiY", poiSnap, out var fsPoiY) && Math.Abs(fsPoiY.AsNumber() - 0.5965) < 1e-9
+            && HudFields.TryGet("poiValid", poiSnap, out var fsPoiOk) && fsPoiOk.AsBool()
+            && HudFieldCatalog.ByName.TryGetValue("poiX", out var poiInfo)
+            && poiInfo.Raw == "/map_obj.json point_of_interest.x" && poiInfo.Group == "map");
+        Check("fields: POI coordinates are Missing/false without point_of_interest",
+            F("poiX", out var fsNoPoiX) && fsNoPoiX.Kind == HudValueKind.Missing
+            && F("poiY", out var fsNoPoiY) && fsNoPoiY.Kind == HudValueKind.Missing
+            && F("poiValid", out var fsNoPoiOk) && !fsNoPoiOk.AsBool());
+
         Console.WriteLine("selftest done");
         return Environment.ExitCode;
     }
