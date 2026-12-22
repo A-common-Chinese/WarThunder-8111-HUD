@@ -1,3 +1,8 @@
+### 修复：布局1 滚转刻度三角（bank pointer）不显示
+
+- **原因**：不是代码渲染丢了，而是官方 `configs/styles/布局1/hud-modules.hudmodules` 里 `bankScale.parameters` 写着 `"showPointer": 0, "showReadout": 0`，把三角指针（以及倾角数字/正负号）关掉了；`EngineBankScaleFeature` 一直支持 `showPointer`。1.0 重写时沿用了 0；旧 0.7.4 的 `AddBankScale` 默认是 `showPointer=1`/`showReadout=1`，所以看起来像“三角不见了”。
+- **修复**：布局1（官方 style + test 数据 `data` + `data/configs/styles/布局1`）把 `bankScale.showPointer` 改回 **1**；琥珀色三角指针随坡度沿弧线移动（预览 bank=24° 时在右上方 24° 处）。`showReadout` 仍为 0（不显示数字）；需要数字/正负号可再改 1。
+- **验证**：720 `est` 预览 `WT_PREVIEW_POI_BEARING=12`：`prims=102`，三角指针可见（`wt8111-research/layout1-poi/poi-12-bankptr.png`）；其它姿态元素（俯仰梯/地平线/坡度弧/刻度/标签/FPM/AHRS EST）均正常；未改代码/遥测字段。HUD 已重启（layout1）。
 ### 性能：可调 HUD 刷新率 `hudFps` + 瞄准动画降频（90→60 Hz）
 
 - **实测（`WtHud.exe overlay --perf`，布局1，3840×2160，F-35 战斗中）**：`build ≈ 7.4–7.7 ms`、`draw ≈ 0.6–0.7 ms`、`present ≈ 0.1–0.26 ms`、`loop ≈ 25–34 ms`、`fps ≈ 30–39`（含瞄准过渡 60 Hz）。**CPU 的 HUD 重建（build）是主要耗时**；D2D 绘制/提交本身很小（DWM 最终合成 GPU 开销不在这几个数里）。
