@@ -8,6 +8,14 @@
 - **原因**：不是代码渲染丢了，而是官方 `configs/styles/布局1/hud-modules.hudmodules` 里 `bankScale.parameters` 写着 `"showPointer": 0, "showReadout": 0`，把三角指针（以及倾角数字/正负号）关掉了；`EngineBankScaleFeature` 一直支持 `showPointer`。1.0 重写时沿用了 0；旧 0.7.4 的 `AddBankScale` 默认是 `showPointer=1`/`showReadout=1`，所以看起来像“三角不见了”。
 - **修复**：布局1（官方 style + test 数据 `data` + `data/configs/styles/布局1`）把 `bankScale.showPointer` 改回 **1**；琥珀色三角指针随坡度沿弧线移动（预览 bank=24° 时在右上方 24° 处）。`showReadout` 仍为 0（不显示数字）；需要数字/正负号可再改 1。
 - **验证**：720 `est` 预览 `WT_PREVIEW_POI_BEARING=12`：`prims=102`，三角指针可见（`wt8111-research/layout1-poi/poi-12-bankptr.png`）；其它姿态元素（俯仰梯/地平线/坡度弧/刻度/标签/FPM/AHRS EST）均正常；未改代码/遥测字段。HUD 已重启（layout1）。
+### 地图池：多图离线地形池 + 自动选图 + 按需转换 + 手动兜底（A/B/D）
+
+- **A 本地静态池**：`tools/terrain-pool/terrain_pool.py` 编排本机 wrpl-acmi converter（`batch.py --ids`），把 20 张现代空战图 `air_*` 转进 `<data>\terrain\maps\<id>`（4096；`air_africa_desert` 原生 2048），另加 `arcade_alps` → 测试机共 **21 张 / ~648 MiB**；`status`/`convert`/`detect` 三个命令、`pool.json` 索引、可 `--ids all|air|逗号列表`、`--resolution`；不把 `.data` 放仓库/发布包。
+- **自动选图（关键）**：8111 `/map_info.json` 不提供地图 id；改从 War Thunder 战斗中的 `%TEMP%\__temp<aces pid>.wrpl` 头部 `levels/<id>.bin` 读取（与保存的 `.wrpl` 回放同一标记）。`WtHud.OfflineMap` 默认 `map=auto`，每 250ms 检查、换图自动重载栅格；**不再有多图报错，也不会拿单张/上一张图乱算**：无对局/未缓存/转换中写 `valid:false`，HUD 走真实雷达或 Missing。实测自动在 `air_afghan` → `air_ladoga` → `air_mysterious_valley` 间正确切换。
+- **B 按需转换**：`data\offline-map.json` 的 `autoConvert/converter/converterArgs/converterTimeoutSec`；自动识别到未缓存地图时后台执行转换命令（占位符 `{map} {pool} {terrain} {data} {game}`），期间 feed `valid:false`，完成后自动加载。测试：删掉池里的 `air_afghan` 后重启，1 秒内自动重转并恢复 `mapId=air_afghan`、`valid:true`。不配转换器时只报 not cached，不乱转。
+- **D 手动兜底**：`offline-map.json` `"map":"auto"` 或显式 id，运行中改文件即时生效（实测 `air_pyrenees` 手动覆盖 → 改回 auto 自动回到 `air_mysterious_valley`）；游戏内 **Ctrl+Alt+M** 循环 `auto → 缓存图（按 id）→ auto` 并写回配置（实测 `auto → air_afghan`）；`--map <id|auto>` / `WTHUD_TERRAIN_MAP` 固定进程地图并忽略配置/热键；`--list` 列出池与实时识别图。
+- **文件**：新增 `tools/offline-map/MapPooling.cs`（`OfflineMapConfig`、`MapLocator`、`MapConverter`、`HotkeyWatcher`）；重写 `tools/offline-map/Program.cs`（`MapSession` 选图/加载/自动转换/热键、`TerrainPool`）；新增 `tools/terrain-pool/{terrain_pool.py,README.md,terrain-pool.example.json}`；`tools/offline-map/README.md` 更新 A/B/D 与配置；`selftest`/WtHud 本体/MCP 无变化（919 PASS / 41/41）。
+- **验证与边界**：测试机 21 图池 `--list` 正常；自动选图、手动配置、热键、按需转换均已实测；`terrainMapId` 来自 `agl-feed.json` mapId；仍只有 `air_afghan` 用真实雷达高度校准过，其余 20 张沿用同一映射公式（待逐张校准）；转换器环境在本机 `wt-hud-test\tools\terrain-converter\`（AGPL 第三方，不进 WtHud 发布包）；`air_afghan.bak` 测试残留已清理。
 ### 性能：可调 HUD 刷新率 `hudFps` + 瞄准动画降频（90→60 Hz）
 
 - **实测（`WtHud.exe overlay --perf`，布局1，3840×2160，F-35 战斗中）**：`build ≈ 7.4–7.7 ms`、`draw ≈ 0.6–0.7 ms`、`present ≈ 0.1–0.26 ms`、`loop ≈ 25–34 ms`、`fps ≈ 30–39`（含瞄准过渡 60 Hz）。**CPU 的 HUD 重建（build）是主要耗时**；D2D 绘制/提交本身很小（DWM 最终合成 GPU 开销不在这几个数里）。

@@ -14,6 +14,46 @@
 
 **只补 AGL 数值**：不修改任何布局；不自动操纵飞机；不是地形跟踪自驾仪。
 
+## 地图池（A）+ 自动选图 + 按需转换（B）+ 手动兜底（D）
+
+`<terrain>\maps\<id>\<id>.data + metadata.json` 可以放任意多张图（4096 单图 32 MiB，2048 8 MiB）。
+
+- **自动选图**：`WtHud.OfflineMap` 默认 `map=auto`，从 War Thunder 正在写入的临时回放
+  `%TEMP%\__temp<aces pid>.wrpl` 头部读取 `levels/<map>.bin` 得到真实地图 id（8111 的
+  `/map_info.json` 没有地图 id；这是可靠的本地信号）。每 250 ms 检查，换图时自动重新加载栅格。
+  没有战斗/没有 `__temp` 时 feed 写 `valid:false`，**不会拿上一张图或唯一的一张图乱算**。
+- **A 本地池**：用 `tools/terrain-pool/terrain_pool.py` 批量转换并放进 `<data>\terrain\maps`；
+  20 张 `air_*` 约 640 MiB（4096；`air_africa_desert` 原生 2048）。`--list` 可查池与当前识别图。
+- **B 按需转换**：`data\offline-map.json` 配置 `autoConvert:true`、`converter`、`converterArgs`
+  （`terrain_pool.py convert --ids {map} --pool "{pool}" --data "{data}"`）。自动识别到未缓存地图时，
+  后台转换该图；期间 feed `valid:false`（HUD 用真实雷达/Missing，不冒错图）；完成后自动加载。
+  未配置转换器时只报 `not cached`，不自动乱转。转换器与 `.data` **不随本体分发**。
+- **D 手动兜底**：
+  - `data\offline-map.json` 的 `"map"`：`"auto"` 或显式 id（如 `"air_pyrenees"`）；运行中改文件即时生效；
+  - 游戏内 **Ctrl+Alt+M**：`auto → 缓存图（按 id 排序）→ auto` 循环，并把选择写回该文件；
+  - `--map <id|auto>` / 环境变量 `WTHUD_TERRAIN_MAP` 固定本进程地图（忽略配置/热键）；
+  - 识别错误时按热键切到实际图，或把 `map` 改回 `auto`。
+- 换图/未缓存/转换中/8111 不在对局时，`agl-feed.json` 都是 `valid:false` → WtHud 的 `AglFeedReader`
+  忽略它，`EffectiveAglM` 退回真实 `radioAlt` 或 Missing；不会产生基于错图的告警。
+
+`data\offline-map.json` 完整字段：
+
+```json
+{
+  "map": "auto",
+  "autoConvert": true,
+  "converter": "C:\\...\\python.exe",
+  "converterArgs": "\"D:\\...\\wt-hud\\tools\\terrain-pool\\terrain_pool.py\" convert --ids {map} --pool \"{pool}\" --data \"{data}\"",
+  "converterTimeoutSec": 300,
+  "hotkey": "Ctrl+Alt+M"
+}
+```
+
+`{map} {pool} {terrain} {data} {game}` 会被替换；`hotkey` 支持 Ctrl/Alt/Shift + A-Z/0-9/F1-F12，空/`none` 关闭。
+`--no-convert` / `--no-hotkey` 可临时关闭。旧配置只有 `{"map":"air_afghan"}` 仍兼容（=手动固定）。
+**当前验证水平**：自动选图/多图池/按需转换/热键在测试机上全部实测；精度仍只有 `air_afghan` 用真实
+`radio_altitude` 验证过（其余图沿用同一坐标公式，尚未逐张校准；先用有雷达高度的机型核对再依赖告警）。
+
 ## 已验证（air_afghan，2026-12-22）
 
 - 栅格：air_afghan 4096×4096 int16 米，32 MB；`sample_bounds=[-65536,-65536,65504,65504]`；高程 1378–5364 m，`water_level=1505`；
@@ -29,15 +69,25 @@
 
 - 上游 fork：`https://github.com/A-common-Chinese/wrpl-acmi`（`dev`，`tools/terrain/converter/`）；
 - 直接用其 `wrpl-terrain-installer.exe -game <War Thunder> -convert-only -cache <dir>`（会转换 71 张图，耗时/占空间）；
-- 或只在开发机单图转换（本次 spike 做法）：用 fork `converter` 的 `extract_level_configs` / `build_catalog` + `batch.py --ids air_afghan`，本机 `levels/air_afghan.bin` + `aces.vromfs.bin`；Python 依赖 NumPy/Pillow/zstandard 及 `pyooz`（GPL-3.0-or-later）。转换 air_afghan 约 0.9 秒。
+- 或只在开发机单图/子集转换（本次 spike 做法）：用 fork `converter` 的 `extract_level_configs` / `build_catalog` + `batch.py --ids air_afghan`，本机 `levels/air_afghan.bin` + `aces.vromfs.bin`；Python 依赖 NumPy/Pillow/zstandard 及 `pyooz`（GPL-3.0-or-later）。转换 air_afghan 约 0.9 秒。
+- **推荐用 `tools/terrain-pool/terrain_pool.py`**（见其 README）：`convert --ids air` 把 20 张 `air_*` 批量转进 `<data>\terrain`；缺图时 OfflineMap 可按需调用同命令。转换环境/依赖仍只在本机，不进发布包。
 - 把转换输出放到 **`<WtHud data>\terrain\`**（结构 `terrain/maps/<id>/<id>.data`、`metadata.json`），或 `--terrain` / `WTHUD_TERRAIN_DIR` 指向它。
 - 转换器/依赖许可：wrpl-acmi 为 AGPL-3.0；pyooz 为 GPL-3.0-or-later；NumPy BSD-3、zstandard BSD-3、Pillow HPND。分发模块时请附对应声明；**不要把 `.data` 或游戏 `levels/*.bin` 打进发布包**。
 
 ## 运行
 
 ```powershell
-# 独立运行（自动探测 WtHud data 目录；缓存里只有一张图时自动选图）
-.\WtHud.OfflineMap.exe --data "D:\...\wt-hud-test\data" --terrain "D:\...\wt-hud-test\data\terrain" --map air_afghan --verbose
+# 独立运行（默认 auto：从对局 __temp<pid>.wrpl 自动识别地图；可多图池）
+.\WtHud.OfflineMap.exe --data "D:\...\wt-hud-test\data" --terrain "D:\...\wt-hud-test\data\terrain" --verbose
+
+# 查看地图池 + 当前识别到的对局地图（不需要 8111）
+.\WtHud.OfflineMap.exe --data "D:\...\wt-hud-test\data" --list
+
+# 手动固定地图（D；也可 --map auto 强制自动）
+.\WtHud.OfflineMap.exe --data "D:\...\wt-hud-test\data" --map air_ladoga
+
+# 关闭按需转换 / 关闭 Ctrl+Alt+M 热键
+.\WtHud.OfflineMap.exe --data "D:\...\wt-hud-test\data" --no-convert --no-hotkey
 
 # 单次探测/诊断（写一次 feed，打印 sample；不在对局返回 exit 2）
 .\WtHud.OfflineMap.exe --once
@@ -47,7 +97,7 @@
 # --api http://127.0.0.1:8111
 # --interval 250           轮询毫秒
 # --log <file>             追加日志
-# 配置 data\offline-map.json: {"map":"air_afghan"}
+# 配置 data\offline-map.json: {"map":"auto"} + autoConvert/converter/converterArgs/hotkey（见上）
 ```
 
 WtHud 端（主程序）会自动读取 `<data>\agl-feed.json`（或 `WTHUD_AGL_FEED`）；无需参数。未运行模块 / feed 超过 2 秒未更新 / `valid:false` → 所有地形字段 Missing，`agl` 退回真实 `radioAlt` 或 Missing。

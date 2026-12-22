@@ -1,0 +1,10 @@
+{
+  "_comment": "Copy to <WtHud data>\\terrain-pool.json and fill absolute paths. Optional helper for WtHud.OfflineMap; see README.md.",
+  "game": "D:\\Program Files (x86)\\Steam\\steamapps\\common\\War Thunder",
+  "python": "C:\\Users\\you\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
+  "converter_dir": "D:\\work\\wt-hud-test\\tools\\terrain-converter\\converter",
+  "catalog": "D:\\work\\wt-hud-test\\tools\\terrain-converter\\catalog\\catalog.json",
+  "local_config": "D:\\work\\wt-hud-test\\tools\\terrain-converter\\catalog\\local-config",
+  "pyooz": "D:\\work\\wt-hud-test\\tools\\terrain-converter\\pyooz",
+  "resolution": 4096
+}
