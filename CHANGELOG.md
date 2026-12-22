@@ -1,3 +1,9 @@
+### 新增：布局1 POI 方向指示器（激活 POI 时显示的方位竖线）
+
+- **新布局1模块 `poiIndicator`**（feature：`EnginePoiIndicatorFeature`）：POI 激活时在 HUD 中心区域画一条竖线，横向偏移 = POI 相对机头的方位角（度，+右 / -左）；**竖线在正中间 = 机头对准 POI**；没有 POI 时不显示。默认 `halfHeightDeg=5.5`（上下总长 11°）、`maxOffsetDeg=35`、`lineWidth=1.3`，可在布局1的 `hud-modules.hudmodules` 的 `poiIndicator.parameters` 调整；超出 ±35° 时贴边并在上方画一个小箭头指示方向；颜色暂用 `warnColor`（琥珀）以区别于绿色俯仰梯。
+- **方位计算**：新增 `Program.PoiRelativeBearingDeg(selfX,selfY,poiX,poiY,heading,mapSpanX,mapSpanY)`；用 `/map_obj.json` 自机 x/y 与 `point_of_interest` x/y（x 东、y 南）乘以 `MapData.MapSizeM` 还原比例，`atan2(east, north) - heading` 归一化到 (-180,180]；`HudOptions.PoiRelBearingDeg` 每帧由主循环填充（无 POI/无自机/无航向为 null），与 `poiX/poiY/poiValid` 同源，不新增 8111 字段、不读敌方信息。
+- **布局1风格**：`configs/styles/布局1/hud-modules.hudmodules` 加 `poiIndicator` 模块（18 个模块）、`hud-layout.hudlayout` 加 `poiIndicator` placement（middle.center，order 0，共 18 placements）；当前 `wt-hud-test/data` 布局1 同步；README 元素清单更新。`WT_PREVIEW_POI_BEARING=0|12|-18` 可在预览注入样例方位（默认无 → 不显示）。
+- **测试**：`selftest` 915 → **917 PASS**（POI 北/东/南/西/航向相对方位/同点 null/非方形地图比例；指示器 0°居中、12°右移、50°钳制 35°+箭头、无 POI 隐藏）；720 预览 0/12/-18/50 通过（project=18/18）；`mcp-smoke` 41/41 不变；无新遥测字段（仍 210/9 组）。
 ### 新增：新版本游戏自定义视角开关 + 俯仰梯坡度耦合 auto 改视角判定
 
 - **auto 坡度耦合改为按视角判定**：`RollCouplingFor(cfg, CurrentView)` 取代原来的“地图无其它飞机标记→全真”的模式判定。`auto` = 当前在**座舱或机头**视角 → 1.0（俯仰梯随坡度滚转），第三人称/导引头/吊舱 → 0.0；`on` 仍为全开、`off` 仍为全关；旧的手动系数配置仍兼容。每帧随视角切换立即生效（`cal.RollCoupling` 刷新）；启动/换视角/预览同源逻辑。`docs/est-mode.md`、README 已更新说明。

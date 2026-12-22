@@ -279,6 +279,12 @@ public sealed class HudOptions
     public double? TargetHeadingDeg { get; set; }
 
     /// <summary>
+    /// POI 相对机头的水平方位角（度，+右 / -左，0 = 机头正对 POI）。由宿主从自机/POI 地图坐标
+    /// 与当前航向算出；null = 没有激活的 POI（或无自机位置/航向）。布局1的 POI 方向竖线读它。
+    /// </summary>
+    public double? PoiRelBearingDeg { get; set; }
+
+    /// <summary>
     /// 与对方的气压高度差（m）。正 = **对方比我高**（我该爬升）。
     /// null = 没有数据链数据（链路没开或对方没发），此时整行不画。
     /// <para>高度是 map_obj 里唯一没有的量，所以这一项只能来自数据链。</para>
@@ -3283,7 +3289,6 @@ public sealed class HudGeometry
         _ = pxDeg;
     }
 }
-
 
 
 

@@ -590,6 +590,21 @@ internal static class HudProjectRenderer
             }, units);
             return;
         }
+        if (string.Equals(feature, "poiIndicator", StringComparison.OrdinalIgnoreCase))
+        {
+            // Layout1 POI direction bar: vertical line at the POI's relative azimuth; centre = nose on POI.
+            new EnginePoiIndicatorFeature
+            {
+                RelativeBearingDeg = opt.PoiRelBearingDeg,
+                CenterOffsetXDeg = origin.X,
+                CenterOffsetYDeg = origin.Y - cal.LayoutOffsetYDeg,
+                HalfHeightDeg = P("halfHeightDeg", 5.5),
+                MaxOffsetDeg = P("maxOffsetDeg", 35.0),
+                LineWidth = P("lineWidth", 1.3),
+                Color = warnColor,
+            }.Collect(new HudFeatureContext { Snapshot = snap, Config = cfg, Eval = eval, PxPerDeg = px }, units);
+            return;
+        }
         if (string.Equals(feature, "pitchLadder", StringComparison.OrdinalIgnoreCase))
         {
             var alpha = att.Source == AttitudeSource.Unavailable ? 0.0 : Math.Clamp(att.Confidence, 0, 1);

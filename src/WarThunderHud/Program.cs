@@ -2092,6 +2092,12 @@ public static partial class Program
             // Current /map_obj.json point_of_interest (POI / CCRP aiming point) -> poiX / poiY / poiValid.
             // Attached after extrapolation/heading fallback so it always reflects the latest map poll.
             if (mapData.PointOfInterest is { } poiNow) snap = snap.WithPoi(poiNow.X, poiNow.Y);
+            // Layout1 POI direction bar: POI bearing relative to the nose (+right / -left, 0 = aligned).
+            opt.PoiRelBearingDeg = mapData.Self is { } selfNow && mapData.PointOfInterest is { } poiDir
+                                   && snap.HasHeading
+                ? PoiRelativeBearingDeg(selfNow.X, selfNow.Y, poiDir.X, poiDir.Y, snap.HeadingDeg,
+                    mapData.MapSizeM.X, mapData.MapSizeM.Y)
+                : null;
             var aglFeedNow = aglFeed.Current;
             if (aglFeedNow is { Valid: true } && aglFeedNow.TerrainAglM is double terrainAglNow)
                 snap = snap.WithTerrain(aglFeedNow.TerrainElevationM, terrainAglNow, aglFeedNow.MapId);
@@ -4770,6 +4776,26 @@ public static partial class Program
         _ => cfg.RollCoupling,
     };
 
+    /// <summary>
+    /// POI 相对机头的水平方位角（度，+右 / -左，0 = 机头正对 POI）。
+    /// 地图归一化坐标：x 向东、y 向南；用地图宽高（m）还原比例后 atan2(east, north)，
+    /// 与 MapData.CourseDeg 同一套方位约定。无有效自机/POI/航向/距离时返回 null。
+    /// </summary>
+    internal static double? PoiRelativeBearingDeg(
+        double selfX, double selfY, double poiX, double poiY, double headingDeg,
+        double mapSpanX = 1.0, double mapSpanY = 1.0)
+    {
+        if (!double.IsFinite(selfX) || !double.IsFinite(selfY) || !double.IsFinite(poiX)
+            || !double.IsFinite(poiY) || !double.IsFinite(headingDeg)) return null;
+        double sx = mapSpanX > 0 && double.IsFinite(mapSpanX) ? mapSpanX : 1.0;
+        double sy = mapSpanY > 0 && double.IsFinite(mapSpanY) ? mapSpanY : 1.0;
+        double dx = (poiX - selfX) * sx;
+        double dy = (poiY - selfY) * sy;
+        if (Math.Abs(dx) + Math.Abs(dy) < 1e-6) return null;   // POI at own position: no direction
+        double bearing = Math.Atan2(dx, -dy) * 180.0 / Math.PI;
+        return (bearing - headingDeg + 540.0) % 360.0 - 180.0;
+    }
+
     /// <summary>应用视角变化；有变化才写日志（视角切换是游戏内事件 → INFO）。</summary>
     private static void ApplyView(ViewState next, string reason)
     {
@@ -6378,6 +6404,10 @@ public static partial class Program
         };
 
         var opt = new HudOptions();
+        // Layout1 POI direction bar preview sample (e.g. WT_PREVIEW_POI_BEARING=0 / 12 / -18); live uses map data.
+        if (Environment.GetEnvironmentVariable("WT_PREVIEW_POI_BEARING") is { Length: > 0 } poiBearingText
+            && double.TryParse(poiBearingText, NumberStyles.Float, CultureInfo.InvariantCulture, out var poiBearingPreview))
+            opt.PoiRelBearingDeg = poiBearingPreview;
         // MFD HUD-display switches: preview should react to the same config the live HUD uses.
         opt.ShowFpm = pcfg.ShowFpm;
         opt.ShowPitchLadder = pcfg.ShowPitchLadder;

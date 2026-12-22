@@ -7084,6 +7084,37 @@ public static partial class Program
             && Math.Abs(WtHud.Program.RollCouplingFor(new HudConfig { RollCouplingMode = "off" }, cockpit)) < 1e-9
             && Math.Abs(WtHud.Program.RollCouplingFor(new HudConfig { RollCouplingMode = "manual", RollCoupling = 0.35 }, cockpit) - 0.35) < 1e-9);
 
+        // ---- layout1 POI direction indicator: relative bearing from map coords + vertical line ----
+        Check("poi bearing: north/east/south/west and heading-relative (0 = nose on POI)",
+            WtHud.Program.PoiRelativeBearingDeg(0.5, 0.5, 0.5, 0.4, 0) is double pbn && Math.Abs(pbn) < 0.01
+            && WtHud.Program.PoiRelativeBearingDeg(0.5, 0.5, 0.6, 0.5, 0) is double pbe && Math.Abs(pbe - 90) < 0.01
+            && WtHud.Program.PoiRelativeBearingDeg(0.5, 0.5, 0.5, 0.6, 0) is double pbs && Math.Abs(Math.Abs(pbs) - 180) < 0.01
+            && WtHud.Program.PoiRelativeBearingDeg(0.5, 0.5, 0.4, 0.5, 0) is double pbw && Math.Abs(pbw + 90) < 0.01
+            && WtHud.Program.PoiRelativeBearingDeg(0.5, 0.5, 0.6, 0.5, 90) is double pba && Math.Abs(pba) < 0.01
+            && WtHud.Program.PoiRelativeBearingDeg(0.5, 0.5, 0.5, 0.4, 30) is double pbr && Math.Abs(pbr + 30) < 0.01
+            && WtHud.Program.PoiRelativeBearingDeg(0.5, 0.5, 0.5, 0.5, 0) is null
+            && WtHud.Program.PoiRelativeBearingDeg(0.5, 0.5, 0.6, 0.5, 0, 20000, 10000) is double pbas
+            && Math.Abs(pbas - Math.Atan2(0.1 * 20000, 0) * 180 / Math.PI) < 0.01);
+        var poiLineCtx = new HudFeatureContext { Snapshot = new TelemetrySnapshot { Valid = true }, Config = new HudConfig(), PxPerDeg = 16 };
+        var poiZero = new List<HudUnit>();
+        new EnginePoiIndicatorFeature { RelativeBearingDeg = 0 }.Collect(poiLineCtx, poiZero);
+        var poiRight = new List<HudUnit>();
+        new EnginePoiIndicatorFeature { RelativeBearingDeg = 12 }.Collect(poiLineCtx, poiRight);
+        var poiClamped = new List<HudUnit>();
+        new EnginePoiIndicatorFeature { RelativeBearingDeg = 50 }.Collect(poiLineCtx, poiClamped);
+        var poiNone = new List<HudUnit>();
+        new EnginePoiIndicatorFeature { RelativeBearingDeg = null }.Collect(poiLineCtx, poiNone);
+        var poiLine0 = poiZero.First(u => u.Id == "engine.poiIndicator.line");
+        Check("layout1 POI indicator: vertical line at bearing; 0 = centre, off-range clamps + arrow, no POI = hidden",
+            Math.Abs(poiLine0.Placement.OffsetXDeg) < 0.01
+            && Math.Abs(poiLine0.Placement.OffsetYDeg) < 0.01
+            && poiLine0.Data.TryGetValue("dyDeg", out var poiDy) && Math.Abs(poiDy.AsNumber() - 11.0) < 0.01
+            && poiRight.First(u => u.Id == "engine.poiIndicator.line").Placement.OffsetXDeg is double prx && Math.Abs(prx - 12.0) < 0.01
+            && !poiRight.Any(u => u.Id == "engine.poiIndicator.arrow")
+            && poiClamped.First(u => u.Id == "engine.poiIndicator.line").Placement.OffsetXDeg is double pcx && Math.Abs(pcx - 35.0) < 0.01
+            && poiClamped.Any(u => u.Id == "engine.poiIndicator.arrow")
+            && poiNone.Count == 0);
+
         Console.WriteLine("selftest done");
         return Environment.ExitCode;
     }

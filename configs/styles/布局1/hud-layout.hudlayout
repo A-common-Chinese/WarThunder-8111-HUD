@@ -376,6 +376,22 @@
           "enabled": true
         },
         {
+          "id": "poiIndicator",
+          "module": "poiIndicator",
+          "group": "middle.center",
+          "space": "parent",
+          "anchor": "Center",
+          "widthDeg": 0,
+          "heightDeg": 0,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "order": 0,
+          "enabled": true
+        },
+        {
           "id": "formation",
           "module": "formation",
           "group": "bottom",

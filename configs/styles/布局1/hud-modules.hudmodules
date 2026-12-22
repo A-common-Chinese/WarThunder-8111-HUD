@@ -312,6 +312,19 @@
               "children": []
             }
           ]
+        },
+        "poiIndicator": {
+          "id": "poiIndicator",
+          "name": "POI 方向指示器",
+          "description": "激活 POI 时在 HUD 上画一条竖线；横向位置 = POI 相对机头的方位角（+右/-左），居中 = 机头对准 POI。超出范围贴边并显示箭头。",
+          "kind": "feature",
+          "feature": "poiIndicator",
+          "parameters": {
+            "halfHeightDeg": 5.5,
+            "maxOffsetDeg": 35.0,
+            "lineWidth": 1.3
+          },
+          "units": []
         }
       },
       "texts": {},
