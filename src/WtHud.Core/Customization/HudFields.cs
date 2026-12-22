@@ -84,8 +84,12 @@ public static class HudFields
             ["poiValid"] = s => HudValue.FromBool(s.PoiX.HasValue && s.PoiY.HasValue),
             ["terrainElevation"] = s => Nullable(s.TerrainElevationM),
             ["terrainAgl"] = s => Nullable(s.TerrainAglM),
-            ["agl"] = s => s.RadioAltM is double ra ? HudValue.FromNumber(ra) : Nullable(s.TerrainAglM),
-            ["aglSource"] = s => s.RadioAltM.HasValue ? HudValue.FromText("radio")
+            // Effective AGL is resolved once per frame by the live loop (radio → 400 ms hold → terrain).
+            // Fall back to the immediate priority only for synthetic snapshots (selftests/fixtures).
+            ["agl"] = s => s.EffectiveAglM is double ea ? HudValue.FromNumber(ea)
+                : s.RadioAltM is double ra ? HudValue.FromNumber(ra) : Nullable(s.TerrainAglM),
+            ["aglSource"] = s => !string.IsNullOrEmpty(s.AglSource) ? HudValue.FromText(s.AglSource)
+                : s.RadioAltM.HasValue ? HudValue.FromText("radio")
                 : s.TerrainAglM.HasValue ? HudValue.FromText("terrain") : HudValue.Missing,
         };
 

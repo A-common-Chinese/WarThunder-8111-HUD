@@ -1293,6 +1293,7 @@ public static partial class Program
         // installed/running; the base HUD contains no terrain decoding or game-file reads.
         using var aglFeed = new WtHud.Telemetry.AglFeedReader();
         aglFeed.Start();
+        var aglResolver = new WtHud.Telemetry.EffectiveAglResolver();
         Console.WriteLine($"[agl-feed] optional offline-map feed: {aglFeed.FeedPath}");
 
         telemetry = new TelemetryClient(0);
@@ -2091,15 +2092,27 @@ public static partial class Program
             // Attached after extrapolation/heading fallback so it always reflects the latest map poll.
             if (mapData.PointOfInterest is { } poiNow) snap = snap.WithPoi(poiNow.X, poiNow.Y);
             var aglFeedNow = aglFeed.Current;
+            if (aglFeedNow is { Valid: true } && aglFeedNow.TerrainAglM is double terrainAglNow)
+                snap = snap.WithTerrain(aglFeedNow.TerrainElevationM, terrainAglNow, aglFeedNow.MapId);
+            // Single effective-AGL variable for all altitude consumers: fresh radio → 400 ms hold of
+            // the last radio value → optional offline-map terrain AGL → Missing.  The resolver is
+            // stateful so a momentary radio dropout does not step to terrain AGL / flicker alerts.
+            var effectiveAgl = aglResolver.Resolve(
+                RawRadioAltM(snap, cfg), snap.TerrainAglM, snap.VehicleType, Environment.TickCount64, snap.Valid);
+            snap = snap.WithAgl(effectiveAgl.ValueM, effectiveAgl.Source);
+            string aglSourceNow = effectiveAgl.Source ?? "none";
             if (!aglFeedDiagLogged)
             {
                 aglFeedDiagLogged = true;
-                Console.WriteLine(aglFeedNow is null
-                    ? "[agl-feed] no fresh valid feed yet at first frame"
-                    : $"[agl-feed] using map={aglFeedNow.MapId} elev={aglFeedNow.TerrainElevationM} agl={aglFeedNow.TerrainAglM}");
+                lastAglSourceLogged = aglSourceNow;
+                Console.WriteLine($"[agl-flow] initial source={aglSourceNow} value={(effectiveAgl.ValueM is double av ? av.ToString("F0", CultureInfo.InvariantCulture) : "Missing")}" +
+                    (aglFeedNow is null ? "" : $" feed={aglFeedNow.MapId}"));
             }
-            if (aglFeedNow is { Valid: true } && aglFeedNow.TerrainAglM is double terrainAglNow)
-                snap = snap.WithTerrain(aglFeedNow.TerrainElevationM, terrainAglNow, aglFeedNow.MapId);
+            else if (!string.Equals(lastAglSourceLogged, aglSourceNow, StringComparison.Ordinal))
+            {
+                lastAglSourceLogged = aglSourceNow;
+                Console.WriteLine($"[agl-flow] source -> {aglSourceNow} value={(effectiveAgl.ValueM is double av2 ? av2.ToString("F0", CultureInfo.InvariantCulture) : "Missing")}");
+            }
 
             // 飞行数据记录：样本由轮询线程按「每个新快照」写（见 SnapshotReceived 回调），
             // 这里只做断流看护 —— 轮询线程不再回调（游戏退出/8111 停了）时由主循环负责写 end。
@@ -2375,15 +2388,15 @@ public static partial class Program
             var aoaWarn = WtHud.Hud.EffectiveSettings.AoaWarnDeg(cfg, snap.VehicleType, alertProfile);
             opt.AoaWarnAlert = snap.InFlight && snap.AoaDeg > aoaWarn;
             opt.BingoFuelAlert = opt.EnduranceSeconds >= 0 && opt.EnduranceSeconds < cfg.BingoFuelSeconds;
-            // Effective AGL: real radio_altitude first; otherwise the optional offline-map module's
-            // terrain-derived AGL (fed via agl-feed.json).  No module/feed -> unchanged behaviour.
+            // Effective AGL: the single resolved variable (real radio → 400 ms hold → offline-map
+            // terrain AGL) computed once per frame above.  No data -> unchanged behaviour.
             double? radioAltM = EffectiveRadioAltM(snap, cfg);
             bool hasRadioAlt = radioAltM.HasValue;
             if (hasRadioAlt && !radioAltLogged)
             {
                 radioAltLogged = true;
                 Console.WriteLine($"effective AGL available on {snap.VehicleType}: {radioAltM:F0} m " +
-                    $"({(snap.RadioAltM.HasValue ? "radio altimeter" : "offline-map terrain feed")})");
+                    $"({(snap.AglSource == "terrain" ? "offline-map terrain feed" : "radio altimeter")})");
             }
             bool showRadarAlt = cfg.TapeRadarAltitude && hasRadioAlt;
             opt.AltTapeIsRadar = showRadarAlt;
@@ -2443,25 +2456,25 @@ public static partial class Program
             hudMsgWatcher.Poll(cfg.PlayerName, snap.Valid && cfg.SplashEnabled);
             UpdateSplash(opt);
 
-            // Terrain warnings.
-            //   precise: only when the aircraft reports a radio altimeter
-            //   estimate: sustained high sink rate below 500 m (altitude above sea level)
+            // Altitude warnings read ONE variable: snap.EffectiveAglM (radio → 400 ms hold → terrain
+            // AGL).  A 0.4 s hold avoids source-step flicker when the real radio drops for a frame.
             long alertTicks = Environment.TickCount64;
 
-            // PULL UP: only with a real radio altimeter, and the trigger altitude grows with the
-            // sink rate - what matters is the time to impact, so a fast dive warns higher up.
-            double ralt = EffectiveRadioAltM(snap, cfg) ?? double.NaN;
-            bool hasRalt = !double.IsNaN(ralt);
+            // PULL UP: uses effective AGL with the SAME thresholds as before (terrain AGL is used
+            // with the same threshold when there is no real radio height).  The trigger altitude
+            // grows with the sink rate - what matters is the time to impact.
+            double ralt = snap.EffectiveAglM ?? double.NaN;
+            bool hasRalt = snap.EffectiveAglM.HasValue;
             double tti = hasRalt && snap.VyMs < -5 ? ralt / -snap.VyMs : double.MaxValue;
             double pullUpTti = WtHud.Hud.EffectiveSettings.PullUpTtiS(cfg, snap.VehicleType, alertProfile);
-            bool pullUpCond = snap.InFlight && hasRalt && ralt < 1500 && snap.VyMs < -10 && tti < pullUpTti;
+            bool pullUpCond = PullUpShouldAlert(snap, pullUpTti);
 
-            // SINK RATE: estimate-based fallback for every aircraft (sea-level altitude, no terrain).
+            // SINK RATE: high descent rate alone triggers it — no altitude gate any more.
             // 阈值：机型覆盖 > 机型档案 > 全局（0 = 用内置默认 40 m/s）
             var sinkThr = WtHud.Hud.EffectiveSettings.SinkRateMs(
                 cfg, snap.VehicleType, AirframeDb.Get(snap.VehicleType));
             if (sinkThr <= 0) sinkThr = 40;
-            bool sinkCond = snap.InFlight && snap.AltM < 500 && snap.VyMs < -sinkThr;
+            bool sinkCond = SinkRateShouldAlert(snap, sinkThr);
 
             if (pullUpCond) { if (pullUpSince == 0) pullUpSince = alertTicks; } else pullUpSince = 0;
             if (sinkCond) { if (sinkRateSince == 0) sinkRateSince = alertTicks; } else sinkRateSince = 0;
@@ -2471,12 +2484,12 @@ public static partial class Program
 
             if (pullUpNow != opt.PullUpAlert)
                 Log.Info(pullUpNow ? "PULL UP 地形告警" : "PULL UP 告警解除",
-                    ("ralt", Log.Num(EffectiveRadioAltM(snap, cfg) ?? double.NaN, "F0")),
+                    ("agl", Log.Num(ralt, "F0")), ("src", snap.AglSource ?? "none"),
                     ("vy", Log.Num(snap.VyMs, "F0")), ("tti", Log.Num(tti, "F1")));
             if (sinkNow != opt.SinkRateAlert)
                 Log.Info(sinkNow ? "下沉率告警开启" : "下沉率告警关闭",
-                    ("sinkRate", Log.Num(sinkThr, "F0")), ("alt", Log.Num(snap.AltM, "F0")),
-                    ("vy", Log.Num(snap.VyMs, "F0")));
+                    ("sinkRate", Log.Num(sinkThr, "F0")), ("agl", Log.Num(ralt, "F0")),
+                    ("src", snap.AglSource ?? "none"), ("vy", Log.Num(snap.VyMs, "F0")));
 
             opt.PullUpAlert = pullUpNow;
             opt.SinkRateAlert = !pullUpNow && sinkNow;
@@ -4171,11 +4184,36 @@ public static partial class Program
     }
 
     /// <summary>雷达高度原始值按设置换算成米：0 = 米，1 = 英尺（座舱单位随机型）。</summary>
-    internal static double? EffectiveRadioAltM(TelemetrySnapshot s, HudConfig c)
+    /// <summary>Real radio_altitude converted to metres using the radar-altitude unit setting.</summary>
+    private static double? RawRadioAltM(TelemetrySnapshot s, HudConfig c)
     {
-        if (s.RadioAltM is not double raw) return s.TerrainAglM;   // offline-map module, already metres
+        if (s.RadioAltM is not double raw) return null;
         int unit = Scoped.GetInt(c, "row.radarAltUnit", c.RadarAltitudeUnit);
         return unit == 1 ? raw * 0.3048 : raw;
+    }
+
+    /// <summary>PULL UP predicate: reads the single effective AGL variable; same thresholds for radio and terrain AGL.</summary>
+    internal static bool PullUpShouldAlert(TelemetrySnapshot s, double pullUpTtiS)
+    {
+        if (!s.InFlight || s.EffectiveAglM is not double agl || !double.IsFinite(agl)) return false;
+        if (agl >= 1500 || s.VyMs >= -10) return false;
+        double tti = s.VyMs < -5 ? agl / -s.VyMs : double.MaxValue;
+        return tti < pullUpTtiS;
+    }
+
+    /// <summary>SINK RATE predicate: high descent rate alone (no altitude gate).</summary>
+    internal static bool SinkRateShouldAlert(TelemetrySnapshot s, double sinkThr)
+        => s.InFlight && s.VyMs < -sinkThr;
+
+    /// <summary>
+    /// Effective AGL in metres.  Live frames already carry the single resolved variable
+    /// (<see cref="TelemetrySnapshot.EffectiveAglM"/>: radio → 400 ms hold → terrain).  For
+    /// synthetic snapshots (preview/selftest) fall back to immediate priority: radio → terrain.
+    /// </summary>
+    internal static double? EffectiveRadioAltM(TelemetrySnapshot s, HudConfig c)
+    {
+        if (s.EffectiveAglM is double effective) return effective;
+        return RawRadioAltM(s, c) ?? s.TerrainAglM;
     }
 
     private static bool IsForegroundProcess(int pid)
@@ -4768,6 +4806,7 @@ public static partial class Program
     private static bool scoreboardLatched;
     private static bool radioAltLogged;
     private static bool aglFeedDiagLogged;
+    private static string lastAglSourceLogged = "none";
     private static string gridDebug = "";
     private static double fuelLogAt;
     private static bool overspeedLogged;
@@ -6151,6 +6190,7 @@ public static partial class Program
         StateNumbers = s.StateNumbers, IndicatorNumbers = s.IndicatorNumbers, IndicatorTexts = s.IndicatorTexts,
         PoiX = s.PoiX, PoiY = s.PoiY,
         TerrainElevationM = s.TerrainElevationM, TerrainAglM = s.TerrainAglM, TerrainMapId = s.TerrainMapId,
+        EffectiveAglM = s.EffectiveAglM, AglSource = s.AglSource,
     };
 
     private static TelemetrySnapshot DemoSnapshot() => new()
@@ -6175,6 +6215,7 @@ public static partial class Program
         StateNumbers = s.StateNumbers, IndicatorNumbers = s.IndicatorNumbers, IndicatorTexts = s.IndicatorTexts,
         PoiX = s.PoiX, PoiY = s.PoiY,
         TerrainElevationM = s.TerrainElevationM, TerrainAglM = s.TerrainAglM, TerrainMapId = s.TerrainMapId,
+        EffectiveAglM = s.EffectiveAglM, AglSource = s.AglSource,
     };
 
     /// <summary>
@@ -6225,6 +6266,9 @@ public static partial class Program
                 string tm = tr.TryGetProperty("mapId", out var tmv) ? tmv.GetString() ?? "" : "";
                 if (te.HasValue || ta.HasValue) fixtureSnap = fixtureSnap.WithTerrain(te, ta, tm);
             }
+            double? fxAgl = fixtureSnap.RadioAltM ?? fixtureSnap.TerrainAglM;
+            string? fxSrc = fixtureSnap.RadioAltM.HasValue ? "radio" : fixtureSnap.TerrainAglM.HasValue ? "terrain" : null;
+            fixtureSnap = fixtureSnap.WithAgl(fxAgl, fxSrc);
             return fixtureSnap.Valid ? fixtureSnap : fallback;
         }
         catch (Exception ex)

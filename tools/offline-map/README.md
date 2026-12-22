@@ -10,7 +10,7 @@
 1. 读取本机 8111（`/state`、`/indicators`、`/map_obj.json`）拿到自机 `x/y`、`H`、机型；
 2. 用本地转换好的地形高程栅格做双线性采样，算 `terrainElevation`、`terrainAgl = H − terrainElevation`；
 3. 每 250 ms 原子写入 `<WtHud data>\agl-feed.json`（camelCase，带 `updatedUtc` 时间戳）；
-4. WtHud 主程序（`AglFeedReader`，2 秒新鲜度）读取 feed，暴露字段并给内置的雷达高度/PULL UP/AOA 地面判断做**真实雷达优先、地形兜底**。
+4. WtHud 主程序（`AglFeedReader`，2 秒新鲜度）读取 feed；主程序每帧由 `EffectiveAglResolver` 解析单一 `EffectiveAglM` + `AglSource`：真实雷达（换算为米）优先 → 消失后保持最后雷达值 **400 ms** → 地形 AGL → Missing。告警（PULL UP / SINK RATE）、雷达高度带、`radio_alt_value`、AOA 地面判断都读这一个变量。
 
 **只补 AGL 数值**：不修改任何布局；不自动操纵飞机；不是地形跟踪自驾仪。
 
@@ -63,10 +63,12 @@ WtHud 端（主程序）会自动读取 `<data>\agl-feed.json`（或 `WTHUD_AGL_
 ## WtHud 本体侧的字段/行为
 
 - 字段（工作台“地图、POI 与地形”组）：`terrainElevation`、`terrainAgl`、`agl`、`aglSource`（`radio`/`terrain`）；
-- `EffectiveRadioAltM`：真实 `radio_altitude`（按雷达高度单位设置换算）优先；没有时用 feed 的 `terrainAgl`（已是米）；
-- 雷达高度带（`TapeRadarAltitude`）、`radio_alt_value`、PULL UP TTI、AOA 地面判断、记录 `Ralt` 自动使用有效 AGL；
-- `radioAlt`/`radioAltM`/`radio_altitude` 原始值保持原义，不冒充雷达值；
-- 没有 feed 时行为与改动前一致。
+- **单一生效变量**：`TelemetrySnapshot.EffectiveAglM` + `AglSource`，由 `EffectiveAglResolver` 每帧解析（`raw radio` → 400 ms hold → `terrainAgl` → Missing）；换机型/无效帧重置 hold；
+- PULL UP 读取 `EffectiveAglM`，真实雷达与地形 AGL **同阈值**（`<1500 m`、`Vy < -10`、TTI 判定不变）；
+- SINK RATE 改为**下降率超过阈值即告警**（不再要求 `AltM < 500`），不依赖 AGL，机型覆盖仍生效；
+- 雷达高度带（`TapeRadarAltitude`）、`radio_alt_value`、AOA 地面判断、记录 `Ralt` 统一读有效 AGL；
+- `radioAlt`/`radioAltM`/`radio_altitude` 原始值保持原义，不冒充雷达值；`agl` 已是米（真实雷达按 `radarAltUnit` 换算）；
+- 没有 feed、也没有真实雷达时 `agl` Missing，告警按无数据走；有真实雷达时与改动前一致。
 
 ## 构建（可选模块单独发布）
 

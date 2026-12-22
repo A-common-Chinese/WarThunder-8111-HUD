@@ -6970,6 +6970,42 @@ public static partial class Program
             && fp.TerrainAglM is double fa && Math.Abs(fa - 2.1) < 1e-9
             && AglFeedReader.ParseSample("""{"valid":false,"updatedUtc":"2026-12-22T12:00:17Z"}""") is { Valid: false });
 
+        // ---- single effective AGL data flow: radio → 400 ms hold → terrain, consumed by alerts/fields ----
+        var aglFlow = new EffectiveAglResolver();
+        var a0 = aglFlow.Resolve(1000, 800, "mig_23ml", 1000, true);
+        var a1 = aglFlow.Resolve(null, 800, "mig_23ml", 1399, true);   // 399 ms after last radio: still held
+        var a2 = aglFlow.Resolve(null, 800, "mig_23ml", 1401, true);   // 401 ms: terrain takes over
+        var a3 = aglFlow.Resolve(null, 800, "mig_23ml", 1500, true);
+        var a4 = aglFlow.Resolve(950, 800, "mig_23ml", 1600, true);    // radio back
+        var a5 = aglFlow.Resolve(null, 800, "f_16c_block_52_aesa", 1650, true); // vehicle switch: no hold leak
+        var a6 = aglFlow.Resolve(null, 800, "f_16c_block_52_aesa", 1700, false); // invalid frame resets
+        var a7 = aglFlow.Resolve(null, 800, "f_16c_block_52_aesa", 1750, true);
+        bool SameAgl((double? ValueM, string? Source) r, double v, string s)
+            => r.ValueM is double rv && Math.Abs(rv - v) < 0.01 && r.Source == s;
+        Check("effective AGL resolver: radio priority, 400 ms hold, terrain fallback, vehicle reset",
+            SameAgl(a0, 1000, "radio") && SameAgl(a1, 1000, "radio") && SameAgl(a2, 800, "terrain")
+            && SameAgl(a3, 800, "terrain") && SameAgl(a4, 950, "radio") && SameAgl(a5, 800, "terrain")
+            && a6.ValueM is null && a6.Source is null && SameAgl(a7, 800, "terrain"));
+        var effSnap = new TelemetrySnapshot
+        {
+            Valid = true, InFlight = true, RadioAltM = null, TerrainElevationM = 1600, TerrainAglM = 800,
+            EffectiveAglM = 1000, AglSource = "radio",
+        };
+        Check("fields: single effective AGL variable feeds agl/aglSource/EffectiveRadioAltM",
+            HudFields.TryGet("agl", effSnap, out var fsEffAgl) && Math.Abs(fsEffAgl.AsNumber() - 1000) < 1e-9
+            && HudFields.TryGet("aglSource", effSnap, out var fsEffSrc) && fsEffSrc.AsText() == "radio"
+            && WtHud.Program.EffectiveRadioAltM(effSnap, aglCfg) is double effVal && Math.Abs(effVal - 1000) < 0.01);
+        var terrainAglSnap = new TelemetrySnapshot { Valid = true, InFlight = true, EffectiveAglM = 80, AglSource = "terrain", VyMs = -20 };
+        var radioAglSnap = new TelemetrySnapshot { Valid = true, InFlight = true, EffectiveAglM = 80, AglSource = "radio", VyMs = -20 };
+        Check("alerts: PULL UP reads effective AGL with same thresholds; SINK RATE is high-sink only",
+            WtHud.Program.PullUpShouldAlert(terrainAglSnap, 5.0) && WtHud.Program.PullUpShouldAlert(radioAglSnap, 5.0)
+            && !WtHud.Program.PullUpShouldAlert(new TelemetrySnapshot { Valid = true, InFlight = true, EffectiveAglM = 1200, VyMs = -20 }, 5.0)
+            && !WtHud.Program.PullUpShouldAlert(new TelemetrySnapshot { Valid = true, InFlight = true, EffectiveAglM = 80, VyMs = -5 }, 5.0)
+            && !WtHud.Program.PullUpShouldAlert(new TelemetrySnapshot { Valid = true, InFlight = true, VyMs = -50 }, 5.0)
+            && WtHud.Program.SinkRateShouldAlert(new TelemetrySnapshot { Valid = true, InFlight = true, AltM = 5000, VyMs = -50 }, 40)
+            && !WtHud.Program.SinkRateShouldAlert(new TelemetrySnapshot { Valid = true, InFlight = true, AltM = 100, VyMs = -30 }, 40)
+            && !WtHud.Program.SinkRateShouldAlert(new TelemetrySnapshot { Valid = true, InFlight = false, AltM = 100, VyMs = -50 }, 40));
+
         Console.WriteLine("selftest done");
         return Environment.ExitCode;
     }

@@ -1,3 +1,11 @@
+### 高度告警数据流收敛为单一“有效 AGL”变量（post-rc.3）
+
+- **单一变量**：`TelemetrySnapshot.EffectiveAglM` + `AglSource`，每帧由 `EffectiveAglResolver` 解析：真实 `radio_altitude`（按 `radarAltUnit` 换算为米）优先 → 真实雷达消失后**保持最后雷达值 400 ms** → 离线模块 `terrainAgl` → Missing；换机型或无效帧重置保持，避免旧机高度泄漏与来源台阶抖动。
+- **告警统一读取该变量**：`PULL UP` 读 `EffectiveAglM`，真实雷达与地形 AGL **同阈值**（`<1500 m`、`Vy < -10`、TTI）；`SINK RATE` 改为**下降率超过阈值即告警**（`Vy < -sinkThr`），取消 `AltM < 500` 高度门限；二者仍有 `!pullUpNow && sinkNow` 互斥与原有延迟/迟滞；日志增加 `agl`/`src`。
+- **其余消费者**：雷达高度带、`radio_alt_value`、AOA 地面判断、记录 `Ralt` 通过 `EffectiveRadioAltM` 读同一有效变量；`agl` 字段优先读 `EffectiveAglM`（合成快照回退 radio→terrain），`aglSource` 取 `AglSource`；`radioAlt` 仍为真实原始值；`agl` 已是米（真实雷达按设置换算，`radio_alt_value` 再按显示单位换算一层）。
+- **测试**：`selftest` 904 → **907 PASS**（新增：resolver 雷达优先/399→401 ms 保持边界/地形接管/换机型清零/无效帧；单一变量字段与 `EffectiveRadioAltM`；PULL UP 同阈值 + SINK RATE 高下降率无高度门限）；字段仍 **210 / 9 组**；`mcp-smoke` 41/41。
+- 文档同步：`tools/offline-map/README.md`、`docs/telemetry-fields.md`、`expression-reference.md`、`expression-catalog.json`、guide、acceptance。
+
 ## Unreleased — 可选“离线地图模块”：地形 AGL 补齐雷达高度缺口
 
 - **新可选模块** `tools/offline-map/WtHud.OfflineMap.exe`（不在 `WtHud.sln` / 本体包内）：独立进程读本机 8111 + 本地转换地形栅格（wrpl-acmi 转换器），每 250ms 原子写 `<data>\agl-feed.json`（`mapId/aircraft/x/y/heightM/terrainElevationM/terrainAglM/radioAltM`）；本体不含地形解码、游戏文件读取或转换器。

@@ -177,6 +177,17 @@ public sealed class TelemetrySnapshot
     /// <summary>Map id selected by the offline-map module (e.g. <c>air_afghan</c>), for diagnostics.</summary>
     public string? TerrainMapId { get; init; }
 
+    /// <summary>
+    /// Single effective AGL variable consumed by altitude alerts, radar-altitude tape, the
+    /// <c>radio_alt_value</c> runtime variable and <c>agl</c>/<c>aglSource</c> fields.  Resolved
+    /// by the live loop: fresh real radio_altitude wins; for up to 400 ms after it disappears the
+    /// last radio value is held; then the optional offline-map terrain AGL takes over.
+    /// </summary>
+    public double? EffectiveAglM { get; init; }
+
+    /// <summary>Source of <see cref="EffectiveAglM"/>: <c>radio</c> or <c>terrain</c>; null when absent.</summary>
+    public string? AglSource { get; init; }
+
     public double FuelFraction => Fuel0Kg > 1 ? Math.Clamp(FuelKg / Fuel0Kg, 0, 1) : 0;
 
     /// <summary>
@@ -199,6 +210,7 @@ public sealed class TelemetrySnapshot
         Ammo = Ammo, Caps = Caps, StateNumbers = StateNumbers, IndicatorNumbers = IndicatorNumbers,
         IndicatorTexts = IndicatorTexts, PoiX = PoiX, PoiY = PoiY,
         TerrainElevationM = TerrainElevationM, TerrainAglM = TerrainAglM, TerrainMapId = TerrainMapId,
+        EffectiveAglM = EffectiveAglM, AglSource = AglSource,
     };
 
     /// <summary>Clone with the current POI coordinates from <c>/map_obj.json</c> attached.</summary>
@@ -217,6 +229,7 @@ public sealed class TelemetrySnapshot
         Ammo = Ammo, Caps = Caps, StateNumbers = StateNumbers, IndicatorNumbers = IndicatorNumbers,
         IndicatorTexts = IndicatorTexts, PoiX = x, PoiY = y,
         TerrainElevationM = TerrainElevationM, TerrainAglM = TerrainAglM, TerrainMapId = TerrainMapId,
+        EffectiveAglM = EffectiveAglM, AglSource = AglSource,
     };
 
     /// <summary>Clone with optional offline-map terrain values (from the companion feed).</summary>
@@ -235,6 +248,26 @@ public sealed class TelemetrySnapshot
         Ammo = Ammo, Caps = Caps, StateNumbers = StateNumbers, IndicatorNumbers = IndicatorNumbers,
         IndicatorTexts = IndicatorTexts, PoiX = PoiX, PoiY = PoiY,
         TerrainElevationM = elevationM, TerrainAglM = aglM, TerrainMapId = mapId,
+        EffectiveAglM = EffectiveAglM, AglSource = AglSource,
+    };
+
+    /// <summary>Clone with the single resolved effective AGL variable + its source.</summary>
+    public TelemetrySnapshot WithAgl(double? valueM, string? source) => new()
+    {
+        Seq = Seq, TimestampUtc = TimestampUtc, ElapsedSeconds = ElapsedSeconds,
+        Valid = Valid, InFlight = InFlight, VehicleType = VehicleType,
+        IasKmh = IasKmh, TasKmh = TasKmh, Mach = Mach, AltM = AltM, VyMs = VyMs,
+        AoaDeg = AoaDeg, AosDeg = AosDeg, NyG = NyG, RollRateDegS = RollRateDegS,
+        HasHeading = HasHeading, AoaIndexer = AoaIndexer, VneMs = VneMs, RadioAltM = RadioAltM,
+        AirbrakePercent = AirbrakePercent, FlapsPercent = FlapsPercent, GearPercent = GearPercent,
+        AileronPercent = AileronPercent, ElevatorPercent = ElevatorPercent, RudderPercent = RudderPercent,
+        Trimmer = Trimmer, StickAilerons = StickAilerons, StickElevator = StickElevator, Pedals = Pedals,
+        HeadingDeg = HeadingDeg, FuelKg = FuelKg, Fuel0Kg = Fuel0Kg,
+        PitchDeg = PitchDeg, BankDeg = BankDeg, TurnRateDegS = TurnRateDegS,
+        Ammo = Ammo, Caps = Caps, StateNumbers = StateNumbers, IndicatorNumbers = IndicatorNumbers,
+        IndicatorTexts = IndicatorTexts, PoiX = PoiX, PoiY = PoiY,
+        TerrainElevationM = TerrainElevationM, TerrainAglM = TerrainAglM, TerrainMapId = TerrainMapId,
+        EffectiveAglM = valueM, AglSource = source,
     };
 
     /// <summary>Flight path angle (gamma) from vertical speed and true airspeed.</summary>
@@ -254,6 +287,5 @@ public sealed class TelemetrySnapshot
         $"Vy {VyMs,6:F1}  AoA {AoaDeg,5:F1}  Ny {NyG,4:F1}  Hdg {HeadingDeg,5:F1}  " +
         $"pitch={(PitchDeg.HasValue ? PitchDeg.Value.ToString("F1") : "n/a"),6}  bank={(BankDeg.HasValue ? BankDeg.Value.ToString("F1") : "n/a"),6}  fuel {FuelKg:F0}/{Fuel0Kg:F0}";
 }
-
 
 

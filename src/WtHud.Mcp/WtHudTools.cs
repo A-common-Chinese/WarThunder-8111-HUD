@@ -787,6 +787,9 @@ internal sealed class WtHudTools
             string tm = tr.TryGetProperty("mapId", out var tmv) ? tmv.GetString() ?? "" : "";
             if (te.HasValue || ta.HasValue) snap = snap.WithTerrain(te, ta, tm);
         }
+        double? fxAgl = snap.RadioAltM ?? snap.TerrainAglM;
+        string? fxSrc = snap.RadioAltM.HasValue ? "radio" : snap.TerrainAglM.HasValue ? "terrain" : null;
+        snap = snap.WithAgl(fxAgl, fxSrc);
         return snap;
     }
 

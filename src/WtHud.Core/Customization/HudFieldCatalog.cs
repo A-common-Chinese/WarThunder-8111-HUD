@@ -138,9 +138,9 @@ public static class HudFieldCatalog
         Add("terrainAgl", Map, "地形离地高", "离线地图模块 feed：terrainAglM = H − terrainElevationM", "m",
             "地形估算 AGL = H − terrainElevation（米，来自可选“离线地图模块”）；只含地形表面，不含树冠/建筑；模块未运行时为 Missing", "raw");
         Add("agl", Map, "有效离地高（AGL）", "优先 /indicators radio_altitude；否则离线地图模块 terrainAgl", "m",
-            "有效离地高：有真实 radio_altitude 用真实值，否则用离线地图模块的 terrainAgl；都没有时为 Missing。真实雷达值仍是 raw radioAlt");
+            "单一生效 AGL 变量（米）：真实雷达高度优先（按 radarAltUnit 换算）；消失后保持最后雷达值 400 ms 再切离线模块 terrainAgl；都没有时 Missing。真实雷达原始值仍是 radioAlt");
         Add("aglSource", Map, "AGL 来源", "派生：radio / terrain / Missing", "text",
-            "有效 AGL 的来源：radio=真实雷达高度，terrain=地形估算 AGL（离线地图模块），都没有时为 Missing");
+            "有效 AGL 的来源：radio=真实雷达高度（含消失后 400 ms 保持期），terrain=地形估算 AGL（离线地图模块），都没有时为 Missing");
 
         // ---- /state engine families (new, suffixed .state) ----
         var stateFamilies = new (string Key, string Label, string Unit, string RawFmt, string Desc)[]

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "WtHud 表达式字段与函数目录。字段值使用快照的规范单位（显示换算由槽位单位决定）；name→原始 8111 输出（raw）→单位（unit）见字段表，也可在编辑器“遥测字段 → 字段对照表”弹窗内搜索。新字段以 .state / .indicators 后缀标明来源；旧名字保留为兼容别名；地图 POI 字段 poiX/poiY/poiValid 来自 /map_obj.json 的当前 point_of_interest（0..1 归一化坐标，仅当前 POI、无高度）；地形 AGL 字段 terrainElevation/terrainAgl/agl/aglSource 来自可选离线地图模块 feed（未运行时 Missing）。",
+  "description": "WtHud 表达式字段与函数目录。字段值使用快照的规范单位（显示换算由槽位单位决定）；name→原始 8111 输出（raw）→单位（unit）见字段表，也可在编辑器“遥测字段 → 字段对照表”弹窗内搜索。新字段以 .state / .indicators 后缀标明来源；旧名字保留为兼容别名；地图 POI 字段 poiX/poiY/poiValid 来自 /map_obj.json 的当前 point_of_interest（0..1 归一化坐标，仅当前 POI、无高度）；地形 AGL 字段 terrainElevation/terrainAgl/agl/aglSource 来自可选离线地图模块 feed（未运行时 Missing）；agl 是主程序每帧解析的单一生效变量：真实雷达优先，消失后保持最后值 400 ms 再切 terrainAgl；PULL UP 与 SINK RATE 均读取该变量（SINK RATE 只按下降率阈值，不再有 500 m 高度门限）。",
   "fields": [
     {
       "name": "ias",
@@ -2298,7 +2298,7 @@
       "label": "有效离地高（AGL）",
       "raw": "优先 /indicators radio_altitude；否则离线地图模块 terrainAgl",
       "unit": "m",
-      "desc": "有效离地高：有真实 radio_altitude 用真实值，否则用离线地图模块的 terrainAgl；都没有时为 Missing。真实雷达值仍是 raw radioAlt",
+      "desc": "单一生效 AGL 变量（米）：真实雷达高度优先（按 radarAltUnit 换算）；消失后保持最后雷达值 400 ms 再切离线模块 terrainAgl；都没有时 Missing。真实雷达原始值仍是 radioAlt",
       "stability": "stable"
     },
     {
@@ -2309,7 +2309,7 @@
       "label": "AGL 来源",
       "raw": "派生：radio / terrain / Missing",
       "unit": "text",
-      "desc": "有效 AGL 的来源：radio=真实雷达高度，terrain=地形估算 AGL（离线地图模块），都没有时为 Missing",
+      "desc": "有效 AGL 的来源：radio=真实雷达高度（含消失后 400 ms 保持期），terrain=地形估算 AGL（离线地图模块），都没有时为 Missing",
       "stability": "stable"
     }
   ],

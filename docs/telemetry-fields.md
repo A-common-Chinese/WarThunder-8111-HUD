@@ -11,7 +11,7 @@
 | 原有敏感量（现已暴露） | `aileron/elevator/rudder`、`trimmer`、`stickAilerons/stickElevator/pedals`、`ammo1..4` — 之前只进飞行记录/快照，现在配置表达式可用。 |
 | 聚合量 | `engineCount`、`throttleMax`、`rpmMax`、`thrustTotal`（由 `/state` 发动机族派生；缺失=Missing）。 |
 | POI（地图） | `/map_obj.json` 的 `point_of_interest`：`poiX`、`poiY`（0..1 归一化地图坐标）、`poiValid`（是否存在）。仅当前 POI；无高度；多个瞄准点/路径点不单独列出。 |
-| 地形 AGL（**可选离线地图模块**） | 独立 `WtHud.OfflineMap` 程序经 `<data>\agl-feed.json` 提供：`terrainElevation`（当前地形高程，m）、`terrainAgl`（地形估算 AGL = H − terrainElevation，m）、`agl`（有效 AGL：真实雷达优先，否则 terrainAgl）、`aglSource`（`radio` / `terrain`）。未安装/未运行模块时为 Missing；不改现有布局，内置雷达高度带/PULL UP/AOA 地面判断使用有效 AGL。 |
+| 地形 AGL（**可选离线地图模块**） | 独立 `WtHud.OfflineMap` 程序经 `<data>\agl-feed.json` 提供：`terrainElevation`（当前地形高程，m）、`terrainAgl`（地形估算 AGL = H − terrainElevation，m）、`agl`（单一生效 AGL 变量，米：真实雷达高度优先（按 `radarAltUnit` 换算）；真实雷达消失后保持最后值 400 ms，再切 `terrainAgl`）、`aglSource`（`radio`（含保持期）/ `terrain`）。未安装/未运行模块时 `agl` 退回真实雷达或 Missing；不改现有布局。雷达高度带、`radio_alt_value`、PULL UP、AOA 地面判断、记录统一读该变量；**PULL UP 对雷达/地形 AGL 使用同一阈值**；**SINK RATE 改为下降率超过阈值即告警（取消 `AltM < 500` 门限）**。 |
 
 合计 **210 个变量名**（原有 57 个名字 + 新增 146 个 + POI 3 个 + 地形 AGL 4 个），分 9 组：
 
@@ -46,7 +46,7 @@
 - 原始仪表值（`oilPressure`、`waterTemp`、`fuelPressure`、`fuel` 仪表、`altimeterHour` 等）量纲随机型不同，保留原始值并在说明列标“原始值（未换算）”；不要和 `/state` 的 kg/°C 直接等同。
 - **缺失 = Missing**，不是 0；`ammoN.indicators` 遇到 `-1` 按 Missing；`wingSweep.indicators` 可能返回数值或文本。
 - **POI**：`poiX`/`poiY` 为地图归一化坐标（0..1；`x` 向东、`y` 向南），不是米；无 POI 时 `poiValid=false`、`poiX/poiY=Missing`。8111 只暴露**当前** `point_of_interest`（`color` 是红色、与敌机/bombing_point 同系，必须按 `type=="point_of_interest"` 识别；切换 POI 到某路径点后坐标跟着变；多路径点不单独出现），且没有高度/z。
-- **地形 AGL**：`terrainElevation`/`terrainAgl` 来自本机转换的地形栅格（air_afghan 实测：4096² int16 米，双线性采样 `col=x·W−0.5,row=y·H−0.5`，与 `H−radio_altitude` 残差均值≈0、标准差≈1.8 m；无垂直基准偏移）。只含地形表面（不含树冠/建筑/障碍物），是 AGL 估算而非雷达高度计；只支持本地已转换的地图（首版 Afghanistan）。模块 feed 缺失/超过 2 秒未更新 → 字段 Missing，行为与无模块完全一致。
+- **地形 AGL / 有效 AGL 数据流**：`terrainElevation`/`terrainAgl` 来自本机转换的地形栅格（air_afghan 实测：4096² int16 米，双线性采样 `col=x·W−0.5,row=y·H−0.5`，与 `H−radio_altitude` 残差均值≈0、标准差≈1.8 m；无垂直基准偏移）。主程序每帧由 `EffectiveAglResolver` 解析**一个** `EffectiveAglM` + `AglSource` 并写进快照：真实雷达（换算为米）→ 消失后保持最后值 400 ms → 离线模块 `terrainAgl` → Missing；换机型/快照无效时清零保持。告警、雷达高度带、`radio_alt_value`、AOA 地面判断、记录统一读该变量：PULL UP 同阈值；SINK RATE 改为只看 `Vy < -阈值`（无高度门限）。只含地形表面（不含树冠/建筑/障碍物），是 AGL 估算而非雷达高度计；只支持本地已转换的地图（首版 Afghanistan）。模块 feed 缺失/超过 2 秒未更新 → 地形字段 Missing，`agl` 退回真实雷达或 Missing。
 - 预览 fixture 与实时 8111 都走同一个 `TelemetryParser`，原始字段名与字段对照表一一对应。
 
 ## 4. 工作台使用
