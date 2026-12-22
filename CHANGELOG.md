@@ -1,3 +1,8 @@
+### 修复：布局1 RETURN（返回战区）文字错位
+
+- **根因**：`EngineNavigationFeature.Text()` 把文本对齐硬编码为 `"left"`，忽略了调用方传入的 `align`；`edgeReturn` 的 `RETURN ↗` 按居中盒子排版（盒子中心 = HUD 中心），文字却从中心开始左对齐绘制，所以整体向右偏了约半个标签宽。
+- **修复**：`Text()` 改用传入的 `align`；`RETURN` 文本现在 `align=center`，与居中盒子同一中心；navFriendly/navUnits 仍为 left 不变。影响布局1（及任何启用经典 `edgeReturn` 的经典布局）；布局2 的 target 导航不经过该 helper，不受影响。
+- **验证**：`selftest` 917 → **918 PASS**（新增：`engine.nav.edge.text` align=center 且与 `edge.box` 同位置/同 Y）；720 `warnings` 预览 RETURN ↑ 居中在框内，截图 `wt8111-research/layout1-poi/return-after.png`；其余布局/字段不变。
 ### 布局2 同步：POI 方向指示器
 
 - 把 `poiIndicator`（与布局1同一个 `EnginePoiIndicatorFeature`、同一组默认参数 `halfHeightDeg=5.5 / maxOffsetDeg=35 / lineWidth=1.3`）加入官方 `configs/styles/布局2` 与 test 数据 `configs/styles/布局2`：模块 32→**33**、placements 32→**33**，placement `middle.center` order 0 enabled；README 更新（“包含”列表 + 33/33）。

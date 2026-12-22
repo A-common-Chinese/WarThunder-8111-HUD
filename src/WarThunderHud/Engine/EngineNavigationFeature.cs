@@ -106,7 +106,10 @@ internal sealed class EngineNavigationFeature : IHudFeature
         Color = color,
         Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
         {
-            ["align"] = HudValue.FromText("left"),
+            // Must honor the requested alignment: the RETURN edge warning is centred on the
+            // boresight (was hard-coded left, so its text started at the centre and sat ~half
+            // a label too far right while the box was centred).
+            ["align"] = HudValue.FromText(align),
             ["fontScale"] = HudValue.FromNumber(fontScale),
         },
     };

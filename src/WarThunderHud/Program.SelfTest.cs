@@ -7115,6 +7115,17 @@ public static partial class Program
             && poiClamped.Any(u => u.Id == "engine.poiIndicator.arrow")
             && poiNone.Count == 0);
 
+        // ---- layout1 edge RETURN: centred text must align with its centred box (was left-aligned) ----
+        var navEdgeUnits = new List<HudUnit>();
+        new EngineNavigationFeature { EdgeWarning = true, ForceTransitVisible = true, EdgeArrow = "↗" }
+            .Collect(new HudFeatureContext { Snapshot = new TelemetrySnapshot { Valid = true }, Config = new HudConfig(), PxPerDeg = 16 }, navEdgeUnits);
+        var edgeText = navEdgeUnits.First(u => u.Id == "engine.nav.edge.text");
+        var edgeBox = navEdgeUnits.First(u => u.Id == "engine.nav.edge.box");
+        Check("layout1 edge RETURN: text align=center and shares the centred box position",
+            edgeText.Data.TryGetValue("align", out var edgeAlign) && edgeAlign.AsText() == "center"
+            && Math.Abs(edgeText.Placement.OffsetXDeg - edgeBox.Placement.OffsetXDeg) < 1e-9
+            && Math.Abs(edgeText.Placement.OffsetYDeg - edgeBox.Placement.OffsetYDeg) < 1e-9);
+
         Console.WriteLine("selftest done");
         return Environment.ExitCode;
     }
