@@ -17,6 +17,12 @@
   - 无论是否显示敌方文字，都保留 1.55° 行距；`show_nav` 门控与旧逻辑一致（`showNav ? opt.NavEnemy : ""`）。
 - **接线**：`HudProjectRenderer` 的 nav 分支传 `EnemyText`、`EnemyAirfieldAlert=opt.EnemyAirfieldAlert`、`WarnColor=opt.WarnColor`。
 - **验证**：`selftest` 919 → **921 PASS**（新增：普通敌方机场文字在 friendly 下一行、左对齐、source=navEnemy、navUnits 行距；告警框+文字居中、闪烁隐藏相位不输出 enemy 单元）；720 `warnings` 预览 `prims=122`，右下出现 `AF! ↗ 9.8km` 琥珀色文字（`wt8111-research/layout1-poi/enemy-after.png`）；HUD 已重启（PID 42824，layout1）。无遥测字段/其它布局改动。
+### 雪风 FFR-31MR/D：右侧燃油环表左移/上移，与左侧构型指示器对称
+
+- `sci.fuel` 全部 12 个 units 的 placement 统一平移：中心 `(25.8125°, 16.5°)` → **`(23.45°, 15.6°)`**（Δx=-2.3625°、Δy=-0.9°，约 -37px / -14px @1280×720）；内部相对布局（外环 3.3° / 内环 2.2° / 背景 4.05° / 文字 / 黄色三角 / FUEL kg 标题）不变。
+- 以 1280×720 预览实测：左侧 `sci.config` 构型指示器视觉包围盒 x=177..356、y=525..645，中心 **(266.5, 585)**；燃油表移位后 bbox x=949..1078、y=527..642，中心 **(1013.5, 584.5)** — 关于 x=640 镜像（目标 1013.5），垂直中心差 0.5px，达到对称。
+- 预览 `ffr31-fuelalign-12.png`；`preview.png` 更新；`prims` 仍 892、66 static units；布局1/2 不受影响。
+
 ### 雪风 FFR-31MR/D：HDG 标签移到方向三角标正下方
 
 - `sci.heading.caption` placement `offsetY` 从 `-12.0°` 改为 `-17.4°`（`offsetX=0`、`align=center` 不变），现在紧贴顶部半环航向的三角标（`sci.heading.marker`，offsetY -19.0°）下面一点，不再悬在屏幕中心；`hasHeading` 显隐规则不变（无航向/航迹时一起隐藏）。

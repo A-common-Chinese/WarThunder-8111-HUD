@@ -868,8 +868,8 @@
               "primitive": "Circle",
               "placement": {
                 "anchor": "Center",
-                "offsetXDeg": 25.8125,
-                "offsetYDeg": 16.5,
+                "offsetXDeg": 23.45,
+                "offsetYDeg": 15.6,
                 "scale": 1
               },
               "data": {
@@ -886,8 +886,8 @@
               "primitive": "RingTape",
               "placement": {
                 "anchor": "Center",
-                "offsetXDeg": 25.8125,
-                "offsetYDeg": 16.5,
+                "offsetXDeg": 23.45,
+                "offsetYDeg": 15.6,
                 "scale": 1
               },
               "data": {
@@ -941,8 +941,8 @@
               "primitive": "RingTape",
               "placement": {
                 "anchor": "Center",
-                "offsetXDeg": 25.8125,
-                "offsetYDeg": 16.5,
+                "offsetXDeg": 23.45,
+                "offsetYDeg": 15.6,
                 "scale": 1
               },
               "data": {
@@ -1002,8 +1002,8 @@
               "primitive": "Polyline",
               "placement": {
                 "anchor": "Center",
-                "offsetXDeg": 25.8125,
-                "offsetYDeg": 18.75,
+                "offsetXDeg": 23.45,
+                "offsetYDeg": 17.85,
                 "scale": 1
               },
               "data": {
@@ -1025,8 +1025,8 @@
               "primitive": "Text",
               "placement": {
                 "anchor": "Center",
-                "offsetXDeg": 25.8125,
-                "offsetYDeg": 11.8125,
+                "offsetXDeg": 23.45,
+                "offsetYDeg": 10.9125,
                 "scale": 1
               },
               "data": {
@@ -1044,8 +1044,8 @@
               "primitive": "Text",
               "placement": {
                 "anchor": "Center",
-                "offsetXDeg": 25.8125,
-                "offsetYDeg": 15.6875,
+                "offsetXDeg": 23.45,
+                "offsetYDeg": 14.7875,
                 "scale": 1
               },
               "data": {
@@ -1063,8 +1063,8 @@
               "primitive": "Text",
               "placement": {
                 "anchor": "Center",
-                "offsetXDeg": 25.8125,
-                "offsetYDeg": 17.1875,
+                "offsetXDeg": 23.45,
+                "offsetYDeg": 16.2875,
                 "scale": 1
               },
               "data": {
@@ -1087,8 +1087,8 @@
               "primitive": "Text",
               "placement": {
                 "anchor": "Center",
-                "offsetXDeg": 25.8125,
-                "offsetYDeg": 18.125,
+                "offsetXDeg": 23.45,
+                "offsetYDeg": 17.225,
                 "scale": 1
               },
               "data": {
@@ -1106,8 +1106,8 @@
               "primitive": "Circle",
               "placement": {
                 "anchor": "Center",
-                "offsetXDeg": 25.8125,
-                "offsetYDeg": 16.5,
+                "offsetXDeg": 23.45,
+                "offsetYDeg": 15.6,
                 "scale": 1
               },
               "data": {
@@ -1127,8 +1127,8 @@
               "primitive": "Circle",
               "placement": {
                 "anchor": "Center",
-                "offsetXDeg": 25.8125,
-                "offsetYDeg": 16.5,
+                "offsetXDeg": 23.45,
+                "offsetYDeg": 15.6,
                 "scale": 1
               },
               "data": {
