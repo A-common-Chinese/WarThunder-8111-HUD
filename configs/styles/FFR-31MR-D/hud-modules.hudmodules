@@ -228,8 +228,8 @@
               "primitive": "Text",
               "placement": {
                 "anchor": "Center",
-                "offsetXDeg": -25.0,
-                "offsetYDeg": 1.0,
+                "offsetXDeg": -18.0,
+                "offsetYDeg": -0.79,
                 "scale": 1
               },
               "data": {
@@ -427,6 +427,25 @@
                 "align": "center",
                 "fontWeight": "Bold",
                 "colorExpression": "(show_alert_sinkrate && alert_sinkrate) ? '#FFFF3B3B' : '#FFFFFEF2'"
+              }
+            },
+            {
+              "id": "sci.alt.ralt",
+              "source": "sci.alt",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 16.5,
+                "offsetYDeg": -0.79,
+                "scale": 1
+              },
+              "data": {
+                "textExpression": "\"RALT \" + if(radio_alt_value, fmt(radio_alt_value, 0), \"--\")",
+                "fontScale": "0.95",
+                "align": "center",
+                "fontWeight": "Bold",
+                "colorExpression": "(show_alert_sinkrate && alert_sinkrate) ? '#FFFF3B3B' : '#E68FC6E8'"
               }
             },
             {
