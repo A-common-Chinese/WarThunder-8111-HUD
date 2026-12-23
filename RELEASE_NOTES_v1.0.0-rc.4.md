@@ -10,10 +10,10 @@
 
 | 文件 | 大小 | SHA-256 |
 |---|---|---|
-| `WtHud-1.0.0-rc.4-portable-win-x64.zip`（免安装，推荐先试） | {{PORTABLE_SIZE}} B | `{{PORTABLE_HASH}}` |
-| `WtHud-1.0.0-rc.4-setup.exe`（安装器，可覆盖安装） | {{SETUP_SIZE}} B | `{{SETUP_HASH}}` |
-| `WtHud-1.0.0-rc.4-terrain-kit-win-x64.zip`（**可选** TerrainKit：解析器/首次向导/增量 MFD 菜单；本体包不含地形） | {{KIT_SIZE}} B | `{{KIT_HASH}}` |
-| `wthud-dsh-mcp-1.0.0-rc.4.tgz`（DSH MCP 插件，npm 离线兜底；npm 尚未发布） | {{MCP_SIZE}} B | `{{MCP_HASH}}` |
+| `WtHud-1.0.0-rc.4-portable-win-x64.zip`（免安装，推荐先试） | 174,824,072 B | `32C609D30D402A51192CB28FA4E87F83DA065B4AD7617DCB086692F0DFBED4F4` |
+| `WtHud-1.0.0-rc.4-setup.exe`（安装器，可覆盖安装） | 29,147,717 B | `E6574E7198D1F62D18F963A9FE68E5DA3596AA0A14DD96727795791A6B8A01D5` |
+| `WtHud-1.0.0-rc.4-terrain-kit-win-x64.zip`（**可选** TerrainKit：解析器/首次向导/增量 MFD 菜单；本体包不含地形） | 80,980,106 B | `B1FF531A135745596E1943850EB66B9B45CF4E56FDA7E0F315AD026EE1ACB4C6` |
+| `wthud-dsh-mcp-1.0.0-rc.4.tgz`（DSH MCP 插件，npm 离线兜底；npm 尚未发布） | 104,353 B | `99A15F08CEBD811F5E30C0990CF265E93B9447A3CC43B8AF083DA2D983D2DE43` |
 
 校验：`Get-FileHash .\WtHud-1.0.0-rc.4-setup.exe -Algorithm SHA256`，或见 Release 附件 `SHA256.txt` / `dist/release-v1.0.0-rc.4/SHA256.txt`。
 
@@ -21,7 +21,7 @@
 - 安装器：默认装到 `%LocalAppData%\Programs\WtHud`；已有 `%LocalAppData%\WtHud` 的配置与布局保留。
 - **只运行一个 WtHud 实例**；重复启动会导致日志占用与热键冲突。
 - 便携版/安装器内均含：WtHud、WtHud.Editor、WtHud.Updater、`mcp\`（17 工具）、**`WtHud.OfflineMap.exe`**（可选离线条生程序，自包含单文件）、官方布局（`布局1` / `布局2` / `FFR-31MR/D` / `经典功能占位符`）、`configs\telemetry-fixtures\`、文档与预设。
-- **主包不含地形数据**；`TerrainKit` 是单独的可选 zip（约 277 MB，含便携 Python 运行时与地图转换器，**不含 `.data` / `levels/*.bin`**）。把 TerrainKit 解压到 `WtHud.exe` 所在目录（或其下任意一级文件夹）后双击 `first-run.cmd`；首次先转换地图，再进游戏。
+- **主包不含地形数据**；`TerrainKit` 是单独的可选 zip（zip 约 77 MB / 解压后约 277 MB，含便携 Python 运行时与地图转换器，**不含 `.data`、`levels/*.bin` 或游戏 `.blkx` 配置**）。把 TerrainKit 解压到 `WtHud.exe` 所在目录（或其下任意一级文件夹）后双击 `first-run.cmd`；首次先转换地图，再进游戏。
 
 ## 1. 雪风 FFR-31MR/D：更名、POI 主题色、样式精修
 
@@ -110,7 +110,7 @@
 - OfflineMap：stub API 验证 `terrain_map=air_falklands` → `source=mfd-menu` valid、`auto` → `learned-signature` valid、缺图 → valid:false 不转换、热键双向同步；真实对局已学 5 张指纹（含 `air_afghan` / `air_vietnam` / `air_southeastern_cliffs` / `air_skyscraper_city` / `avg_karpaty_passage`）。
 - TerrainKit：首次 `--yes` 全量转换 69/70（partial）；`--skip`/非交互提醒；带随包 Python 的 kit 独立跑通单图转换 + MFD 安装。
 - 安装器、便携包由 `scripts/build-release.ps1 -Version 1.0.0-rc.4` 生成（`dist/release-v1.0.0-rc.4/build-1.0.0-rc.4.log`）；TerrainKit 由 `scripts/build-terrain-kit.ps1 -Version 1.0.0-rc.4` 生成；`SHA256.txt` 与上表一致。
-- 发布构建源提交：`{{COMMIT}}`（二进制 `ProductVersion=1.0.0-rc.4+{{COMMIT}}`）。发布包内 `WtHud.exe` SHA-256 `{{WT_HUD_HASH}}`、`WtHud.Editor.exe` `{{WT_EDITOR_HASH}}`、`mcp\WtHud.Mcp.exe` `{{WT_MCP_HASH}}`、`WtHud.OfflineMap.exe` `{{WT_OM_HASH}}`。
+- 发布构建源提交：`60e17d3`（二进制 `ProductVersion=1.0.0-rc.4+60e17d3`）。发布包内 `WtHud.exe` SHA-256 `4176FCAB…87B5B`、`WtHud.Editor.exe` `7066FC8E…901D1`、`mcp\WtHud.Mcp.exe` `AB0A47C8…688DA`、`WtHud.OfflineMap.exe` `FEEC23F5…2E320`。
 
 ## 8. 从 rc.3 升级
 

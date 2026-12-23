@@ -20,6 +20,14 @@ Copy-Item (Join-Path $KitSource "*") $package -Recurse -Force
 Get-ChildItem $package -Recurse -Directory -Filter "__pycache__" -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
 Get-ChildItem $package -Recurse -File -Include "*.pyc" -ErrorAction SilentlyContinue | Remove-Item -Force
 
+# Do NOT redistribute game-derived level configs (.blkx).  TerrainKit ships only the
+# converter + catalog metadata; first-run extracts each map's config from the user's own
+# War Thunder install (aces.vromfs.bin) into catalog\local-config\levels.
+$localCfg = Join-Path $package "catalog\local-config"
+if (Test-Path (Join-Path $localCfg "levels")) { Remove-Item (Join-Path $localCfg "levels") -Recurse -Force }
+if (Test-Path (Join-Path $localCfg "provenance.json")) { Remove-Item (Join-Path $localCfg "provenance.json") -Force }
+New-Item -ItemType Directory -Force $localCfg | Out-Null
+
 # License / notices for the bundled converter runtime and Python.
 foreach ($f in @("LICENSE", "NOTICE")) {
     $src = Join-Path $root $f
