@@ -182,25 +182,6 @@
               }
             },
             {
-              "id": "sci.speed.fill",
-              "source": "sci.speed",
-              "role": "Decoration",
-              "primitive": "Box",
-              "placement": {
-                "anchor": "Center",
-                "offsetXDeg": -25.0,
-                "offsetYDeg": -0.79,
-                "scale": 1
-              },
-              "data": {
-                "halfWidthDeg": "3.6",
-                "halfHeightDeg": "0.844",
-                "filled": "true",
-                "lineWidth": "0"
-              },
-              "color": "#EE12161A"
-            },
-            {
               "id": "sci.speed.frame",
               "source": "sci.speed",
               "role": "Decoration",
@@ -388,25 +369,6 @@
                 "tickOrientation": "horizontal",
                 "colorExpression": "(show_alert_sinkrate && alert_sinkrate) ? '#FFFF3B3B' : '#F8D6FCF4'"
               }
-            },
-            {
-              "id": "sci.alt.fill",
-              "source": "sci.alt",
-              "role": "Decoration",
-              "primitive": "Box",
-              "placement": {
-                "anchor": "Center",
-                "offsetXDeg": 24.82,
-                "offsetYDeg": -0.79,
-                "scale": 1
-              },
-              "data": {
-                "halfWidthDeg": "4.34",
-                "halfHeightDeg": "0.844",
-                "filled": "true",
-                "lineWidth": "0"
-              },
-              "color": "#EE12161A"
             },
             {
               "id": "sci.alt.frame",

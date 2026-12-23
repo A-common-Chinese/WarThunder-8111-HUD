@@ -11,7 +11,7 @@
 
 - 布局1：老 HUD 现役布局，走 `legacyEngine`；与旧渲染器 diff 0；保留旧版完整功能与旧三套颜色。
 - 布局2：新三件套，含三环、击落播报、瞄准布局、俯仰梯裁剪、镜像条带；`uiScale 0.65`。
-- FFR-31MR/D：参考科幻三环 HUD 的定制官方布局——顶部半环航向、左右纵向立体环（IAS/ALT，4.5°/45° 对称）、外置俯仰梯、只滚转地平线、FPM、右下燃油环表、POI 方向指示器（`poi → accent` 青蓝）、超速/AOA/失速/下降率告警变色；12 placements / 12 modules / 67 units（含 poiIndicator POI 方向指示器；POI 颜色走主题 `poi → accent`）。详见 `FFR-31MR-D/README.md`。
+- FFR-31MR/D：参考科幻三环 HUD 的定制官方布局——顶部半环航向、左右纵向立体环（IAS/ALT，4.5°/45° 对称）、外置俯仰梯、只滚转地平线、FPM、右下燃油环表、POI 方向指示器（`poi → accent` 青蓝）、超速/AOA/失速/下降率告警变色；12 placements / 12 modules / 65 static units（含 poiIndicator POI 方向指示器；POI 颜色走主题 `poi → accent`；IAS/ALT 值框已去黑色底板、透明底）。详见 `FFR-31MR-D/README.md`。
 - 形态不同，**不要混放**：布局1 是旧版数据目录；布局2 / FFR-31MR/D 是 1.0 数据目录。
 - `hud-config.json`（按键/玩家名/击落播报开关）不属于风格文件，不会被覆盖。
 - 编辑器统一用「导入布局」入口（顶部按钮 / `文件 → 导入布局…`）：官方布局和自定义布局是同一套配置；
