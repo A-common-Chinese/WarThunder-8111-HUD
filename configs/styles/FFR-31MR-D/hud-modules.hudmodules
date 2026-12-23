@@ -222,6 +222,25 @@
               }
             },
             {
+              "id": "sci.speed.mach",
+              "source": "sci.speed",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": -25.0,
+                "offsetYDeg": 1.0,
+                "scale": 1
+              },
+              "data": {
+                "textExpression": "\"M \" + fmt(mach, 2)",
+                "fontScale": "0.95",
+                "align": "center",
+                "fontWeight": "Bold",
+                "colorExpression": "(show_alert_overspeed && alert_overspeed) ? '#FFFF3B3B' : '#E68FC6E8'"
+              }
+            },
+            {
               "id": "sci.speed.pointer",
               "source": "sci.speed",
               "role": "Decoration",

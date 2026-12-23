@@ -17,17 +17,22 @@
   - 无论是否显示敌方文字，都保留 1.55° 行距；`show_nav` 门控与旧逻辑一致（`showNav ? opt.NavEnemy : ""`）。
 - **接线**：`HudProjectRenderer` 的 nav 分支传 `EnemyText`、`EnemyAirfieldAlert=opt.EnemyAirfieldAlert`、`WarnColor=opt.WarnColor`。
 - **验证**：`selftest` 919 → **921 PASS**（新增：普通敌方机场文字在 friendly 下一行、左对齐、source=navEnemy、navUnits 行距；告警框+文字居中、闪烁隐藏相位不输出 enemy 单元）；720 `warnings` 预览 `prims=122`，右下出现 `AF! ↗ 9.8km` 琥珀色文字（`wt8111-research/layout1-poi/enemy-after.png`）；HUD 已重启（PID 42824，layout1）。无遥测字段/其它布局改动。
+### 雪风 FFR-31MR/D：IAS 值框下方新增 Mach 读数
+
+- `sci.speed` 新增 Text unit `sci.speed.mach`：`textExpression = "M " + fmt(mach, 2)` → `M 0.87`；placement `offsetX=-25.0°`、`offsetY=1.0°`（IAS 框正下方一点点，居中对齐）；`fontScale=0.95`、`fontWeight=Bold`；`colorExpression` 平时 `#E68FC6E8`（雪风 accent 青蓝），`show_alert_overspeed && alert_overspeed` 时红色 `#FFFF3B3B`。随 `sci.speed` 模块显隐（speed 关闭时一起隐藏）。
+- 65 → **66 static units**；预览 `prims` 891 → **892**（POI 50° 时 893）；`wt8111-research/layout1-poi/ffr31-mach-poi-{12,0}.png` + 裁切 `ffr31-mach-crop.png`（确认 `M 0.87` 在 IAS 框正下方、不压框/刻度）；`preview.png` 更新。
+
 ### 雪风 FFR-31MR/D：IAS/ALT 值框去掉黑色底板（透明底）
 
 - `FFR-31MR-D/hud-modules.hudmodules` 的 `sci.speed` / `sci.alt` 移除 `sci.speed.fill` / `sci.alt.fill`（原为 `#EE12161A` 的 `Box` 深色底板）；只保留 `frame` 描边、`value`、`pointer`、`accent`、`caption`。值框内直接透出场景背景（透明底），告警描边/数字仍照常。
 - 预览 `prims` 893 → **891**（少 2 个 Box；50° POI 箭头时 892）；`wt8111-research/layout1-poi/ffr31-transparent-poi-{12,0,50}.png`；`configs/styles/FFR-31MR-D/preview.png` 更新。
-- 计数：12 placements / 12 modules / 65 static units（原 67）；布局1/2 不受影响。
+- 计数：12 placements / 12 modules / 66 static units（原 67）；布局1/2 不受影响。
 
 ### 雪风布局改名 FFR-31MR/D + 加入 POI 方向指示器（颜色走雪风主题 token）
 
 - **改名**：`FFR-41MR` → **`FFR-31MR/D`**（经核实该 HUD 对应 FFR-31MR/D，而非 FFR-41MR）。风格目录 `configs/styles/FFR-41MR/` → `configs/styles/FFR-31MR-D/`；`hud-layout` 的 `name=FFR-31MR/D`、`viewId=ffr-31mr`；编辑器官方项/新建项目/`--apply-style FFR-31MR-D`、README/文档/风格 README、封面（重新生成 `ffr-31mr-d-xuefeng-cover*.png/jpg`，旧 `ffr-41-*` 删除）同步改名。
   - **兼容旧数据**：`--apply-style FFR-41MR` 与编辑器旧 `style:FFR-41MR` 标签、旧项目 `viewId: ffr-41mr`、旧 MFD 行 `views:["ffr-41mr"]` 都按别名归一到 `FFR-31MR/D` / `ffr-31mr`（`MfdViewContext.Normalize`、`OfficialStyleApplier`、Workspace 均已处理；test data 的 `mfd-pages.json` 与风格副本里 `views` 已更新为新 id）。
-- **雪风 POI**：`FFR-31MR-D/hud-modules.hudmodules` 新增 `poiIndicator` feature 模块（`halfHeightDeg=4.6`、`maxOffsetDeg=35.0`、`lineWidth=1.25`）；`hud-layout.hudlayout` 新增 placement（`group=middle`、`anchor=Center`、`offset 0,0`、`order=147`）→ 12 placements / 12 modules / 65 static units。
+- **雪风 POI**：`FFR-31MR-D/hud-modules.hudmodules` 新增 `poiIndicator` feature 模块（`halfHeightDeg=4.6`、`maxOffsetDeg=35.0`、`lineWidth=1.25`）；`hud-layout.hudlayout` 新增 placement（`group=middle`、`anchor=Center`、`offset 0,0`、`order=147`）→ 12 placements / 12 modules / 66 static units。
   - **颜色走雪风主题**：`FFR-31MR-D/hud-color.hudcolor` 的 `colors` 增加 `"poi": "accent"`（accent=#8FC6E8 青蓝；改 accent 时 POI 跟随）；`HudProjectRenderer` 新增 `poiColor = theme.Colors.ContainsKey("poi") ? ResolveColor("poi", theme) : warnColor`，`HudOptions.PoiColor` 传给 `EnginePoiIndicatorFeature`。布局1/2 主题未定义 `poi`，继续回退 `warn`（琥珀），行为不变。`EnginePoiIndicatorFeature` 默认色从青蓝改为 warn 琥珀（仅直接 new 的 fallback；真实渲染由主题决定）。
 - **验证**：`selftest` 922 PASS；`WtHud.Editor.exe --apply-style FFR-31MR-D` 与旧别名 `FFR-41MR` 均成功（name=FFR-31MR/D、viewId=ffr-31mr、poi 模块+placement、`poi: accent`）；1280×720 预览 `prims=893`（12/12 模块）`wt8111-research/layout1-poi/ffr31-poi-{0,12,50,-20}.png`：POI 线采样 RGB≈(92,126,149)（accent 青蓝叠底），布局1 POI 同条件仍为琥珀 RGB≈(164,118,54)；`ffr-31mr-d-xuefeng-cover-1920.jpg` 新封面确认标题 FFR-31MR/D。
 ### 首次使用流程：TerrainKit 首次只转换全部地图（明确提醒、不在对局中自动转）+ 增量 MFD「地形地图」选择菜单

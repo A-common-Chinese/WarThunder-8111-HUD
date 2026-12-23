@@ -14,14 +14,14 @@ configs/styles/FFR-31MR-D/hud-features.json
 configs/styles/FFR-31MR-D/preview.png
 ```
 
-- 12 placements / 12 modules / 65 static units（含 POI 方向指示器 `poiIndicator`、formation / sci.formation 编队 cues）。POI 是 feature 模块，运行时 1–2 个 marker；颜色用主题 token `poi`（本主题里 `poi: accent` → 青蓝 `#8FC6E8`）。
+- 12 placements / 12 modules / 66 static units（含 POI 方向指示器 `poiIndicator`、formation / sci.formation 编队 cues）。POI 是 feature 模块，运行时 1–2 个 marker；颜色用主题 token `poi`（本主题里 `poi: accent` → 青蓝 `#8FC6E8`）。
 
 ## 布局内容
 
 | 模块 | 内容 |
 |---|---|
 | `sci.heading` | 顶部半环航向（180°，0..180；`currentAngle=90`；竖直刻度 `tickOrientation=angle`、`tickAngleDeg=90`）；标签 `HDG`。`tape/marker/caption` 均 `visibleExpression:"hasHeading"`：无 compass 时引擎用地图航迹角（course over ground）兜底，真罗盘优先；无航迹（半初始化/机库）隐藏，不显示假 0/-6.5 刻环。 |
-| `sci.speed` | 左侧纵向立体环（270°，45..315；水平向外刻度，顶点自动减密；`tickStep=2`、`anglePerUnitDeg=-2.25`、`labelStep=20` → 4.5° 刻度 / 45° 标签）；`IAS` 标签 + 值框/指针（**透明底，无黑色底板**；原 `sci.speed.fill` 底板已移除）；`min/max=0/3000`。 |
+| `sci.speed` | 左侧纵向立体环（270°，45..315；水平向外刻度，顶点自动减密；`tickStep=2`、`anglePerUnitDeg=-2.25`、`labelStep=20` → 4.5° 刻度 / 45° 标签）；`IAS` 标签 + 值框/指针（**透明底，无黑色底板**；原 `sci.speed.fill` 底板已移除）；框下 **Mach 读数** `sci.speed.mach`（`"M " + fmt(mach, 2)` → `M 0.87`，`fontScale=0.95`、accent 青蓝、超速时变红）；`min/max=0/3000`。 |
 | `sci.alt` | 右侧纵向立体环（270°，-135..135；水平向外刻度，与速度环完全对称的 4.5° 刻度 / 45° 标签）；`ALT` 标签 + 值框/指针（**透明底，无黑色底板**；原 `sci.alt.fill` 底板已移除）；`min/max=0/30000`。 |
 | `sci.pitch` | 俯仰梯 `RingTape` 左右半环（`deflectionPx=380`，`labelOffsetDeg=1.2`；`valueExpression=pitch`，`rotationExpression=-bank_coupled` 随机体滚转耦合，`offsetYExpression=ladder_offset_ydg - layout_offset_ydg`；**瞄准时** `offsetXExpression=±aim_blend*4.0`，左右半环分别外移、边缘抵到左右环带）；位于滚转指示器外侧。 |
 | `sci.reticle` | 固定 W + 地平线（滚转指示器）左右段：`rotationExpression=-bank_coupled`，**无 pitch 平移**；每段 4.375°（原 5.5° 的 79.5%，约短 1/5），径向 60..130px，在 W 与俯仰梯之间。**瞄准布局**：placement `aim.offset.y=+7.5°` → 滚转指示器与 W 一起下移，让出中心瞄准视野。 |
