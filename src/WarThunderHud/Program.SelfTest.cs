@@ -3241,7 +3241,7 @@ public static partial class Program
         Check("custom expr: unknown field rejected at compile", badFieldThrew);
         Check("custom expr: compile cache returns same instance",
             ReferenceEquals(HudExpression.CompileCached("ias"), HudExpression.CompileCached("ias")));
-        // FFR-41MR: no native attitude (f_15ex / top jets) — pitch ladder/horizon must follow the
+        // FFR-31MR/D: no native attitude (f_15ex / top jets) — pitch ladder/horizon must follow the
         // fused Estimated attitude, not the snapshot's null pitch/bank (which froze the ladder at 0).
         var projEstSnap = new TelemetrySnapshot
         {

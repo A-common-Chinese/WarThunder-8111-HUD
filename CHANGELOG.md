@@ -17,6 +17,13 @@
   - 无论是否显示敌方文字，都保留 1.55° 行距；`show_nav` 门控与旧逻辑一致（`showNav ? opt.NavEnemy : ""`）。
 - **接线**：`HudProjectRenderer` 的 nav 分支传 `EnemyText`、`EnemyAirfieldAlert=opt.EnemyAirfieldAlert`、`WarnColor=opt.WarnColor`。
 - **验证**：`selftest` 919 → **921 PASS**（新增：普通敌方机场文字在 friendly 下一行、左对齐、source=navEnemy、navUnits 行距；告警框+文字居中、闪烁隐藏相位不输出 enemy 单元）；720 `warnings` 预览 `prims=122`，右下出现 `AF! ↗ 9.8km` 琥珀色文字（`wt8111-research/layout1-poi/enemy-after.png`）；HUD 已重启（PID 42824，layout1）。无遥测字段/其它布局改动。
+### 雪风布局改名 FFR-31MR/D + 加入 POI 方向指示器（颜色走雪风主题 token）
+
+- **改名**：`FFR-41MR` → **`FFR-31MR/D`**（经核实该 HUD 对应 FFR-31MR/D，而非 FFR-41MR）。风格目录 `configs/styles/FFR-41MR/` → `configs/styles/FFR-31MR-D/`；`hud-layout` 的 `name=FFR-31MR/D`、`viewId=ffr-31mr`；编辑器官方项/新建项目/`--apply-style FFR-31MR-D`、README/文档/风格 README、封面（重新生成 `ffr-31mr-d-xuefeng-cover*.png/jpg`，旧 `ffr-41-*` 删除）同步改名。
+  - **兼容旧数据**：`--apply-style FFR-41MR` 与编辑器旧 `style:FFR-41MR` 标签、旧项目 `viewId: ffr-41mr`、旧 MFD 行 `views:["ffr-41mr"]` 都按别名归一到 `FFR-31MR/D` / `ffr-31mr`（`MfdViewContext.Normalize`、`OfficialStyleApplier`、Workspace 均已处理；test data 的 `mfd-pages.json` 与风格副本里 `views` 已更新为新 id）。
+- **雪风 POI**：`FFR-31MR-D/hud-modules.hudmodules` 新增 `poiIndicator` feature 模块（`halfHeightDeg=4.6`、`maxOffsetDeg=35.0`、`lineWidth=1.25`）；`hud-layout.hudlayout` 新增 placement（`group=middle`、`anchor=Center`、`offset 0,0`、`order=147`）→ 12 placements / 12 modules / 67 static units。
+  - **颜色走雪风主题**：`FFR-31MR-D/hud-color.hudcolor` 的 `colors` 增加 `"poi": "accent"`（accent=#8FC6E8 青蓝；改 accent 时 POI 跟随）；`HudProjectRenderer` 新增 `poiColor = theme.Colors.ContainsKey("poi") ? ResolveColor("poi", theme) : warnColor`，`HudOptions.PoiColor` 传给 `EnginePoiIndicatorFeature`。布局1/2 主题未定义 `poi`，继续回退 `warn`（琥珀），行为不变。`EnginePoiIndicatorFeature` 默认色从青蓝改为 warn 琥珀（仅直接 new 的 fallback；真实渲染由主题决定）。
+- **验证**：`selftest` 922 PASS；`WtHud.Editor.exe --apply-style FFR-31MR-D` 与旧别名 `FFR-41MR` 均成功（name=FFR-31MR/D、viewId=ffr-31mr、poi 模块+placement、`poi: accent`）；1280×720 预览 `prims=893`（12/12 模块）`wt8111-research/layout1-poi/ffr31-poi-{0,12,50,-20}.png`：POI 线采样 RGB≈(92,126,149)（accent 青蓝叠底），布局1 POI 同条件仍为琥珀 RGB≈(164,118,54)；`ffr-31mr-d-xuefeng-cover-1920.jpg` 新封面确认标题 FFR-31MR/D。
 ### 首次使用流程：TerrainKit 首次只转换全部地图（明确提醒、不在对局中自动转）+ 增量 MFD「地形地图」选择菜单
 
 - **首次启动提醒转换（不再游戏内自动转）**：新增 `terrain_pool.py first-run` / `TerrainKit\first-run.cmd`（本机测试包 `wt-hud-test\terrain-kit\`）：
@@ -124,7 +131,7 @@
 
 # WtHud 1.0.0-rc.3（Pre-release，2026-12-20）
 
-1.0.0 的第三个预发布版，在 rc.2 基础上包含：**工作台遥测字段全量暴露**（203 个变量名、8 组、字段对照表、full/modern fixture）、**MCP 表达式辅助**（`eval_expression` 试算 + `render_preview(fixture=...)` + `get_guide` 重写），以及 rc.2 以来合入的 **FFR 构型提示真机剪影重做 / 燃油环低续航告警 / 新建工程经典功能占位符与 MFD 完整种子 / FFR-41MR × 雪风封面**。下方 `Unreleased` 条目（自 rc.2 之后的条目）均包含在本预发布中；已有布局/样式不自动改动。
+1.0.0 的第三个预发布版，在 rc.2 基础上包含：**工作台遥测字段全量暴露**（203 个变量名、8 组、字段对照表、full/modern fixture）、**MCP 表达式辅助**（`eval_expression` 试算 + `render_preview(fixture=...)` + `get_guide` 重写），以及 rc.2 以来合入的 **FFR 构型提示真机剪影重做 / 燃油环低续航告警 / 新建工程经典功能占位符与 MFD 完整种子 / FFR-31MR/D × 雪风封面**。下方 `Unreleased` 条目（自 rc.2 之后的条目）均包含在本预发布中；已有布局/样式不自动改动。
 
 - 版本：`1.0.0-rc.3`（tag `v1.0.0-rc.3`；Pre-release，不覆盖 stable 更新通道）。
 - 主要新增：见 `RELEASE_NOTES_v1.0.0-rc.3.md`。
@@ -297,7 +304,7 @@
   - 形状：细长光标/飞镖形（主三角 + 底部反向三角缺口）：`lengthDeg`、`widthDeg`、`notch`（缺口深度 0..0.95）；`filled`、`lineWidth`、`glow/glowWidth/glowAlpha/glowLayers`、颜色/`colorExpression`、`visibleExpression` 等。
   - **底部距离小字**：`labelExpression`（如 `airfield_enemy_dist_text`）画在箭头尾部外侧；`labelBackDeg`（沿尾方向外移，默认 0.35°）、`labelGapDeg`（屏幕下移）、`labelFontScale`；与箭头同色、粗体。
   - 接入：`HudUnitPrimitive.PlaneArrow`、`HudPresentationLayer.AddPlaneArrow`、`HudUnitDocument` 表达式校验（`directionExpression`/`labelExpression`）、`DraftStore.KnownDataKeys["PlaneArrow"]`、`HudLegacyModuleAdapter`/`HudLegacyProjectConverter`/`HudProjectBridge` 双向映射、`HudLayoutValidator`、编辑器形状下拉与参数面板、`HudCustomModuleTemplates` 预设。
-- **FFR-41MR 机场方向指示**（`sci.airfield`，单位：friendly/enemy 两个 `PlaneArrow` + 标签）：
+- **FFR-31MR/D 机场方向指示**（`sci.airfield`，单位：friendly/enemy 两个 `PlaneArrow` + 标签）：
   - 友军黄色 `#FFFFD24A`、敌军红色 `#FFFF3B3B`；无 SPAA 指示；受 `show_nav` 控制。
   - 原点：友 `(-25°, +14°)`、敌 `(-15.5°, +14°)`；`tiltX=35°`、`tiltY=tiltZ=0`；`distanceDeg=2.8`；长 3.2° × 宽 1.05°、缺口 0.28、描边+发光（非填充），拉长光标形。
   - 数据：`Program.UpdateNavigation` 新增 `opt.AirfieldFriendlyDistM/RelDeg`、`opt.AirfieldEnemyDistM/RelDeg`（仅当有航向时给相对角）；`WithFlightVariables` 注入 `airfield_*_ok`、`airfield_*_dir`（`90 - rel`：0°=前→上，90°=右→右）、`airfield_*_dist_text`（整数：公制 `<1000m` 显示 `850m`，否则 `4km`/`10km`；英制 `NM` 取整）。
@@ -312,7 +319,7 @@
 - test data 迁移为 40 页 / 223 项；备份 `backup-mfd-ia-20261218/before-endurance-move/`；预览 `mfd-ia-values.png` 待更新。
 - 验证：selftest 880/880；mcp-smoke PASS；不打包。
 
-## Unreleased — FFR-41MR（雪风）新增瞄准布局
+## Unreleased — FFR-31MR/D（雪风）新增瞄准布局
 
 - **瞄准时（右键瞄准 / Z，`aim_blend` 0→1）**：
   - **W + 滚转指示器（`sci.reticle` 的 W、地平线左右段）整体下移 7.5°**：placement `sci.reticle.aim.offset.y = +7.5`；W 中心从 y≈331 移到 ≈451，避开中央 FPM（≈385）与机头瞄准视野。
@@ -320,8 +327,8 @@
   - 其余模块（航向环、速度/高度环、燃油环、FPM、编队 cues）在瞄准时保持原位。
 - **运行时变量**：`aim_blend`（`opt.ZoomBlend` 平滑后的 0..1）、`layout_offset_ydg`（`cal.LayoutOffsetYDeg`）；已登记 `HudRuntimeVariables`。
 - **yoff 修正（FFR）**：带 `offsetYExpression` 的 FFR 单元此前会丢掉模块 origin 的 `-LayoutOffsetY`；`sci.pitch` 的 Y 表达式改为 `ladder_offset_ydg - layout_offset_ydg`，`sci.fpm` 改为 `aoa - 1.8 + fpm_trim - layout_offset_ydg`（top `aoa - 2.5 ...`），使 W、环、俯仰梯、FPM 统一跟随 `yoff`；其它模块不受影响。
-- **MFD**：`row.aimRmb` 视图标签改为 target + ffr-41mr（显示→显示开关的「右键瞄准」在 FFR 不再灰显）。
-- **配置**：FFR 三处风格副本（`configs/styles/FFR-41MR`、test configs、data configs）与 `wt-hud-test/data` 同步更新；README 更新瞄准说明。
+- **MFD**：`row.aimRmb` 视图标签改为 target + ffr-31mr（显示→显示开关的「右键瞄准」在 FFR 不再灰显）。
+- **配置**：FFR 三处风格副本（`configs/styles/FFR-31MR-D`、test configs、data configs）与 `wt-hud-test/data` 同步更新；README 更新瞄准说明。
 - **验证**：`ffr-aim-layout.png`（bank 24°）、`ffr-aim-layout-bank0.png`（bank 0°）；selftest 880/880（aim_blend/layout_offset_ydg 断言）；mcp-smoke PASS；不打包。
 
 ## Unreleased — 编队系统全部归入 功能→编队辅助（恢复旧编队页的分组结构）
@@ -375,7 +382,7 @@
   - heading feature 原有 `TargetHeadingDeg` 保留/验证（目标航向三角）。
   - 偏移：布局1/2 放到航向带右侧/梯子旁避免重叠；FFR 新 cues 位于环内/下方（HDG 287° 顶中、TGT ... 速度环旁、TGT BNK 中心上方、LEAD/WING 底部）。
 - **预览**：`formation` 变体（FormationOnly）三布局不再空白：布局1 109 prims、布局2 128、FFR 554；`WT_PREVIEW_FORMATION_FULL=1` 正常 HUD + 编队 cues：布局1 106→（带 guide/leadbank 108）、布局2 140→142、FFR 961→962；无 Guide 仅开 formation_only：布局1 101、目标 122、FFR 548（保留模块，不空白）。
-- **验证**：selftest 877/877（新增 formation 共享状态测试）；mcp-smoke PASS（layout2 32/32）；预览图 FFR-41MR-formation_guide.png、ffr-formation_only.png、布局1-formation_guide.png、布局2-formation_guide.png；不打包。
+- **验证**：selftest 877/877（新增 formation 共享状态测试）；mcp-smoke PASS（layout2 32/32）；预览图 FFR-31MR/D-formation_guide.png、ffr-formation_only.png、布局1-formation_guide.png、布局2-formation_guide.png；不打包。
 
 ## Unreleased — 统一三布局 HUD 功能/校准（姿态耦合、FPM、单位、雷达高度、编队引导、构型状态）
 
@@ -420,7 +427,7 @@
 - **记录**：快照（原 page.snapshots 特殊页）、飞行记录（page.flightlog 特殊页）、机型（airframe 动态 Builder）、诊断（原 15 行 + source 只读，共 16 行）。
 - **键位**：显示与界面按键、功能按键、姿态与转向按键（相机 4 键 + turnKey）、键位工具、面板按键（realisticKeys）。
 - **快捷页**：新 `hud-quick.json`（本机、不随官方风格/项目导出），保存 `{schemaVersion, items:[{key,label}]}`；引用行 `LabelKey`（不复制状态），支持 Toggle/Number/Enum/Text/ReadOnly（查看）/Action/Submenu 等克隆；快捷页始终存在，空时显示引导行；顺序按文件；引用的行失效自动跳过。编辑器 MFD 页新增「快捷页…」按钮：勾选所有官方二级页行、右侧已选列表可上移/下移/移除并保存到 `data\hud-quick.json`；`MfdPageRenderer.GetStamp` 纳入 `hud-quick.json` 与布局文件。
-- **视图专属灰显**：`HudProjectLayoutFile.viewId`（`classic`/`target`/`ffr-41mr`）+ `HudPageItemRecord.views` + `MfdViewContext`；`MfdItem.WithDisabled` 门控，非当前视图的行保留显示但灰显并显示「当前布局未使用」（快捷页同样生效）；当前「经典校准（布局1）」16 行为 classic 专属。
+- **视图专属灰显**：`HudProjectLayoutFile.viewId`（`classic`/`target`/`ffr-31mr`）+ `HudPageItemRecord.views` + `MfdViewContext`；`MfdItem.WithDisabled` 门控，非当前视图的行保留显示但灰显并显示「当前布局未使用」（快捷页同样生效）；当前「经典校准（布局1）」16 行为 classic 专属。
 - **迁移/引擎**：`MfdOfficialLayout.Restructure` 声明式重建；`MfdPageRenderer.LoadDocument` 先补齐旧 partial 文档缺失页再迁移；`ResolveItems` 支持纯 Submenu 入口行（label+subPageId，无需绑定 delegate）、视图门控；`MfdPage.WithItems` 保留非空 Key（修复旧 built 页 Key 为空）；`MfdDocumentService.Analyze` 先迁移旧版 incoming 文档；`EnsureOfficialControlsPage` 在新树幂等 no-op。
 - **验证**：selftest 874/874（新增 6 页顺序/31 共享控件位置/二级入口全部解析非空/快捷页顺序与共享总线/只读/视图专属灰显/classic 启用测试）；MFD 实拍 `mfd-v2-menu.png`、`mfd-v2-quick.png`、`mfd-v2-display.png`、`mfd-v2-values.png`、`mfd-v2-functions.png`、`mfd-v2-records.png`、`mfd-v2-keys.png`；test data 迁移后 41 页、ID 仍官方根；仍不打包。
 
@@ -428,10 +435,10 @@
 
 - **共享控制布局**：新增 `configs/control/official-control-layout.json`（`OfficialControlLayout`）：唯一官方控制集 + 语义 role 表；`hud-bus.json` 启动/迁移时自动合并官方控件（`show_hud` 总开关、`show_fpm`、`show_pitch_ladder`、`show_horizon`、`show_heading`、`show_speed`、`show_alt`、`show_fuel`、`show_aoa`、`show_bank_scale`、`show_w`、`show_data_block`＋`show_g/mach/tas/accel/vy`、`show_nose_ref`、`show_nav`、`show_edge`、`show_notice`、`show_splash`、`show_formation`、`show_custom`、7 个 `show_alert_*`），保留既有用户值并从旧 feature 控件（`feature_heading`/`tapes`/`dataBlock`/`bankScale`/`navigation`/`formation`/`alerts`/`splash_enabled`）播种默认值。
 - **总开关**：使用官方 `showHud` → 控制 `show_hud`（默认开）；替代旧的 `hud_master`/未接线的 `hud_visible`。`Program` 实时/预览在最外层按 `show_hud` 清空 prims，三个布局全部隐藏；官方 `row.showHud`、`row.ladder`、`row.fpm`、`row.splashEnabled` 改绑 `show_hud`/`show_pitch_ladder`/`show_fpm`/`show_splash` 总线控件（旧 delegate 行自动迁移，不升 MFD ID）。
-- **官方 MFD 页面**：新增官方共享页 `page.elements`「HUD 元素」4 页/31 行（每行 `ControlId` 绑共享控件）；`MfdOfficialControls.EnsureOfficialControlsPage` 在官方基线与旧文档加载时幂等补齐；FFR 的自定义页 `ffr-41mr` 及 `hud_master`/`ffr_fuel_show`/`ffr_heading_show` 已移除/合并；未在当前布局使用的开关只改总线值，不影响显示。`HudControlBus.SyncFromConfig` 不再用旧 `HudConfig` 工作副本覆盖官方共享控件（MFD SAVE 不丢总线开关）；`BuildConfig` 将 `show_hud/show_fpm/show_pitch_ladder/show_splash` 生效值投影回 legacy 字段。
+- **官方 MFD 页面**：新增官方共享页 `page.elements`「HUD 元素」4 页/31 行（每行 `ControlId` 绑共享控件）；`MfdOfficialControls.EnsureOfficialControlsPage` 在官方基线与旧文档加载时幂等补齐；FFR 的自定义页 `ffr-31mr` 及 `hud_master`/`ffr_fuel_show`/`ffr_heading_show` 已移除/合并；未在当前布局使用的开关只改总线值，不影响显示。`HudControlBus.SyncFromConfig` 不再用旧 `HudConfig` 工作副本覆盖官方共享控件（MFD SAVE 不丢总线开关）；`BuildConfig` 将 `show_hud/show_fpm/show_pitch_ladder/show_splash` 生效值投影回 legacy 字段。
 - **角色绑定**：`HudLayoutBusBinding` 新增 `Role`；`HudControlBus.ResolveBindingControl` 把 role 解析到官方控件；校验未知 role；`BusHidden` 按 role 生效值隐藏模块/unit。布局 bus 删去重复的 controls/parents/remarks，只留 `bindings`。
 - **布局2**：全部元素映射到 role（feature: fpm/pitchLadder/heading/bankScale；target units: speedTape/altTape/gauges.aoa/ias/fuel、w、dataTL/dataTR/accel/vy/is/b、nav/edge/notice/splash、alerts 分项）；预览矩阵：baseline 134 / 总开关 0 / FPM 130 / 梯 120 / 航向 126 / 速度 98 / 高度 124 / 燃油 116 / 坡度 125 / 数据块 121。
-- **FFR-41MR**：全部改用官方共享控件 role（master/fpm/pitch_ladder/horizon/heading/speed/alt/fuel/w）；告警色 `colorExpression` 加 `show_alert_*` 与门；移除自有控件与页；预览（无 endurance）baseline 861 / 总开关 0 / FPM 849 / 梯 797 / 航向 761 / 速度 677 / 高度 677 / 燃油等 role 正常；带 `WT_PREVIEW_ENDURANCE=368` 仍为 955 基线。
+- **FFR-31MR/D**：全部改用官方共享控件 role（master/fpm/pitch_ladder/horizon/heading/speed/alt/fuel/w）；告警色 `colorExpression` 加 `show_alert_*` 与门；移除自有控件与页；预览（无 endurance）baseline 861 / 总开关 0 / FPM 849 / 梯 797 / 航向 761 / 速度 677 / 高度 677 / 燃油等 role 正常；带 `WT_PREVIEW_ENDURANCE=368` 仍为 955 基线。
 - **布局1 重写为 1.0**：原 0.7.4 经典布局经转换器落成 1.0 工程三件套（15 feature 模块/15 placements，默认经典绿；旧文件与紫/黄旧预览归档 `archive/legacy/布局1-0.7.4/`）；`HudProjectRenderer.BuildFeature` 补齐 classic `speedTape/altTape`（EngineLegacyTapeFeature 一次成对）、`dataBlock`、`speedAlerts`、`bottomAlerts`、`horizon`、`noseRef`（并回 pitchLadder 内）、`navFriendly/navEnemy/navUnits/edgeReturn`（EngineNavigationFeature 一次成组）及 classic 模式 pitchLadder/bankScale（无 pointer/readout 调参）；role 绑定 master/fpm/pitch_ladder/horizon/heading/bank_scale/nose_ref/data_block/speed/alt/nav/edge；告警按 `show_alert_*` 在渲染内分项门控。预览 100 prims，与旧版 104 prims 视觉对齐（仅预览缺 `AFI ↑` 一条运行时导航文本；银行刻度/梯形/数据块/告警/导航/文案位置一致）；矩阵：总开关 0 / FPM 96 / 梯 78 / 地平线 98 / 鼻基准 98 / 航向 89 / 坡度 83 / 速度 83 / 高度 83 / 数据块 90 / 导航 99。
 - **编辑器**：官方风格切换里 `布局1` 变为单个 1.0 选项；`OfficialStyleApplier` 按新布局处理；旧 `布局1:绿/紫/黄` spec 兼容映射到新 1.0 布局。
 - 验证：selftest 868/868（新增官方控制集/role/官方元素页/总线权威保存/显示页改绑测试）；三视图预览矩阵；mcp-smoke 待跑；不打包发布。
@@ -441,17 +448,17 @@
 - **设备号 + MFD ID**：`DeviceId` 8 位纯数字，安装/便携首次运行写入 `%LocalAppData%\WtHud\device.id`，存在即复用、无修改入口、不随项目/导出/备份走；仅缺失/无效时重发。`MfdId`：官方段 `000000000000.00000000`；用户段 `<12位随机>.<8位设备号>`，`-` 连接；只追加（非增量）或新建根；12 位随机与本机已知 ID 查重；判断只看段数+前缀（短前缀=通用合并、相等=增量合并、其余=替换）。
 - **非增量判定**：只算已有控制键行为改变（控制定义 Type/Default/Parent/Scope 修改或删除、已有页面项改 ControlId/BindingKey）；纯新增页面/项/控件、备注/标签/顺序/纯展示性隐藏/覆盖不升 ID；布局 bus 绑定与 MFD ID 无关。非增量保存自动追加段并把旧 ID 文档归档 `backup-mfd-*`。
 - **hud-bus.json**：新唯一权威；旧 `hud-config.json` + `hud-features.json` 首次自动迁移（备份到 `backup-migrate-*`，旧文件不再读写；1.0.0 不保留双写）。自动展开旧标量配置为扁平控件（`show_fpm`、`show_pitch_ladder`、`show_horizon`、`layout_*` 等），旧 features 为同名控制（与只读字段冲突的 `heading`→`feature_heading`）。`HudConfig.Load/Save`、`HudFeatureFile.Load/Save` 改走总线（`BuildConfig`/`SyncFromConfig`/`BuildFeatures`/`SyncFeatures`）。`hud-bus-remarks.json` 全局备注表；项目导出经 layout.bus.remarks 携带并合并，页面项 label 可覆盖；备注可在编辑器「备注…」改。
-- **布局 bus**：`hud-layout.hudlayout` 新增 `bus`：`controls`（作用域/默认/父级/备注）、`bindings`（`layout` / `module:<id>` / `unit:<prefix>`）、`parents`、`remarks`、`mfdPages`；随布局导出。`HudControlBus.EffectiveBool` 自顶向下 AND：父关→子失效但保留子本地值，子不改父。同目标绑定必须为祖先链，否则 `Validate` 报 `target conflict`。`HudProjectRenderer` 合并总线变量并应用绑定；`Program` 每帧将 `show_fpm/show_pitch_ladder/show_horizon` 生效值同步到 opt。FFR-41MR 布局加 `hud_master`（总开关，target `layout`）→ `show_fpm` / `show_pitch_ladder`（+ `unit:sci.horizon.`）/ `ffr_fuel_show` → `sci.fuel` / `ffr_heading_show` → `sci.heading`；预览验证 baseline 955、master_off 1、fuel_off 548、fpm_off 943、ladder_off 891、heading_off 855。
-- **单一 MFD 文档**：`HudPageDocument` 加 `id`、`controls`、`remarks`、item `controlId`；`MfdDocumentPolicy` 保存时判 ID/归档；`MfdDocumentService` 导入按 ID 关系自动 合并/替换，冲突清单（同名控制键定义不同、同一项绑定不同控制键、同/短 ID 合并规则；逐项保留当前/采用导入，失败方新增项不并入）；`RestoreOfficial` 归档当前自定义页/增量/覆盖到 `backup-mfd-*` 并恢复纯官方；`ListBackups/RestoreBackup`；`NewScratch` 新根 ID；`ApplyControlsToBus` 同步文档控制定义与备注到总线。`MfdBusControlFactory` 让自定义页面行直接读写总线控件（父关闭时禁用、子本地值保留）。编辑器 MFD 页新增：新增总线开关、备注、导出/导入 MFD、新建 MFD、恢复官方 MFD、备份/恢复；`EditorWindow.MfdBus.cs` 冲突选择窗。test data 加 FFR-41MR 页面（5 个开关）+ doc.Controls + bus 控件/父级。
+- **布局 bus**：`hud-layout.hudlayout` 新增 `bus`：`controls`（作用域/默认/父级/备注）、`bindings`（`layout` / `module:<id>` / `unit:<prefix>`）、`parents`、`remarks`、`mfdPages`；随布局导出。`HudControlBus.EffectiveBool` 自顶向下 AND：父关→子失效但保留子本地值，子不改父。同目标绑定必须为祖先链，否则 `Validate` 报 `target conflict`。`HudProjectRenderer` 合并总线变量并应用绑定；`Program` 每帧将 `show_fpm/show_pitch_ladder/show_horizon` 生效值同步到 opt。FFR-31MR/D 布局加 `hud_master`（总开关，target `layout`）→ `show_fpm` / `show_pitch_ladder`（+ `unit:sci.horizon.`）/ `ffr_fuel_show` → `sci.fuel` / `ffr_heading_show` → `sci.heading`；预览验证 baseline 955、master_off 1、fuel_off 548、fpm_off 943、ladder_off 891、heading_off 855。
+- **单一 MFD 文档**：`HudPageDocument` 加 `id`、`controls`、`remarks`、item `controlId`；`MfdDocumentPolicy` 保存时判 ID/归档；`MfdDocumentService` 导入按 ID 关系自动 合并/替换，冲突清单（同名控制键定义不同、同一项绑定不同控制键、同/短 ID 合并规则；逐项保留当前/采用导入，失败方新增项不并入）；`RestoreOfficial` 归档当前自定义页/增量/覆盖到 `backup-mfd-*` 并恢复纯官方；`ListBackups/RestoreBackup`；`NewScratch` 新根 ID；`ApplyControlsToBus` 同步文档控制定义与备注到总线。`MfdBusControlFactory` 让自定义页面行直接读写总线控件（父关闭时禁用、子本地值保留）。编辑器 MFD 页新增：新增总线开关、备注、导出/导入 MFD、新建 MFD、恢复官方 MFD、备份/恢复；`EditorWindow.MfdBus.cs` 冲突选择窗。test data 加 FFR-31MR/D 页面（5 个开关）+ doc.Controls + bus 控件/父级。
 - **验证**：selftest 859/859；`MfdDocumentPolicy`/merge/restore/bus/FFR 页单测；FFR 预览 955 与总线父级/显隐矩阵；schema/建模说明见 `docs/control-bus.md`。仍不打包发布（用户未说发包）。
-## Unreleased — FFR-41MR 联动 MFD「HUD 显示」开关（FPM / 俯仰梯）
+## Unreleased — FFR-31MR/D 联动 MFD「HUD 显示」开关（FPM / 俯仰梯）
 
 - 新增运行时变量 `show_fpm`、`show_pitch_ladder`、`show_horizon`（`HudRuntimeVariables`；`BuildRuntimeState` 取自 `opt.ShowFpm/ShowPitchLadder/ShowHorizon`）；预览也按 `hud-config` 的 `showFpm/showPitchLadder` 设置 opt，便于验证。
 - FFR 数据：`sci.fpm.*` → `visibleExpression:"show_fpm"`；`sci.pitch.*` → `visibleExpression:"show_pitch_ladder"`；`sci.horizon.left/right` → `visibleExpression:"show_pitch_ladder && show_horizon"`（与老 HUD 相同：关俯仰梯同时隐藏地平线，W 不动）。style/draft 同步并 apply（备份 `backup-mcp-20261218-180649`）。
 - `HudProjectRenderer.BuildFeature`：`pitchLadder` 遵守 `opt.ShowPitchLadder`、`fpm` 遵守 `opt.ShowFpm`（feature 型项目也生效）。
 - 实机/预览验证（FFR 1280×720）：baseline prims=955 sha b3fbd796ec；`showFpm=false` → 943 / 8abb8cd467；`showPitchLadder=false` → 891 / 5bd188dba2；`layoutTune` 与 `speedUnit/lengthUnit` 仍 955 同图（不联动，见下）。
 - 仍未联动（有意/待定）：速度/长度单位（FFR 固定 km/h、m、kg 与英文标签）、仪表块布局微调（老 HUD 专用）、`hud-features.json` 引擎开关（老引擎 feature 专用，FFR 为自定义 units）；全局开关（HUD 总开关/座舱/机头/地面隐藏、FOV 缩放、EnduranceScale）照常生效。
-## Unreleased — FFR-41MR 俯仰梯/地平线跟随融合姿态（修“俯仰梯不动”）
+## Unreleased — FFR-31MR/D 俯仰梯/地平线跟随融合姿态（修“俯仰梯不动”）
 
 - 现象：f_15ex 等无原生姿态机型上，8111 `/indicators` 无 `aviahorizon_pitch`/`bank`（日志 `pitch= n/a bank= n/a`），HUD 融合层已给 `att=Estimated pitch=4.1 bank=0/75.7`，但 FFR 的 `valueExpression:"pitch"`、`rotationExpression:"-bank"` 读 snapshot 原生字段为 null → Missing→0，俯仰梯/地平线被冻在 0。
 - 根因在 HUD 表达式绑定，不是 8111 没给姿态数据（8111 本来就不给这些机型原生姿态，老 HUD 用 fusion 的 att）。修复：`HudProjectRenderer.WithAttitudeVariables(eval, snap, att)` 把统一姿态注入项目表达式变量 `pitch/pitchDeg/bank/bankDeg`（变量优先于 snapshot 字段），`Render` 开头统一替换 eval；FFR 俯仰梯/地平线立即跟随 Estimated；W/FPM/航向不变。
@@ -459,9 +466,9 @@
 - 影响：仅项目（1.0 自定义工程）表达式；旧 v1 自定义/legacy 模块不在本次范围。
 # WtHud 1.0.0-rc.2（Pre-release，2026-12-18）
 
-1.0.0 的第二个预发布版，用于验证 1.0 自定义工程引擎、新官方布局 **FFR-41MR**、燃油环表/告警变色、针对 0.7.4 反馈的**航向缺失兜底**，以及 **rc.1 实机发现的 FFR 俯仰梯/地平线冻结修复**（07cb62a）。下方 `Unreleased` 条目均包含在本预发布中；**rc.1 有俯仰梯不随 Estimated 姿态移动的问题，请改用 rc.2**。
+1.0.0 的第二个预发布版，用于验证 1.0 自定义工程引擎、新官方布局 **FFR-31MR/D**、燃油环表/告警变色、针对 0.7.4 反馈的**航向缺失兜底**，以及 **rc.1 实机发现的 FFR 俯仰梯/地平线冻结修复**（07cb62a）。下方 `Unreleased` 条目均包含在本预发布中；**rc.1 有俯仰梯不随 Estimated 姿态移动的问题，请改用 rc.2**。
 
-- 版本：csproj（HUD/Core/Editor/MCP）→ `1.0.0`；发布脚本/安装器默认版本 → `1.0.0`；发布包 `WtHud-1.0.0-rc.1-portable-win-x64.zip` + `WtHud-1.0.0-rc.1-setup.exe`（`dist/release-v1.0.0-rc.1/`）。验证：portable selftest 831/831；portable preview 961 prims（`WT_PREVIEW_NO_HDG=1` → 861，航向环隐藏）；安装器静默安装到临时目录并通过卸载验证；zip 含 FFR-41MR 6 个文件、不含 data。
+- 版本：csproj（HUD/Core/Editor/MCP）→ `1.0.0`；发布脚本/安装器默认版本 → `1.0.0`；发布包 `WtHud-1.0.0-rc.1-portable-win-x64.zip` + `WtHud-1.0.0-rc.1-setup.exe`（`dist/release-v1.0.0-rc.1/`）。验证：portable selftest 831/831；portable preview 961 prims（`WT_PREVIEW_NO_HDG=1` → 861，航向环隐藏）；安装器静默安装到临时目录并通过卸载验证；zip 含 FFR-31MR/D 6 个文件、不含 data。
 - 预览：`WT_PREVIEW_NO_HDG=1` 模拟无航向；默认 `HasHeading=true`（修复合入 visibleExpression 后预览航向环被误隐藏）。
 - 更新器：`UpdateVersion.IsNewer` 允许稳定版覆盖同号本地预发布（`1.0.0-rc.1 → 1.0.0`）；`GitHubUpdater` 改用同一规则（避免把 rc 当新版或漏掉正式版）；selftest 新增断言。
 
@@ -469,16 +476,16 @@
 
 - 报告分析（0.7.4 build 日志 3 份）：303 条快照全部 `hasHdg=False/Hdg 0.0`；早期 `state=True ind=False map=False` 为 8111 HALF-READY；新对局 `saab_jas39e` 后 `ind=True map=True` 但 `/indicators` 无 compass/attitude（pitch/bank n/a，att=Estimated）；另发现 14:58:50 重复启动了第二个 overlay（日志占用/热键注册失败）。
 - 修复：`TelemetrySnapshot.WithHeading()`；`Program.ApplyHeadingFallback(snap, map.CourseDeg)` 仅在没有 compass 且地图有 course-over-ground 时兜底（移动>250m 后），真罗盘优先；无 course 时保持 `HasHeading=false`。live 循环应用 fallback（FrameKey 会触发重绘）。
-- FFR-41MR：`sci.heading.tape / marker / caption` 加 `visibleExpression:"hasHeading"`，无航向且无航迹时隐藏，不再显示假 0/-6.5 刻环；有航迹兜底时正常显示（显示的是地面航迹，不是磁航向）。
+- FFR-31MR/D：`sci.heading.tape / marker / caption` 加 `visibleExpression:"hasHeading"`，无航向且无航迹时隐藏，不再显示假 0/-6.5 刻环；有航迹兜底时正常显示（显示的是地面航迹，不是磁航向）。
 - 1.0.0 的 API 健康度已能区分 HALF-READY / NoIndicatorsOnly / NoMapOnly / Ok。
 - 验证：selftest 830/830（3 条 heading fallback 断言）；FFR 重新导出/apply → 备份 `backup-mcp-20261218-151652`；runtime 重发，HUD PID 32120 7/7。
-## Unreleased — 新官方布局「FFR-41MR」（科幻三环）
+## Unreleased — 新官方布局「FFR-31MR/D」（科幻三环）
 
-- 新增官方 1.0 风格 `configs/styles/FFR-41MR/`：`hud-layout.hudlayout`（name=FFR-41MR）、`hud-modules.hudmodules`、`hud-color.hudcolor`、`hud-features.json`（`fpm:false`，旧引擎 FPM 关闭）、`preview.png`、`README.md`；**7 placements / 7 modules / 38 units**。
+- 新增官方 1.0 风格 `configs/styles/FFR-31MR-D/`：`hud-layout.hudlayout`（name=FFR-31MR/D）、`hud-modules.hudmodules`、`hud-color.hudcolor`、`hud-features.json`（`fpm:false`，旧引擎 FPM 关闭）、`preview.png`、`README.md`；**7 placements / 7 modules / 38 units**。
 - 内容：顶部 180° 半环航向；左右 270° 纵向立体环（IAS/ALT，4.5° 刻度 / 45° 标签对称，水平向外刻度+顶点减密）；外置俯仰梯（deflection 380、labelOffsetDeg 1.2、-bank）；只滚转地平线（每段 4.375°、径向 60..130px、无 pitch 平移）；自定义 FPM（#F8D6FCF4，表达式 `-aos` / `aoa-1.8`）；右下燃油环表（中心 design (1053,624)、外圈 kg 0..10000、内圈 min 0..60）；超速/AOA/失速/下降率告警变色（红 #FFFF3B3B，`colorExpression`）。
-- 编辑器官方入口：导入布局弹窗新增「FFR-41MR · 科幻三环（新布局）」；新建 HUD 项目来源新增「官方 FFR-41MR」；`OfficialStyleApplier.Apply` 支持 `--apply-style FFR-41MR`（无头测试通过，自动备份，写 hud-features.json，preserveFeatures=false）。
-- 文档：README 增加 FFR-41MR 章节；`configs/styles/README.md` 表与说明更新；`FFR-41MR/README.md` 记录模块/告警/预览/依赖（需 1.0 引擎 colorExpression、labelOffsetDeg、tickOrientation、rotationExpression）。告警与老版差异（常亮不闪烁、失速 L1 也红、SINK RATE 按需求红）写入 README 与 acceptance §47。
-- 验证：style headless apply 成功（layout name FFR-41MR / features fpm=false）；MCP list_styles 可见 FFR-41MR；草稿 validate 无错；HUD 重启 PID 35304（7/7）。
+- 编辑器官方入口：导入布局弹窗新增「FFR-31MR/D · 科幻三环（新布局）」；新建 HUD 项目来源新增「官方 FFR-31MR/D」；`OfficialStyleApplier.Apply` 支持 `--apply-style FFR-31MR-D`（无头测试通过，自动备份，写 hud-features.json，preserveFeatures=false）。
+- 文档：README 增加 FFR-31MR/D 章节；`configs/styles/README.md` 表与说明更新；`FFR-31MR-D/README.md` 记录模块/告警/预览/依赖（需 1.0 引擎 colorExpression、labelOffsetDeg、tickOrientation、rotationExpression）。告警与老版差异（常亮不闪烁、失速 L1 也红、SINK RATE 按需求红）写入 README 与 acceptance §47。
+- 验证：style headless apply 成功（layout name FFR-31MR/D / features fpm=false）；MCP list_styles 可见 FFR-31MR/D；草稿 validate 无错；HUD 重启 PID 35304（7/7）。
 ## Unreleased — 右下角燃油环表 + 四类告警变色
 
 - 新模块 `sci.fuel`（order160，Center→右下 px1128,588）：暗色圆盘 + 外圈 0..10000 kg 燃油重量环形刻度（100kg 小刻度/1000kg 长刻度/2000kg 标签，当前值在正下方）+ 内圈 0..60 min 剩余时间环形刻度（2min/10min/10标签，`fuel_time/60`，不可用时隐藏）+ 中心 kg 大数字 `fmt(fuel,0)` + `fuel_time_text` + TIME + 黄色三角形当前值指针；外/内 rim 用 Circle（非 RingTape spine）减少 prim；整体仿参考图环形表。

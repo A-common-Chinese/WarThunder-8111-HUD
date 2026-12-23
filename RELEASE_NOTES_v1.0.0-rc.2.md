@@ -1,6 +1,6 @@
 # WtHud 1.0.0-rc.2（Pre-release · 预发布）
 
-> ⚠️ 这是 **1.0.0 的第二个预发布版（Pre-release，rc.2）**，用于验证 1.0 新引擎、三套官方布局（布局1 / 布局2 / FFR-41MR）、1.0 MFD、统一校准/编队辅助，以及 FFR 专属的瞄准、机场方向指示与 EDGE 告警。不是稳定版；反馈请附 `wthud-overlay.log` 与布局名。
+> ⚠️ 这是 **1.0.0 的第二个预发布版（Pre-release，rc.2）**，用于验证 1.0 新引擎、三套官方布局（布局1 / 布局2 / FFR-31MR/D）、1.0 MFD、统一校准/编队辅助，以及 FFR 专属的瞄准、机场方向指示与 EDGE 告警。不是稳定版；反馈请附 `wthud-overlay.log` 与布局名。
 >
 > 本版是当前 `engine/1.0` 的完整 RC.2 包；此前本地 18:00 生成的 rc.2 草稿未发布，已归档，请以本 Release 的附件为准。
 > GitHub 发布：tag **`v1.0.0-rc.2`**，已设 **Pre-release**；不覆盖 stable 更新通道。
@@ -15,14 +15,14 @@
 
 校验：`Get-FileHash .\WtHud-1.0.0-rc.2-setup.exe -Algorithm SHA256`，或见 `SHA256.txt`。
 
-- 免安装：解压到独立目录 → 运行 `WtHud.exe`。首次运行生成 `data\`；默认经典布局，可在编辑器/命令行切到 FFR-41MR。
+- 免安装：解压到独立目录 → 运行 `WtHud.exe`。首次运行生成 `data\`；默认经典布局，可在编辑器/命令行切到 FFR-31MR/D。
 - 安装器：默认装到 `%LocalAppData%\Programs\WtHud`；已有 `%LocalAppData%\WtHud` 的配置与布局保留。
 - **只运行一个 WtHud 实例**；重复启动会导致日志占用与热键冲突。
 - 便携版内含：WtHud、WtHud.Editor、WtHud.Updater、`mcp\`（MCP 1.0 服务）、三套官方布局、文档与预设。
 
 ## 1. 1.0 引擎与三布局
 
-- 官方布局：**布局1（经典，1.0 重写）**、**布局2（目标风格）**、**FFR-41MR（雪风，科幻三环）**。
+- 官方布局：**布局1（经典，1.0 重写）**、**布局2（目标风格）**、**FFR-31MR/D（雪风，科幻三环）**。
 - 布局与控件解耦：`configs/control/official-control-layout.json` 定义 29 个共享控件与语义 role；三布局 `layout.bus.bindings` 只写 role，不再各自维护控件。
 - 共享校准管线：`HudProjectRenderer.WithFlightVariables` 统一注入
   - `roll_coupling` / `bank_coupled`、`fpm_trim` / `fpm_aos_sign`、`ladder_offset_ydg`、`layout_offset_ydg`；
@@ -57,7 +57,7 @@
 - 各布局原生 cues：`classic.formation` / `target.formation` / `sci.formation` 用表达式显示 `HDG 287°`、`TGT 550 KM/H`（随单位制）、`TGT BNK R/L 38°`、LEAD/WING 行。
 - 编队基础/翼机/长机与转向数值全部归入 功能 → 编队辅助；数据链状态保留在数据链。
 
-## 4. FFR-41MR（雪风）专属
+## 4. FFR-31MR/D（雪风）专属
 
 ### 4.1 瞄准布局
 - 右键瞄准 / Z：`aim_blend` 0→1。

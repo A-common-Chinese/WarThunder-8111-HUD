@@ -22,7 +22,7 @@ internal static class HudProjectRenderer
         AttitudeSolution att, HudCalibration cal, HudConfig cfg, HudEvalContext? eval,
         int w, int h, string? profileId = null)
     {
-        // FFR-41MR 的俯仰梯/地平线用表达式 pitch / bank。8111 对部分现代战机不提供原生姿态
+        // FFR-31MR/D 的俯仰梯/地平线用表达式 pitch / bank。8111 对部分现代战机不提供原生姿态
         // （snapshot.PitchDeg/BankDeg = null），HUD 的融合层却已经给出 Estimated 的 att。若表达式
         // 直接读 snapshot，pitch/bank 为 Missing → 0，俯仰梯就“冻住”。这里把融合后的姿态注入
         // 表达式变量（变量优先于 snapshot 字段），让 pitch/bank 始终跟随实际显示的 att。
@@ -38,6 +38,10 @@ internal static class HudProjectRenderer
         var hudColor = HudStyleResolver.ResolveColor("hud", theme);
         var warnColor = HudStyleResolver.ResolveColor("warn", theme);
         var dangerColor = HudStyleResolver.ResolveColor("danger", theme);
+        // Optional per-theme POI token. FFR-31MR/D aliases it to "accent" (cyan); layout1/2 themes
+        // do not define "poi" and keep the previous warning/amber color.
+        var poiColor = theme.Colors.ContainsKey("poi") ? HudStyleResolver.ResolveColor("poi", theme) : warnColor;
+        opt.PoiColor = poiColor;
         var px = cal.EffectivePxPerDeg(h);
         // 1.0 projects are designed against a 1280x720 reference. Scale all pixel-valued
         // content (unit fonts, tape spacing, line widths) with the screen height so custom
@@ -601,7 +605,7 @@ internal static class HudProjectRenderer
                 HalfHeightDeg = P("halfHeightDeg", 5.5),
                 MaxOffsetDeg = P("maxOffsetDeg", 35.0),
                 LineWidth = P("lineWidth", 1.3),
-                Color = warnColor,
+                Color = opt.PoiColor,
             }.Collect(new HudFeatureContext { Snapshot = snap, Config = cfg, Eval = eval, PxPerDeg = px }, units);
             return;
         }

@@ -54,7 +54,7 @@ public sealed class HudProjectLayoutFile
     [JsonPropertyName("description")] public string Description { get; set; } = "";
     /// <summary>Global HUD scale (1.0 = design composition; the target layout ships 0.65 for live readability).</summary>
     [JsonPropertyName("uiScale")] public double UiScale { get; set; } = 1.0;
-    /// <summary>1.0 view identity used by MFD view-specific rows (classic / target / ffr-41mr).</summary>
+    /// <summary>1.0 view identity used by MFD view-specific rows (classic / target / ffr-31mr).</summary>
     [JsonPropertyName("viewId")] public string? ViewId { get; set; }
     [JsonPropertyName("groups")] public Dictionary<string, HudGroupDef> Groups { get; set; } = new();
     [JsonPropertyName("profiles")] public List<HudProfileDef> Profiles { get; set; } = new();

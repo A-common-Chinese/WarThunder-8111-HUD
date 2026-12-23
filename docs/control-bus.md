@@ -45,7 +45,7 @@
 - `EffectiveBool`：`effective(child) = effective(parent) AND local(child)`；父关→子失效但保留子本地值；子改不改父。
 - 同一 target 多个控件必须位于同一祖先链，否则校验报 `target conflict`。
 - `HudProjectRenderer.Render`：加载/合并 layout bus → 把全部控件值作为表达式变量（toggle 取生效值）→ 应用绑定显隐。`Program` 每帧将 `show_fpm/show_pitch_ladder/show_horizon` 的生效值同步到 legacy `opt`。
-- FFR-41MR 示例：`hud_master`（target `layout`）→ `show_fpm`→`sci.fpm`、`show_pitch_ladder`→`sci.pitch` + `unit:sci.horizon.`、`ffr_fuel_show`→`sci.fuel`、`ffr_heading_show`→`sci.heading`。MFD 页 `ffr-41mr` 提供 5 个开关（全部只读总线）；无布局时也能显示，开关存值但不影响 HUD。
+- FFR-31MR/D 示例：`hud_master`（target `layout`）→ `show_fpm`→`sci.fpm`、`show_pitch_ladder`→`sci.pitch` + `unit:sci.horizon.`、`ffr_fuel_show`→`sci.fuel`、`ffr_heading_show`→`sci.heading`。MFD 页 `ffr-31mr` 提供 5 个开关（全部只读总线）；无布局时也能显示，开关存值但不影响 HUD。
 
 ## 6. 编辑器入口
 
@@ -84,9 +84,9 @@
 - `HudLayoutBusBinding.Role` 经 `HudControlBus.ResolveBindingControl` 解析成官方控件；`HudControlBus.Validate` 拒绝未知 role；`HudProjectRenderer.BusHidden` 用生效值（父级 AND）隐藏命中 target 的模块/unit。
 - 三视图映射：
   - **布局2**：feature `fpm/pitchLadder/heading/bankScale`；`target.speedTape`/`altTape`、`target.gauges.aoa/ias/fuel`、`target.w`、`dataTL/dataTR`、`accel`/`vy`、`nav`/`edge`/`notice`/`splash`、`alerts.*` 分项。
-  - **FFR-41MR**：`sci.fpm/pitch/heading/speed/alt/fuel/reticle.w`；告警变色 `colorExpression` 与 `show_alert_*` 相与（关闭只停止变色）。
+  - **FFR-31MR/D**：`sci.fpm/pitch/heading/speed/alt/fuel/reticle.w`；告警变色 `colorExpression` 与 `show_alert_*` 相与（关闭只停止变色）。
   - **布局1（1.0 重写）**：15 feature 模块；`master/fpm/pitch_ladder/horizon/heading/bank_scale/nose_ref/data_block/speed/alt/nav/edge` 绑定；classic `speedTape/altTape`、`navFriendly/navEnemy/navUnits/edgeReturn` 分组一次构建；告警由 `show_alert_*` 在 `BuildFeature` 内分项门控。
-- 旧 FFR 自定义控件（`hud_master`、`ffr_fuel_show`、`ffr_heading_show`）与 `ffr-41mr` 页已移除；FFR 的 FPM/梯/航向/燃油/告警全由共享控件驱动。
+- 旧 FFR 自定义控件（`hud_master`、`ffr_fuel_show`、`ffr_heading_show`）与 `ffr-31mr` 页已移除；FFR 的 FPM/梯/航向/燃油/告警全由共享控件驱动。
 
 ### 8.3 官方 MFD「HUD 元素」页
 
@@ -132,7 +132,7 @@
 
 ### 9.3 视图身份
 
-- `hud-layout.hudlayout` 新增 `viewId`：布局1=`classic`、布局2=`target`、FFR-41MR=`ffr-41mr`（`OfficialStyleApplier.ImportFolder` 保留）。旧布局无 `viewId` 时 `MfdViewContext` 按模块名推断（`sci.*`→ffr、`target.*`→target、否则 classic）。
+- `hud-layout.hudlayout` 新增 `viewId`：布局1=`classic`、布局2=`target`、FFR-31MR/D=`ffr-31mr`（`OfficialStyleApplier.ImportFolder` 保留）。旧布局无 `viewId` 时 `MfdViewContext` 按模块名推断（`sci.*`→ffr、`target.*`→target、否则 classic）。
 - `MfdViewContext.Resolve(dataDir)` 在 `BuildEffective` 调用；`HudPageItemRecord.views` 与当前 view 不匹配 → `MfdItem.WithDisabled` 禁用并显示原因。
 - 当前视图专属行：`数值 → 经典校准（布局1）` 的 16 行（旧 `display.layout` 的速度/高度/航向/数据块/导航/构型/编队偏移与缩放——classic `BuildFeature` 仍读取）。其它两视图灰显；经典视图可用。
 

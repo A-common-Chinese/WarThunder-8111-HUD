@@ -195,9 +195,9 @@ configs/styles/布局2/hud-color.hudcolor
 `hud-config.json`（按键、玩家名、击落播报开关）保留本机设置，不随风格覆盖。
 详见 [布局2说明](configs/styles/布局2/README.md)。
 
-### FFR-41MR（新官方 · 科幻三环）
+### FFR-31MR/D（新官方 · 科幻三环）
 
-![FFR-41MR](configs/styles/FFR-41MR/preview.png)
+![FFR-31MR/D](configs/styles/FFR-31MR-D/preview.png)
 
 参考科幻三环 HUD 的新官方布局（1.0 工程三件套 + `hud-features.json`）：
 顶部半环航向、左右纵向立体环（IAS / ALT，4.5° 刻度 + 45° 标签对称）、
@@ -205,18 +205,19 @@ configs/styles/布局2/hud-color.hudcolor
 超速 / AOA / 失速 / 下降率四类告警变色。
 
 ```text
-configs/styles/FFR-41MR/hud-layout.hudlayout
-configs/styles/FFR-41MR/hud-modules.hudmodules
-configs/styles/FFR-41MR/hud-color.hudcolor
-configs/styles/FFR-41MR/hud-features.json
+configs/styles/FFR-31MR-D/hud-layout.hudlayout
+configs/styles/FFR-31MR-D/hud-modules.hudmodules
+configs/styles/FFR-31MR-D/hud-color.hudcolor
+configs/styles/FFR-31MR-D/hud-features.json
 ```
 
 - 7 placements / 7 modules / 38 units；`hud-features.json` 只关旧引擎 `fpm`（由 `sci.fpm` 自定义 FPM 接管）。
-- 编辑器：「导入布局…」→ 官方布局 **FFR-41MR · 科幻三环**；或「新建 HUD 项目…」→ **官方 FFR-41MR**；
-  CLI：`WtHud.Editor.exe --apply-style FFR-41MR --dir <数据目录>`；也可按自定义布局文件夹整套导入。
+- 含 **POI 方向指示器**（`poiIndicator`），颜色走雪风主题 `poi → accent` 青蓝；
+- 编辑器：「导入布局…」→ 官方布局 **FFR-31MR/D · 雪风（科幻三环）**；或「新建 HUD 项目…」→ **官方 FFR-31MR/D**；
+  CLI：`WtHud.Editor.exe --apply-style FFR-31MR-D --dir <数据目录>`；也可按自定义布局文件夹整套导入。
 - 需带 `colorExpression`、`RingTape.labelOffsetDeg / tickOrientation / rotationExpression` 的 1.0 引擎。
 
-详见 [FFR-41MR说明](configs/styles/FFR-41MR/README.md)。
+详见 [FFR-31MR/D说明](configs/styles/FFR-31MR-D/README.md)。
 
 完整风格清单与说明：[configs/styles/README.md](configs/styles/README.md)。
 

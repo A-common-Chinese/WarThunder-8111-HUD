@@ -254,7 +254,7 @@ public static class MfdPageRenderer
             }
             if (item is null) continue;
             if (itemRecord.Views is { Length: > 0 }
-                && !itemRecord.Views.Any(v => string.Equals(v, viewId, StringComparison.OrdinalIgnoreCase)))
+                && !itemRecord.Views.Any(v => string.Equals(MfdViewContext.Normalize(v), viewId, StringComparison.OrdinalIgnoreCase)))
                 item = item.WithDisabled("当前布局未使用");
             if (!string.IsNullOrWhiteSpace(itemRecord.SubPageId))
             {

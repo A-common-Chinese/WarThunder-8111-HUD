@@ -11,7 +11,16 @@ public static class MfdViewContext
 {
     public const string Classic = "classic";
     public const string Target = "target";
-    public const string Ffr = "ffr-41mr";
+    public const string Ffr = "ffr-31mr";
+    /// <summary>Old saved projects/MFD documents used this view id before the FFR-31MR/D rename.
+    /// Kept as an alias so existing data and older MFD exports keep working.</summary>
+    public const string FfrLegacy = "ffr-41mr";
+
+    public static string Normalize(string? viewId)
+    {
+        var v = (viewId ?? "").Trim().ToLowerInvariant();
+        return v == FfrLegacy ? Ffr : v;
+    }
 
     public static string Resolve(string dataDir)
     {
@@ -23,7 +32,7 @@ public static class MfdViewContext
             if (File.Exists(layoutPath))
             {
                 layout = HudProjectStore.LoadLayoutFile(layoutPath, warnings);
-                if (!string.IsNullOrWhiteSpace(layout?.ViewId)) return layout!.ViewId!.Trim().ToLowerInvariant();
+                if (!string.IsNullOrWhiteSpace(layout?.ViewId)) return Normalize(layout!.ViewId);
             }
             var modulesPath = Path.Combine(dataDir, HudProjectFiles.ModulesFileName);
             if (File.Exists(modulesPath))
@@ -51,7 +60,7 @@ public static class MfdViewContext
     {
         Classic => "布局1 · 经典",
         Target => "布局2 · 目标",
-        Ffr => "FFR-41MR",
+        Ffr or FfrLegacy => "FFR-31MR/D",
         _ => "当前布局",
     };
 }

@@ -21,7 +21,7 @@ public sealed class OfficialControlDef
 
 /// <summary>
 /// Shared official Control Layout: one canonical set of HUD element controls and semantic
-/// roles consumed by 布局1/布局2/FFR-41MR. View layouts only bind roles to their concrete
+/// roles consumed by 布局1/布局2/FFR-31MR/D. View layouts only bind roles to their concrete
 /// modules/units/legacy options; the official MFD page is generated from Controls.
 /// </summary>
 public sealed class OfficialControlLayout

@@ -67,10 +67,12 @@ public static class OfficialStyleApplier
     /// <summary>Official-style shortcut: same folder importer used by custom layouts.</summary>
     public static StyleApplyResult Apply(string tag, string dataDir)
     {
-        var isNewLayout = tag is "布局2" or "FFR-41MR" or "布局1" || tag.StartsWith("布局1:", StringComparison.Ordinal);
+        // Accept the old FFR-41MR tag as an alias for FFR-31MR-D (scripts/docs saved before the rename).
+        if (string.Equals(tag, "FFR-41MR", StringComparison.OrdinalIgnoreCase)) tag = "FFR-31MR-D";
+        var isNewLayout = tag is "布局2" or "FFR-31MR-D" or "布局1" || tag.StartsWith("布局1:", StringComparison.Ordinal);
         var styleName = tag switch
         {
-            "FFR-41MR" => "FFR-41MR",
+            "FFR-31MR-D" => "FFR-31MR-D",
             "布局2" => "布局2",
             _ => "布局1",
         };
@@ -80,13 +82,13 @@ public static class OfficialStyleApplier
             return new StyleApplyResult { Ok = false, Message = "找不到官方风格目录：configs\\styles\\" + styleName };
         var title = tag switch
         {
-            "FFR-41MR" => "FFR-41MR · 科幻三环",
+            "FFR-31MR-D" => "FFR-31MR/D · 雪风（科幻三环）",
             "布局2" => "布局2 · 目标（新布局）",
             _ => "布局1 · 经典（1.0 重写）",
         };
         var result = ImportFolder(styleDir, dataDir, color, "style", preserveFeatures: !isNewLayout);
         return result.Ok
-            ? result with { StyleTitle = title, Message = "已切换为「" + title + "」", ProjectName = tag switch { "FFR-41MR" => "FFR-41MR", "布局2" => "布局2", _ => "布局1" } }
+            ? result with { StyleTitle = title, Message = "已切换为「" + title + "」", ProjectName = tag switch { "FFR-31MR-D" => "FFR-31MR/D", "布局2" => "布局2", _ => "布局1" } }
             : result;
     }
 

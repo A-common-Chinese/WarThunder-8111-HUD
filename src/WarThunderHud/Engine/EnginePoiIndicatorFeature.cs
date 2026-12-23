@@ -9,7 +9,7 @@ using WtHud.Hud;
 namespace WtHud;
 
 /// <summary>
-/// 布局1的 POI 方向指示器：POI 激活时在 HUD 上画一条竖线，横向位置 = POI 相对机头的方位角
+/// 布局1/布局2/FFR-31MR/D 的 POI 方向指示器：POI 激活时在 HUD 上画一条竖线，横向位置 = POI 相对机头的方位角
 /// （+右 / -左，0 = 正中间 = 机头对准 POI）。超出 ±MaxOffsetDeg 时竖线贴边并画一个小箭头。
 /// 只读自机/POI 的地图坐标 + 航向；不读任何敌方单位信息、不注入游戏。
 /// </summary>
@@ -22,7 +22,9 @@ internal sealed class EnginePoiIndicatorFeature : IHudFeature
     public double MaxOffsetDeg { get; set; } = 35.0;
     public double LineWidth { get; set; } = 1.3;
     public double Alpha { get; set; } = 0.95;
-    public HudColor Color { get; set; } = new(143, 198, 232);
+    // Renderer resolves the project theme's optional "poi" token (FFR-31MR/D → accent cyan),
+    // falling back to the "warn" token; this default is only for direct (non-renderer) callers.
+    public HudColor Color { get; set; } = new(255, 190, 60);
 
     public string Id => "poiIndicator";
 

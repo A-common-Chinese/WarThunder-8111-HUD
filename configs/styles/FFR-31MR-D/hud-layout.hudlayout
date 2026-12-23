@@ -5,8 +5,8 @@
     "data": {
       "schemaVersion": 2,
       "kind": "wthud-layout",
-      "name": "FFR-41MR",
-      "description": "FFR-41MR 科幻三环 HUD：顶部半环航向、左右纵向立体环（IAS/ALT，对称 4.5°/45°）、外置俯仰梯、只滚转地平线、FPM、右下燃油环表、超速/AOA/失速/下降率四类告警变色。",
+      "name": "FFR-31MR/D",
+      "description": "FFR-31MR/D（雪风）科幻三环 HUD：顶部半环航向、左右纵向立体环（IAS/ALT，对称 4.5°/45°）、外置俯仰梯、只滚转地平线、FPM、右下燃油环表、POI 方向指示器、超速/AOA/失速/下降率四类告警变色。",
       "uiScale": 1,
       "groups": {
         "top": {
@@ -154,6 +154,22 @@
           "enabled": true
         },
         {
+          "id": "poiIndicator",
+          "module": "poiIndicator",
+          "group": "middle",
+          "space": "parent",
+          "anchor": "Center",
+          "widthDeg": 0,
+          "heightDeg": 0,
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "order": 147,
+          "enabled": true
+        },
+        {
           "id": "sci.fuel",
           "module": "sci.fuel",
           "group": "middle",
@@ -278,7 +294,7 @@
         ],
         "parents": {}
       },
-      "viewId": "ffr-41mr",
+      "viewId": "ffr-31mr",
       "formation": {
         "core": {
           "enabled": true

@@ -388,7 +388,7 @@ public sealed class HudPageItemRecord
     public string? EnabledWhen { get; set; }
     /// <summary>Bus control id bound to this row (custom page rows or overrides of built-in rows).</summary>
         public string? ControlId { get; set; }
-        /// <summary>Optional view ids this row applies to (classic / target / ffr-41mr); empty = all views.</summary>
+        /// <summary>Optional view ids this row applies to (classic / target / ffr-31mr); empty = all views.</summary>
         public string[]? Views { get; set; }
 }
 

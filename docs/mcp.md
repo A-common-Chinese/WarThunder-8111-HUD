@@ -34,7 +34,7 @@ DeepSeek Harness
 - MCP 程序：由 WtHud 安装包提供（本机 `wt-hud-test\mcp\WtHud.Mcp.exe`，自包含 win-x64）；bundle 不内嵌运行时
 - 激活数据：本机 `wt-hud-test\data`（**只在 `apply_draft(confirm:true)` 时写入**）
 - 草稿沙箱：本机 `wt-hud-test\mcp-drafts`
-- 风格基底：本机 `wt-hud-test\data\configs\styles`（`布局2` 默认；`布局1` / `FFR-41MR` 可用于新建草稿）
+- 风格基底：本机 `wt-hud-test\data\configs\styles`（`布局2` 默认；`布局1` / `FFR-31MR/D` 可用于新建草稿）
 
 使用：
 

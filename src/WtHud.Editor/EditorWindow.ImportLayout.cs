@@ -67,8 +67,8 @@ public sealed partial class EditorWindow
             panel.Children.Add(button);
         }
         panel.Children.Add(new TextBlock { Text = "官方布局（configs/styles）", Foreground = EditorUi.Muted, Margin = new Thickness(0, 4, 0, 4) });
-        if (OfficialStyleApplier.FindStyleDirectory("FFR-41MR", dataDir) is not null)
-            Choice("FFR-41MR · 科幻三环（新布局）", "style:FFR-41MR", "1.0 工程三件套：半环航向 / 纵向三环 / 俯仰梯 / 只滚转地平线 / FPM / 燃油环表 / 四类告警变色");
+        if (OfficialStyleApplier.FindStyleDirectory("FFR-31MR-D", dataDir) is not null)
+            Choice("FFR-31MR/D · 雪风（科幻三环）", "style:FFR-31MR-D", "1.0 工程三件套：半环航向 / 纵向三环 / 俯仰梯 / 只滚转地平线 / FPM / 燃油环表 / 四类告警变色 + POI（accent 青蓝）");
         if (OfficialStyleApplier.FindStyleDirectory("布局2", dataDir) is not null)
             Choice("布局2 · 目标（新布局）", "style:布局2", "1.0 工程三件套：三环 / 击落播报 / 瞄准 / 俯仰梯裁剪 / 镜像条带");
         if (OfficialStyleApplier.FindStyleDirectory("布局1", dataDir) is not null)

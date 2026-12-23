@@ -859,6 +859,19 @@
             }
           ]
         },
+        "poiIndicator": {
+          "id": "poiIndicator",
+          "name": "POI 方向指示器",
+          "description": "激活 POI 时显示雪风主题色（accent 青蓝）竖线；横向位置 = POI 相对机头的方位角（+右/-左），居中 = 机头对准 POI。超出 ±35° 贴边并显示箭头。",
+          "kind": "feature",
+          "feature": "poiIndicator",
+          "parameters": {
+            "halfHeightDeg": 4.6,
+            "maxOffsetDeg": 35.0,
+            "lineWidth": 1.25
+          },
+          "units": []
+        },
         "sci.fuel": {
           "id": "sci.fuel",
           "name": "燃油环表",

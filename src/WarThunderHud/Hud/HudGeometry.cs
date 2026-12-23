@@ -134,6 +134,9 @@ public sealed class HudOptions
     public HudColor Color { get; set; } = new(60, 255, 110);
     public HudColor WarnColor { get; set; } = new(255, 190, 60);
     public HudColor DangerColor { get; set; } = new(255, 60, 60);
+    /// <summary>Theme token "poi" when the active color theme defines it (FFR-31MR/D uses
+    /// accent); otherwise falls back to WarnColor (layout1/layout2 unchanged).</summary>
+    public HudColor PoiColor { get; set; } = new(255, 190, 60);
     public bool ShowPitchLadder { get; set; } = true;
     public bool ShowHorizon { get; set; } = true;
     public bool ShowBankScale { get; set; } = true;
@@ -3289,8 +3292,6 @@ public sealed class HudGeometry
         _ = pxDeg;
     }
 }
-
-
 
 
 
