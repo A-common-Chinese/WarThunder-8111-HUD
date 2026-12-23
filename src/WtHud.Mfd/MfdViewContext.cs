@@ -58,8 +58,8 @@ public static class MfdViewContext
 
     public static string Label(string viewId) => viewId switch
     {
-        Classic => "布局1 · 经典",
-        Target => "布局2 · 目标",
+        Classic => "布局1",
+        Target => "布局2",
         Ffr or FfrLegacy => "FFR-31MR/D",
         _ => "当前布局",
     };

@@ -82,9 +82,9 @@ public static class OfficialStyleApplier
             return new StyleApplyResult { Ok = false, Message = "找不到官方风格目录：configs\\styles\\" + styleName };
         var title = tag switch
         {
-            "FFR-31MR-D" => "FFR-31MR/D · 雪风（科幻三环）",
-            "布局2" => "布局2 · 目标（新布局）",
-            _ => "布局1 · 经典（1.0 重写）",
+            "FFR-31MR-D" => "FFR-31MR/D",
+            "布局2" => "布局2",
+            _ => "布局1",
         };
         var result = ImportFolder(styleDir, dataDir, color, "style", preserveFeatures: !isNewLayout);
         return result.Ok

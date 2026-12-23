@@ -63,7 +63,7 @@
 ## 4. 新建 HUD / MFD 工程与封面
 
 - **新建 HUD 默认来源「功能占位符 · 经典全功能（推荐）」**：新增 `configs/styles/经典功能占位符`（17 个占位模块 / 42 units，中性极简占位图形，覆盖布局1全部经典功能：heading / bankScale / speedTape / altTape / pitchLadder / fuel / alerts / target / formation / config 等）；模块 id `ph.*`，可逐个替换；`layout.bus`/`formation.only.keep`/中性 `hud-color`/`hud-features` 齐备。
-  - 编辑器“新建 HUD 项目”默认选中该风格（仍可选当前副本/官方布局1/2/FFR/文件夹/空白）。
+  - 编辑器“新建 HUD 项目”默认选中该风格（仍可选当前副本/布局1/2/FFR/文件夹/空白）。
   - **修复新建 1.0 风格工程路径**：新风格直接复制原生 `hud-*` 文件，不再走旧 legacy bridge（此前会压平自定义 units/丢表达式/颜色）。
 - **新建 MFD 默认经典完整功能文档**：`MfdDocumentService.NewScratch` 复制官方完整 pages/items/controls/bindings/actions/动态页元数据，仅换新根 ID；旧 MFD 仍先归档 `backup-mfd-*`。
 - **封面**：新增 `docs/covers/ffr-31mr-d-xuefeng-cover.png` 与 `-1920.jpg`（FFR-31MR/D × 雪风；HUD 在机头前方、羽化 logo 面板、WtHud 头盔徽标；底图右移 140px、HUD 放大 1.15×）。

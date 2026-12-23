@@ -115,7 +115,7 @@ public sealed partial class EditorWindow
         panel.Children.Add(new TextBlock
         {
             Text = "新项目会写入独立的数据目录，不影响当前项目。\n" +
-                   "默认来源「功能占位符 · 经典全功能」：自动带上布局1的全部经典功能（中性极简占位图形，可逐个替换）；也可选空白、当前布局副本、官方布局1/2/FFR-31MR/D 或任意布局文件夹；旧布局会在新项目里转换为 1.0 工程。\n" +
+                   "默认来源「经典功能占位符」：自动带上布局1的全部经典功能（中性极简占位图形，可逐个替换）；也可选空白、当前布局副本、布局1/2/FFR-31MR/D 或任意布局文件夹；旧布局会在新项目里转换为 1.0 工程。\n" +
                    "新项目会继承当前 hud-config.json（按键/玩家名/击落播报）和当前自定义 MFD/变量/单元/功能（来源里已有的不覆盖）。",
             Foreground = EditorUi.Muted,
             TextWrapping = TextWrapping.Wrap,
@@ -136,11 +136,11 @@ public sealed partial class EditorWindow
         panel.Children.Add(nameBox);
         var choices = new[]
         {
-            new BaseChoice("style:经典功能占位符", "功能占位符 · 经典全功能（推荐）"),
+            new BaseChoice("style:经典功能占位符", "经典功能占位符"),
             new BaseChoice("current", "当前布局副本（含当前模式，旧布局会转为 1.0）"),
-            new BaseChoice("style:FFR-31MR-D", "官方 FFR-31MR/D · 雪风（科幻三环）"),
-            new BaseChoice("style:布局2", "官方 布局2 · 目标（新布局）"),
-            new BaseChoice("style:布局1", "官方 布局1 · 经典（1.0 重写）"),
+            new BaseChoice("style:FFR-31MR-D", "FFR-31MR/D"),
+            new BaseChoice("style:布局2", "布局2"),
+            new BaseChoice("style:布局1", "布局1"),
             new BaseChoice("folder", "从布局文件夹…（1.0 三件套或旧布局；旧布局会转为 1.0）"),
             new BaseChoice("empty", "空白 1.0 工程（没有预置布局）"),
         };

@@ -66,7 +66,7 @@ configs/styles/FFR-31MR-D/preview.png
 
 ## 使用
 
-- 编辑器：「文件 → 导入布局…」→ 官方布局 **FFR-31MR/D · 科幻三环**；或「新建 HUD 项目…」→ 布局来源 **官方 FFR-31MR/D**。
+- 编辑器：「文件 → 导入布局…」→ 官方布局 **FFR-31MR/D**；或「新建 HUD 项目…」→ 布局来源 **FFR-31MR/D**。
 - CLI：`WtHud.Editor.exe --apply-style FFR-31MR-D --dir <数据目录>`（切换前自动备份，`hud-config.json` 不改动）；或把整个文件夹作为自定义布局导入。
 - 需要带 `colorExpression`、`RingTape.labelOffsetDeg` / `tickOrientation` / `rotationExpression` 的 1.0 引擎（本次源码 `693b6bd` 之后）。旧引擎请先更新。
 

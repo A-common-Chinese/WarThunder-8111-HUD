@@ -234,7 +234,7 @@
 - **新 HUD 项目默认来源「功能占位符 · 经典全功能（推荐）」**：新增风格目录 `configs/styles/经典功能占位符`（17 个占位模块 / 42 个 units，`placements=17, modules=17, errors=0`）。覆盖布局1全部经典功能：heading / bankScale / speedTape / altTape / speedAlerts / pitchLadder / horizon / fpm / noseRef / dataBlock / bottomAlerts / edgeReturn / navFriendly / navEnemy / navUnits / formation / classic.formation；全部接真实遥测/表达式/控件（`speed_value`、`alt_value`、`alert_*`、`fpm_*`、`formation_*`、`nav_*` 等），不是假数据。
   - 视觉为**中性极简占位图形**：白/冷灰文字读数 + 细线/圆圈/十字/水平线；不复制经典布局装饰。源模块 id 统一 `ph.*`（如 `ph.heading`），`source=placeholder`，模块名「占位符 · …」、description 记录对应经典功能；17 个模块可在编辑器逐个替换。
   - 布局 `layout.bus` 与 `formation.only.keep` 已按 `ph.*` 重建（面板开关/仅显示编队等照常）；中性 `hud-color.hudcolor`、`hud-features.json`；`README.md` 列出功能映射；`preview.png` 已生成。
-  - 编辑器「新建 HUD 项目」对话框：新增并默认选中 `功能占位符 · 经典全功能（推荐）`（仍可选当前副本/官方布局1/2/FFR/文件夹/空白）；`OnNewProject` 默认 base 改为 `style:经典功能占位符`。提示语更新。
+  - 编辑器「新建 HUD 项目」对话框：新增并默认选中 `功能占位符 · 经典全功能（推荐）`（仍可选当前副本/布局1/2/FFR/文件夹/空白）；`OnNewProject` 默认 base 改为 `style:经典功能占位符`。提示语更新。
   - **修复新建 1.0 风格工程路径**：`CreateProjectFromBase` 对 `isNew` 风格（占位符/布局1/布局2/FFR）改为**直接复制原生 `hud-*` 文件**，不再走旧 legacy bridge（后者会把自定义 units 压平成 Text/丢 `offset*Expression`/颜色等，已实测）；新项目仍然提取 `hud-project.json` 并继承当前 config/extras。
 - **新建 MFD 默认经典 MFD 功能占位符**：`MfdDocumentService.NewScratch` 不再创建空白单页，而是复制官方完整功能文档（全部 pages/items/controls/bindings/actions/动态页元数据），仅替换为新的随机数字根 ID（旧 MFD 仍先归档 `backup-mfd-*`）；用户可自由重排页面/行/标题/可见性，功能入口不丢。编辑器「新建 MFD」提示与状态文案更新为「经典功能占位符」。
 - 验证：selftest 887/887（MFD new 检查扩展为：新根 ID + pages/items 与官方完整文档一致且 >200 行）；占位符风格 `projectvalidate` errors=0；`preview` est 正常（prims=38, project=17/17）；`all` 变体告警文本/颜色正常。
@@ -483,7 +483,7 @@
 
 - 新增官方 1.0 风格 `configs/styles/FFR-31MR-D/`：`hud-layout.hudlayout`（name=FFR-31MR/D）、`hud-modules.hudmodules`、`hud-color.hudcolor`、`hud-features.json`（`fpm:false`，旧引擎 FPM 关闭）、`preview.png`、`README.md`；**7 placements / 7 modules / 38 units**。
 - 内容：顶部 180° 半环航向；左右 270° 纵向立体环（IAS/ALT，4.5° 刻度 / 45° 标签对称，水平向外刻度+顶点减密）；外置俯仰梯（deflection 380、labelOffsetDeg 1.2、-bank）；只滚转地平线（每段 4.375°、径向 60..130px、无 pitch 平移）；自定义 FPM（#F8D6FCF4，表达式 `-aos` / `aoa-1.8`）；右下燃油环表（中心 design (1053,624)、外圈 kg 0..10000、内圈 min 0..60）；超速/AOA/失速/下降率告警变色（红 #FFFF3B3B，`colorExpression`）。
-- 编辑器官方入口：导入布局弹窗新增「FFR-31MR/D · 科幻三环（新布局）」；新建 HUD 项目来源新增「官方 FFR-31MR/D」；`OfficialStyleApplier.Apply` 支持 `--apply-style FFR-31MR-D`（无头测试通过，自动备份，写 hud-features.json，preserveFeatures=false）。
+- 编辑器官方入口：导入布局弹窗新增「FFR-31MR/D（新布局）」；新建 HUD 项目来源新增「官方 FFR-31MR/D」；`OfficialStyleApplier.Apply` 支持 `--apply-style FFR-31MR-D`（无头测试通过，自动备份，写 hud-features.json，preserveFeatures=false）。
 - 文档：README 增加 FFR-31MR/D 章节；`configs/styles/README.md` 表与说明更新；`FFR-31MR-D/README.md` 记录模块/告警/预览/依赖（需 1.0 引擎 colorExpression、labelOffsetDeg、tickOrientation、rotationExpression）。告警与老版差异（常亮不闪烁、失速 L1 也红、SINK RATE 按需求红）写入 README 与 acceptance §47。
 - 验证：style headless apply 成功（layout name FFR-31MR/D / features fpm=false）；MCP list_styles 可见 FFR-31MR/D；草稿 validate 无错；HUD 重启 PID 35304（7/7）。
 ## Unreleased — 右下角燃油环表 + 四类告警变色
@@ -617,7 +617,7 @@
   递归包含子页；`mfd-pages.json` / `mfd-catalog.json` 随发布包与安装器发放。
 - 风格更名：布局1 = 经典（引擎迁移），布局2 = 目标；颜色 `布局1 绿色/紫色/黄色`。
 - 编辑器统一为「导入布局」入口（顶部按钮 + `文件 → 导入布局…`）：官方布局与自定义布局走同一套配置导入；
-  可导入文件夹整套或单个 `.hudlayout/.hudmodules/.hudcolor`（单文件只替换对应配置）；官方布局1/2 作为快捷项；
+  可导入文件夹整套或单个 `.hudlayout/.hudmodules/.hudcolor`（单文件只替换对应配置）；布局1/2 作为快捷项；
   导入前自动备份 `backup-import-时间戳`，`hud-config.json` 不动；CLI `--import-layout` / `--import-color` /
   `--apply-style`。
 - **修复旧布局瞄准动画不生效**：`legacyEngine` 下 heading/speed&alt 条带/俯仰梯/坡度盘由引擎 feature 绘制时

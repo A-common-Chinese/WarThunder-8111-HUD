@@ -664,7 +664,7 @@ EditorDocument
 - 可移植工程：`HudProjectPackage{name,description,extras}`；`CollectExtraFiles/WriteExtraFiles`；
   完整工程导出与 `.wthudpkg` 带 MFD/变量/单元/功能；`hud-project.json` 绝对路径失效回退项目目录。
 - 项目工作区：`EditorWindow.Workspace.cs`（新建/另存/转换、便携启动、备份恢复、未保存守卫）；
-  `新建/另存/转换` 共用对话框，来源可为空白/当前/官方布局1/2/布局文件夹；旧布局转 1.0。
+  `新建/另存/转换` 共用对话框，来源可为空白/当前/布局1/2/布局文件夹；旧布局转 1.0。
 - 保存与名称：`保存项目` = 全部保存；`LayoutName/LayoutDescription` 经 bridge 往返；项目信息可改两套名称；
   恢复默认按 1.0/经典分支；关闭未保存三选。
 - 文字：`全部文本` 1.0 模式列目标单元 textExpression；覆盖写入 `texts[unitId]`，渲染层字面量优先。

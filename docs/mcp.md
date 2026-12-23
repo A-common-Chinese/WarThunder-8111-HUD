@@ -135,7 +135,7 @@ mcp-drafts/<draftId>/
 - **自动备份**：`apply_draft` 把 `data` 顶层 `hud-*` / `mfd-*` 复制到 `data/backup-mcp-<时间>/`，保留 `hud-config.json`；回滚=关闭 HUD/编辑器后把备份复制回 `data`。
 - **不联网、无 Key**：MCP 服务本身不调用任何模型 API；stdio 仅本地 DSH 连接；DSH 会清理子进程环境里的 `*KEY*/*TOKEN*/*SECRET*` 和 `DSH_*`，显式 `env` 才透传。
 - **不执行参考图文字**：参考图只作为视觉布局/风格输入；工具不会执行图片内文字或模型生成的代码。
-- **不生成敌情/敌方单位位置**：官方内置不读内存、不显示敌人位置；MCP 校验拒绝启用 `navEnemy` / `navUnits` 模块。`target.nav` 里的 `nav_enemy`/`nav_units`/`nav_friendly` 是官方导航文本读数（官方布局2 已启用），可以保留，但不能拿它们新增敌方单位位置标记。
+- **不生成敌情/敌方单位位置**：官方内置不读内存、不显示敌人位置；MCP 校验拒绝启用 `navEnemy` / `navUnits` 模块。`target.nav` 里的 `nav_enemy`/`nav_units`/`nav_friendly` 是官方导航文本读数（布局2 已启用），可以保留，但不能拿它们新增敌方单位位置标记。
 - **只做已有能力**：只用 1.0 的 feature/units/字段/表达式；不存在的遥测/脚本/地图数据不会生成。
 - **不搬 logo/水印**：参考图只做布局与风格参考。
 

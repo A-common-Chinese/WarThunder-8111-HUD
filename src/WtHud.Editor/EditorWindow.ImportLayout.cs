@@ -68,12 +68,12 @@ public sealed partial class EditorWindow
         }
         panel.Children.Add(new TextBlock { Text = "官方布局（configs/styles）", Foreground = EditorUi.Muted, Margin = new Thickness(0, 4, 0, 4) });
         if (OfficialStyleApplier.FindStyleDirectory("FFR-31MR-D", dataDir) is not null)
-            Choice("FFR-31MR/D · 雪风（科幻三环）", "style:FFR-31MR-D", "1.0 工程三件套：半环航向 / 纵向三环 / 俯仰梯 / 只滚转地平线 / FPM / 燃油环表 / 四类告警变色 + POI（accent 青蓝）");
+            Choice("FFR-31MR/D", "style:FFR-31MR-D", "1.0 工程三件套：半环航向 / 纵向三环 / 俯仰梯 / 只滚转地平线 / FPM / 燃油环表 / 四类告警变色 + POI（accent 青蓝）");
         if (OfficialStyleApplier.FindStyleDirectory("布局2", dataDir) is not null)
-            Choice("布局2 · 目标（新布局）", "style:布局2", "1.0 工程三件套：三环 / 击落播报 / 瞄准 / 俯仰梯裁剪 / 镜像条带");
+            Choice("布局2", "style:布局2", "1.0 工程三件套：三环 / 击落播报 / 瞄准 / 俯仰梯裁剪 / 镜像条带");
         if (OfficialStyleApplier.FindStyleDirectory("布局1", dataDir) is not null)
         {
-            Choice("布局1 · 经典（1.0 重写）", "style:布局1", "1.0 工程：经典绿默认，全元素共享官方控制/角色映射");
+            Choice("布局1", "style:布局1", "1.0 工程：经典绿默认，全元素共享官方控制/角色映射");
         }
         panel.Children.Add(new TextBlock { Text = "自定义布局", Foreground = EditorUi.Muted, Margin = new Thickness(0, 8, 0, 4) });
         Choice("选择布局文件夹（在文件夹内选任一配置文件）…", "folder", "在目标文件夹内任选一个配置文件，按整个文件夹整套导入（hud-layout/modules/color 或旧 hud-layout.json）");
