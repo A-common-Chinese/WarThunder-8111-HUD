@@ -1,6 +1,6 @@
 # WtHud × DeepSeek Harness（`@wthud/dsh-mcp`）
 
-本目录是 WtHud 的 **DSH MCP 接入**，现已整理为可发布的 npm bundle：**`@wthud/dsh-mcp@1.0.0-rc.3`**（与 WtHud `1.0.0-rc.3` 同批发布，Pre-release；**已发布到 npm，`next` 标签指向 rc.3，`latest` 仍为 rc.2**）。
+本目录是 WtHud 的 **DSH MCP 接入**，现已整理为可发布的 npm bundle：**`@wthud/dsh-mcp@1.0.0-rc.4`**（与 WtHud `1.0.0-rc.4` 同批 Pre-release；本地 `npm pack` 已生成 `wthud-dsh-mcp-1.0.0-rc.4.tgz`；**npm 尚未发布**，本机 npm 未登录，发布命令见下）。
 
 ## 目录
 
@@ -8,7 +8,7 @@
   - `package.json`：name `@wthud/dsh-mcp`、`engines.dsh: ^0.3.0-rc.4`、`dsh.bundle.patch`、exports/files/README/license 等
   - `cordis.patch.yml`：插入 `@deepseek-ai/dsh-mcp-client`，`serverName=wthud`；用 Loader `!!js` **自动解析 WtHud 安装根目录**与各参数（不再写死本机路径）
   - `locale/zh.json`、`locale/en.json`、`docs/DETAIL.md`、`icon.png`、`README.md`
-  - `wthud-dsh-mcp-1.0.0-rc.3.tgz`：`npm pack` 产物（供离线安装/Release 附件；可重新生成）
+  - `wthud-dsh-mcp-1.0.0-rc.4.tgz`：`npm pack` 产物（供离线安装/Release 附件；可重新生成）
 - 详细功能/安全/限制：`../docs/mcp.md`；打包与安装：`wthud-mcp/README.md`
 
 ## 分发方式
@@ -20,13 +20,13 @@
    ```powershell
    npm publish --access public --tag next
    ```
-   （预发布版不要移动 `latest`；用户使用 `@wthud/dsh-mcp@1.0.0-rc.3` 或 `@next` 安装）
-3. 将 `npm pack` 生成的 `wthud-dsh-mcp-1.0.0-rc.3.tgz` 附到对应 GitHub Release 作离线兜底。
+   （预发布版不要移动 `latest`；用户使用 `@wthud/dsh-mcp@1.0.0-rc.4` 或 `@next` 安装）
+3. 将 `npm pack` 生成的 `wthud-dsh-mcp-1.0.0-rc.4.tgz` 附到对应 GitHub Release 作离线兜底。
 
 用户安装：
 
-- DSH **Plugins → Add plugin** 选包名/tarball；或 `plugin_manager { action: "install_bundle", target: "@wthud/dsh-mcp@1.0.0-rc.3" }`；
-- 离线：`target: "C:\\path\\to\\wthud-dsh-mcp-1.0.0-rc.3.tgz"`；
+- DSH **Plugins → Add plugin** 选包名/tarball；或 `plugin_manager { action: "install_bundle", target: "@wthud/dsh-mcp@1.0.0-rc.4" }`；
+- 离线：`target: "C:\\path\\to\\wthud-dsh-mcp-1.0.0-rc.4.tgz"`；
 - 开发：`target: "<本目录>/wthud-mcp"`（Junction 链接；发布前用 `npm pack` 验证真实包）。
 
 ## WtHud 路径解析（`!!js`，加载时）
@@ -38,7 +38,7 @@
 
 - 便携版（根目录有 `portable.flag` 或 `data\`）：`--data <root>\data`、`--drafts <root>\mcp-drafts`、`--styles <data>\configs\styles`（回退 `<root>\configs\styles`）、`--runtime <root>\WtHud.exe`、`--workspace <root>`。
 - 安装器版：data/drafts/workspace 在 `%LocalAppData%\WtHud`；runtime/样式按安装根解析。
-- 本机开发在 `%USERPROFILE%\.wthud\home.txt` 写了 `D:\Documents\deepseek-harness\default-workspace\wt-hud-test`，所以当前 desktop profile 照常连到 `wt-hud-test`；已从旧 `@local/wthud-mcp`（Junction）迁移为 `@wthud/dsh-mcp@1.0.0-rc.3`（从 tgz 安装，已验证 `list_styles` 正常返回）。
+- 本机开发在 `%USERPROFILE%\.wthud\home.txt` 写了 `D:\Documents\deepseek-harness\default-workspace\wt-hud-test`，所以当前 desktop profile 照常连到 `wt-hud-test`；已从旧 `@local/wthud-mcp`（Junction）迁移为 `@wthud/dsh-mcp@1.0.0-rc.4`（从 tgz 安装，已验证 `list_styles` 正常返回）。
 - 便携版用户：设置 `WTHUD_HOME` 环境变量后重启 DSH，或创建上述覆盖文件。
 
 ## 更新 / 回滚

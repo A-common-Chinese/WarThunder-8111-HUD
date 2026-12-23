@@ -37,6 +37,16 @@ dotnet publish (Join-Path $root "src\WtHud.Mcp\WtHud.Mcp.csproj") `
     -c $Configuration -p:Version=$Version -r win-x64 --self-contained true -o $mcpDir --nologo
 if ($LASTEXITCODE -ne 0) { throw "publish MCP failed" }
 
+# Optional offline-map companion: self-contained single-file exe so both the portable
+# package (no system .NET required) and the installer package can run it directly.
+$offlineOut = Join-Path $dist "installer\offline-map"
+if (Test-Path $offlineOut) { Remove-Item $offlineOut -Recurse -Force }
+dotnet publish (Join-Path $root "tools\offline-map\WtHud.OfflineMap.csproj") `
+    -c $Configuration -p:Version=$Version -r win-x64 --self-contained true `
+    -p:PublishSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o $offlineOut --nologo
+if ($LASTEXITCODE -ne 0) { throw "publish OfflineMap failed" }
+Copy-Item (Join-Path $offlineOut "WtHud.OfflineMap.exe") $portable -Force
+
 foreach ($f in @("使用说明.txt", "使用教程.md", "编队速查卡.md", "公式速查卡.md", "LICENSE", "NOTICE", "mfd-pages.json", "mfd-catalog.json")) {
     $src = Join-Path $root $f
     if (Test-Path $src) { Copy-Item $src $portable -Force }
@@ -83,6 +93,7 @@ if (-not $SkipInstaller) {
     dotnet publish (Join-Path $root "src\WtHud.Updater\WtHud.Updater.csproj") `
         -c $Configuration -p:Version=$Version -r win-x64 --self-contained false -o $installerApp --nologo
     if ($LASTEXITCODE -ne 0) { throw "publish installer updater failed" }
+    Copy-Item (Join-Path $offlineOut "WtHud.OfflineMap.exe") $installerApp -Force
 
     $iscc = $null
     foreach ($candidate in @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "C:\Program Files (x86)\Inno Setup 6\ISCC.exe", "C:\Program Files\Inno Setup 6\ISCC.exe")) {

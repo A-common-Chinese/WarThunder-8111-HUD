@@ -1,3 +1,12 @@
+# WtHud 1.0.0-rc.4（Pre-release，2026-12-23）
+
+1.0.0 的第四个预发布版，在 rc.3 基础上汇总了 post-rc.3 的改动：**POI 方向指示器**（布局1/布局2/FFR-31MR/D）、**雪风 FFR-31MR/D 更名与样式调整**（POI 走主题 token、IAS/ALT 透明底、Mach/RALT、HDG、燃油表对称）、**可选离线地形伴生程序 OfflineMap + TerrainKit 首次向导 + 增量 MFD「地形地图」选择菜单**（指纹学习自动选图，修复“晚一局”）、**布局1 敌方机场/滚转指针+读数/RETURN 居中/经典字体基准**、**hudFps 与视角开关**，以及编辑器裸名显示、MCP 插件 rc.4。
+
+- 版本：`1.0.0-rc.4`（tag `v1.0.0-rc.4`；Pre-release，不覆盖 stable 更新通道）。
+- 主要新增：见 `RELEASE_NOTES_v1.0.0-rc.4.md`。
+- npm：`@wthud/dsh-mcp@1.0.0-rc.4` 的 `wthud-dsh-mcp-1.0.0-rc.4.tgz` 已准备并放入 Release 附件；**npm 尚未发布**（本机 npm 未登录，发布命令见 `integrations/dsh/README.md`）。
+- 以下 post-rc.3 条目均为本版内容；rc.3 条目保留作历史。
+
 ### 补充：布局1 滚转刻度显示坡度数字（showReadout 0→1）
 
 - 布局1 `bankScale.parameters` 的 `showReadout` 由 0 改为 **1**（官方 style + test `data` + `data/configs/styles/布局1`）：三角指针内显示坡度绝对值（如 `24`），下方显示正负号（`+` 正常 / `-` 倒飞）；字号/位置沿用旧 0.7.4 经典 `AddBankScale` 的比例（数值 `0.78×`，符号 `1.05×`，位于三角内部）。

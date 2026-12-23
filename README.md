@@ -28,7 +28,7 @@ no packet interception, no automation.
 当前状态：
 
 - 最新稳定版：以 [Releases](../../releases/latest) 为准
-- 最新预发布版：`v1.0.0-rc.3`（Pre-release；见 [Releases](../../releases)）
+- 最新预发布版：`v1.0.0-rc.4`（Pre-release；见 [Releases](../../releases)）
 - 旧稳定版：`v0.6.1`
 
 ### 两个程序包的区别
@@ -92,7 +92,7 @@ compliance/
 每个 Release 都附带 `SHA256.txt`。下载后可以校验：
 
 ```powershell
-Get-FileHash .\WtHud-1.0.0-rc.3-setup.exe -Algorithm SHA256
+Get-FileHash .\WtHud-1.0.0-rc.4-setup.exe -Algorithm SHA256
 ```
 
 结果应与 `SHA256.txt` 中对应文件一致。
@@ -769,7 +769,7 @@ Extract into any standalone directory and run `FlightLog.exe`. Reports are writt
 Each release includes `SHA256.txt`:
 
 ```powershell
-Get-FileHash .\WtHud-1.0.0-rc.3-setup.exe -Algorithm SHA256
+Get-FileHash .\WtHud-1.0.0-rc.4-setup.exe -Algorithm SHA256
 ```
 
 The result should match the entry in `SHA256.txt`.

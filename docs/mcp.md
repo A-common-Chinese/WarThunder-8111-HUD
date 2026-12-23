@@ -29,7 +29,7 @@ DeepSeek Harness
 当前机器已经安装并验证：
 
 - DSH 版本：`0.3.0-rc.4`（profile `desktop`）
-- bundle：**`@wthud/dsh-mcp@1.0.0-rc.3`**（npm 可发布配置型 bundle，源码在 `integrations/dsh/wthud-mcp`；本机从 `wthud-dsh-mcp-1.0.0-rc.3.tgz` 安装，已替代旧 `@local/wthud-mcp`）
+- bundle：**`@wthud/dsh-mcp@1.0.0-rc.4`**（npm 可发布配置型 bundle，源码在 `integrations/dsh/wthud-mcp`；rc.4 的 `wthud-dsh-mcp-1.0.0-rc.4.tgz` 已随 Release 准备，npm 发布待手动；本机开发/验证可用 tgz 或目录安装）
 - 工具命名：`mcp__wthud__*`（17 个，见下表）
 - MCP 程序：由 WtHud 安装包提供（本机 `wt-hud-test\mcp\WtHud.Mcp.exe`，自包含 win-x64）；bundle 不内嵌运行时
 - 激活数据：本机 `wt-hud-test\data`（**只在 `apply_draft(confirm:true)` 时写入**）
@@ -59,11 +59,11 @@ bundle 已改为**自动解析 WtHud 根目录**（`cordis.patch.yml` 使用 DSH
 ```powershell
 cd integrations\dsh\wthud-mcp
 npm publish --access public --tag next
-# 用户在 DSH：Plugins → Add plugin → @wthud/dsh-mcp@1.0.0-rc.3
-# 或 plugin_manager { action: "install_bundle", target: "@wthud/dsh-mcp@1.0.0-rc.3" }
+# 用户在 DSH：Plugins → Add plugin → @wthud/dsh-mcp@1.0.0-rc.4
+# 或 plugin_manager { action: "install_bundle", target: "@wthud/dsh-mcp@1.0.0-rc.4" }
 ```
 
-离线：把 `wthud-dsh-mcp-1.0.0-rc.3.tgz` 传给用户，DSH Plugins → Add plugin 选 tarball，或 `install_bundle` target 填 `.tgz` 绝对路径。开发：`install_bundle` target 填 `integrations/dsh/wthud-mcp` 目录（Junction；发布前用 `npm pack` 验证真实包）。
+离线：把 `wthud-dsh-mcp-1.0.0-rc.4.tgz` 传给用户，DSH Plugins → Add plugin 选 tarball，或 `install_bundle` target 填 `.tgz` 绝对路径。开发：`install_bundle` target 填 `integrations/dsh/wthud-mcp` 目录（Junction；发布前用 `npm pack` 验证真实包）。
 
 ### 当前机器的维护 / 重载
 
