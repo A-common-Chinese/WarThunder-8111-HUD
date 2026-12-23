@@ -88,7 +88,7 @@ public sealed partial class EditorWindow
         {
             var locate = new Microsoft.Win32.OpenFileDialog
             {
-                Title = "在目标布局文件夹里任选一个配置文件（按整个文件夹导入）",
+        Title = "在所选布局文件夹里任选一个配置文件（按整个文件夹导入）",
                 Filter = "所有文件|*.*",
             };
             if (locate.ShowDialog() != true) return;
