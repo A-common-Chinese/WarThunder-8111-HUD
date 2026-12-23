@@ -4,7 +4,7 @@
 
 - 版本：`1.0.0-rc.4`（tag `v1.0.0-rc.4`；Pre-release，不覆盖 stable 更新通道）。
 - 主要新增：见 `RELEASE_NOTES_v1.0.0-rc.4.md`。
-- npm：`@wthud/dsh-mcp@1.0.0-rc.4` 的 `wthud-dsh-mcp-1.0.0-rc.4.tgz` 已准备并放入 Release 附件；**npm 尚未发布**（本机 npm 未登录，发布命令见 `integrations/dsh/README.md`）。
+- npm：`@wthud/dsh-mcp@1.0.0-rc.4` **已发布到 npm**（`next` → rc.4，`latest` 仍为 rc.2；registry tarball SHA-256 与 Release 附件 tgz 一致 `99A15F08…3D2DE43`）；Release 附件仍保留 tgz 作离线兜底。
 - 以下 post-rc.3 条目均为本版内容；rc.3 条目保留作历史。
 
 ### 补充：布局1 滚转刻度显示坡度数字（showReadout 0→1）

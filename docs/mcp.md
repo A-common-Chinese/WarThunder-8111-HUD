@@ -29,7 +29,7 @@ DeepSeek Harness
 当前机器已经安装并验证：
 
 - DSH 版本：`0.3.0-rc.4`（profile `desktop`）
-- bundle：**`@wthud/dsh-mcp@1.0.0-rc.4`**（npm 可发布配置型 bundle，源码在 `integrations/dsh/wthud-mcp`；rc.4 的 `wthud-dsh-mcp-1.0.0-rc.4.tgz` 已随 Release 准备，npm 发布待手动；本机开发/验证可用 tgz 或目录安装）
+- bundle：**`@wthud/dsh-mcp@1.0.0-rc.4`**（npm 可发布配置型 bundle，源码在 `integrations/dsh/wthud-mcp`；已发布到 npm（`@wthud/dsh-mcp@1.0.0-rc.4`，`next` 标签指向 rc.4，`latest` 仍为 rc.2；registry tarball 与 Release tgz SHA-256 一致 `99A15F08…3D2DE43`）；本机开发/验证也可用 tgz 或目录安装）
 - 工具命名：`mcp__wthud__*`（17 个，见下表）
 - MCP 程序：由 WtHud 安装包提供（本机 `wt-hud-test\mcp\WtHud.Mcp.exe`，自包含 win-x64）；bundle 不内嵌运行时
 - 激活数据：本机 `wt-hud-test\data`（**只在 `apply_draft(confirm:true)` 时写入**）

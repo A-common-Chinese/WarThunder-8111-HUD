@@ -2,7 +2,7 @@
 
 WtHud HUD template tools for **DeepSeek Harness (DSH)**. This is a small configuration-only DSH bundle: it connects DSH to the local `WtHud.Mcp.exe` stdio MCP server and exposes 16 tools as `mcp__wthud__*`, so an agent can turn reference images into editable, validate/preview-able WtHud 1.0 HUD drafts.
 
-- Version: `1.0.0-rc.4` (released alongside WtHud `1.0.0-rc.4`, pre-release)
+- Version: `1.0.0-rc.4` (published on npm; released alongside WtHud `1.0.0-rc.4`, pre-release; `next` → rc.4, `latest` → rc.2)
 - DSH: `^0.3.0-rc.4` (tested with DSH `0.3.0-rc.4`)
 - WtHud: `1.0.0-rc.4` or newer 1.0 pre-release (Windows x64; includes `WtHud.exe` and `mcp\WtHud.Mcp.exe`)
 

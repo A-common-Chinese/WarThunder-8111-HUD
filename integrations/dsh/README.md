@@ -1,6 +1,6 @@
 # WtHud × DeepSeek Harness（`@wthud/dsh-mcp`）
 
-本目录是 WtHud 的 **DSH MCP 接入**，现已整理为可发布的 npm bundle：**`@wthud/dsh-mcp@1.0.0-rc.4`**（与 WtHud `1.0.0-rc.4` 同批 Pre-release；本地 `npm pack` 已生成 `wthud-dsh-mcp-1.0.0-rc.4.tgz`；**npm 尚未发布**，本机 npm 未登录，发布命令见下）。
+本目录是 WtHud 的 **DSH MCP 接入**，现已整理为可发布的 npm bundle：**`@wthud/dsh-mcp@1.0.0-rc.4`**（与 WtHud `1.0.0-rc.4` 同批发布，Pre-release；**已发布到 npm，`next` 标签指向 rc.4，`latest` 仍为 rc.2**；registry tarball 与 Release 附件 `wthud-dsh-mcp-1.0.0-rc.4.tgz` SHA-256 一致）。
 
 ## 目录
 
@@ -20,7 +20,7 @@
    ```powershell
    npm publish --access public --tag next
    ```
-   （预发布版不要移动 `latest`；用户使用 `@wthud/dsh-mcp@1.0.0-rc.4` 或 `@next` 安装）
+   （预发布版不要移动 `latest`；用户使用 `@wthud/dsh-mcp@1.0.0-rc.4` 或 `@next` 安装。rc.4 已按此发布并验证；`latest` 仍为 rc.2）
 3. 将 `npm pack` 生成的 `wthud-dsh-mcp-1.0.0-rc.4.tgz` 附到对应 GitHub Release 作离线兜底。
 
 用户安装：

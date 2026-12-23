@@ -13,7 +13,7 @@
 | `WtHud-1.0.0-rc.4-portable-win-x64.zip`（免安装，推荐先试） | 174,824,072 B | `32C609D30D402A51192CB28FA4E87F83DA065B4AD7617DCB086692F0DFBED4F4` |
 | `WtHud-1.0.0-rc.4-setup.exe`（安装器，可覆盖安装） | 29,147,717 B | `E6574E7198D1F62D18F963A9FE68E5DA3596AA0A14DD96727795791A6B8A01D5` |
 | `WtHud-1.0.0-rc.4-terrain-kit-win-x64.zip`（**可选** TerrainKit：解析器/首次向导/增量 MFD 菜单；本体包不含地形） | 80,980,106 B | `B1FF531A135745596E1943850EB66B9B45CF4E56FDA7E0F315AD026EE1ACB4C6` |
-| `wthud-dsh-mcp-1.0.0-rc.4.tgz`（DSH MCP 插件，npm 离线兜底；npm 尚未发布） | 104,353 B | `99A15F08CEBD811F5E30C0990CF265E93B9447A3CC43B8AF083DA2D983D2DE43` |
+| `wthud-dsh-mcp-1.0.0-rc.4.tgz`（DSH MCP 插件；**已发布 npm `@wthud/dsh-mcp@1.0.0-rc.4`**，`next` 标签；离线兜底 tgz） | 104,353 B | `99A15F08CEBD811F5E30C0990CF265E93B9447A3CC43B8AF083DA2D983D2DE43` |
 
 校验：`Get-FileHash .\WtHud-1.0.0-rc.4-setup.exe -Algorithm SHA256`，或见 Release 附件 `SHA256.txt` / `dist/release-v1.0.0-rc.4/SHA256.txt`。
 
@@ -89,7 +89,7 @@
 
 - 编辑器导入/新建/`StyleTitle`/MFD 视图标签使用裸名（见 §1）；旧 `FFR-41MR` / `style:FFR-41MR` 仍兼容。
 - **工作台字段**：rc.3 的 203 字段基础上，post-rc.3 增加 POI（`poiX/poiY/poiValid`）与离线地形/AGL（`terrainElevation/terrainAgl/agl/aglSource` 等）→ **210 字段 / 9 组**；`mcp-smoke` **41/41 PASS**。
-- MCP 插件 `@wthud/dsh-mcp@1.0.0-rc.4`：17 工具（含 `eval_expression`、`render_preview(fixture)`、`get_guide` 203→210 字段）；本 Release 附 `wthud-dsh-mcp-1.0.0-rc.4.tgz` 离线包；**npm 尚未发布**（`npm publish --access public --tag next` 待维护者登录后执行）。
+- MCP 插件 `@wthud/dsh-mcp@1.0.0-rc.4`：17 工具（含 `eval_expression`、`render_preview(fixture)`、`get_guide` 203→210 字段）；**已发布到 npm**（`next` → `1.0.0-rc.4`，`latest` 仍为 `1.0.0-rc.2`）；registry tarball SHA-256 与本地/Release 附件 `99A15F08…3D2DE43` 一致；本 Release 仍附 tgz 作离线兜底。
 
 ## 6. 兼容性、已知限制
 
@@ -99,7 +99,7 @@
 - **RALT**：无 `radio_alt_value` 时显示 `RALT --`；地形 AGL 不作为无线电高度计。
 - **TerrainKit 转换器许可是 AGPL-3.0**（含 converter 源码/第三方声明/`LICENSE`/`NOTICE` 随包）；Python 运行时及各依赖许可随包；只用于自己拥有的游戏副本；不上传任何数据。
 - 无代码签名证书，SmartScreen 可能提示未知发布者；仅从本仓库 Release 下载；当前为预发布版，更新通道不覆盖 stable。
-- npm：本机 `npm whoami` 未登录（E401），`@wthud/dsh-mcp@1.0.0-rc.4` **未发布到 npm**；Release 附件 tgz 可用；发布后再设 `next` 标签（勿移动 `latest`）。
+- npm：`@wthud/dsh-mcp@1.0.0-rc.4` **已发布**（`next` 标签；`latest` 保持 rc.2，勿移动）；staged 发布在审批/传播期间可能短暂 E409，现已确认 registry `versions` 含 rc.4、dist-tag `next=1.0.0-rc.4`，下载 tarball SHA-256 与本地一致。
 
 ## 7. 验证
 
