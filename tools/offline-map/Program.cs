@@ -303,13 +303,15 @@ Map pool / auto selection:
   map at match end (using it earlier labelled every match as the previous map).  The temp replay
   is now used only to learn: when a battle ends its real map id is bound to the fingerprint seen
   during that battle.  A manually picked map is also remembered immediately (hotkey/config).
-  First meeting of an unknown map: feed is valid:false (radio/Missing kept) until you press
-  Ctrl+Alt+M / edit offline-map.json map; after this battle it is learned and later auto-selects.
+  First meeting of an unknown map: feed is valid:false (radio/Missing kept) until you pick it
+  in the incremental MFD "地形地图 → 选择地图" menu / Ctrl+Alt+M / edit offline-map.json map;
+  after this battle it is learned and later auto-selects.
   The cache may contain many maps: <terrain>\maps\<id>\<id>.data + metadata.json.
 
   --map <id|auto>  Force a map for this process (D manual override; "auto" forces auto-detect).
   --list           List cached maps + learned signatures / last status, then exit (no 8111 needed).
-  --no-convert     Disable on-demand conversion from offline-map.json even if configured.
+  --no-convert     Force autoConvert=false (it is already false by default; conversion belongs in
+                   the first-run TerrainKit wizard, never automatically inside a battle).
   --no-hotkey      Disable the manual map-cycle hotkey (default Ctrl+Alt+M).
 
   --terrain    terrain pool root (contains maps/<id>/…); default: <data>\terrain (env WTHUD_TERRAIN_DIR)
@@ -319,17 +321,18 @@ Map pool / auto selection:
   --verbose    print one line per valid sample
 
 Manual override (D):
-  data\offline-map.json: {"map":"auto"} or {"map":"air_pyrenees"} — watched live (no restart needed).
-  In game: Ctrl+Alt+M cycles auto -> cached maps -> auto and persists the choice to offline-map.json.
-  CLI/env --map or WTHUD_TERRAIN_MAP fixes the map for the process (ignores config/hotkey).
+  Incremental MFD "地形地图 → 选择地图" (TerrainKit) writes hud-variables.json terrain_map:
+  auto / air_x.  While that variable exists it is the manual selector (source=mfd-menu); OfflineMap
+  watches it live.  Ctrl+Alt+M cycles auto -> cached maps -> auto and syncs BOTH offline-map.json and
+  terrain_map.  data\offline-map.json {"map":"auto"|"air_x"} is the fallback when the MFD variable
+  is absent.  CLI/env --map or WTHUD_TERRAIN_MAP fixes the map for the process (highest priority).
 
-On-demand conversion (B), in data\offline-map.json:
-  {"map":"auto","autoConvert":true,"converter":"python",
-   "converterArgs":"tools\\terrain-pool\\terrain_pool.py convert --ids {map} --pool \"{pool}\" --data \"{data}\"",
-   "converterTimeoutSec":300,"hotkey":"Ctrl+Alt+M"}
-  Placeholders: {map} {pool} {terrain} {data} {game}. The converter runs only when the
-  auto-detected map is missing; while it runs the feed is valid:false (HUD uses real radio or Missing).
-  If converter is empty / autoConvert false, a missing map just stays invalid until converted manually.
+First-run conversion (TerrainKit; NOT inside a battle):
+  Double-click TerrainKit\first-run.cmd before playing.  It reminds you, converts all missing maps
+  (default: all 70 air maps, 4096, ~2.2 GB), seeds the MFD menu and merges fingerprint-pack.json.
+  offline-map.json autoConvert defaults to FALSE and the first-run flow never enables it: a missing
+  map in battle only reports "not cached" (feed valid:false; HUD keeps radio/Missing).  The legacy
+  autoConvert/converter/converterArgs fields remain only for advanced/manual use.
   Converted rasters are NOT shipped: generate them locally from your own game files.
 """;
 

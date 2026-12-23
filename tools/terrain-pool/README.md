@@ -1,101 +1,106 @@
-# terrain-pool — 本地地形池管理 / 按需转换（OfflineMap 可选辅助）
+# terrain-pool / TerrainKit — 首次在地游戏外生成全部地图 + 增量 MFD 选择菜单
 
 > 本工具只做“在本机把游戏地形转成 WtHud 栅格”的编排；**不含游戏数据、不随 WtHud 分发 `.data`**。
-> 转换核心是 wrpl-acmi（AGPL-3.0）的 `converter/batch.py`（及其 `game_configs.py`、`catalog.py`、`catalog.json`）；
-> 依赖 NumPy / Pillow / zstandard 与 pyooz（GPL-3.0-or-later）。许可与第三方声明随转换器环境保留。
+> 转换核心是 wrpl-acmi（AGPL-3.0）的 `converter/batch.py`；依赖 NumPy / Pillow / zstandard / pyooz（GPL-3.0-or-later）。
+> 许可与第三方声明随转换器环境保留。
 
-## 用途
+## 设计（2026-12-23 定稿）
 
-`WtHud.OfflineMap` 现在支持**多图池**：
+- **首次启动只做地图转换**：在进入游戏之前由 TerrainKit 明确提醒用户，把**全部缺失地图**转换好（默认 `air` 全部 70 张，约 2.2 GB；4096）。
+  **不在对局中自动开始转换**（`offline-map.json autoConvert` 默认 `false`；首次流程不会开启它）。
+- **指纹运行时学**：进入真实对局才记录 `/map_info`+`/map_obj` 指纹；对局结束自动绑定；未知指纹时 `valid:false`（HUD 用真实雷达/Missing，不用错图）。
+- **手动一直保留**：Ctrl+Alt+M / `offline-map.json` / `--map`，以及随外挂包分发的**增量 MFD 布局**里的「地形地图」选择菜单。
+- **外挂包（TerrainKit）**只带：解析器/转换器运行时、catalog、`terrain_pool.py`、`mfd-terrain.json`、可选 `fingerprint-pack.json`、启动脚本；不带 `.data` / `levels/*.bin`。
 
+## 目录（TerrainKit 包）
+
+```text
+terrain-kit/
+  first-run.cmd            首次运行：提醒 → 转换全部缺失地图 → 生成/安装 MFD 菜单
+  status.cmd               查看已转换地图 / 指纹数 / 最近状态
+  terrain_pool.py          转换编排 + 首次向导 + MFD 生成/安装
+  terrain-pool.json        本机路径（相对 kit 目录解析；game/python 可改）
+  converter/ pyooz/ catalog/   本机转换器/依赖/catalog（不含地形）
+  python/                  随包 Python 运行时（约 270 MB；免用户安装 Python）
+  mfd-terrain.json         增量 MFD 布局（安装后生成/合并）
+  fingerprint-pack.json    可选：随包预置的已学指纹（很小，不含地形；只增不覆盖本地）
+  terrain-kit-README.txt   给用户的首次说明
 ```
-<WtHud data>\terrain\maps\<mapId>\<mapId>.data + metadata.json
-```
 
-本脚本负责：
+本机测试包位于 `wt-hud-test\terrain-kit\`（约 277 MB，已含 Python 运行时）；仓库里 `kit/` 是启动脚本与说明模板。
 
-- `status`：列出池内地图、分辨率、体积、高程范围、当前 8111/对局检测到的地图；
-- `convert --ids ...`：从**本机** War Thunder + wrpl-acmi 转换器，按 id 转换（`--resume` 可续跑）；
-  也可被 `OfflineMap` 在自动识别到未缓存地图时作为 **B 按需转换** 命令调用；
-- `detect`：读取 `%TEMP%\__temp<aces pid>.wrpl` 头的 `levels/<id>.bin`。**注意：这是上一局打完后的地图（对局结束才更新），不是当前对局**；只用于核对/学习，OfflineMap 现在用 `/map_info`+`/map_obj` 指纹自动识别（见 offline-map README）。
+## 首次启动（用户操作）
 
-## 一次性准备转换环境（仅本机）
-
-1. 取 wrpl-acmi 的 `tools/terrain/converter/`（含 `batch.py`、`game_configs.py`、`catalog.py`）与
-   `AtlasReferences.json` / 生成的 `catalog.json`、`local-config/`（首次由脚本从本机 `aces.vromfs.bin` 提取）；
-2. Python 3.12+ 环境装 NumPy、Pillow、zstandard；pyooz（GPL）可放在单独目录（本机示例：`pyooz/`）；
-3. 把路径写进 `<WtHud data>\terrain-pool.json`（参考 `terrain-pool.example.json`），或命令行传
-   `--converter-dir --catalog --local-config --pyooz --python --game`。
-
-脚本会：
-- 用 `game_configs.extract_level_configs` 从本机 `aces.vromfs.bin` 提取所请求地图的 `levels/<id>.blkx`
-  （已有 config 保留；`local_config` 里若有别的图也会保留）；
-- 把 catalog 的 `source_path`/`config_path` 改写成当前机器路径，生成 `<pool>\.terrain-pool-catalog.json` 工作副本；
-- 调 `batch.py --output <pool> --catalog <workcat> --ids ... --resolution 4096 --resume`；
-- 结束后写 `<pool>\pool.json` 索引（不参与采样，仅状态/核对）。
-
-**不要把 `terrain\maps\*.data` 或 `levels/*.bin` 提交进仓库或发给别人。**
-
-## 用法
+双击 `first-run.cmd`（等价的 CLI）：
 
 ```powershell
-# 列表（默认 data 目录来自 WTHUD_DATA_DIR / %LocalAppData%\WtHud）
-python tools\terrain-pool\terrain_pool.py status --data D:\...\wt-hud-test\data --write-index
-
-# 转换 20 张现代空战图（air_*）；脚本会筛选 catalog 中 is_air && exists
-python tools\terrain-pool\terrain_pool.py convert --ids air --data D:\...\wt-hud-test\data
-
-# 转换全部 70 张空中图（约 2.2 GB，耗时更长）
-python tools\terrain-pool\terrain_pool.py convert --ids all --data D:\...\wt-hud-test\data
-
-# 只转一张（缺图/新图时；也可由 OfflineMap 自动调用）
-python tools\terrain-pool\terrain_pool.py convert --ids air_ladoga --data D:\...\wt-hud-test\data
-
-# 单独确认当前战斗地图
-python tools\terrain-pool\terrain_pool.py detect
+python tools\terrain-pool\terrain_pool.py first-run --data <WtHud data> [--config terrain-pool.json] [--yes|--skip] [--ids all|air|...]
 ```
 
-`--ids` 接受 `all` / `air`（20 张 `air_*`）或逗号/空格分隔的 id。`--resolution 2048` 可以把单图
-从 32 MiB 降到 8 MiB（精度下降，低空告警需重新评估）。
+- 会打印醒目的首次运行提醒：`已转换 X / N，缺 M 张`，说明**对局中不会自动转换**、缺图只提示。
+- 游戏路径自动探测（`WT_GAME` / 注册表 Steam App 236390 / Steam libraryfolders / 常见路径）；也可编辑 `terrain-pool.json` 的 `game` 或 `--game`。
+- 交互终端按 Enter（或 `--yes`）开始转换全部缺失地图；`--skip` / 输入 `n` 跳过，并在 `<pool>\first-run.json` 记 `skipped`，**下次启动仍会提醒**。
+- 转换完成后自动：
+  1. 把 `fingerprint-pack.json`（如果随包提供）**只增不覆盖**地合并进 `<terrain>\map-signatures.json`；
+  2. 生成 `mfd-terrain.json` 并调用 `WtHud.exe mfdimport` **增量合并**「地形地图」页（自动备份 `backup-mfd-*`）；初始化 `hud-variables.json` 的 `terrain_map=auto`（已有选择不覆盖）。
+- 转换可续跑：再双击 `first-run.cmd` 或 `--yes` 会跳过已完成的图。`first-run.json` 记录 `status=done|skipped|prompted|running|failed` 与计数。
+- 若 `WtHud.exe` 不在数据目录旁，`mfd` 会提示手动导入：`WtHud.exe mfdimport <mfd-terrain.json> <data>`（或编辑器「导入 MFD…」）。
 
-## B 按需转换怎么接
+## 增量 MFD 菜单（随外挂包）
 
-在 `<WtHud data>\offline-map.json` 写（本机数据目录的配置示例）：
+`mfd-terrain.json` 是标准 `HudPageDocument`（官方根 ID，只追加，不改官方页）：
 
-```json
-{
-  "map": "auto",
-  "autoConvert": true,
-  "converter": "C:\\Users\\you\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
-  "converterArgs": "\"D:\\...\\wt-hud\\tools\\terrain-pool\\terrain_pool.py\" convert --ids {map} --pool \"{pool}\" --data \"{data}\"",
-  "converterTimeoutSec": 300,
-  "hotkey": "Ctrl+Alt+M"
-}
+- 顶层页「**地形地图**」：
+  - **选择地图**（Submenu）→ 二级子页「**选择地图**」：`自动识别（按已学指纹）` + 每张已转换地图一行（按钮列表；超过 10 行自动分页）；
+  - **当前选择**（只读）：显示 `terrain_map`（`auto` 或手选图）；
+  - **恢复自动识别**（Action）。
+- 选择动作写 `hud-variables.json` 的 `terrain_map`（text）；`OfflineMap` 每 250ms 读取它：
+  - `auto` → 按已学指纹自动识别；
+  - 显式 id → 手动覆盖（`source=mfd-menu`），并立即把当前指纹记住；缺图只报 `not cached`（**不会**在游戏里自动转换）；
+  - `--map` / `WTHUD_TERRAIN_MAP` 仍固定当前进程，优先于一切。
+- Ctrl+Alt+M 热键会同时写 `offline-map.json` 与 `hud-variables.json`，MFD 菜单与热键保持同步。
+- 安装/刷新菜单：
+
+```powershell
+python tools\terrain-pool\terrain_pool.py mfd --data <data> --pool <terrain> --install
+# 或分步：先写 mfd-terrain.json，再 WtHud.exe mfdimport mfd-terrain.json <data>
 ```
 
-`OfflineMap` 通过已学习的指纹识别到当前地图（如 `air_ladoga`）但池里没有时，会在后台运行该命令，期间
-`agl-feed.json` 写 `valid:false`（WtHud 退回真实雷达或 Missing，不会拿错图）；转换完成后自动
-加载新图并恢复 `valid:true`。脚本里的 `--data` 用来找 `terrain-pool.json`；不配转换器则只报
-“not cached”，需要手动 `convert`。
+  转换完成/新增地图后重新执行 `mfd --install` 即可刷新 choices（备份由 WtHud 自动做）。
 
-## D 手动兜底
+**实现备注**：MFD 增量合并原先只合并 `controls/pages/items`；本次已扩展 `MfdDocumentService.BuildMerged` 追加合并 `bindings/actions/remarks`（不覆盖当前已有 key），因此菜单的 Action/ReadOnly 行才能生效。该文档不依赖新 bus 控件。
 
-- `offline-map.json` 的 `"map"` 改成 `"auto"` 或某个已缓存 id；运行中改文件即时生效（不用重启）。
-- 游戏内按 **Ctrl+Alt+M**：`auto → 缓存地图（按 id 排序）→ auto` 循环，并把选择写回 `offline-map.json`。
-- 命令行 `--map <id|auto>` 或环境变量 `WTHUD_TERRAIN_MAP` 会**固定**该进程的地图（忽略配置/热键）。
+## 转换环境准备（开发/打包）
 
-## 精度与验证
+1. 取 wrpl-acmi `tools/terrain/converter/` + `catalog.json` + `local-config/`；
+2. Python 3.12+ 装 NumPy、Pillow、zstandard；pyooz（GPL）放单独目录；
+3. 路径写进 `terrain-pool.json`（相对路径按该 config 所在目录解析，也可命令行 `--game --python --converter-dir --catalog --local-config --pyooz`）；`terrain-pool.example.json` 是模板。
 
-- 目前 **air_afghan** 已用 213 帧 `H − radio_altitude` 对比验证（残差均值≈0 m、std≈1.8 m、max≈10–12 m）；
-- 其余地图目前只验证“转换/加载/采样正常”；**尚未逐张用真实雷达高度校准基准/翻转**（之前的 6 局曾因
-  temp replay 晚一局导致用错地图，已改为 `/map_info`+`/map_obj` 指纹学习；首次新图需手动选一次或打完一局自动学）；
-  建议先用有 `radio_altitude` 的机型飞一张图跑对比，再依赖地形 AGL 的告警；
-- 地形 AGL 是地形表面估算，不含树冠/建筑/桥梁；不要当无线电高度计。
+`terrain_pool.py` 会从本机 `aces.vromfs.bin` 提取 `levels/<id>.blkx`、把 catalog 源路径改成本机路径、调 `batch.py --output <pool> --ids ... --resolution 4096 --resume`，最后写 `<pool>\pool.json` 索引。
 
-## 当前测试机池（2026-12-22）
+## 命令
 
-20 张 `air_*` 已转换（air_afghan / air_africa_desert / air_archipelago / air_denmark /
-air_equatorial_island / air_falklands / air_grand_canyon / air_israel / air_kamchatka / air_ladoga /
-air_mysterious_valley / air_normandy / air_northern_islands / air_pyrenees / air_race_phiphi_islands /
-air_skyscraper_city / air_smolensk / air_south_eastern_city / air_southeastern_cliffs / air_vietnam）
-+ `arcade_alps`，共 21 张、约 648 MiB；其余地图（`arcade_*` / 历史图）走 B 按需转换。
+```powershell
+python terrain_pool.py first-run --data <data> --config terrain-pool.json   # 首次向导/全量转换/装 MFD
+python terrain_pool.py first-run --skip                                     # 跳过但记录，下次仍提醒
+python terrain_pool.py mfd --data <data> --pool <terrain> [--install]       # 按当前池生成/安装菜单
+python terrain_pool.py status --data <data> --pool <terrain> [--write-index]
+python terrain_pool.py detect                       # 仅核对 temp replay 头（=刚结束的上一局，不是实时；学习用）
+python terrain_pool.py convert --ids all|air|id1,id2 --data <data>
+```
+
+`--ids` 接受 `all` / `air`（20 张现代图）或逗号/空格分隔的 id；`--resolution 2048` 可把单图 32 MiB 降到 8 MiB（精度下降）。
+**不要把 `terrain\maps\*.data` 或 `levels/*.bin` 提交进仓库或发给别人。**
+
+## 指纹与精度
+
+- 指纹 = `/map_info`（bounds/grid/grid_zero/steps/map_generation/hud_type）+ `/map_obj`（机场跑道 + 轰炸点布局）→ `terrain\map-signatures.json`。
+- 自动选图**不再使用** `%TEMP%\__temp<aces pid>.wrpl` 当头（它到对局结束才变成刚打完的地图，旧实现导致每局错用上一张图）；它现在只在对局结束时给刚结束的局打标签用。
+- 首次遇到新图：缺失 → `valid:false`（不冒错图）；**在 MFD 菜单/热键手选当前图**立刻生效并记住；或不手动，打完这一局结束后自动学会，下一局同图自动。
+- 目前只有 `air_afghan` 用 213 帧真实 `radio_altitude` 验证过（残差均值≈0 m、std≈1.8 m）；其余图沿用同一坐标公式，尚未逐张校准；建议先用带雷达高度的机型核对再依赖低空告警。地形 AGL 不含树冠/建筑/桥梁。
+- `fingerprint-pack.json` 只含 4 张已学图的指纹（air_afghan / air_vietnam / air_southeastern_cliffs / air_skyscraper_city），不含地形/原始游戏资产；只增不覆盖本地学习。
+
+## 当前测试机
+
+- 全量首次转换用 `first-run --yes` 完成：**69 / 70 张**（`is_air && exists`，4096；池约 2.09 GiB）；`arcade_phiphi_crater` 被转换器拒绝（`render_mesh fallback failed: LandMesh texIndicesOfs is 0`），其余 69 张正常；`first-run.json` 记 `status=partial, failedIds=["arcade_phiphi_crater"]`，菜单含 69 张图（7 页）。
+- `wt-hud-test\terrain-kit\` 是 Assembly 出来的本机外挂包：转换器 + pyooz + catalog + 自带 Python 运行时 + 启动脚本 + `mfd-terrain.json` + `fingerprint-pack.json`（不含 `.data`）。

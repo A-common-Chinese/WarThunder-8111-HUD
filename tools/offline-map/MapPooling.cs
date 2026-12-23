@@ -24,8 +24,10 @@ internal sealed class OfflineMapConfig
     /// <summary>"auto" = detect from the live battle; any other value = explicit manual map override.</summary>
     public string Map { get; set; } = "auto";
 
-    /// <summary>When auto-detected map is not cached, run Converter/ConverterArgs in the background.</summary>
-    public bool AutoConvert { get; set; } = true;
+    /// <summary>When a matched map is not cached, run Converter/ConverterArgs in the background.
+    /// OFF by default: conversion must happen in the first-run TerrainKit wizard (before playing),
+    /// never automatically after the user has already entered a battle.</summary>
+    public bool AutoConvert { get; set; } = false;
 
     /// <summary>External converter executable (e.g. python, powershell, a wrapper exe). Empty disables auto-convert.</summary>
     public string Converter { get; set; } = "";

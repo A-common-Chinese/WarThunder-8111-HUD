@@ -276,6 +276,28 @@ public static class MfdDocumentService
                     curItem.ControlId = incItem.ControlId;
             }
         }
+        // Incremental MFD documents (e.g. the optional TerrainKit map-selection page) carry their
+        // own user bindings/actions.  Previously only controls/pages/items were merged, so such
+        // rows arrived without their ActionId/BindingKey definitions and silently disappeared.
+        // Additive merge: append keys that do not exist yet; keep the current side when a key is
+        // already defined (a user's existing binding/action is never overwritten by an import).
+        var curBindings = merged.Bindings.Select(b => b.Key).ToHashSet(StringComparer.Ordinal);
+        foreach (var inc in incoming.Bindings)
+        {
+            if (string.IsNullOrWhiteSpace(inc.Key) || curBindings.Contains(inc.Key)) continue;
+            merged.Bindings.Add(CloneBinding(inc));
+            curBindings.Add(inc.Key);
+        }
+        var curActions = merged.Actions.Select(a => a.Key).ToHashSet(StringComparer.Ordinal);
+        foreach (var inc in incoming.Actions)
+        {
+            if (string.IsNullOrWhiteSpace(inc.Key) || curActions.Contains(inc.Key)) continue;
+            merged.Actions.Add(CloneAction(inc));
+            curActions.Add(inc.Key);
+        }
+        foreach (var kv in incoming.Remarks)
+            if (!string.IsNullOrWhiteSpace(kv.Value) && !merged.Remarks.ContainsKey(kv.Key))
+                merged.Remarks[kv.Key] = kv.Value;
         return merged;
     }
 
@@ -304,6 +326,19 @@ public static class MfdDocumentService
         Id = i.Id, LabelKey = i.LabelKey, LabelText = i.LabelText, Kind = i.Kind, Unit = i.Unit, Step = i.Step,
         Min = i.Min, Max = i.Max, Choices = i.Choices?.ToArray(), BindingKey = i.BindingKey, ActionId = i.ActionId,
         SubPageId = i.SubPageId, EnabledWhen = i.EnabledWhen, ControlId = i.ControlId, Views = i.Views?.ToArray(),
+    };
+
+    private static HudUserBindingRecord CloneBinding(HudUserBindingRecord b) => new()
+    {
+        Key = b.Key, Variable = b.Variable, Kind = b.Kind, Min = b.Min, Max = b.Max, Step = b.Step,
+        Choices = b.Choices?.ToArray(), Expression = b.Expression, Condition = b.Condition, Invert = b.Invert,
+        Value = b.Value,
+    };
+
+    private static HudUserActionRecord CloneAction(HudUserActionRecord a) => new()
+    {
+        Key = a.Key, Variable = a.Variable, Kind = a.Kind, Value = a.Value,
+        ValueExpression = a.ValueExpression, Condition = a.Condition,
     };
 
     // ---------------------------------------------------------------- official backup / restore / scratch

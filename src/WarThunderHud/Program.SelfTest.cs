@@ -7163,6 +7163,80 @@ public static partial class Program
             && Math.Abs(navAlertText.Placement.OffsetYDeg - navAlertBox.Placement.OffsetYDeg) < 1e-9
             && !navAlertOff.Any(u => u.Id == "engine.nav.enemy.text" || u.Id == "engine.nav.enemy.box"));
 
+        // ---- optional incremental MFD: merge bindings/actions, then exercise the map-selection action ----
+        string mfdTmp = Path.Combine(Path.GetTempPath(), "wthud-selftest-mfd-" + Guid.NewGuid().ToString("N")[..8]);
+        try
+        {
+            Directory.CreateDirectory(mfdTmp);
+            var incomingMfd = new HudPageDocument
+            {
+                Id = WtHud.UI.Mfd.MfdDocumentService.OfficialDocument().Id,
+            };
+            incomingMfd.Pages.Add(new HudPageRecord
+            {
+                Id = "terrain.menu", TitleKey = "page.terrain", MenuKey = "page.terrain",
+                MenuHintKey = "menu.hint.custompage", TitleText = "地形地图", MenuText = "地形地图",
+                Items =
+                {
+                    new HudPageItemRecord
+                    {
+                        Id = "terrain.menu.select", LabelKey = "row.terrain.select", LabelText = "选择地图",
+                        Kind = "Submenu", SubPageId = "terrain.select",
+                    },
+                    new HudPageItemRecord
+                    {
+                        Id = "terrain.menu.current", LabelKey = "row.terrain.current", LabelText = "当前选择",
+                        Kind = "ReadOnly", BindingKey = "terrain.current",
+                    },
+                },
+            });
+            incomingMfd.Pages.Add(new HudPageRecord
+            {
+                Id = "terrain.select", TitleKey = "page.terrain.select", MenuKey = "page.terrain.select",
+                MenuHintKey = "menu.hint.custompage", TitleText = "选择地图", ParentTitleKey = "地形地图",
+                Items =
+                {
+                    new HudPageItemRecord
+                    {
+                        Id = "terrain.select.falklands", LabelKey = "row.terrain.map.air_falklands",
+                        LabelText = "air_falklands", Kind = "Action", ActionId = "terrain.set.air_falklands",
+                    },
+                },
+            });
+            incomingMfd.Bindings.Add(new HudUserBindingRecord
+            {
+                Key = "terrain.current", Variable = "terrain_map", Kind = "ReadOnly", Expression = "terrain_map",
+            });
+            incomingMfd.Actions.Add(new HudUserActionRecord
+            {
+                Key = "terrain.set.air_falklands", Variable = "terrain_map", Kind = "Set", Value = "air_falklands",
+            });
+            var importRes = WtHud.UI.Mfd.MfdDocumentService.Import(mfdTmp, incomingMfd);
+            var mergedDoc = HudPageDocument.Load(Path.Combine(mfdTmp, "mfd-pages.json"));
+            var vs = new HudVariableStore();
+            vs.SetValue("terrain_map", HudValue.FromText("auto"));
+            vs.Save(mfdTmp);
+            var eff = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(mfdTmp);
+            var menuPage = eff.FirstOrDefault(p => p.Key == "terrain.menu");
+            var selPage = menuPage?.Items.FirstOrDefault(mi => mi.LabelText == "选择地图")?.SubPage?.Invoke();
+            var falkItem = selPage?.Items.FirstOrDefault(mi => mi.LabelText == "air_falklands");
+            falkItem?.Run?.Invoke(new HudConfig());
+            var afterVar = HudVariableStore.Load(mfdTmp).GetValue("terrain_map").AsText();
+            var eff2 = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(mfdTmp);
+            var curItem = eff2.FirstOrDefault(p => p.Key == "terrain.menu")?.Items.FirstOrDefault(mi => mi.LabelText == "当前选择");
+            Check("incremental MFD: bindings/actions survive merge; action sets terrain_map and read-only row reflects it",
+                importRes.Ok && mergedDoc is not null
+                && mergedDoc.Bindings.Any(b => b.Key == "terrain.current")
+                && mergedDoc.Actions.Any(a => a.Key == "terrain.set.air_falklands")
+                && mergedDoc.Pages.Any(p => p.Id == "terrain.select")
+                && afterVar == "air_falklands"
+                && curItem?.GetText?.Invoke(new HudConfig()) == "air_falklands");
+        }
+        finally
+        {
+            try { Directory.Delete(mfdTmp, recursive: true); } catch { }
+        }
+
         Console.WriteLine("selftest done");
         return Environment.ExitCode;
     }

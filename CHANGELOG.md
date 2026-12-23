@@ -17,6 +17,19 @@
   - 无论是否显示敌方文字，都保留 1.55° 行距；`show_nav` 门控与旧逻辑一致（`showNav ? opt.NavEnemy : ""`）。
 - **接线**：`HudProjectRenderer` 的 nav 分支传 `EnemyText`、`EnemyAirfieldAlert=opt.EnemyAirfieldAlert`、`WarnColor=opt.WarnColor`。
 - **验证**：`selftest` 919 → **921 PASS**（新增：普通敌方机场文字在 friendly 下一行、左对齐、source=navEnemy、navUnits 行距；告警框+文字居中、闪烁隐藏相位不输出 enemy 单元）；720 `warnings` 预览 `prims=122`，右下出现 `AF! ↗ 9.8km` 琥珀色文字（`wt8111-research/layout1-poi/enemy-after.png`）；HUD 已重启（PID 42824，layout1）。无遥测字段/其它布局改动。
+### 首次使用流程：TerrainKit 首次只转换全部地图（明确提醒、不在对局中自动转）+ 增量 MFD「地形地图」选择菜单
+
+- **首次启动提醒转换（不再游戏内自动转）**：新增 `terrain_pool.py first-run` / `TerrainKit\first-run.cmd`（本机测试包 `wt-hud-test\terrain-kit\`）：
+  - 首次运行打印醒目提醒：已转换 X / 目标 N（默认 `air` 全部 70 张，约 2.2 GB，4096），说明**对局中不会自动转换**；交互按 Enter 开始，`--yes` 非交互开始，`--skip`/n 跳过并写 `<pool>\first-run.json`（`status=skipped|prompted|running|done|failed`，下次启动仍提醒）。
+  - 转换缺失地图（`batch.py --ids all --resume`）→ 合并可选 `fingerprint-pack.json`（只增不覆盖本地学习；当前预置 4 张已学图）→ 生成 `mfd-terrain.json` 并调用 `WtHud.exe mfdimport` 增量安装 MFD 菜单；种子 `hud-variables.json` 的 `terrain_map=auto`（已有选择不覆盖）。
+  - `OfflineMapConfig.AutoConvert` 默认由 true 改为 **false**；`offline-map.json` 的 `autoConvert/converter` 仅保留为高级手动选项，首次流程不开启。对局中缺图只报 `not cached`（feed valid:false；HUD 用真实雷达/Missing），不会在游戏里开始转换。
+- **增量 MFD 布局（随 TerrainKit 分发）**：`mfd-terrain.json` 是标准 `HudPageDocument`（官方根 ID，只追加，不改官方页）：
+  - 顶层「地形地图」→ **选择地图**（Submenu）→ 二级子页「选择地图」：`自动识别（按已学指纹）` + 每张已转换地图的 Action 列表行（超过 10 行自动分页，实测 21 图 = 1/3 页）；顶层还有只读「当前选择」（显示 `terrain_map`）与「恢复自动识别」。
+  - Action `terrain.set.<map>` 写入 `hud-variables.json` 的 `terrain_map`；`OfflineMap` 新增 `MfdSelection` 读取它：变量存在时作为手动选择（`source=mfd-menu`，立即绑定该图指纹）；`auto` 回指纹自动；`--map` 仍最高优先。Ctrl+Alt+M 同时写 `offline-map.json` 与 `terrain_map`，热键与菜单同步。
+  - **MFD 合并修复**：`MfdDocumentService.BuildMerged` 原先只合并 controls/pages/items，**不合并 bindings/actions**，增量菜单的 Action/ReadOnly 行会丢；现追加合并 `bindings/actions`（按 key 只增不覆盖已有）与 `remarks`。
+  - 新增 CLI `WtHud.exe mfdimport <mfd.json> [dataDir]`（调用 `MfdDocumentService.Import`，自动备份 `backup-mfd-*`）；`mfdpreview` 新增 `terrain` / `terrainselect` 视图用于 QA。
+- **验证**：`selftest` 921 → **922 PASS**（新增：增量 MFD 合并后 binding/action 保留、Action 设置 `terrain_map=air_falklands`、只读「当前选择」反映新值）；`mfdpreview terrain` / `terrainselect` 渲染图确认两页（顶部 选择地图/当前选择/恢复自动识别；二级 1/3 页列表）；临时数据 `first-run` 非交互提示（exit 2、state=prompted）与 `--yes` 单图转换+MFD 安装通过；隔离 stub API 下 OfflineMap：`terrain_map=air_falklands` → `source=mfd-menu` valid、改 `auto` → `learned-signature` valid、缺图（air_pyrenees）→ `valid:false` 且不启动转换。真实数据 `first-run --yes` 完成：**69 / 70 张**（约 2.09 GiB；`arcade_phiphi_crater` 转换器拒绝 `render_mesh fallback failed: LandMesh texIndicesOfs is 0`，其余 69 张继续完成菜单安装；`first-run.json` = `partial`, `failedIds`）；真实 MFD 安装成功（42 页 / 70 条 action / 69 图，选择子页 7 页）；`mfdpreview terrain`、`terrainselect` 实图确认（`wt8111-research/layout1-poi/mfd-terrain-*.png`）；TerrainKit 本机包已带 **Python 运行时**（约 277 MB，含 NumPy/Pillow/zstandard），`first-run.cmd` 用随包 python 跑通（`--skip` 与单图转换+MFD 安装测试）。
+- 文件：`MfdDocumentService.cs`、`Program.cs`（mfdimport/mfdpreview/self-test）、`Program.SelfTest.cs`、`tools/offline-map/{MapPooling.cs,MapSession.cs,MfdSelection.cs,Program.cs,README.md}`、`tools/terrain-pool/{terrain_pool.py,README.md,kit/*}`；TerrainKit 本机包 `wt-hud-test\terrain-kit`（converter/pyooz/catalog + 启动脚本 + 说明 + fingerprint-pack；不含 `.data`）。
 ### 修复：自动选图晚一局 → 全图雷达高度错（改用实时指纹学习；temp replay 不再用于选图）
 
 - **根因（实测对局回放时间线确认）**：`%TEMP%\__temp<aces pid>.wrpl` 虽在开局创建，但头部 `levels/<map>.bin` 到**对局结束**才更新为刚打完的地图。旧实现直接拿它当“当前地图”，于是每个对局都用了**上一局的地图**：21:50–21:57 实际 air_kamchatka 却用 air_mysterious_valley、21:58–22:02 实际 air_vietnam 却用 air_kamchatka、22:03–22:08 实际 air_afghan 却用 air_vietnam、22:09–22:14 实际 air_grand_canyon 却用 air_afghan、22:16–22:21 实际 air_falklands 却用 air_grand_canyon → 所有图的 `terrainAgl`/雷达高度都错。**不是地形栅格或坐标映射错了**；air_afghan 的映射仍有效。

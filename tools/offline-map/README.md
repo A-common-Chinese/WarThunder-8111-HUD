@@ -25,19 +25,19 @@
   `<terrain>\map-signatures.json`）；临时回放**只**用于在对局结束时给刚打完的对局打标签并学习指纹。
   换图时自动重新加载栅格；未知指纹时 feed 写 `valid:false`（不会拿上一张图乱算）。
 - **首次遇到一张新图**：指纹还没学过 → feed `valid:false`（HUD 用真实雷达或 Missing，不给错值）；
-  - 想立刻有地形 AGL：**Ctrl+Alt+M** 循环到当前图（或改 `offline-map.json` 的 `map`），选择会立即绑定到当前指纹并写盘；
+  - 想立刻有地形 AGL：用随外挂包分发的 **增量 MFD「地形地图 → 选择地图」** 选当前图，或 **Ctrl+Alt+M** 循环到当前图（或改 `offline-map.json` 的 `map`）；选择会立即绑定到当前指纹并写盘；
   - 不手动也可以：打完这一局后，临时回放头变成刚结束的真实地图 id，自动把该指纹绑定到它；**下一局同一张图就自动识别**。
   - `terrain-status.json` 记录 `source=unknown / manual / learned-signature`、`infoSignature`、当前 `mapId`，`--list` 可查看已学指纹数。
 - **A 本地池**：用 `tools/terrain-pool/terrain_pool.py` 批量转换并放进 `<data>\terrain\maps`；
   20 张 `air_*` 约 640 MiB（4096；`air_africa_desert` 原生 2048）。`--list` 可查池与当前识别图。
-- **B 按需转换**：`data\offline-map.json` 配置 `autoConvert:true`、`converter`、`converterArgs`
-  （`terrain_pool.py convert --ids {map} --pool "{pool}" --data "{data}"`）。自动识别到未缓存地图时，
-  后台转换该图；期间 feed `valid:false`（HUD 用真实雷达/Missing，不冒错图）；完成后自动加载。
-  未配置转换器时只报 `not cached`，不自动乱转。转换器与 `.data` **不随本体分发**。
+- **首次转换（不是游戏内按需）**：TerrainKit 的 `first-run.cmd` 在**进入游戏之前**提醒并转换全部缺失地图（默认全部 70 张 `is_air && exists`，4096，约 2.2 GB），并生成/安装增量 MFD 菜单。
+  `offline-map.json` 的 `autoConvert` 默认 **false**，首次流程不会开启；对局中缺图只报 `not cached`（HUD 用真实雷达/Missing），**不会在游戏里自动开始转换**。
+  （`autoConvert/converter/converterArgs` 字段仍保留给高级/开发用途；正式流程不使用。）转换器与 `.data` **不随本体分发**。
 - **D 手动兜底**：
-  - `data\offline-map.json` 的 `"map"`：`"auto"` 或显式 id（如 `"air_pyrenees"`）；运行中改文件即时生效；
-  - 游戏内 **Ctrl+Alt+M**：`auto → 缓存图（按 id 排序）→ auto` 循环，并把选择写回该文件；
-  - `--map <id|auto>` / 环境变量 `WTHUD_TERRAIN_MAP` 固定本进程地图（忽略配置/热键）；
+  - **增量 MFD「地形地图 → 选择地图」**：`自动识别（按已学指纹）` + 已转换地图列表；选择写入 `hud-variables.json` 的 `terrain_map`；`OfflineMap` 在变量存在时以它为准（`source=mfd-menu`）。恢复自动识别 = `auto`。
+  - `data\offline-map.json` 的 `"map"`：`"auto"` 或显式 id；仅在 MFD `terrain_map` 变量不存在时作为兜底；运行中改文件即时生效；
+  - 游戏内 **Ctrl+Alt+M**：`auto → 缓存图（按 id 排序）→ auto` 循环，同时写 `offline-map.json` 与 `hud-variables.json`，与 MFD 菜单同步；
+  - `--map <id|auto>` / 环境变量 `WTHUD_TERRAIN_MAP` 固定本进程地图（最高优先级，忽略菜单/配置/热键）；
   - 选中的显式图会**记住**为该指纹的映射；切回 `auto` 会清除当前指纹的手动弹绑定（重新学习）。
 - 换图/未缓存/转换中/8111 不在对局时，`agl-feed.json` 都是 `valid:false` → WtHud 的 `AglFeedReader`
   忽略它，`EffectiveAglM` 退回真实 `radioAlt` 或 Missing；不会产生基于错图的告警。
@@ -47,7 +47,7 @@
 ```json
 {
   "map": "auto",
-  "autoConvert": true,
+  "autoConvert": false,
   "converter": "C:\\...\\python.exe",
   "converterArgs": "\"D:\\...\\wt-hud\\tools\\terrain-pool\\terrain_pool.py\" convert --ids {map} --pool \"{pool}\" --data \"{data}\"",
   "converterTimeoutSec": 300,

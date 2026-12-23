@@ -44,6 +44,8 @@ internal sealed class MapSession
     {
         _cfg = cfg; _dataDir = dataDir; _terrainRoot = terrainRoot; _pool = pool; _log = log; _forcedByCli = forcedByCli;
         _sigs = MapSignatureStore.Load(terrainRoot, log);
+        var mfdInit = MfdSelection.Read(dataDir);
+        if (mfdInit.Present) _log.Info($"MFD terrain_map selection: {mfdInit.Value} (hud-variables.json)");
     }
 
     public bool ForcedByCli => _forcedByCli;
@@ -60,6 +62,11 @@ internal sealed class MapSession
     public void UpdateConfig(OfflineMapConfig cfg)
     {
         _cfg = cfg;
+        if (MfdSelection.Read(_dataDir).Present)
+        {
+            _log.InfoOnce("offline-map.json map is ignored while the MFD terrain_map variable is present (hotkey syncs both)");
+            return;
+        }
         bool auto = cfg.Map.Equals("auto", StringComparison.OrdinalIgnoreCase);
         if (!auto && !_forcedByCli && (_infoSig is not null || _afSig is not null))
         {
@@ -137,7 +144,10 @@ internal sealed class MapSession
             else _log.Info($"battle ended -> {tempHeader} (no live signature observed; nothing to learn)");
         }
 
-        // 4. Resolve which map this poll wants: manual override (CLI/config/hotkey) or learned signature.
+        // 4. Resolve which map this poll wants: manual override (CLI/MFD menu/config/hotkey) or learned signature.
+        //    The incremental MFD menu writes hud-variables.json terrain_map and is authoritative while
+        //    the variable exists; CLI/env --map still wins for the process.
+        var mfd = MfdSelection.Read(_dataDir);
         bool auto;
         string? desired;
         if (_forcedByCli)
@@ -145,13 +155,18 @@ internal sealed class MapSession
             auto = _cfg.Map.Equals("auto", StringComparison.OrdinalIgnoreCase);
             desired = auto ? null : _cfg.Map.Trim();
         }
+        else if (mfd.Present)
+        {
+            auto = mfd.Value.Equals("auto", StringComparison.OrdinalIgnoreCase);
+            desired = auto ? null : mfd.Value.Trim();
+        }
         else if (_cfg.Map.Equals("auto", StringComparison.OrdinalIgnoreCase)) { auto = true; desired = null; }
         else { auto = false; desired = _cfg.Map.Trim(); }
 
         string source;
         if (!auto)
         {
-            source = _forcedByCli ? "manual-cli" : "manual";
+            source = _forcedByCli ? "manual-cli" : (mfd.Present ? "mfd-menu" : "manual");
             if (!_forcedByCli && inMatch && (infoSig is not null || afSig is not null))
             {
                 if (_sigs.Bind(infoSig ?? _infoSig, afSig ?? _afSig, desired!))
@@ -226,7 +241,8 @@ internal sealed class MapSession
                 }
                 string why = recentFailure
                     ? $"auto-convert failed for '{desired}'; press Ctrl+Alt+M to pick a cached map or edit offline-map.json"
-                    : $"terrain map '{desired}' not cached; run terrain-pool convert, or press Ctrl+Alt+M to pick a cached map";
+                    : $"terrain map '{desired}' not cached; run TerrainKit first-run / terrain_pool.py convert --ids {desired} before playing " +
+                      $"(in-game auto-convert is off; Ctrl+Alt+M or the MFD menu can pick a cached map)";
                 _log.InfoOnce("map missing: " + why);
                 return AglSample.Invalid(desired, why, aircraft, ralt);
             }
@@ -269,17 +285,19 @@ internal sealed class MapSession
         string next = values[(idx + 1) % values.Count];
         _cfg.Map = next;
         OfflineMapConfig.SaveMapOverride(_dataDir, next, log);
+        // Keep the optional MFD menu (hud-variables.json terrain_map) in sync with the hotkey.
+        bool wroteVar = MfdSelection.Write(_dataDir, next, log);
         if (next.Equals("auto", StringComparison.OrdinalIgnoreCase))
         {
             bool removed = _sigs.Unbind(_infoSig, _afSig);
             if (removed) _sigs.Save();
-            log.Info($"hotkey: map override -> auto (saved); cleared learned binding for current signature={removed}");
+            log.Info($"hotkey: map override -> auto (saved; mfd var={wroteVar}); cleared learned binding for current signature={removed}");
         }
         else
         {
             bool bound = _sigs.Bind(_infoSig, _afSig, next);
             if (bound) _sigs.Save();
-            log.Info($"hotkey: map override -> {next} (saved); remembered for current map signature={bound} (learned={_sigs.Count})");
+            log.Info($"hotkey: map override -> {next} (saved; mfd var={wroteVar}); remembered for current map signature={bound} (learned={_sigs.Count})");
         }
     }
 

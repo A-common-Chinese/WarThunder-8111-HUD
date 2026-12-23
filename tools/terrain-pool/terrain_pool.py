@@ -49,9 +49,57 @@ def _load_json(path: Path, default):
         return default
 
 
+def _detect_game() -> str | None:
+    """Best-effort War Thunder install discovery for a freshly unpacked TerrainKit (no manual path)."""
+    cands: list[Path] = []
+    for env in ("WT_GAME", "WAR_THUNDER_PATH", "WTHUD_WT_GAME"):
+        if os.environ.get(env):
+            cands.append(Path(os.environ[env]))
+    try:
+        import winreg
+        for root, sub in (
+            (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Steam App 236390"),
+            (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Steam App 236390"),
+            (winreg.HKEY_CURRENT_USER, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Steam App 236390"),
+        ):
+            try:
+                with winreg.OpenKey(root, sub) as k:
+                    loc, _ = winreg.QueryValueEx(k, "InstallLocation")
+                    if loc:
+                        cands.append(Path(loc))
+            except OSError:
+                pass
+    except Exception:
+        pass
+    steam_roots = []
+    if os.environ.get("ProgramFiles(x86)"):
+        steam_roots.append(Path(os.environ["ProgramFiles(x86)"]) / "Steam")
+    if os.environ.get("ProgramFiles"):
+        steam_roots.append(Path(os.environ["ProgramFiles"]) / "Steam")
+    steam_roots += [Path(r"D:\Steam"), Path(r"D:\SteamLibrary"), Path(r"E:\SteamLibrary")]
+    for steam in steam_roots:
+        cands.append(steam / "steamapps" / "common" / "War Thunder")
+        vdf = steam / "steamapps" / "libraryfolders.vdf"
+        try:
+            text = vdf.read_text(encoding="utf-8", errors="ignore")
+            for m in re.finditer(r'"path"\s+"([^"]+)"', text):
+                lib = Path(m.group(1).replace("\\\\", "\\"))
+                cands.append(lib / "steamapps" / "common" / "War Thunder")
+        except OSError:
+            pass
+    for c in cands:
+        try:
+            if (c / "aces.vromfs.bin").exists():
+                return str(c)
+        except OSError:
+            pass
+    return None
+
+
 def _config(args) -> dict:
     data = Path(args.data).resolve() if args.data else _default_data()
     cfg = {}
+    cfg_dir: Path | None = None
     candidates = []
     if getattr(args, "config", None):
         candidates.append(Path(args.config))
@@ -61,11 +109,21 @@ def _config(args) -> dict:
             got = _load_json(c, {})
             if isinstance(got, dict):
                 cfg.update(got)
+                cfg_dir = c.resolve().parent
                 break
+    # Relative paths in the kit's terrain-pool.json are relative to the kit (the config file).
+    for key in ("python", "converter_dir", "catalog", "local_config", "pyooz", "wthud_exe"):
+        value = cfg.get(key)
+        if value and cfg_dir is not None and not Path(value).expanduser().is_absolute():
+            cfg[key] = str((cfg_dir / value).resolve())
     for key in ("game", "python", "converter_dir", "catalog", "local_config", "pyooz"):
         v = getattr(args, key, None)
         if v:
             cfg[key] = v
+    if not cfg.get("game") or not Path(cfg["game"]).exists():
+        auto_game = _detect_game()
+        if auto_game:
+            cfg["game"] = auto_game
     if getattr(args, "resolution", None):
         cfg["resolution"] = args.resolution
     cfg["data"] = str(data)
@@ -288,10 +346,236 @@ def cmd_convert(args) -> int:
     return 0 if not missing_out else 4
 
 
+# ---------------------------------------------------------------- incremental MFD selection menu
+MFD_ROOT_ID = "000000000000.00000000"
+
+
+def _find_wthud(cfg: dict) -> Path | None:
+    cand = cfg.get("wthud_exe") or os.environ.get("WTHUD_EXE")
+    if cand and Path(cand).exists():
+        return Path(cand)
+    p = Path(cfg["data"]).parent / "WtHud.exe"
+    return p if p.exists() else None
+
+
+def _ensure_terrain_map_var(data: Path) -> None:
+    """Seed hud-variables.json terrain_map=auto when the menu is installed (never overwrite a choice)."""
+    path = data / "hud-variables.json"
+    root = _load_json(path, None) if path.exists() else None
+    if not isinstance(root, dict):
+        root = {}
+    if not isinstance(root.get("variables"), dict):
+        root["variables"] = {}
+    if not any(k.lower() == "terrain_map" for k in root["variables"]):
+        root["variables"]["terrain_map"] = {"type": "text", "value": "auto"}
+        root.setdefault("schemaVersion", 1)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(root, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def _merge_fingerprint_pack(pool: Path) -> int:
+    """Merge an optional shipped fingerprint-pack.json (small learned map signatures; no terrain
+    assets) into <pool>/map-signatures.json, adding only missing keys.  Never overwrites local
+    learning.  Returns the number of entries added."""
+    src = Path(__file__).resolve().with_name("fingerprint-pack.json")
+    if not src.exists():
+        return 0
+    pack = _load_json(src, {})
+    dst_path = pool / "map-signatures.json"
+    dst = _load_json(dst_path, {}) if dst_path.exists() else {}
+    if not isinstance(dst, dict):
+        dst = {}
+    added = 0
+    for section in ("signatures", "airfields"):
+        inc = pack.get(section) if isinstance(pack.get(section), dict) else {}
+        cur = dst.get(section) if isinstance(dst.get(section), dict) else {}
+        for k, v in inc.items():
+            if isinstance(v, str) and v and k not in cur:
+                cur[k] = v
+                added += 1
+        dst[section] = cur
+    dst.setdefault("version", 1)
+    dst["note"] = "Learned/seeded map_info+map_obj fingerprints -> map id. Local only; no game assets."
+    dst["updatedUtc"] = _dt.datetime.now(_dt.timezone.utc).isoformat()
+    pool.mkdir(parents=True, exist_ok=True)
+    dst_path.write_text(json.dumps(dst, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return added
+
+
+def build_mfd_document(map_ids: list[str]) -> dict:
+    """Standard HudPageDocument fragment: official root id + incremental pages/bindings/actions only."""
+    ids = sorted(set(map_ids), key=str.lower)
+    actions = [{"key": "terrain.set.auto", "variable": "terrain_map", "kind": "Set", "value": "auto"}]
+    select_items = [{
+        "id": "terrain.select.auto", "labelKey": "row.terrain.auto",
+        "labelText": "自动识别（按已学指纹）", "kind": "Action", "actionId": "terrain.set.auto",
+    }]
+    for mid in ids:
+        key = "terrain.set." + mid
+        actions.append({"key": key, "variable": "terrain_map", "kind": "Set", "value": mid})
+        select_items.append({
+            "id": "terrain.select." + mid, "labelKey": "row.terrain.map." + mid,
+            "labelText": mid, "kind": "Action", "actionId": key,
+        })
+    return {
+        "schemaVersion": 1,
+        "id": MFD_ROOT_ID,
+        "controls": [],
+        "remarks": {
+            "terrain_map": "地形地图选择（auto=按已学指纹自动识别；显式地图 id=手动覆盖并记住）",
+        },
+        "pages": [
+            {
+                "id": "terrain.menu",
+                "titleKey": "page.terrain", "titleText": "地形地图",
+                "menuKey": "page.terrain", "menuText": "地形地图",
+                "menuHintKey": "menu.hint.custompage",
+                "items": [
+                    {"id": "terrain.menu.select", "labelKey": "row.terrain.select", "labelText": "选择地图",
+                     "kind": "Submenu", "subPageId": "terrain.select"},
+                    {"id": "terrain.menu.current", "labelKey": "row.terrain.current", "labelText": "当前选择",
+                     "kind": "ReadOnly", "bindingKey": "terrain.current"},
+                    {"id": "terrain.menu.reset", "labelKey": "row.terrain.auto", "labelText": "恢复自动识别",
+                     "kind": "Action", "actionId": "terrain.set.auto"},
+                ],
+            },
+            {
+                "id": "terrain.select",
+                "titleKey": "page.terrain.select", "titleText": "选择地图",
+                "menuKey": "page.terrain.select", "menuText": "选择地图",
+                "menuHintKey": "menu.hint.custompage", "parentTitleKey": "地形地图",
+                "items": select_items,
+            },
+        ],
+        "bindings": [
+            {"key": "terrain.current", "variable": "terrain_map", "kind": "ReadOnly", "expression": "terrain_map"},
+        ],
+        "actions": actions,
+    }
+
+
+def cmd_mfd(args) -> int:
+    cfg = _config(args); data = Path(cfg["data"]); pool = Path(cfg["pool"])
+    ids = [p.name for p in _pool_maps(pool)]
+    doc = build_mfd_document(ids)
+    out = Path(args.out).resolve() if getattr(args, "out", None) else (data / "mfd-terrain.json")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"wrote {out}  maps={len(ids)}  page=terrain.menu -> subpage=terrain.select")
+    if getattr(args, "install", False):
+        _ensure_terrain_map_var(data)
+        exe = _find_wthud(cfg)
+        if not exe:
+            print("WtHud.exe not found beside data dir; import manually: WtHud.exe mfdimport <mfd-terrain.json> <data>")
+            return 3
+        rc = subprocess.call([str(exe), "mfdimport", str(out), str(data)])
+        if rc == 0:
+            print("MFD menu installed (merged incrementally; backup-mfd-* archived by WtHud); terrain_map variable seeded if absent.")
+        else:
+            print(f"mfdimport failed rc={rc}", file=sys.stderr)
+        return rc
+    print("not installed (生成文件；加 --install 合并到 mfd-pages.json；或编辑器「导入 MFD…」)")
+    return 0
+
+
+def cmd_first_run(args) -> int:
+    cfg = _config(args); data = Path(cfg["data"]); pool = Path(cfg["pool"])
+    catalog = _load_json(Path(cfg["catalog"]), []) if cfg.get("catalog") else []
+    all_ids = sorted(e["id"] for e in catalog if isinstance(e, dict) and e.get("is_air") and e.get("exists"))
+    raw_ids = (getattr(args, "ids", None) or "all").strip()
+    if raw_ids.lower() in ("all", "air", "*"):
+        selected_ids = all_ids
+    else:
+        selected_ids = [x.strip() for x in re.split(r"[,\s]+", raw_ids) if x.strip()]
+    have = {p.name for p in _pool_maps(pool)}
+    missing = [i for i in selected_ids if i not in have]
+    state_path = pool / "first-run.json"
+    pool.mkdir(parents=True, exist_ok=True)
+    state = {
+        "updatedUtc": _dt.datetime.now(_dt.timezone.utc).isoformat(),
+        "total": len(selected_ids), "converted": len([i for i in selected_ids if i in have]), "missing": len(missing),
+        "pool": str(pool),
+    }
+    print("=" * 64)
+    print("WtHud TerrainKit · 首次运行：先在游戏外转换地图")
+    print("=" * 64)
+    print(f"War Thunder : {cfg.get('game') or '(未配置 terrain-pool.json game)'}")
+    print(f"地形缓存    : {pool}")
+    print(f"已转换      : {len([i for i in selected_ids if i in have])} / {len(selected_ids)}   缺 {len(missing)} 张")
+    print("首次使用请先在这里把全部地形转换好（约 2.2 GB，4096；会读本机游戏文件，不上传/不随包分发）。")
+    print("对局中 OfflineMap 不会自动开始转换；菜单里选了未转换的图只会提示缺图。")
+    if args.skip:
+        state["status"] = "skipped"
+        state_path.write_text(json.dumps(state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        print("已跳过转换（下次启动仍会提醒）。")
+        return 0
+    if not missing:
+        state["status"] = "done"
+        state_path.write_text(json.dumps(state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        _merge_fingerprint_pack(pool)
+        print("地图已全部转换；生成/安装 MFD 选择菜单…")
+        ns = argparse.Namespace(data=str(data), pool=str(pool), config=getattr(args, "config", None),
+                                out=None, install=True)
+        return cmd_mfd(ns)
+    if not args.yes:
+        if not sys.stdin.isatty():
+            state["status"] = "prompted"
+            state_path.write_text(json.dumps(state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            print("非交互终端：加 --yes 开始转换，或加 --skip 跳过（仍会提醒）。")
+            return 2
+        try:
+            ans = input("现在开始把缺失地图全部转换？[Enter=开始 / n=跳过] ").strip().lower()
+        except EOFError:
+            ans = "n"
+        if ans in ("n", "no", "skip"):
+            state["status"] = "skipped"
+            state_path.write_text(json.dumps(state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            print("已跳过；下次启动会再次提醒。")
+            return 0
+    state["status"] = "running"
+    state_path.write_text(json.dumps(state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    cmd = [sys.executable, str(Path(__file__).resolve()), "convert", "--ids", raw_ids or "all",
+           "--data", str(data), "--pool", str(pool)]
+    if getattr(args, "config", None):
+        cmd += ["--config", args.config]
+    if getattr(args, "resolution", None):
+        cmd += ["--resolution", str(args.resolution)]
+    rc = subprocess.call(cmd)
+    have2 = {p.name for p in _pool_maps(pool)}
+    missing2 = [i for i in selected_ids if i not in have2]
+    state["status"] = "done" if (rc == 0 and not missing2) else ("partial" if len(have2 - have) > 0 or len([i for i in selected_ids if i in have2]) > 0 else "failed")
+    state["exitCode"] = rc
+    state["converted"] = len([i for i in selected_ids if i in have2])
+    state["missing"] = len(missing2)
+    if missing2:
+        state["failedIds"] = missing2
+    state["updatedUtc"] = _dt.datetime.now(_dt.timezone.utc).isoformat()
+    state_path.write_text(json.dumps(state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    converted_now = len([i for i in selected_ids if i in have2])
+    if rc != 0 and converted_now == 0:
+        print(f"转换未完成 (rc={rc}); 可重跑 first-run --yes 续跑。", file=sys.stderr)
+        return rc
+    if missing2:
+        # One or two maps can be unsupported by the converter (e.g. arcade_phiphi_crater render_mesh
+        # format error).  Do not abort the whole first-run setup: install the menu for everything
+        # that did convert and list the failed ids for a later retry.
+        print(f"注意：{len(missing2)} 张地图转换失败，其余 {converted_now} 张继续完成首次设置：")
+        for mid in missing2:
+            print(f"  FAILED {mid}")
+        print("可稍后重跑 first-run --yes 重试；这些图在菜单里不会出现，缺图只会报 not cached。")
+    added = _merge_fingerprint_pack(pool)
+    if added:
+        print(f"fingerprint-pack merged: +{added} signature entries (local learning is never overwritten)")
+    print("地图转换完成；生成/安装 MFD 选择菜单…")
+    ns = argparse.Namespace(data=str(data), pool=str(pool), config=getattr(args, "config", None),
+                            out=None, install=True)
+    return cmd_mfd(ns)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="WtHud local terrain-pool manager")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("status", "detect", "convert"):
+    for name in ("status", "detect", "convert", "mfd", "first-run"):
         p = sub.add_parser(name)
         p.add_argument("--data", help="WtHud data dir (default: WTHUD_DATA_DIR / home.txt / %%LocalAppData%%\\WtHud)")
         p.add_argument("--pool", help="terrain pool root (default: <data>/terrain)")
@@ -304,11 +588,23 @@ def main(argv=None) -> int:
     p.add_argument("--no-resume", action="store_true", help="do not pass --resume to the converter")
     for key in ("game", "python", "converter_dir", "catalog", "local_config", "pyooz"):
         p.add_argument("--" + key.replace("_", "-"), dest=key)
+    p = sub.choices["mfd"]
+    p.add_argument("--install", action="store_true", help="merge into data\\mfd-pages.json via WtHud.exe mfdimport")
+    p.add_argument("--out", help="output MFD JSON (default: <data>/mfd-terrain.json)")
+    p = sub.choices["first-run"]
+    p.add_argument("--yes", action="store_true", help="non-interactive: start converting all missing maps")
+    p.add_argument("--skip", action="store_true", help="skip conversion for now (reminded again next launch)")
+    p.add_argument("--resolution", type=int, help="raster resolution (default: config or 4096)")
+    p.add_argument("--ids", help="optional subset for testing (default: all air maps)")
     args = ap.parse_args(argv)
     if args.cmd == "status":
         return cmd_status(args)
     if args.cmd == "detect":
         return cmd_detect(args)
+    if args.cmd == "mfd":
+        return cmd_mfd(args)
+    if args.cmd == "first-run":
+        return cmd_first_run(args)
     return cmd_convert(args)
 
 

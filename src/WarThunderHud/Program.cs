@@ -105,6 +105,8 @@ public static partial class Program
                 return EngineValidate(args);
             case "mfdpageexport":
                 return MfdPageExport(args);
+            case "mfdimport":
+                return MfdImport(args);
             case "mfdcatalog":
                 return MfdCatalog(args);
             case "engineexamples":
@@ -7629,6 +7631,40 @@ public static partial class Program
         return errors.Count == 0 ? 0 : 3;
     }
 
+    /// <summary>
+    /// Merge an incremental MFD document (e.g. the TerrainKit "选择地图" menu) into the current
+    /// data\mfd-pages.json.  Additive by default: official pages are not touched; the current
+    /// document is archived to backup-mfd-* first by MfdDocumentService.Import.
+    /// Usage: WtHud.exe mfdimport &lt;mfd-terrain.json&gt; [dataDir]
+    /// </summary>
+    private static int MfdImport(string[] args)
+    {
+        if (args.Length < 2 || !File.Exists(args[1]))
+        {
+            Console.Error.WriteLine("usage: WtHud.exe mfdimport <incremental-mfd.json> [dataDir]");
+            return 2;
+        }
+        var dataDir = args.Length > 2 ? Path.GetFullPath(args[2]) : WtHud.AppPaths.DataDirectory;
+        var doc = HudPageDocument.Load(args[1]);
+        if (doc is null)
+        {
+            Console.Error.WriteLine("invalid MFD document: " + args[1]);
+            return 2;
+        }
+        var result = MfdDocumentService.Import(dataDir, doc);
+        if (result.Ok)
+        {
+            Console.WriteLine($"mfdimport ok: {result.Message}");
+            Console.WriteLine($"dataDir={dataDir} backup={result.BackupDir}");
+            return 0;
+        }
+        Console.Error.WriteLine("mfdimport failed: " + result.Message);
+        if (result.Plan is { Conflicts.Count: > 0 } plan)
+            foreach (var c in plan.Conflicts.Take(8))
+                Console.Error.WriteLine($"  conflict {c.Key}: current={c.Current} incoming={c.Incoming} ({c.Reason})");
+        return 3;
+    }
+
     /// <summary>Validate a HudUnit document without installing it.</summary>
     private static int EngineValidate(string[] args)
     {
@@ -7874,6 +7910,17 @@ public static partial class Program
             else if (view == "edit") { form.PreviewEdit(0, 7); }   // FOV 行（数值行）
             else if (view == "alerts") { form.PreviewOpen(2, 0); }
             else if (view == "display") { form.PreviewOpen(0, 0); }
+            else if (view == "terrain" || view == "terrainselect")
+            {
+                // Optional incremental MFD (TerrainKit): open the appended 地形地图 page, optionally into 选择地图.
+                var eff = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(WtHud.AppPaths.DataDirectory);
+                int ti = eff.FindIndex(p => string.Equals(p.Key, "terrain.menu", StringComparison.Ordinal));
+                if (ti >= 0)
+                {
+                    form.PreviewOpen(ti, 0);
+                    if (view == "terrainselect") form.PreviewSub(0);
+                }
+            }
             else if (view == "panelset") { form.PreviewOpen(6, 0); }   // 面板设置页（含缩放档位）
             else if (view == "display2") { form.PreviewOpen(0, 0); form.PreviewItemPage(1); }
             else if (view == "menu2") { form.PreviewMenuPage(1); }
