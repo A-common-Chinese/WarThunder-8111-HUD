@@ -17,6 +17,11 @@
   - 无论是否显示敌方文字，都保留 1.55° 行距；`show_nav` 门控与旧逻辑一致（`showNav ? opt.NavEnemy : ""`）。
 - **接线**：`HudProjectRenderer` 的 nav 分支传 `EnemyText`、`EnemyAirfieldAlert=opt.EnemyAirfieldAlert`、`WarnColor=opt.WarnColor`。
 - **验证**：`selftest` 919 → **921 PASS**（新增：普通敌方机场文字在 friendly 下一行、左对齐、source=navEnemy、navUnits 行距；告警框+文字居中、闪烁隐藏相位不输出 enemy 单元）；720 `warnings` 预览 `prims=122`，右下出现 `AF! ↗ 9.8km` 琥珀色文字（`wt8111-research/layout1-poi/enemy-after.png`）；HUD 已重启（PID 42824，layout1）。无遥测字段/其它布局改动。
+### 雪风 FFR-31MR/D：HDG 标签移到方向三角标正下方
+
+- `sci.heading.caption` placement `offsetY` 从 `-12.0°` 改为 `-17.4°`（`offsetX=0`、`align=center` 不变），现在紧贴顶部半环航向的三角标（`sci.heading.marker`，offsetY -19.0°）下面一点，不再悬在屏幕中心；`hasHeading` 显隐规则不变（无航向/航迹时一起隐藏）。
+- 预览 `ffr31-hdg-poi-12.png` / 裁切 `ffr31-hdg-crop.png` 确认间距（三角标下沿到 HDG 上沿约 0.8°，不碰刻度）；`preview.png` 更新；其余元素不动。
+
 ### 雪风 FFR-31MR/D：IAS 值框下方新增 Mach 读数
 
 - `sci.speed` 新增 Text unit `sci.speed.mach`：`textExpression = "M " + fmt(mach, 2)` → `M 0.87`；placement `offsetX=-25.0°`、`offsetY=1.0°`（IAS 框正下方一点点，居中对齐）；`fontScale=0.95`、`fontWeight=Bold`；`colorExpression` 平时 `#E68FC6E8`（雪风 accent 青蓝），`show_alert_overspeed && alert_overspeed` 时红色 `#FFFF3B3B`。随 `sci.speed` 模块显隐（speed 关闭时一起隐藏）。
