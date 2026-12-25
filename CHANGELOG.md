@@ -1,3 +1,12 @@
+### 视角开关入口与旧数据迁移修复（post-rc.4）
+
+- 入口：`F1` → **显示** → **吊舱 / 导引头 / 视角** → `启用第三人称` / `启用座舱视角` / `启用机头视角`（`row.viewThirdEnabled` / `viewCockpitEnabled` / `viewNoseEnabled`，默认全开）；同页 `吊舱/导引头`、`吊舱数量`、`导引头开关`。`第三人称隐藏` 在 显示 → 显示开关；`HUD 刷新率`（`row.hudFps`）在 显示 → 显示参数。
+- 修复旧数据里看不到/存不住：
+  - `MfdOfficialLayout.UpgradeNewTree` 以前只改/删旧行，不补新增官方行；旧 `mfd-pages.json` 缺少 `row.hideThird`、`row.hudFps`、`row.viewThirdEnabled/Cockpit/Nose` 与“吊舱 / 导引头 / 视角”标题。现在 `MigratedNewRows` 命中缺失即 `RebuildNewTree`（保留绑定/ControlId/自定义页；不复活用户故意删掉的其他行）。
+  - `HudControlBus.SyncFromConfig` 以前只更新已有 control；旧 bus（从旧 `hud-config.json` 迁移）没有 `view_*_enabled`、`hide_in_third`、`hud_fps`，MFD 改了也写不进去。现在会自动补建缺失 config controls（值取保存的 cfg；default 取新 `HudConfig`），`LoadOrCreate` 加载/迁移时也执行并落盘；`SyncFromConfig` 返回是否 changed。
+- 已迁移本机 `wt-hud-test\data`：`mfd-pages.json`（备份 `mfd-pages.json.bak`）现 `mfdp.display.pod` 6 行（含三个视角开关，标题已更新）、`mfdp.display.switches` 含 `row.hideThird`、`mfdp.display.params` 含 `row.hudFps`；`hud-bus.json` 现有 `view_third_enabled=true / view_cockpit_enabled=true / view_nose_enabled=true / hide_in_third=false / hud_fps=30`。
+- 验证：selftest **927 PASS / 0 FAIL**（新增旧 MFD 文档补行 + 旧 bus 补 control 检查）；实数据 harness 验证；其余 926 项保持通过。
+
 ### 离线地形自动启动地图工具（post-rc.4）
 
 - 需求：只要下载/转换过离线地形，启动 `WtHud.exe` 就自动启动 `WtHud.OfflineMap.exe` 来提供地形 AGL / RA，不用再手动开地图工具。

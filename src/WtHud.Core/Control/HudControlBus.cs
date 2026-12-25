@@ -128,7 +128,12 @@ public static class HudControlBus
                 var bus = JsonSerializer.Deserialize<HudBusFile>(File.ReadAllText(path), Opts) ?? new HudBusFile();
                 Normalize(bus);
                 ApplyOfficialLayout(bus);
-                if (ApplyRevisedDefaults(bus))
+                bool dirty = ApplyRevisedDefaults(bus);
+                // Existing buses migrated before newer HudConfig fields (e.g. viewThirdEnabled /
+                // hideInThird) were added: create the missing config controls from current values
+                // so MFD toggles persist and BuildConfig sees them on the next load.
+                dirty |= SyncFromConfig(bus, BuildConfig(bus));
+                if (dirty)
                 {
                     try { Save(bus, dataDir); } catch (Exception ex) { Log.Warn("hud-bus.json 新默认值写入失败", ("error", ex.Message)); }
                 }
@@ -143,6 +148,7 @@ public static class HudControlBus
         var migrated = Migrate(dataDir, out var hadOld);
         ApplyOfficialLayout(migrated);
         ApplyRevisedDefaults(migrated);
+        SyncFromConfig(migrated, BuildConfig(migrated));
         lock (Gate) { _cache = migrated; _cacheDir = dataDir; _cacheStamp = ""; }
         if (hadOld || File.Exists(path))
         {
@@ -484,21 +490,49 @@ public static class HudControlBus
     }
 
     /// <summary>Capture all legacy config scalar values into config controls + Settings projection.</summary>
-    public static void SyncFromConfig(HudBusFile bus, HudConfig cfg)
+    public static bool SyncFromConfig(HudBusFile bus, HudConfig cfg)
     {
         var obj = SerializeConfig(cfg);
         bus.Settings = obj.DeepClone() as JsonObject ?? new JsonObject();
+        bool changed = false;
         foreach (var c in bus.Controls.Values)
         {
             if (c.Source != "config" || string.IsNullOrWhiteSpace(c.SourcePath)) continue;
             // Shared official controls are bus-authoritative; never overwrite them from a stale
             // working copy of the legacy HudConfig (e.g. MFD _work after a bus-bound toggle).
             if (OfficialControlLayout.Current.Find(c.Id) is not null) continue;
-            if (TryGetAt(obj, c.SourcePath!, out var node) && node is JsonValue) c.Value = node.DeepClone();
+            if (TryGetAt(obj, c.SourcePath!, out var node) && node is JsonValue)
+            {
+                if (!JsonNode.DeepEquals(c.Value, node)) { c.Value = node.DeepClone(); changed = true; }
+            }
+        }
+        // Add config controls that were absent from an older bus snapshot (new fields introduced
+        // after that bus was migrated).  Values come from the config being saved; defaults from a
+        // fresh HudConfig.  Existing controls above were already refreshed, so this only appends.
+        var defaults = SerializeConfig(new HudConfig());
+        foreach (var (path, node) in FlattenScalars(obj))
+        {
+            if (node is not JsonValue) continue;
+            var id = ControlIdForPath(path);
+            if (id is null || bus.Controls.ContainsKey(id)) continue;
+            var type = node is JsonValue v
+                ? (v.TryGetValue<bool>(out _) ? HudControlTypes.Toggle
+                    : v.TryGetValue<double>(out _) ? HudControlTypes.Number : HudControlTypes.Text)
+                : HudControlTypes.Text;
+            JsonNode? dflt = null;
+            _ = defaults.TryGetPropertyValue(path, out dflt);
+            if (dflt is null) _ = TryGetAt(defaults, path, out dflt);
+            bus.Controls[id] = new HudControlDef
+            {
+                Id = id, Type = type, Value = node.DeepClone(), Default = dflt?.DeepClone(),
+                Scope = "global", Source = "config", SourcePath = path,
+            };
+            changed = true;
         }
         // keep aliases/special in sync
         if (bus.Controls.TryGetValue("show_horizon", out var hz) && hz.Source == "control" && hz.Value is null)
             hz.Value = true;
+        return changed;
     }
 
     public static HudFeatureFile BuildFeatures(HudBusFile bus)

@@ -7314,6 +7314,53 @@ public static partial class Program
             try { Directory.Delete(autoTmp, recursive: true); } catch { }
         }
 
+        // ---- view switches hidden in old documents: MFD rows + hud-bus controls migration ----
+        var viewTmp = Path.Combine(Path.GetTempPath(), "wthud-viewmig-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(viewTmp);
+        try
+        {
+            var viewDoc = WtHud.UI.Mfd.MfdDocumentService.OfficialDocument();
+            var addedRows = new HashSet<string>(StringComparer.Ordinal)
+            {
+                "row.hideThird", "row.hudFps", "row.viewThirdEnabled", "row.viewCockpitEnabled", "row.viewNoseEnabled",
+            };
+            foreach (var pg in viewDoc.Pages)
+                pg.Items.RemoveAll(i => i.Kind != "Submenu" && i.LabelKey is { } k && addedRows.Contains(k));
+            if (viewDoc.FindPage("mfdp.display.pod") is { } oldPod)
+            {
+                oldPod.TitleText = "吊舱 / 导引头";
+                oldPod.MenuText = "吊舱 / 导引头";
+            }
+            viewDoc.Save(Path.Combine(viewTmp, "mfd-pages.json"));
+            WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(viewTmp);
+            var migratedViewDoc = HudPageDocument.Load(Path.Combine(viewTmp, "mfd-pages.json"));
+            bool viewRowsMigrated = migratedViewDoc.FindPage("mfdp.display.pod") is { } pod
+                && pod.TitleText == "吊舱 / 导引头 / 视角"
+                && new[] { "row.viewThirdEnabled", "row.viewCockpitEnabled", "row.viewNoseEnabled" }
+                    .All(k => pod.Items.Any(i => i.LabelKey == k))
+                && migratedViewDoc.FindPage("mfdp.display.switches") is { } sw
+                && sw.Items.Any(i => i.LabelKey == "row.hideThird")
+                && migratedViewDoc.FindPage("mfdp.display.params") is { } dp
+                && dp.Items.Any(i => i.LabelKey == "row.hudFps");
+
+            var viewBus = new WtHud.Bus.HudBusFile();
+            bool viewBusChanged = WtHud.Bus.HudControlBus.SyncFromConfig(viewBus, new HudConfig
+            {
+                ViewThirdEnabled = false, ViewCockpitEnabled = false, ViewNoseEnabled = false,
+                HideInThird = true, HudFps = 45,
+            });
+            string VBus(string id) => viewBus.Controls.TryGetValue(id, out var c) ? c.Value?.ToJsonString() ?? "null" : "<absent>";
+            bool viewControlsMigrated = viewBusChanged
+                && VBus("view_third_enabled") == "false" && VBus("view_cockpit_enabled") == "false"
+                && VBus("view_nose_enabled") == "false" && VBus("hide_in_third") == "true" && VBus("hud_fps") == "45";
+            Check("view switches: old MFD docs get new rows and old hud-bus gets new controls",
+                viewRowsMigrated && viewControlsMigrated);
+        }
+        finally
+        {
+            try { Directory.Delete(viewTmp, recursive: true); } catch { }
+        }
+
         Console.WriteLine("selftest done");
         return Environment.ExitCode;
     }

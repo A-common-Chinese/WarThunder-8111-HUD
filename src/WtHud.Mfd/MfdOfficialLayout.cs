@@ -84,6 +84,15 @@ public static class MfdOfficialLayout
     private static RowRef Menu(SubSpec sub) => new("", sub.Id, sub);
     private static RowRef[] Rows(string page, params string[] labels) => labels.Select(l => new RowRef(page, l)).ToArray();
 
+    /// <summary>Official rows added after older mfd-pages.json documents were generated; an
+    /// existing document missing any of these is rebuilt once (user removals of other rows are
+    /// respected because only this list triggers the rebuild).</summary>
+    private static readonly string[] MigratedNewRows =
+    {
+        "row.hideThird", "row.hudFps",
+        "row.viewThirdEnabled", "row.viewCockpitEnabled", "row.viewNoseEnabled",
+    };
+
     // Formation tuning hierarchy (mirrors the old formation tuning page: shape / wing / lead / turn assist).
     private static SubSpec FormationShapeSpec() => new()
     {
@@ -311,6 +320,20 @@ public static class MfdOfficialLayout
         // display-related rows move from 数值/诊断/功能 into 显示; data-link rows move to 数据链;
         // recording rows get their own 记录设置 page. Rows keep their bindings/ControlId/overrides.
         if (!IsCurrentTree(doc))
+        {
+            RebuildNewTree(doc);
+            changed = true;
+        }
+        // Rows added to the official Tree after older documents were generated must also appear
+        // in existing user documents.  Only this explicit migration list is re-seeded, so a row
+        // the user deliberately removed from their overlay is not resurrected.  Rebuild preserves
+        // row bindings/ControlId overrides/custom pages and seeds missing rows from reference.
+        var existingRowKeys = new HashSet<string>(
+            doc.Pages.SelectMany(p => p.Items)
+                .Where(i => i.Kind != "Submenu" && !string.IsNullOrWhiteSpace(i.LabelKey))
+                .Select(i => i.LabelKey!),
+            StringComparer.Ordinal);
+        if (MigratedNewRows.Any(k => !existingRowKeys.Contains(k)))
         {
             RebuildNewTree(doc);
             changed = true;
