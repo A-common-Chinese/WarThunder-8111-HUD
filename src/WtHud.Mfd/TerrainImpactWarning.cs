@@ -32,7 +32,7 @@ public sealed class TerrainImpactProfile
 /// User settings for terrain-impact warning. They live in <c>hud-variables.json</c> and are
 /// edited by the terrain companion's incremental MFD page (TerrainKit):
 ///   terrain_impact_enabled (bool, default true)
-///   terrain_impact_lead_s  (number, default 8 s, range 1..20)
+///   terrain_impact_lead_s  (number, default 8 s, range 5..20; effective lead is never below 5 s)
 ///   terrain_impact_clearance_m (number, default 50 m, range 0..300)
 /// </summary>
 public sealed record TerrainImpactSettings(bool Enabled, double LeadS, double ClearanceM)
@@ -79,7 +79,7 @@ public sealed record TerrainImpactSettings(bool Enabled, double LeadS, double Cl
                     clearance = cv.AsNumber();
                 var value = new TerrainImpactSettings(
                     enabled,
-                    Math.Clamp(lead, 1.0, 20.0),
+                    Math.Clamp(lead, TerrainImpactWarning.MinLeadS, 20.0),
                     Math.Clamp(clearance, 0.0, 300.0));
                 _cachePath = path;
                 _cacheStamp = stamp;
@@ -123,6 +123,9 @@ public readonly record struct TerrainImpactDecision(
 /// </summary>
 public static class TerrainImpactWarning
 {
+    /// <summary>Minimum effective alert lead: base n is clamped to 5..20 s and lead_eff never drops below 5 s.</summary>
+    public const double MinLeadS = 5.0;
+
     // ---- speed-dependent alert threshold (2026-12-26) ----
     // Faster aircraft take longer to roll/pull out: TTI threshold = base n + speed bonus.
     //   bonus = SpeedGainSPer100Kmh * max(0, TAS - SpeedRefKmh) / 100
@@ -177,7 +180,7 @@ public static class TerrainImpactWarning
         double dt = profile.DtS;
         if (!double.IsFinite(dt) || dt <= 0.01 || dt > 2.0) return TerrainImpactDecision.Invalid("invalid dtS");
 
-        double baseLead = Math.Clamp(settings.LeadS, 1.0, 20.0);
+        double baseLead = Math.Clamp(settings.LeadS, MinLeadS, 20.0);
         double clearance = Math.Clamp(settings.ClearanceM, 0.0, 300.0);
         // TAS is the aircraft's energy/speed for maneuver-time scaling (not the horizontal
         // ground-speed component, which shrinks in a steep dive).  Old feeds without tasKmh
@@ -186,7 +189,7 @@ public static class TerrainImpactWarning
             ? tas
             : (profile.GroundSpeedMs is double gs && double.IsFinite(gs) && gs > 0 ? gs * 3.6 : 0.0);
         double speedBonus = SpeedBonusFor(speedKmh);
-        double lead = baseLead + speedBonus;
+        double lead = Math.Max(MinLeadS, baseLead + speedBonus);
         var agl = profile.AglM;
         double agl0 = agl[0];
         if (!double.IsFinite(agl0)) return TerrainImpactDecision.Invalid("non-finite AGL[0]");

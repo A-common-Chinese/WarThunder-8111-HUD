@@ -13,7 +13,7 @@
   - **速度动态阈值**：实际告警阈值 `lead_eff = n + 0.35×max(0, TAS−600)/100`（TAS 来自 `impact.tasKmh`）；默认 n=8 时 900 km/h→9.05 s、1200 km/h→10.1 s、≤600 km/h 不加成；告警/滞回/闪烁区间都用 `lead_eff`；TTI≤2 s 仍直接常亮。
   - `visibleExpression: alert_terrain_impact`（**仅**地形撞击告警为真时显示；与 `alert_pullup` 无关）
   - 无文字、无方向箭头、无规避建议
-- `hud-variables.json`：`terrain_impact_enabled=true`、`terrain_impact_lead_s=8`、`terrain_impact_clearance_m=50`（local-first：不覆盖用户已改值）
+- `hud-variables.json`：`terrain_impact_enabled=true`、`terrain_impact_lead_s=8`、`terrain_impact_clearance_m=50`（local-first：不覆盖用户已改值）；n 有效范围 **5–20 s（最低有效阈值 5 s，写 <5 按 5）**
 - `hud-features.json`：`custom=true`（加载 `hud-units.json`；1.0 下同步 `hud-bus.json`）
 
 ## 运行条件
