@@ -102,14 +102,38 @@ internal static class Program
                 return once.Valid ? 0 : 2;
             }
 
+            // Auto-started by WtHud: stop when the parent HUD is gone (also covers a HUD crash
+            // where ProcessExit cleanup never runs).  --list/--once are one-shot and ignore this.
+            bool ParentGone()
+            {
+                if (opts.ParentPid is not int pp || pp <= 0) return false;
+                try
+                {
+                    using var parent = System.Diagnostics.Process.GetProcessById(pp);
+                    return parent.HasExited;
+                }
+                catch { return true; }
+            }
+            if (ParentGone())
+            {
+                log.Info($"parent WtHud (pid {opts.ParentPid}) is not running; exiting auto-started companion");
+                return 0;
+            }
+
             log.Info("feed=" + feedPath);
-            log.Info("running — Ctrl+C to stop; auto map from live battle; writes feed while in a match with a Player icon on /map_obj.json");
+            log.Info("running — Ctrl+C to stop; auto map from live battle; writes feed while in a match with a Player icon on /map_obj.json"
+                + (opts.ParentPid is int parentNote ? $" (auto-started by WtHud pid {parentNote})" : ""));
             using var cts = new CancellationTokenSource();
             Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
             int failStreak = 0;
             DateTime cfgStamp = ConfigStamp(dataDir);
             while (!cts.IsCancellationRequested)
             {
+                if (ParentGone())
+                {
+                    log.Info($"parent WtHud (pid {opts.ParentPid}) exited; stopping auto-started companion");
+                    break;
+                }
                 // Pick up hand edits of offline-map.json (map override / autoConvert / converter).
                 DateTime stamp = ConfigStamp(dataDir);
                 if (stamp != cfgStamp)
@@ -284,6 +308,7 @@ internal sealed class AglSample
 internal sealed class Options
 {
     public string? MapId, TerrainRoot, FeedPath, DataDir, LogPath;
+    public int? ParentPid;
     public string ApiUrl = "http://127.0.0.1:8111";
     public int IntervalMs = 250;
     public bool Once, Verbose, ShowHelp, List, NoConvert, NoHotkey;
@@ -295,6 +320,7 @@ Usage:
   WtHud.OfflineMap.exe [--map auto|<id>] [--terrain <cache>] [--feed <agl-feed.json>]
                        [--data <WtHud data dir>] [--api http://127.0.0.1:8111]
                        [--interval 250] [--once] [--list] [--verbose] [--log <file>]
+                       [--parent-pid <pid>]
 
 Map pool / auto selection:
   Default map = "auto": identify the live battle from a learned fingerprint of /map_info.json +
@@ -313,6 +339,8 @@ Map pool / auto selection:
   --no-convert     Force autoConvert=false (it is already false by default; conversion belongs in
                    the first-run TerrainKit wizard, never automatically inside a battle).
   --no-hotkey      Disable the manual map-cycle hotkey (default Ctrl+Alt+M).
+  --parent-pid <pid>  Exit when this parent process is gone (WtHud sets this when it
+                   auto-starts the companion; manual runs normally omit it).
 
   --terrain    terrain pool root (contains maps/<id>/…); default: <data>\terrain (env WTHUD_TERRAIN_DIR)
   --feed       output feed; default: <data>\agl-feed.json (env WTHUD_AGL_FEED)
@@ -356,6 +384,7 @@ First-run conversion (TerrainKit; NOT inside a battle):
                 case "--list": o.List = true; break;
                 case "--no-convert": o.NoConvert = true; break;
                 case "--no-hotkey": o.NoHotkey = true; break;
+                case "--parent-pid": if (int.TryParse(Next(), out int pp) && pp > 0) o.ParentPid = pp; break;
                 case "--verbose": o.Verbose = true; break;
                 case "--help": case "-h": o.ShowHelp = true; break;
                 default: throw new ArgumentException("unknown argument: " + a);

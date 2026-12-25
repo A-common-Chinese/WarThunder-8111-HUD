@@ -1,3 +1,13 @@
+### 离线地形自动启动地图工具（post-rc.4）
+
+- 需求：只要下载/转换过离线地形，启动 `WtHud.exe` 就自动启动 `WtHud.OfflineMap.exe` 来提供地形 AGL / RA，不用再手动开地图工具。
+- 实现：
+  - 新增 `OfflineMapLauncher`：启动 overlay（单实例获得后）检查 `<data>\terrain\maps` 是否至少有一张完整地图（`metadata.json` + `.data`；支持 `WTHUD_TERRAIN_DIR`），有则自动启动同目录 `WtHud.OfflineMap.exe`，参数 `--data <data> --log <data>\offline-map.log --parent-pid <HUD pid>`；找 exe 支持根目录、`tools/offline-map/...` 与 `WTHUD_OFFLINEMAP_EXE`。
+  - 没有缓存地图 → 不启动；已有 companion 在运行 → 复用不重复启动、不杀外部实例；HUD 正常退出只停自己拉起的子进程；`--parent-pid` 让 OfflineMap 在 HUD 异常退出后自行停止。
+  - 开关：`WtHud overlay ... --no-offlinemap`、`WTHUD_NO_OFFLINEMAP=1`；`WTHUD_OFFLINEMAP_FORCE=1` 仅诊断（跳过多实例检查）。
+  - OfflineMap 新增 `--parent-pid <pid>`（循环里检查父进程存活；`--list`/`--once` 忽略）；`--help`/README 更新。
+- 验证：selftest **926 PASS / 0 FAIL**（新增自动启动检测单测：不完整地图不触发、完整地图+exe 触发）；launcher harness 在临时数据目录成功拉起子进程（独立 PID，写 `offline-map.log`/`agl-feed.json`，日志 `auto-started by WtHud pid`，Stop 后只杀子进程、外部 companion 保留）；`--parent-pid` 测试（杀父进程后 OfflineMap 2s 内自停，exit=0，日志记录）；真实环境重启 HUD 后自动拉起新 companion（HUD PID 15180 → OfflineMap PID 19460，`auto-started by WtHud pid 15180`）。
+
 ### EST 姿态坡度融合实装（post-rc.4）
 
 - 依据 Su-30MKK 原生姿态试飞（`att_src=Game`，38,771 样本 / 748 s 激烈机动）离线拟合后实装：`AttitudeFusion` 的 **有航向 EST** 分支改为 **Wx 滚转率预测 + 门控绝对参考校正（互补滤波）**：

@@ -1,7 +1,13 @@
 # WtHud.OfflineMap — 可选“离线地图模块”（地形 AGL 供給）
 
-> **可选模块，不是 WtHud 本体的一部分**：本目录不在 `WtHud.sln` 内，不随 WtHud 主包构建/发布；单独打包分发（类似 tools 包）。  
-> 本体不读游戏地形文件、不带转换器、不带地形数据；没有本模块时 WtHud 行为与之前完全一致。
+> **可选模块**：本目录不在 `WtHud.sln` 内；`WtHud.OfflineMap.exe` 可执行文件自 rc.4 起随主包内置，但地形数据/TerrainKit 仍单独分发。
+> 本体不读游戏地形文件、不带转换器、不带地形数据；没有缓存地形时 WtHud 行为与之前完全一致。
+>
+> **自动启动（post-rc.4，已实装）**：只要 `<data>\terrain\maps\<id>\` 里至少有一张完整地图（`metadata.json` + 栅格 `.data`），启动 `WtHud.exe` 会自动拉起同目录的 `WtHud.OfflineMap.exe`（`--data <data> --log <data>\offline-map.log --parent-pid <HUD pid>`），无需手动启动；日志里会写 `offline-map auto-start: launched companion ...` 与 `(auto-started by WtHud pid N)`。
+> - 没有缓存地图：不启动（日志 `no cached terrain maps`）；找不到 companion exe：只写 WARN。
+> - 已有手动运行的 companion：复用、不重复启动；HUD 退出时只停 **自己拉起** 的子进程，手动实例保持不动；`--parent-pid` 还会在 HUD 异常退出后让子进程自停。
+> - 调试开关：`WtHud.exe overlay ... --no-offlinemap` 或 `WTHUD_NO_OFFLINEMAP=1` 关闭自动启动；`WTHUD_OFFLINEMAP_EXE` 可指定 exe 路径；`WTHUD_OFFLINEMAP_FORCE=1` 跳过“已有实例”检查（仅诊断/多数据目录测试）。
+> - `--parent-pid <pid>` 是 OfflineMap 的新参数（手动运行通常不需要）。
 
 ## 作用
 

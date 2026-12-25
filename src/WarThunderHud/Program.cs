@@ -122,7 +122,7 @@ public static partial class Program
             case "formationsim":
                 return FormationSim(args);
             default:
-                Console.WriteLine("usage: WtHud                       # start the HUD overlay (default)\n         WtHud overlay [seconds] [demo]\n         WtHud probe [seconds] | replay <file> [speed] | replaypreview <file> <outDir> [w] [h] [count] [t0] [t1] | preview <out.png> [w] [h] [variant] | selftest | fusiontest | formationsim | dumpgeo | customdump [dir] [vehicle] | customedit | projectconvert [dataDir] [outDir] | projectvalidate [dataDir] | projectpack <out.wthudpkg> [dataDir] | projectunpack <in.wthudpkg> [outDir] | enginepreview <out.png> [w] [h] [units.json] | engineexport <units.json> [formation|tapes] | engineinstall <units.json> [dataDir] | enginevalidate <units.json> | mfdpageexport [mfd-pages.json] | mfdcatalog [mfd-catalog.json] | engineexamples [dir] | enginedump [legacy|formation|tapes]");
+                Console.WriteLine("usage: WtHud                       # start the HUD overlay (default; auto-starts WtHud.OfflineMap.exe when cached terrain maps exist)\n         WtHud overlay [seconds] [demo] [--no-offlinemap] [--perf]\n         WtHud probe [seconds] | replay <file> [speed] | replaypreview <file> <outDir> [w] [h] [count] [t0] [t1] | preview <out.png> [w] [h] [variant] | selftest | fusiontest | formationsim | dumpgeo | customdump [dir] [vehicle] | customedit | projectconvert [dataDir] [outDir] | projectvalidate [dataDir] | projectpack <out.wthudpkg> [dataDir] | projectunpack <in.wthudpkg> [outDir] | enginepreview <out.png> [w] [h] [units.json] | engineexport <units.json> [formation|tapes] | engineinstall <units.json> [dataDir] | enginevalidate <units.json> | mfdpageexport [mfd-pages.json] | mfdcatalog [mfd-catalog.json] | engineexamples [dir] | enginedump [legacy|formation|tapes]");
                 return 2;
         }
     }
@@ -1142,6 +1142,7 @@ public static partial class Program
         double seconds = args.Length > 1 && double.TryParse(args[1], NumberStyles.Any, CultureInfo.InvariantCulture, out var parsedSeconds) ? parsedSeconds : 0;   // 0 = run until exit
         bool demo = args.Length > 2 && args[2].Equals("demo", StringComparison.OrdinalIgnoreCase);
         bool perf = args.Any(a => a.Equals("--perf", StringComparison.OrdinalIgnoreCase));
+        bool noOfflineMap = args.Any(a => a.Equals("--no-offlinemap", StringComparison.OrdinalIgnoreCase));
         var engineFeatures = WtHud.Engine.HudFeatureFile.Load(WtHud.AppPaths.DataDirectory);
         liveProject = WtHud.Engine.HudProjectStore.IsNewPackage(WtHud.AppPaths.DataDirectory)
             ? WtHud.Engine.HudProjectStore.Load(WtHud.AppPaths.DataDirectory, persistConverted: false)
@@ -1230,6 +1231,13 @@ public static partial class Program
         }
 
         NativeMethods.SetProcessDpiAwarenessContext(NativeMethods.DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+
+        // 离线地形已下载/转换到 <data>\terrain\maps 时，启动本体就自动拉起地图工具来提供
+        // 地形 AGL / RA；没有缓存地图时什么也不做。已手动运行的实例会被复用；退出时只停
+        // 我们自己拉起的子进程（另有 --parent-pid 兜底，HUD 异常退出时子进程也会自停）。
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => OfflineMapLauncher.Stop();
+        if (noOfflineMap) Log.Info("offline-map auto-start disabled by --no-offlinemap");
+        else OfflineMapLauncher.TryAutoStart(WtHud.AppPaths.DataDirectory, demo);
 
         // 帮助文案的版本检查放在启动时做，而不是等用户按 HELP 才触发：
         // 否则老用户目录里那份旧 help-desc.json 会一直是旧的，出了问题看文件也会误判。
@@ -2981,6 +2989,7 @@ public static partial class Program
         }
         StopRecorderOutsideGate(recOnExit);   // Stop 的 Join 不在 recGate 里
         configLink?.Dispose();
+        OfflineMapLauncher.Stop();
         Console.WriteLine($"overlay closed after {frames} frames");
         return 0;
     }

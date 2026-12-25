@@ -7287,6 +7287,33 @@ public static partial class Program
             try { Directory.Delete(mfdTmp, recursive: true); } catch { }
         }
 
+        // ---- optional offline-map companion auto-start detection ----
+        var autoTmp = Path.Combine(Path.GetTempPath(), "wthud-autostart-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(autoTmp, "maps", "empty"));
+            Directory.CreateDirectory(Path.Combine(autoTmp, "maps", "metaonly"));
+            File.WriteAllText(Path.Combine(autoTmp, "maps", "metaonly", "metadata.json"),
+                "{\"output\":{\"data_file\":\"metaonly.data\"}}");
+            bool noMaps = !WtHud.OfflineMapLauncher.HasCachedTerrain(autoTmp);
+            Directory.CreateDirectory(Path.Combine(autoTmp, "maps", "air_test"));
+            File.WriteAllText(Path.Combine(autoTmp, "maps", "air_test", "metadata.json"),
+                "{\"output\":{\"data_file\":\"air_test.data\"}}");
+            bool metaNoRaster = !WtHud.OfflineMapLauncher.HasCachedTerrain(autoTmp);
+            File.WriteAllBytes(Path.Combine(autoTmp, "maps", "air_test", "air_test.data"), new byte[4]);
+            bool withMap = WtHud.OfflineMapLauncher.HasCachedTerrain(autoTmp);
+            var fakeApp = Path.Combine(autoTmp, "app");
+            Directory.CreateDirectory(fakeApp);
+            File.WriteAllBytes(Path.Combine(fakeApp, "WtHud.OfflineMap.exe"), new byte[1]);
+            bool exeFound = WtHud.OfflineMapLauncher.FindExe(fakeApp) is not null;
+            Check("offline-map auto-start: only complete cached maps trigger it; companion exe lookup works",
+                noMaps && metaNoRaster && withMap && exeFound);
+        }
+        finally
+        {
+            try { Directory.Delete(autoTmp, recursive: true); } catch { }
+        }
+
         Console.WriteLine("selftest done");
         return Environment.ExitCode;
     }

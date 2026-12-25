@@ -40,7 +40,7 @@ no packet interception, no automation.
 
 两个包功能相同，区别只在安装方式和数据位置。
 
-> **rc.4 起：** 便携包/安装器内置可选的 `WtHud.OfflineMap.exe`（离线地形 AGL 伴生程序，自包含单文件）。地形数据不随主包分发；要使用地形 AGL，请另下载 Release 附件 `WtHud-1.0.0-rc.4-terrain-kit-win-x64.zip`（TerrainKit，首次在游戏外转换全部地图），解压到 `WtHud.exe` 同目录后先运行 `first-run.cmd`。详见 [TerrainKit 说明](tools/terrain-pool/README.md)。
+> **rc.4 起：** 便携包/安装器内置可选的 `WtHud.OfflineMap.exe`（离线地形 AGL 伴生程序，自包含单文件）。地形数据不随主包分发；要使用地形 AGL，请另下载 Release 附件 `WtHud-1.0.0-rc.4-terrain-kit-win-x64.zip`（TerrainKit，首次在游戏外转换全部地图），解压到 `WtHud.exe` 同目录后先运行 `first-run.cmd`。**下载/转换完成后无需手动启动地图工具：只要 `<data>\terrain\maps` 里有至少一张完整地图，启动 `WtHud.exe` 就会自动拉起 `WtHud.OfflineMap.exe` 来提供地形 AGL/RA；没有缓存地图时不启动。已有手动运行的实例会被复用；HUD 正常退出会停掉自动拉起的子进程，异常退出由 `--parent-pid` 兜底。** 调试时可加 `--no-offlinemap` 或 `WTHUD_NO_OFFLINEMAP=1` 关闭自动启动；更多选项见 [TerrainKit 说明](tools/terrain-pool/README.md) 与 [OfflineMap 说明](tools/offline-map/README.md)。
 
 ### 安装版
 

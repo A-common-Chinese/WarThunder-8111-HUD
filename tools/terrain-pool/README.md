@@ -29,6 +29,8 @@ terrain-kit/
 
 本机测试包位于 `wt-hud-test\terrain-kit\`（约 277 MB，已含 Python 运行时）；仓库里 `kit/` 是启动脚本与说明模板。
 
+> **启动 HUD 即自动提供 RA**：首次转换完成（`<data>\terrain\maps` 有完整地图）后，直接启动 `WtHud.exe` 即可；它会自动拉起 `WtHud.OfflineMap.exe` 提供 terrain AGL/RA，无需手动运行地图工具。详见 [OfflineMap 说明](../offline-map/README.md)。
+
 ## 首次启动（用户操作）
 
 双击 `first-run.cmd`（等价的 CLI）：
