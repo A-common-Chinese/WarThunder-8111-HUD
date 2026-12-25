@@ -394,6 +394,8 @@ public sealed class HudOptions
 
     /// <summary>True while the speed exceeds the active limit (drives the red readout and boxes).</summary>
     public bool OverspeedAlert { get; set; }
+    /// <summary>Terrain-impact prediction alert (layout1 Cross overlay; separate from PULL UP).</summary>
+    public bool TerrainImpactAlert { get; set; }
 
     /// <summary>Mach threshold for the manual overspeed warning.</summary>
     public double OverspeedMach { get; set; } = 1.8;
@@ -3292,7 +3294,6 @@ public sealed class HudGeometry
         _ = pxDeg;
     }
 }
-
 
 
 

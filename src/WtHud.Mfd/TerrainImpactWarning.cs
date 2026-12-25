@@ -1,0 +1,252 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 A-common-Chinese
+// This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
+
+using System.Text.Json;
+using WtHud.Engine;
+
+namespace WtHud.Hud;
+
+/// <summary>
+/// Predicted-AGL curve produced by WtHud.OfflineMap for the CURRENT straight flight vector:
+/// <c>aglM[i]</c> is predicted AGL at <c>i * dtS</c> seconds (t=0 is the current position).
+/// This is terrain-surface AGL (no trees/buildings); the HUD applies the user's lead n and
+/// clearance Δ and decides whether/when to flash the big Cross.
+/// </summary>
+public sealed class TerrainImpactProfile
+{
+    public bool Valid { get; set; }
+    public string Method { get; set; } = "straight-vector";
+    public double DtS { get; set; } = 0.25;
+    public double HorizonS { get; set; }
+    public double? TrackDeg { get; set; }
+    public double? GroundSpeedMs { get; set; }
+    public bool Truncated { get; set; }
+    public double[] AglM { get; set; } = Array.Empty<double>();
+    public string? Error { get; set; }
+}
+
+/// <summary>
+/// User settings for terrain-impact warning. They live in <c>hud-variables.json</c> and are
+/// edited by the terrain companion's incremental MFD page (TerrainKit):
+///   terrain_impact_enabled (bool, default true)
+///   terrain_impact_lead_s  (number, default 8 s, range 1..20)
+///   terrain_impact_clearance_m (number, default 50 m, range 0..300)
+/// </summary>
+public sealed record TerrainImpactSettings(bool Enabled, double LeadS, double ClearanceM)
+{
+    public const string EnabledVar = "terrain_impact_enabled";
+    public const string LeadVar = "terrain_impact_lead_s";
+    public const string ClearanceVar = "terrain_impact_clearance_m";
+    public const double DefaultLeadS = 8.0;
+    public const double DefaultClearanceM = 50.0;
+
+    public static readonly TerrainImpactSettings Default = new(true, DefaultLeadS, DefaultClearanceM);
+
+    private static readonly object Gate = new();
+    private static string _cachePath = "";
+    private static DateTime _cacheStamp = DateTime.MinValue;
+    private static TerrainImpactSettings _cache = Default;
+
+    public static void ResetCache()
+    {
+        lock (Gate) { _cachePath = ""; _cacheStamp = DateTime.MinValue; _cache = Default; }
+    }
+
+    /// <summary>Read the MFD variables; missing/invalid values fall back to defaults (cached by mtime).</summary>
+    public static TerrainImpactSettings Load(string dataDir)
+    {
+        try
+        {
+            var path = Path.Combine(dataDir, HudVariableStore.FileName);
+            var stamp = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.MinValue;
+            lock (Gate)
+            {
+                if (_cachePath == path && _cacheStamp == stamp) return _cache;
+                var store = HudVariableStore.Load(dataDir);
+                bool enabled = true;
+                var ev = store.GetValue(EnabledVar);
+                if (ev.Kind != WtHud.Customization.HudValueKind.Missing) enabled = ev.AsBool();
+                double lead = DefaultLeadS;
+                var lv = store.GetValue(LeadVar);
+                if (lv.Kind == WtHud.Customization.HudValueKind.Number && double.IsFinite(lv.AsNumber()))
+                    lead = lv.AsNumber();
+                double clearance = DefaultClearanceM;
+                var cv = store.GetValue(ClearanceVar);
+                if (cv.Kind == WtHud.Customization.HudValueKind.Number && double.IsFinite(cv.AsNumber()))
+                    clearance = cv.AsNumber();
+                var value = new TerrainImpactSettings(
+                    enabled,
+                    Math.Clamp(lead, 1.0, 20.0),
+                    Math.Clamp(clearance, 0.0, 300.0));
+                _cachePath = path;
+                _cacheStamp = stamp;
+                _cache = value;
+                return value;
+            }
+        }
+        catch
+        {
+            return Default;
+        }
+    }
+}
+
+/// <summary>Result of evaluating the predicted-AGL curve against the user's lead time n and clearance Δ.</summary>
+public readonly record struct TerrainImpactDecision(
+    bool Valid,
+    bool RawAlert,
+    double TtiS,
+    double LeadS,
+    double ClearanceM,
+    double ThresholdM,
+    double CurrentAglM,
+    double MinAglM,
+    string Reason)
+{
+    public static TerrainImpactDecision Invalid(string reason) =>
+        new(false, false, double.PositiveInfinity, 0, 0, 0, 0, 0, reason);
+}
+
+/// <summary>
+/// Pure terrain-impact trigger logic (no state):
+///   agl(t) comes pre-computed from the companion along the current flight vector.
+///   - if current AGL is above Δ, warning fires when predicted AGL first reaches Δ (early warning);
+///   - if already at/below Δ (low-level flight), use physical terrain contact (AGL &lt;= 0) so plain
+///     low-level flight does not scream continuously; descending toward terrain still triggers;
+///   - TTI is linearly interpolated between 0.25 s samples; alert iff TTI &lt;= n (user lead).
+/// </summary>
+public static class TerrainImpactWarning
+{
+    public static TerrainImpactDecision Evaluate(TerrainImpactProfile? profile, TerrainImpactSettings settings)
+    {
+        if (!settings.Enabled) return TerrainImpactDecision.Invalid("disabled");
+        if (profile is null || !profile.Valid || profile.AglM is null || profile.AglM.Length < 2)
+            return TerrainImpactDecision.Invalid("no valid predicted-AGL profile");
+        double dt = profile.DtS;
+        if (!double.IsFinite(dt) || dt <= 0.01 || dt > 2.0) return TerrainImpactDecision.Invalid("invalid dtS");
+
+        double lead = Math.Clamp(settings.LeadS, 1.0, 20.0);
+        double clearance = Math.Clamp(settings.ClearanceM, 0.0, 300.0);
+        var agl = profile.AglM;
+        double agl0 = agl[0];
+        if (!double.IsFinite(agl0)) return TerrainImpactDecision.Invalid("non-finite AGL[0]");
+        // Already at/below the safety margin: only true terrain contact (AGL<=0) is meaningful,
+        // otherwise a normal low-level flight would alert permanently just because Δ > AGL.
+        double threshold = agl0 > clearance ? clearance : 0.0;
+
+        double tti = double.PositiveInfinity;
+        double minAgl = double.PositiveInfinity;
+        // Look slightly beyond the lead time so the monitor can apply its +1 s release hysteresis
+        // without re-evaluating the profile.
+        double searchT = lead + TerrainImpactMonitor.ReleaseHysteresisS + 0.25;
+        for (int i = 0; i < agl.Length; i++)
+        {
+            double t = i * dt;
+            if (t > searchT + 1e-9) break;
+            double v = agl[i];
+            if (!double.IsFinite(v)) return TerrainImpactDecision.Invalid("non-finite predicted AGL");
+            if (v < minAgl) minAgl = v;
+        }
+        if (agl0 <= threshold)
+        {
+            tti = 0;
+            minAgl = Math.Min(minAgl, agl0);
+        }
+        else
+        {
+            for (int i = 1; i < agl.Length; i++)
+            {
+                double t = i * dt;
+                if (t > searchT + 1e-9) break;
+                if (agl[i] > threshold) continue;
+                double prev = agl[i - 1], cur = agl[i];
+                double frac = prev - cur > 1e-9
+                    ? Math.Clamp((prev - threshold) / (prev - cur), 0.0, 1.0)
+                    : 0.0;
+                tti = (i - 1 + frac) * dt;
+                break;
+            }
+        }
+        bool raw = double.IsFinite(tti) && tti <= lead + 1e-9;
+        return new TerrainImpactDecision(
+            true, raw, tti, lead, clearance, threshold, agl0,
+            double.IsFinite(minAgl) ? minAgl : agl0, raw ? "predicted-impact" : "clear");
+    }
+}
+
+/// <summary>
+/// Stateful wrapper around <see cref="TerrainImpactWarning"/>: short on-delay (0.15 s), release
+/// hysteresis (+1 s lead) and off-delay (0.35 s) so the big blinking Cross does not flicker on
+/// individual 4 Hz feed samples. Disabled switch clears immediately.
+/// </summary>
+public sealed class TerrainImpactMonitor
+{
+    public const double OnDelayS = 0.15;
+    public const double OffDelayS = 0.35;
+    public const double ReleaseHysteresisS = 1.0;
+
+    private double _onTime;
+    private double _offTime;
+    private string _mapId = "";
+
+    public bool Alert { get; private set; }
+    public TerrainImpactDecision Last { get; private set; }
+
+    public void Reset()
+    {
+        Alert = false;
+        Last = default;
+        _onTime = 0;
+        _offTime = 0;
+        _mapId = "";
+    }
+
+    public bool Update(TerrainImpactProfile? profile, TerrainImpactSettings settings, double dt, string? mapId = null)
+    {
+        if (!settings.Enabled)
+        {
+            Reset();
+            return false;
+        }
+        if (mapId != null && !string.Equals(_mapId, mapId, StringComparison.OrdinalIgnoreCase))
+        {
+            _mapId = mapId;
+            _onTime = 0;
+            _offTime = 0;
+        }
+        var d = TerrainImpactWarning.Evaluate(profile, settings);
+        Last = d;
+        if (dt <= 0 || !double.IsFinite(dt)) dt = 0.0;
+
+        if (!Alert)
+        {
+            _offTime = 0;
+            if (d.Valid && d.RawAlert)
+            {
+                _onTime += dt;
+                if (_onTime >= OnDelayS) { Alert = true; _onTime = 0; }
+            }
+            else
+            {
+                _onTime = 0;
+            }
+        }
+        else
+        {
+            _onTime = 0;
+            // Keep the alert while TTI is within lead + 1 s (release hysteresis).
+            bool stillClose = d.Valid && double.IsFinite(d.TtiS) && d.TtiS <= d.LeadS + ReleaseHysteresisS;
+            if (stillClose)
+            {
+                _offTime = 0;
+            }
+            else
+            {
+                _offTime += dt;
+                if (_offTime >= OffDelayS) { Alert = false; _offTime = 0; }
+            }
+        }
+        return Alert;
+    }
+}

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "variables": {
+    "terrain_impact_enabled": {
+      "type": "bool",
+      "value": "true"
+    },
+    "terrain_impact_lead_s": {
+      "type": "number",
+      "value": "8"
+    },
+    "terrain_impact_clearance_m": {
+      "type": "number",
+      "value": "50"
+    }
+  }
+}

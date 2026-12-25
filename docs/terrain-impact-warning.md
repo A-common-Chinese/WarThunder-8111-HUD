@@ -1,0 +1,122 @@
+# 地形撞击告警（Terrain Impact）
+
+2026-12-26 新增。**独立于 PULL UP / SINK RATE**，不给规避方向，只回答：沿**当前飞行矢量**直线外推，预测 AGL 是否会在用户设置的 `n` 秒内触及安全余量 Δ / 撞地。第一版只给**布局1**（`viewId = classic` 或旧转换布局名含「布局1/经典」），布局2 / FFR 暂不启用。
+
+## 1. 架构
+
+```text
+WtHud.OfflineMap（地形伴侣进程）
+  已有：TerrainStore.Sample(x,y) 双线性、map_obj 自机 x/y、/state H/TAS/Vy、/indicators compass、maps/<id>/metadata.json
+  新增：ImpactPredictor.Build(...) → 预测 AGL 曲线 → agl-feed.json 的 "impact" 字段（0.25 s × 20 s）
+        ↓（250 ms 轮询写 feed；HUD AglFeedReader 2 s 新鲜度）
+WtHud 主程序
+  AglFeedReader.ParseImpact → TerrainImpactProfile
+  TerrainImpactSettings.Load(dataDir)  ← hud-variables.json（MFD 增量页写入）
+  TerrainImpactMonitor.Update(profile, settings, dt, mapId)  → opt.TerrainImpactAlert
+  BuildRuntimeState → HudRuntimeState.TerrainImpact → HudRuntimeVariables: alert_terrain_impact
+        ↓
+官方增量 HUD 布局（extras-only overlay，按 ID 合并）
+  hud-units.json: official.terrain-impact.cross（Cross 图元，X 形，showRing=false，屏幕正中，10.5° 半长，warning-flash 快速闪烁）
+  仅当 alert_terrain_impact 为真时显示；与 alert_pullup 无关
+```
+
+### 为什么用 TAS/Vy/compass 而不是 FPM 屏幕符号
+
+- 现有 FPM 符号是座舱显示量：`fx = Aos×sign + trim`、`fy = AoA + trim`，不是世界速度矢量；
+- 预测用真实物理量：`FlightPathAngle` 的 `Vy/TAS` + 航向 `compass`：
+  - `v_h = sqrt(max(0, (TAS/3.6)^2 − Vy^2))`
+  - `x(t) = x0 + sin(ψ)·v_h·t / spanX`，`y(t) = y0 − cos(ψ)·v_h·t / spanY`（x 东、y 南；`map_coord0/1` 来自 metadata）
+  - `H(t) = H0 + Vy·t`（严格当前矢量线性外推；不假设拉杆/重力改出）
+  - `E(t) = TerrainStore.Sample(x(t), y(t))`，`AGL(t) = H(t) − E(t)`
+- `t` 取样 0.25 s、0–20 s（81 点）；航向/速度/ Vy 缺失或越界 → `impact.valid=false`，绝不造轨迹。
+
+### 预测输入数据（`tools/offline-map/ImpactPrediction.cs`）
+
+- `metadata.json` 的 `catalog.map_coord0/map_coord1` → 世界米制范围（air_afghan 4096×4096，cell 32 m，±65536 m）；缺失 → `impact.valid=false`。
+- 自机 `map_obj x/y`、`/state TAS/IAS, km/h`、`/state Vy, m/s`、`/indicators compass`。
+- 任一未来采样：位置出界 → truncate（保留已采样的曲线，`truncated=true`）；地形超出栅格 `min_m/max_m ± 250 m` 或非有限 → invalid（防错图）。
+- 与当前 AGL 一样不含树冠/建筑/桥梁；仅地形表面。其它地图的垂直基准仍需逐图用无线电高度校准（air_afghan 已验证：均值≈0 m、σ≈1.8 m、max≈10–12 m）。
+- 自检：`WtHud.OfflineMap.exe --impact-selftest`（平地下沉 TTI=5 s、爬升远离、前方山脊、东西航向、缺输入、越界截断、JSON 契约）。
+
+### `agl-feed.json` 扩展
+
+```json
+"impact": {
+  "valid": true,
+  "method": "straight-vector",
+  "dtS": 0.25,
+  "horizonS": 20.0,
+  "trackDeg": 275.0,
+  "groundSpeedMs": 271.1,
+  "truncated": false,
+  "aglM": [1462.1, 1455.4, "...81 个"],
+  "error": null
+}
+```
+
+旧 feed 没有 `impact` → `Impact=null`，不影响原有 AGL 逻辑。预测无效时 `{"valid":false,"error":"..."}`；HUD 不告警。
+
+## 2. 判定（`src/WtHud.Mfd/TerrainImpactWarning.cs`）
+
+用户设置（`hud-variables.json`，由地形 MFD 增量页写入；缺省值 = 开 / 8 s / 50 m）：
+
+| 变量 | 类型 | 默认 | 说明 |
+|---|---|---:|---|
+| `terrain_impact_enabled` | bool | `true` | 开关；关闭立即清 Cross |
+| `terrain_impact_lead_s` | number | `8` | 提前量 n（秒，2–20；与 PULL UP lead 独立） |
+| `terrain_impact_clearance_m` | number | `50` | 安全余量 Δ（米，0–300） |
+
+```text
+threshold = (AGL(0) > Δ) ? Δ : 0
+  - 正常高度：预测 AGL 先触及 Δ → 提前预警
+  - 已经低于 Δ（低空飞行）：改用真实地形接触 AGL<=0，避免低空平飞永久报警
+TTI = 第一个 t ∈ (0, n] 使 AGL(t) <= threshold（0.25 s 采样间线性插值）
+告警 = 数据有效 && TTI <= n
+```
+
+- 爬升远离 / 高平原飞 / 低空平飞 → 无穿越，不报警；低空下降或地形抬升 → 穿越并提前报警。
+- `TerrainImpactMonitor`：raw 持续 **0.15 s** 才亮；释放有 **+1 s** 提前量滞回 + **0.35 s** off-delay；换地图/关闭开关重置。
+- 只当 `liveProject` 视图为布局1（`classic` / 名称含 布局1/经典）且 `snap.InFlight` 时计算；其它布局 `opt.TerrainImpactAlert=false`。
+- 与 PULL UP 完全独立：`PullUpShouldAlert` / `opt.PullUpAlert` / `alert_pullup` 原样保留；新状态是 `opt.TerrainImpactAlert` / `HudRuntimeState.TerrainImpact` / `alert_terrain_impact`。日志独立：`地形撞击告警` / `地形撞击告警解除`（含 tti/lead/clearance/agl0/map/rule），`PULL UP` 仍用原日志。
+- 回放没有实时 impact feed → 不触发（`BuildReplayRuntimeState` 默认 false）。
+
+## 3. 官方增量 HUD 布局（extras-only overlay）
+
+目录：`configs/incremental/terrain-impact/`（随 TerrainKit 打到 `incremental/terrain-impact/`）。**不带 layout/modules**，不替换当前布局。
+
+- `hud-units.json`：`official.terrain-impact.cross`
+  - `primitive: "Cross"`，`style: "x"`，`sizeDeg: 10.5`（半长 10.5°，整 X 约 21°；1280×720 约 336 px）
+  - **`showRing: "false"`**（不要那个圈），`gapDeg: 1.2`，`lineWidth: 5.5`，`color: "#FF3B30"`，`anchor: Center`
+  - `animationId: "warning-flash"`（3.2 次/秒快速闪烁）；`visibleExpression: "alert_terrain_impact"`
+  - 无文字、无方向箭头、不做规避建议
+- `hud-features.json`：`{"custom": true}`；`hud-variables.json`：seed 上述三个默认值。
+- `WtHud.exe overlayimport <overlay 文件夹> [dataDir]`：
+  - 拒绝带 `*.hudlayout` / `*.hudmodules` 的文件夹（必须 extras-only）；
+  - `hud-units.json` 按 `units[].id` 合并：包内同 ID 覆盖，本地独有 unit 保留；重复导入幂等；
+  - `hud-variables.json` **local-first**：只补缺失，不覆盖用户已改的 n/Δ/开关；
+  - `hud-features.json` 合并并强制 `features.custom=true`（1.0 同步进 `hud-bus.json`）；
+  - 导入前备份到 `data\backup-overlay-YYYYMMDD-HHMMSS\`；
+  - 不碰 `hud-layout.hudlayout` / `hud-modules.hudmodules`。
+- 安装：`terrain_pool.py mfd --install`（以及 `first-run`）在 MFD `mfdimport` 成功后**默认一并** `overlayimport` 官方增量；`--no-overlay` 可跳过；若手工安装：`WtHud.exe overlayimport "<kit>\incremental\terrain-impact" "<data>"`。
+
+## 4. 地形 MFD 增量页（`terrain_pool.py` 生成，随 TerrainKit）
+
+`build_mfd_document` 在「地形地图」页追加：
+
+- `地形撞击告警`（Toggle → `terrain_impact_enabled`）
+- `预测提前量 n`（Number，2–20，步长 1，单位 s → `terrain_impact_lead_s`）
+- `安全余量 Δ`（Number，0–300，步长 5，单位 m → `terrain_impact_clearance_m`）
+
+`_ensure_terrain_map_var` 同时 seed `terrain_map=auto` 与 `terrain_impact_*` 默认值（不覆盖已有值）。MFD 用户 binding 用已有 `Toggle` / `Number` 工厂写 `hud-variables.json`；`mfdpreview ... terrain` 可看到三行。
+
+## 5. 验证记录（2026-12-26）
+
+- `WtHud.OfflineMap.exe --impact-selftest`：10/10 PASS（含 TTI、山脊、东西航向、缺输入、截断、JSON）。
+- 真实 `air_afghan` 栅格 + stub 8111（H=3000 m、TAS=980 km/h、Vy=-25 m/s、compass=275°、x=0.466594、y=0.753252）：`--once` 输出 `impact.valid=true`，81 点，dt=0.25，horizon=20，track=275，gs=271.1 m/s；AGL 由 1462.1 → 983.8 m。
+- `WtHud.exe selftest`：**1026 PASS / 0 FAIL**；新增 impact-feed 解析、settings 默认/覆盖/clamp、纯决策（TTI=5/lead、低空平飞/下降、爬升、禁用、无效）、monitor（0.15/+1/0.35 s、关闭立即清）、runtime 变量独立、官方 Cross 单元（4 条 X 臂、无 Circle、居中、>280 px、warning-flash on/off、仅 alert_terrain_impact 显示）、overlay 合并幂等/本地保留/不动布局。
+- `terrain_pool.py mfd --install` 临时数据 + 实际 `wt-hud-test/data`：MFD rows/bindings 合并成功，vars seed，overlay 合并 1 unit，`custom=true`，`backup-mfd-*` / `backup-overlay-*` 生成。
+- `mfdpreview`：「地形地图」页可见 地形撞击告警 开 / 预测提前量 n 8 s / 安全余量 Δ 50 m。
+- `enginepreview` 官方 overlay：`WT_PREVIEW_TERRAIN_IMPACT=1`、`WT_PREVIEW_ANIM_TIME=0.1` → 4 prims（大红 X、无圈、居中）；`0.4` → 0 prims（闪烁灭）；alert=false → 0 prims。截图：`docs/screenshots/terrain-impact-cross-on.png`、`mfd-terrain-impact-settings.png`。
+- **自定义 unit 校验允许运行时变量**：`HudUnitDocument.Validate` 自动把 `HudRuntimeVariables.Names`（含 `alert_terrain_impact`）与时钟变量加入允许字段，`HudCustomFeatureLoader` 加载 `hud-units.json` 不再报「未知字段: alert_terrain_impact」；编辑器/engineinstall/overlayimport 同样受益。
+- **实机 live overlay 冒烟**（临时 data，stub 8111，`WTHUD_DATA_DIR` 指向临时 data，持续刷新 `agl-feed.json`：H=2800 m、AGL 100→0 m/10 s、lead 8 s、Δ 50 m）：`classic=True inflight=True feedValid=True impact=valid enabled=True` → 0.15 s 后 `alert=True`；`wthud-overlay.log` 出现独立日志 `tti=5.0 lead=8.0 clearance=50 agl0=100 map=air_afghan rule=predicted-impact 地形撞击告警`，无 custom feature 加载错误、无 PULL UP 混淆。可选诊断 `WTHUD_DEBUG_TERRAIN_IMPACT=1` 在 stderr 每 0.5 s 打印地形撞击判定；当 AGL 曲线不穿越阈值（如 300→250 m 只到 250 m）时 `raw=False`，不告警——符合数学预期。
+- 说明：`WtHud.OfflineMap.exe` 已重新单文件发布（64.5 MB）并部署 `wt-hud-test`；`wt-hud-test/terrain-kit/` 已同步地形 MFD 脚本、overlay、新的 mfd-terrain.json。

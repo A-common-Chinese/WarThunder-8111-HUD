@@ -4,6 +4,7 @@
 
 using System.Globalization;
 using System.Text.Json;
+using WtHud.Hud;
 
 namespace WtHud.Telemetry;
 
@@ -14,7 +15,8 @@ public sealed record AglFeedSample(
     string MapId,
     string Aircraft,
     double? TerrainElevationM,
-    double? TerrainAglM);
+    double? TerrainAglM,
+    TerrainImpactProfile? Impact = null);
 
 /// <summary>
 /// Reads the optional offline-map module's local feed file (<c>agl-feed.json</c> in the WtHud
@@ -110,9 +112,47 @@ public sealed class AglFeedReader : IDisposable
             if (string.IsNullOrWhiteSpace(mapId)) return new AglFeedSample(false, DateTime.UtcNow, "", "", null, null);
             if (agl is double a && (a < 0 || a > 50000)) return new AglFeedSample(false, DateTime.UtcNow, "", "", null, null);
             if (elev is double e && (e < -12000 || e > 12000)) return new AglFeedSample(false, DateTime.UtcNow, "", "", null, null);
-            return new AglFeedSample(true, updated, mapId, aircraft, elev, agl);
+            return new AglFeedSample(true, updated, mapId, aircraft, elev, agl, ParseImpact(r));
         }
         catch (JsonException) { return null; }
+    }
+
+    /// <summary>
+    /// Parse the optional forward-impact profile written by WtHud.OfflineMap:
+    /// <c>{"impact":{"valid":true,"dtS":0.25,"aglM":[...],...}}</c>.  Missing / malformed /
+    /// invalid means "no prediction" (never a fabricated alert).
+    /// </summary>
+    internal static TerrainImpactProfile? ParseImpact(JsonElement root)
+    {
+        if (!root.TryGetProperty("impact", out var it) || it.ValueKind != JsonValueKind.Object) return null;
+        bool valid = it.TryGetProperty("valid", out var vv) && vv.ValueKind == JsonValueKind.True;
+        string error = it.TryGetProperty("error", out var er) && er.ValueKind == JsonValueKind.String
+            ? er.GetString() ?? "" : "";
+        if (!valid) return new TerrainImpactProfile { Valid = false, Error = error };
+        if (!it.TryGetProperty("dtS", out var dtv) || !dtv.TryGetDouble(out double dt) || !double.IsFinite(dt) || dt < 0.05 || dt > 2.0)
+            return new TerrainImpactProfile { Valid = false, Error = "bad dtS" };
+        if (!it.TryGetProperty("aglM", out var arr) || arr.ValueKind != JsonValueKind.Array) return null;
+        int len = arr.GetArrayLength();
+        if (len < 2 || len > 400) return new TerrainImpactProfile { Valid = false, Error = "bad aglM length" };
+        var agl = new double[len];
+        for (int i = 0; i < len; i++)
+        {
+            if (!arr[i].TryGetDouble(out double a) || !double.IsFinite(a) || a < -5000 || a > 60000)
+                return new TerrainImpactProfile { Valid = false, Error = "bad aglM sample" };
+            agl[i] = a;
+        }
+        double? track = it.TryGetProperty("trackDeg", out var td) && td.TryGetDouble(out double tdv) && double.IsFinite(tdv) ? tdv : null;
+        double? gs = it.TryGetProperty("groundSpeedMs", out var gd) && gd.TryGetDouble(out double gdv) && double.IsFinite(gdv) ? gdv : null;
+        double horizon = it.TryGetProperty("horizonS", out var hv) && hv.TryGetDouble(out double hdv) && double.IsFinite(hdv)
+            ? hdv : (len - 1) * dt;
+        bool truncated = it.TryGetProperty("truncated", out var trv) && trv.ValueKind == JsonValueKind.True;
+        string method = it.TryGetProperty("method", out var mv) && mv.ValueKind == JsonValueKind.String
+            ? mv.GetString() ?? "straight-vector" : "straight-vector";
+        return new TerrainImpactProfile
+        {
+            Valid = true, Method = method, DtS = dt, HorizonS = horizon,
+            TrackDeg = track, GroundSpeedMs = gs, Truncated = truncated, AglM = agl,
+        };
     }
 
     private static double? ReadNullableNumber(JsonElement r, string name)

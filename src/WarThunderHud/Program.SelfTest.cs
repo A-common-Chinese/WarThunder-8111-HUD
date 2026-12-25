@@ -8160,6 +8160,7 @@ public static partial class Program
         }
 
         RunOverspeedWarningSelfTests();
+        RunTerrainImpactSelfTests();
         Console.WriteLine("selftest done");
         return Environment.ExitCode;
     }
@@ -8309,6 +8310,218 @@ public static partial class Program
         Check("iasAccel: expression evaluates from snapshot",
             Near(HudExpression.CompileCached("iasAccel * 3.6")
                 .Evaluate(new HudEvalContext { Snapshot = new TelemetrySnapshot { IasAccelMs2 = 2.5 } }).AsNumber(), 9.0));
+    }
+
+    /// <summary>
+    /// Terrain-impact prediction feed / decision / monitor / official incremental Cross overlay.
+    /// </summary>
+    private static void RunTerrainImpactSelfTests()
+    {
+        static bool Near(double a, double b, double eps = 1e-6) => Math.Abs(a - b) < eps;
+        static TerrainImpactProfile Profile(double[] agl, double dt = 0.25) => new()
+        {
+            Valid = true, DtS = dt, HorizonS = (agl.Length - 1) * dt, AglM = agl,
+        };
+        static double[] Curve(Func<double, double> f, int n = 81, double dt = 0.25)
+        {
+            var a = new double[n];
+            for (int i = 0; i < n; i++) a[i] = f(i * dt);
+            return a;
+        }
+
+        // ---- feed parsing: optional "impact" object ----
+        var feedImpact = AglFeedReader.ParseSample("""
+        {"schema":1,"valid":true,"updatedUtc":"2026-12-26T02:00:00Z","mapId":"air_afghan",
+         "aircraft":"f_16c_block_52_aesa","x":0.5,"y":0.5,"heightM":600,
+         "terrainElevationM":300,"terrainAglM":300,"radioAltM":null,"source":"terrain",
+         "impact":{"valid":true,"method":"straight-vector","dtS":0.25,"horizonS":20,"trackDeg":275,
+                   "groundSpeedMs":250,"aglM":[300,290,280,270,260,250,240,230,220,210]}}
+        """);
+        Check("impact-feed: impact profile parsed with AGL curve",
+            feedImpact is { Valid: true, Impact: { Valid: true } } fif && fif.Impact!.AglM.Length == 10
+            && Near(fif.Impact.AglM[0], 300) && Near(fif.Impact.DtS, 0.25)
+            && fif.Impact.TrackDeg is double td && Near(td, 275));
+        var feedImpactBad = AglFeedReader.ParseSample("""
+        {"valid":true,"updatedUtc":"2026-12-26T02:00:00Z","mapId":"air_afghan","terrainAglM":300,
+         "impact":{"valid":false,"error":"no heading"}}
+        """);
+        Check("impact-feed: invalid prediction is carried as invalid, never an alert",
+            feedImpactBad is { Impact: { Valid: false } } && feedImpactBad.Impact!.Error == "no heading");
+        var feedOld = AglFeedReader.ParseSample("""
+        {"valid":true,"updatedUtc":"2026-12-26T02:00:00Z","mapId":"air_afghan","terrainAglM":300}
+        """);
+        Check("impact-feed: old feed without impact still parses (Impact null)", feedOld is { Valid: true, Impact: null });
+
+        // ---- settings from hud-variables.json (defaults / overrides / clamps / switch) ----
+        string tmp = Path.Combine(Path.GetTempPath(), "wthud-impact-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(tmp);
+            TerrainImpactSettings.ResetCache();
+            var dflt = TerrainImpactSettings.Load(tmp);
+            Check("impact-settings: defaults on / lead 8 / clearance 50",
+                dflt.Enabled && Near(dflt.LeadS, 8) && Near(dflt.ClearanceM, 50));
+            File.WriteAllText(Path.Combine(tmp, "hud-variables.json"),
+                """{"schemaVersion":1,"variables":{"terrain_impact_enabled":{"type":"bool","value":"false"},"terrain_impact_lead_s":{"type":"number","value":"12"},"terrain_impact_clearance_m":{"type":"number","value":"35"}}}""");
+            TerrainImpactSettings.ResetCache();
+            var custom = TerrainImpactSettings.Load(tmp);
+            Check("impact-settings: MFD variables override defaults",
+                !custom.Enabled && Near(custom.LeadS, 12) && Near(custom.ClearanceM, 35));
+            File.WriteAllText(Path.Combine(tmp, "hud-variables.json"),
+                """{"schemaVersion":1,"variables":{"terrain_impact_lead_s":{"type":"number","value":"99"},"terrain_impact_clearance_m":{"type":"number","value":"999"}}}""");
+            TerrainImpactSettings.ResetCache();
+            var clamped = TerrainImpactSettings.Load(tmp);
+            Check("impact-settings: n clamped to 20 s, clearance to 300 m",
+                clamped.Enabled && Near(clamped.LeadS, 20) && Near(clamped.ClearanceM, 300));
+        }
+        finally
+        {
+            try { Directory.Delete(tmp, recursive: true); } catch { }
+            TerrainImpactSettings.ResetCache();
+        }
+
+        // ---- pure decision ----
+        var s8 = new TerrainImpactSettings(true, 8, 50);
+        var flatDown = Profile(Curve(t => 100 - 10 * t));          // AGL reaches 50 at t=5 s
+        var d5 = TerrainImpactWarning.Evaluate(flatDown, s8);
+        Check("impact-math: AGL 100→50 across 5 s => TTI 5.0, alert with lead 8",
+            d5.Valid && d5.RawAlert && Near(d5.TtiS, 5.0) && Near(d5.ThresholdM, 50) && Near(d5.CurrentAglM, 100));
+        var dLead45 = TerrainImpactWarning.Evaluate(flatDown, new TerrainImpactSettings(true, 4.5, 50));
+        Check("impact-math: TTI 5 > lead 4.5 => no alert (TTI still reported for hysteresis)",
+            dLead45.Valid && !dLead45.RawAlert && Near(dLead45.TtiS, 5.0));
+        var flatLow = Profile(Curve(_ => 20, 33));
+        Check("impact-math: already below clearance on flat terrain => no permanent alert",
+            !TerrainImpactWarning.Evaluate(flatLow, s8).RawAlert);
+        var lowDown = Profile(Curve(t => 20 - 10 * t, 33));        // low-level descent, hits 0 at t=2 s
+        var dLow = TerrainImpactWarning.Evaluate(lowDown, s8);
+        Check("impact-math: already low + descending => physical-contact TTI 2.0 s",
+            dLow.Valid && dLow.RawAlert && Near(dLow.TtiS, 2.0) && Near(dLow.ThresholdM, 0));
+        var lowClimb = Profile(Curve(t => 20 + 5 * t, 33));
+        Check("impact-math: already low but climbing away => no alert",
+            !TerrainImpactWarning.Evaluate(lowClimb, s8).RawAlert);
+        Check("impact-math: high flat terrain => no alert",
+            !TerrainImpactWarning.Evaluate(Profile(Curve(_ => 300, 33)), s8).RawAlert);
+        Check("impact-math: disabled switch / null / invalid profile => no alert",
+            !TerrainImpactWarning.Evaluate(flatDown, new TerrainImpactSettings(false, 8, 50)).RawAlert
+            && !TerrainImpactWarning.Evaluate(null, s8).RawAlert
+            && !TerrainImpactWarning.Evaluate(new TerrainImpactProfile { Valid = false }, s8).RawAlert);
+
+        // ---- monitor: 0.15 s on-delay, +1 s release hysteresis, 0.35 s off-delay, immediate off ----
+        var mon = new TerrainImpactMonitor();
+        Check("impact-monitor: 0.10 s below on-delay does not alert", !mon.Update(flatDown, s8, 0.10));
+        Check("impact-monitor: sustained 0.15 s alerts", mon.Update(flatDown, s8, 0.10));
+        var sLead4 = new TerrainImpactSettings(true, 4, 50);
+        Check("impact-monitor: +1 s hysteresis keeps alert at TTI 5 with lead 4", mon.Update(flatDown, sLead4, 0.5));
+        var flat6 = Profile(Curve(t => 100 - (50.0 / 6.0) * t));   // AGL 100→50 at t=6 s
+        Check("impact-monitor: TTI 6 with lead 4 stays for 0.30 s off-delay", mon.Update(flat6, sLead4, 0.30));
+        Check("impact-monitor: clears after 0.35 s beyond hysteresis", !mon.Update(flat6, sLead4, 0.10));
+        mon.Update(flatDown, s8, 0.5);
+        Check("impact-monitor: switch off clears immediately", !mon.Update(flatDown, new TerrainImpactSettings(false, 8, 50), 0.1));
+
+        // ---- runtime variable separate from PULL UP ----
+        var rtImpact = HudRuntimeVariables.Create(HudClockVariables.Create(), new HudRuntimeState { TerrainImpact = true });
+        var rtPull = HudRuntimeVariables.Create(HudClockVariables.Create(), new HudRuntimeState { PullUp = true });
+        Check("runtime: alert_terrain_impact is a separate runtime bool from alert_pullup",
+            HudRuntimeVariables.Contains("alert_terrain_impact")
+            && rtImpact["alert_terrain_impact"].AsBool() && !rtImpact["alert_pullup"].AsBool()
+            && rtPull["alert_pullup"].AsBool() && !rtPull["alert_terrain_impact"].AsBool());
+
+        // ---- official incremental Cross overlay: X, big, ringless, centered, blinking, gated ----
+        string? overlayPath = new[]
+        {
+            Path.Combine(AppContext.BaseDirectory, "configs", "incremental", "terrain-impact", "hud-units.json"),
+            Path.Combine(Environment.CurrentDirectory, "configs", "incremental", "terrain-impact", "hud-units.json"),
+        }.FirstOrDefault(File.Exists);
+        HudUnitDocument? overlayDoc = overlayPath is not null ? HudUnitDocument.Load(overlayPath) : null;
+        if (overlayDoc is null)
+        {
+            overlayDoc = HudUnitDocument.FromJson("""
+            {"schemaVersion":1,"id":"official.terrain-impact","units":[{"id":"official.terrain-impact.cross",
+             "source":"official.terrain-impact","role":"Alert","primitive":"Cross","placement":{"anchor":"Center","visibleInAim":true},
+             "animationId":"warning-flash","visible":true,"color":"#FF3B30",
+             "data":{"sizeDeg":"10.5","style":"x","gapDeg":"1.2","lineWidth":"5.5","showRing":"false","visibleExpression":"alert_terrain_impact"}}]}
+            """);
+        }
+        var extra = new HashSet<string>(HudRuntimeVariables.Names, StringComparer.OrdinalIgnoreCase);
+        var overlayErrors = overlayDoc!.Validate(extra);
+        var unitRec = overlayDoc.Units.FirstOrDefault(u => u.Id == "official.terrain-impact.cross");
+        Check("overlay: official unit validates (Cross, x, ring off, big, warning-flash, runtime-gated)",
+            overlayErrors.Count == 0 && unitRec is not null
+            && overlayDoc.Validate().Count == 0
+            && unitRec.Primitive == HudUnitPrimitive.Cross && unitRec.AnimationId == "warning-flash"
+            && unitRec.Data.TryGetValue("showRing", out var ring) && ring == "false"
+            && unitRec.Data.TryGetValue("style", out var st) && st == "x"
+            && unitRec.Data.TryGetValue("sizeDeg", out var sd) && double.TryParse(sd, NumberStyles.Any, CultureInfo.InvariantCulture, out var sizeV) && sizeV >= 9.0
+            && unitRec.Data.TryGetValue("visibleExpression", out var ve) && ve == "alert_terrain_impact");
+
+        List<HudPrim> PresentCross(bool impact, bool pullUp, double t)
+        {
+            var prims = new List<HudPrim>();
+            new HudPresentationLayer().Present(overlayDoc!.Units.Select(u => u.ToUnit()), new HudPresentationContext
+            {
+                WidthPx = 1280, HeightPx = 720, PxPerDeg = 16,
+                AnimationTimeSeconds = t,
+                Eval = new HudEvalContext
+                {
+                    Snapshot = new TelemetrySnapshot { Valid = true },
+                    Variables = HudRuntimeVariables.Create(HudClockVariables.Create(),
+                        new HudRuntimeState { TerrainImpact = impact, PullUp = pullUp }),
+                },
+            }, prims);
+            return prims;
+        }
+        var on = PresentCross(true, false, 0.1);    // warning-flash speed 3.2: t=0.1 -> on
+        var off = PresentCross(true, false, 0.4);   // t=0.4 -> off
+        var pullOnly = PresentCross(false, true, 0.1);
+        var idle = PresentCross(false, false, 0.1);
+        double minX = on.Count > 0 ? on.Min(p => p.Points.Min(pt => pt.X)) : 0;
+        double maxX = on.Count > 0 ? on.Max(p => p.Points.Max(pt => pt.X)) : 0;
+        double minY = on.Count > 0 ? on.Min(p => p.Points.Min(pt => pt.Y)) : 0;
+        double maxY = on.Count > 0 ? on.Max(p => p.Points.Max(pt => pt.Y)) : 0;
+        Check("overlay: Cross = 4 X arms, NO ring/circle, big & centered; blinking & gated by alert_terrain_impact",
+            on.Count == 4 && on.All(p => p.Kind == HudPrimKind.Line && p.Color.A > 200)
+            && off.Count == 0 && pullOnly.Count == 0 && idle.Count == 0
+            && (maxX - minX) > 280 && (maxY - minY) > 280
+            && minX < 510 && maxX > 770 && minY < 230 && maxY > 490);
+
+        // ---- official incremental overlay merge: extras-only, by ID, local-first variables, idempotent ----
+        string mergeTmp = Path.Combine(Path.GetTempPath(), "wthud-overlay-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            string src = Path.Combine(mergeTmp, "src");
+            string data = Path.Combine(mergeTmp, "data");
+            Directory.CreateDirectory(src);
+            Directory.CreateDirectory(data);
+            File.WriteAllText(Path.Combine(src, "hud-units.json"), overlayDoc!.ToJson());
+            File.WriteAllText(Path.Combine(src, "hud-variables.json"),
+                """{"schemaVersion":1,"variables":{"terrain_impact_enabled":{"type":"bool","value":"true"},"terrain_impact_lead_s":{"type":"number","value":"8"},"terrain_impact_clearance_m":{"type":"number","value":"50"}}}""");
+            File.WriteAllText(Path.Combine(src, "hud-features.json"), """{"schemaVersion":1,"features":{"custom":true}}""");
+            File.WriteAllText(Path.Combine(data, "hud-units.json"),
+                """{"schemaVersion":1,"id":"user.custom","units":[{"id":"user.keep","source":"user","role":"Marker","primitive":"Cross","placement":{"anchor":"Center"},"visible":true,"data":{"sizeDeg":"1","style":"x"}}]}""");
+            File.WriteAllText(Path.Combine(data, "hud-variables.json"),
+                """{"schemaVersion":1,"variables":{"terrain_impact_lead_s":{"type":"number","value":"12"},"user_keep":{"type":"text","value":"keep"}}}""");
+            File.WriteAllText(Path.Combine(data, "hud-layout.hudlayout"), "{ \"sentinel\": \"layout untouched\" }");
+            string layoutBefore = File.ReadAllText(Path.Combine(data, "hud-layout.hudlayout"));
+            int orc1 = OverlayImport(new[] { "overlayimport", src, data });
+            int orc2 = OverlayImport(new[] { "overlayimport", src, data });
+            var ou = HudUnitDocument.Load(Path.Combine(data, "hud-units.json"));
+            var ov = HudVariableStore.Load(data);
+            var ob = WtHud.Bus.HudControlBus.LoadOrCreate(data);
+            bool customOn = ob.Controls.TryGetValue("custom", out var cc) && cc.Value?.GetValue<bool>() == true;
+            Check("overlay merge: units by id (local kept, official added once), vars local-first, custom on, layout untouched",
+                orc1 == 0 && orc2 == 0 && ou is not null
+                && ou.Units.Select(u => u.Id).OrderBy(x => x).SequenceEqual(new[] { "official.terrain-impact.cross", "user.keep" })
+                && ov.GetValue("terrain_impact_lead_s").AsNumber() == 12
+                && ov.GetValue("user_keep").AsText() == "keep"
+                && ov.GetValue("terrain_impact_clearance_m").AsNumber() == 50
+                && customOn
+                && File.ReadAllText(Path.Combine(data, "hud-layout.hudlayout")) == layoutBefore
+                && Directory.GetDirectories(data, "backup-overlay-*").Length >= 1);
+        }
+        finally
+        {
+            try { Directory.Delete(mergeTmp, recursive: true); } catch { }
+        }
     }
 
     private sealed class SelfTestHudFeature : IHudFeature

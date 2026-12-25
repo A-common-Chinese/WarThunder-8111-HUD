@@ -17,6 +17,8 @@ public sealed class HudRuntimeState
     public double StallLevel { get; init; }
     public bool PullUp { get; init; }
     public bool SinkRate { get; init; }
+    /// <summary>Terrain-impact prediction alert (OfflineMap forward AGL curve; separate from PullUp).</summary>
+    public bool TerrainImpact { get; init; }
     public bool Bingo { get; init; }
     public bool AoaWarn { get; init; }
     public bool GearDown { get; init; }
@@ -48,6 +50,7 @@ public static class HudRuntimeVariables
     private static readonly HashSet<string> ReservedNames = new(StringComparer.OrdinalIgnoreCase)
     {
         "alert_overspeed", "alert_stall", "alert_stall_level", "alert_pullup", "alert_sinkrate",
+        "alert_terrain_impact",
         "alert_bingo", "alert_aoa", "alert_edge", "alert_notice_warn",
         "gear_down", "gear_transit", "flaps_down", "flaps_transit",
         "airbrake_out", "airbrake_transit",
@@ -93,6 +96,7 @@ public static class HudRuntimeVariables
         Text("fuel_time_text", state.FuelTimeText);
         Bool("alert_pullup", state.PullUp);
         Bool("alert_sinkrate", state.SinkRate);
+        Bool("alert_terrain_impact", state.TerrainImpact);
         Bool("alert_bingo", state.Bingo);
         Bool("alert_aoa", state.AoaWarn);
         Bool("alert_edge", state.EdgeWarning);

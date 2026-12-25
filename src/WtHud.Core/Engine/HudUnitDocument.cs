@@ -41,7 +41,15 @@ public sealed class HudUnitDocument
         if (SchemaVersion != 1) errors.Add("unsupported schemaVersion: " + SchemaVersion);
         if (Units.Count > 1024) errors.Add("too many units: " + Units.Count);
         var ids = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var unit in Units) ValidateUnit(unit, 0, ids, errors, extraFields);
+        // Runtime alert/status booleans (alert_terrain_impact, alert_pullup, ...) and clock
+        // variables are always valid expression fields for custom units, independent of what
+        // user variables happen to exist in hud-variables.json.
+        var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (extraFields is not null)
+            foreach (var field in extraFields) allowed.Add(field);
+        foreach (var name in HudRuntimeVariables.Names) allowed.Add(name);
+        foreach (var name in HudClockVariables.Create().Keys) allowed.Add(name);
+        foreach (var unit in Units) ValidateUnit(unit, 0, ids, errors, allowed);
         return errors;
     }
 

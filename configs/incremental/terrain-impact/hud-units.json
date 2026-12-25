@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "id": "official.terrain-impact",
+  "name": "官方增量 · 地形撞击告警（布局1）",
+  "author": "WtHud",
+  "version": "1.0",
+  "description": "官方增量 HUD 布局（extras-only，按 units[].id 合并）：地形撞击告警的大 Cross。X 形、无圆环、屏幕正中、快速闪烁；仅在 alert_terrain_impact 为真时显示。与 PULL UP 完全独立。",
+  "units": [
+    {
+      "id": "official.terrain-impact.cross",
+      "source": "official.terrain-impact",
+      "role": "Alert",
+      "primitive": "Cross",
+      "placement": {
+        "anchor": "Center",
+        "offsetXDeg": 0,
+        "offsetYDeg": 0,
+        "scale": 1,
+        "widthDeg": 0,
+        "heightDeg": 0,
+        "visibleInAim": true,
+        "aimOffsetXDeg": 0,
+        "aimOffsetYDeg": 0,
+        "aimScale": 1
+      },
+      "text": "",
+      "styleId": "",
+      "animationId": "warning-flash",
+      "visible": true,
+      "color": "#FF3B30",
+      "data": {
+        "sizeDeg": "10.5",
+        "style": "x",
+        "gapDeg": "1.2",
+        "lineWidth": "5.5",
+        "showRing": "false",
+        "visibleExpression": "alert_terrain_impact"
+      },
+      "children": []
+    }
+  ]
+}

@@ -39,6 +39,7 @@ internal static class Program
             Console.WriteLine(Options.Help);
             return 0;
         }
+        if (opts.ImpactSelfTest) return ImpactSelfTest.Run();
         var log = new Log(opts.LogPath, opts.Verbose);
         try
         {
@@ -298,6 +299,8 @@ internal sealed class AglSample
     public double? TerrainAglM { get; set; }
     public double? RadioAltM { get; set; }
     public string? Error { get; set; }
+    /// <summary>Forward terrain-impact prediction curve (straight current flight vector).</summary>
+    public ImpactProfile? Impact { get; set; }
 
     public static AglSample Invalid(string mapId, string error, string aircraft = "", double? radioAlt = null) => new()
     {
@@ -312,6 +315,7 @@ internal sealed class Options
     public string ApiUrl = "http://127.0.0.1:8111";
     public int IntervalMs = 250;
     public bool Once, Verbose, ShowHelp, List, NoConvert, NoHotkey;
+    public bool ImpactSelfTest;
 
     public const string Help = """
 WtHud.OfflineMap — optional offline-map companion (terrain-derived AGL feed for WtHud)
@@ -382,6 +386,7 @@ First-run conversion (TerrainKit; NOT inside a battle):
                 case "--interval": if (int.TryParse(Next(), out int ms) && ms >= 50) o.IntervalMs = ms; break;
                 case "--once": o.Once = true; break;
                 case "--list": o.List = true; break;
+                case "--impact-selftest": o.ImpactSelfTest = true; break;
                 case "--no-convert": o.NoConvert = true; break;
                 case "--no-hotkey": o.NoHotkey = true; break;
                 case "--parent-pid": if (int.TryParse(Next(), out int pp) && pp > 0) o.ParentPid = pp; break;
@@ -435,6 +440,15 @@ internal sealed class TerrainStore
     public string FilePath { get; private init; } = "";
     public double? MinM { get; private init; }
     public double? MaxM { get; private init; }
+    public double? MinXM { get; private init; }
+    public double? MinYM { get; private init; }
+    public double? MaxXM { get; private init; }
+    public double? MaxYM { get; private init; }
+    public bool HasWorldBounds =>
+        MinXM is double x0 && MaxXM is double x1 && MinYM is double y0 && MaxYM is double y1
+        && x1 > x0 && y1 > y0;
+    public double SpanXM => HasWorldBounds ? MaxXM!.Value - MinXM!.Value : 0;
+    public double SpanYM => HasWorldBounds ? MaxYM!.Value - MinYM!.Value : 0;
     private short[] _data = Array.Empty<short>();
 
     public static TerrainStore Load(string root, string mapId, Log log)
@@ -465,7 +479,27 @@ internal sealed class TerrainStore
         Buffer.BlockCopy(bytes, 0, shorts, 0, bytes.Length);
         double? minM = output.TryGetProperty("minimum_m", out var mn) && mn.TryGetDouble(out var mnd) && double.IsFinite(mnd) ? mnd : null;
         double? maxM = output.TryGetProperty("maximum_m", out var mx) && mx.TryGetDouble(out var mxd) && double.IsFinite(mxd) ? mxd : null;
-        return new TerrainStore { MapId = mapId, Width = w, Height = h, FilePath = dataPath, MinM = minM, MaxM = maxM, _data = shorts };
+        // catalog.map_coord0/map_coord1: world extents in metres (e.g. -65536..65536 for
+        // air_afghan). Needed to project the current velocity vector into normalized x/y.
+        double? minX = null, minY = null, maxX = null, maxY = null;
+        if (r.TryGetProperty("catalog", out var cat) && cat.ValueKind == JsonValueKind.Object)
+        {
+            double?[]? Pair(string name)
+            {
+                if (!cat.TryGetProperty(name, out var arr) || arr.ValueKind != JsonValueKind.Array || arr.GetArrayLength() < 2)
+                    return null;
+                if (!arr[0].TryGetDouble(out var a) || !arr[1].TryGetDouble(out var b)
+                    || !double.IsFinite(a) || !double.IsFinite(b)) return null;
+                return new double?[] { a, b };
+            }
+            if (Pair("map_coord0") is { } c0) { minX = c0[0]; minY = c0[1]; }
+            if (Pair("map_coord1") is { } c1) { maxX = c1[0]; maxY = c1[1]; }
+        }
+        return new TerrainStore
+        {
+            MapId = mapId, Width = w, Height = h, FilePath = dataPath, MinM = minM, MaxM = maxM,
+            MinXM = minX, MinYM = minY, MaxXM = maxX, MaxYM = maxY, _data = shorts,
+        };
     }
 
     /// <summary>

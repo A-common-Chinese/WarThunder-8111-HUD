@@ -101,6 +101,8 @@ public static partial class Program
                 return EngineExport(args);
             case "engineinstall":
                 return EngineInstall(args);
+            case "overlayimport":
+                return OverlayImport(args);
             case "enginevalidate":
                 return EngineValidate(args);
             case "mfdpageexport":
@@ -2556,6 +2558,34 @@ public static partial class Program
             bool pullUpNow = pullUpSince != 0 && alertTicks - pullUpSince > 250;
             bool sinkNow = sinkRateSince != 0 && alertTicks - sinkRateSince > 1000;
 
+            // TERRAIN IMPACT: independent from PULL UP. OfflineMap predicts AGL along the current
+            // flight vector; here we apply the MFD variables (switch, lead n, clearance Δ) and
+            // debounce. Layout1 (ViewId=classic) only for now; the official incremental HUD
+            // overlay's Cross unit reads alert_terrain_impact (never alert_pullup).
+            var impactSettings = WtHud.Hud.TerrainImpactSettings.Load(WtHud.AppPaths.DataDirectory);
+            // Layout1 = classic view: viewId "classic" in the official style; older converted
+            // layout1 projects have no viewId but carry the name "布局1" / "经典".
+            string layoutView = liveProject?.Layout.ViewId ?? "";
+            string layoutName = liveProject?.Layout.Name ?? "";
+            bool classicLayout = string.Equals(layoutView, "classic", StringComparison.OrdinalIgnoreCase)
+                                 || (string.IsNullOrWhiteSpace(layoutView)
+                                     && (layoutName.Contains("布局1") || layoutName.Contains("经典")));
+            double impactDt = terrainImpactLastMs > 0
+                ? Math.Clamp((alertTicks - terrainImpactLastMs) / 1000.0, 0.0, 0.5) : 0.1;
+            terrainImpactLastMs = alertTicks;
+            bool impactNow;
+            if (classicLayout && snap.InFlight)
+            {
+                var impactProfile = aglFeedNow is { Valid: true } impactFeed ? impactFeed.Impact : null;
+                impactNow = terrainImpactMonitor.Update(impactProfile, impactSettings, impactDt,
+                    aglFeedNow is { Valid: true } impactFeed2 ? impactFeed2.MapId : null);
+            }
+            else
+            {
+                terrainImpactMonitor.Reset();
+                impactNow = false;
+            }
+
             if (pullUpNow != opt.PullUpAlert)
                 Log.Info(pullUpNow ? "PULL UP 地形告警" : "PULL UP 告警解除",
                     ("agl", Log.Num(ralt, "F0")), ("src", snap.AglSource ?? "none"),
@@ -2564,7 +2594,28 @@ public static partial class Program
                 Log.Info(sinkNow ? "下沉率告警开启" : "下沉率告警关闭",
                     ("sinkRate", Log.Num(sinkThr, "F0")), ("agl", Log.Num(ralt, "F0")),
                     ("src", snap.AglSource ?? "none"), ("vy", Log.Num(snap.VyMs, "F0")));
+            if (impactNow != opt.TerrainImpactAlert)
+            {
+                var impactDecision = terrainImpactMonitor.Last;
+                Log.Info(impactNow ? "地形撞击告警" : "地形撞击告警解除",
+                    ("tti", Log.Num(double.IsFinite(impactDecision.TtiS) ? impactDecision.TtiS : -1, "F1")),
+                    ("lead", Log.Num(impactSettings.LeadS, "F1")),
+                    ("clearance", Log.Num(impactSettings.ClearanceM, "F0")),
+                    ("agl0", Log.Num(impactDecision.CurrentAglM, "F0")),
+                    ("map", aglFeedNow?.MapId ?? ""), ("rule", impactDecision.Reason));
+            }
 
+            opt.TerrainImpactAlert = impactNow;
+            if (Environment.GetEnvironmentVariable("WTHUD_DEBUG_TERRAIN_IMPACT") == "1"
+                && alertTicks / 500 != terrainImpactDebugTicks)
+            {
+                terrainImpactDebugTicks = alertTicks / 500;
+                var dbgDec = terrainImpactMonitor.Last;
+                Console.Error.WriteLine($"[terrain-impact] classic={classicLayout} view='{layoutView}' name='{layoutName}' inflight={snap.InFlight} "
+                    + $"feedValid={aglFeedNow is { Valid: true }} map={aglFeedNow?.MapId ?? "-"} impact={(aglFeedNow?.Impact is { } ip ? (ip.Valid ? "valid" : "invalid:" + ip.Error) : "null")} "
+                    + $"enabled={impactSettings.Enabled} lead={impactSettings.LeadS} clearance={impactSettings.ClearanceM} "
+                    + $"tti={dbgDec.TtiS} agl0={dbgDec.CurrentAglM} raw={dbgDec.RawAlert} alert={impactNow}");
+            }
             opt.PullUpAlert = pullUpNow;
             opt.SinkRateAlert = !pullUpNow && sinkNow;
             opt.ShowPitchLadder = cfg.ShowPitchLadder;
@@ -4407,6 +4458,7 @@ public static partial class Program
             Mix(o.EdgeWarning ? 1 : 0, 1);
             Mix(o.EnemyAirfieldAlert ? 1 : 0, 1);
             Mix(o.OverspeedAlert ? 1 : 0, 1);
+            Mix(o.TerrainImpactAlert ? 1 : 0, 1);
             Mix(o.StallWarnLevel, 1);
     
             Mix(o.OverspeedMach, 0.01);
@@ -4419,6 +4471,7 @@ public static partial class Program
             Mix(o.ConfigDebug ? 1 : 0, 1);
             bool blinking = o.PullUpAlert || o.AoaWarnAlert || o.BingoFuelAlert || o.SinkRateAlert
                             || o.EdgeWarning || o.OverspeedAlert || o.StallWarnLevel > 0
+                            || o.TerrainImpactAlert
                             || o.EnemyAirfieldAlert || o.GearTransitActive || o.FlapsTransitActive
                             || (o.AirbrakeTransitActive && !o.DeceleronAirbrake);
             Mix(blinking ? (Environment.TickCount64 / 32) % 20 : 0, 1);
@@ -4610,6 +4663,7 @@ public static partial class Program
         return new()
         {
         Overspeed = o.OverspeedAlert,
+        TerrainImpact = o.TerrainImpactAlert,
         Stall = o.StallWarnLevel > 0,
         StallLevel = o.StallWarnLevel,
         PullUp = o.PullUpAlert,
@@ -4960,6 +5014,9 @@ public static partial class Program
     private static string vneLogged = "";
     private static long pullUpSince;
     private static long sinkRateSince;
+    private static long terrainImpactLastMs;
+    private static long terrainImpactDebugTicks;
+    private static readonly WtHud.Hud.TerrainImpactMonitor terrainImpactMonitor = new();
     private static DateTime navDbgUtc = DateTime.MinValue;
     private static int lastAircraftMarkers = -1;
     private static long lastFramePollTicks;
@@ -7924,20 +7981,30 @@ public static partial class Program
                 PxPerDeg = h / 45.0,
             }, units);
         }
-        var prims = new List<HudPrim>();
-        new HudPresentationLayer().Present(units, new HudPresentationContext
+    // Preview hooks for the official terrain-impact overlay unit: force the runtime alert bool
+    // (visibleExpression) and optionally fix the blink phase so screenshots are deterministic.
+    bool previewImpact = Environment.GetEnvironmentVariable("WT_PREVIEW_TERRAIN_IMPACT") == "1";
+    double? previewAnimTime = null;
+    if (Environment.GetEnvironmentVariable("WT_PREVIEW_ANIM_TIME") is { Length: > 0 } animSpec
+        && double.TryParse(animSpec, NumberStyles.Any, CultureInfo.InvariantCulture, out var animVal))
+        previewAnimTime = animVal;
+    var previewRuntime = new WtHud.Customization.HudRuntimeState { TerrainImpact = previewImpact };
+    var prims = new List<HudPrim>();
+    new HudPresentationLayer().Present(units, new HudPresentationContext
+    {
+        WidthPx = w,
+        HeightPx = h,
+        PxPerDeg = h / 45.0,
+        Color = new HudColor(112, 255, 136),
+        AnimationTimeSeconds = previewAnimTime,
+        Eval = new WtHud.Customization.HudEvalContext
         {
-            WidthPx = w,
-            HeightPx = h,
-            PxPerDeg = h / 45.0,
-            Color = new HudColor(112, 255, 136),
-            Eval = new WtHud.Customization.HudEvalContext
-            {
-                Snapshot = sampleSnapshot,
-                Variables = WtHud.Engine.HudVariableStore.Load(WtHud.AppPaths.DataDirectory)
-                    .Merge(WtHud.Customization.HudClockVariables.Create()),
-            },
-        }, prims);
+            Snapshot = sampleSnapshot,
+            Variables = WtHud.Engine.HudVariableStore.Load(WtHud.AppPaths.DataDirectory)
+            .Merge(WtHud.Customization.HudRuntimeVariables.Create(
+                WtHud.Customization.HudClockVariables.Create(), previewRuntime)),
+        },
+    }, prims);
         using var canvas = new HudCanvas(w, h);
         canvas.RenderFrame(18, 22, 26, 255, prims);
         PngWriter.Write(outPath, w, h, canvas.ReadBackRgba());

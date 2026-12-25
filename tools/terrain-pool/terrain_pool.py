@@ -359,15 +359,30 @@ def _find_wthud(cfg: dict) -> Path | None:
 
 
 def _ensure_terrain_map_var(data: Path) -> None:
-    """Seed hud-variables.json terrain_map=auto when the menu is installed (never overwrite a choice)."""
+    """Seed terrain MFD variables when the menu is installed (never overwrite a user choice).
+
+    terrain_map=auto + terrain-impact warning defaults:
+      terrain_impact_enabled=true, terrain_impact_lead_s=8, terrain_impact_clearance_m=50
+    The incremental HUD overlay (Cross unit) and the HUD/companion read these same variables.
+    """
     path = data / "hud-variables.json"
     root = _load_json(path, None) if path.exists() else None
     if not isinstance(root, dict):
         root = {}
     if not isinstance(root.get("variables"), dict):
         root["variables"] = {}
-    if not any(k.lower() == "terrain_map" for k in root["variables"]):
-        root["variables"]["terrain_map"] = {"type": "text", "value": "auto"}
+    changed = False
+    defaults = [
+        ("terrain_map", {"type": "text", "value": "auto"}),
+        ("terrain_impact_enabled", {"type": "bool", "value": "true"}),
+        ("terrain_impact_lead_s", {"type": "number", "value": "8"}),
+        ("terrain_impact_clearance_m", {"type": "number", "value": "50"}),
+    ]
+    for name, record in defaults:
+        if not any(k.lower() == name.lower() for k in root["variables"]):
+            root["variables"][name] = record
+            changed = True
+    if changed:
         root.setdefault("schemaVersion", 1)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(root, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -423,6 +438,9 @@ def build_mfd_document(map_ids: list[str]) -> dict:
         "controls": [],
         "remarks": {
             "terrain_map": "地形地图选择（auto=按已学指纹自动识别；显式地图 id=手动覆盖并记住）",
+            "terrain_impact_enabled": "地形撞击告警开关（独立于 PULL UP；大 Cross 快速闪烁，不给规避方向）",
+            "terrain_impact_lead_s": "地形撞击预测提前量 n（秒，默认 8；预测 AGL 在 n 秒内触及安全余量即告警）",
+            "terrain_impact_clearance_m": "地形撞击安全余量 Δ（米，默认 50；高于 Δ 时提前预警，已低于 Δ 时按实际撞地 AGL<=0 判断）",
         },
         "pages": [
             {
@@ -437,6 +455,14 @@ def build_mfd_document(map_ids: list[str]) -> dict:
                      "kind": "ReadOnly", "bindingKey": "terrain.current"},
                     {"id": "terrain.menu.reset", "labelKey": "row.terrain.auto", "labelText": "恢复自动识别",
                      "kind": "Action", "actionId": "terrain.set.auto"},
+                    {"id": "terrain.impact.enabled", "labelKey": "row.terrain.impact.enabled",
+                     "labelText": "地形撞击告警", "kind": "Toggle", "bindingKey": "terrain.impact.enabled"},
+                    {"id": "terrain.impact.lead", "labelKey": "row.terrain.impact.lead",
+                     "labelText": "预测提前量 n", "kind": "Number", "bindingKey": "terrain.impact.lead",
+                     "unit": " s", "step": 1, "min": 2, "max": 20},
+                    {"id": "terrain.impact.clearance", "labelKey": "row.terrain.impact.clearance",
+                     "labelText": "安全余量 Δ", "kind": "Number", "bindingKey": "terrain.impact.clearance",
+                     "unit": " m", "step": 5, "min": 0, "max": 300},
                 ],
             },
             {
@@ -449,9 +475,31 @@ def build_mfd_document(map_ids: list[str]) -> dict:
         ],
         "bindings": [
             {"key": "terrain.current", "variable": "terrain_map", "kind": "ReadOnly", "expression": "terrain_map"},
+            {"key": "terrain.impact.enabled", "variable": "terrain_impact_enabled", "kind": "Toggle"},
+            {"key": "terrain.impact.lead", "variable": "terrain_impact_lead_s", "kind": "Number",
+             "min": 2, "max": 20, "step": 1},
+            {"key": "terrain.impact.clearance", "variable": "terrain_impact_clearance_m", "kind": "Number",
+             "min": 0, "max": 300, "step": 5},
         ],
         "actions": actions,
     }
+
+
+def _overlay_dir() -> Path | None:
+    """Locate the bundled official extras-only incremental HUD overlay (terrain-impact Cross).
+
+    Kit layout: <kit>/incremental/terrain-impact/.  Repo run:
+    wt-hud/tools/terrain-pool/terrain_pool.py -> wt-hud/configs/incremental/terrain-impact/.
+    """
+    here = Path(__file__).resolve().parent
+    for cand in (
+        here / "incremental" / "terrain-impact",
+        here.parent.parent / "configs" / "incremental" / "terrain-impact",
+        here / "configs" / "incremental" / "terrain-impact",
+    ):
+        if (cand / "hud-units.json").exists():
+            return cand
+    return None
 
 
 def cmd_mfd(args) -> int:
@@ -461,7 +509,7 @@ def cmd_mfd(args) -> int:
     out = Path(args.out).resolve() if getattr(args, "out", None) else (data / "mfd-terrain.json")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"wrote {out}  maps={len(ids)}  page=terrain.menu -> subpage=terrain.select")
+    print(f"wrote {out}  maps={len(ids)}  page=terrain.menu -> subpage=terrain.select + 地形撞击告警开关/数值")
     if getattr(args, "install", False):
         _ensure_terrain_map_var(data)
         exe = _find_wthud(cfg)
@@ -470,11 +518,25 @@ def cmd_mfd(args) -> int:
             return 3
         rc = subprocess.call([str(exe), "mfdimport", str(out), str(data)])
         if rc == 0:
-            print("MFD menu installed (merged incrementally; backup-mfd-* archived by WtHud); terrain_map variable seeded if absent.")
+            print("MFD menu installed (merged incrementally; backup-mfd-* archived by WtHud); terrain_map + terrain_impact_* variables seeded if absent.")
         else:
             print(f"mfdimport failed rc={rc}", file=sys.stderr)
-        return rc
-    print("not installed (生成文件；加 --install 合并到 mfd-pages.json；或编辑器「导入 MFD…」)")
+            return rc
+        # Official incremental HUD layout (extras-only overlay): Cross alert unit + its variables.
+        # Installed together with the terrain MFD menu by default; --no-overlay skips it.
+        if getattr(args, "no_overlay", False):
+            print("official incremental HUD overlay skipped (--no-overlay).")
+            return 0
+        overlay = _overlay_dir()
+        if overlay is None:
+            print("official incremental HUD overlay not found (skipped; install manually: WtHud.exe overlayimport <dir> <data>)", file=sys.stderr)
+            return 0
+        print(f"同时合并官方增量 HUD 布局：{overlay.name}（extras-only；地形撞击 Cross；按 ID 合并；--no-overlay 可跳过）…")
+        rc2 = subprocess.call([str(exe), "overlayimport", str(overlay), str(data)])
+        if rc2 != 0:
+            print(f"overlayimport failed rc={rc2} (MFD menu itself is installed; re-run WtHud.exe overlayimport \"{overlay}\" \"{data}\")", file=sys.stderr)
+        return rc2
+    print("not installed (生成文件；加 --install 合并到 mfd-pages.json + 官方增量 HUD overlay；或编辑器「导入 MFD…」)")
     return 0
 
 
@@ -515,7 +577,7 @@ def cmd_first_run(args) -> int:
         _merge_fingerprint_pack(pool)
         print("地图已全部转换；生成/安装 MFD 选择菜单…")
         ns = argparse.Namespace(data=str(data), pool=str(pool), config=getattr(args, "config", None),
-                                out=None, install=True)
+                                out=None, install=True, no_overlay=getattr(args, "no_overlay", False))
         return cmd_mfd(ns)
     if not args.yes:
         if not sys.stdin.isatty():
@@ -568,7 +630,7 @@ def cmd_first_run(args) -> int:
         print(f"fingerprint-pack merged: +{added} signature entries (local learning is never overwritten)")
     print("地图转换完成；生成/安装 MFD 选择菜单…")
     ns = argparse.Namespace(data=str(data), pool=str(pool), config=getattr(args, "config", None),
-                            out=None, install=True)
+                            out=None, install=True, no_overlay=getattr(args, "no_overlay", False))
     return cmd_mfd(ns)
 
 
@@ -589,13 +651,15 @@ def main(argv=None) -> int:
     for key in ("game", "python", "converter_dir", "catalog", "local_config", "pyooz"):
         p.add_argument("--" + key.replace("_", "-"), dest=key)
     p = sub.choices["mfd"]
-    p.add_argument("--install", action="store_true", help="merge into data\\mfd-pages.json via WtHud.exe mfdimport")
+    p.add_argument("--install", action="store_true", help="merge into data\\mfd-pages.json via WtHud.exe mfdimport (+ official incremental HUD overlay)")
+    p.add_argument("--no-overlay", action="store_true", help="with --install: skip the official incremental HUD overlay (terrain-impact Cross)")
     p.add_argument("--out", help="output MFD JSON (default: <data>/mfd-terrain.json)")
     p = sub.choices["first-run"]
     p.add_argument("--yes", action="store_true", help="non-interactive: start converting all missing maps")
     p.add_argument("--skip", action="store_true", help="skip conversion for now (reminded again next launch)")
     p.add_argument("--resolution", type=int, help="raster resolution (default: config or 4096)")
     p.add_argument("--ids", help="optional subset for testing (default: all air maps)")
+    p.add_argument("--no-overlay", action="store_true", help="skip the official incremental HUD overlay when installing the MFD menu")
     args = ap.parse_args(argv)
     if args.cmd == "status":
         return cmd_status(args)

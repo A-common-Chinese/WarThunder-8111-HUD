@@ -1,0 +1,27 @@
+# 官方增量 · 地形撞击告警（布局1）
+
+**extras-only overlay**：只含 `hud-units.json` / `hud-features.json` / `hud-variables.json`，不含布局/模块；`WtHud.exe overlayimport` 按 `units[].id` 合并进当前布局1，不替换布局。
+
+## 内容
+
+- `official.terrain-impact.cross`（`hud-units.json`）
+  - `Cross` 图元，`style: x`（X 形），`showRing: false`（**不要圆环**）
+  - `sizeDeg: 10.5`（半长 10.5°，整 X 约 21°；1280×720 约 336 px，很大）
+  - `gapDeg: 1.2`、`lineWidth: 5.5`、颜色 `#FF3B30`、`anchor: Center`（屏幕正中）
+  - `animationId: warning-flash`（约 3.2 次/秒快速闪烁，灭时整组清空）
+  - `visibleExpression: alert_terrain_impact`（**仅**地形撞击告警为真时显示；与 `alert_pullup` 无关）
+  - 无文字、无方向箭头、无规避建议
+- `hud-variables.json`：`terrain_impact_enabled=true`、`terrain_impact_lead_s=8`、`terrain_impact_clearance_m=50`（local-first：不覆盖用户已改值）
+- `hud-features.json`：`custom=true`（加载 `hud-units.json`；1.0 下同步 `hud-bus.json`）
+
+## 运行条件
+
+- 布局1（`viewId=classic`，或旧转换布局名含「布局1/经典」）；布局2/FFR 暂不启用；
+- `WtHud.OfflineMap.exe` 正在运行且有有效 `impact` 预测（地图已识别/已缓存、air_afghan 等逐图标定）；`impact.valid=false` 时不告警；
+- 主 HUD 写入运行时变量 `alert_terrain_impact`（`HudRuntimeState.TerrainImpact` ← `opt.TerrainImpactAlert`），本 unit 仅消费它；PULL UP 仍是 `alert_pullup`。
+
+## 安装
+
+- 推荐：`terrain_pool.py mfd --install` / `first-run` 默认与地形 MFD 页一起合并（`--no-overlay` 跳过）；
+- 手工：`WtHud.exe overlayimport "<kit>\incremental\terrain-impact" "<data>"`；
+- 合并规则与幂等/备份说明见 `configs/incremental/README.md`；原理/验证见 `docs/terrain-impact-warning.md`。

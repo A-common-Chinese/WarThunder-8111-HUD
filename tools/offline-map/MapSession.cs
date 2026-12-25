@@ -294,6 +294,14 @@ internal sealed class MapSession
             return AglSample.Invalid(badMap, detail +
                 "; manual map rejected — choose another map or 自动识别", aircraft, ralt);
         }
+        // Forward terrain-impact prediction (straight current flight vector): TAS + Vy from
+        // /state, heading from /indicators compass, terrain sampled ahead from the same raster.
+        // HUD applies the user's n (lead) and Δ (clearance) from hud-variables.json.
+        double? tas = TryNumber(state, "TAS, km/h");
+        if (tas is null) tas = TryNumber(state, "IAS, km/h");
+        double? vy = TryNumber(state, "Vy, m/s");
+        double? heading = TryNumber(indicators, "compass");
+        var impact = ImpactPredictor.Build(self.Value.X, self.Value.Y, height, tas, vy, heading, _terrain!);
         return new AglSample
         {
             Valid = true,
@@ -307,6 +315,7 @@ internal sealed class MapSession
             TerrainAglM = Math.Round(aglNow, 1),
             RadioAltM = ralt is double r ? Math.Round(r, 1) : null,
             Source = "terrain",
+            Impact = impact,
         };
     }
 
