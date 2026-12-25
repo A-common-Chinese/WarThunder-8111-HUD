@@ -1,3 +1,17 @@
+### 安装器内置 .NET 8 Desktop Runtime（方案 B，post-rc.4）
+
+- 目标：普通用户不再需要手动判断/安装 .NET 8 Desktop Runtime；不再出现“装完 WtHud 打不开”。
+- 安装器：`installer/wthud.iss` 保持按用户安装（`PrivilegesRequired=lowest`），内置官方 `windowsdesktop-runtime-8.0.34-win-x64.exe`（`dontcopy` 按需解压）。
+  - `PrepareToInstall`：若 `{commonpf}\dotnet\shared\Microsoft.WindowsDesktop.App\8.*` 已存在 → 完全跳过、不弹 UAC；缺失 → `ExtractTemporaryFile` + `ShellExec('runas', ..., '/install /quiet /norestart', ..., ewWaitUntilTerminated)`，**仅此时弹一次 UAC** 安装系统共享运行时，随后校验 8.x 存在再继续；UAC 取消/安装失败给出明确错误与微软下载页链接。
+  - 安装器自身仍按用户安装，无需管理员；卸载 WtHud 不卸载系统运行时（共享）。
+  - 同时把 `LICENSE`、`NOTICE` 纳入安装目录；`NOTICE` 增加 .NET 运行时（MIT）声明。
+- 构建：`scripts/build-release.ps1` 在构建安装器时自动下载/缓存运行时到 `installer/prereq/`（gitignored；`-SkipInstaller` 不下载），校验固定 SHA-256 `37AA8A02…02795` 与 Authenticode 签名（Microsoft，CN=.NET），再交给 ISCC；`installer/prereq/README.md` 记录版本/来源/哈希/许可。
+- 文档：README 中英文安装说明/包对比、`使用说明.txt` 均改为“无需手动装 .NET；内置 8.0.34，缺时自动安装（一次 UAC），已有则跳过”。
+- 验证：
+  - 已装运行时静默安装：`WtHud-1.0.0-rc.5-test-setup.exe`（83.2 MB）→ exit 0 / 5.8s，无提权；文件齐全；卸载 exit 0、目录清空。
+  - 缺失运行时路径：用临时 fake runtime 根目录 + 假运行时安装程序（临时将 `runas` 改 `open` 以自动测试，不进产品）→ 走 `ExtractTemporaryFile`→启动→等待→重新检测→继续安装→成功，exit 0 / 8s；卸载正常。生产脚本使用 `runas` 触发 UAC（交互式 UAC 弹窗未自动化）。
+  - 完整 `build-release.ps1 -Version 1.0.0-rc.5-test`（当前源，2026-12-25 21:32）：成功产出 portable zip 166.7MB、setup **83.2MB**（内置 55.7MB 运行时）；setup 静默安装到临时目录 exit 0 / 4.7s，log 确认 `Administrative install mode: No` 且跳过运行时；装后 selftest **928 PASS / 0 FAIL**；卸载 exit 0、目录清空。
+
 ### 关掉第三人称后 HUD 消失的修复（post-rc.4）
 
 - 现象：F1 → 显示 → 吊舱/导引头/视角 里关掉「启用第三人称」后 HUD 整个不见了。

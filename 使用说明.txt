@@ -10,7 +10,7 @@
 二、安装器版
 - 文件：WtHud-0.7.1-setup.exe
 - 按用户安装到 %LocalAppData%\Programs\WtHud
-- 需要 .NET 8 Desktop Runtime x64；安装器会提示
+- 内置官方 .NET 8 Desktop Runtime x64 (8.0.34)：系统没有时安装器会自动安装（会弹一次 UAC 管理员授权）；已有 8.x 则跳过，无需手动准备运行时
 - 自动创建开始菜单/桌面快捷方式
 - 卸载时配置文件可保留
 

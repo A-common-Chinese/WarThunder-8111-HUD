@@ -35,7 +35,7 @@ no packet interception, no automation.
 
 | 下载文件 | 安装方式 | 是否需要 .NET | 数据位置 | 推荐场景 |
 |---|---|---|---|---|
-| `WtHud-<版本>-setup.exe` | 安装器，按用户安装 | 需要 .NET 8 Desktop Runtime x64 | `%LocalAppData%\WtHud` | 日常使用，推荐 |
+| `WtHud-<版本>-setup.exe` | 安装器，按用户安装 | 不需要手动装；内置 .NET 8 Desktop Runtime 8.0.34（缺失时自动安装） | `%LocalAppData%\WtHud` | 日常使用，推荐 |
 | `WtHud-<版本>-portable-win-x64.zip` | 解压即用 | 不需要，自带运行时 | 程序目录下 `data\` | 便携使用、测试、放在 U 盘 |
 
 两个包功能相同，区别只在安装方式和数据位置。
@@ -45,12 +45,11 @@ no packet interception, no automation.
 ### 安装版
 
 1. 下载 `WtHud-<版本>-setup.exe`
-2. 如果系统没有 .NET 8 Desktop Runtime x64，先安装运行时
-3. 运行安装器，按提示安装
-4. 程序安装到 `%LocalAppData%\Programs\WtHud`
-5. 用户配置、日志和录制保存到 `%LocalAppData%\WtHud`
-6. 开始菜单和桌面会创建快捷方式
-7. 以后升级安装器不会删除用户配置
+2. 运行安装器，按提示安装（**无需手动安装 .NET**：安装器自带官方 .NET 8 Desktop Runtime x64 8.0.34；系统已有 8.x 运行时则跳过，没有则自动安装并弹出一次 UAC 管理员授权）
+3. 程序安装到 `%LocalAppData%\Programs\WtHud`（按用户安装，安装器本身不需要管理员权限）
+4. 用户配置、日志和录制保存到 `%LocalAppData%\WtHud`
+5. 开始菜单和桌面会创建快捷方式
+6. 以后升级安装器不会删除用户配置；运行时已装过，更新时不会再弹 UAC
 
 安装版适合绝大多数用户：不需要手动找目录，升级和卸载都通过 Windows 应用列表完成。
 
@@ -454,7 +453,7 @@ MCP 本身**不调用模型、不保存 API Key、不联网**；多模态识别�
 
 - 安装到 `%LocalAppData%\Programs\WtHud`
 - 用户数据在 `%LocalAppData%\WtHud`
-- 需要 .NET 8 Desktop Runtime x64
+- 内置官方 .NET 8 Desktop Runtime x64 安装包（8.0.34）：系统缺失时自动安装（仅此一步需 UAC 管理员授权），已有则跳过
 - 升级安装器不会覆盖用户配置
 
 ### 便携版
@@ -724,17 +723,16 @@ Current status:
 
 | File | Installation | .NET required | Data location | Recommended for |
 |---|---|---|---|---|
-| `WtHud-<version>-setup.exe` | Per-user installer | .NET 8 Desktop Runtime x64 | `%LocalAppData%\WtHud` | Normal use |
+| `WtHud-<version>-setup.exe` | Per-user installer | No manual install; bundles .NET 8 Desktop Runtime 8.0.34 and installs it only if missing | `%LocalAppData%\WtHud` | Normal use |
 | `WtHud-<version>-portable-win-x64.zip` | Extract and run | No, runtime included | `data\` beside the exe | Portable use and testing |
 
 ### Installer
 
 1. Download `WtHud-<version>-setup.exe`
-2. Install .NET 8 Desktop Runtime x64 if it is missing
-3. Run the installer
-4. Program files go to `%LocalAppData%\Programs\WtHud`
-5. User data goes to `%LocalAppData%\WtHud`
-6. Start-menu and desktop shortcuts are created
+2. Run the installer (no manual .NET install needed: the official .NET 8 Desktop Runtime x64 8.0.34 is bundled; if 8.x is already present it is skipped, otherwise it is installed automatically with one UAC elevation prompt)
+3. Program files go to `%LocalAppData%\Programs\WtHud` (per-user; the WtHud setup itself does not require admin)
+4. User data goes to `%LocalAppData%\WtHud`
+5. Start-menu and desktop shortcuts are created
 
 ### Portable
 
@@ -983,7 +981,7 @@ See [Download](#download) above for the difference between the two packages.
 
 - Installs to `%LocalAppData%\Programs\WtHud`
 - User data in `%LocalAppData%\WtHud`
-- Requires .NET 8 Desktop Runtime x64
+- Bundles the official .NET 8 Desktop Runtime x64 installer (8.0.34); installed automatically only if missing (one UAC prompt), skipped when 8.x is already present
 - Updating the installer keeps user configuration
 
 ### Portable

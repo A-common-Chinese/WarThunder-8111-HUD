@@ -101,6 +101,33 @@ if (-not $SkipInstaller) {
     }
 
     if ($iscc) {
+        # Installer bundles the official .NET 8 Desktop Runtime x64 installer so clean
+        # machines do not need to install .NET 8 manually.  Cached under installer\prereq
+        # (gitignored); pinned version + SHA-256; downloaded only when missing/changed.
+        $runtimeVersion = "8.0.34"
+        $runtimeFile = "windowsdesktop-runtime-$runtimeVersion-win-x64.exe"
+        $runtimeSha = "37AA8A02ACC1973DDD7E3DE993A02007CCEF26B48FA35B09D087FA8AB4602795"
+        $runtimeUrl = "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/$runtimeVersion/$runtimeFile"
+        $runtimeDir = Join-Path $root "installer\prereq"
+        $runtimePath = Join-Path $runtimeDir $runtimeFile
+        New-Item -ItemType Directory -Force $runtimeDir | Out-Null
+        $haveRuntime = (Test-Path $runtimePath) -and ((Get-FileHash $runtimePath -Algorithm SHA256).Hash -eq $runtimeSha)
+        if (-not $haveRuntime) {
+            Write-Host "downloading .NET $runtimeVersion Desktop Runtime x64 prereq ..."
+            if (Test-Path $runtimePath) { Remove-Item $runtimePath -Force }
+            Invoke-WebRequest -Uri $runtimeUrl -OutFile $runtimePath -UseBasicParsing
+            $gotSha = (Get-FileHash $runtimePath -Algorithm SHA256).Hash
+            if ($gotSha -ne $runtimeSha) {
+                Remove-Item $runtimePath -Force -ErrorAction SilentlyContinue
+                throw ".NET runtime installer SHA-256 mismatch: got $gotSha, expected $runtimeSha"
+            }
+        }
+        $runtimeSig = Get-AuthenticodeSignature $runtimePath
+        if ($runtimeSig.Status -ne "Valid") {
+            throw ".NET runtime installer signature is not valid: $($runtimeSig.Status)"
+        }
+        Write-Host ".NET runtime prereq: $runtimeFile ($([math]::Round((Get-Item $runtimePath).Length / 1MB, 1)) MB, signer $($runtimeSig.SignerCertificate.Subject))"
+
         & $iscc "/DMyVersion=$Version" (Join-Path $root "installer\wthud.iss")
         if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
     } else {
