@@ -396,6 +396,14 @@
 
 编辑器：`引擎 → HUD 单元…` → 选单元 → `编辑…` → 「分部件颜色」区（中文标签+data 键+hex+色块+清空）；`Data` 只剩其它键；切换图元自动重新分组。键清单与 MCP 文档同源；`validate_draft` 不再报这些键为未知。旧自定义模块（`hud-modules.hudmodules` 的 ringTape/tape/ring 模板）本批未改，仍走元素/模块级颜色。
 
+### 4.6 组合图元（Composite，post-rc.4 初版）
+
+- 组合定义 `HudCompositeDef { id, namespace(official|user), name, version, description, author, parts[] }`；part 是 `{ id, role, primitive, text, offsetXDeg, offsetYDeg, scale, color, animationId, visible, data }`，offset 相对组合原点（Center）。**part 不能是 Group（暂不允许嵌套组合）**。
+- 实例是 `primitive: "Group"` 的 unit：`data` 带 `compositeId/compositeVersion/compositeName/compositeNamespace`，`children` 为展开的 parts（`id = 实例id.partId`，`placement.anchor="Center"`）。运行时只读 Group+children；**不依赖定义文件**。整体 offset/scale/visible/visibleExpression 作用到所有 parts（非组合的旧 Group 行为不变）。
+- 组合定义存 `<data>/hud-composites.json`，随 `.wthudpkg` extras 一起打包（当前整份用户文件；官方内置定义不打包）。官方内置：`official.warning-x`（Cross + Text WARN）、`official.value-tag`（Box + 标签 + 数值 textExpression "ias" + 单位）。
+- MCP 侧可直接写这种 Group 实例（`children` 展开）；`KnownDataKeys["Group"]` 已含 compositeId/Version/Name/Namespace，`validate_draft` 不报未知键。编辑器 `HUD 单元 → 组合图元…` 提供保存/更新定义、插入组合库、取消组合、展开 part 编辑。
+- 初版限制：无 params/实例覆盖层/嵌套；修改定义会重建同 id 实例的 children；`.wthudpkg` 为整份用户定义文件（未做依赖闭包/冲突合并 UI）；旧 `hud-modules.hudmodules` 自定义模块不走此系统。详见 docs/composite-primitives.md。
+
 ## 5. 字段与表达式
 
 ### 5.1 字段目录（210 个变量名，9 个分组）

@@ -126,8 +126,11 @@ public sealed class HudPresentationLayer
                 AddPolyline(sink, renderUnit, context, x, y);
                 break;
             case HudUnitPrimitive.Group:
-                foreach (var child in unit.Children)
-                    PresentUnit(child, context, output);
+                if (HudCompositeStore.IsComposite(unit))
+                    PresentCompositeGroup(unit, context, x, y, EffectiveScale(placement, context), output);
+                else
+                    foreach (var child in unit.Children)
+                        PresentUnit(child, context, output);
                 break;
         }
 
@@ -135,6 +138,58 @@ public sealed class HudPresentationLayer
         {
             HudAnimate.Apply(local, unit, context);
             AddWithGlow(output, local, unit);
+        }
+    }
+
+    /// <summary>
+    /// Composite instance: children store local offsets relative to the composite origin
+    /// (Anchor=Center). Apply the Group's screen position/aim offset and scale to every part.
+    /// Non-composite Groups keep their historical behavior (children use their own anchors).
+    /// </summary>
+    private void PresentCompositeGroup(HudUnit unit, HudPresentationContext context,
+                                       double x, double y, double groupScale, ICollection<HudPrim> output)
+    {
+        if (Math.Abs(groupScale) < 1e-6) return;
+        var baseX = (x - context.WidthPx * 0.5) / context.PxPerDeg;
+        var baseY = (y - context.HeightPx * 0.5) / context.PxPerDeg;
+        foreach (var child in unit.Children)
+        {
+            if (!child.Visible) continue;
+            var cp = child.Placement;
+            // The composite transform owns offset/scale; child-level offset expressions are not
+            // re-applied on top of local part offsets (part data remains editable for all else).
+            var data = new Dictionary<string, HudValue>(child.Data, StringComparer.OrdinalIgnoreCase);
+            data.Remove("offsetXExpression");
+            data.Remove("offsetYExpression");
+            data.Remove("scaleExpression");
+            var clone = new HudUnit
+            {
+                Id = child.Id,
+                Source = child.Source,
+                Role = child.Role,
+                Primitive = child.Primitive,
+                Placement = new HudUnitPlacement
+                {
+                    Anchor = HudAnchor.Center,
+                    OffsetXDeg = baseX + cp.OffsetXDeg * groupScale,
+                    OffsetYDeg = baseY + cp.OffsetYDeg * groupScale,
+                    Scale = (cp.Scale <= 0 ? 1.0 : cp.Scale) * groupScale,
+                    WidthDeg = cp.WidthDeg,
+                    HeightDeg = cp.HeightDeg,
+                    VisibleInAim = cp.VisibleInAim && unit.Placement.VisibleInAim,
+                    AimOffsetXDeg = 0,
+                    AimOffsetYDeg = 0,
+                    AimScale = 1.0,
+                },
+                Text = child.Text,
+                StyleId = child.StyleId,
+                AnimationId = child.AnimationId,
+                Visible = true,
+                Color = child.Color,
+                Data = data,
+                Children = child.Children,
+            };
+            PresentUnit(clone, context, output);
         }
     }
 

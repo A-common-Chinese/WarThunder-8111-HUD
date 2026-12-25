@@ -282,7 +282,8 @@ public static class HudProjectStore
     /// <summary>Known engine extra files that belong to a HUD project (not required for rendering).</summary>
     public static readonly string[] ExtraFileNames =
     {
-        "hud-features.json", "hud-variables.json", "hud-units.json", "mfd-pages.json", "mfd-catalog.json",
+        "hud-features.json", "hud-variables.json", "hud-units.json", "hud-composites.json",
+        "mfd-pages.json", "mfd-catalog.json",
     };
 
     /// <summary>Collect project extras from a data directory: MFD pages/catalog, variables, units,

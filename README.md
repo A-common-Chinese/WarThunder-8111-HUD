@@ -141,6 +141,7 @@ Windows 已保护你的电脑
   重复绘制），并写 `hud-units.json` + `features.custom=true`；功能包信息持久。
 - `HUD 单元 → 编辑` 的**分部件颜色**（post-rc.4）：主色 `Color` 之外，复杂图元可按部件分别设色，留空 = 继承主色；每个颜色字段带色块预览、`×` 清空、hex 校验，切换图元时自动换组且不丢其它 data：
   `Tape`（轴线/刻度/标签/值框/值文字/趋势/指针）、`Gauge`（表盘弧/刻度/指针/读数）、`ArcTape`（弧线/刻度/主刻度/标签/值框/值文字/caret）、`RingTape`（环线/小刻度/长刻度/强调刻度/标签/当前值菱形/数值/数值框）、`PlaneArrow`（箭头/标签）、`Bar`（轨道描边/填充/空槽底色/阈值/刻度/当前值线/读数）、`ArcBand`（轨道/填充/阈值/刻度/当前值线/读数）、`Cross`（圆环）。键表见 `get_catalog.units.colorPartsByPrimitive` 与 MCP guide 4.5。
+- **组合图元（post-rc.4 初版）**：`HUD 单元 → 组合图元…` 可把选中单元/Group 保存为具名可复用组合；实例存为 `Group + 展开的部件`（`compositeId/Version/Name/Namespace`），运行时整体移动/缩放/隐藏；组合定义存 `hud-composites.json`，随 `.wthudpkg` 的 extras 一起打包，官方定义内置（`official.warning-x`、`official.value-tag`）；支持插入组合、取消组合（保留部件）、展开后逐 part 调色/编辑。详见 [docs/composite-primitives.md](docs/composite-primitives.md)。
 - `添加模块…`：1.0 工程里可“恢复官方目标模块”或“克隆当前模块”；目标模块删掉后可从布局2加回。
 - 导出：`完整工程…` 写三件套 + `hud-features/variables/units/mfd-pages/mfd-catalog` 等扩展文件；
   `单文件工程包…` 的 `.wthudpkg` 同样携带这些扩展与项目名/说明；本机设置 `hud-config.json` 不随包走，

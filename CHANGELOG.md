@@ -1,3 +1,18 @@
+### 组合图元（Composite）初版（post-rc.4）
+
+- **模型**（`Core/Engine/HudComposites.cs`）：`HudCompositeDef { id, namespace(official|user), name, version, description, author, parts[] }`；part = `{ id, role, primitive, text, offsetXDeg, offsetYDeg, scale, color, animationId, visible, data }`（offset 相对组合原点，暂不允许 Group/嵌套组合）。`HudCompositeFile` 存 `<data>/hud-composites.json`（schemaVersion 1，camelCase + 字符串枚举）；`HudCompositeStore` 提供 Load/Save/All/Find/Validate/CreateInstance/ApplyDefinition/CaptureDefinition/NewUserId。
+- **存储 = 展开的 Group**：实例是 `primitive: Group`，`data.compositeId/compositeVersion/compositeName/compositeNamespace`，`children` 为 `id=实例id.partId`、`Anchor=Center` 的展开 parts；运行时渲染只读 Group+children，不依赖定义文件；缺定义/旧版仍按普通 Group 渲染，可“取消组合”保留 parts。
+- **整体变换**：`HudPresentationLayer.PresentCompositeGroup` 对带 compositeId 的 Group 应用整体 offset/scale/aim/visible 到所有 parts（非组合的旧 Group 行为不变）；`visible=false` / `visibleExpression` 隐藏整组；子 part 的 offset/scale 表达式不叠加（避免与局部布局冲突）。
+- **编辑器**（`EditorWindow.Composites.cs` + `EngineUnits` 工具栏）：
+  - `HUD 单元 → 组合图元…` Hub：**保存选中为组合图元**（普通 Group 的子单元→parts；单图元→单 part；已是用户组合→用当前实例更新定义；官方组合→自动另存新 user 定义，不改官方）；弹出名称/版本/作者/说明；写 `hud-composites.json` 并把当前单位变为组合实例。
+  - **组合图元库**（官方 + 本机用户）→ 插入选中组合；**取消组合**；树节点标题 `[组合 · 名称 / Role]`，详情显示 `Composite: id · name · v版本 [namespace] · N parts`；展开子 part 可继续用现有编辑器（含分部件颜色）编辑。
+- **官方定义**（内置代码，不打包）：`official.warning-x`（Cross + Text WARN，可整体缩放），`official.value-tag`（Box 底 + IAS 标签 + 实时 `textExpression: ias` 数值 + 单位）。
+- **分享**：`HudProjectStore.ExtraFileNames` 增加 `hud-composites.json`；`CollectExtraFiles`/`.wthudpkg` 自动带用户定义整份文件；导入包/工程由现有 `WriteExtraFiles` 写回。官方定义不打包。
+- **文档**：新增 [docs/composite-primitives.md](composite-primitives.md)（模型/JSON/编辑器步骤/打包/限制）；README、MCP guide 4.6、docs/mcp.md 7.4、catalog notes 同步；`KnownDataKeys["Group"]` 增加 composite 元数据键。
+- **验证**：`selftest` **945 PASS / 0 FAIL**（新增 8 条：官方定义校验、拒绝嵌套 Group、hud-composites.json 往返 + extras 清单、实例展开元数据、整体 offset+scale 变换所有 part、整组隐藏、普通 Group 捕获/往返、展开实例文档合法性）；`WtHud.sln` 0 error；test 目录 selftest 945。
+  - **真实编辑器 UI 烟测**（CUA，`wt-hud-test\WtHud.Editor.exe`）：HUD 单元 → `组合图元…` Hub 正常列出官方 `official.warning-x` / `official.value-tag`；插入 `official.warning-x` → 树出现 `comp.warning-x.5e4815 [组合 · 告警 X + 标签 / Decoration]` 及 `.x`/`.label` 子节点；选 `altTape` 保存为组合「测试告警块」→ 树 `altTape [组合 · 测试告警块 / Readout]`，详情 `Composite: user.测试告警块.21d40c · 测试告警块 · v1.0 [user] · 1 parts`，`hud-composites.json` 正常写出；关闭编辑器并删除测试生成的 `hud-composites.json`（草稿未安装到 `hud-units.json`）。
+- **限制（初版）**：无 params / 实例级覆盖层（改 part 即改展开 children；更新定义会重建同 id 实例）；不允许嵌套组合（part 不能 Group）；动态图元（Tape/Gauge/RingTape/Bar/ArcBand/Cross 等）仍作为内置参数化图元参与组合，未改造成 generator 定义；`.wthudpkg` 带整份用户定义（未做仅引用闭包/版本冲突合并 UI）；旧 `hud-modules.hudmodules` 自定义模块模板不走组合系统。
+
 ### 编辑器：复杂图元「分部件颜色」与 HUD 单元编辑弹窗更新（post-rc.4）
 
 - **分部件颜色**（引擎图元）：复杂图元的每个视觉部件可单独设色，data 键为 `<part>Color`（`#RRGGBB` / `#AARRGGBB`），留空/缺省继承单位主色 `Color`/`colorExpression`；旧文档外观不变。

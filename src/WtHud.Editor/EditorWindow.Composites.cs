@@ -1,0 +1,303 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 A-common-Chinese
+// This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
+
+using System.Collections.ObjectModel;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using WtHud.Customization;
+using WtHud.Engine;
+using WtHud.Hud;
+
+namespace WtHud.UI.EditorWpf;
+
+public sealed partial class EditorWindow
+{
+    private void ShowCompositeHub(Window owner, TreeView tree, TextBox details, List<HudUnit> units)
+    {
+        var dataDir = WtHud.AppPaths.DataDirectory;
+        var window = new Window
+        {
+            Owner = owner, Title = "组合图元", Width = 680, Height = 640,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = EditorUi.Background,
+        };
+        var panel = new StackPanel { Margin = new Thickness(18) };
+        panel.Children.Add(new TextBlock
+        {
+            Text = "组合图元 = 用基础图元拼出的可复用整体。实例保存为 Group + 展开的部件（运行时不需要定义文件）；" +
+                   "用户定义存 hud-composites.json 并随 .wthudpkg 一起打包，官方定义内置在程序里。",
+            TextWrapping = TextWrapping.Wrap, Foreground = EditorUi.Muted, FontSize = 12,
+            Margin = new Thickness(0, 0, 0, 12),
+        });
+
+        var selected = (tree.SelectedItem as TreeViewItem)?.Tag as HudUnit;
+        var selectedInfo = new TextBlock { Foreground = EditorUi.Text, Margin = new Thickness(0, 0, 0, 10) };
+        void UpdateSelectedInfo()
+        {
+            selected = (tree.SelectedItem as TreeViewItem)?.Tag as HudUnit;
+            if (selected is null) { selectedInfo.Text = "当前选中：未选中单元"; }
+            else if (HudCompositeStore.IsComposite(selected))
+                selectedInfo.Text = $"当前选中：{selected.Id}（组合：{selected.Data.GetValueOrDefault("compositeName")} · {selected.Children.Count} parts）";
+            else selectedInfo.Text = $"当前选中：{selected.Id}（{selected.Role} / {selected.Primitive}）";
+        }
+        UpdateSelectedInfo();
+        panel.Children.Add(selectedInfo);
+
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
+        var saveNew = new Button
+        {
+            Content = "保存选中为组合图元…", Padding = new Thickness(12, 5, 12, 5),
+            Background = EditorUi.Accent, Foreground = EditorUi.Background,
+            BorderBrush = EditorUi.Border, Margin = new Thickness(0, 0, 8, 0),
+        };
+        saveNew.Click += (_, _) =>
+        {
+            UpdateSelectedInfo();
+            if (selected is null)
+            {
+                MessageBox.Show(window, "先在左侧选中一个单元或 Group。", "组合图元", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            window.Close();
+            SaveSelectedAsComposite(owner, tree, details, units, selected);
+        };
+        var ungroup = new Button
+        {
+            Content = "取消组合（保留部件）", Padding = new Thickness(12, 5, 12, 5),
+            Background = EditorUi.Panel, Foreground = EditorUi.Text, BorderBrush = EditorUi.Border,
+        };
+        ungroup.Click += (_, _) =>
+        {
+            UpdateSelectedInfo();
+            if (selected is null || !HudCompositeStore.IsComposite(selected))
+            {
+                MessageBox.Show(window, "先选中一个组合图元实例。", "组合图元", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            foreach (var key in new[] { HudCompositeStore.IdKey, HudCompositeStore.VersionKey, HudCompositeStore.NameKey, HudCompositeStore.NamespaceKey })
+                selected.Data.Remove(key);
+            RebuildUnitTree(tree, units);
+            SelectUnitNode(tree.Items, selected);
+            details.Text = DescribeUnit(selected);
+            UpdateSelectedInfo();
+        };
+        actions.Children.Add(saveNew);
+        actions.Children.Add(ungroup);
+        panel.Children.Add(actions);
+
+        panel.Children.Add(Label("组合图元库（官方 + 本机用户定义）"));
+        var list = new ListBox
+        {
+            Height = 300, Background = EditorUi.Input, Foreground = EditorUi.Text, BorderBrush = EditorUi.Border,
+            Margin = new Thickness(0, 0, 0, 8),
+        };
+        void ReloadList()
+        {
+            list.Items.Clear();
+            foreach (var def in HudCompositeStore.All(dataDir))
+            {
+                var item = new ListBoxItem
+                {
+                    Tag = def, Foreground = EditorUi.Text, Background = EditorUi.Input,
+                    Content = $"{def.Name}   [{(def.IsOfficial ? "官方" : "用户")}]   {def.Id}   · {def.Parts.Count} parts · v{def.Version}",
+                    Padding = new Thickness(6, 5, 6, 5),
+                };
+                list.Items.Add(item);
+            }
+            if (list.Items.Count > 0) list.SelectedIndex = 0;
+        }
+        ReloadList();
+        panel.Children.Add(list);
+
+        var listInfo = new TextBlock { Foreground = EditorUi.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10), MinHeight = 40 };
+        list.SelectionChanged += (_, _) =>
+        {
+            if ((list.SelectedItem as ListBoxItem)?.Tag is HudCompositeDef def)
+                listInfo.Text = $"{def.Id} · v{def.Version} · {def.Parts.Count} parts" +
+                                (string.IsNullOrWhiteSpace(def.Description) ? "" : "\n" + def.Description);
+            else listInfo.Text = "";
+        };
+        panel.Children.Add(listInfo);
+
+        var bottom = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        var insert = new Button
+        {
+            Content = "插入选中组合", Padding = new Thickness(14, 6, 14, 6),
+            Background = EditorUi.Accent, Foreground = EditorUi.Background, BorderBrush = EditorUi.Border,
+            Margin = new Thickness(0, 0, 8, 0),
+        };
+        insert.Click += (_, _) =>
+        {
+            if ((list.SelectedItem as ListBoxItem)?.Tag is not HudCompositeDef def) return;
+            var baseName = def.Id.Replace("official.", "").Replace("user.", "").Split('.')[0];
+            var id = "comp." + (string.IsNullOrWhiteSpace(baseName) ? "composite" : baseName) + "." + Guid.NewGuid().ToString("N")[..6];
+            var group = HudCompositeStore.CreateInstance(def, id,
+                new HudUnitPlacement { Anchor = HudAnchor.Center }, "editor");
+            units.Add(group);
+            RebuildUnitTree(tree, units);
+            SelectUnitNode(tree.Items, group);
+            details.Text = DescribeUnit(group);
+            window.Close();
+        };
+        var close = new Button
+        {
+            Content = "关闭", Padding = new Thickness(14, 6, 14, 6),
+            Background = EditorUi.Panel, Foreground = EditorUi.Text, BorderBrush = EditorUi.Border,
+        };
+        close.Click += (_, _) => window.Close();
+        bottom.Children.Add(insert);
+        bottom.Children.Add(close);
+        panel.Children.Add(bottom);
+
+        window.Content = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = panel };
+        window.ShowDialog();
+    }
+
+    private void SaveSelectedAsComposite(Window owner, TreeView tree, TextBox details, List<HudUnit> units, HudUnit selected)
+    {
+        var dataDir = WtHud.AppPaths.DataDirectory;
+        var existingId = HudCompositeStore.GetCompositeId(selected);
+        var existing = existingId is null ? null : HudCompositeStore.Find(dataDir, existingId);
+        if (selected.Primitive == HudUnitPrimitive.Group && selected.Children.Count == 0)
+        {
+            MessageBox.Show(owner, "这个 Group 还没有子单元；先用“添加子单元”拼出组合内容。", "组合图元",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        var isOfficialExisting = existing?.IsOfficial == true;
+        var window = new Window
+        {
+            Owner = owner,
+            Title = existing is null ? "保存为组合图元" : isOfficialExisting ? "另存官方组合为用户组合" : "更新组合定义",
+            Width = 520, Height = 480, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = EditorUi.Background,
+        };
+        var panel = new StackPanel { Margin = new Thickness(18) };
+        panel.Children.Add(new TextBlock
+        {
+            Text = existing is null
+                ? "把选中的单元（或 Group 的子单元）保存为可复用的组合图元定义；当前选中会立即变为该组合图元的一个实例。"
+                : isOfficialExisting
+                    ? "官方组合不可覆盖。将按当前实例内容另存为一个用户组合，并把当前实例切换到新组合。"
+                    : "用当前选中实例的内容更新这个用户组合的定义；所有同 id 实例会按新定义重新展开（实例级改动会被覆盖）。",
+            TextWrapping = TextWrapping.Wrap, Foreground = EditorUi.Muted, FontSize = 12, Margin = new Thickness(0, 0, 0, 12),
+        });
+        var name = MetaField(existing?.Name ?? (selected.Primitive == HudUnitPrimitive.Group ? selected.Id : "新组合图元"));
+        var version = MetaField(existing?.Version ?? "1.0");
+        var author = MetaField(existing?.Author ?? "");
+        var description = MetaField(existing?.Description ?? "");
+        panel.Children.Add(Label("名称"));
+        panel.Children.Add(name);
+        panel.Children.Add(Label("版本"));
+        panel.Children.Add(version);
+        panel.Children.Add(Label("作者（可空）"));
+        panel.Children.Add(author);
+        panel.Children.Add(Label("说明（可空）"));
+        panel.Children.Add(description);
+        var idInfo = new TextBlock
+        {
+            Text = existing is null ? "新 id 将自动生成为 user.<名称>.<随机>" : isOfficialExisting ? "将生成新的 user id（不改官方定义）" : "用户组合 id：" + existing.Id,
+            Foreground = EditorUi.Muted, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10),
+        };
+        panel.Children.Add(idInfo);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        var save = new Button
+        {
+            Content = existing is null ? "保存并转换" : isOfficialExisting ? "另存为用户组合" : "更新定义",
+            Padding = new Thickness(14, 6, 14, 6), Background = EditorUi.Accent, Foreground = EditorUi.Background,
+            BorderBrush = EditorUi.Border, Margin = new Thickness(0, 0, 8, 0),
+        };
+        save.Click += (_, _) =>
+        {
+            var displayName = name.Text.Trim();
+            if (displayName.Length == 0)
+            {
+                MessageBox.Show(window, "请填写组合图元名称。", "组合图元", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            try
+            {
+                var file = HudCompositeStore.Load(dataDir);
+                var id = existing is not null && !isOfficialExisting ? existing.Id : HudCompositeStore.NewUserId(displayName);
+                var def = HudCompositeStore.CaptureDefinition(selected, id, displayName,
+                    version.Text.Trim(), author.Text.Trim(), description.Text.Trim(), HudCompositeStore.NamespaceUser);
+                var candidate = new HudCompositeFile { Composites = { def } };
+                var errors = HudCompositeStore.Validate(candidate, allowOfficial: false);
+                if (errors.Count > 0)
+                {
+                    MessageBox.Show(window, string.Join(Environment.NewLine, errors), "组合图元校验失败",
+                        MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                file.Composites.RemoveAll(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase));
+                file.Composites.Add(def);
+                HudCompositeStore.Save(dataDir, file);
+                if (existing is not null && !isOfficialExisting)
+                {
+                    // Definition edit: refresh every instance with the same id from the definition.
+                    WalkUnits(units, u =>
+                    {
+                        if (string.Equals(HudCompositeStore.GetCompositeId(u), id, StringComparison.OrdinalIgnoreCase))
+                            HudCompositeStore.ApplyDefinition(def, u);
+                    });
+                }
+                else
+                {
+                    HudCompositeStore.ApplyDefinition(def, selected);
+                }
+                RebuildUnitTree(tree, units);
+                SelectUnitNode(tree.Items, selected);
+                details.Text = DescribeUnit(selected);
+                window.Close();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(window, "保存组合图元失败：" + Environment.NewLine + ex.Message, "组合图元",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        };
+        var cancel = new Button
+        {
+            Content = "取消", Padding = new Thickness(14, 6, 14, 6),
+            Background = EditorUi.Panel, Foreground = EditorUi.Text, BorderBrush = EditorUi.Border,
+        };
+        cancel.Click += (_, _) => window.Close();
+        buttons.Children.Add(save);
+        buttons.Children.Add(cancel);
+        panel.Children.Add(buttons);
+        window.Content = panel;
+        window.ShowDialog();
+    }
+
+    private static void WalkUnits(IEnumerable<HudUnit> units, Action<HudUnit> visit)
+    {
+        foreach (var unit in units)
+        {
+            visit(unit);
+            if (unit.Children.Count > 0) WalkUnits(unit.Children, visit);
+        }
+    }
+
+    private void RebuildUnitTree(TreeView tree, List<HudUnit> units)
+    {
+        tree.Items.Clear();
+        foreach (var unit in units) AddUnitNode(tree.Items, unit);
+    }
+
+    private static void SelectUnitNode(ItemCollection items, HudUnit target)
+    {
+        foreach (var raw in items)
+        {
+            if (raw is not TreeViewItem node) continue;
+            if (ReferenceEquals(node.Tag, target))
+            {
+                node.IsExpanded = true;
+                node.IsSelected = true;
+                node.BringIntoView();
+                return;
+            }
+            SelectUnitNode(node.Items, target);
+        }
+    }
+}

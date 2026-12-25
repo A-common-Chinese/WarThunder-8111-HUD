@@ -81,34 +81,28 @@ public sealed partial class EditorWindow
         tree.SelectedItemChanged += (_, args) =>
         {
             if ((args.NewValue as TreeViewItem)?.Tag is not HudUnit unit) return;
-            var sb = new System.Text.StringBuilder();
-            sb.AppendLine("Id: " + unit.Id);
-            sb.AppendLine("Source: " + unit.Source);
-            sb.AppendLine("Role: " + unit.Role);
-            sb.AppendLine("Primitive: " + unit.Primitive);
-            sb.AppendLine("Anchor: " + unit.Placement.Anchor);
-            sb.AppendLine("Offset: " + unit.Placement.OffsetXDeg + ", " + unit.Placement.OffsetYDeg);
-            sb.AppendLine("Scale: " + unit.Placement.Scale);
-            sb.AppendLine("Visible: " + unit.Visible);
-            sb.AppendLine("Style: " + unit.StyleId);
-            sb.AppendLine("Animation: " + unit.AnimationId);
-            if (unit.Data.Count > 0)
-            {
-                sb.AppendLine();
-                sb.AppendLine("Data:");
-                foreach (var pair in unit.Data)
-                    sb.AppendLine("  " + pair.Key + " = " + pair.Value.AsText());
-            }
-            details.Text = sb.ToString();
+            details.Text = DescribeUnit(unit);
         };
 
         var hint = new TextBlock
         {
-            Text = "旧布局模块已转换为 HudUnit；新建/编辑先保存在编辑草稿中，点击“安装为自定义功能”后写入 hud-units.json。",
+            Text = "旧布局模块已转换为 HudUnit；新建/编辑先保存在编辑草稿中，点击“安装为自定义功能”后写入 hud-units.json。组合图元定义存 hud-composites.json 并随包分享。",
             Foreground = EditorUi.Muted,
             Margin = new Thickness(12, 12, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
         };
+        var composite = new Button
+        {
+            Content = "组合图元…",
+            Padding = new Thickness(10, 4, 10, 4),
+            Background = EditorUi.Panel,
+            Foreground = EditorUi.Text,
+            BorderBrush = EditorUi.Border,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(8, 12, 0, 0),
+            ToolTip = "保存选中为组合图元、插入组合图元、取消组合",
+        };
+        composite.Click += (_, _) => ShowCompositeHub(window, tree, details, units);
         var addChild = new Button
         {
             Content = "添加子单元",
@@ -383,6 +377,7 @@ public sealed partial class EditorWindow
         var toolbar = new DockPanel { Margin = new Thickness(12, 12, 12, 0) };
         DockPanel.SetDock(hint, Dock.Left);
         DockPanel.SetDock(mfdNav, Dock.Right);
+        DockPanel.SetDock(composite, Dock.Right);
         DockPanel.SetDock(addChild, Dock.Right);
         DockPanel.SetDock(create, Dock.Right);
         DockPanel.SetDock(remove, Dock.Right);
@@ -393,6 +388,7 @@ public sealed partial class EditorWindow
         DockPanel.SetDock(export, Dock.Right);
         toolbar.Children.Add(hint);
         toolbar.Children.Add(mfdNav);
+        toolbar.Children.Add(composite);
         toolbar.Children.Add(addChild);
         toolbar.Children.Add(create);
         toolbar.Children.Add(remove);
@@ -437,7 +433,9 @@ public sealed partial class EditorWindow
     {
         var node = new TreeViewItem
         {
-            Header = $"{unit.Id}   [{unit.Role} / {unit.Primitive}]",
+            Header = HudCompositeStore.IsComposite(unit)
+                ? $"{unit.Id}   [组合 · {unit.Data.GetValueOrDefault("compositeName")} / {unit.Role}]"
+                : $"{unit.Id}   [{unit.Role} / {unit.Primitive}]",
             IsExpanded = true,
             Tag = unit,
         };

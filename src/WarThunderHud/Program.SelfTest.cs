@@ -7529,6 +7529,131 @@ public static partial class Program
             try { Directory.Delete(mfdTmp, recursive: true); } catch { }
         }
 
+        // ---- composite primitives: definition, expanded group, whole-instance transform, packaging ----
+        var officialComposites = HudCompositeStore.OfficialDefinitions();
+        var officialErrors = HudCompositeStore.Validate(new HudCompositeFile { Composites = officialComposites.ToList() }, allowOfficial: true);
+        Check("composites: official definitions validate and carry user-editable parts",
+            officialErrors.Count == 0 && officialComposites.Count >= 2
+            && officialComposites.All(d => d.IsOfficial && d.Parts.Count >= 2)
+            && officialComposites.Any(d => d.Id == "official.warning-x")
+            && officialComposites.Any(d => d.Id == "official.value-tag"));
+        var badComposite = new HudCompositeFile
+        {
+            Composites =
+            {
+                new HudCompositeDef
+                {
+                    Id = "user.bad", Namespace = "user", Name = "bad",
+                    Parts = { new HudCompositePart { Id = "inner", Primitive = HudUnitPrimitive.Group } },
+                },
+            },
+        };
+        Check("composites: validation rejects nested Group parts",
+            HudCompositeStore.Validate(badComposite, allowOfficial: false).Any(e => e.Contains("嵌套")));
+
+        var compositeTmp = Path.Combine(Path.GetTempPath(), "wthud-composites-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(compositeTmp);
+        try
+        {
+            var userDef = new HudCompositeDef
+            {
+                Id = "user.selftest", Namespace = "user", Name = "Selftest", Version = "1.2", Author = "test",
+                Parts =
+                {
+                    new HudCompositePart
+                    {
+                        Id = "line", Primitive = HudUnitPrimitive.Line, OffsetXDeg = 0, OffsetYDeg = 2,
+                        Color = "#FF0000", Data = { ["dxDeg"] = "0", ["dyDeg"] = "1" },
+                    },
+                    new HudCompositePart
+                    {
+                        Id = "label", Primitive = HudUnitPrimitive.Text, Text = "HI",
+                        OffsetXDeg = 1, OffsetYDeg = 0, Color = "#00FF00",
+                        Data = { ["fontScale"] = "1.0" },
+                    },
+                },
+            };
+            HudCompositeStore.Save(compositeTmp, new HudCompositeFile { Composites = { userDef } });
+            var reloadedComposites = HudCompositeStore.Load(compositeTmp);
+            Check("composites: hud-composites.json round-trips and joins project extras/packages",
+                reloadedComposites.Composites.Count == 1
+                && reloadedComposites.Composites[0].Parts.Count == 2
+                && reloadedComposites.Composites[0].Parts[0].Data["dxDeg"] == "0"
+                && HudProjectStore.ExtraFileNames.Contains(HudCompositeStore.FileName)
+                && HudProjectStore.CollectExtraFiles(compositeTmp).ContainsKey(HudCompositeStore.FileName));
+
+            var instance = HudCompositeStore.CreateInstance(userDef, "comp.test",
+                new HudUnitPlacement { Anchor = HudAnchor.Center, OffsetXDeg = 2, OffsetYDeg = 1, Scale = 2.0 }, "selftest");
+            Check("composites: create instance expands children with local anchors + composite metadata",
+                HudCompositeStore.IsComposite(instance)
+                && HudCompositeStore.GetCompositeId(instance) == "user.selftest"
+                && instance.Children.Count == 2
+                && instance.Children.All(c => c.Placement.Anchor == HudAnchor.Center)
+                && instance.Children[0].Id == "comp.test.line"
+                && instance.Children[1].Color is { R: 0, G: 255, B: 0 });
+
+            var compPrims = new List<HudPrim>();
+            new HudPresentationLayer().Present(new[] { instance }, fillCtx, compPrims);
+            var compLine = compPrims.FirstOrDefault(p => p.Kind == HudPrimKind.Line);
+            var compText = compPrims.FirstOrDefault(p => p.Kind == HudPrimKind.Text && p.Text == "HI");
+            Check("composites: whole-instance offset + scale transform every part (origin 672,376; scale 2)",
+                compLine is not null && compText is not null
+                && Math.Abs(compLine.Points[0].X - 672) < 0.01 && Math.Abs(compLine.Points[0].Y - 440) < 0.01
+                && Math.Abs(compLine.Points[1].X - 672) < 0.01 && Math.Abs(compLine.Points[1].Y - 456) < 0.01
+                && compLine.Color.R == 255 && compLine.Color.G == 0
+                && Math.Abs(compText.Points[0].X - 704) < 0.01 && Math.Abs(compText.Points[0].Y - 376) < 0.01
+                && compText.Color.G == 255 && compText.Color.R == 0);
+
+            var hiddenComposite = HudCompositeStore.CreateInstance(userDef, "comp.hidden",
+                new HudUnitPlacement { Anchor = HudAnchor.Center }, "selftest");
+            hiddenComposite.Visible = false;
+            var hiddenCompPrims = new List<HudPrim>();
+            new HudPresentationLayer().Present(new[] { hiddenComposite }, fillCtx, hiddenCompPrims);
+            Check("composites: hiding the instance hides all expanded parts", hiddenCompPrims.Count == 0);
+
+            var plainGroup = new HudUnit
+            {
+                Id = "grp", Source = "selftest", Primitive = HudUnitPrimitive.Group,
+                Placement = new HudUnitPlacement { Anchor = HudAnchor.Center, OffsetXDeg = 3, OffsetYDeg = -2 },
+                Children =
+                {
+                    new HudUnit
+                    {
+                        Id = "grp.a", Source = "selftest", Primitive = HudUnitPrimitive.Line,
+                        Placement = new HudUnitPlacement { Anchor = HudAnchor.Center, OffsetXDeg = 1, OffsetYDeg = 2 },
+                        Data = { ["dxDeg"] = HudValue.FromNumber(0), ["dyDeg"] = HudValue.FromNumber(1) },
+                    },
+                    new HudUnit
+                    {
+                        Id = "grp.b", Source = "selftest", Primitive = HudUnitPrimitive.Text, Text = "B",
+                        Placement = new HudUnitPlacement { Anchor = HudAnchor.Center, OffsetXDeg = -1, OffsetYDeg = 0 },
+                    },
+                },
+            };
+            var captured = HudCompositeStore.CaptureDefinition(plainGroup, "user.captured", "Captured", "1.0", "", "");
+            var roundTripGroup = HudCompositeStore.CreateInstance(captured, "comp.captured", plainGroup.Placement, "selftest");
+            var capturedPrims = new List<HudPrim>();
+            new HudPresentationLayer().Present(new[] { roundTripGroup }, fillCtx, capturedPrims);
+            Check("composites: capture from a plain Group uses local offsets and round-trips to the same screen positions",
+                captured.Parts.Count == 2
+                && Math.Abs(captured.Parts[0].OffsetXDeg - (-2)) < 0.001 && Math.Abs(captured.Parts[0].OffsetYDeg - 4) < 0.001
+                && Math.Abs(captured.Parts[1].OffsetXDeg - (-4)) < 0.001 && Math.Abs(captured.Parts[1].OffsetYDeg - 2) < 0.001
+                && capturedPrims.Any(p => p.Kind == HudPrimKind.Line
+                    && Math.Abs(p.Points[0].X - 656) < 0.01 && Math.Abs(p.Points[0].Y - 392) < 0.01)
+                && capturedPrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "B"
+                    && Math.Abs(p.Points[0].X - 624) < 0.01 && Math.Abs(p.Points[0].Y - 360) < 0.01));
+
+            var compDoc = HudUnitDocument.FromUnits(new[] { instance });
+            var compDocErrors = compDoc.Validate();
+            Check("composites: expanded instance is a valid HudUnit document with unique part ids",
+                compDocErrors.Count == 0 && compDoc.Units[0].Children.Count == 2
+                && HudCompositeStore.IsComposite(compDoc.ToUnits()[0]));
+        }
+        finally
+        {
+            try { Directory.Delete(compositeTmp, recursive: true); } catch { }
+        }
+
         // ---- optional offline-map companion auto-start detection ----
         var autoTmp = Path.Combine(Path.GetTempPath(), "wthud-autostart-" + Guid.NewGuid().ToString("N"));
         try

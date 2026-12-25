@@ -404,6 +404,14 @@ public sealed partial class EditorWindow
         sb.AppendLine("Source: " + unit.Source);
         sb.AppendLine("Role: " + unit.Role);
         sb.AppendLine("Primitive: " + unit.Primitive);
+        if (HudCompositeStore.IsComposite(unit))
+        {
+            var cid = HudCompositeStore.GetCompositeId(unit);
+            var cname = unit.Data.TryGetValue(HudCompositeStore.NameKey, out var nameValue) ? nameValue.AsText() : "";
+            var cver = unit.Data.TryGetValue(HudCompositeStore.VersionKey, out var verValue) ? verValue.AsText() : "?";
+            var cns = unit.Data.TryGetValue(HudCompositeStore.NamespaceKey, out var nsValue) ? nsValue.AsText() : "";
+            sb.AppendLine("Composite: " + cid + " · " + cname + " · v" + cver + " [" + cns + "] · " + unit.Children.Count + " parts");
+        }
         sb.AppendLine("Anchor: " + unit.Placement.Anchor);
         sb.AppendLine("Offset: " + unit.Placement.OffsetXDeg + ", " + unit.Placement.OffsetYDeg);
         sb.AppendLine("Scale: " + unit.Placement.Scale);

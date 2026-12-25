@@ -211,6 +211,13 @@ DSH 实机：当前 `desktop` profile 已连接 `wthud`，本会话实际调用 
 
 限制：本批先覆盖引擎 HUD 单元编辑器（`HudUnit`）；旧版自定义模块（`hud-modules.hudmodules` 的 `ringTape`/`tape`/`ring` 模板）仍是元素/模块级颜色，未逐部件拆分（可后续迁移）。
 
+## 7.4 组合图元（Composite，post-rc.4 初版）
+
+- 定义 `HudCompositeDef`（id/namespace/name/version/parts...）存 `<data>/hud-composites.json`；官方定义内置（`official.warning-x`、`official.value-tag`），用户定义 `user.*`；`.wthudpkg` 的 extras 已包含该文件（`HudProjectStore.ExtraFileNames`），导入时 `WriteExtraFiles` 写回。
+- 实例 = `Group` unit + `compositeId/compositeVersion/compositeName/compositeNamespace` + 展开的 `children`（part：Center 局部 offset/scale/color/text/animation/data；`id=instanceId.partId`）。运行时用 children 渲染，整体 offset/scale/visible 变换所有 parts；无需定义文件（缺定义仍可作普通 Group 渲染，可取消组合）。非组合 Group 历史行为不变。
+- 编辑器：`HUD 单元 → 组合图元…` → 保存选中为组合（或更新用户定义、官方自动另存 user）、组合库插入、取消组合；树内展开可逐 part 编辑（包括分部件颜色）。
+- 初版边界：part 不能是 Group（无嵌套）；无参数 params / 实例覆盖存储；更新定义会重建所有同 id 实例 children；分享为整份用户定义文件（未做依赖闭包与冲突合并 UI）；旧自定义模块模板未迁移。详见 `docs/composite-primitives.md`。
+
 ## 8. 已知限制
 
 - 第一版只支持 1.0 三件套；`布局1` 是旧版布局，不能直接作 AI 草稿基底（用 `layout2` 或 `empty`，或在编辑器里先转换）。
