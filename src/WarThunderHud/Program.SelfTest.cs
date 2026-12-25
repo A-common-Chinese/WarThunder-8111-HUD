@@ -8171,6 +8171,16 @@ public static partial class Program
         Check("vne-settings: manual airframe vneIas/vneMach override table",
             Near(EffectiveSettings.VneIasKmh(limCfg, "f_16a_block_10", manualProfile), 1500)
             && Near(EffectiveSettings.VneMach(limCfg, "f_16a_block_10", manualProfile), 2.5));
+        Check("vne-settings: cockpit VNE is highest priority over manual airframe vneIas",
+            Near(EffectiveSettings.VneIasKmh(limCfg, "f_16a_block_10", manualProfile, 400), 1440));
+        Check("vne-settings: cockpit VNE leaves manual airframe vneMach untouched",
+            Near(EffectiveSettings.VneMach(limCfg, "f_16a_block_10", manualProfile), 2.5));
+        Check("vne-settings: cockpit-only VNE never synthesizes MNE",
+            Near(EffectiveSettings.VneIasKmh(limCfg, "zzz_none", emptyProfile, 400), 1440)
+            && EffectiveSettings.VneMach(limCfg, "zzz_none", emptyProfile) == 0);
+        Check("vne-settings: manual MNE does not invent a VNE",
+            EffectiveSettings.VneIasKmh(limCfg, "zzz_none", new AirframeProfile { VneMach = 2.5 }) == 0
+            && Near(EffectiveSettings.VneMach(limCfg, "zzz_none", new AirframeProfile { VneMach = 2.5 }), 2.5));
         limCfg.PerVehicleOverrides["f_16a_block_10"] = new Dictionary<string, double>
         {
             ["row.overspeedLookahead"] = 3.0,
@@ -8230,6 +8240,10 @@ public static partial class Program
         var dNoLimits = OverspeedWarning.Evaluate(In(1500, 2.0, 0, 0, vne: 0, mne: 0, fixedIas: 0, fixedMach: 0));
         Check("vne-math: no VNE/MNE/fixed data -> no alert, both axes unavailable",
             !dNoLimits.RawAlert && !dNoLimits.HasIas && !dNoLimits.HasMach);
+        var dVneOnly = OverspeedWarning.Evaluate(In(500, 0.9, 0, 0, vne: 1440, mne: 0, fixedIas: 1400, fixedMach: 0));
+        Check("vne-math: VNE alone never enables the Mach dynamic path (no reverse-derived MNE)",
+            dVneOnly.HasIas && !dVneOnly.HasMach && !dVneOnly.MachDynamic && !dVneOnly.MachFixed
+            && !dVneOnly.RawAlert);
         var dFixedOnly = OverspeedWarning.Evaluate(In(1400, 1.81, 0, 0, vne: 0, mne: 0, fixedIas: 1400, fixedMach: 1.8));
         Check("vne-math: missing VNE/MNE falls back to absolute fixed thresholds only",
             dFixedOnly.RawAlert && dFixedOnly.IasFixed && dFixedOnly.MachFixed

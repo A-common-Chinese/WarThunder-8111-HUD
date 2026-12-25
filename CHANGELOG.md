@@ -1,3 +1,9 @@
+### VNE 优先级确认（post-rc.4 第十一版补）
+
+- **8111 座舱 `vne` 是 VNE 原始数值的最高优先级**：`EffectiveSettings.VneIasKmh` 中，`/indicators vne`（m/s→km/h，>10 m/s）压过 `airframes.json` 的 `vneIas` 手填值与 `aircraft-limits.json` 拉取表；只有座舱 `vne` 缺失时才依次回退手填 / 拉取表。
+- **MNE 独立，绝不从 VNE 反推**：`VneMach` 只读 `airframes.vneMach` 或 `aircraft-limits.json` 的 MNE；座舱 `vne` 再大/再小也不会改写/换算 MNE；没有 MNE 数据时 Mach 动态 threshold 不启用（只保留绝对固定兜底）。纯逻辑 `OverspeedWarning` 也不会在 `MNE=0` 时启用 Mach 动态/固定路。
+- 新增 5 条 selftest：座舱 VNE 压过手填 `vneIas`；座舱 VNE 不改手填 `vneMach`；只有座舱 VNE 的未知机型不合成 MNE；只有 MNE 不反推 VNE；`VNE` 单独存在时 `HasMach/MachDynamic/MachFixed` 全为 false。
+
 ### 超速告警改为 VNE/MNE 预测 + 固定兜底；暴露 iasAccel（post-rc.4 第十一版）
 
 - **VNE/MNE 机型默认值**：新增 `src/WtHud.Mfd/Resources/aircraft-limits.json`（1422 原始键 / 1387 归一；VNE 1422、MNE 1192；嵌入 + exe 旁 + 数据目录可覆盖）与 `scripts/build-aircraft-limits.py`。来源：WTSpeeder FM 快照 `fm-20261223-225601-c135d6f7-automatic`（上游 `gszabi99/War-Thunder-Datamine @ c135d6f7…`）的 `Strength.VNE`（回退 `VneControl`）/ `Strength.MNE`；加入 `AircraftLimitDb`（`-`/`_` 归一、aliases `a_10a`→`a_10a_early`、来源/commit 记录）与 `AirframeProfile.vneIas/vneMach` 手动字段。

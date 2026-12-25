@@ -400,7 +400,7 @@ MCP 本身**不调用模型、不保存 API Key、不联网**；多模态识别�
   固定兜底 IAS / 固定兜底 Mach / 预测提前量 t / IAS 安全余量 Δ / Mach 安全余量 Δ / 下降率 / PULL UP 提前量 / 雷达高度单位 / AOA 指示器量纲
 - 生效顺序：**机型覆盖 > 机型档案（`airframes.json`）> 全局配置**
 - 编辑页顶部显示**写入层**（机型 / 全局，未识别机型时琥珀色提示）；机型详情页显示数值**来源**（机型 / 档案 / 全局）
-- **结构限速 VNE/MNE**：每机默认值来自 `aircraft-limits.json`（FM 拉取；1422 个键），座舱 8111 `vne` 存在时优先；`airframes.json` 的 `vneIas` / `vneMach` 可手动覆盖。详见 [docs/overspeed-vne.md](docs/overspeed-vne.md)
+- **结构限速 VNE/MNE**：每机默认值来自 `aircraft-limits.json`（FM 拉取；1422 个键）；**8111 座舱 `vne` 是 VNE 原始数值的最高优先级**（压过 `airframes.json` 的 `vneIas` 手填值）；MNE 独立来自 `airframes.vneMach` 或拉取表，**绝不从 VNE / 声速反推**，缺 MNE 时 Mach 路只保留固定兜底。详见 [docs/overspeed-vne.md](docs/overspeed-vne.md)
 
 ### 告警（原有）
 
@@ -417,7 +417,7 @@ MCP 本身**不调用模型、不保存 API Key、不联网**；多模态识别�
 - **超速**：速度数字变红 + 左右各一个闪烁红框 `REDUCE SPEED`；**VNE / MNE 预测告警 + 固定兜底**：
   动态阈值 `VNE − IAS 加速度×t − Δv`、`MNE − Mach 加速度×t − Δm`（t 默认 5 s，Δv=15 km/h，Δm=0.02），
   固定兜底是 `airframes.json` 的 `overspeedIas/overspeedMach`（绝对 km/h / Mach；0 回退全局 `overspeedKmh/overspeedMach`），
-  四路任一先到即告警；机型有座舱 `vne` 时优先于 `aircraft-limits.json` 的静态 VNE
+  四路任一先到即告警；座舱 8111 `vne` 是 VNE 最高优先级（压过手填/拉取表），MNE 独立不反推
 - **失速**：闪烁 `STALL`（琥珀=预失速，红=失速）。判定优先用**按机型校准值**（飞行中按 `Ctrl+Alt+S` 记录临界迎角），
   其次用座舱迎角指示灯（200 ms 防抖 + 0.85 回差，避免拉杆瞬间误闪），最后用通用阈值；且要求机翼卸载（Ny < 2.5）才告警
 - **A-10 家族减速板**：A-10 使用副翼分裂式（deceleron）减速板，遥测值随滚转抖动，

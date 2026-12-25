@@ -73,8 +73,9 @@ public static class EffectiveSettings
     }
 
     /// <summary>
-    /// 生效 VNE（IAS km/h；0 = 无数据）。座舱 8111 <c>vne</c>（m/s）最权威；
-    /// 其次 airframes.json 的 <c>vneIas</c> 手动值；最后是 aircraft-limits.json 的拉取值。
+    /// 生效 VNE（IAS km/h；0 = 无数据）。8111 座舱 <c>vne</c>（m/s→km/h）是 VNE 原始数值的
+    /// <b>最高优先级</b>（高于 airframes.json 手填 <c>vneIas</c>）；其后才是 airframes 手动值、
+    /// 最后是 aircraft-limits.json 的拉取值。
     /// </summary>
     public static double VneIasKmh(HudConfig cfg, string? vehicle, AirframeProfile profile, double? cockpitVneMs = null)
     {
@@ -85,7 +86,8 @@ public static class EffectiveSettings
 
     /// <summary>
     /// 生效 MNE（Mach；0 = 无数据）。8111 不提供 MNE，所以顺序是 airframes.json <c>vneMach</c>
-    /// 手动值 → aircraft-limits.json 拉取值。
+    /// 手动值 → aircraft-limits.json 拉取值。<b>绝不从 VNE / 当地声速反推 MNE</b>：
+    /// 没有 MNE 数据时，Mach 路不启用动态预测（只保留绝对固定兜底）。
     /// </summary>
     public static double VneMach(HudConfig cfg, string? vehicle, AirframeProfile profile)
     {

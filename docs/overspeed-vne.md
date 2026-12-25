@@ -12,10 +12,10 @@
   - 产物：1422 个原始键（归一后 1387；`-`/`_` 拼写归一，35 组碰撞值全部一致），其中 VNE 1422 条、MNE 1192 条；mapping 来自 Datamine 单位文件 `fmFile` → FM 名；`aliases`: `a_10a` / `a-10a` → `a_10a_early`
   - 这是**结构限速**（VNE 指示空速 / MNE 马赫数），不是平飞最大速度
 - 运行时解析顺序（`EffectiveSettings.VneIasKmh/VneMach`）：
-  - VNE IAS：座舱 8111 `/indicators vne`（m/s 换算 → km/h，>`10 m/s` 时优先）→ `airframes.json[vehicle].vneIas` 手动 → `aircraft-limits.json`
-  - MNE：`airframes.json[vehicle].vneMach` 手动 → `aircraft-limits.json`（8111 不提供 MNE）
+  - VNE IAS：**座舱 8111 `/indicators vne`（m/s 换算 → km/h，>`10 m/s` 时最高优先级，压过手填与拉取表）** → `airframes.json[vehicle].vneIas` 手动 → `aircraft-limits.json`
+  - MNE：**独立解析，绝不从 VNE / 当地声速反推**：`airframes.json[vehicle].vneMach` 手动 → `aircraft-limits.json`（8111 不提供 MNE）。没有 MNE 数据时 Mach 路只保留绝对固定兜底、不启用动态预测；只有 MNE 没有 VNE 时同样不反推 VNE。
   - 旧 `airframes.json` 的 `overspeedIas/overspeedMach` 仍保留在 `AirframeProfile`，语义 = 固定兜底阈值（绝对 km/h / Mach）
-  - 缺 VNE 时该路只走固定兜底；缺 MNE 时 Mach 路只走固定兜底；两路都无数据则不报警（不会拿全局值冒充限速）
+  - 缺 VNE 时该路只走固定兜底；缺 MNE 时 Mach 路只走固定兜底；两路都无数据则不报警（不会拿全局值冒充限速，也不会把 VNE 乘/除声速换算成 MNE）
 - 刷新数据：在仓库根运行 `python scripts/build-aircraft-limits.py --fm-data <csv> --fm-names <csv>`（不传则从 WTSpeeder jsDelivr 拉取当前 main），然后重新构建、复制 `aircraft-limits.json` 到 `WtHud.exe` 同目录 / 便携 `data\` / FlightLog 同目录。
 
 ## 2. 配置字段（`hud-config.json`）
@@ -98,7 +98,7 @@ Mach 路：
 ## 7. 验证记录（2026-12-26）
 
 - `dotnet build WtHud.sln -c Release`：0 error
-- `WtHud.exe selftest`：**997 PASS / 0 FAIL**
+- `WtHud.exe selftest`：**1002 PASS / 0 FAIL**（含 VNE 最高优先级 / MNE 不反推 5 条）
 - 编辑器「遥测字段」页：显示 **211 / 211 个变量 · 9 个分组**；搜索 `iasAccel` 可见「聚合与派生 → iasAccel」；截图 `docs/screenshots/overspeed-iasaccel-workbench.png`
 - `WtHud.exe mfdpageexport`：alerts 页包含 `row.overspeedLookahead/MarginIas/MarginMach/overspeedIas/overspeedMach`；`wt-hud-test/data/mfd-pages.json` 已自动迁移（保留 `.bak`）
 - `FlightLog selftest`：**1333 / 1333 PASS**（VNE 读取测试重写为新语义）
