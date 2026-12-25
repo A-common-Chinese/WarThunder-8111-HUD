@@ -89,6 +89,16 @@ internal static class MapFingerprint
     private static double TryNum(JsonElement o, string name) =>
         o.TryGetProperty(name, out var p) && p.ValueKind == JsonValueKind.Number && p.TryGetDouble(out var d) ? d : double.NaN;
 
+    /// <summary>Runway-only part of the airfield signature ("af:...").  Bombing points can change
+    /// between missions/modes on the same map; runways are the stable, map-specific discriminator.</summary>
+    public static string? RunwaySignature(string? afSig)
+    {
+        if (string.IsNullOrEmpty(afSig)) return null;
+        int bp = afSig.IndexOf(";bp:", StringComparison.Ordinal);
+        var head = bp >= 0 ? afSig[..bp] : afSig;
+        return head.StartsWith("af:", StringComparison.Ordinal) && head.Length > 5 ? head : null;
+    }
+
     public static string Short(string? sig)
     {
         if (string.IsNullOrEmpty(sig)) return "-";
@@ -102,9 +112,11 @@ internal sealed class MapSignatureStore
     private readonly Log _log;
     private readonly Dictionary<string, string> _byInfo = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _byAirfield = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _byRunway = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _ambiguousInfo = new(StringComparer.Ordinal);
 
     /// <summary>Distinct learned maps (an entry usually exists in both the info and airfield tables).</summary>
-    public int Count => _byInfo.Values.Concat(_byAirfield.Values)
+    public int Count => _byInfo.Values.Concat(_byAirfield.Values).Concat(_byRunway.Values)
         .Distinct(StringComparer.OrdinalIgnoreCase).Count();
 
     private MapSignatureStore(string path, Log log)
@@ -129,34 +141,94 @@ internal sealed class MapSignatureStore
                 foreach (var kv in sa)
                     if (kv.Value is JsonValue jv && jv.TryGetValue<string>(out var map) && !string.IsNullOrWhiteSpace(map))
                         s._byAirfield[kv.Key] = map;
+            if (root["runways"] is JsonObject sr)
+                foreach (var kv in sr)
+                    if (kv.Value is JsonValue jv && jv.TryGetValue<string>(out var map) && !string.IsNullOrWhiteSpace(map))
+                        s._byRunway[kv.Key] = map;
+            if (s._byRunway.Count == 0)
+                foreach (var (afSig, map) in s._byAirfield)
+                    if (MapFingerprint.RunwaySignature(afSig) is { } rw) s._byRunway[rw] = map;
+            if (root["ambiguous"] is JsonArray ja)
+                foreach (var n in ja)
+                    if (n is JsonValue jv && jv.TryGetValue<string>(out var info) && !string.IsNullOrWhiteSpace(info))
+                        s._ambiguousInfo.Add(info);
+            foreach (var info in s._ambiguousInfo) s._byInfo.Remove(info);
         }
         catch (Exception ex) { log.Info("map-signatures.json unreadable: " + ex.Message); }
         return s;
     }
 
+    /// <summary>Resolve a map from the live fingerprint.  Priority:
+    /// 1) exact airfield+bombing signature; 2) runway-only signature (bombing points may vary per mission);
+    /// 3) info signature only when it is unambiguous.  A shared map_info grid (e.g. several maps report
+    /// grid_size=131144.1) must never override the runway layout — that caused a wrong high-mountain
+    /// map to be loaded for Spain and produced negative terrain AGL.</summary>
     public string? Lookup(string? infoSig, string? afSig)
     {
-        if (!string.IsNullOrEmpty(infoSig) && _byInfo.TryGetValue(infoSig!, out var m1)) return m1;
-        if (!string.IsNullOrEmpty(afSig) && _byAirfield.TryGetValue(afSig!, out var m2)) return m2;
+        if (!string.IsNullOrEmpty(afSig))
+        {
+            if (_byAirfield.TryGetValue(afSig!, out var m1)) return m1;
+            if (MapFingerprint.RunwaySignature(afSig) is { } rw && _byRunway.TryGetValue(rw, out var m2)) return m2;
+        }
+        if (!string.IsNullOrEmpty(infoSig) && !_ambiguousInfo.Contains(infoSig!)
+            && _byInfo.TryGetValue(infoSig!, out var m3)) return m3;
         return null;
     }
 
-    /// <summary>Bind the live signature to a map id. Returns true when something changed.</summary>
+    /// <summary>Bind the live signature to a map id.  Airfield/runway signatures win; an info
+    /// signature already bound to a DIFFERENT map is marked ambiguous (never overwritten silently).</summary>
     public bool Bind(string? infoSig, string? afSig, string mapId)
     {
         bool changed = false;
-        if (!string.IsNullOrEmpty(infoSig) && !(_byInfo.TryGetValue(infoSig!, out var a) && a == mapId))
-        { _byInfo[infoSig!] = mapId; changed = true; }
-        if (!string.IsNullOrEmpty(afSig) && !(_byAirfield.TryGetValue(afSig!, out var b) && b == mapId))
-        { _byAirfield[afSig!] = mapId; changed = true; }
+        if (!string.IsNullOrEmpty(afSig))
+        {
+            if (!(_byAirfield.TryGetValue(afSig!, out var b) && b == mapId)) { _byAirfield[afSig!] = mapId; changed = true; }
+            if (MapFingerprint.RunwaySignature(afSig) is { } rw && !(_byRunway.TryGetValue(rw, out var r) && r == mapId))
+            { _byRunway[rw] = mapId; changed = true; }
+        }
+        if (!string.IsNullOrEmpty(infoSig))
+        {
+            if (_ambiguousInfo.Contains(infoSig!)) { /* known shared map_info: stay ambiguous */ }
+            else if (!_byInfo.TryGetValue(infoSig!, out var a)) { _byInfo[infoSig!] = mapId; changed = true; }
+            else if (a != mapId)
+            {
+                _byInfo.Remove(infoSig!); _ambiguousInfo.Add(infoSig!); changed = true;
+                _log.Info($"info signature collision ({MapFingerprint.Short(infoSig)}) between '{a}' and '{mapId}' — marked ambiguous; runway layout decides");
+            }
+        }
         return changed;
     }
 
     public bool Unbind(string? infoSig, string? afSig)
     {
         bool changed = false;
-        if (!string.IsNullOrEmpty(infoSig) && _byInfo.Remove(infoSig!)) changed = true;
-        if (!string.IsNullOrEmpty(afSig) && _byAirfield.Remove(afSig!)) changed = true;
+        if (!string.IsNullOrEmpty(infoSig))
+        {
+            if (_byInfo.Remove(infoSig!)) changed = true;
+            if (_ambiguousInfo.Remove(infoSig!)) changed = true;
+        }
+        if (!string.IsNullOrEmpty(afSig))
+        {
+            if (_byAirfield.Remove(afSig!)) changed = true;
+            if (MapFingerprint.RunwaySignature(afSig) is { } rw && _byRunway.Remove(rw)) changed = true;
+        }
+        return changed;
+    }
+
+    /// <summary>Invalid terrain sample for this signature: drop bindings that point at the suspect
+    /// map so the next poll re-evaluates (unknown → invalid feed; the next finished battle re-learns
+    /// the true map id from the replay header).  Returns true when something was removed.</summary>
+    public bool Invalidate(string? infoSig, string? afSig, string mapId)
+    {
+        bool changed = false;
+        if (!string.IsNullOrEmpty(infoSig) && _byInfo.TryGetValue(infoSig!, out var a) && a == mapId)
+        { _byInfo.Remove(infoSig!); changed = true; }
+        if (!string.IsNullOrEmpty(afSig))
+        {
+            if (_byAirfield.TryGetValue(afSig!, out var b) && b == mapId) { _byAirfield.Remove(afSig!); changed = true; }
+            if (MapFingerprint.RunwaySignature(afSig) is { } rw && _byRunway.TryGetValue(rw, out var r) && r == mapId)
+            { _byRunway.Remove(rw); changed = true; }
+        }
         return changed;
     }
 
@@ -173,6 +245,8 @@ internal sealed class MapSignatureStore
                 ["updatedUtc"] = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture),
                 ["signatures"] = ToJson(_byInfo),
                 ["airfields"] = ToJson(_byAirfield),
+                ["runways"] = ToJson(_byRunway),
+                ["ambiguous"] = new JsonArray(_ambiguousInfo.OrderBy(x => x, StringComparer.Ordinal).Select(x => (JsonNode?)JsonValue.Create(x)).ToArray()),
             };
             string tmp = _path + ".tmp";
             File.WriteAllText(tmp, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + Environment.NewLine);

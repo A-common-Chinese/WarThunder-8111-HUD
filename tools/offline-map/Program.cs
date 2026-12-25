@@ -404,6 +404,8 @@ internal sealed class TerrainStore
     public int Width { get; private init; }
     public int Height { get; private init; }
     public string FilePath { get; private init; } = "";
+    public double? MinM { get; private init; }
+    public double? MaxM { get; private init; }
     private short[] _data = Array.Empty<short>();
 
     public static TerrainStore Load(string root, string mapId, Log log)
@@ -432,7 +434,9 @@ internal sealed class TerrainStore
         var bytes = File.ReadAllBytes(dataPath);
         var shorts = new short[w * h];
         Buffer.BlockCopy(bytes, 0, shorts, 0, bytes.Length);
-        return new TerrainStore { MapId = mapId, Width = w, Height = h, FilePath = dataPath, _data = shorts };
+        double? minM = output.TryGetProperty("minimum_m", out var mn) && mn.TryGetDouble(out var mnd) && double.IsFinite(mnd) ? mnd : null;
+        double? maxM = output.TryGetProperty("maximum_m", out var mx) && mx.TryGetDouble(out var mxd) && double.IsFinite(mxd) ? mxd : null;
+        return new TerrainStore { MapId = mapId, Width = w, Height = h, FilePath = dataPath, MinM = minM, MaxM = maxM, _data = shorts };
     }
 
     /// <summary>

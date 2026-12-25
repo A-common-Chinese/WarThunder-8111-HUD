@@ -24,6 +24,8 @@
   （地图 bounds/grid/grid_zero/steps/map_generation/hud_type + 机场跑道/轰炸点布局，存
   `<terrain>\map-signatures.json`）；临时回放**只**用于在对局结束时给刚打完的对局打标签并学习指纹。
   换图时自动重新加载栅格；未知指纹时 feed 写 `valid:false`（不会拿上一张图乱算）。
+- **指纹判定优先级（2026-12-25 修正）**：**机场+轰炸点完整布局 → 跑道-only 布局 → info 指纹（仅唯一且不 ambiguous 时）**。实测多张图共用 `map_info.grid_size=131144.1`（如 `spain` / `air_afghan` / `air_vietnam`），旧逻辑 info 优先会把 **spain 错载成 air_afghan**（高山上 3000 m 地形 → AGL −2000 m）；现在 info 冲突不再覆盖已有映射并记入 `ambiguous`，由跑道布局决定。`runways` 表自动从 `airfields` 派生，兼容任务间轰炸点变化。
+- **非法数值自动重新判定（2026-12-25）**：采样必须通过：x/y 在 [0,1]±0.02、高度/地形有限且在合理范围、地形在栅格 `minimum_m..maximum_m` ±250 m、**`terrainAgl >= 0`**、AGL ≤ 50000 m。违规时 feed 写 `valid:false`（绝不把负 AGL 给 HUD / 不触发 PULL UP），自动清除该指纹指向的嫌疑地图绑定，下一轮从实时指纹重新判定（可能尝试其它候选；仍未知则等对局结束回放重新学习或手动选图）；手动选图违规只报 invalid、不自动改选。HUD 端 `AglFeedReader` 拒收负/越界 AGL；`EffectiveAglResolver` 拒收负/越界 radio/terrain；`EffectiveRadioAltM` / `PullUpShouldAlert` 同样不放行负值。
 - **首次遇到一张新图**：指纹还没学过 → feed `valid:false`（HUD 用真实雷达或 Missing，不给错值）；
   - 想立刻有地形 AGL：用随外挂包分发的 **增量 MFD「地形地图 → 选择地图」** 选当前图，或 **Ctrl+Alt+M** 循环到当前图（或改 `offline-map.json` 的 `map`）；选择会立即绑定到当前指纹并写盘；
   - 不手动也可以：打完这一局后，临时回放头变成刚结束的真实地图 id，自动把该指纹绑定到它；**下一局同一张图就自动识别**。

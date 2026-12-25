@@ -1,3 +1,11 @@
+### 地形判定与非法 AGL 修复（post-rc.4）
+
+- **负面雷达高度根因**：`spain` 与 `air_afghan` 等图共用 `map_info.grid_size=131144.1`；旧 `MapSignatureStore.Lookup` info 优先，13:10 对局把 spain 错载成 air_afghan（地形 ~2848 m），H=617 m 时 `terrainAgl=-2034 m`，HUD 显示负雷达高度并反复 PULL UP 告警/解除。
+- **指纹判定修复**：`MapSignatures.cs` 改为 **完整机场+轰炸点布局 → 跑道-only 布局 → 唯一 info**；info 冲突不再覆盖（标 `ambiguous`，写入 `map-signatures.json`）；`runways` 表从 `airfields` 自动派生；`Invalidate()` 清除嫌疑绑定。已修复当前 `map-signatures.json`（`131144.1` 标 ambiguous；runways 11 条）。
+- **非法数值自动重新判定**：`MapSession.ValidateSample` 拒绝 x/y 越界、非有限、地形超栅格范围、**AGL<0**、AGL>50000/高度异常等；自动模式违规时 feed `valid:false`、不输出负值、自动清除该指纹的嫌疑地图绑定并在下一轮重新判定（未知则等对局结束回放重新学习/手动选图）；手动选图违规只报 invalid。`TerrainStore` 读取 `minimum_m/maximum_m`。
+- **HUD 防线**：`AglFeedReader.ParseSample` 拒收负/越界 terrainAgl（以及空 mapId、越界 elevation）；`EffectiveAglResolver` 不接受负/越界 radio/terrain（回退真实雷达/地形或 Missing）；`EffectiveRadioAltM` 与 `PullUpShouldAlert` 不放行负值。
+- **验证**：selftest **923 PASS / 0 FAIL**（新增负 AGL 拒绝测试）；C# MapSignatureStore 单测 10/10（共享 info 下 spain/afghan/vietnam 均按跑道正确选图、碰撞安全、invalidate）；OfflineMap 端到端合成 8111 测试 A/B/C 通过（spain→valid AGL 1502.8 m；air_afghan H=500→negative AGL 被拒并清绑定→下一轮 unknown；H=30000→valid 27152.3 m）；`wt-hud-test` 新二进制已部署，OfflineMap 已重启（PID 33724）；运行中的 HUD 旧映像保留到下次启动（旧 HUD 收到 valid:false 也会回退真实雷达/Missing）。
+
 ### 默认值修订（post-rc.4）：低油量 / 下降率告警 / 光标洞 / 座舱隐藏
 
 - 依据实机体验，把四个全局默认值改为：**`bingoFuelSeconds 180 → 60`**、**`sinkRateMs 40 → 200`**、**`cursorHoleHalfPx 16 → 8`**、**`hideInCockpit false → true`**。

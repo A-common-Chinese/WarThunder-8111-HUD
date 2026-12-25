@@ -4207,7 +4207,7 @@ public static partial class Program
     /// <summary>PULL UP predicate: reads the single effective AGL variable; same thresholds for radio and terrain AGL.</summary>
     internal static bool PullUpShouldAlert(TelemetrySnapshot s, double pullUpTtiS)
     {
-        if (!s.InFlight || s.EffectiveAglM is not double agl || !double.IsFinite(agl)) return false;
+        if (!s.InFlight || s.EffectiveAglM is not double agl || !double.IsFinite(agl) || agl < 0) return false;
         if (agl >= 1500 || s.VyMs >= -10) return false;
         double tti = s.VyMs < -5 ? agl / -s.VyMs : double.MaxValue;
         return tti < pullUpTtiS;
@@ -4224,8 +4224,10 @@ public static partial class Program
     /// </summary>
     internal static double? EffectiveRadioAltM(TelemetrySnapshot s, HudConfig c)
     {
-        if (s.EffectiveAglM is double effective) return effective;
-        return RawRadioAltM(s, c) ?? s.TerrainAglM;
+        if (s.EffectiveAglM is double effective && double.IsFinite(effective) && effective >= 0) return effective;
+        if (RawRadioAltM(s, c) is double radio && double.IsFinite(radio) && radio >= 0) return radio;
+        if (s.TerrainAglM is double terrain && double.IsFinite(terrain) && terrain >= 0) return terrain;
+        return null;
     }
 
     private static bool IsForegroundProcess(int pid)

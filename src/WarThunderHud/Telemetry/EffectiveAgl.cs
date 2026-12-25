@@ -45,7 +45,10 @@ public sealed class EffectiveAglResolver
             _hasVehicle = true;
         }
 
-        if (radioAglM is double radio && double.IsFinite(radio))
+        // Negative / absurd values are treated as missing, not clamped into a fake reading.
+        // Real radio altimeters and terrain AGL are non-negative; a negative terrain AGL is the
+        // signature of a wrong map, so let it fall through to Missing and let OfflineMap re-evaluate.
+        if (radioAglM is double radio && double.IsFinite(radio) && radio >= 0 && radio <= 50000)
         {
             _lastRadioM = radio;
             _lastRadioAtMs = nowMs;
@@ -55,7 +58,7 @@ public sealed class EffectiveAglResolver
         if (_lastRadioM is double held && nowMs >= _lastRadioAtMs && nowMs - _lastRadioAtMs <= RadioHoldMs)
             return (held, "radio");
 
-        if (terrainAglM is double terrain && double.IsFinite(terrain))
+        if (terrainAglM is double terrain && double.IsFinite(terrain) && terrain >= 0 && terrain <= 50000)
             return (terrain, "terrain");
 
         return (null, null);

@@ -257,6 +257,36 @@ internal sealed class MapSession
         }
         double elev = _terrain!.Sample(self!.Value.X, self.Value.Y);
         double height = h!.Value;
+        double aglNow = height - elev;
+        string? invalid = ValidateSample(self.Value.X, self.Value.Y, height, elev, aglNow, _terrain);
+        if (invalid is not null)
+        {
+            string badMap = _terrain.MapId;
+            LastSource = "invalid-sample";
+            _lastRequested = badMap;
+            string detail = $"terrain sample INVALID for map '{badMap}': {invalid} " +
+                            $"(height={height:F1} m, terrain={elev:F1} m, agl={aglNow:F1} m, x={self.Value.X:F3}, y={self.Value.Y:F3})";
+            _log.Info(detail);
+            if (auto)
+            {
+                // Auto re-evaluation: never feed a physically impossible sample.  Drop the suspect
+                // binding; the next poll resolves again from the live fingerprint (possibly another
+                // candidate) and the match end re-learns the true map from the replay header.
+                bool removed = _sigs.Invalidate(infoSig ?? _infoSig, afSig ?? _afSig, badMap);
+                if (removed)
+                {
+                    _sigs.Save();
+                    _log.Info($"auto re-evaluation: cleared suspect binding '{badMap}' (learned={_sigs.Count}); " +
+                              "re-resolving next poll; HUD keeps real radio/Missing; match end will re-learn");
+                }
+                _loadedMap = null; _terrain = null;
+                return AglSample.Invalid("", detail +
+                    "; map binding cleared for automatic re-evaluation — HUD uses real radio/Missing; " +
+                    "pick another map via Ctrl+Alt+M / MFD menu or let the match end re-learn", aircraft, ralt);
+            }
+            return AglSample.Invalid(badMap, detail +
+                "; manual map rejected — choose another map or 自动识别", aircraft, ralt);
+        }
         return new AglSample
         {
             Valid = true,
@@ -267,10 +297,28 @@ internal sealed class MapSession
             Y = self.Value.Y,
             HeightM = Math.Round(height, 1),
             TerrainElevationM = Math.Round(elev, 1),
-            TerrainAglM = Math.Round(height - elev, 1),
+            TerrainAglM = Math.Round(aglNow, 1),
             RadioAltM = ralt is double r ? Math.Round(r, 1) : null,
             Source = "terrain",
         };
+    }
+
+    /// <summary>Reject physically impossible terrain samples instead of feeding negative radar
+    /// height / PULL UP to the HUD.  A wrong high-mountain map over Spain produced agl=-2000 m;
+    /// such samples must trigger auto re-evaluation, never a negative altimeter reading.</summary>
+    private static string? ValidateSample(double x, double y, double height, double elev, double agl, TerrainStore terrain)
+    {
+        if (!double.IsFinite(x) || !double.IsFinite(y)) return "non-finite map position";
+        if (x < -0.02 || x > 1.02 || y < -0.02 || y > 1.02) return $"map position out of bounds ({x:F3},{y:F3})";
+        if (!double.IsFinite(height)) return "non-finite altitude";
+        if (height < -100 || height > 30000) return $"implausible altitude {height:F1} m";
+        if (!double.IsFinite(elev)) return "non-finite terrain elevation";
+        if (terrain.MinM is double mn && elev < mn - 250) return $"terrain elevation {elev:F1} m below raster range [{mn:F0}..{terrain.MaxM:F0}]";
+        if (terrain.MaxM is double mx && elev > mx + 250) return $"terrain elevation {elev:F1} m above raster range [{terrain.MinM:F0}..{mx:F0}]";
+        if (!double.IsFinite(agl)) return "non-finite AGL";
+        if (agl < 0) return $"negative terrain AGL {agl:F1} m";
+        if (agl > 50000) return $"implausible terrain AGL {agl:F1} m";
+        return null;
     }
 
     /// <summary>Cycle manual override: auto -> cached maps (sorted) -> auto; persists offline-map.json.

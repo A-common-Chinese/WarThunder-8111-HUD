@@ -6986,6 +6986,20 @@ public static partial class Program
             SameAgl(a0, 1000, "radio") && SameAgl(a1, 1000, "radio") && SameAgl(a2, 800, "terrain")
             && SameAgl(a3, 800, "terrain") && SameAgl(a4, 950, "radio") && SameAgl(a5, 800, "terrain")
             && a6.ValueM is null && a6.Source is null && SameAgl(a7, 800, "terrain"));
+        // Invalid terrain samples: negative AGL (wrong map) must never become radar height / PULL UP.
+        var feedNegative = AglFeedReader.ParseSample("""
+        {"schema":1,"valid":true,"updatedUtc":"2026-12-25T05:10:00Z","mapId":"air_afghan",
+         "aircraft":"j_35","x":0.44,"y":0.14,"heightM":617,"terrainElevationM":2651,
+         "terrainAglM":-2034,"radioAltM":null,"source":"terrain"}
+        """);
+        var aglNeg = new EffectiveAglResolver();
+        var neg1 = aglNeg.Resolve(-200, 800, "j_35", 2000, true);       // negative radio ignored -> terrain
+        var neg2 = aglNeg.Resolve(-200, -2045, "j_35", 2100, true);     // both negative -> Missing
+        Check("negative terrain AGL rejected: feed invalid, resolver falls back/Missing, no PULL UP",
+            feedNegative is { Valid: false }
+            && SameAgl(neg1, 800, "terrain") && neg2.ValueM is null && neg2.Source is null
+            && !WtHud.Program.PullUpShouldAlert(new TelemetrySnapshot { Valid = true, InFlight = true, EffectiveAglM = -2034, VyMs = -10 }, 5.0)
+            && WtHud.Program.EffectiveRadioAltM(new TelemetrySnapshot { Valid = true, RadioAltM = -5, TerrainAglM = -2045 }, aglCfg) is null);
         var effSnap = new TelemetrySnapshot
         {
             Valid = true, InFlight = true, RadioAltM = null, TerrainElevationM = 1600, TerrainAglM = 800,

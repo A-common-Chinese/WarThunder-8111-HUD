@@ -104,6 +104,12 @@ public sealed class AglFeedReader : IDisposable
             string aircraft = r.TryGetProperty("aircraft", out var ac) ? ac.GetString() ?? "" : "";
             double? elev = ReadNullableNumber(r, "terrainElevationM");
             double? agl = ReadNullableNumber(r, "terrainAglM");
+            // Never accept an impossible terrain sample as a radar-altitude source: a wrong map
+            // selection can produce negative AGL (e.g. -2034 m), which must fall back to the real
+            // radio altimeter / Missing instead of showing a negative radar height or firing PULL UP.
+            if (string.IsNullOrWhiteSpace(mapId)) return new AglFeedSample(false, DateTime.UtcNow, "", "", null, null);
+            if (agl is double a && (a < 0 || a > 50000)) return new AglFeedSample(false, DateTime.UtcNow, "", "", null, null);
+            if (elev is double e && (e < -12000 || e > 12000)) return new AglFeedSample(false, DateTime.UtcNow, "", "", null, null);
             return new AglFeedSample(true, updated, mapId, aircraft, elev, agl);
         }
         catch (JsonException) { return null; }
