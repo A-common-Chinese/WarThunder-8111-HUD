@@ -1,3 +1,13 @@
+### 组合图元库 Hub 交互重做（post-rc.4 第七版）
+
+- **两栏可缩放窗口**（980×720，可拖拽）：顶部“当前画布选中”上下文卡片 + 主按钮随上下文切换（保存选中 / 用当前实例更新定义 / 另存实例为用户组合 / 定义缺失另存）；`取消组合…` 仅对组合实例启用并加确认；左下迁移旧自定义模块；右下关闭；快捷键 Enter 插入、Esc 关闭、Ctrl+F 搜索。
+- **左侧库**：搜索（名称/id/说明 + placeholder）、分段筛选 全部/官方/用户（替换浅色不可读 ComboBox）、结构化卡片（名称 + 官方/用户/生成器/使用数徽标 + id + parts/params/v + 单行说明）、深色选中/悬停态、`AutomationProperties.Name`；计数“共 N / 匹配 M / N”；空状态说明。
+- **右侧详情**：名称/徽标/说明、复制 id、元信息（类型/版本作者/部件/参数/草稿使用数）、参数 chips、部件预览（前 8 + 总数；生成器默认参数展开）、嵌套插入复选框（仅选中组合实例时启用并显示目标 id）、插入按钮、复制为我的组合/重命名编辑/删除用户组合（官方置灰 + 提示先复制）、说明提示。
+- **细节修复**：自定义深色按钮模板解决禁用按钮白底白字（旧“取消组合…”不可读）；复制/重命名/迁移后重置搜索+筛选为全部并 `ScrollIntoView` 选中的新条目；切换详情滚回顶部；删除确认显示实例使用数；取消组合确认；列表初始详情自动加载。
+- **验证**：CUA 实测（`wt-hud-test`）：搜索“刻度”7/10、用户筛选空状态、`official.tick-ruler` 详情 39 parts/12 params/预览、双击插入生成 39 子项、重开选中上下文（“另存实例为用户组合…”/取消组合启用/嵌套复选框带 id）、复制生成物化 39-part 用户副本并自动选中滚动、用户筛选可见、删除确认后回官方列表；关闭编辑器并清理测试 `hud-composites.json`。截图 `docs/screenshots/composite-library-hub.png`。
+- `WtHud.sln` 0 error；selftest 962 PASS / 0 FAIL（无核心逻辑变更）；已部署 Editor（dll 新）；SHA256.txt 已刷新；`wt-hud-test` 编辑器已更新。
+- 主要改动：`src/WtHud.Editor/EditorWindow.Composites.cs`（`ShowCompositeHub` 重写，约 700 行）；文档 `docs/composite-primitives.md` 第七版、README。
+
 ### 组合图元：全部动态图元封装生成器 + 旧自定义模块迁移 + 其它 extras 合并（post-rc.4 第六版）
 
 - **动态图元 generator 化（封装式）**：`HudCompositeGenerators` 新增 7 个动态封装生成器 `bar / arc-band / gauge / tape / arc-tape / ring-tape / cross`（加上 tick-ruler 共 8 个）；官方定义 `official.bar`、`official.arc-band`、`official.gauge`、`official.tape`、`official.arc-tape`、`official.ring-tape`、`official.cross-mark`。生成结果 = 一个对应动态图元 part（官方参数表中的非 caption 参数以 `{{key}}` 写入 part data，空值不下发）+ 可选 `caption` 标签 Text（`caption/captionColor/captionScale/captionOffsetXDeg/captionOffsetYDeg`）；底层动态填充/滚动/指针仍由引擎渲染，几何类参数在编辑器保存时经 `ApplyDefinition` 重新生成 parts。这是把动态图元纳入组合定义/参数覆盖/物化/复制编辑链路的 generator 化；不是把动态算法静态重写。
