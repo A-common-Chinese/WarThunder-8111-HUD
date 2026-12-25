@@ -439,7 +439,7 @@ def build_mfd_document(map_ids: list[str]) -> dict:
         "remarks": {
             "terrain_map": "地形地图选择（auto=按已学指纹自动识别；显式地图 id=手动覆盖并记住）",
             "terrain_impact_enabled": "地形撞击告警开关（独立于 PULL UP；大 Cross 快速闪烁，不给规避方向）",
-            "terrain_impact_lead_s": "地形撞击基础提前量 n（秒，默认 8）；实际阈值按 TAS 动态加大：超过 450 km/h 每 100 km/h +0.8 s（900→11.6 s，1200→14 s）",
+            "terrain_impact_lead_s": "地形撞击基础提前量 n（秒，默认 8）；实际阈值按 TAS 动态加大：超过 600 km/h 每 100 km/h +0.35 s（900→9.05 s，1200→10.1 s）",
             "terrain_impact_clearance_m": "地形撞击安全余量 Δ（米，默认 50；高于 Δ 时提前预警，已低于 Δ 时按实际撞地 AGL<=0 判断）",
         },
         "pages": [

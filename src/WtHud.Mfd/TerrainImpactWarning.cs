@@ -126,10 +126,11 @@ public static class TerrainImpactWarning
     // ---- speed-dependent alert threshold (2026-12-26) ----
     // Faster aircraft take longer to roll/pull out: TTI threshold = base n + speed bonus.
     //   bonus = SpeedGainSPer100Kmh * max(0, TAS - SpeedRefKmh) / 100
-    // Below the reference speed the base n applies unchanged.  Defaults: n=8 s, TAS 1200 km/h
-    // → 8 + 0.8*(1200-450)/100 = 14 s effective lead; 900 km/h → 11.6 s; 600 km/h → 9.2 s.
-    public const double SpeedRefKmh = 450.0;
-    public const double SpeedGainSPer100Kmh = 0.8;
+    // Below the reference speed the base n applies unchanged.  Calibrated gentler after the first
+    // live test ("整体过于严格"): defaults n=8 s, bonus only above 600 km/h at 0.35 s per
+    // 100 km/h → 900 km/h = 9.05 s, 1000 = 9.4 s, 1200 = 10.1 s, 1500 = 11.15 s.
+    public const double SpeedRefKmh = 600.0;
+    public const double SpeedGainSPer100Kmh = 0.35;
 
     /// <summary>Extra lead seconds for the current true airspeed (0 at/below SpeedRefKmh).</summary>
     public static double SpeedBonusFor(double tasKmh)

@@ -8402,24 +8402,25 @@ public static partial class Program
             !TerrainImpactWarning.Evaluate(lowClimb, s8).RawAlert);
         Check("impact-math: high flat terrain => no alert",
             !TerrainImpactWarning.Evaluate(Profile(Curve(_ => 300, 33)), s8).RawAlert);
-        // Speed-dependent effective lead: TTI 10 s is clear at 450 km/h (lead 8 s) but alerts at
-        // 900 km/h (lead 8 + 3.6 = 11.6 s).
-        var slowTti10 = Profile(Curve(t => 100 - 5 * t)); slowTti10.TasKmh = 450;
-        var fastTti10 = Profile(Curve(t => 100 - 5 * t)); fastTti10.TasKmh = 900;
-        var dSlow10 = TerrainImpactWarning.Evaluate(slowTti10, s8);
-        var dFast10 = TerrainImpactWarning.Evaluate(fastTti10, s8);
-        Check("impact-speed: TAS 900 raises effective lead 8→11.6 s, so TTI 10 s alerts (450 km/h stays clear)",
+        // Speed-dependent effective lead (gentler calibration): TTI 8.8 s is clear at 450 km/h
+        // (lead 8 s) but alerts at 900 km/h (lead 8 + 1.05 = 9.05 s).
+        var slowTti = Profile(Curve(t => 100 - (50.0 / 8.8) * t)); slowTti.TasKmh = 450;
+        var fastTti = Profile(Curve(t => 100 - (50.0 / 8.8) * t)); fastTti.TasKmh = 900;
+        var dSlow10 = TerrainImpactWarning.Evaluate(slowTti, s8);
+        var dFast10 = TerrainImpactWarning.Evaluate(fastTti, s8);
+        Check("impact-speed: TAS 900 raises effective lead 8→9.05 s, so TTI 8.8 s alerts (450 km/h stays clear)",
             dSlow10.Valid && !dSlow10.RawAlert && Near(dSlow10.LeadS, 8.0) && Near(dSlow10.SpeedBonusS, 0.0)
-            && dFast10.Valid && dFast10.RawAlert && Near(dFast10.TtiS, 10.0)
-            && Near(dFast10.LeadS, 11.6) && Near(dFast10.BaseLeadS, 8.0)
-            && Near(dFast10.SpeedKmh, 900.0) && Near(dFast10.SpeedBonusS, 3.6)
-            && Near(TerrainImpactWarning.BlinkSpeed(10.0, 11.6), 3.2 + 8.8 * 1.6 / 9.6, 1e-9));
+            && dFast10.Valid && dFast10.RawAlert && Near(dFast10.TtiS, 8.8)
+            && Near(dFast10.LeadS, 9.05) && Near(dFast10.BaseLeadS, 8.0)
+            && Near(dFast10.SpeedKmh, 900.0) && Near(dFast10.SpeedBonusS, 1.05)
+            && Near(TerrainImpactWarning.BlinkSpeed(8.8, 9.05), 3.2 + 8.8 * 0.25 / 7.05, 1e-6));
         var fallbackSpeed = Profile(Curve(_ => 300, 33)); fallbackSpeed.GroundSpeedMs = 250; fallbackSpeed.TasKmh = null;
         var dFallback = TerrainImpactWarning.Evaluate(fallbackSpeed, s8);
-        Check("impact-speed: bonus 0.8 s per 100 km/h above 450 (600→+1.2, 1200→+6); ground-speed fallback = 900 km/h",
-            Near(TerrainImpactWarning.SpeedBonusFor(450), 0) && Near(TerrainImpactWarning.SpeedBonusFor(300), 0)
-            && Near(TerrainImpactWarning.SpeedBonusFor(600), 1.2) && Near(TerrainImpactWarning.SpeedBonusFor(1200), 6.0)
-            && Near(dFallback.SpeedKmh, 900.0) && Near(dFallback.SpeedBonusS, 3.6));
+        Check("impact-speed: gentler bonus 0.35 s / 100 km/h above 600 (900→+1.05, 1200→+2.1, 1500→+3.15); ground-speed fallback",
+            Near(TerrainImpactWarning.SpeedBonusFor(600), 0) && Near(TerrainImpactWarning.SpeedBonusFor(450), 0)
+            && Near(TerrainImpactWarning.SpeedBonusFor(900), 1.05) && Near(TerrainImpactWarning.SpeedBonusFor(1200), 2.1)
+            && Near(TerrainImpactWarning.SpeedBonusFor(1500), 3.15)
+            && Near(dFallback.SpeedKmh, 900.0) && Near(dFallback.SpeedBonusS, 1.05));
         Check("impact-math: disabled switch / null / invalid profile => no alert",
             !TerrainImpactWarning.Evaluate(flatDown, new TerrainImpactSettings(false, 8, 50)).RawAlert
             && !TerrainImpactWarning.Evaluate(null, s8).RawAlert
