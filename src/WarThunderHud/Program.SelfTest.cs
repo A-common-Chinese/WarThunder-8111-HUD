@@ -7959,6 +7959,99 @@ public static partial class Program
             genCopy.Generator == "" && genCopy.Parts.Count >= 20
             && HudCompositeStore.Validate(new HudCompositeFile { Composites = { genCopy } }, allowOfficial: false).Count == 0);
 
+        // ---- dynamic-widget generator wrappers (Bar/Tape/Gauge/ArcTape/RingTape/ArcBand/Cross) ----
+        var dynamicIds = new[] { "official.bar", "official.arc-band", "official.tape", "official.gauge", "official.arc-tape", "official.ring-tape", "official.cross-mark" };
+        var barDef = officialComposites.FirstOrDefault(d => d.Id == "official.bar");
+        var barInst = barDef is null ? null : HudCompositeStore.CreateInstance(barDef, "comp.bar",
+            new HudUnitPlacement { Anchor = HudAnchor.Center }, "selftest",
+            new Dictionary<string, string>
+            {
+                ["valueExpression"] = "ias*2", ["lengthDeg"] = "10", ["thresholds"] = "50:#FF0000", ["caption"] = "IAS",
+            }, genCatalog);
+        var barResolved = barInst is null ? null : HudCompositeStore.ResolveChild(barInst.Children[0], HudCompositeStore.ReadEffectiveParams(barInst));
+        Check("generator: dynamic widgets are exposed as parameterised official composites (Bar/Tape/Gauge/ArcTape/RingTape/ArcBand/Cross)",
+            dynamicIds.All(id => officialComposites.Any(d => d.Id == id && d.Generator.Length > 0 && d.Params.Count > 0))
+            && barInst is { Children.Count: 2 }
+            && barInst.Children[0].Primitive == HudUnitPrimitive.Bar
+            && barInst.Children[0].Data["lengthDeg"].AsText() == "{{lengthDeg}}"
+            && barInst.Children[1].Primitive == HudUnitPrimitive.Text && barInst.Children[1].Text == "{{caption}}"
+            && barResolved is not null && barResolved.Data["valueExpression"].AsText() == "ias*2"
+            && barResolved.Data["lengthDeg"].AsText() == "10"
+            && barResolved.Data["thresholds"].AsText() == "50:#FF0000"
+            && barInst.Children.Count > 0
+            && HudCompositeStore.Validate(new HudCompositeFile { Composites = officialComposites.ToList() }, allowOfficial: true).Count == 0);
+
+        // ---- legacy custom module -> composite migration: element-local offsets/scale ----
+        var legacyGroup = new HudUnit
+        {
+            Id = "legacy.mod", Source = "legacy.Custom", Role = HudUnitRole.Decoration, Primitive = HudUnitPrimitive.Group,
+            Placement = new HudUnitPlacement { Anchor = HudAnchor.MiddleRight, OffsetXDeg = 12, OffsetYDeg = 0 },
+            Data = { ["kind"] = HudValue.FromText("Custom"), ["moduleId"] = HudValue.FromText("legacy.mod") },
+            Children =
+            {
+                new HudUnit
+                {
+                    Id = "legacy.mod.a", Source = "legacy.element", Primitive = HudUnitPrimitive.Line,
+                    Placement = new HudUnitPlacement { Anchor = HudAnchor.MiddleRight, OffsetXDeg = 12, OffsetYDeg = 0 },
+                    Data =
+                    {
+                        ["element.offsetX"] = HudValue.FromNumber(2), ["element.offsetY"] = HudValue.FromNumber(-1),
+                        ["element.scale"] = HudValue.FromNumber(1.5),
+                    },
+                },
+                new HudUnit
+                {
+                    Id = "legacy.mod.b", Source = "legacy.element", Primitive = HudUnitPrimitive.Text, Text = "B",
+                    Placement = new HudUnitPlacement { Anchor = HudAnchor.MiddleRight, OffsetXDeg = 12, OffsetYDeg = 0 },
+                    Data = { ["element.offsetX"] = HudValue.FromNumber(-1), ["element.offsetY"] = HudValue.FromNumber(3) },
+                },
+            },
+        };
+        var legacyDef = HudCompositeStore.CaptureDefinition(legacyGroup, "user.legacy.mod", "Legacy Mod", "1.0", "", "",
+            HudCompositeStore.NamespaceUser, genCatalog);
+        Check("composite migration: legacy element offsets/scale become local part offsets",
+            legacyDef.Parts.Count == 2
+            && Math.Abs(legacyDef.Parts[0].OffsetXDeg - 2) < 0.001 && Math.Abs(legacyDef.Parts[0].OffsetYDeg - (-1)) < 0.001
+            && Math.Abs(legacyDef.Parts[0].Scale - 1.5) < 0.001
+            && Math.Abs(legacyDef.Parts[1].OffsetXDeg - (-1)) < 0.001 && Math.Abs(legacyDef.Parts[1].OffsetYDeg - 3) < 0.001
+            && HudCompositeStore.Validate(new HudCompositeFile { Composites = { legacyDef } }, allowOfficial: false, catalog: genCatalog).Count == 0);
+
+        // ---- extras merge: units by id, variables by key, features by key (incoming wins, local-only kept) ----
+        var extrasTmp = Path.Combine(Path.GetTempPath(), "wthud-extras-merge-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(extrasTmp);
+        try
+        {
+            File.WriteAllText(Path.Combine(extrasTmp, "hud-units.json"), "{\"schemaVersion\":1,\"units\":[{\"id\":\"u1\",\"v\":\"a\"},{\"id\":\"u2\",\"v\":\"old\"}]}");
+            File.WriteAllText(Path.Combine(extrasTmp, "hud-variables.json"), "{\"schemaVersion\":1,\"variables\":{\"a\":{\"value\":\"old\"},\"b\":{\"value\":\"B\"}}}");
+            File.WriteAllText(Path.Combine(extrasTmp, "hud-features.json"), "{\"schemaVersion\":1,\"features\":{\"f1\":true,\"f2\":true}}");
+            var incomingExtras = new Dictionary<string, string>
+            {
+                ["hud-units.json"] = "{\"schemaVersion\":1,\"units\":[{\"id\":\"u2\",\"v\":\"new\"},{\"id\":\"u3\",\"v\":\"c\"}]}",
+                ["hud-variables.json"] = "{\"schemaVersion\":1,\"variables\":{\"a\":{\"value\":\"new\"},\"c\":{\"value\":\"C\"}}}",
+                ["hud-features.json"] = "{\"schemaVersion\":1,\"features\":{\"f2\":false,\"f3\":true}}",
+            };
+            HudProjectStore.WriteExtraFiles(extrasTmp, incomingExtras, mergeCollections: true);
+            var mu = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(extrasTmp, "hud-units.json")))!;
+            var mv = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(extrasTmp, "hud-variables.json")))!;
+            var mf = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(extrasTmp, "hud-features.json")))!;
+            var unitArr = mu["units"]!.AsArray();
+            var varMap = mv["variables"]!.AsObject();
+            var featMap = mf["features"]!.AsObject();
+            Check("extras merge: units by id + variables/features by key keep local-only and let incoming win",
+                unitArr.Count == 3
+                && unitArr.Any(n => n!["id"]!.GetValue<string>() == "u1")
+                && unitArr.Any(n => n!["id"]!.GetValue<string>() == "u2" && n!["v"]!.GetValue<string>() == "new")
+                && unitArr.Any(n => n!["id"]!.GetValue<string>() == "u3")
+                && varMap["a"]!["value"]!.GetValue<string>() == "new"
+                && varMap["b"]!["value"]!.GetValue<string>() == "B"
+                && varMap["c"]!["value"]!.GetValue<string>() == "C"
+                && featMap["f1"]!.GetValue<bool>() && !featMap["f2"]!.GetValue<bool>() && featMap["f3"]!.GetValue<bool>());
+        }
+        finally
+        {
+            try { Directory.Delete(extrasTmp, recursive: true); } catch { }
+        }
+
         // ---- optional offline-map companion auto-start detection ----
         var autoTmp = Path.Combine(Path.GetTempPath(), "wthud-autostart-" + Guid.NewGuid().ToString("N"));
         try

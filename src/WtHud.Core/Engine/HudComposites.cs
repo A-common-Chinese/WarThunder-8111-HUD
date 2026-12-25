@@ -118,6 +118,7 @@ public static class HudCompositeStore
     public static string? ValidateParamValue(HudCompositeParam param, string? value)
     {
         var v = value ?? "";
+        if (string.IsNullOrWhiteSpace(v)) return null; // empty = unset / use engine or definition default
         switch ((param.Type ?? "text").ToLowerInvariant())
         {
             case "number":
@@ -204,6 +205,19 @@ public static class HudCompositeStore
             ? value.AsText().Trim() : null;
 
     public static string OfficialNamespace => NamespaceOfficial;
+
+    private static HudCompositeDef DynDef(string id, string name, string generator, string description,
+        params (string Key, string Label, string Type, string Default)[] parameters)
+    {
+        var def = new HudCompositeDef
+        {
+            Id = id, Namespace = NamespaceOfficial, Name = name, Version = "1.0", Author = "WtHud",
+            Generator = generator, Description = description,
+        };
+        foreach (var p in parameters)
+            def.Params.Add(new HudCompositeParam { Key = p.Key, Label = p.Label, Type = p.Type, Default = p.Default });
+        return def;
+    }
 
     public static IReadOnlyList<HudCompositeDef> OfficialDefinitions() => new[]
     {
@@ -293,6 +307,79 @@ public static class HudCompositeStore
                 new HudCompositeParam { Key = "lineWidth", Label = "线宽", Type = "number", Default = "1.2" },
             },
         },
+        // ---- dynamic-widget wrapper generators: expose the engine's parameterised widgets
+        // through the composite definition/param/materialise pipeline (rendering stays in-engine).
+        DynDef("official.bar", "阈值条（Bar 生成器）", HudCompositeGenerators.Bar,
+            "由 bar 生成器封装 Bar：valueExpression/min/max/阈值/区域/刻度/颜色均可参数覆盖；底层动态填充仍由 Bar 渲染。",
+            ("valueExpression", "数值表达式", "expression", "ias"), ("min", "最小值", "number", "0"), ("max", "最大值", "number", "100"),
+            ("orientation", "方向 v/h", "text", "v"), ("lengthDeg", "长度（度）", "number", "8"), ("thicknessDeg", "厚度（度）", "number", "0.7"),
+            ("thresholds", "阈值列表", "text", ""), ("zones", "区域列表", "text", ""), ("ticks", "刻度列表", "text", ""),
+            ("showFill", "显示填充", "bool", "true"), ("showTrack", "显示轨道", "bool", "true"), ("showValue", "显示数值", "bool", "true"),
+            ("valueFormat", "数值格式", "text", "0"), ("unit", "单位", "text", ""),
+            ("color", "主色", "color", "#78FF96"), ("trackColor", "轨道色", "color", ""), ("borderColor", "边框色", "color", ""),
+            ("fillColor", "填充色", "color", ""), ("thresholdColor", "阈值色", "color", ""), ("tickColor", "刻度色", "color", ""),
+            ("valueMarkerColor", "当前值线色", "color", ""), ("valueColor", "读值颜色", "color", ""),
+            ("caption", "标签文字（空=不显示）", "text", ""), ("captionColor", "标签颜色", "color", "#C8E6FF"),
+            ("captionScale", "标签字号", "number", "0.75"), ("captionOffsetXDeg", "标签X偏移", "number", "0"), ("captionOffsetYDeg", "标签Y偏移", "number", "-3.2")),
+        DynDef("official.arc-band", "弧形条带（ArcBand 生成器）", HudCompositeGenerators.ArcBand,
+            "由 arc-band 生成器封装 ArcBand：圆弧条带填充/阈值/刻度/读值参数化；底层渲染仍由 ArcBand 执行。",
+            ("valueExpression", "数值表达式", "expression", "ias"), ("min", "最小值", "number", "0"), ("max", "最大值", "number", "100"),
+            ("radiusDeg", "半径（度）", "number", "8"), ("thicknessDeg", "厚度（度）", "number", "1.2"),
+            ("startAngle", "起始角", "number", "-90"), ("sweepAngle", "扫过角", "number", "180"),
+            ("thresholds", "阈值列表", "text", ""), ("zones", "区域列表", "text", ""), ("ticks", "刻度列表", "text", ""),
+            ("showFill", "显示填充", "bool", "true"), ("showTrack", "显示轨道", "bool", "true"), ("showValue", "显示数值", "bool", "true"),
+            ("valueFormat", "数值格式", "text", "0"), ("unit", "单位", "text", ""),
+            ("color", "主色", "color", "#78FF96"), ("trackColor", "轨道色", "color", ""), ("fillColor", "填充色", "color", ""),
+            ("thresholdColor", "阈值色", "color", ""), ("tickColor", "刻度色", "color", ""), ("valueColor", "读值颜色", "color", ""),
+            ("valueMarkerColor", "当前值线色", "color", ""),
+            ("caption", "标签文字（空=不显示）", "text", ""), ("captionColor", "标签颜色", "color", "#C8E6FF"),
+            ("captionScale", "标签字号", "number", "0.75"), ("captionOffsetXDeg", "标签X偏移", "number", "0"), ("captionOffsetYDeg", "标签Y偏移", "number", "0")),
+        DynDef("official.gauge", "表盘（Gauge 生成器）", HudCompositeGenerators.Gauge,
+            "由 gauge 生成器封装 Gauge 表盘；数值/量程/角度/刻度/指针/颜色参数化，保留动态指针渲染。",
+            ("valueExpression", "数值表达式", "expression", "ias"), ("min", "最小值", "number", "0"), ("max", "最大值", "number", "100"),
+            ("startAngle", "起始角", "number", ""), ("sweepAngle", "扫过角", "number", ""), ("ticks", "刻度列表", "text", ""), ("radiusDeg", "半径（度）", "number", ""),
+            ("lineWidth", "线宽", "number", ""), ("fontScale", "字号", "number", ""), ("showNeedle", "显示指针", "bool", "true"), ("showValue", "显示数值", "bool", ""),
+            ("color", "主色", "color", "#78FF96"), ("arcColor", "弧色", "color", ""), ("tickColor", "刻度色", "color", ""),
+            ("needleColor", "指针色", "color", ""), ("valueColor", "读值颜色", "color", ""),
+            ("caption", "标签文字（空=不显示）", "text", ""), ("captionColor", "标签颜色", "color", "#C8E6FF"),
+            ("captionScale", "标签字号", "number", "0.75"), ("captionOffsetXDeg", "标签X偏移", "number", "0"), ("captionOffsetYDeg", "标签Y偏移", "number", "-3.2")),
+        DynDef("official.tape", "刻度带（Tape 生成器）", HudCompositeGenerators.Tape,
+            "由 tape 生成器封装 Tape 刻度带；数值/量程/步长/格式/颜色参数化，保留滚动刻度与趋势渲染。",
+            ("valueExpression", "数值表达式", "expression", "ias"), ("min", "最小值", "number", "0"), ("max", "最大值", "number", "100"),
+            ("orientation", "方向 v/h", "text", "v"), ("heightDeg", "高度/长度（度）", "number", "12"), ("lineWidth", "线宽", "number", "1.2"), ("fontScale", "字号", "number", "1.0"),
+            ("tickStep", "刻度步长", "number", "5"), ("labelStep", "标签步长", "number", "10"), ("majorEvery", "主刻度间隔", "number", "2"), ("halfTickCount", "半程刻度数", "number", "3"),
+            ("labelFormat", "标签格式", "text", "0"), ("showCurrent", "显示当前值", "bool", "true"), ("showValueBox", "显示值框", "bool", "true"),
+            ("color", "主色", "color", "#78FF96"), ("axisColor", "轴线色", "color", ""), ("tickColor", "刻度色", "color", ""), ("labelColor", "刻度标签色", "color", ""),
+            ("valueColor", "数值色", "color", ""), ("valueBoxColor", "值框色", "color", ""), ("trendColor", "趋势色", "color", ""), ("pointerColor", "指针色", "color", ""),
+            ("caption", "标签文字（空=不显示）", "text", ""), ("captionColor", "标签颜色", "color", "#C8E6FF"),
+            ("captionScale", "标签字号", "number", "0.75"), ("captionOffsetXDeg", "标签X偏移", "number", "0"), ("captionOffsetYDeg", "标签Y偏移", "number", "-3.2")),
+        DynDef("official.arc-tape", "弧形刻度（ArcTape 生成器）", HudCompositeGenerators.ArcTape,
+            "由 arc-tape 生成器封装 ArcTape 弧形刻度；量程/角度/步长/格式/颜色参数化，保留弧形刻度渲染。",
+            ("valueExpression", "数值表达式", "expression", "ias"), ("min", "最小值", "number", "0"), ("max", "最大值", "number", "100"),
+            ("radiusDeg", "半径（度）", "number", ""), ("centerAngleDeg", "中心角", "number", ""), ("sweepAngleDeg", "扫过角", "number", ""), ("anglePerUnitDeg", "每单位角度", "number", ""),
+            ("tickStep", "刻度步长", "number", ""), ("labelStep", "标签步长", "number", ""), ("majorTickStep", "主刻度步长", "number", ""), ("labelFormat", "标签格式", "text", ""),
+            ("fontScale", "字号", "number", ""), ("showArc", "显示弧", "bool", ""), ("showTicks", "显示刻度", "bool", ""), ("showLabels", "显示标签", "bool", ""), ("showValue", "显示数值", "bool", ""),
+            ("color", "主色", "color", "#78FF96"), ("arcColor", "弧色", "color", ""), ("tickColor", "刻度色", "color", ""), ("labelColor", "刻度标签色", "color", ""),
+            ("valueColor", "数值色", "color", ""), ("valueBoxColor", "值框色", "color", ""), ("centerMarkerColor", "中心标记色", "color", ""),
+            ("caption", "标签文字（空=不显示）", "text", ""), ("captionColor", "标签颜色", "color", "#C8E6FF"),
+            ("captionScale", "标签字号", "number", "0.75"), ("captionOffsetXDeg", "标签X偏移", "number", "0"), ("captionOffsetYDeg", "标签Y偏移", "number", "-3.2")),
+        DynDef("official.ring-tape", "环形刻度（RingTape 生成器）", HudCompositeGenerators.RingTape,
+            "由 ring-tape 生成器封装 RingTape 环形刻度；量程/角度/步长/格式/颜色参数化，保留环形刻度渲染。",
+            ("valueExpression", "数值表达式", "expression", "ias"), ("min", "最小值", "number", "0"), ("max", "最大值", "number", "100"),
+            ("radiusDeg", "半径（度）", "number", ""), ("anglePerUnitDeg", "每单位角度", "number", ""), ("tickStep", "刻度步长", "number", ""), ("labelStep", "标签步长", "number", ""),
+            ("majorTickStep", "主刻度步长", "number", ""), ("labelFormat", "标签格式", "text", ""), ("fontScale", "字号", "number", ""),
+            ("showSpine", "显示环线", "bool", ""), ("showTicks", "显示刻度", "bool", ""), ("showLabels", "显示标签", "bool", ""), ("showValue", "显示数值", "bool", ""), ("valueBox", "显示值框", "bool", ""),
+            ("color", "主色", "color", "#78FF96"), ("spineColor", "环线色", "color", ""), ("tickColor", "刻度色", "color", ""), ("labelColor", "刻度标签色", "color", ""),
+            ("markerColor", "当前值标记色", "color", ""), ("valueColor", "数值色", "color", ""), ("valueBoxColor", "值框色", "color", ""),
+            ("caption", "标签文字（空=不显示）", "text", ""), ("captionColor", "标签颜色", "color", "#C8E6FF"),
+            ("captionScale", "标签字号", "number", "0.75"), ("captionOffsetXDeg", "标签X偏移", "number", "0"), ("captionOffsetYDeg", "标签Y偏移", "number", "-3.2")),
+        DynDef("official.cross-mark", "十字/叉形标记（Cross 生成器）", HudCompositeGenerators.Cross,
+            "由 cross 生成器封装 Cross 标记（x/plus + 可选圆环）；样式/大小/线宽/颜色参数化。",
+            ("style", "样式 x/plus", "text", "x"), ("sizeDeg", "大小（度）", "number", "1.5"), ("gapDeg", "中心留空", "number", ""), ("rotationDeg", "旋转角", "number", ""),
+            ("lineWidth", "线宽", "number", ""), ("showRing", "显示圆环", "bool", "true"), ("ringRadiusDeg", "圆环半径", "number", ""), ("ringLineWidth", "圆环线宽", "number", ""),
+            ("color", "主色", "color", "#F87171"), ("ringColor", "圆环色", "color", ""),
+            ("caption", "标签文字（空=不显示）", "text", ""), ("captionColor", "标签颜色", "color", "#C8E6FF"),
+            ("captionScale", "标签字号", "number", "0.75"), ("captionOffsetXDeg", "标签X偏移", "number", "0"), ("captionOffsetYDeg", "标签Y偏移", "number", "0")),
     };
 
     public static HudCompositeFile Load(string dataDir)
@@ -564,7 +651,18 @@ public static class HudCompositeStore
             {
                 var c = child.Placement;
                 double dx, dy;
-                if (wasComposite || c.Anchor == g.Anchor)
+                double legacyScale = 0;
+                if (!wasComposite && child.Data.TryGetValue("element.offsetX", out var elx)
+                    && child.Data.TryGetValue("element.offsetY", out var ely))
+                {
+                    // Legacy custom-module adapter stores element-local offsets in data; keep them
+                    // as part-local offsets so migrated parts don't all collapse to the origin.
+                    dx = elx.AsNumber();
+                    dy = ely.AsNumber();
+                    if (child.Data.TryGetValue("element.scale", out var esc) && esc.AsNumber() > 0)
+                        legacyScale = esc.AsNumber();
+                }
+                else if (wasComposite || c.Anchor == g.Anchor)
                 {
                     dx = c.OffsetXDeg - (wasComposite ? 0 : g.OffsetXDeg);
                     dy = c.OffsetYDeg - (wasComposite ? 0 : g.OffsetYDeg);
@@ -591,7 +689,8 @@ public static class HudCompositeStore
                         Id = partId, Role = child.Role, Primitive = HudUnitPrimitive.Group, CompositeId = nestedId,
                         ParamOverrides = new Dictionary<string, string>(ReadExplicitParams(child), StringComparer.OrdinalIgnoreCase),
                         OverridesJson = nestedDef is null ? null : CaptureOverrides(nestedDef, child, catalog),
-                        OffsetXDeg = dx, OffsetYDeg = dy, Scale = c.Scale <= 0 ? 1.0 : c.Scale,
+                    OffsetXDeg = dx, OffsetYDeg = dy,
+                    Scale = (legacyScale > 0 ? legacyScale : c.Scale) <= 0 ? 1.0 : (legacyScale > 0 ? legacyScale : c.Scale),
                         AnimationId = child.AnimationId, Visible = child.Visible,
                     });
                 }
@@ -600,7 +699,8 @@ public static class HudCompositeStore
                     var part = new HudCompositePart
                     {
                         Id = partId, Role = child.Role, Primitive = child.Primitive, Text = child.Text,
-                        OffsetXDeg = dx, OffsetYDeg = dy, Scale = c.Scale <= 0 ? 1.0 : c.Scale,
+                        OffsetXDeg = dx, OffsetYDeg = dy,
+                        Scale = (legacyScale > 0 ? legacyScale : c.Scale) <= 0 ? 1.0 : (legacyScale > 0 ? legacyScale : c.Scale),
                         Color = ColorText(child.Color), AnimationId = child.AnimationId, Visible = child.Visible,
                         Data = child.Data.ToDictionary(p => p.Key, p => p.Value.AsText(), StringComparer.OrdinalIgnoreCase),
                     };

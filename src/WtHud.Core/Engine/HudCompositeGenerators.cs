@@ -16,8 +16,19 @@ namespace WtHud.Engine;
 public static class HudCompositeGenerators
 {
     public const string TickRuler = "tick-ruler";
+    public const string Bar = "bar";
+    public const string ArcBand = "arc-band";
+    public const string Tape = "tape";
+    public const string Gauge = "gauge";
+    public const string ArcTape = "arc-tape";
+    public const string RingTape = "ring-tape";
+    public const string Cross = "cross";
 
-    public static readonly string[] Known = { TickRuler };
+    public static readonly string[] Known =
+        { TickRuler, Bar, ArcBand, Tape, Gauge, ArcTape, RingTape, Cross };
+
+    private static readonly HashSet<string> CaptionKeys = new(StringComparer.OrdinalIgnoreCase)
+        { "caption", "captionColor", "captionScale", "captionOffsetXDeg", "captionOffsetYDeg" };
 
     private static string Get(IReadOnlyDictionary<string, string> p, string key, string fallback) =>
         p.TryGetValue(key, out var v) && !string.IsNullOrWhiteSpace(v) ? v : fallback;
@@ -36,11 +47,58 @@ public static class HudCompositeGenerators
 
     public static List<HudCompositePart> Expand(string generator, HudCompositeDef def, IReadOnlyDictionary<string, string> parameters)
     {
-        return generator switch
+        switch (generator)
         {
-            TickRuler => TickRulerParts(parameters),
-            _ => new List<HudCompositePart>(),
+            case TickRuler: return TickRulerParts(parameters);
+            case Bar: return DynamicWrapper(HudUnitPrimitive.Bar, parameters);
+            case ArcBand: return DynamicWrapper(HudUnitPrimitive.ArcBand, parameters);
+            case Tape: return DynamicWrapper(HudUnitPrimitive.Tape, parameters);
+            case Gauge: return DynamicWrapper(HudUnitPrimitive.Gauge, parameters);
+            case ArcTape: return DynamicWrapper(HudUnitPrimitive.ArcTape, parameters);
+            case RingTape: return DynamicWrapper(HudUnitPrimitive.RingTape, parameters);
+            case Cross: return DynamicWrapper(HudUnitPrimitive.Cross, parameters);
+            default: return new List<HudCompositePart>();
+        }
+    }
+
+    /// <summary>
+    /// Wraps one engine-rendered parameterised widget as a single composite part (plus an optional
+    /// caption Text part). Every non-caption param is forwarded as a `{{key}}` data template, so
+    /// runtime substitution keeps value/format/colour overrides live; geometry changes to the
+    /// wrapper (length/radius/etc.) re-run the generator when the editor saves instance params.
+    /// </summary>
+    private static List<HudCompositePart> DynamicWrapper(HudUnitPrimitive primitive, IReadOnlyDictionary<string, string> p)
+    {
+        var part = new HudCompositePart
+        {
+            Id = primitive.ToString().ToLowerInvariant(), Role = HudUnitRole.Readout, Primitive = primitive,
+            OffsetXDeg = 0, OffsetYDeg = 0, Scale = 1, Color = null,
+            Data = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
         };
+        foreach (var pair in p)
+        {
+            if (CaptionKeys.Contains(pair.Key) || string.IsNullOrWhiteSpace(pair.Value)) continue;
+            part.Data[pair.Key] = "{{" + pair.Key + "}}";
+        }
+        var parts = new List<HudCompositePart> { part };
+        if (!string.IsNullOrWhiteSpace(Get(p, "caption", "")))
+        {
+            var text = new HudCompositePart
+            {
+                Id = "caption", Role = HudUnitRole.Decoration, Primitive = HudUnitPrimitive.Text,
+                Text = "{{caption}}",
+                OffsetXDeg = Num(p, "captionOffsetXDeg", 0), OffsetYDeg = Num(p, "captionOffsetYDeg", -3.2),
+                Scale = 1, Color = null,
+                Data =
+                {
+                    ["fontScale"] = Num(p, "captionScale", 0.75).ToString("0.###", CultureInfo.InvariantCulture),
+                    ["align"] = "center",
+                    ["color"] = "{{captionColor}}",
+                },
+            };
+            parts.Add(text);
+        }
+        return parts;
     }
 
     private static List<HudCompositePart> TickRulerParts(IReadOnlyDictionary<string, string> p)

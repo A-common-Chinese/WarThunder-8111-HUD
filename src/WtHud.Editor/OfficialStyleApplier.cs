@@ -240,7 +240,7 @@ public static class OfficialStyleApplier
         // engine switches instead of silently resetting them (package import still carries features).
         var extras = HudProjectStore.CollectExtraFiles(folder);
         if (preserveFeatures) extras.Remove("hud-features.json");
-        if (extras.Count > 0) HudProjectStore.WriteExtraFiles(dataDir, extras);
+        if (extras.Count > 0) HudProjectStore.WriteExtraFiles(dataDir, extras, mergeCollections: true);
     }
 
     /// <summary>Import a .wthudpkg full package (layout + modules + color + engine extras).</summary>
@@ -262,7 +262,7 @@ public static class OfficialStyleApplier
             saved.Layout.Description = project.Layout.Description;
             HudProjectStore.Save(saved, dataDir);
             var extrasWritten = project.ExtraFiles.Count > 0
-                ? HudProjectStore.WriteExtraFiles(dataDir, project.ExtraFiles)
+                ? HudProjectStore.WriteExtraFiles(dataDir, project.ExtraFiles, mergeCollections: true)
                 : new List<string>();
             var name = string.IsNullOrWhiteSpace(project.Name) ? saved.Layout.Name : project.Name;
             if (!string.IsNullOrWhiteSpace(name))

@@ -344,7 +344,8 @@ public static class HudProjectStore
     }
 
     /// <summary>Write extras returned by CollectExtraFiles/LoadPackage into a data directory (safe relative paths).</summary>
-    public static List<string> WriteExtraFiles(string dataDirectory, IEnumerable<KeyValuePair<string, string>> extras)
+    public static List<string> WriteExtraFiles(string dataDirectory, IEnumerable<KeyValuePair<string, string>> extras,
+        bool mergeCollections = false)
     {
         var written = new List<string>();
         var root = Path.GetFullPath(dataDirectory);
@@ -358,7 +359,17 @@ public static class HudProjectStore
             if (!full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) continue;
             var dir = Path.GetDirectoryName(full);
             if (!string.IsNullOrWhiteSpace(dir)) Directory.CreateDirectory(dir!);
-            File.WriteAllText(full, content);
+            var textToWrite = content;
+            if (mergeCollections && File.Exists(full) && !string.Equals(relative, HudCompositeStore.FileName, StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    var localText = File.ReadAllText(full);
+                    textToWrite = HudExtrasMerge.Merge(relative, localText, content) ?? content;
+                }
+                catch { textToWrite = content; }
+            }
+            File.WriteAllText(full, textToWrite);
             written.Add(Path.GetRelativePath(root, full).Replace('\\', '/'));
         }
         return written;

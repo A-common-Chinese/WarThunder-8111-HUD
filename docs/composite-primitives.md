@@ -123,7 +123,27 @@
   - 实例参数修改（`编辑选中…` → 组合参数）：保存时自动 `ApplyDefinition` 重新生成 children（几何/标签随 `lengthDeg/start/majorStep/orientation` 等变化），树节点子项同步刷新。
   - **复制为我的组合…** 对生成器定义会 `MaterializeGenerator`：按默认参数生成一次静态 parts 并清空 `generator`，得到可逐 part 编辑的用户组合；之后再改参数不会自动重排几何（已是静态组合）。
   - `Validate`：`generator` 非空时允许 `parts` 为空、检查生成器名已知；嵌套组合生成可在生成器部件中继续使用 `compositeId`（本版 tick-ruler 不生成嵌套）。
-- 说明：这是 generator 化第一步（新增可参数化生成的官方组合）；`Tape/Gauge/ArcTape/RingTape/Bar/ArcBand/Cross` 等动态图元仍由引擎代码渲染，尚未逐个改写为内置生成器。后续生成器只需在 `HudCompositeGenerators` 注册并在官方定义中引用。
+- **动态图元封装生成器（v6）**：`HudCompositeGenerators` 现内置 `bar / arc-band / gauge / tape / arc-tape / ring-tape / cross` 七个封装生成器，对应官方定义：
+  `official.bar`、`official.arc-band`、`official.gauge`、`official.tape`、`official.arc-tape`、`official.ring-tape`、`official.cross-mark`。
+  - 生成结果：一个该动态图元的 part（`Data` 里按官方参数表写入 `{{key}}` 模板），可选一个 `caption` 标签 Text（`caption/captionColor/captionScale/captionOffsetXDeg/captionOffsetYDeg`）。`Diagnostic`：参数名为空则不下发该 data 键（用引擎默认）。
+  - 值/量程/阈值/颜色等运行时仍由该动态图元引擎渲染；改**几何类**参数（lengthDeg/radiusDeg/orientation 等）时，生成器在 `ApplyDefinition` 时重新写 part 的 data，因此编辑器改实例参数保存会重建（同 tick-ruler）。
+  - 说明：这是“把动态图元纳入组合定义/参数/物化/复制编辑链路”的 generator 化；**没有**把动态填充/滚动刻度算法重写成静态 parts（完全静态化需要表达式几何能力，后续再做）。
+  - `MaterializeGenerator` / “复制为我的组合…”：按默认参数生成一次 parts 并清空 generator；Bar/Tape 等仍是单个动态图元 part + 标签，可逐 part 编辑其 data/颜色。
+- 后续新增生成器：在 `HudCompositeGenerators` 注册并加官方定义；目前共 8 个生成器（tick-ruler + 7 个动态封装）。
+
+## 旧自定义模块迁移 + 其它 extras 合并（第六版）
+
+- **旧自定义模块 → 用户组合（实验性）**：Hub 新增 `迁移旧自定义模块…`。
+  - 扫描当前 HUD 单元草稿中 `Source=legacy.*` / `data.kind=Custom` 且未是组合的单元（即 `HudLegacyModuleAdapter` 从旧 `hud-modules.hudmodules` Custom 模块/子元素转换出的单元/Group）。
+  - 对每个：`CaptureDefinition` → `user.legacy-<moduleId>.*` 新用户定义（名称“旧自定义 · moduleId”）；若单元有 children 但 primitive 非 Group，先用临时 Group 包裹再捕获；保存后 `ApplyDefinition` 把该单元变为组合实例，树刷新。
+  - `CaptureDefinition` 识别 legacy 子元素的 `data["element.offsetX/Y"]` 与 `data["element.scale"]`，把它们作为组合 part 的局部 offset/scale，避免所有子元素叠在原点。
+  - 注意：旧模块原本由 legacy 渲染器（`HudCustomizationRenderer`）绘制，多元素的槽位/样式语义与引擎并不完全等价；迁移是经 `HudLegacyModuleAdapter` 的**尽力转换**，多元素位置/样式可能与旧画面有差异，需在树/预览里检查微调。迁移后原 legacy 布局保留，HUD 单元树里该单元变组合；不会自动删除旧模块。
+- **其它 extras 合并（导入时）**：`HudProjectStore.WriteExtraFiles(..., mergeCollections: true)`（`OfficialStyleApplier` 的文件夹/包导入调用）对以下文件合并：
+  - `hud-units.json`：按 `units[].id` 合并；包内同名 unit 覆盖本地，本地独有 unit 保留；顺序 = 本地独有 + 包内全部。
+  - `hud-variables.json`：按 `variables` 的 key 合并；包内同名覆盖，本地独有保留。
+  - `hud-features.json`：按 `features` 的 key 合并；包内同名覆盖，本地独有保留（其它顶层字段以包内为准）。
+  - 其余 extras（`mfd-pages.json`、`mfd-catalog.json`、自定义 feature 文档等）仍按原覆盖策略；`hud-composites.json` 仍走冲突合并服务。
+  - 注意：包内同名 unit 覆盖本地会导致本地旧 unit 被替换（原文件已在 `import-*` 备份中）；本地独有的保留。
 
 ## 限制 / 后续
 

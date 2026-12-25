@@ -1,3 +1,16 @@
+### 组合图元：全部动态图元封装生成器 + 旧自定义模块迁移 + 其它 extras 合并（post-rc.4 第六版）
+
+- **动态图元 generator 化（封装式）**：`HudCompositeGenerators` 新增 7 个动态封装生成器 `bar / arc-band / gauge / tape / arc-tape / ring-tape / cross`（加上 tick-ruler 共 8 个）；官方定义 `official.bar`、`official.arc-band`、`official.gauge`、`official.tape`、`official.arc-tape`、`official.ring-tape`、`official.cross-mark`。生成结果 = 一个对应动态图元 part（官方参数表中的非 caption 参数以 `{{key}}` 写入 part data，空值不下发）+ 可选 `caption` 标签 Text（`caption/captionColor/captionScale/captionOffsetXDeg/captionOffsetYDeg`）；底层动态填充/滚动/指针仍由引擎渲染，几何类参数在编辑器保存时经 `ApplyDefinition` 重新生成 parts。这是把动态图元纳入组合定义/参数覆盖/物化/复制编辑链路的 generator 化；不是把动态算法静态重写。
+- **旧自定义模块迁移（实验性）**：Hub 新增 `迁移旧自定义模块…` 按钮：扫描 HUD 单元草稿中 `data.kind=Custom` 且未组合化的 legacy 适配单元；若单元有 children 但 primitive 非 Group 先用临时 Group 包裹；`CaptureDefinition` → `user.legacy-<moduleId>.*` 新用户组合定义 → `ApplyDefinition` 转为组合实例并刷新树。`CaptureDefinition` 现在把 legacy 子元素 `element.offsetX/Y` 与 `element.scale` 映射为 part 局部 offset/scale（避免全部叠在原点）；多元素槽位/样式仍受限于 legacy 适配器，提示用户在树/预览检查微调；不会删除旧布局。
+- **其它 extras 合并**：新增 `HudExtrasMerge`；`HudProjectStore.WriteExtraFiles(..., mergeCollections: true)` 在包/文件夹导入（`OfficialStyleApplier.CopyFolderExtras` / `ImportPackage`）时合并：
+  - `hud-units.json` 按 `units[].id`（包内同名覆盖本地，本地独有保留）
+  - `hud-variables.json` 按 `variables` key（包内同名覆盖，本地独有保留）
+  - `hud-features.json` 按 `features` key（包内同名覆盖，本地独有保留；其它顶层字段以包内为准）
+  - `hud-composites.json` 仍走冲突合并服务；`mfd-pages/mfd-catalog` 与自定义 feature 文档等仍覆盖；原文件有 `import-*` 备份。
+- **验证**：selftest **962 PASS / 0 FAIL**（+3：7 个动态封装官方定义校验 + Bar 参数覆盖结构/模板；legacy element offset/scale → 组合 part 偏移/缩放；extras 合并 units/vars/features 的本地独有保留 + 包内覆盖）。`WtHud.sln` 0 error；`mcp-smoke.py` 通过。
+  - 本轮未做新增 UI 烟测：测试布局无 Custom 模块，legacy 迁移按钮与封装生成器编辑未做 CUA 端到端（核心逻辑/构建/既有生成器 tick-ruler UI 烟测已验）；已部署并在 test 目录跑 selftest 962。
+- 部署：WtHud E397C873…375A / Editor 9F4CED15…CC92 / MCP DD203908…5972 / OfflineMap 4B335940…9E973；SHA256.txt 已刷新；test selftest 962。
+
 ### 组合图元：导入合并 E2E + CLI 合并 + 生成器起步 + 参数类型校验（post-rc.4 第五版）
 
 - **导入合并服务化**（`Editor/CompositeImportService.cs`）：编辑器 UI 与 CLI 共用 `ImportPackage` / `ImportFolder`；交互时弹冲突对话框，非交互（CLI）默认全部 **重命名包内定义** 并改写引用，提示合并项数。`App.xaml.cs` 的 `--import-package` / `--import-layout` 改走该服务；布局-only 文件夹（含布局文件）也参与合并；`EditorWindow.CompositeImport.cs` 精简为对话框 + 薄封装。

@@ -404,8 +404,10 @@
 - 组合定义存 `<data>/hud-composites.json`；`.wthudpkg` extras 只带工程引用到的用户定义及其嵌套依赖（`HudCompositeStore.BuildClosureJson` 引用闭包；未使用定义/官方定义不打包）。官方内置：`official.warning-x`（Cross + Text WARN）、`official.value-tag`（Box + 标签 + 数值 textExpression "ias" + 单位）。
 - MCP 侧可直接写这种 Group 实例（`children` 展开）；`KnownDataKeys["Group"]` 已含 compositeId/Version/Name/Namespace，`validate_draft` 不报未知键。编辑器 `HUD 单元 → 组合图元…` 提供保存/更新定义、插入组合库、取消组合、展开 part 编辑。
 - 导入合并：编辑器导入包/文件夹时对同名不同内容的用户组合弹“组合图元冲突”，可选重命名包内定义（推荐，自动改写包内引用）/保留本地/使用包内；无冲突定义追加，本地其它定义保留，完成后写合并库。CLI `--import-package` / `--import-layout` 走同一合并服务（无交互默认全部重命名包内定义并改写引用）；布局-only 文件夹（含布局文件）也合并；其它 extras 仍覆盖。Hub 支持复制为我的组合、重命名/编辑、删除用户组合（官方不可改/删）。
-- 生成器：`HudCompositeDef.generator`（内置 `tick-ruler`；官方 `official.tick-ruler` 刻度尺：lengthDeg/start/majorStep/minorPerMajor/labelEvery/tickLenDeg/orientation/showLabels/color/labelColor/labelScale/lineWidth）；非空时 parts 由生成器在 ApplyDefinition 时计算；实例改参数保存会重新生成 children；复制为我的组合会物化静态 parts 并清空 generator；其它动态图元（Tape/Gauge/RingTape/Bar…）尚未 generator 化。参数类型校验：number/color/bool/expression/text。
-- 限制：参数模板按原样替换（有类型校验）；嵌套深度 ≤8；其它 extras 仍覆盖；动态图元仅 `tick-ruler` 生成器起步，未逐个改写；旧 `hud-modules.hudmodules` 自定义模块经 legacy 适配器转 HudUnit，但不自动变为组合定义/模板。详见 docs/composite-primitives.md。
+- 生成器：`HudCompositeDef.generator`；内置 8 个：`tick-ruler`（静态生成刻度尺；official.tick-ruler：lengthDeg/start/majorStep/minorPerMajor/labelEvery/tickLenDeg/orientation/showLabels/color/labelColor/labelScale/lineWidth）与 7 个动态封装 `bar/arc-band/gauge/tape/arc-tape/ring-tape/cross`（official.bar / official.arc-band / official.gauge / official.tape / official.arc-tape / official.ring-tape / official.cross-mark：各动态图元参数 + 可选 `caption/captionColor/captionScale/captionOffsetXDeg/captionOffsetYDeg`；非 caption 参数以 `{{key}}` 写入 part data，空值不下发；底层动态渲染仍在引擎）。实例改参数保存会重新生成 children；复制为我的组合会物化 parts 并清空 generator。参数类型校验：number/color/bool/expression/text（空值=不设置）。
+- 旧自定义模块迁移：Hub `迁移旧自定义模块…` 把 `data.kind=Custom` 的 legacy 单元/子元素经 `CaptureDefinition` 变成 `user.legacy-*` 组合实例；`element.offsetX/Y`、`element.scale` 映射为局部 offset/scale（尽力转换；多元素样式可能有差异）。
+- 其它 extras 合并：导入时 `hud-units.json` 按 units[].id、`hud-variables.json` 按 variables key、`hud-features.json` 按 features key 合并（包内同名覆盖，本地独有保留）；其余 extras 仍覆盖。
+- 限制：参数模板按原样替换（有类型校验）；嵌套深度 ≤8；动态图元 generator 化为封装式（底层动态渲染仍在引擎，未静态重写算法）；旧自定义模块迁移为实验性尽力转换；其余 extras（mfd 等）仍覆盖。详见 docs/composite-primitives.md。
 
 ## 5. 字段与表达式
 

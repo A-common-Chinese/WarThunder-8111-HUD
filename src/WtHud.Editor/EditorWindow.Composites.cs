@@ -196,6 +196,70 @@ public sealed partial class EditorWindow
             details.Text = "";
         };
         libraryActions.Children.Add(deleteBtn);
+        var migrateBtn = new Button
+        {
+            Content = "迁移旧自定义模块…", Padding = new Thickness(10, 5, 10, 5),
+            Background = EditorUi.Panel, Foreground = EditorUi.Text, BorderBrush = EditorUi.Border,
+            Margin = new Thickness(8, 0, 0, 0),
+            ToolTip = "把旧 hud-modules 的 Custom 模块（经 legacy 适配器转换出的单元/子元素）保存为用户组合图元定义",
+        };
+        migrateBtn.Click += (_, _) =>
+        {
+            var catalog = HudCompositeStore.All(dataDir);
+            var file = HudCompositeStore.Load(dataDir);
+            var targets = new List<HudUnit>();
+            WalkUnits(units, u =>
+            {
+                if (HudCompositeStore.IsComposite(u)) return;
+                var kind = u.Data.TryGetValue("kind", out var kv) ? kv.AsText() : "";
+                if (!string.Equals(kind, "Custom", StringComparison.OrdinalIgnoreCase)) return;
+                targets.Add(u);
+            });
+            var migrated = 0;
+            var failed = new List<string>();
+            foreach (var u in targets)
+            {
+                var moduleId = u.Data.TryGetValue("moduleId", out var mv) && !string.IsNullOrWhiteSpace(mv.AsText()) ? mv.AsText() : u.Id;
+                var source = u;
+                if (u.Primitive != HudUnitPrimitive.Group && u.Children.Count > 0)
+                {
+                    source = new HudUnit
+                    {
+                        Id = u.Id, Source = u.Source, Role = u.Role, Primitive = HudUnitPrimitive.Group,
+                        Placement = u.Placement, Data = new Dictionary<string, HudValue>(u.Data, StringComparer.OrdinalIgnoreCase),
+                        Children = u.Children,
+                    };
+                }
+                var id = HudCompositeStore.NewUserId("legacy-" + moduleId);
+                var def = HudCompositeStore.CaptureDefinition(source, id, "旧自定义 · " + moduleId, "1.0", "",
+                    "由旧 hud-modules Custom 模块迁移（经 legacy 适配器；多元素位置/样式为尽力还原，请在树里微调）",
+                    HudCompositeStore.NamespaceUser, catalog);
+                var errors = HudCompositeStore.Validate(new HudCompositeFile { Composites = { def } }, allowOfficial: false, catalog: catalog);
+                if (errors.Count > 0) { failed.Add(moduleId + ": " + errors[0]); continue; }
+                file.Composites.Add(def);
+                HudCompositeStore.ApplyDefinition(def, u, catalog: catalog);
+                migrated++;
+            }
+            if (migrated == 0)
+            {
+                MessageBox.Show(window,
+                    "没有找到可迁移的旧自定义模块（可能已迁移，或当前布局里没有 Custom 模块）。" +
+                    (failed.Count > 0 ? "\n\n失败：" + string.Join("；", failed.Take(3)) : ""),
+                    "迁移旧自定义模块", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            HudCompositeStore.Save(dataDir, file);
+            RebuildUnitTree(tree, units);
+            details.Text = "";
+            ReloadList();
+            UpdateListInfo();
+            MessageBox.Show(window,
+                $"已迁移 {migrated} 个旧自定义模块为新的用户组合图元（id: user.legacy-*），并转为组合实例。" +
+                "\n它们可继续逐 part 编辑；由于旧模块是经 legacy 适配器转换的，多元素位置/样式与旧渲染可能有差异，请在树/预览中检查。" +
+                (failed.Count > 0 ? "\n跳过：" + string.Join("；", failed.Take(3)) : ""),
+                "迁移旧自定义模块", MessageBoxButton.OK, MessageBoxImage.Information);
+        };
+        libraryActions.Children.Add(migrateBtn);
         panel.Children.Add(libraryActions);
 
         var bottom = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
