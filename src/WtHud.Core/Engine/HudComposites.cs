@@ -763,4 +763,15 @@ public static class HudCompositeStore
         if (slug.Length == 0) slug = "composite";
         return "user." + slug + "." + Guid.NewGuid().ToString("N")[..6];
     }
+
+    /// <summary>Deep copy of a definition under a new id/name (used by import rename and "copy as my composite").</summary>
+    public static HudCompositeDef CloneDefinition(HudCompositeDef def, string newId, string newName,
+        string ns = NamespaceUser)
+    {
+        var copy = HudCompositeFile.FromJson(new HudCompositeFile { Composites = { def } }.ToJson())!.Composites[0];
+        copy.Id = newId;
+        copy.Name = newName;
+        copy.Namespace = ns;
+        return copy;
+    }
 }

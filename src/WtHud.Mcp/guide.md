@@ -403,7 +403,8 @@
 - 实例是 `primitive: "Group"` 的 unit：`data` 带 `compositeId/compositeVersion/compositeName/compositeNamespace`，`children` 为展开的 parts（`id = 实例id.partId`，`placement.anchor="Center"`）。运行时只读 Group+children；**不依赖定义文件**。整体 offset/scale/visible/visibleExpression 作用到所有 parts（非组合的旧 Group 行为不变）。
 - 组合定义存 `<data>/hud-composites.json`；`.wthudpkg` extras 只带工程引用到的用户定义及其嵌套依赖（`HudCompositeStore.BuildClosureJson` 引用闭包；未使用定义/官方定义不打包）。官方内置：`official.warning-x`（Cross + Text WARN）、`official.value-tag`（Box + 标签 + 数值 textExpression "ias" + 单位）。
 - MCP 侧可直接写这种 Group 实例（`children` 展开）；`KnownDataKeys["Group"]` 已含 compositeId/Version/Name/Namespace，`validate_draft` 不报未知键。编辑器 `HUD 单元 → 组合图元…` 提供保存/更新定义、插入组合库、取消组合、展开 part 编辑。
-- 限制：参数是字符串替换、非强类型；嵌套深度 ≤8；导出已做引用闭包，但导入同名用户组合仍覆盖本地文件（冲突合并 UI 未做）；旧 `hud-modules.hudmodules` 自定义模块不走此系统。详见 docs/composite-primitives.md。
+- 导入合并：编辑器导入包/文件夹时对同名不同内容的用户组合弹“组合图元冲突”，可选重命名包内定义（推荐，自动改写包内引用）/保留本地/使用包内；无冲突定义追加，本地其它定义保留，完成后写合并库。CLI `--import-*` 仍直接导入。Hub 支持复制为我的组合、重命名/编辑、删除用户组合（官方不可改/删）。
+- 限制：参数是字符串替换、非强类型；嵌套深度 ≤8；其它 extras 仍覆盖；旧 `hud-modules.hudmodules` 自定义模块不走此系统。详见 docs/composite-primitives.md。
 
 ## 5. 字段与表达式
 

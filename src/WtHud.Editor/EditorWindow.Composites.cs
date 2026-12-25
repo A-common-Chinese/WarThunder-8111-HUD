@@ -120,14 +120,82 @@ public sealed partial class EditorWindow
         panel.Children.Add(list);
 
         var listInfo = new TextBlock { Foreground = EditorUi.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10), MinHeight = 40 };
-        list.SelectionChanged += (_, _) =>
+        void UpdateListInfo()
         {
-            if ((list.SelectedItem as ListBoxItem)?.Tag is HudCompositeDef def)
-                listInfo.Text = $"{def.Id} · v{def.Version} · {def.Parts.Count} parts" +
-                                (string.IsNullOrWhiteSpace(def.Description) ? "" : "\n" + def.Description);
+            if ((list.SelectedItem as ListBoxItem)?.Tag is HudCompositeDef d0)
+                listInfo.Text = $"{d0.Id} · v{d0.Version} · {d0.Parts.Count} parts" +
+                                (string.IsNullOrWhiteSpace(d0.Description) ? "" : "\n" + d0.Description);
             else listInfo.Text = "";
-        };
+        }
+        list.SelectionChanged += (_, _) => UpdateListInfo();
         panel.Children.Add(listInfo);
+        void SelectDef(string id)
+        {
+            for (var i = 0; i < list.Items.Count; i++)
+                if (list.Items[i] is ListBoxItem it && it.Tag is HudCompositeDef d && string.Equals(d.Id, id, StringComparison.OrdinalIgnoreCase))
+                { list.SelectedIndex = i; break; }
+            UpdateListInfo();
+        }
+        var libraryActions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
+        var copyBtn = new Button { Content = "复制为我的组合…", Padding = new Thickness(10, 5, 10, 5), Background = EditorUi.Panel, Foreground = EditorUi.Text, BorderBrush = EditorUi.Border, Margin = new Thickness(0, 0, 8, 0), ToolTip = "复制选中的官方/用户组合为新的用户定义，可改参数与说明" };
+        copyBtn.Click += (_, _) =>
+        {
+            if ((list.SelectedItem as ListBoxItem)?.Tag is not HudCompositeDef src) return;
+            var file = HudCompositeStore.Load(dataDir);
+            var newId = HudCompositeStore.NewUserId(src.Name + " copy");
+            var clone = HudCompositeStore.CloneDefinition(src, newId, src.Name + " 副本", HudCompositeStore.NamespaceUser);
+            file.Composites.RemoveAll(x => string.Equals(x.Id, newId, StringComparison.OrdinalIgnoreCase));
+            file.Composites.Add(clone);
+            HudCompositeStore.Save(dataDir, file);
+            ReloadList();
+            SelectDef(newId);
+        };
+        libraryActions.Children.Add(copyBtn);
+        var renameBtn = new Button { Content = "重命名/编辑…", Padding = new Thickness(10, 5, 10, 5), Background = EditorUi.Panel, Foreground = EditorUi.Text, BorderBrush = EditorUi.Border, Margin = new Thickness(0, 0, 8, 0) };
+        renameBtn.Click += (_, _) =>
+        {
+            if ((list.SelectedItem as ListBoxItem)?.Tag is not HudCompositeDef src) return;
+            if (src.IsOfficial) { MessageBox.Show(window, "官方组合不可改名；请先“复制为我的组合…”。", "组合图元", MessageBoxButton.OK, MessageBoxImage.Information); return; }
+            var edited = EditUserCompositeDialog(window, src);
+            if (edited is null) return;
+            var file = HudCompositeStore.Load(dataDir);
+            var idx = file.Composites.FindIndex(x => string.Equals(x.Id, src.Id, StringComparison.OrdinalIgnoreCase));
+            if (idx < 0) return;
+            var beforeName = file.Composites[idx].Name;
+            var beforeVersion = file.Composites[idx].Version;
+            file.Composites[idx] = edited;
+            HudCompositeStore.Save(dataDir, file);
+            // Keep instance metadata in sync (name/version only; id/params unchanged).
+            WalkUnits(units, u =>
+            {
+                if (!string.Equals(HudCompositeStore.GetCompositeId(u), src.Id, StringComparison.OrdinalIgnoreCase)) return;
+                u.Data[HudCompositeStore.NameKey] = HudValue.FromText(edited.Name);
+                u.Data[HudCompositeStore.VersionKey] = HudValue.FromText(edited.Version);
+            });
+            RebuildUnitTree(tree, units);
+            details.Text = "";
+            ReloadList();
+            SelectDef(edited.Id);
+        };
+        libraryActions.Children.Add(renameBtn);
+        var deleteBtn = new Button { Content = "删除用户组合", Padding = new Thickness(10, 5, 10, 5), Background = EditorUi.Panel, Foreground = EditorUi.Text, BorderBrush = EditorUi.Border };
+        deleteBtn.Click += (_, _) =>
+        {
+            if ((list.SelectedItem as ListBoxItem)?.Tag is not HudCompositeDef src) return;
+            if (src.IsOfficial) { MessageBox.Show(window, "官方组合不可删除。", "组合图元", MessageBoxButton.OK, MessageBoxImage.Information); return; }
+            var answer = MessageBox.Show(window,
+                $"删除用户组合定义“{src.Name}” ({src.Id})？\n\n已插入到画布/tree 的实例仍保留展开的部件与当前参数（不会丢失画面），但之后无法再从定义更新参数/part；官方定义不受影响。",
+                "删除用户组合", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (answer != MessageBoxResult.Yes) return;
+            var file = HudCompositeStore.Load(dataDir);
+            file.Composites.RemoveAll(x => string.Equals(x.Id, src.Id, StringComparison.OrdinalIgnoreCase));
+            HudCompositeStore.Save(dataDir, file);
+            ReloadList();
+            UpdateListInfo();
+            details.Text = "";
+        };
+        libraryActions.Children.Add(deleteBtn);
+        panel.Children.Add(libraryActions);
 
         var bottom = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         var insert = new Button
@@ -312,6 +380,63 @@ public sealed partial class EditorWindow
 
     private static string FormatParams(IReadOnlyList<HudCompositeParam>? parameters) =>
         parameters is null ? "" : string.Join(Environment.NewLine, parameters.Select(p => p.Key + "=" + p.Default));
+
+    private static HudCompositeDef? EditUserCompositeDialog(Window owner, HudCompositeDef src)
+    {
+        var window = new Window
+        {
+            Owner = owner, Title = "编辑用户组合 · " + src.Name, Width = 520, Height = 430,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, Background = EditorUi.Background,
+        };
+        var panel = new StackPanel { Margin = new Thickness(18) };
+        panel.Children.Add(new TextBlock
+        {
+            Text = "改名称/版本/作者/说明；id 与部件/参数内容不变（改 part 请插入实例后在树里编辑并“更新定义”）。当前打开的实例元数据会同步名称与版本。",
+            Foreground = EditorUi.Muted, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12),
+        });
+        var name = MetaField(src.Name);
+        var version = MetaField(src.Version);
+        var author = MetaField(src.Author);
+        var description = MetaField(src.Description);
+        panel.Children.Add(Label("名称"));
+        panel.Children.Add(name);
+        panel.Children.Add(Label("版本"));
+        panel.Children.Add(version);
+        panel.Children.Add(Label("作者（可空）"));
+        panel.Children.Add(author);
+        panel.Children.Add(Label("说明（可空）"));
+        panel.Children.Add(description);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
+        HudCompositeDef? result = null;
+        var save = new Button
+        {
+            Content = "保存", Padding = new Thickness(14, 6, 14, 6), Background = EditorUi.Accent,
+            Foreground = EditorUi.Background, BorderBrush = EditorUi.Border, Margin = new Thickness(0, 0, 8, 0),
+        };
+        save.Click += (_, _) =>
+        {
+            var newName = name.Text.Trim();
+            if (newName.Length == 0)
+            {
+                MessageBox.Show(window, "请填写组合图元名称。", "组合图元", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            var copy = HudCompositeStore.CloneDefinition(src, src.Id, newName, src.Namespace);
+            copy.Version = string.IsNullOrWhiteSpace(version.Text) ? src.Version : version.Text.Trim();
+            copy.Author = author.Text.Trim();
+            copy.Description = description.Text.Trim();
+            result = copy;
+            window.Close();
+        };
+        var cancel = new Button { Content = "取消", Padding = new Thickness(14, 6, 14, 6), Background = EditorUi.Panel, Foreground = EditorUi.Text, BorderBrush = EditorUi.Border };
+        cancel.Click += (_, _) => window.Close();
+        buttons.Children.Add(save);
+        buttons.Children.Add(cancel);
+        panel.Children.Add(buttons);
+        window.Content = panel;
+        window.ShowDialog();
+        return result;
+    }
 
     private static List<HudCompositeParam> ParseParams(string? text, IReadOnlyList<HudCompositeParam>? existing)
     {

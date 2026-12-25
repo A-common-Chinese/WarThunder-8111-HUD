@@ -305,6 +305,7 @@ internal sealed class WtHudTools
                 "组合图元：实例 = primitive=Group + data compositeId/compositeVersion/compositeName/compositeNamespace + 展开的 children（part 用 Anchor=Center 局部 offset/scale，id=实例id.partId）；运行时整体 offset/scale/visible 对所有 parts 生效，不依赖定义文件。用户定义存 hud-composites.json（.wthudpkg extras 自动带）、官方内置 official.warning-x / official.value-tag；编辑器 HUD 单元→组合图元… 可保存/更新/插入/取消组合，展开可逐 part 改色/编辑。初版：part 不能是 Group（无嵌套）、无 params/实例覆盖、更新定义重建同 id 实例；详见 guide 4.6 与 docs/composite-primitives.md。",
                 "组合参数：定义 params=[{key,label,type,default}]，part 的 data 值/text 用 {{key}}；实例 data.compositeParams=全部生效值、compositeParamOverrides=显式覆盖；渲染时替换，Validate 跳过含 {{ 的表达式；part.color 不支持模板，颜色参数用 data color/fillColor 等。实例 part 修改在更新定义时由编辑器 diff 保留（其它同 id 实例）。official.value-tag 演示 label/field/unit 参数。",
                 "嵌套组合：part 可设 primitive=Group + compositeId（引用另一组合）+ paramOverrides + overridesJson；ApplyDefinition 递归展开（catalog=官方+用户定义）；Validate 拒绝缺失/循环引用、嵌套深度>8；运行时 PresentCompositeGroup 递归整体变换。编辑器 Hub 选中组合实例后可勾选“插入为当前选中组合的子组合（嵌套）”；更新外层定义时 CaptureOverrides/ApplyOverrides 递归保留其它实例的内层 part 修改。.wthudpkg 只带被引用的用户定义及嵌套依赖（引用闭包）；导入同名用户组合仍覆盖本地（冲突合并 UI 未做）。",
+                "导入冲突：编辑器导入包/文件夹时对同名不同内容的用户组合弹“组合图元冲突”，逐项选 重命名包内定义再导入（推荐，同步改写包内 layout/modules/color/extras 的 compositeId 及嵌套引用）/ 保留本地 / 使用包内；无冲突追加，本地其它定义保留，完成后写合并库；官方不参与覆盖。Hub 支持 复制为我的组合、重命名/编辑（改名称/版本/作者/说明）、删除用户组合（官方不可改/删；已插入实例保留展开部件）。CLI --import-* 仍直接导入。",
             },
         };
         return ToolOutcome.Ok(JsonSerializer.Serialize(catalog, JsonDefaults.Indented));

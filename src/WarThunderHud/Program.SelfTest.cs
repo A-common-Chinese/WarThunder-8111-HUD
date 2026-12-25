@@ -7862,6 +7862,68 @@ public static partial class Program
             try { Directory.Delete(closureTmp, recursive: true); } catch { }
         }
 
+        // ---- composite import merge: analyze conflicts, keep/local/incoming/rename + rewrite refs ----
+        HudCompositeDef MergeDef(string id, string version, string text) => new()
+        {
+            Id = id, Namespace = "user", Name = "M-" + id, Version = version,
+            Parts = { new HudCompositePart { Id = "t", Primitive = HudUnitPrimitive.Text, Text = text } },
+        };
+        var mergeLocalA = MergeDef("user.mergeA", "1.0", "LOCAL");
+        var mergeLocalB = MergeDef("user.mergeB", "1.0", "B");
+        var mergeIncA = MergeDef("user.mergeA", "2.0", "INCOMING");
+        var mergeIncC = MergeDef("user.mergeC", "1.0", "C");
+        var localMergeFile = new HudCompositeFile { Composites = { mergeLocalA, mergeLocalB } };
+        var incMergeFile = new HudCompositeFile { Composites = { mergeIncA, mergeIncC } };
+        var mergeConflicts = HudCompositeMerge.Analyze(localMergeFile, incMergeFile);
+        var renamedMerge = HudCompositeMerge.Build(localMergeFile, incMergeFile,
+            new Dictionary<string, CompositeResolution> { ["user.mergeA"] = CompositeResolution.RenameIncoming },
+            _ => "user.renamedA");
+        var useIncomingMerge = HudCompositeMerge.Build(localMergeFile, incMergeFile,
+            new Dictionary<string, CompositeResolution> { ["user.mergeA"] = CompositeResolution.UseIncoming });
+        var keepLocalMerge = HudCompositeMerge.Build(localMergeFile, incMergeFile,
+            new Dictionary<string, CompositeResolution> { ["user.mergeA"] = CompositeResolution.KeepLocal });
+        Check("composite merge: conflict detection + keep-local / use-incoming / rename-incoming",
+            mergeConflicts.Count == 1 && mergeConflicts[0].Id == "user.mergeA"
+            && mergeConflicts[0].LocalVersion == "1.0" && mergeConflicts[0].IncomingVersion == "2.0"
+            && renamedMerge.RenameMap["user.mergeA"] == "user.renamedA"
+            && renamedMerge.Merged.Composites.Select(d => d.Id).OrderBy(x => x).SequenceEqual(
+                new[] { "user.mergeA", "user.mergeB", "user.mergeC", "user.renamedA" })
+            && renamedMerge.Merged.Composites.First(d => d.Id == "user.mergeA").Parts[0].Text == "LOCAL"
+            && renamedMerge.Merged.Composites.First(d => d.Id == "user.renamedA").Parts[0].Text == "INCOMING"
+            && useIncomingMerge.Merged.Composites.First(d => d.Id == "user.mergeA").Parts[0].Text == "INCOMING"
+            && !useIncomingMerge.RenameMap.ContainsKey("user.mergeA")
+            && keepLocalMerge.Merged.Composites.First(d => d.Id == "user.mergeA").Parts[0].Text == "LOCAL"
+            && !keepLocalMerge.Merged.Composites.Any(d => d.Id == "user.renamedA")
+            && HudCompositeMerge.RewriteText("{\"data\":{\"compositeId\":\"user.mergeA\"}}", renamedMerge.RenameMap)
+                == "{\"data\":{\"compositeId\":\"user.renamedA\"}}");
+
+        var localMergeP = new HudCompositeDef
+        {
+            Id = "user.mergeP", Namespace = "user", Name = "P", Version = "1.0",
+            Parts = { new HudCompositePart { Id = "t", Primitive = HudUnitPrimitive.Text, Text = "LOCAL-P" } },
+        };
+        var incMergeP = new HudCompositeDef
+        {
+            Id = "user.mergeP", Namespace = "user", Name = "P", Version = "2.0",
+            Parts =
+            {
+                new HudCompositePart { Id = "n", Primitive = HudUnitPrimitive.Group, CompositeId = "user.mergeA" },
+            },
+        };
+        var nestedMerge = HudCompositeMerge.Build(
+            new HudCompositeFile { Composites = { mergeLocalA, localMergeP } },
+            new HudCompositeFile { Composites = { mergeIncA, incMergeP } },
+            new Dictionary<string, CompositeResolution>
+            {
+                ["user.mergeA"] = CompositeResolution.RenameIncoming,
+                ["user.mergeP"] = CompositeResolution.RenameIncoming,
+            },
+            oldId => oldId + ".imp");
+        Check("composite merge: renaming rewrites nested compositeId refs inside incoming defs",
+            nestedMerge.RenameMap["user.mergeA"] == "user.mergeA.imp"
+            && nestedMerge.RenameMap["user.mergeP"] == "user.mergeP.imp"
+            && nestedMerge.Merged.Composites.First(d => d.Id == "user.mergeP.imp").Parts[0].CompositeId == "user.mergeA.imp");
+
         // ---- optional offline-map companion auto-start detection ----
         var autoTmp = Path.Combine(Path.GetTempPath(), "wthud-autostart-" + Guid.NewGuid().ToString("N"));
         try

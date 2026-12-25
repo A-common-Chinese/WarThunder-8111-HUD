@@ -1,3 +1,22 @@
+### 组合图元：导入冲突合并 + 用户组合库管理（post-rc.4 第四版）
+
+- **合并引擎**（`Core/Engine/HudCompositeMerge.cs`）：`CompositeResolution { UseIncoming, KeepLocal, RenameIncoming }`、`CompositeConflict`、`Analyze`（同名同内容复用；同名不同内容为冲突；官方不参与）、`Build`（本地+包内用户定义合并；只重命名包内定义并改写嵌套 `compositeId`；`RenameIncoming` 默认）、`RewriteText`（JSON 原文/转义两种 id 形式）、`RewriteProject`（重写包内 layout/modules/color/extras）、`CopyFolderRewritten`（临时文件夹改写）。`HudCompositeStore.CloneDefinition` 支持深拷贝新 id/名称。
+- **编辑器导入路径**（`EditorWindow.CompositeImport.cs` + `ImportLayout.cs`）：
+  - 导入 `.wthudpkg` / 布局文件夹（含 layout）前读取包内用户组合定义；与本机库比较。
+  - 同名不同内容 → **“组合图元冲突”** 对话框：每项可选 `重命名包内定义再导入（推荐）` / `保留本地定义` / `使用包内定义（替换本机同名）`；取消则中止导入。
+  - 选择重命名时：包先暂存为改写后的临时 `.wthudpkg`（`RewriteProject` + `SavePackage`）再导入；文件夹用 `CopyFolderRewritten` 暂存；导入成功后写回 `HudComposite.json` 的**合并完整库**（本地其它定义保留、无冲突包内定义追加、官方不写入）。`KeepLocal` 时包内引用旧 id 保留，由本机定义承接。
+  - 未走合并的旧路径（无组合定义 / 布局-only 导入 / CLI `--import-*`）保持原行为；其它 extras 仍按原有覆盖策略。
+- **用户组合库管理**（Hub）：
+  - `复制为我的组合…`：官方或用户定义 → 新 `user.*`（名称加“副本”），刷新并选中。
+  - `重命名/编辑…`：仅用户定义；改名称/版本/作者/说明；同步草稿中同 id 实例的 `compositeName/compositeVersion`，重建树；官方提示先复制。
+  - `删除用户组合`：确认后删定义；已插入实例保留展开部件/参数（画面不丢，之后不能从定义更新）；官方不可删。
+  - 列表说明初始即显示（`UpdateListInfo`）。
+- **验证**：selftest **956 PASS / 0 FAIL**（+2：冲突分析 + 三种处理结果/引用重写；嵌套 incoming 重命名后 `compositeId` 同步改写）；`WtHud.sln` 0 error；`mcp-smoke.py` 通过。
+  - **CUA 库管理烟测**：Hub 列出官方 2 条；`复制为我的组合…` 生成 `user.告警-x-标签-copy.590144`；`重命名/编辑…` 改为「我的告警副本」并保存，列表更新；`删除用户组合` 确认后列表回到官方两条；关闭编辑器并删除测试生成的 `hud-composites.json`。
+  - 冲突对话框/导入合并暂未做 UI 端到端烟测（核心 `HudCompositeMerge` 已 selftest；编辑器编译通过）。
+- 部署：WtHud 2942E5F6…9EE6 / Editor 9AB4239B…0DEF / MCP BEE6D6FB…238F / OfflineMap 4B335940…9E973；SHA256.txt 已刷新；test selftest 956。
+- 仍限制：CLI `--import-*`/布局-only 导入不走冲突合并；参数是字符串替换；嵌套 ≤8；旧 `hud-modules` 自定义模块未迁移；动态图元未 generator 化。
+
 ### 组合图元：嵌套组合 + 引用闭包打包（post-rc.4 第三版）
 
 - **嵌套定义**：`HudCompositePart` 新增 `CompositeId` / `ParamOverrides` / `OverridesJson`；`compositeId` 非空时 part 为嵌套组合实例（`primitive` 必须 `Group`，offset/scale 为外层局部坐标）。`ApplyDefinition`/`CreateInstance` 接受 `catalog`（官方 + 用户定义）递归展开；运行时 `PresentCompositeGroup` 递归整体变换，不需要定义文件。

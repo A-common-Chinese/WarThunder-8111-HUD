@@ -125,8 +125,7 @@ public sealed partial class EditorWindow
 
     private void ApplyImportFolder(string folder, string? color)
     {
-        var result = OfficialStyleApplier.ImportFolder(folder, WtHud.AppPaths.DataDirectory, color, "import");
-        FinishImport(result);
+        ApplyImportFolderWithComposites(folder, color, WtHud.AppPaths.DataDirectory);
     }
 
     private void ApplyImportFiles(string[] files)
@@ -160,7 +159,7 @@ public sealed partial class EditorWindow
             var name = Path.GetFileName(path).ToLowerInvariant();
             if (ext == ".wthudpkg")
             {
-                FinishImport(OfficialStyleApplier.ImportPackage(path, dataDir));
+                ApplyImportPackageWithComposites(path, dataDir);
                 return;
             }
             if (ext == ".hudcolor" || name.EndsWith(".wthud-color.json", StringComparison.Ordinal)
