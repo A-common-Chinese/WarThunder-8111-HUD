@@ -2,11 +2,11 @@
 
 - **OfflineMap 预测**（`tools/offline-map/ImpactPrediction.cs`、`MapSession.cs`、`Program.cs`）：沿当前飞行矢量外推——`v_h=sqrt(max(0,(TAS/3.6)^2−Vy^2))`、`x+=sin(ψ)v_h t/spanX`、`y−=cos(ψ)v_h t/spanY`（`catalog.map_coord0/1`）、`H(t)=H+Vy·t`；每 0.25 s 采 `TerrainStore.Sample`，0–20 s → 81 点预测 AGL；写 `agl-feed.json` 的 `impact:{valid,method:"straight-vector",dtS,horizonS,trackDeg,groundSpeedMs,truncated,aglM[81],error}`。严格当前矢量、不给规避方向；出界截断、缺 TAS/Vy/compass 或采样越界 → invalid；`--impact-selftest` 10 项。真实 air_afghan + stub 8111 实测 81 点（track 275、gs 271.1 m/s、AGL 1462→984 m）。
 - **HUD 判定**（`src/WtHud.Mfd/TerrainImpactWarning.cs` + `Program.cs`）：读 `hud-variables.json` 的 `terrain_impact_enabled`（默认 true）/`terrain_impact_lead_s`（默认 8 s，2–20）/`terrain_impact_clearance_m`（默认 50 m，0–300）；`AGL0>Δ` 用 Δ 提前预警，已低于 Δ 用实际撞地 AGL<=0（低空平飞不常叫）；`TTI<=n` 告警；`TerrainImpactMonitor` 0.15 s 点亮 / +1 s 滞回 / 0.35 s 解除 / 关闭立即清；换图重置。仅布局1（`viewId=classic` 或旧转换布局名含「布局1/经典」）且 `InFlight`。新状态 `opt.TerrainImpactAlert` → `HudRuntimeState.TerrainImpact` → 运行时变量 **`alert_terrain_impact`**，与 `alert_pullup`/`PullUpAlert`/`PullUpShouldAlert` 完全独立；日志独立「地形撞击告警/解除」；FrameKey 计入 alert 与闪烁；回放默认不触发。
-- **官方增量 HUD 布局（extras-only overlay）**：`configs/incremental/terrain-impact/`（`hud-units.json` + `hud-features.json` + `hud-variables.json`）→ `official.terrain-impact.cross`：`Cross` 图元、`style=x`、`sizeDeg=10.5`、`gapDeg=1.2`、`lineWidth=5.5`、`color=#FF3B30`、`anchor=Center`、**`showRing=false`（无圆环）**、`animationId=warning-flash`（3.2 Hz 快速闪烁）、`visibleExpression=alert_terrain_impact`；无文字/无方向。
+- **官方增量 HUD 布局（extras-only overlay）**：`configs/incremental/terrain-impact/`（`hud-units.json` + `hud-features.json` + `hud-variables.json`）→ `official.terrain-impact.cross`：`Cross` 图元、`style=x`、`sizeDeg=10.5`、`gapDeg=1.2`、`lineWidth=5.5`、`color=#70FF88`、`anchor=Center`、**`showRing=false`（无圆环）**、`animationId=warning-flash`（3.2 Hz 快速闪烁）、`visibleExpression=alert_terrain_impact`；无文字/无方向。
 - **按 ID 合并**：新增 `WtHud.exe overlayimport <folder> [dataDir]`（`Program.Overlay.cs`）：拒绝带 layout/modules 的文件夹；`hud-units.json` 按 `units[].id`（同 ID 包内更新、本地独有保留、重复幂等）；`hud-variables.json` local-first；`hud-features.json` 合并并强制 `custom=true`（同步 hud-bus）；不碰 layout/modules；备份 `backup-overlay-*`；输出 added/updated/kept。`WtHud.exe engineinstall` 不变。
 - **地形 MFD 增量**（`tools/terrain-pool/terrain_pool.py`）：`build_mfd_document` 在「地形地图」页加 地形撞击告警 Toggle / 预测提前量 n / 安全余量 Δ 三行（Toggle/Number 用户 binding → `hud-variables.json`）；`_ensure_terrain_map_var` seed `terrain_map=auto` + 三个 impact 默认值（不覆盖已有）；`mfd --install` 与 `first-run` 在 `mfdimport` 后默认一并 `overlayimport` 官方增量（`--no-overlay` 可跳过）；`_overlay_dir` 支持 kit `incremental/terrain-impact` 与仓库 `configs/incremental/terrain-impact`；kit README/模板同步。
 - **文档/截图**：新增 `docs/terrain-impact-warning.md`、`configs/incremental/README.md`、`configs/incremental/terrain-impact/README.md`；更新 `README.md`、`tools/offline-map/README.md`、`tools/terrain-pool/README.md`、`tools/terrain-pool/kit/terrain-kit-README.txt`；截图 `docs/screenshots/terrain-impact-cross-on.png`、`mfd-terrain-impact-settings.png`。
-- **验证**：`WtHud.OfflineMap.exe --impact-selftest` 10/10；`WtHud selftest` **1026 PASS / 0 FAIL**（新增 impact-feed/settings/决策/monitor/runtime 变量/官方 Cross 单元/overlay 合并幂等）；`mfdpreview` 显示新三行与默认值 开/8 s/50 m；`enginepreview` 官方 overlay：on=4 条红线（X、无圈、居中）、off=0、alert=false=0；`terrain_pool.py mfd --install` 在临时数据与 `wt-hud-test/data` 实测：MFD 行/bindings 合并、vars seed、overlay +1 unit、custom=true、backup-mfd/overlay；`wt-hud-test` 部署新 WtHud + 单文件 OfflineMap（64.5MB）+ overlay/terrain kit 副本。
+- **验证**：`WtHud.OfflineMap.exe --impact-selftest` 10/10；`WtHud selftest` **1026 PASS / 0 FAIL**（新增 impact-feed/settings/决策/monitor/runtime 变量/官方 Cross 单元/overlay 合并幂等）；`mfdpreview` 显示新三行与默认值 开/8 s/50 m；`enginepreview` 官方 overlay：on=4 条绿线（X、无圈、居中）、off=0、alert=false=0；`terrain_pool.py mfd --install` 在临时数据与 `wt-hud-test/data` 实测：MFD 行/bindings 合并、vars seed、overlay +1 unit、custom=true、backup-mfd/overlay；`wt-hud-test` 部署新 WtHud + 单文件 OfflineMap（64.5MB）+ overlay/terrain kit 副本。
 
 ### 布局1 瞄准态：机头基准双横杠随俯仰梯下移（post-rc.4 第十一版补 2）
 
@@ -483,7 +483,7 @@
 ## Unreleased — FFR 构型提示 v5.2 + 燃油环低续航告警
 
 - `sci.config`（仍 21 units）：
-  - `减速板` 标签/引线按红线重画：标签移到左中下（右对齐，右缘 x≈215 / y≈623）；引线 `(-6.55,-0.05)→(-4.42,-0.05)→(-3.33,1.84)→(-0.18,1.86)`（水平→斜下→水平到中央减速板左下缘）。
+  - `减速板` 标签/引线按绿线重画：标签移到左中下（右对齐，右缘 x≈215 / y≈623）；引线 `(-6.55,-0.05)→(-4.42,-0.05)→(-3.33,1.84)→(-0.18,1.86)`（水平→斜下→水平到中央减速板左下缘）。
   - 整个模块**上移+右移**：`offset (-21.0,+18.8)` → `(-20.0,+16.5)`；图标中心 `(320,624)` 与右侧燃油表中心 y=624 对齐（`sci.fuel` offsetY=16.5）；整组约 x≈170–356 / y≈551–674px，仍避开游戏自身文字（x≥372）/AHRS。
   - 起落架/襟翼标签与引线相对位置不变；三条引线互不交叉。三态颜色/闪烁不变。
 - **`sci.fuel` 低续航（低于设置内燃料告警时间）告警**：
@@ -492,9 +492,9 @@
   - 修复：FFR fuel 单元原本用 fixed `color` 覆盖了 `colorExpression`，已 pop `color` 让表达式生效；正常状态颜色与原来一致。
 - 预览变体：`bingo` 现设 `EnduranceSeconds=110`（1:50）以便展示有效续航时间的红色告警（`prims=986`）；渲染告警图时用 `WT_PREVIEW_ENDURANCE=110` 保证续航有效。新增 `ffr-fuel-bingo.png` / `ffr-fuel-normal.png` / `ffr-fuel-bingo-blink-off.png` 验收图；闪烁 on 红像素 557 → off 0（仅内环/时间区域），外环不变。
 
-## Unreleased — FFR 构型提示 v5.1：按红线示意重排标签与引线
+## Unreleased — FFR 构型提示 v5.1：按绿线示意重排标签与引线
 
-- 按用户在实机截图上的红线示意重排（剪影/部件不动；21 units）：
+- 按用户在实机截图上的绿线示意重排（剪影/部件不动；21 units）：
   - `起落架` 文字移到左上（右对齐，右缘 x≈239 / y≈556）→ 水平线到 local x=-1.42 → 斜线指向鼻轮 `(-0.16,-1.62)`；
   - `襟翼` 文字移到左中（右缘 x≈207 / y≈596）→ 水平线到 x=-2.55 → 斜线指向左襟翼 `(-1.78,1.08)`；
   - `减速板` 文字左下（右缘 x≈210 / y≈667）→ 沿翼下缓升长线 `(-5.85,2.36)→(-3.75,2.36)→(-1.60,2.18)→(-0.10,1.90)` 指向中央减速板下缘。

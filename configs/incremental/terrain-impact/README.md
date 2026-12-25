@@ -7,7 +7,7 @@
 - `official.terrain-impact.cross`（`hud-units.json`）
   - `Cross` 图元，`style: x`（X 形），`showRing: false`（**不要圆环**）
   - `sizeDeg: 10.5`（半长 10.5°，整 X 约 21°；1280×720 约 336 px，很大）
-  - `gapDeg: 1.2`、`lineWidth: 5.5`、颜色 `#FF3B30`、`anchor: Center`（屏幕正中）
+  - `gapDeg: 1.2`、`lineWidth: 5.5`、颜色 `#70FF88`、`anchor: Center`（屏幕正中）
   - `animationId: warning-flash`（约 3.2 次/秒快速闪烁，灭时整组清空）
   - `visibleExpression: alert_terrain_impact`（**仅**地形撞击告警为真时显示；与 `alert_pullup` 无关）
   - 无文字、无方向箭头、无规避建议

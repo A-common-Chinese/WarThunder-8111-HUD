@@ -8438,7 +8438,7 @@ public static partial class Program
             overlayDoc = HudUnitDocument.FromJson("""
             {"schemaVersion":1,"id":"official.terrain-impact","units":[{"id":"official.terrain-impact.cross",
              "source":"official.terrain-impact","role":"Alert","primitive":"Cross","placement":{"anchor":"Center","visibleInAim":true},
-             "animationId":"warning-flash","visible":true,"color":"#FF3B30",
+             "animationId":"warning-flash","visible":true,"color":"#70FF88",
              "data":{"sizeDeg":"10.5","style":"x","gapDeg":"1.2","lineWidth":"5.5","showRing":"false","visibleExpression":"alert_terrain_impact"}}]}
             """);
         }
