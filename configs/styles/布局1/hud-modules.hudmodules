@@ -325,6 +325,17 @@
             "lineWidth": 1.3
           },
           "units": []
+        },
+        "splash": {
+          "id": "splash",
+          "name": "splash",
+          "description": "",
+          "kind": "feature",
+          "feature": "splash",
+          "parameters": {
+            "fontScale": 1
+          },
+          "units": []
         }
       },
       "texts": {},

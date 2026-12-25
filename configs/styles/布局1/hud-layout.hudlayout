@@ -422,6 +422,22 @@
           "scale": 1,
           "order": 15,
           "enabled": true
+        },
+        {
+          "id": "splash",
+          "module": "splash",
+          "group": "middle.center",
+          "space": "screen",
+          "anchor": "Center",
+          "widthDeg": 0,
+          "heightDeg": 0,
+          "offset": {
+            "x": 0,
+            "y": -6
+          },
+          "scale": 1,
+          "order": 900,
+          "enabled": true
         }
       ],
       "bus": {
@@ -496,6 +512,12 @@
           {
             "role": "edge",
             "target": "module:edgeReturn",
+            "effect": "visible",
+            "scope": "global"
+          },
+          {
+            "role": "splash",
+            "target": "module:splash",
             "effect": "visible",
             "scope": "global"
           }
