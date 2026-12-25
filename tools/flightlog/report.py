@@ -1680,14 +1680,14 @@ def _page_id(base: str) -> str:
 # ---------------------------------------------------------------------------
 # 限速（Vne）读取：与 HUD 告警同一套语义
 # ---------------------------------------------------------------------------
-#: 解析优先级（镜像 ``wt-hud/src/WarThunderHud/Hud/EffectiveSettings.cs`` + ``SettingScopes``）：
+#: 自动读取顺序（与 WtHud 的结构限速一致）：
 #:
-#: 1. ``hud-config.json`` 的 ``perVehicleOverrides[vehicle]["row.overspeedIas"]``
-#: 2. ``airframes.json`` 的 ``[vehicle].overspeedIas``
-#: 3. ``hud-config.json`` 的全局 ``overspeedKmh``
+#: 1. ``airframes.json`` 的 per-aircraft ``vneIas``（手动机型 VNE，优先）
+#: 2. ``aircraft-limits.json`` 的 ``limits[vehicle].vneIasKmh``（从 FM 表拉取的默认值）
 #:
-#: 值 <= 0 视为"没有记录"，继续往下找；两个文件都读不到时返回空
-#: :class:`SpeedLimits`（渲染时跳过限速批注，不报错）。
+#: 旧 ``airframes.json`` 的 ``overspeedIas`` / ``overspeedMach`` 已改为**固定兜底阈值**，
+#: 不再当 VNE 用；``hud-config.json`` 的 ``overspeedKmh`` 同理。需要强制覆盖时用
+#: ``--vne-kmh``；都读不到时返回空 :class:`SpeedLimits`（跳过限速批注，不报错）。
 
 
 def _read_json_object(path: str) -> Optional[Dict[str, Any]]:
@@ -1713,13 +1713,18 @@ def _positive_float(value: Any) -> Optional[float]:
     return number
 
 
+def _norm_vehicle(name: Any) -> str:
+    """机型键归一：小写，连字符/下划线视为同一种写法（a_10c / a-10c）。"""
+    return str(name or "").strip().lower().replace("-", "_")
+
+
 @dataclass(frozen=True)
 class SpeedLimits:
     """按机型解析出的限速（Vne IAS，km/h）与来源说明。"""
 
-    #: 小写机型 → (限速 km/h, 来源说明)
+    #: 归一机型 → (限速 km/h, 来源说明)
     by_vehicle: Dict[str, Tuple[float, str]] = field(default_factory=dict)
-    #: ``hud-config.json`` 的全局 ``overspeedKmh``（没有就是 ``None``）
+    #: ``--vne-kmh`` 手动指定时的全局值（没有就是 ``None``；不再从 hud-config 读）
     global_vne_kmh: Optional[float] = None
     #: 读到的配置目录（诊断用）
     hud_dir: str = ""
@@ -1732,11 +1737,11 @@ class SpeedLimits:
 
     def vne_for(self, vehicle: Optional[str]) -> Tuple[Optional[float], str]:
         """取某机型的限速；返回 ``(km/h, 来源)``，没有记录时 ``(None, "")``。"""
-        key = (vehicle or "").strip().lower()
+        key = _norm_vehicle(vehicle)
         if key and key in self.by_vehicle:
             return self.by_vehicle[key]
         if self.global_vne_kmh is not None:
-            return self.global_vne_kmh, "hud-config.json 全局 overspeedKmh"
+            return self.global_vne_kmh, "--vne-kmh 手动指定"
         return None, ""
 
     def is_empty(self) -> bool:
@@ -1761,8 +1766,14 @@ def _hud_config_candidates(hud_dir: Optional[str] = None) -> List[str]:
     if hud_dir:
         dirs.append(hud_dir)
     if getattr(sys, "frozen", False):
-        dirs.append(os.path.dirname(os.path.abspath(sys.executable)))
+        exe_dir = os.path.dirname(os.path.abspath(sys.executable))
+        # Portable/test layout: WtHud writes configs under <exe>\data (portable.flag).
+        if os.path.isfile(os.path.join(exe_dir, "portable.flag")):
+            dirs.append(os.path.join(exe_dir, "data"))
+        dirs.append(exe_dir)
     here = os.path.dirname(os.path.abspath(__file__))
+    if os.path.isfile(os.path.join(os.path.dirname(here), "portable.flag")):
+        dirs.append(os.path.join(os.path.dirname(here), "data"))
     dirs.append(here)
     dirs.append(os.path.dirname(here))
     out: List[str] = []
@@ -1777,66 +1788,70 @@ def _hud_config_candidates(hud_dir: Optional[str] = None) -> List[str]:
 
 
 def load_speed_limits(hud_dir: Optional[str] = None) -> SpeedLimits:
-    """读与 FlightLog.exe 同目录的 ``hud-config.json`` / ``airframes.json``。
+    """读与 FlightLog.exe 同目录的 ``aircraft-limits.json`` / ``airframes.json``。
 
-    * 先把 ``airframes.json`` 的 per-aircraft ``overspeedIas`` 当基础表；
-    * 再用 ``hud-config.json`` 的 ``perVehicleOverrides`` 覆盖（优先级更高）；
-    * 全局 ``overspeedKmh`` 作为兜底（机型没记录时按 HUD 语义使用它）。
-
-    任何一步读不到都只是跳过（写进 ``notes``），不会抛异常。
+    * ``aircraft-limits.json``：拉取的每机默认 VNE（``limits[key].vneIasKmh`` + aliases）；
+    * ``airframes.json``：手动覆盖 ``vneIas`` 优先于默认值（``airframes`` 的旧
+      ``overspeedIas`` 是固定兜底阈值，不再当 VNE 用）；
+    * ``hud-config.json``：只用来取玩家昵称与诊断备注，不贡献 VNE；
+    * 任何一步读不到都只是跳过（写进 ``notes``），不会抛异常。
     """
     notes: List[str] = []
     chosen = ""
     for directory in _hud_config_candidates(hud_dir):
-        if os.path.isfile(os.path.join(directory, "hud-config.json")):
+        if any(os.path.isfile(os.path.join(directory, name))
+               for name in ("hud-config.json", "airframes.json", "aircraft-limits.json")):
             chosen = directory
             break
     if not chosen:
-        return SpeedLimits(notes=("未找到 hud-config.json（限速批注跳过）",))
+        return SpeedLimits(notes=("未找到 hud-config.json / airframes.json / aircraft-limits.json（限速批注跳过）",))
 
     by_vehicle: Dict[str, Tuple[float, str]] = {}
 
-    airframes = _read_json_object(os.path.join(chosen, "airframes.json"))
-    if airframes is None:
-        notes.append("airframes.json 缺失或无法解析（只用 hud-config.json）")
+    # 1) 拉取的表：先铺底（最低优先级）
+    limits_doc = _read_json_object(os.path.join(chosen, "aircraft-limits.json"))
+    if limits_doc is None:
+        notes.append("aircraft-limits.json 缺失或无法解析（只用 airframes.json 手动 vneIas）")
     else:
+        raw_limits = limits_doc.get("limits")
+        if isinstance(raw_limits, dict):
+            for vehicle, entry in raw_limits.items():
+                if not isinstance(entry, dict):
+                    continue
+                value = _positive_float(entry.get("vneIasKmh"))
+                if value is not None:
+                    by_vehicle[_norm_vehicle(vehicle)] = (
+                        value, "aircraft-limits.json[%s].vneIasKmh" % vehicle)
+    # 2) airframes.json 手动 vneIas 覆盖拉取值
+    airframes = _read_json_object(os.path.join(chosen, "airframes.json"))
+    if airframes is not None:
         for vehicle, profile in airframes.items():
             if not isinstance(profile, dict):
                 continue
-            value = _positive_float(profile.get("overspeedIas"))
+            value = _positive_float(profile.get("vneIas"))
             if value is not None:
-                by_vehicle[str(vehicle).strip().lower()] = (
-                    value,
-                    "airframes.json[%s].overspeedIas" % vehicle,
-                )
+                by_vehicle[_norm_vehicle(vehicle)] = (
+                    value, "airframes.json[%s].vneIas" % vehicle)
+
+    # 3) 别名在覆盖之后展开，跟随目标机型最终值（包括 airframes 手动覆盖）
+    raw_aliases = limits_doc.get("aliases") if isinstance(limits_doc, dict) else None
+    if isinstance(raw_aliases, dict):
+        for src, dst in raw_aliases.items():
+            sk, dk = _norm_vehicle(src), _norm_vehicle(dst)
+            if sk and sk not in by_vehicle and dk in by_vehicle:
+                value, source = by_vehicle[dk]
+                by_vehicle[sk] = (value, source + " (alias %s)" % dst)
 
     config = _read_json_object(os.path.join(chosen, "hud-config.json"))
-    global_vne: Optional[float] = None
     player_name = ""
     if config is None:
-        notes.append("hud-config.json 无法解析（只用 airframes.json）")
+        notes.append("hud-config.json 缺失或无法解析（玩家昵称不可用；不影响 VNE）")
     else:
         player_name = str(config.get("playerName") or "").strip()
-        global_vne = _positive_float(config.get("overspeedKmh"))
-        if global_vne is None:
-            global_vne = _positive_float(config.get("overspeedIas"))
-        overrides = config.get("perVehicleOverrides")
-        if isinstance(overrides, dict):
-            for vehicle, mapping in overrides.items():
-                if not isinstance(mapping, dict):
-                    continue
-                value = _positive_float(mapping.get("row.overspeedIas"))
-                if value is None:
-                    value = _positive_float(mapping.get("overspeedIas"))
-                if value is None:
-                    continue
-                by_vehicle[str(vehicle).strip().lower()] = (
-                    value,
-                    "hud-config.json perVehicleOverrides[%s].row.overspeedIas" % vehicle,
-                )
+
     return SpeedLimits(
         by_vehicle=by_vehicle,
-        global_vne_kmh=global_vne,
+        global_vne_kmh=None,
         hud_dir=chosen,
         player_name=player_name,
         notes=tuple(notes),

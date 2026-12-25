@@ -292,8 +292,11 @@ public static class L10n
         ["row.stallAoa"] = ("失速迎角", "STALL AOA"),
         ["row.spaaRange"] = ("友军防空显示距离", "FRIENDLY SPAA RANGE"),
         ["row.aoaWarn"] = ("迎角告警", "AOA WARNING"),
-        ["row.overspeedMach"] = ("极速 Mach", "OVERSPEED MACH"),
-        ["row.overspeedIas"] = ("极速 IAS", "OVERSPEED IAS"),
+        ["row.overspeedMach"] = ("固定兜底 Mach", "FIXED FLOOR MACH"),
+        ["row.overspeedIas"] = ("固定兜底 IAS", "FIXED FLOOR IAS"),
+        ["row.overspeedLookahead"] = ("预测提前 t (s)", "LOOKAHEAD t (s)"),
+        ["row.overspeedMarginIas"] = ("IAS 安全余量 Δ", "IAS MARGIN Δ"),
+        ["row.overspeedMarginMach"] = ("Mach 安全余量 Δ", "MACH MARGIN Δ"),
         ["row.sinkRate"] = ("下降率告警", "SINK RATE ALERT"),
         ["row.pullUp"] = ("PULL UP 提前量", "PULL UP LEAD"),
         ["row.bingo"] = ("低油量剩余", "BINGO TIME"),
@@ -721,7 +724,6 @@ public static class L10n
         ["bingo"] = ("低油量", "BINGO"),
     };
 }
-
 
 
 

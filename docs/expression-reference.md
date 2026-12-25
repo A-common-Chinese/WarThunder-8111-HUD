@@ -56,6 +56,7 @@
 | `pitch` | pitchDeg | number? | deg | 俯仰角，无姿态时为空 |
 | `bank` | bankDeg | number? | deg | 坡度，无姿态时为空 |
 | `flightPathAngle` | - | number | deg | 航迹角 |
+| `iasAccel` | - | number | m/s² | IAS 短窗加速度（派生，运行时注入；预测 VNE 用） |
 | `fuel` | fuelKg | number | kg | 剩余燃油 |
 | `fuel0` | fuel0Kg | number | kg | 初始燃油 |
 | `fuelFrac` | - | number | 0..1 | 剩余燃油比例 |
@@ -166,7 +167,7 @@ inflight
 
 ## 遥测字段来源与字段对照表
 
-2026-12 起，8111 的 `/state` 与 `/indicators` 中除地面载具专属字段外的航空字段全部暴露给表达式与编辑器工作台（共 210 个名字、9 个分组，含 `/map_obj.json` 的当前 POI 坐标与可选离线地图模块的地形 AGL）：
+2026-12 起，8111 的 `/state` 与 `/indicators` 中除地面载具专属字段外的航空字段全部暴露给表达式与编辑器工作台（共 211 个名字、9 个分组，含 `/map_obj.json` 的当前 POI 坐标与可选离线地图模块的地形 AGL）：
 
 - **旧名字全部保留**：`ias`、`tas`、`mach`、`alt`、`gear`、`flaps`、`fuel`… 的单位与行为不变；这些名字是兼容别名，指向 `/state`（或原来源）的默认值。
 - **新字段带来源后缀**：`<概念>.state` 来自 `/state`（如 `throttle1.state`、`oilTemp1.state`、`aileron.state`、`mach.state`）；`<概念>.indicators` 来自 `/indicators`（如 `throttle1.indicators`、`mach.indicators`、`gear.indicators`、`gMeterMax.indicators`、`wingSweep.indicators`、`ammo1.indicators`）。同名成对（`mach.state` / `mach.indicators`、`throttle1.state` / `throttle1.indicators`、`gear.state` / `gear.indicators` 等）可直接互换比较。

@@ -38,13 +38,60 @@ public static class EffectiveSettings
         SettingsRouter.GetForVehicle(cfg, vehicle, "row.aoaWarn",
             profile.AoaWarn > 0 ? profile.AoaWarn : cfg.AoaWarnDeg);
 
+    /// <summary>
+    /// 固定兜底 IAS 阈值（绝对 km/h；不是 VNE）。优先级：机型覆盖 > 档案 overspeedIas > 全局。
+    /// </summary>
     public static double OverspeedKmh(HudConfig cfg, string? vehicle, AirframeProfile profile) =>
         SettingsRouter.GetForVehicle(cfg, vehicle, "row.overspeedIas",
             profile.OverspeedIas > 0 ? profile.OverspeedIas : cfg.OverspeedKmh);
 
+    /// <summary>固定兜底 Mach 阈值（绝对 Mach；不是 MNE）。优先级：机型覆盖 > 档案 overspeedMach > 全局。</summary>
     public static double OverspeedMach(HudConfig cfg, string? vehicle, AirframeProfile profile) =>
         SettingsRouter.GetForVehicle(cfg, vehicle, "row.overspeedMach",
             profile.OverspeedMach > 0 ? profile.OverspeedMach : cfg.OverspeedMach);
+
+    /// <summary>预测提前量 t（秒，默认 5，范围 0..10）。可全局设置，也可按机型覆盖。</summary>
+    public static double OverspeedLookaheadS(HudConfig cfg, string? vehicle)
+    {
+        var v = SettingsRouter.GetForVehicle(cfg, vehicle, "row.overspeedLookahead", cfg.OverspeedLookaheadS);
+        if (double.IsNaN(v) || double.IsInfinity(v)) v = 5.0;
+        return Math.Clamp(v, 0.0, 10.0);
+    }
+
+    /// <summary>IAS 安全余量 Δ（km/h，≥ 0）。可全局设置，也可按机型覆盖。</summary>
+    public static double OverspeedMarginKmh(HudConfig cfg, string? vehicle)
+    {
+        var v = SettingsRouter.GetForVehicle(cfg, vehicle, "row.overspeedMarginIas", cfg.OverspeedMarginKmh);
+        return double.IsFinite(v) ? Math.Clamp(v, 0.0, 500.0) : 15.0;
+    }
+
+    /// <summary>Mach 安全余量 Δ（≥ 0）。可全局设置，也可按机型覆盖。</summary>
+    public static double OverspeedMarginMach(HudConfig cfg, string? vehicle)
+    {
+        var v = SettingsRouter.GetForVehicle(cfg, vehicle, "row.overspeedMarginMach", cfg.OverspeedMarginMach);
+        return double.IsFinite(v) ? Math.Clamp(v, 0.0, 1.0) : 0.02;
+    }
+
+    /// <summary>
+    /// 生效 VNE（IAS km/h；0 = 无数据）。座舱 8111 <c>vne</c>（m/s）最权威；
+    /// 其次 airframes.json 的 <c>vneIas</c> 手动值；最后是 aircraft-limits.json 的拉取值。
+    /// </summary>
+    public static double VneIasKmh(HudConfig cfg, string? vehicle, AirframeProfile profile, double? cockpitVneMs = null)
+    {
+        if (cockpitVneMs is double vm && double.IsFinite(vm) && vm > 10) return vm * 3.6;
+        if (profile.VneIas > 0) return profile.VneIas;
+        return AircraftLimitDb.Get(vehicle).VneIasKmh;
+    }
+
+    /// <summary>
+    /// 生效 MNE（Mach；0 = 无数据）。8111 不提供 MNE，所以顺序是 airframes.json <c>vneMach</c>
+    /// 手动值 → aircraft-limits.json 拉取值。
+    /// </summary>
+    public static double VneMach(HudConfig cfg, string? vehicle, AirframeProfile profile)
+    {
+        if (profile.VneMach > 0) return profile.VneMach;
+        return AircraftLimitDb.Get(vehicle).VneMach;
+    }
 
     public static double StallAoaDeg(HudConfig cfg, string? vehicle, AirframeProfile profile) =>
         SettingsRouter.GetForVehicle(cfg, vehicle, "row.stallAoa",

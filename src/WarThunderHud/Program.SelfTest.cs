@@ -8126,9 +8126,144 @@ public static partial class Program
             try { Directory.Delete(viewTmp, recursive: true); } catch { }
         }
 
+        RunOverspeedWarningSelfTests();
         Console.WriteLine("selftest done");
         return Environment.ExitCode;
     }
+
+    /// <summary>
+    /// VNE/MNE predictive overspeed warning + aircraft-limits table + iasAccel workbench field.
+    /// Kept in SelfTest.cs so the old ScopeTest assertions above stay untouched.
+    /// </summary>
+    private static void RunOverspeedWarningSelfTests()
+    {
+        static bool Near(double a, double b, double eps = 1e-6) => Math.Abs(a - b) < eps;
+
+        // ---- aircraft-limits.json (embedded VNE/MNE defaults from the WTSpeeder FM snapshot) ----
+        AircraftLimitDb.Reload();
+        Check("vne-db: embedded limits table has >1200 normalized keys", AircraftLimitDb.Count > 1200);
+        Check("vne-db: f_16a_block_10 VNE=1555 MNE=2.2",
+            AircraftLimitDb.TryGet("f_16a_block_10", out var limF16)
+            && Near(limF16.VneIasKmh, 1555) && Near(limF16.VneMach, 2.2));
+        Check("vne-db: a_10a alias resolves to a_10a_early (874 / 0.8)",
+            AircraftLimitDb.TryGet("a_10a", out var limA10)
+            && Near(limA10.VneIasKmh, 874) && Near(limA10.VneMach, 0.8));
+        Check("vne-db: hyphen/underscore spelling is normalized",
+            AircraftLimitDb.TryGet("fa-18e-block-2", out var limHornet)
+            && Near(limHornet.VneIasKmh, 1497) && Near(limHornet.VneMach, 2.1));
+        Check("vne-db: source commit is recorded", AircraftLimitDb.UpstreamCommit.StartsWith("c135d6f7"));
+
+        // ---- EffectiveSettings: VNE/MNE resolution order + defaults ----
+        var limCfg = new HudConfig();
+        limCfg.PerVehicleOverrides.Clear();
+        var emptyProfile = new AirframeProfile();
+        Check("vne-settings: default lookahead t = 5 s", Near(EffectiveSettings.OverspeedLookaheadS(limCfg, "f_16a_block_10"), 5.0));
+        Check("vne-settings: default IAS margin = 15 km/h", Near(EffectiveSettings.OverspeedMarginKmh(limCfg, "f_16a_block_10"), 15.0));
+        Check("vne-settings: default Mach margin = 0.02", Near(EffectiveSettings.OverspeedMarginMach(limCfg, "f_16a_block_10"), 0.02));
+        Check("vne-settings: table VNE 1555 / MNE 2.2",
+            Near(EffectiveSettings.VneIasKmh(limCfg, "f_16a_block_10", emptyProfile), 1555)
+            && Near(EffectiveSettings.VneMach(limCfg, "f_16a_block_10", emptyProfile), 2.2));
+        Check("vne-settings: cockpit VNE (m/s) wins over table",
+            Near(EffectiveSettings.VneIasKmh(limCfg, "f_16a_block_10", emptyProfile, 400), 1440));
+        Check("vne-settings: cockpit VNE does not overwrite MNE",
+            Near(EffectiveSettings.VneMach(limCfg, "f_16a_block_10", emptyProfile), 2.2));
+        var manualProfile = new AirframeProfile { VneIas = 1500, VneMach = 2.5 };
+        Check("vne-settings: manual airframe vneIas/vneMach override table",
+            Near(EffectiveSettings.VneIasKmh(limCfg, "f_16a_block_10", manualProfile), 1500)
+            && Near(EffectiveSettings.VneMach(limCfg, "f_16a_block_10", manualProfile), 2.5));
+        limCfg.PerVehicleOverrides["f_16a_block_10"] = new Dictionary<string, double>
+        {
+            ["row.overspeedLookahead"] = 3.0,
+            ["row.overspeedMarginIas"] = 10,
+            ["row.overspeedMarginMach"] = 0.01,
+        };
+        Check("vne-settings: per-airframe t/Δ overrides",
+            Near(EffectiveSettings.OverspeedLookaheadS(limCfg, "f_16a_block_10"), 3.0)
+            && Near(EffectiveSettings.OverspeedMarginKmh(limCfg, "f_16a_block_10"), 10)
+            && Near(EffectiveSettings.OverspeedMarginMach(limCfg, "f_16a_block_10"), 0.01));
+        Check("vne-settings: unknown vehicle has no VNE/MNE",
+            EffectiveSettings.VneIasKmh(limCfg, "zzz_none", emptyProfile) == 0
+            && EffectiveSettings.VneMach(limCfg, "zzz_none", emptyProfile) == 0);
+
+        // ---- pure trigger math ----
+        OverspeedInput In(double ias, double mach, double aIas, double aMach,
+            double vne = 1555, double mne = 2.2, double fixedIas = 1400, double fixedMach = 1.8,
+            double t = 5, double marginIas = 15, double marginMach = 0.02) =>
+            new(ias, mach, aIas, aMach, vne, mne, fixedIas, fixedMach, t, marginIas, marginMach);
+
+        var dDyn = OverspeedWarning.Evaluate(In(1345, 0, 40, 0));
+        Check("vne-math: dynamic IAS threshold 1340 fires before fixed 1400",
+            dDyn.RawAlert && dDyn.IasDynamic && !dDyn.IasFixed
+            && Near(dDyn.IasDynamicThreshold, 1340) && Near(dDyn.IasFixedThreshold, 1400)
+            && Near(dDyn.IasEffectiveThreshold, 1340) && dDyn.Rules == "ias-dyn");
+
+        var dFixed = OverspeedWarning.Evaluate(In(1410, 0, 5, 0));
+        Check("vne-math: low accel -> fixed IAS 1400 fires first (dyn 1515)",
+            dFixed.RawAlert && dFixed.IasFixed && !dFixed.IasDynamic
+            && Near(dFixed.IasDynamicThreshold, 1515) && Near(dFixed.IasEffectiveThreshold, 1400)
+            && dFixed.Rules == "ias-fixed");
+
+        Check("vne-math: just below both thresholds is safe",
+            !OverspeedWarning.Evaluate(In(1339, 0, 40, 0)).RawAlert);
+        var dNeg = OverspeedWarning.Evaluate(In(1545, 0, -50, 0));
+        Check("vne-math: negative acceleration clamps to 0 (dyn = VNE - Δ = 1540, not >VNE)",
+            Near(dNeg.IasDynamicThreshold, 1540) && dNeg.RawAlert);
+        var dCap = OverspeedWarning.Evaluate(In(1245, 0, 500, 0));
+        Check("vne-math: acceleration is capped at 60 km/h/s (dyn 1240)",
+            Near(dCap.IasDynamicThreshold, 1240) && dCap.IasDynamic);
+
+        var dClamp = OverspeedWarning.Evaluate(In(860, 0, 0, 0, vne: 874, mne: 0.8, fixedIas: 1400, fixedMach: 1.8));
+        Check("vne-math: fixed fallback above VNE is clamped to VNE (874), dyn 859 wins",
+            Near(dClamp.IasFixedThreshold, 874) && Near(dClamp.IasDynamicThreshold, 859)
+            && dClamp.IasDynamic && !dClamp.IasFixed && Near(dClamp.IasEffectiveThreshold, 859));
+
+        var dMachDyn = OverspeedWarning.Evaluate(In(0, 1.94, 0, 0.05, fixedMach: 2.0));
+        Check("vne-math: Mach dynamic 1.93 fires before fixed 2.0",
+            dMachDyn.RawAlert && dMachDyn.MachDynamic && !dMachDyn.MachFixed
+            && Near(dMachDyn.MachDynamicThreshold, 1.93) && Near(dMachDyn.MachEffectiveThreshold, 1.93)
+            && dMachDyn.Rules == "mach-dyn");
+        var dMachFix = OverspeedWarning.Evaluate(In(0, 1.81, 0, 0.05, fixedMach: 1.8));
+        Check("vne-math: low accel -> fixed Mach 1.8 fires first (dyn 1.93)",
+            dMachFix.RawAlert && dMachFix.MachFixed && !dMachFix.MachDynamic
+            && Near(dMachFix.MachEffectiveThreshold, 1.8));
+
+        var dNoLimits = OverspeedWarning.Evaluate(In(1500, 2.0, 0, 0, vne: 0, mne: 0, fixedIas: 0, fixedMach: 0));
+        Check("vne-math: no VNE/MNE/fixed data -> no alert, both axes unavailable",
+            !dNoLimits.RawAlert && !dNoLimits.HasIas && !dNoLimits.HasMach);
+        var dFixedOnly = OverspeedWarning.Evaluate(In(1400, 1.81, 0, 0, vne: 0, mne: 0, fixedIas: 1400, fixedMach: 1.8));
+        Check("vne-math: missing VNE/MNE falls back to absolute fixed thresholds only",
+            dFixedOnly.RawAlert && dFixedOnly.IasFixed && dFixedOnly.MachFixed
+            && !dFixedOnly.IasDynamic && !dFixedOnly.MachDynamic
+            && dFixedOnly.Rules == "ias-fixed+mach-fixed");
+        Check("vne-math: t=0 still keeps VNE-Δ and fixed floor",
+            OverspeedWarning.Evaluate(In(1541, 0, 40, 0, t: 0)).IasDynamic
+            && Near(OverspeedWarning.Evaluate(In(1541, 0, 40, 0, t: 0)).IasDynamicThreshold, 1540));
+
+        // ---- state machine: on-delay, release hysteresis, off-delay, vehicle reset ----
+        var mon = new OverspeedMonitor();
+        var hot = In(1345, 0, 40, 0);
+        Check("overspeed-monitor: short spike below on-delay does not alert", !mon.Update(hot, 0.05, "f_16a_block_10"));
+        Check("overspeed-monitor: sustained 0.12 s lights alert", mon.Update(hot, 0.08, "f_16a_block_10"));
+        var edge = hot with { IasKmh = 1335 }; // below alert 1340 but above release 1330
+        Check("overspeed-monitor: hysteresis holds alert at 1335", mon.Update(edge, 0.5, "f_16a_block_10"));
+        Check("overspeed-monitor: clears after 0.30 s below release threshold", !mon.Update(hot with { IasKmh = 1300 }, 0.31, "f_16a_block_10"));
+        mon.Update(hot, 0.2, "f_16a_block_10");
+        Check("overspeed-monitor: vehicle change resets alert", !mon.Update(hot, 0.1, "other_plane"));
+        Check("overspeed-monitor: new vehicle can alert after on-delay", mon.Update(hot, 0.05, "other_plane"));
+        mon.Reset();
+        Check("overspeed-monitor: Reset clears state", !mon.Alert);
+
+        // ---- iasAccel exposed to workbench ----
+        Check("iasAccel: catalog entry exists", HudFieldCatalog.ByName.ContainsKey("iasAccel")
+            && HudFieldCatalog.ByName["iasAccel"].Unit == "m/s²");
+        Check("iasAccel: HudFields maps TelemetrySnapshot.IasAccelMs2",
+            HudFields.TryGet("iasAccel", new TelemetrySnapshot { IasAccelMs2 = 2.5 }, out var iv)
+            && iv.Kind == HudValueKind.Number && Near(iv.Number, 2.5));
+        Check("iasAccel: expression evaluates from snapshot",
+            Near(HudExpression.CompileCached("iasAccel * 3.6")
+                .Evaluate(new HudEvalContext { Snapshot = new TelemetrySnapshot { IasAccelMs2 = 2.5 } }).AsNumber(), 9.0));
+    }
+
     private sealed class SelfTestHudFeature : IHudFeature
     {
         public string Id => "selftest.feature";

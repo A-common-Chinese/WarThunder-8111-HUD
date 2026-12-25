@@ -161,7 +161,7 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="KMH",
         help=(
             "手动指定限速（Vne IAS, km/h）用于「限速预警」批注；"
-            "默认自动读 FlightLog.exe 同目录的 hud-config.json / airframes.json"
+            "默认自动读 aircraft-limits.json（FM 拉取表）与 airframes.json 的 vneIas"
         ),
     )
     parser.add_argument(
@@ -170,7 +170,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         metavar="DIR",
         help=(
-            "hud-config.json / airframes.json 所在目录；默认用 FlightLog.exe 同目录"
+            "aircraft-limits.json / airframes.json / hud-config.json 所在目录；默认用 FlightLog.exe 同目录"
             "（开发时可用它指向 WtHud 发布目录）"
         ),
     )
@@ -506,7 +506,7 @@ def _replay_main(args) -> int:
 
 
 def _speed_limits(args):
-    """读限速表（``--vne-kmh`` 优先，否则 hud-config.json / airframes.json）。"""
+    """读限速表（``--vne-kmh`` 优先，否则 aircraft-limits.json / airframes.vneIas）。"""
     if getattr(args, "vne_kmh", None) is not None:
         limits = manual_speed_limits(args.vne_kmh)
     else:

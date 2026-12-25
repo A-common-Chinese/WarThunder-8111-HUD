@@ -1911,6 +1911,9 @@ public sealed class MfdFrameForm : Form
         _work.AoaWarnDeg = fresh.AoaWarnDeg;
         _work.OverspeedMach = fresh.OverspeedMach;
         _work.OverspeedKmh = fresh.OverspeedKmh;
+        _work.OverspeedLookaheadS = fresh.OverspeedLookaheadS;
+        _work.OverspeedMarginKmh = fresh.OverspeedMarginKmh;
+        _work.OverspeedMarginMach = fresh.OverspeedMarginMach;
         _work.BingoFuelSeconds = fresh.BingoFuelSeconds;
         _work.EnemyAirfieldAlertKm = fresh.EnemyAirfieldAlertKm;
     }
@@ -2405,7 +2408,6 @@ public sealed class MfdFrameForm : Form
     [System.Runtime.InteropServices.DllImport("gdi32.dll")]
     private static extern IntPtr ExtCreateRegion(IntPtr lpXform, int nCount, IntPtr lpRgnData);
 }
-
 
 
 

@@ -30,6 +30,7 @@
     <EmbeddedResource Include="Resources\mfd-frame.png" />
     <EmbeddedResource Include="Resources\mfd-geometry.json" />
     <EmbeddedResource Include="Resources\help-desc-default.json" />
+    <Content Include="..\WtHud.Mfd\Resources\aircraft-limits.json" Link="aircraft-limits.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
@@ -39,7 +40,6 @@
   </ItemGroup>
 
 </Project>
-
 
 
 

@@ -24,6 +24,8 @@ public static class HudFields
             // ---- 原有字段（名字/单位/行为保持不变） ----
             ["ias"] = s => HudValue.FromNumber(s.IasKmh),
             ["iasKmh"] = s => HudValue.FromNumber(s.IasKmh),
+            // 派生：IAS 短窗加速度（m/s²；告警循环写入，见 TelemetrySnapshot.IasAccelMs2）。
+            ["iasAccel"] = s => HudValue.FromNumber(s.IasAccelMs2),
             ["tas"] = s => HudValue.FromNumber(s.TasKmh),
             ["tasKmh"] = s => HudValue.FromNumber(s.TasKmh),
             ["mach"] = s => HudValue.FromNumber(s.Mach),

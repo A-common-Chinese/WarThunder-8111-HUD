@@ -28,11 +28,26 @@ public sealed class AirframeProfile
     /// <summary>Per-aircraft AoA warning angle (0 = use the global default).</summary>
     [JsonPropertyName("aoaWarn")] public double AoaWarn { get; set; }
 
-    /// <summary>Per-aircraft overspeed IAS limit in km/h (0 = global).</summary>
+    /// <summary>
+    /// 固定兜底 IAS 阈值（绝对 km/h；0 = 全局 <see cref="HudConfig.OverspeedKmh"/>）。
+    /// 不是 VNE：VNE 见 <see cref="VneIas"/> / aircraft-limits.json。
+    /// </summary>
     [JsonPropertyName("overspeedIas")] public double OverspeedIas { get; set; }
 
-    /// <summary>Per-aircraft overspeed Mach limit (0 = global).</summary>
+    /// <summary>
+    /// 固定兜底 Mach 阈值（绝对 Mach；0 = 全局 <see cref="HudConfig.OverspeedMach"/>）。
+    /// 不是 MNE：MNE 见 <see cref="VneMach"/> / aircraft-limits.json。
+    /// </summary>
     [JsonPropertyName("overspeedMach")] public double OverspeedMach { get; set; }
+
+    /// <summary>
+    /// 手动 VNE（IAS km/h，0 = 用 aircraft-limits.json 的默认值）。
+    /// 座舱 8111 <c>vne</c> 存在时仍优先于这个静态值（座舱实时读数更权威）。
+    /// </summary>
+    [JsonPropertyName("vneIas")] public double VneIas { get; set; }
+
+    /// <summary>手动 MNE（Mach，0 = 用 aircraft-limits.json 的默认值；8111 不提供 MNE）。</summary>
+    [JsonPropertyName("vneMach")] public double VneMach { get; set; }
 
     /// <summary>Per-aircraft sink-rate alert threshold in m/s (0 = global).</summary>
     [JsonPropertyName("sinkRate")] public double SinkRate { get; set; }
@@ -183,6 +198,8 @@ public static class AirframeDb
         p.AoaWarn = 0;
         p.OverspeedIas = 0;
         p.OverspeedMach = 0;
+        p.VneIas = 0;
+        p.VneMach = 0;
         p.SinkRate = 0;
         p.PullUpTti = 0;
         Save();

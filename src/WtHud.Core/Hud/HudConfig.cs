@@ -595,11 +595,26 @@ public sealed class HudConfig
 
     [JsonPropertyName("cursorHoleHalfPx")] public int CursorHoleHalfPx { get; set; } = 8;   // 16 px hole (rc.4+ default): hides the game cursor, keeps the FPM ring visible
 
-    /// <summary>Mach number above which the speed readout turns red (manual mode).</summary>
+    /// <summary>
+    /// 固定兜底 Mach 阈值（绝对 Mach；旧 airframes.json 的 <c>overspeedMach</c> 语义相同）。
+    /// 预测阈值（MNE - 加速度×t - Δ）由 MNE 推出；两者任一先到就告警。
+    /// </summary>
     [JsonPropertyName("overspeedMach")] public double OverspeedMach { get; set; } = 1.80;
 
-    /// <summary>IAS above which the speed readout turns red (km/h). No Vne in the API.</summary>
+    /// <summary>
+    /// 固定兜底 IAS 阈值（绝对 km/h；旧 airframes.json 的 <c>overspeedIas</c> 语义相同）。
+    /// 预测阈值（VNE - IAS 加速度×t - Δ）由 VNE 推出；两者任一先到就告警。
+    /// </summary>
     [JsonPropertyName("overspeedKmh")] public double OverspeedKmh { get; set; } = 1400;
+
+    /// <summary>预测告警提前量 t（秒，默认 5；0 表示不预测，只按 VNE-Δ 与固定兜底）。</summary>
+    [JsonPropertyName("overspeedLookaheadS")] public double OverspeedLookaheadS { get; set; } = 5.0;
+
+    /// <summary>IAS 安全余量 Δ（km/h，从 VNE 中减去，默认 15）。</summary>
+    [JsonPropertyName("overspeedMarginKmh")] public double OverspeedMarginKmh { get; set; } = 15.0;
+
+    /// <summary>Mach 安全余量 Δ（从 MNE 中减去，默认 0.02）。</summary>
+    [JsonPropertyName("overspeedMarginMach")] public double OverspeedMarginMach { get; set; } = 0.02;
 
     /// <summary>下降率告警阈值（m/s，正值；0 = 用内置默认 40）。机型可单独覆盖。</summary>
     [JsonPropertyName("sinkRateMs")] public double SinkRateMs { get; set; } = 200;

@@ -91,6 +91,7 @@ public static class MfdOfficialLayout
     {
         "row.hideThird", "row.hudFps",
         "row.viewThirdEnabled", "row.viewCockpitEnabled", "row.viewNoseEnabled",
+        "row.overspeedLookahead", "row.overspeedMarginIas", "row.overspeedMarginMach",
     };
 
     // Formation tuning hierarchy (mirrors the old formation tuning page: shape / wing / lead / turn assist).
@@ -147,7 +148,7 @@ public static class MfdOfficialLayout
         } },
         new() { Id = ValuesId, Title = "数值", Subs = new[]
         {
-            new SubSpec { Id = "mfdp.values.alerts", Title = "告警阈值", Rows = Rows(A, "row.stallAoa", "row.spaaRange", "row.aoaWarn", "row.overspeedMach", "row.overspeedIas", "row.pullUp", "row.sinkRate", "row.bingo", "row.afAlert", "row.edgeMargin") },
+            new SubSpec { Id = "mfdp.values.alerts", Title = "告警阈值", Rows = Rows(A, "row.stallAoa", "row.spaaRange", "row.aoaWarn", "row.overspeedMach", "row.overspeedIas", "row.overspeedLookahead", "row.overspeedMarginIas", "row.overspeedMarginMach", "row.pullUp", "row.sinkRate", "row.bingo", "row.afAlert", "row.edgeMargin") },
             new SubSpec { Id = "mfdp.values.endurance", Title = "续航", Rows = new[] { R(D, "row.endurance") } },
         } },
         new() { Id = FunctionsId, Title = "功能", Subs = new[]

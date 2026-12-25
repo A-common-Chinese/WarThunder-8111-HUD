@@ -75,6 +75,13 @@ public sealed class TelemetrySnapshot
     public double? VneMs { get; init; }
 
     /// <summary>
+    /// 派生：基于 IAS 的短时（约 1.2 s 窗口）最小二乘纵向加速度，m/s²（正 = 加速）。
+    /// 由告警循环每帧写入，不是 8111 原始字段；默认 0。工作台变量名 <c>iasAccel</c>。
+    /// 与既有 <c>accel</c>（TAS 3 s 趋势斜率，m/s²）区分：预测 VNE 用的是 IAS 这一路。
+    /// </summary>
+    public double IasAccelMs2 { get; set; }
+
+    /// <summary>
     /// 真雷达高度（离地），**米**。8111 原始字段 <c>radio_altitude</c> 是英尺，
     /// 已在 <see cref="TelemetryParser"/> 里换算成米（2026-11-09 修正）。
     /// </summary>
@@ -287,5 +294,4 @@ public sealed class TelemetrySnapshot
         $"Vy {VyMs,6:F1}  AoA {AoaDeg,5:F1}  Ny {NyG,4:F1}  Hdg {HeadingDeg,5:F1}  " +
         $"pitch={(PitchDeg.HasValue ? PitchDeg.Value.ToString("F1") : "n/a"),6}  bank={(BankDeg.HasValue ? BankDeg.Value.ToString("F1") : "n/a"),6}  fuel {FuelKg:F0}/{Fuel0Kg:F0}";
 }
-
 

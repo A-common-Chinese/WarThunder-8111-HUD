@@ -147,7 +147,7 @@ def main() -> int:
         check("get_guide documents eval_expression, dotted fields, POI and terrain AGL", "eval_expression" in text and "mach.indicators" in text and "fieldReference" in text and "poiX" in text and "terrainAgl" in text)
         res, text, images, obj = c.call("get_catalog")
         check("get_catalog lists primitives/fields", obj and "Gauge" in obj["units"]["primitives"] and "ias" in obj["fields"])
-        check("get_catalog exposes 210 field references / 9 groups", obj and len(obj.get("fields", [])) == 210 and len(obj.get("fieldReference", [])) == 210 and len(obj.get("fieldGroups", [])) == 9)
+        check("get_catalog exposes 211 field references / 9 groups", obj and len(obj.get("fields", [])) == 211 and len(obj.get("fieldReference", [])) == 211 and len(obj.get("fieldGroups", [])) == 9)
         check("get_catalog fieldReference includes map POI and terrain fields", obj and any(f.get("name") == "poiX" and "point_of_interest" in f.get("raw", "") for f in obj.get("fieldReference", [])) and any(f.get("name") == "terrainAgl" and "离线地图模块" in f.get("raw", "") for f in obj.get("fieldReference", [])))
         res, text, images, obj2 = c.call("eval_expression", {"expression": "fmt(throttle1.state,0)+'%'", "fixture": "full"})
         check("eval_expression evaluates new field on full fixture", obj2 and obj2.get("ok") and obj2.get("text") == "96%" and obj2.get("fixture") == "full")

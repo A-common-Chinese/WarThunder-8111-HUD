@@ -1,3 +1,18 @@
+### 超速告警改为 VNE/MNE 预测 + 固定兜底；暴露 iasAccel（post-rc.4 第十一版）
+
+- **VNE/MNE 机型默认值**：新增 `src/WtHud.Mfd/Resources/aircraft-limits.json`（1422 原始键 / 1387 归一；VNE 1422、MNE 1192；嵌入 + exe 旁 + 数据目录可覆盖）与 `scripts/build-aircraft-limits.py`。来源：WTSpeeder FM 快照 `fm-20261223-225601-c135d6f7-automatic`（上游 `gszabi99/War-Thunder-Datamine @ c135d6f7…`）的 `Strength.VNE`（回退 `VneControl`）/ `Strength.MNE`；加入 `AircraftLimitDb`（`-`/`_` 归一、aliases `a_10a`→`a_10a_early`、来源/commit 记录）与 `AirframeProfile.vneIas/vneMach` 手动字段。
+- **告警逻辑**：`src/WtHud.Mfd/OverspeedWarning.cs` 纯函数 + `OverspeedMonitor`（0.12 s 点亮、低于生效阈值 10 km/h + 0.01 Mach 并持续 0.30 s 解除、换机型重置）。公式：
+  - `dyn_ias = VNE − Δv − clamp(max(0, IAS 加速度), 0, 60 km/h/s) × t`；`fixed_ias = min(旧固定阈值, VNE)`；`eff = min(dyn, fixed)`
+  - `dyn_m = MNE − Δm − clamp(max(0, Mach 加速度), 0, 0.10/s) × t`；`fixed_m = min(旧固定阈值, MNE)`；`eff = min(dyn, fixed)`
+  - `告警 = IAS >= eff_ias OR Mach >= eff_m`；四路任一先到即报警，日志记录 `rules=ias-dyn/ias-fixed/mach-dyn/mach-fixed`。
+  - 默认 `t=5.0 s`、`Δv=15 km/h`、`Δm=0.02`（`hud-config.json`: `overspeedLookaheadS/overspeedMarginKmh/overspeedMarginMach`，可按机型覆盖）；旧 `airframes.json / hud-config.json` 的 `OverspeedIas/OverspeedMach` 保留为**绝对固定兜底阈值**（不再当 VNE/MNE）。
+  - 解析顺序：座舱 8111 `vne`（m/s→km/h）> `airframes.vneIas` 手动 > `aircraft-limits.json`；MNE 用 `vneMach` 手动 > 表；缺 VNE/MNE 时对应动态路关闭，只走固定兜底；回放无加速度历史，a=0，等价 `VNE−Δ` + 固定兜底。
+- **IAS 加速度与工作台变量**：`Program.cs` 新增 1.2 s 窗口最小二乘 IAS 加速度 `iasAccelKmhS`（EMA 0.5、限幅 ±200）与 Mach 加速度（供告警）；`TelemetrySnapshot.IasAccelMs2` → `HudFields["iasAccel"]` → `HudFieldCatalog`（Derived）→ 编辑器「遥测字段」可见 **211 变量 / 9 组**（m/s²，正=加速；与 TAS 3 s 的 `accel` 区分）。
+- **设置/展示**：MFD「数值 → 告警阈值」新增 `预测提前 t (s)`、`IAS 安全余量 Δ`、`Mach 安全余量 Δ` 行；旧 `row.overspeedIas/Mach` 标签改为「固定兜底 IAS / 固定兜底 Mach」；`MigratedNewRows` 让已有 `mfd-pages.json` 自动补行（.bak 备份）；详情页显示 VNE/MNE 与固定兜底；帮助文案与 `SettingScopes` 同步（共 15 项按机型参数）。
+- **FlightLog 对齐**：`report.py` 的「限速预警」改为 `airframes.vneIas` 手动 > `aircraft-limits.json` 的 `vneIasKmh`；旧 `overspeedIas/overspeedKmh` 不再当 VNE；缺数据跳过并可用 `--vne-kmh`；portable 布局优先读 `<exe>\data`；`--hud-dir`/帮助/README 更新；VNE 读取自检重写并按新语义重跑。
+- **文档**：新增 `docs/overspeed-vne.md`；更新 `README.md`、`docs/telemetry-fields.md`、`docs/expression-reference.md`、`docs/expression-catalog.json`（211 字段）、`docs/mcp.md`、`src/WtHud.Mcp/guide.md`、`WtHudTools.cs`、`scripts/mcp-smoke.py`、`tools/flightlog/README.md`。
+- **验证**：`WtHud.sln` 0 error；`WtHud selftest` **997 PASS / 0 FAIL**（新增 35 条：limits 表/别名/来源、VNE/MNE 解析、t/Δ/固定兜底/负加速度/上限/钳位/缺失、Mach 与 IAS 先触发、monitor 时序、iasAccel 字段与表达式）；编辑器遥测字段实际显示 211/211 且 `iasAccel` 可搜索（`docs/screenshots/overspeed-iasaccel-workbench.png`）；`mfdpageexport` 含新行、测试数据 `mfd-pages.json` 已迁移；`FlightLog selftest` **1333/1333**；`mcp-smoke` 通过；`wt-hud-test` / `wt-hud-test/data` 已部署、`aircraft-limits.json` 同步到 test/dist；FlightLog.exe 重建（30.1MB）。`dist-wthud\WtHud.exe` 为 11-27 单文件旧构建，未重打（当前验证在 `wt-hud-test`）。
+
 ### 应用图标：工作台 = 图1，飞行日志 = 图2（post-rc.4 第十版）
 
 - **图1 → 工作台 `WtHud.Editor.exe`**：头盔 + 大扳手。`scripts/build-icons.py` 从 `assets/icon-sources/workbench-source.jpg` 去白底/去“豆包AI生成”水印/裁切，合成到蓝图蓝格纹圆角底板，输出 `src/WtHud.Editor/Resources/workbench.ico`（16/20/24/32/40/48/64/128/256）；`WtHud.Editor.csproj` 加 `ApplicationIcon` + `<Resource>`，`EditorWindow.xaml` 加 `Icon="Resources/workbench.ico"`。标题栏/任务栏/资源管理器/安装器快捷方式自动使用新图标。
@@ -2834,7 +2849,6 @@ WTDL2|id|alt|vy|hdg|turn|x|y|bank|role|slot,state,err|leadId
 
 首个公开版本：基于官方 `localhost:8111` 接口的只读 HUD 叠加层
 （俯仰梯 / 地平线 / 坡度尺 / 飞行矢量 / 速度带 / 高度带 / 航向带 / 数值块 / 瞄准布局）。
-
 
 
 

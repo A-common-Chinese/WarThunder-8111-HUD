@@ -396,14 +396,15 @@ MCP 本身**不调用模型、不保存 API Key、不联网**；多模态识别�
 
 ### 按机型参数（作用域）
 
-- 10 项参数支持**按机型单独覆盖**：俯仰零点 / 俯仰符号 / 坡度修正 / 矢量修正 / 失速迎角 / 迎角告警 /
-  极速 IAS / 极速 Mach / 下降率 / PULL UP 提前量
+- 15 项参数支持**按机型单独覆盖**：俯仰零点 / 俯仰符号 / 坡度修正 / 矢量修正 / 失速迎角 / 迎角告警 /
+  固定兜底 IAS / 固定兜底 Mach / 预测提前量 t / IAS 安全余量 Δ / Mach 安全余量 Δ / 下降率 / PULL UP 提前量 / 雷达高度单位 / AOA 指示器量纲
 - 生效顺序：**机型覆盖 > 机型档案（`airframes.json`）> 全局配置**
 - 编辑页顶部显示**写入层**（机型 / 全局，未识别机型时琥珀色提示）；机型详情页显示数值**来源**（机型 / 档案 / 全局）
+- **结构限速 VNE/MNE**：每机默认值来自 `aircraft-limits.json`（FM 拉取；1422 个键），座舱 8111 `vne` 存在时优先；`airframes.json` 的 `vneIas` / `vneMach` 可手动覆盖。详见 [docs/overspeed-vne.md](docs/overspeed-vne.md)
 
 ### 告警（原有）
 
-- **超速**：IAS 或 Mach **双路同时判断**（任一超限即告警），阈值可调；速度数字变红 + 闪烁 `REDUCE SPEED`
+- **超速**：VNE（IAS）与 MNE（Mach）双路**预测告警**：`阈值 = 限速 − 加速度×t − Δ`（t 默认 5 s，Δ 默认 15 km/h / 0.02 Mach），并与固定兜底阈值（绝对 km/h / Mach）**取先触发者**；速度数字变红 + 闪烁 `REDUCE SPEED`。旧 `airframes.json` 的 `overspeedIas/overspeedMach` 即固定兜底阈值。IAS 加速度作为工作台变量 `iasAccel`（m/s²）暴露
 - **过载**：见上表 G 值配色
 - **油量**：续航低于 2 分钟变红
 
@@ -413,8 +414,10 @@ MCP 本身**不调用模型、不保存 API Key、不联网**；多模态识别�
   距**敌方机场**小于设定距离（默认 12 km，可调）时 `AF!` 变为闪烁框
 - **地形告警**：`SINK RATE`（低空 + 大下降率，阈值按机型/全局可调）；有机型雷达高度表时升级为 `PULL UP`
   （`PULL UP 提前量` 可配置，默认 5 s：距撞地时间小于该值即告警，按机型覆盖）
-- **超速**：速度数字变红 + 左右各一个闪烁红框 `REDUCE SPEED`；**IAS / Mach 双路同时判断**（任一超限即告警），
-  机型有 `vne` 时自动用 vne
+- **超速**：速度数字变红 + 左右各一个闪烁红框 `REDUCE SPEED`；**VNE / MNE 预测告警 + 固定兜底**：
+  动态阈值 `VNE − IAS 加速度×t − Δv`、`MNE − Mach 加速度×t − Δm`（t 默认 5 s，Δv=15 km/h，Δm=0.02），
+  固定兜底是 `airframes.json` 的 `overspeedIas/overspeedMach`（绝对 km/h / Mach；0 回退全局 `overspeedKmh/overspeedMach`），
+  四路任一先到即告警；机型有座舱 `vne` 时优先于 `aircraft-limits.json` 的静态 VNE
 - **失速**：闪烁 `STALL`（琥珀=预失速，红=失速）。判定优先用**按机型校准值**（飞行中按 `Ctrl+Alt+S` 记录临界迎角），
   其次用座舱迎角指示灯（200 ms 防抖 + 0.85 回差，避免拉杆瞬间误闪），最后用通用阈值；且要求机翼卸载（Ny < 2.5）才告警
 - **A-10 家族减速板**：A-10 使用副翼分裂式（deceleron）减速板，遥测值随滚转抖动，
@@ -537,7 +540,8 @@ MCP 本身**不调用模型、不保存 API Key、不联网**；多模态识别�
 | `hideOnGround` / `groundHideSpeedKmh` / `groundHideDelayMs` | 地面隐藏 / 判定速度 / 延迟 | true / 5 / 500 |
 | `tapeRadarAltitude` | 高度带优先显示雷达高度（机型支持时） | true |
 | `cursorHoleHalfPx` | 光标洞半径（px，0 = 关闭） | 8 |
-| `overspeedKmh` / `overspeedMach` | 超速阈值（IAS，机型无 `vne` 时使用 / 马赫阈值）；**两者同时判断** | 1400 / 1.80 |
+| `overspeedKmh` / `overspeedMach` | **固定兜底**阈值（绝对 km/h / Mach；高于 VNE/MNE 时钳到限速）；与预测阈值取先触发者 | 1400 / 1.80 |
+| `overspeedLookaheadS` / `overspeedMarginKmh` / `overspeedMarginMach` | 预测提前量 t（s）/ IAS 安全余量 Δ（km/h）/ Mach 安全余量 Δ | 5.0 / 15 / 0.02 |
 | `sinkRateMs` | 下降率告警阈值（m/s） | 200 |
 | `pullUpTtiS` | PULL UP 提前量（秒，距撞地时间小于它即告警） | 5.0 |
 | `splashEnabled` / `playerName` | 击杀播报开关 / 自己游戏昵称（用于判断「自己击落」） | true / `""` |
@@ -937,8 +941,9 @@ airbrake indication is driven by the key instead of the noisy telemetry value.
 
 ### Per-airframe settings
 
-- Ten parameters can be overridden per aircraft: pitch zero / pitch sign / bank trim / marker trim /
-  stall AoA / AoA warning / overspeed IAS / overspeed Mach / sink rate / PULL UP lead time
+- 15 parameters can be overridden per aircraft: pitch zero / pitch sign / bank trim / marker trim /
+  stall AoA / AoA warning / fixed-floor IAS / fixed-floor Mach / lookahead t / IAS margin Δ /
+  Mach margin Δ / sink rate / PULL UP lead time / radar altitude unit / AoA indexer unit
 - Resolution order: **airframe override > airframe profile (`airframes.json`) > global config**
 - The editor header shows the active **write layer**; the airframe detail page shows each value's
   **source** (airframe / profile / global)
@@ -949,8 +954,9 @@ airbrake indication is driven by the key instead of the noisy telemetry value.
 - Blinking red `RETURN ↑` near the map edge; blinking `AF!` box inside the enemy-airfield radius
 - Terrain alerts: `SINK RATE` (adjustable threshold per airframe / global), upgraded to `PULL UP`
   when the aircraft exposes radar altitude (`PULL UP lead` time is configurable, default 5 s)
-- Overspeed: red speed readout plus blinking `REDUCE SPEED` boxes; **IAS and Mach are checked
-  simultaneously** (either limit triggers it), using the aircraft `vne` when available
+- Overspeed: red speed readout plus blinking `REDUCE SPEED` boxes; **VNE/MNE predictive trigger**
+  (`limit − accel×t − Δ`, t default 5 s) OR **absolute fixed-floor thresholds** (legacy
+  `overspeedIas`/`overspeedMach`), whichever fires first; cockpit `vne` wins over the static VNE table
 - Stall: blinking `STALL` (amber = pre-stall, red = stall), using a per-aircraft calibrated
   angle first, then the cockpit indexer (200 ms debounce + 0.85 hysteresis), then a generic threshold
 - `AOA`, `BINGO`, `RETURN` alerts
@@ -1065,7 +1071,10 @@ executable and can also be edited from the MFD panel. Notables added in v0.3.x:
   turn rate to engage (°/s), lead angle cap (°)
 - `dataLinkEnabled` / `dataLinkId` — data link toggle / node id (generated on first enable)
 - `perVehicleOverrides` — per-airframe overrides (ten parameters; airframe > profile > global)
-- `overspeedKmh` / `overspeedMach` — both limits are checked simultaneously
+- `overspeedKmh` / `overspeedMach` — absolute fixed-floor thresholds (clamped to VNE/MNE)
+- `overspeedLookaheadS` / `overspeedMarginKmh` / `overspeedMarginMach` — predictive lookahead / margins
+- `airframes.json` `vneIas` / `vneMach` — manual per-aircraft limits; `aircraft-limits.json` — pulled VNE/MNE defaults
+- `iasAccel` — workbench variable: IAS short-window acceleration (m/s²)
 
 ## Build from source
 

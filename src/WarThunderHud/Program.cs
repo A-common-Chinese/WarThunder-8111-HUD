@@ -2334,77 +2334,128 @@ public static partial class Program
                 aoaIdxSince = 0;
             }
 
-            var overIas = opt.OverspeedKmh > 0 && snap.IasKmh > opt.OverspeedKmh;
-            var overMach = opt.OverspeedMach > 0.05 && snap.Mach > opt.OverspeedMach;
-            opt.OverspeedAlert = overIas || overMach;   // 双路：IAS 或 Mach 任一超限
+            // ---- Longitudinal accelerations (TAS 3 s trend + IAS/Mach ~1.2 s alert windows) ----
+            double tNow = clock.Elapsed.TotalSeconds;
+            if (!string.Equals(accelVehicle, snap.VehicleType, StringComparison.OrdinalIgnoreCase))
+            {
+                accelVehicle = snap.VehicleType;
+                speedWindow.Clear();
+                iasSpeedWindow.Clear();
+                machSpeedWindow.Clear();
+                accelMs2 = 0;
+                iasAccelKmhS = 0;
+                machAccelPerS = 0;
+                overspeedLastT = 0;
+            }
+            double tasMsNow = snap.TasKmh / 3.6;
+            if (tasMsNow > 1)
+            {
+                speedWindow.Enqueue((tNow, tasMsNow));
+                while (speedWindow.Count > 2 && tNow - speedWindow.Peek().T > 3.0) speedWindow.Dequeue();
+                while (speedWindow.Count > 200) speedWindow.Dequeue();
+                if (speedWindow.Count >= 6)
+                {
+                    double rawAccel = LeastSquaresSlope(speedWindow);
+                    if (Math.Abs(rawAccel) < 60) accelMs2 = accelMs2 * 0.7 + rawAccel * 0.3;
+                }
+            }
+            accelLastTas = tasMsNow;
+            accelLastTime = tNow;
+            opt.AccelMs2 = accelMs2;
+
+            // IAS / Mach short-window accelerations used by the predictive overspeed trigger.
+            // Keep them separate from the TAS 3 s trend: VNE is an IAS limit and MNE is Mach.
+            if (snap.IasKmh > 1)
+            {
+                iasSpeedWindow.Enqueue((tNow, snap.IasKmh));
+                while (iasSpeedWindow.Count > 2 && tNow - iasSpeedWindow.Peek().T > 1.2) iasSpeedWindow.Dequeue();
+                while (iasSpeedWindow.Count > 200) iasSpeedWindow.Dequeue();
+                if (iasSpeedWindow.Count >= 6 && tNow - iasSpeedWindow.Peek().T >= 0.4)
+                {
+                    double raw = LeastSquaresSlope(iasSpeedWindow);
+                    if (double.IsFinite(raw) && Math.Abs(raw) < 200) iasAccelKmhS = iasAccelKmhS * 0.5 + raw * 0.5;
+                }
+            }
+            else
+            {
+                iasSpeedWindow.Clear();
+                iasAccelKmhS = 0;
+            }
+
+            if (snap.Mach > 0.02)
+            {
+                machSpeedWindow.Enqueue((tNow, snap.Mach));
+                while (machSpeedWindow.Count > 2 && tNow - machSpeedWindow.Peek().T > 1.2) machSpeedWindow.Dequeue();
+                while (machSpeedWindow.Count > 200) machSpeedWindow.Dequeue();
+                if (machSpeedWindow.Count >= 6 && tNow - machSpeedWindow.Peek().T >= 0.4)
+                {
+                    double raw = LeastSquaresSlope(machSpeedWindow);
+                    if (double.IsFinite(raw) && Math.Abs(raw) < 2.0) machAccelPerS = machAccelPerS * 0.5 + raw * 0.5;
+                }
+            }
+            else
+            {
+                machSpeedWindow.Clear();
+                machAccelPerS = 0;
+            }
+            iasAccelKmhS = Math.Clamp(iasAccelKmhS, -200, 200);
+            machAccelPerS = Math.Clamp(machAccelPerS, -2.0, 2.0);
+            // Workbench variable `iasAccel` (m/s²); the alert math below uses km/h/s.
+            snap.IasAccelMs2 = iasAccelKmhS / 3.6;
+
+            // ---- Overspeed: VNE/MNE limits + predictive threshold + absolute fixed fallback ----
+            var alertProfile = AirframeDb.Get(snap.VehicleType);
+            double vneKmh = WtHud.Hud.EffectiveSettings.VneIasKmh(cfg, snap.VehicleType, alertProfile, snap.VneMs);
+            double mne = WtHud.Hud.EffectiveSettings.VneMach(cfg, snap.VehicleType, alertProfile);
+            double fixedIasKmh = WtHud.Hud.EffectiveSettings.OverspeedKmh(cfg, snap.VehicleType, alertProfile);
+            double fixedMachValue = WtHud.Hud.EffectiveSettings.OverspeedMach(cfg, snap.VehicleType, alertProfile);
+            double overspeedT = WtHud.Hud.EffectiveSettings.OverspeedLookaheadS(cfg, snap.VehicleType);
+            double overspeedMarginIas = WtHud.Hud.EffectiveSettings.OverspeedMarginKmh(cfg, snap.VehicleType);
+            double overspeedMarginMach = WtHud.Hud.EffectiveSettings.OverspeedMarginMach(cfg, snap.VehicleType);
+
+            // Legacy mirror fields: now the absolute fixed-fallback thresholds (not VNE/MNE).
+            opt.OverspeedKmh = fixedIasKmh;
+            opt.OverspeedMach = fixedMachValue;
+
+            if (snap.VneMs is double vneMs && vneMs > 10 && vneLogged != snap.VehicleType)
+            {
+                vneLogged = snap.VehicleType;
+                Log.InfoFor(snap.VehicleType, "座舱 VNE 读数已用于限速",
+                    ("vneMs", Log.Num(vneMs, "F1")), ("vneKmh", Log.Num(vneMs * 3.6, "F0")));
+            }
+
+            double overspeedDt = overspeedLastT > 0 ? Math.Clamp(tNow - overspeedLastT, 0.0, 0.5) : 0.1;
+            overspeedLastT = tNow;
+            var overspeedInput = new WtHud.Hud.OverspeedInput(
+                snap.IasKmh, snap.Mach, iasAccelKmhS, machAccelPerS,
+                vneKmh, mne, fixedIasKmh, fixedMachValue,
+                overspeedT, overspeedMarginIas, overspeedMarginMach);
+            opt.OverspeedAlert = overspeedMonitor.Update(overspeedInput, overspeedDt, snap.VehicleType);
+            var overspeedDecision = overspeedMonitor.Last;
 
             if (opt.OverspeedAlert != overspeedLogged)
             {
                 overspeedLogged = opt.OverspeedAlert;
                 if (opt.OverspeedAlert)
                     Log.Info("超速告警",
+                        ("rules", overspeedDecision.Rules),
                         ("Mach", Log.Num(snap.Mach, "F2")),
                         ("IAS", Log.Num(snap.IasKmh, "F0")),
-                        ("thrMach", Log.Num(opt.OverspeedMach, "F2")),
-                        ("thrKmh", Log.Num(opt.OverspeedKmh, "F0")));
+                        ("VNE", Log.Num(vneKmh, "F0")),
+                        ("MNE", Log.Num(mne, "F2")),
+                        ("thrIas", Log.Num(overspeedDecision.IasEffectiveThreshold, "F0")),
+                        ("thrMach", Log.Num(overspeedDecision.MachEffectiveThreshold, "F2")),
+                        ("iasDyn", Log.Num(overspeedDecision.IasDynamicThreshold, "F0")),
+                        ("machDyn", Log.Num(overspeedDecision.MachDynamicThreshold, "F2")),
+                        ("fixedIas", Log.Num(fixedIasKmh, "F0")),
+                        ("fixedMach", Log.Num(fixedMachValue, "F2")),
+                        ("iasAccel", Log.Num(iasAccelKmhS, "F1")),
+                        ("machAccel", Log.Num(machAccelPerS, "F4")),
+                        ("t", Log.Num(overspeedT, "F1")),
+                        ("marginIas", Log.Num(overspeedMarginIas, "F0")),
+                        ("marginMach", Log.Num(overspeedMarginMach, "F3")));
                 else
-                    Log.Info("超速告警解除");
-            }
-
-            // Longitudinal acceleration: least-squares slope of TAS over a 3 s window. The raw
-            // per-sample derivative of an integer km/h counter is mostly quantisation noise,
-            // which made the trend bar jump around.
-            double tasMsNow = snap.TasKmh / 3.6;
-            double tNow = clock.Elapsed.TotalSeconds;
-            if (tasMsNow > 1)
-            {
-                speedWindow.Enqueue((tNow, tasMsNow));
-                while (speedWindow.Count > 2 && tNow - speedWindow.Peek().T > 3.0) speedWindow.Dequeue();
-                while (speedWindow.Count > 200) speedWindow.Dequeue();
-
-                if (speedWindow.Count >= 6)
-                {
-                    double sx = 0, sy = 0, sxy = 0, sxx = 0;
-                    int cnt = 0;
-                    foreach (var (tt, vv) in speedWindow)
-                    {
-                        sx += tt; sy += vv; sxy += tt * vv; sxx += tt * tt; cnt++;
-                    }
-                    double denom = cnt * sxx - sx * sx;
-                    if (Math.Abs(denom) > 1e-6)
-                    {
-                        double rawAccel = (cnt * sxy - sx * sy) / denom;
-                        if (Math.Abs(rawAccel) < 60) accelMs2 = accelMs2 * 0.7 + rawAccel * 0.3;
-                    }
-                }
-            }
-            accelLastTas = tasMsNow;
-            accelLastTime = tNow;
-            opt.AccelMs2 = accelMs2;
-            // Overspeed threshold: 机型显式覆盖 > 座舱 Vne > 机型档案 > 全局。
-            // 用户按机型改过阈值时必须以用户为准，否则面板里的值永远不会生效。
-            var alertProfile = AirframeDb.Get(snap.VehicleType);
-            bool iasOverride = WtHud.Hud.SettingsRouter.TryGetForVehicle(cfg, snap.VehicleType, "row.overspeedIas", out double iasOverrideKmh);
-            bool machOverride = WtHud.Hud.SettingsRouter.TryGetForVehicle(cfg, snap.VehicleType, "row.overspeedMach", out double machOverrideValue);
-            if (!iasOverride && !machOverride && snap.VneMs is double vneMs && vneMs > 10)
-            {
-                opt.OverspeedKmh = vneMs * 3.6;
-                if (vneLogged != snap.VehicleType)
-                {
-                    vneLogged = snap.VehicleType;
-                    Log.InfoFor(snap.VehicleType, "座舱 VNE 读数已用于限速",
-                        ("vneMs", Log.Num(vneMs, "F1")), ("vneKmh", Log.Num(vneMs * 3.6, "F0")));
-                }
-            }
-            else
-            {
-                // 双路同时判断（IAS 或 Mach 任一超限即告警），不再有「极速依据」开关
-                opt.OverspeedKmh = iasOverride
-                    ? iasOverrideKmh
-                    : WtHud.Hud.EffectiveSettings.OverspeedKmh(cfg, snap.VehicleType, alertProfile);
-                opt.OverspeedMach = machOverride
-                    ? machOverrideValue
-                    : WtHud.Hud.EffectiveSettings.OverspeedMach(cfg, snap.VehicleType, alertProfile);
+                    Log.Info("超速告警解除", ("rules", overspeedDecision.Rules));
             }
 
             opt.FpmAosSign = cfg.FpmAosSign != 0 ? Math.Sign(cfg.FpmAosSign) : -1;
@@ -4596,15 +4647,23 @@ public static partial class Program
     private static WtHud.Customization.HudRuntimeState BuildReplayRuntimeState(HudConfig cfg, TelemetrySnapshot s)
     {
         var profile = AirframeDb.Get(s.VehicleType);
-        double overspeedKmh = EffectiveSettings.OverspeedKmh(cfg, s.VehicleType, profile);
-        double overspeedMach = EffectiveSettings.OverspeedMach(cfg, s.VehicleType, profile);
+        double vneKmh = EffectiveSettings.VneIasKmh(cfg, s.VehicleType, profile, s.VneMs);
+        double mne = EffectiveSettings.VneMach(cfg, s.VehicleType, profile);
+        double fixedIasKmh = EffectiveSettings.OverspeedKmh(cfg, s.VehicleType, profile);
+        double fixedMach = EffectiveSettings.OverspeedMach(cfg, s.VehicleType, profile);
         double aoaWarn = EffectiveSettings.AoaWarnDeg(cfg, s.VehicleType, profile);
         var (stallAoa, _) = EffectiveStallAoa(cfg, s.VehicleType);
         bool stall = s.InFlight && s.AoaDeg >= stallAoa && s.NyG < 2.5
                      && (s.VyMs < -1.0 || s.AoaDeg >= stallAoa + 3);
         bool hardStall = stall && (s.AoaDeg >= stallAoa + 4.0 || s.NyG < 1.2);
-        bool overspeed = (overspeedKmh > 0 && s.IasKmh > overspeedKmh)
-                         || (overspeedMach > 0.05 && s.Mach > overspeedMach);
+        // Historical replay has no acceleration history: a = 0, so the predictive threshold
+        // degrades to VNE - Δ (and MNE - Δm) while the fixed fallbacks still apply.
+        bool overspeed = OverspeedWarning.Evaluate(new OverspeedInput(
+            s.IasKmh, s.Mach, s.IasAccelMs2 * 3.6, 0,
+            vneKmh, mne, fixedIasKmh, fixedMach,
+            EffectiveSettings.OverspeedLookaheadS(cfg, s.VehicleType),
+            EffectiveSettings.OverspeedMarginKmh(cfg, s.VehicleType),
+            EffectiveSettings.OverspeedMarginMach(cfg, s.VehicleType))).RawAlert;
         // Fuel flow is not in the recording; use a conservative fuel-fraction proxy for BINGO.
         bool bingo = s.Fuel0Kg > 0 && s.FuelKg / s.Fuel0Kg < 0.12;
         return new WtHud.Customization.HudRuntimeState
@@ -4947,6 +5006,29 @@ public static partial class Program
     private static double accelMs2;
     private static double accelLastTas;
     private static double accelLastTime;
+    // IAS/Mach short-window accelerations for the predictive overspeed trigger; `iasAccel`
+    // (m/s²) is exposed to the workbench through TelemetrySnapshot.IasAccelMs2.
+    private static readonly System.Collections.Generic.Queue<(double T, double V)> iasSpeedWindow = new();
+    private static readonly System.Collections.Generic.Queue<(double T, double V)> machSpeedWindow = new();
+    private static double iasAccelKmhS;
+    private static double machAccelPerS;
+    private static string accelVehicle = "";
+    private static double overspeedLastT;
+    private static readonly WtHud.Hud.OverspeedMonitor overspeedMonitor = new();
+
+    /// <summary>Least-squares slope of a (time, value) window; used for TAS/IAS/Mach acceleration.</summary>
+    private static double LeastSquaresSlope(System.Collections.Generic.Queue<(double T, double V)> window)
+    {
+        double sx = 0, sy = 0, sxy = 0, sxx = 0;
+        int cnt = 0;
+        foreach (var (tt, vv) in window)
+        {
+            sx += tt; sy += vv; sxy += tt * vv; sxx += tt * tt; cnt++;
+        }
+        double denom = cnt * sxx - sx * sx;
+        return Math.Abs(denom) > 1e-6 ? (cnt * sxy - sx * sy) / denom : 0;
+    }
+
     private static readonly System.Collections.Generic.Queue<(double T, double Fuel)> fuelWindow = new();
 
 

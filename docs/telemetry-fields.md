@@ -13,7 +13,7 @@
 | POI（地图） | `/map_obj.json` 的 `point_of_interest`：`poiX`、`poiY`（0..1 归一化地图坐标）、`poiValid`（是否存在）。仅当前 POI；无高度；多个瞄准点/路径点不单独列出。 |
 | 地形 AGL（**可选离线地图模块**） | 独立 `WtHud.OfflineMap` 程序经 `<data>\agl-feed.json` 提供：`terrainElevation`（当前地形高程，m）、`terrainAgl`（地形估算 AGL = H − terrainElevation，m）、`agl`（单一生效 AGL 变量，米：真实雷达高度优先（按 `radarAltUnit` 换算）；真实雷达消失后保持最后值 400 ms，再切 `terrainAgl`）、`aglSource`（`radio`（含保持期）/ `terrain`）。未安装/未运行模块时 `agl` 退回真实雷达或 Missing；不改现有布局。雷达高度带、`radio_alt_value`、PULL UP、AOA 地面判断、记录统一读该变量；**PULL UP 对雷达/地形 AGL 使用同一阈值**；**SINK RATE 改为下降率超过阈值即告警（取消 `AltM < 500` 门限）**。 |
 
-合计 **210 个变量名**（原有 57 个名字 + 新增 146 个 + POI 3 个 + 地形 AGL 4 个），分 9 组：
+合计 **211 个变量名**（原有 57 个名字 + 新增 146 个 + POI 3 个 + 地形 AGL 4 个 + 派生 iasAccel 1 个），分 9 组：
 
 | 分组 key | 显示名 | 数量 |
 |---|---|---:|
@@ -24,7 +24,7 @@
 | gauges | G 表与传统仪表 | 19 |
 | controls | 操纵与配平 | 17 |
 | weapons | 武器与告警灯 | 25 |
-| derived | 聚合与派生 | 9 |
+| derived | 聚合与派生 | 10 |
 | meta | 状态与能力 | 12 |
 
 **过滤**：`army` 与地面载具专属字段（`stabilizer`、`gear_neutral`、`has_speed_warning`、`driving_direction_mode`、`cruise_control`、`lws`、`ircm`、`roll_indicators_is_available`、`first_stage_ammo`、`crew_total/current/distance`、`gunner_state`、`driver_state`）不暴露。未知的新字段也不自动进表，只在诊断里查看。
@@ -84,8 +84,8 @@ fixture 为原始 8111 JSON 键名，不是预烘焙快照；修改 fixture 即�
 
 ## 7. MCP 里的表达式辅助
 
-- `get_catalog.fieldReference` 与工作台字段对照表同源（`HudFieldCatalog`）：`name / group / label / raw / unit / desc / stability`，共 210 条；`fields` 为完整变量名单，`fieldGroups` 为 9 组。
+- `get_catalog.fieldReference` 与工作台字段对照表同源（`HudFieldCatalog`）：`name / group / label / raw / unit / desc / stability`，共 211 条；`fields` 为完整变量名单，`fieldGroups` 为 9 组。
 - **`eval_expression`**：`{expression, fixture?: "full"|"modern"|"default", variables?: {...}}`，用与 HUD 相同的 `HudExpression` 编译器和真实 fixture 快照只读试算，返回 `{ok, type, value, text, missing}` 或 `{ok:false, stage:"compile"|"evaluate", error, position}`。时钟、运行时默认量、常用显示变量自动提供；`variables` 可覆盖/追加（如 `{"gear_down": true}`）。写表达式前先试算，再 `apply_json_patch` → `validate_draft` → `render_preview`。
 - **`render_preview` 的 `fixture`**：`full`（默认；新字段有样例值）/`modern`（验证 Missing）/`default`（旧预览数值，新字段 Missing）。MCP 草稿预览会通过 `WT_PREVIEW_FIXTURE` 使用同一批 `configs/telemetry-fixtures`；运行时在 draft 数据目录、运行时根目录、`configs/telemetry-fixtures` 中按顺序查找 fixture。
-- `get_guide` §5 已重写：210 字段分组/命名/单位/Missing/POI/地形 AGL、`eval_expression` 用法、fixture 预览与常见写法。`scripts/mcp-smoke.py` 覆盖 17 个工具、210 `fieldReference`、`eval_expression`（full/modern/编译错误/POI/地形 AGL）与 `render_preview(fixture=...)`。
+- `get_guide` §5 已重写：211 字段分组/命名/单位/Missing/POI/地形 AGL、`eval_expression` 用法、fixture 预览与常见写法。`scripts/mcp-smoke.py` 覆盖 17 个工具、211 `fieldReference`、`eval_expression`（full/modern/编译错误/POI/地形 AGL）与 `render_preview(fixture=...)`。
 - POI 样例：`full.poi.json` 提供 `poiX=0.540877, poiY=0.5965`；`modern`/`default` 无 POI，`poiValid=false`、`poiX/poiY=Missing`。

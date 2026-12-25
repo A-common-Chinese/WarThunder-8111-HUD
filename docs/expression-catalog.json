@@ -465,6 +465,17 @@
       "stability": "stable"
     },
     {
+      "name": "iasAccel",
+      "type": "number",
+      "group": "derived",
+      "groupLabel": "聚合与派生",
+      "label": "IAS 加速度",
+      "raw": "派生：IAS 约 1.2 s 窗口最小二乘斜率",
+      "unit": "m/s²",
+      "desc": "基于指示空速的纵向加速度（正=加速）；预测 VNE 告警用这一路，与 TAS 的 accel 区分",
+      "stability": "stable"
+    },
+    {
       "name": "elapsed",
       "type": "number",
       "group": "derived",

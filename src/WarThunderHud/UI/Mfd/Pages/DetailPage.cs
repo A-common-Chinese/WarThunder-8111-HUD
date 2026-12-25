@@ -105,9 +105,16 @@ internal sealed class DetailPage : MfdPageBase
 
         ScopedRow(L10n.Get(LangScope.Screen, "airframe.aoa"), "row.aoaWarn",
             prof.AoaWarn, cfg.AoaWarnDeg, "F0", "°", zh ? "默认" : "DEFAULT");
-        ScopedRow("IAS 极速", "row.overspeedIas",
+        // 结构限速 VNE/MNE（座舱 VNE 不在详情页；这里显示静态档案/拉取数据表）。
+        double vneIas = WtHud.Hud.EffectiveSettings.VneIasKmh(cfg, id, prof, null);
+        double vneMach = WtHud.Hud.EffectiveSettings.VneMach(cfg, id, prof);
+        string vneTag = prof.VneIas > 0 ? (zh ? "档案手动" : "PROFILE") : (zh ? "数据表" : "TABLE");
+        string mneTag = prof.VneMach > 0 ? (zh ? "档案手动" : "PROFILE") : (zh ? "数据表" : "TABLE");
+        Row("VNE IAS", vneIas > 0 ? vneIas.ToString("F0") + " km/h（" + vneTag + "）" : (zh ? "无数据" : "NO DATA"));
+        Row("MNE", vneMach > 0 ? vneMach.ToString("F2") + "（" + mneTag + "）" : (zh ? "无数据" : "NO DATA"));
+        ScopedRow("固定兜底 IAS", "row.overspeedIas",
             prof.OverspeedIas, cfg.OverspeedKmh, "F0", " km/h", zh ? "默认" : "DEFAULT");
-        ScopedRow("MACH", "row.overspeedMach",
+        ScopedRow("固定兜底 Mach", "row.overspeedMach",
             prof.OverspeedMach, cfg.OverspeedMach, "F2", "", zh ? "默认" : "DEFAULT");
         ScopedRow(L10n.Get(LangScope.Screen, "airframe.sink"), "row.sinkRate",
             prof.SinkRate, cfg.SinkRateMs, "F0", " m/s", zh ? "默认" : "DEFAULT");

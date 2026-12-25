@@ -411,7 +411,7 @@
 
 ## 5. 字段与表达式
 
-### 5.1 字段目录（210 个变量名，9 个分组）
+### 5.1 字段目录（211 个变量名，9 个分组）
 
 - `get_catalog.fields` 是完整字段名单；`get_catalog.fieldReference` 给出每个字段的 `name / group / label / raw / unit / desc / stability`；`fieldGroups` 是 9 个分组：`core` 核心飞行、`map` 地图、POI 与地形、`engine` 发动机、`config` 构型与告警灯、`gauges` G 表与传统仪表、`controls` 操纵与配平、`weapons` 武器与告警灯、`derived` 聚合与派生、`meta` 状态与能力。
 - **来源**：`/state` 与 `/indicators` 中全部航空字段（`army` 和 14 个地面载具专属字段已过滤，不在目录中）、`/map_obj.json point_of_interest` 的当前 POI 坐标，以及**可选离线地图模块**经 `agl-feed.json` 提供的当前地形高程/地形 AGL。`raw` 列写明原始输出，如 `/state M`、`/indicators mach`、`/state throttle 1, %`、`/indicators ammo_counter1`、`/map_obj.json point_of_interest.x`。

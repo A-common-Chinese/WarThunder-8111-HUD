@@ -89,8 +89,8 @@ python selftest.py
 | `--png PATH` | 额外生成 PNG 预览（Pillow 可选，缺库时跳过并提示） |
 | `--title TEXT` | HTML 页面标题 |
 | `--theme NAME` | HTML 美术主题：`blueprint` / `glass` / `manual` / `tactical` / `clean` / `mfd`（默认 `blueprint` = A 工程蓝图）；只影响 HTML，`--mfd-json` 下忽略 |
-| `--vne-kmh KMH` | 手动指定限速（Vne IAS, km/h）用于「限速预警」批注；默认自动读 FlightLog.exe 同目录的 `hud-config.json` / `airframes.json` |
-| `--hud-dir DIR` | 指定 `hud-config.json` / `airframes.json` 所在目录（开发时指向 WtHud 发布目录；默认 exe 同目录） |
+| `--vne-kmh KMH` | 手动指定限速（Vne IAS, km/h）用于「限速预警」批注；默认自动读 `aircraft-limits.json`（FM 拉取表）与 `airframes.json` 的手动 `vneIas` |
+| `--hud-dir DIR` | 指定 `aircraft-limits.json` / `airframes.json` / `hud-config.json` 所在目录（开发时指向 WtHud 发布目录；默认 exe 同目录，portable 布局读 `data\`） |
 | `--gap SEC` | 相邻样本间隔超过多少秒切新架次，默认 `30` |
 | `--list` | **（回放）** 只列出玩家，不生成 HTML |
 | `--player NAME` | **（回放）** 选玩家，可重复 / 逗号分隔 / 也可用 1 起的序号 |
@@ -322,9 +322,10 @@ powershell -ExecutionPolicy Bypass -File .\fetch_wrpl_acmi.ps1
   / `PNG 单张复盘卡`（1600×1000，档案袋风格），`保留批注` 默认开。
   PNG 由生成报告时内嵌的 SVG 卡片经 `XMLSerializer → canvas → toDataURL` 导出，
   文件名 `debrief-<日志名>-<时间>.png`，不依赖任何外部库。
-* 限速读取：与 `FlightLog.exe` 同目录的 `hud-config.json`
-  （`perVehicleOverrides[机型].row.overspeedIas`）→ `airframes.json`
-  （`[机型].overspeedIas`）→ 全局 `overspeedKmh`；读不到 / 机型无记录就跳过该批注，
+* 限速读取：`airframes.json` 的 `[机型].vneIas`（手动机型 VNE，优先）→
+  `aircraft-limits.json` 的 `limits[机型].vneIasKmh`（FM 表拉取默认值，含 aliases）。
+  旧 `airframes.json` 的 `overspeedIas` / `hud-config.json` 的 `overspeedKmh` 已改为 HUD 的
+  **固定兜底阈值**，不再当 VNE 用；读不到 / 机型无记录就跳过该批注，
   也可用 `--vne-kmh` 手动覆盖。
 
 ### "自包含"的含义

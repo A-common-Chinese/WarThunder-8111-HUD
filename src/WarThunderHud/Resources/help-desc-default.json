@@ -213,12 +213,24 @@
     "en": "Overspeed basis: use IAS or Mach."
   },
   "row.overspeedIas": {
-    "zh": "超速阈值（IAS）：超过后速度数字变红。",
-    "en": "Overspeed limit (IAS): the speed readout turns red above this value."
+    "zh": "固定兜底 IAS 阈值（绝对 km/h）。预测告警之外的安全网：IAS 达到该值就告警；若高于该机 VNE 会被钳到 VNE。旧 airframes.json 的 overspeedIas 即此值。",
+    "en": "Fixed absolute IAS fallback threshold (km/h). Independent safety net alongside the predictive VNE trigger; clamped to VNE when higher. Legacy airframes.json overspeedIas means this."
   },
   "row.overspeedMach": {
-    "zh": "超速阈值（Mach）：按马赫判定时的阈值。",
-    "en": "Overspeed limit (Mach): used when the Mach basis is selected."
+    "zh": "固定兜底 Mach 阈值（绝对 Mach）。预测告警之外的安全网：Mach 达到该值就告警；若高于该机 MNE 会被钳到 MNE。旧 airframes.json 的 overspeedMach 即此值。",
+    "en": "Fixed absolute Mach fallback threshold. Independent safety net alongside the predictive MNE trigger; clamped to MNE when higher. Legacy airframes.json overspeedMach means this."
+  },
+  "row.overspeedLookahead": {
+    "zh": "预测告警提前量 t（秒，默认 5）。阈值 = VNE − IAS 加速度×t − Δ；t=0 时退化为 VNE−Δ。",
+    "en": "Predictive lookahead t in seconds (default 5). Threshold = VNE - IAS acceleration*t - Δ; t=0 degenerates to VNE-Δ."
+  },
+  "row.overspeedMarginIas": {
+    "zh": "IAS 安全余量 Δ（km/h，默认 15）：预测阈值再减去该余量，与固定兜底 IAS 阈值取先触发者。",
+    "en": "IAS safety margin Δ (km/h, default 15): subtracted from VNE in the predictive threshold; earliest of it and the fixed IAS fallback fires."
+  },
+  "row.overspeedMarginMach": {
+    "zh": "Mach 安全余量 Δ（默认 0.02）：预测阈值再减去该余量，与固定兜底 Mach 阈值取先触发者。",
+    "en": "Mach safety margin Δ (default 0.02): subtracted from MNE in the predictive threshold; earliest of it and the fixed Mach fallback fires."
   },
   "row.pitchMem": {
     "zh": "俯仰记忆：已记录的每机型俯仰符号数量。",

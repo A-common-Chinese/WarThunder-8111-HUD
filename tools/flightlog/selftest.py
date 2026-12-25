@@ -39,9 +39,9 @@
     屏幕 / 打印 / 复盘卡都在同一 Es 曲线上画**加粗红线段**（屏幕亮红、打印深红、
     卡蜡笔红）+ 端点圆点，不再画区间带 / 括号）、
     迎角/过载（最大过载）、姿态不批注、时间相近（<10 s）合并、每页 ≤2 条。
-16. 限速读取：与 FlightLog.exe 同目录的 hud-config.json / airframes.json
+16. 限速读取：airframes.json 手动 vneIas / aircraft-limits.json 拉取表
     （perVehicleOverrides → airframes → 全局 overspeedKmh），缺文件/坏 JSON 不报错，
-    ``--vne-kmh`` 手动覆盖。
+``--vne-kmh`` 手动覆盖。
 17. 击落事件（0.5.2）：kill 事件带 target、只有 utc 也能换算、KILL 竖线每页都有、
     legend / 复盘卡 / MFD 事件 JSON 的 target 与缺省占位。
 18. 数据中断（0.5.3）：曲线改用三次贝塞尔平滑（Catmull-Rom 切线 + 限幅，零过冲）、
@@ -4168,18 +4168,20 @@ def _all_event_dicts(model) -> list:
 
 
 def test_speed_limits(tmp: Path) -> None:
-    """限速读取：hud-config perVehicleOverrides → airframes → 全局 overspeedKmh。"""
-    print("\n[10] 限速读取（hud-config.json / airframes.json / --vne-kmh）")
+    """限速读取：airframes 手动 vneIas > aircraft-limits.json；旧 overspeedIas 只当固定兜底。"""
+    print("\n[10] 限速读取（airframes.vneIas / aircraft-limits.json / --vne-kmh）")
     hud = tmp / "hudcfg"
     hud.mkdir(exist_ok=True)
     (hud / "hud-config.json").write_text(
         json.dumps(
             {
                 "overspeedKmh": 1400,
+                "playerName": "Tester",
                 "perVehicleOverrides": {
                     "Test_Jet": {"row.overspeedIas": 1111},
                     "zero_jet": {"row.overspeedIas": 0},
-                    "second_jet": {"overspeedIas": 999},"f_15ex": {"row.overspeedIas": 1234},
+                    "second_jet": {"overspeedIas": 999},
+                    "f_15ex": {"row.overspeedIas": 999},
                 },
             }
         ),
@@ -4188,9 +4190,27 @@ def test_speed_limits(tmp: Path) -> None:
     (hud / "airframes.json").write_text(
         json.dumps(
             {
-                "test_jet": {"overspeedIas": 1200},
+                "test_jet": {"overspeedIas": 1200, "vneIas": 1500},
                 "air_jet": {"overspeedIas": 900},
-                "zero_jet": {"overspeedIas": 0},
+                "legacy_jet": {"overspeedIas": 900},
+                "zero_jet": {"overspeedIas": 1000, "vneIas": 0},
+                "f_15ex": {"vneIas": 0},
+            }
+        ),
+        encoding="utf-8",
+    )
+    (hud / "aircraft-limits.json").write_text(
+        json.dumps(
+            {
+                "aliases": {"tee_jet": "plain_jet"},
+                "limits": {
+                    "test_jet": {"vneIasKmh": 1555, "vneMach": 2.2},
+                    "air_jet": {"vneIasKmh": 1300},
+                    "plain_jet": {"vneIasKmh": 1555},
+                    "zero_jet": {"vneIasKmh": 874},
+                    "f_15ex": {"vneIasKmh": 1234},
+                    "hyphen-jet": {"vneIasKmh": 1460},
+                },
             }
         ),
         encoding="utf-8",
@@ -4198,26 +4218,40 @@ def test_speed_limits(tmp: Path) -> None:
     limits = load_speed_limits(str(hud))
     check(isinstance(limits, SpeedLimits), "load_speed_limits 返回 SpeedLimits")
     check(limits.hud_dir == str(hud), "读到配置目录")
-    check(limits.vne_for("TEST_JET")[0] == 1111.0, "机型大小写不敏感")
-    check("perVehicleOverrides" in limits.vne_for("test_jet")[1],
-          "perVehicleOverrides 优先于 airframes.json（来源正确）")
-    check(limits.vne_for("air_jet")[0] == 900.0, "airframes.json 的 per-aircraft 限速可用")
-    check("airframes.json" in limits.vne_for("air_jet")[1], "airframes 来源标注正确")
-    check(limits.vne_for("second_jet")[0] == 999.0, "兼容无 row. 前缀的 overspeedIas")
-    check(limits.vne_for("zero_jet")[0] == 1400.0, "0 视为没记录，回落到全局 overspeedKmh")
-    check(limits.vne_for("no_such_jet")[0] == 1400.0, "机型没记录时用全局限速（HUD 语义）")
-    check(limits.vne_for(None)[0] == 1400.0, "机型未知时用全局限速")
+    check(limits.player_name == "Tester", "仍然读取 hud-config.json 的玩家昵称")
+    check(limits.vne_for("TEST_JET")[0] == 1500.0,
+          "airframes.json 的 vneIas 手动覆盖优先于拉取表（1555→1500）")
+    check("airframes.json" in limits.vne_for("test_jet")[1] and "vneIas" in limits.vne_for("test_jet")[1],
+          "airframes 手动值来源标注正确")
+    check(limits.vne_for("air_jet")[0] == 1300.0, "没有手动 vneIas 时用 aircraft-limits.json 的 VNE")
+    check("aircraft-limits.json" in limits.vne_for("air_jet")[1], "拉取表来源标注正确")
+    check(limits.vne_for("plain_jet")[0] == 1555.0, "plain_jet 使用拉取表 1555")
+    check(limits.vne_for("tee_jet")[0] == 1555.0 and "alias" in limits.vne_for("tee_jet")[1],
+          "aircraft-limits.json aliases 生效（tee_jet → plain_jet）")
+    check(limits.vne_for("hyphen-jet")[0] == 1460.0, "机型名连字符/下划线归一后匹配")
+    check(limits.vne_for("legacy_jet") == (None, ""),
+          "旧 airframes.overspeedIas 不再当成 VNE（它是固定兜底阈值）")
+    check(limits.vne_for("second_jet") == (None, ""),
+          "旧 hud-config row.overspeedIas 不再当成 VNE")
+    check(limits.vne_for("zero_jet")[0] == 874.0,
+          "vneIas=0 回落到拉取表 874，而不是旧全局 overspeedKmh 1400")
+    check(limits.vne_for("f_15ex")[0] == 1234.0,
+          "hud-config 的旧 overspeedIas=999 不覆盖拉取表 1234")
+    check(limits.vne_for("no_such_jet") == (None, "") and limits.vne_for(None) == (None, ""),
+          "没记录的机型不用旧全局阈值冒充 VNE")
+    check(not limits.is_empty(), "读到拉取表后 is_empty=False")
 
     missing = load_speed_limits(str(tmp / "no-such-dir"))
     check(missing.is_empty() and missing.vne_for("x") == (None, ""),
-          "读不到 hud-config.json → 跳过限速批注（不报错）")
+          "读不到配置目录 → 跳过限速批注（不报错）")
 
     broken = tmp / "broken-hud"
     broken.mkdir(exist_ok=True)
     (broken / "hud-config.json").write_text("{not json", encoding="utf-8")
+    (broken / "aircraft-limits.json").write_text("{not json", encoding="utf-8")
     broken_limits = load_speed_limits(str(broken))
     check(broken_limits.is_empty(), "坏 JSON 不崩溃，限速表为空")
-    check(any("hud-config.json" in note for note in broken_limits.notes),
+    check(any("aircraft-limits.json" in note for note in broken_limits.notes),
           "坏 JSON 在 notes 里说明")
 
     manual = manual_speed_limits(1200)
@@ -4249,7 +4283,7 @@ def test_speed_limits(tmp: Path) -> None:
         code = cli_main([str(jsonl), "--out", str(out_hud), "--hud-dir", str(hud)])
     hud_html = out_hud.read_text(encoding="utf-8")
     check(code == 0 and "限速 f_15ex 1234 km/h" in hud_html,
-          "CLI --hud-dir 读到临时配置里的机型限速 1234")
+          "CLI --hud-dir 读到临时 aircraft-limits 里的机型 VNE 1234")
     check("1345 km/h" not in hud_html, "CLI --hud-dir 不混入真实发布目录的限速")
     help_text = io.StringIO()
     try:

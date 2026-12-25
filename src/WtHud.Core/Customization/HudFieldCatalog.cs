@@ -109,6 +109,8 @@ public static class HudFieldCatalog
         Add("aoaIndexer", Core, "迎角指示器", "/indicators aoa_indexer1", "原始值", "座舱 AOA indexer（缺失=机型不提供）");
         Add("fuelFrac", Derived, "燃油余量比例", "派生：Mfuel / Mfuel0", "0..1", "燃油余量比例");
         Add("flightPathAngle", Derived, "航迹倾角", "派生：asin(Vy / TAS)", "°", "由 Vy 与 TAS 派生的航迹倾角 γ");
+        Add("iasAccel", Derived, "IAS 加速度", "派生：IAS 约 1.2 s 窗口最小二乘斜率", "m/s²",
+            "基于指示空速的纵向加速度（正=加速）；预测 VNE 告警用这一路，与 TAS 的 accel 区分");
         Add("elapsed", Derived, "快照时间", "派生：快照时间（秒）", "s", "HUD 运行时间");
         Add("elapsedSeconds", Derived, "快照时间", "派生：快照时间（秒）", "s", "兼容别名 → elapsed");
         Add("seq", Derived, "轮询序号", "派生：轮询序号", "—", "遥测轮询序号");
