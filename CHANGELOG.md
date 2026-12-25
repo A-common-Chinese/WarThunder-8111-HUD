@@ -1,3 +1,13 @@
+### 编辑器视觉巡检与修复（post-rc.4 第九版）
+
+- **主工作台禁用按钮白底白字**：`EditorWindow.xaml` 的 `SecondaryButton` / `PrimaryButton` 增加自定义 `ControlTemplate`（圆角 8、1px 边、`TextElement.Foreground` 绑定）；hover/pressed 用工作台色阶；disabled = `PanelBrush` 底 + `BorderBrush` 边 + 0.62 透明度 + `TextDisabledBrush` 文字。修复顶部“撤销 / 重做”禁用时变纯白方块的问题，所有使用这些样式的按钮统一受益。
+- **HUD 单元工具栏裁切 + 黑色按钮**：旧单行 DockPanel（长提示 + 10 按钮）在窗口稍窄时只剩 3 个按钮可见，另 7 个被裁出视野；“添加子单元/组合图元…/MFD…”等还是本地 `EditorUi.Panel` 黑灰色，与蓝图背景冲突。改为两行：提示可换行（`TextSecondaryBrush`）+ `WrapPanel` 自动换行；10 个按钮全部可见；清除本地颜色套用 `SecondaryButton`，`安装为自定义功能` 用 `PrimaryButton` 青色强调；顺序：添加子单元、组合图元…、编辑选中…、安装为自定义功能、新建单元、删除选中、导入 JSON…、导出 JSON…、功能包信息…、MFD 自定义页面…。
+- **弹窗 ComboBox 白底白字（角色/图元/锚点看不到值）**：根因是主窗口自定义 ComboBox 模板只在 `EditorWindow.Resources`，独立弹窗不继承，WPF 原生 ComboBox 忽略深色 Background/Foreground。`App.xaml` 合并 `Themes/Colors.xaml` 并增加应用级弹窗兜底样式：自定义 `ComboBox` 模板（深色输入底/浅色字/下拉弹层用工作台蓝）、`ComboBoxItem`、`TextBox`、`CheckBox`、`Button`（圆角 6、hover/pressed 透明度、disabled 置灰弱化，不再出现系统白色禁用按钮）。主窗口/ Hub 显式样式优先，不受影响。
+- **导入布局弹窗**：默认系统按钮变成统一深色圆角；`保存为组合图元` 弹窗：参数说明由单行截断改为两行可换行；窗口 `SizeToContent=Height`（MaxHeight 760）去掉下方大片空白；多行参数框顶部对齐。
+- **验证**：CUA 截图实测：主工作台“撤销/重做”暗蓝禁用可读、HUD 单元 10 个按钮全部可见且蓝本配色、单元编辑弹窗三下拉清晰显示 `Readout/Tape/MiddleRight`、导入弹窗按钮统一、保存弹窗说明完整且高度贴合；应用级样式未影响 Hub。`WtHud.sln` 0 error；`selftest` 962 PASS / 0 FAIL（纯 UI）。Editor 部署 `40F61EEA…E28B`；`SHA256.txt` 刷新。
+- 文档：新增 `docs/editor-visual-audit.md`；截图 `editor-visual-audit-hud-units.png`、`editor-visual-audit-unit-edit.png`、`editor-visual-audit-import-dialog.png`、`editor-visual-audit-save-dialog.png`。
+- 未改：弹窗仍是既有 `EditorUi` 石墨色（未整体换蓝图皮）；HUD 单元树/详情仍为深色内容区；其它弹窗未逐一截图（共享兜底样式，预期改善）。
+
 ### 组合图元库 Hub 美术风格统一到工作台蓝图主题（post-rc.4 第八版）
 
 - **直接加载工作台同一份 `Themes/Colors.xaml`**（不复制硬编码色值）到 Hub 窗口资源，并设置 `UiFontFamily`（Microsoft YaHei UI）/`BodyFontSize`：

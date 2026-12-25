@@ -791,7 +791,8 @@ public sealed partial class EditorWindow
         {
             Owner = owner,
             Title = existing is null ? "保存为组合图元" : isOfficialExisting ? "另存官方组合为用户组合" : "更新组合定义",
-            Width = 560, Height = 600, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Width = 580, SizeToContent = SizeToContent.Height, MaxHeight = 760,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Background = EditorUi.Background,
         };
         var panel = new StackPanel { Margin = new Thickness(18) };
@@ -814,6 +815,7 @@ public sealed partial class EditorWindow
         paramsBox.Height = 72;
         paramsBox.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
         paramsBox.VerticalAlignment = VerticalAlignment.Top;
+        paramsBox.VerticalContentAlignment = VerticalAlignment.Top;
         panel.Children.Add(Label("名称"));
         panel.Children.Add(name);
         panel.Children.Add(Label("版本"));
@@ -822,7 +824,15 @@ public sealed partial class EditorWindow
         panel.Children.Add(author);
         panel.Children.Add(Label("说明（可空）"));
         panel.Children.Add(description);
-        panel.Children.Add(Label("参数（每行 key=默认值；可空。部件 Data/Text 里用 {{key}} 引用；颜色参数用 data 的 color/fillColor 等）"));
+        panel.Children.Add(new TextBlock
+        {
+            Text = "参数（可空；每行 key=默认值）", Foreground = EditorUi.Muted, Margin = new Thickness(0, 8, 0, 1),
+        });
+        panel.Children.Add(new TextBlock
+        {
+            Text = "部件 Data/Text 用 {{key}} 引用；颜色参数用 data 的 color/fillColor 等。",
+            Foreground = EditorUi.Muted, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4),
+        });
         panel.Children.Add(paramsBox);
         var idInfo = new TextBlock
         {

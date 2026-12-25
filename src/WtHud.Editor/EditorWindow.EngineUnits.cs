@@ -374,29 +374,29 @@ public sealed partial class EditorWindow
             MessageBox.Show(window, "已导出 " + document.Units.Count + " 个单元。", "导出 HudUnit",
                 MessageBoxButton.OK, MessageBoxImage.Information);
         };
-        var toolbar = new DockPanel { Margin = new Thickness(12, 12, 12, 0) };
-        DockPanel.SetDock(hint, Dock.Left);
-        DockPanel.SetDock(mfdNav, Dock.Right);
-        DockPanel.SetDock(composite, Dock.Right);
-        DockPanel.SetDock(addChild, Dock.Right);
-        DockPanel.SetDock(create, Dock.Right);
-        DockPanel.SetDock(remove, Dock.Right);
-        DockPanel.SetDock(metadata, Dock.Right);
-        DockPanel.SetDock(install, Dock.Right);
-        DockPanel.SetDock(edit, Dock.Right);
-        DockPanel.SetDock(import, Dock.Right);
-        DockPanel.SetDock(export, Dock.Right);
+        // Two-row toolbar: wrapped hint above a wrapping button row. The old single DockPanel row
+        // clipped most buttons (新建/删除/安装/编辑/导入/导出…) once the hint + 10 buttons exceeded
+        // the available width. Buttons now use the window's workbench SecondaryButton/PrimaryButton
+        // styles instead of local graphite colors, so they match the blueprint theme.
+        var toolbar = new StackPanel { Margin = new Thickness(12, 12, 12, 0) };
+        hint.TextWrapping = TextWrapping.Wrap;
+        hint.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
+        hint.Margin = new Thickness(0, 0, 0, 8);
         toolbar.Children.Add(hint);
-        toolbar.Children.Add(mfdNav);
-        toolbar.Children.Add(composite);
-        toolbar.Children.Add(addChild);
-        toolbar.Children.Add(create);
-        toolbar.Children.Add(remove);
-        toolbar.Children.Add(metadata);
-        toolbar.Children.Add(install);
-        toolbar.Children.Add(edit);
-        toolbar.Children.Add(import);
-        toolbar.Children.Add(export);
+        var btnRow = new WrapPanel { Orientation = Orientation.Horizontal };
+        foreach (var b in new[] { addChild, composite, edit, install, create, remove, import, export, metadata, mfdNav })
+        {
+            b.Margin = new Thickness(0, 0, 8, 6);
+            b.HorizontalAlignment = HorizontalAlignment.Left;
+            b.Padding = new Thickness(11, 6, 11, 6);
+            b.ClearValue(Control.BackgroundProperty);
+            b.ClearValue(Control.ForegroundProperty);
+            b.ClearValue(Control.BorderBrushProperty);
+            btnRow.Children.Add(b);
+        }
+        install.Style = (Style)FindResource("PrimaryButton");
+        install.Padding = new Thickness(13, 6, 13, 6);
+        toolbar.Children.Add(btnRow);
         var split = new Grid { Margin = new Thickness(12) };
         split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
