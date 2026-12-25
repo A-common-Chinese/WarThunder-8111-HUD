@@ -7534,9 +7534,10 @@ public static partial class Program
         var officialErrors = HudCompositeStore.Validate(new HudCompositeFile { Composites = officialComposites.ToList() }, allowOfficial: true);
         Check("composites: official definitions validate and carry user-editable parts",
             officialErrors.Count == 0 && officialComposites.Count >= 2
-            && officialComposites.All(d => d.IsOfficial && d.Parts.Count >= 2)
+            && officialComposites.All(d => d.IsOfficial && (d.Parts.Count >= 2 || d.Generator.Length > 0))
             && officialComposites.Any(d => d.Id == "official.warning-x")
-            && officialComposites.Any(d => d.Id == "official.value-tag"));
+            && officialComposites.Any(d => d.Id == "official.value-tag")
+            && officialComposites.Any(d => d.Id == "official.tick-ruler" && d.Generator == HudCompositeGenerators.TickRuler));
         var badComposite = new HudCompositeFile
         {
             Composites =
@@ -7923,6 +7924,40 @@ public static partial class Program
             nestedMerge.RenameMap["user.mergeA"] == "user.mergeA.imp"
             && nestedMerge.RenameMap["user.mergeP"] == "user.mergeP.imp"
             && nestedMerge.Merged.Composites.First(d => d.Id == "user.mergeP.imp").Parts[0].CompositeId == "user.mergeA.imp");
+
+        // ---- composite generator: official.tick-ruler expands computed parts from params ----
+        var genDef = officialComposites.First(d => d.Id == "official.tick-ruler");
+        var genCatalog = officialComposites.ToList();
+        var genRuler = HudCompositeStore.CreateInstance(genDef, "comp.ruler", new HudUnitPlacement { Anchor = HudAnchor.Center }, "selftest", null, genCatalog);
+        var genPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { genRuler }, fillCtx, genPrims);
+        Check("generator: tick-ruler computes axis/ticks/labels from params and renders them",
+            genRuler.Children.Count >= 20
+            && genRuler.Children.Any(c => c.Id == "comp.ruler.axis" && c.Data["dxDeg"].AsText() == "8")
+            && genRuler.Children.Any(c => c.Primitive == HudUnitPrimitive.Text && c.Text == "0")
+            && genRuler.Children.Any(c => c.Primitive == HudUnitPrimitive.Text && c.Text == "8")
+            && genPrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "0" && p.Color.R == 0xC8 && p.Color.G == 0xE6)
+            && genPrims.Count(p => p.Kind == HudPrimKind.Line) >= 30);
+        var genVertical = HudCompositeStore.CreateInstance(genDef, "comp.ruler.v", new HudUnitPlacement { Anchor = HudAnchor.Center },
+            "selftest", new Dictionary<string, string>
+            {
+                ["lengthDeg"] = "4", ["start"] = "10", ["majorStep"] = "2", ["minorPerMajor"] = "2",
+                ["labelEvery"] = "1", ["orientation"] = "v",
+            }, genCatalog);
+        var genVPrimes = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { genVertical }, fillCtx, genVPrimes);
+        Check("generator: instance param overrides regenerate geometry (vertical 4deg, start 10, step 2)",
+            genVertical.Children.Count == 9
+            && genVPrimes.Any(p => p.Kind == HudPrimKind.Line
+                && Math.Abs(p.Points[0].X - 640) < 0.01 && Math.Abs(p.Points[0].Y - 328) < 0.01
+                && Math.Abs(p.Points[1].X - 640) < 0.01 && Math.Abs(p.Points[1].Y - 392) < 0.01)
+            && genVPrimes.Any(p => p.Kind == HudPrimKind.Text && p.Text == "10")
+            && genVPrimes.Any(p => p.Kind == HudPrimKind.Text && p.Text == "14"));
+        var genCopy = HudCompositeStore.CloneDefinition(genDef, "user.ruler.copy", "我的刻度尺");
+        HudCompositeStore.MaterializeGenerator(genCopy);
+        Check("generator: copy-as-user materializes editable static parts (no generator)",
+            genCopy.Generator == "" && genCopy.Parts.Count >= 20
+            && HudCompositeStore.Validate(new HudCompositeFile { Composites = { genCopy } }, allowOfficial: false).Count == 0);
 
         // ---- optional offline-map companion auto-start detection ----
         var autoTmp = Path.Combine(Path.GetTempPath(), "wthud-autostart-" + Guid.NewGuid().ToString("N"));

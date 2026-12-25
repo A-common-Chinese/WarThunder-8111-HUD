@@ -51,7 +51,7 @@ public partial class App : System.Windows.Application
             }
             if (!string.IsNullOrWhiteSpace(importPackage))
             {
-                var result = WtHud.UI.EditorWpf.OfficialStyleApplier.ImportPackage(importPackage, dir);
+                var result = WtHud.UI.EditorWpf.CompositeImportService.ImportPackage(importPackage, dir, prompt: null);
                 Console.WriteLine(result.Ok
                     ? "package imported: " + result.Message + " -> " + dir + " (backup " + result.BackupDirectory + ")"
                     : "package import failed: " + result.Message);
@@ -69,7 +69,7 @@ public partial class App : System.Windows.Application
             }
             if (!string.IsNullOrWhiteSpace(importLayout))
             {
-                var result = WtHud.UI.EditorWpf.OfficialStyleApplier.ImportFolder(importLayout, dir, null, "import");
+                var result = WtHud.UI.EditorWpf.CompositeImportService.ImportFolder(importLayout, dir, null, "import", false, prompt: null);
                 Console.WriteLine(result.Ok
                     ? "layout imported: " + result.Message + " -> " + dir + " (backup " + result.BackupDirectory + ")"
                     : "layout import failed: " + result.Message);

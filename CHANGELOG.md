@@ -1,3 +1,18 @@
+### 组合图元：导入合并 E2E + CLI 合并 + 生成器起步 + 参数类型校验（post-rc.4 第五版）
+
+- **导入合并服务化**（`Editor/CompositeImportService.cs`）：编辑器 UI 与 CLI 共用 `ImportPackage` / `ImportFolder`；交互时弹冲突对话框，非交互（CLI）默认全部 **重命名包内定义** 并改写引用，提示合并项数。`App.xaml.cs` 的 `--import-package` / `--import-layout` 改走该服务；布局-only 文件夹（含布局文件）也参与合并；`EditorWindow.CompositeImport.cs` 精简为对话框 + 薄封装。
+- **冲突导入真实 E2E（UI）**：构造同名不同内容用户组合（本地 `user.conflict` v1.0 LOCAL-UI + `user.localonly`；包内 v2.0 INCOMING-UI + `user.onlypkg`，包内 `hud-units.json` 引用两者）。编辑器 `导入布局 → 选择配置文件… → conflict-ui.wthudpkg` → 弹出“组合图元冲突”，显示 `本地 v1.0（1 parts, local） ↔ 包内 v2.0（1 parts, package）`；默认“重命名包内定义再导入”→ 继续 → 结果提示“组合图元冲突 1 项已按选择合并”。落盘：合并库 = 本地 conflict + localonly + 重命名 `user.包内冲突块-imported.4a093d`（INCOMING-UI）+ `user.onlypkg`（PKGONLY-UI）；导入的 `hud-units.json` 引用同步改为 `user.包内冲突块-imported.4a093d`、`user.onlypkg`。测试后关闭编辑器并清理测试 `hud-composites.json`/`hud-units.json`/新备份目录。
+- **CLI 合并 E2E**：`WtHud.Editor.exe --dir <tmpLocal> --import-package <pkg>` → 自动重命名冲突定义并改写 units 引用，合并库保留本地定义 + 新增包内定义；再次导入生成新的重命名副本（符合预期）。
+- **参数类型校验**：`HudCompositeStore.ValidateParamValue`（number 有限数字 / color `#RRGGBB`|`#AARRGGBB` / bool true/false/1/0 / expression 非空 / text 任意）；`Validate` 检查参数默认值；`EditSelectedUnit` 应用前校验实例覆盖并弹错误拦截。
+- **生成器（generator）起步**：
+  - `HudCompositeDef.Generator` + `HudCompositeGenerators`（内置 `tick-ruler`）；`ApplyDefinition` 在 `generator` 非空时按生效参数生成 parts（静态 parts 忽略）；`Validate` 接受空 parts 并检查生成器名/参数默认值。
+  - 官方新定义 `official.tick-ruler`「刻度尺（生成器）」：params `lengthDeg/start/majorStep/minorPerMajor/labelEvery/tickLenDeg/orientation/showLabels/color/labelColor/labelScale/lineWidth`；生成轴线 + 主/次刻度 `Line` + 主刻度数值 `Text`（颜色模板 `{{color}}/{{labelColor}}` 保留运行时替换；几何/标签按生效参数计算）。
+  - 编辑器：`编辑选中…` 对生成器实例保存时重新 `ApplyDefinition` 重建 children 并刷新树节点子项；`复制为我的组合…` 对生成器定义 `MaterializeGenerator`（按默认参数生成静态 parts、清空 generator），得到可逐 part 编辑的用户组合；Hub 列表显示“生成器 tick-ruler”而非“0 parts”。
+  - CUA 生成器烟测：Hub 插入 `official.tick-ruler` → 树生成 axis/tick.major.*/tick.minor.*/label.*（91 tree items 含其它单元）；编辑实例参数 `lengthDeg=4`、`orientation=v` → 应用 → 子项重排，树 items 91→73，详情 `Composite: official.tick-ruler ... · 21 parts`；关闭编辑器，无测试文件残留。
+- **验证**：selftest **959 PASS / 0 FAIL**（+3：generator tick-ruler 展开+渲染；垂直/起点/步长覆盖重排；复制生成器定义物化为静态且可校验）；`WtHud.sln` 0 error；`mcp-smoke.py` 通过。
+- 部署：WtHud 43F9FCDA…F32C / Editor 452FD888…4DA7（dll 含最新逻辑）/ MCP AD86B255…3AD5 / OfflineMap 4B335940…9E973；SHA256.txt 已刷新；test selftest 959。
+- 仍未做：动态图元（Tape/Gauge/ArcTape/RingTape/Bar/ArcBand/Cross）逐个 generator 化（当前仅 tick-ruler 起步）；旧 `hud-modules.hudmodules` 自定义模块自动迁移为组合定义/模板（仍由既有 legacy 适配器转 HudUnit）；其它 extras 合并策略（仍覆盖）。
+
 ### 组合图元：导入冲突合并 + 用户组合库管理（post-rc.4 第四版）
 
 - **合并引擎**（`Core/Engine/HudCompositeMerge.cs`）：`CompositeResolution { UseIncoming, KeepLocal, RenameIncoming }`、`CompositeConflict`、`Analyze`（同名同内容复用；同名不同内容为冲突；官方不参与）、`Build`（本地+包内用户定义合并；只重命名包内定义并改写嵌套 `compositeId`；`RenameIncoming` 默认）、`RewriteText`（JSON 原文/转义两种 id 形式）、`RewriteProject`（重写包内 layout/modules/color/extras）、`CopyFolderRewritten`（临时文件夹改写）。`HudCompositeStore.CloneDefinition` 支持深拷贝新 id/名称。

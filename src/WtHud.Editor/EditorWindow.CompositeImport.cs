@@ -2,30 +2,16 @@
 // Copyright (C) 2026 A-common-Chinese
 // This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
 
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.IO;
 using WtHud.Engine;
 
 namespace WtHud.UI.EditorWpf;
 
 public sealed partial class EditorWindow
 {
-    private CompositeMergePlan? BuildCompositeImportPlan(Window owner, string dataDir, HudCompositeFile incoming)
-    {
-        var local = HudCompositeStore.Load(dataDir);
-        var conflicts = HudCompositeMerge.Analyze(local, incoming);
-        var resolutions = new Dictionary<string, CompositeResolution>(StringComparer.OrdinalIgnoreCase);
-        if (conflicts.Count > 0)
-        {
-            var chosen = PromptCompositeResolutions(owner, conflicts);
-            if (chosen is null) return null;
-            foreach (var pair in chosen) resolutions[pair.Key] = pair.Value;
-        }
-        return HudCompositeMerge.Build(local, incoming, resolutions);
-    }
-
     private Dictionary<string, CompositeResolution>? PromptCompositeResolutions(Window owner, List<CompositeConflict> conflicts)
     {
         var window = new Window
@@ -112,84 +98,18 @@ public sealed partial class EditorWindow
     private void ApplyImportFolderWithComposites(string folder, string? color, string dataDir)
     {
         var owner = Window.GetWindow(this) ?? this;
-        HudCompositeFile incoming;
-        try { incoming = HudCompositeStore.Load(folder); }
-        catch { FinishImport(OfficialStyleApplier.ImportFolder(folder, dataDir, color, "import")); return; }
-        var hasLayout = Directory.EnumerateFiles(folder, "*", SearchOption.TopDirectoryOnly).Any(f =>
-        {
-            var n = Path.GetFileName(f).ToLowerInvariant();
-            return n.EndsWith(".hudlayout") || n == "hud-layout.json" || n.EndsWith(".wthud-layout.json");
-        });
-        if (incoming.Composites.Count == 0 || !hasLayout)
-        {
-            FinishImport(OfficialStyleApplier.ImportFolder(folder, dataDir, color, "import"));
-            return;
-        }
-        var plan = BuildCompositeImportPlan(owner, dataDir, incoming);
-        if (plan is null) return;
-        string? staged = null;
-        try
-        {
-            var actual = folder;
-            if (plan.RenameMap.Count > 0)
-            {
-                staged = Path.Combine(Path.GetTempPath(), "wthud-import-merge-" + Guid.NewGuid().ToString("N"));
-                HudCompositeMerge.CopyFolderRewritten(folder, staged, plan.RenameMap);
-                actual = staged;
-            }
-            var result = OfficialStyleApplier.ImportFolder(actual, dataDir, color, "import");
-            if (result.Ok && plan.Merged.Composites.Count > 0) HudCompositeStore.Save(dataDir, plan.Merged);
-            FinishImport(result);
-        }
-        finally
-        {
-            if (staged is not null) try { Directory.Delete(staged, true); } catch { }
-        }
+        var result = CompositeImportService.ImportFolder(folder, dataDir, color, "import", false,
+            conflicts => PromptCompositeResolutions(owner, conflicts));
+        if (result.Message == CompositeImportService.CancelledMessage) return;
+        FinishImport(result);
     }
 
     private void ApplyImportPackageWithComposites(string path, string dataDir)
     {
         var owner = Window.GetWindow(this) ?? this;
-        HudProject project;
-        HudCompositeFile incoming;
-        try
-        {
-            project = HudProjectStore.LoadPackage(path);
-            incoming = project.ExtraFiles.TryGetValue(HudCompositeStore.FileName, out var raw) && !string.IsNullOrWhiteSpace(raw)
-                ? (HudCompositeFile.FromJson(raw) ?? new HudCompositeFile()) : new HudCompositeFile();
-        }
-        catch
-        {
-            FinishImport(OfficialStyleApplier.ImportPackage(path, dataDir));
-            return;
-        }
-        if (incoming.Composites.Count == 0)
-        {
-            FinishImport(OfficialStyleApplier.ImportPackage(path, dataDir));
-            return;
-        }
-        var plan = BuildCompositeImportPlan(owner, dataDir, incoming);
-        if (plan is null) return;
-        string? temp = null;
-        try
-        {
-            var actual = path;
-            if (plan.RenameMap.Count > 0 || plan.IncomingKept.Count != incoming.Composites.Count(d => !d.IsOfficial))
-            {
-                var stagedProject = HudCompositeMerge.RewriteProject(project, plan.RenameMap);
-                stagedProject.ExtraFiles[HudCompositeStore.FileName] =
-                    new HudCompositeFile { SchemaVersion = incoming.SchemaVersion, Composites = plan.IncomingKept }.ToJson();
-                temp = Path.Combine(Path.GetTempPath(), "wthud-import-merge-" + Guid.NewGuid().ToString("N") + ".wthudpkg");
-                HudProjectStore.SavePackage(stagedProject, temp);
-                actual = temp;
-            }
-            var result = OfficialStyleApplier.ImportPackage(actual, dataDir);
-            if (result.Ok && plan.Merged.Composites.Count > 0) HudCompositeStore.Save(dataDir, plan.Merged);
-            FinishImport(result);
-        }
-        finally
-        {
-            if (temp is not null) try { File.Delete(temp); } catch { }
-        }
+        var result = CompositeImportService.ImportPackage(path, dataDir,
+            conflicts => PromptCompositeResolutions(owner, conflicts));
+        if (result.Message == CompositeImportService.CancelledMessage) return;
+        FinishImport(result);
     }
 }

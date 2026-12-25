@@ -76,7 +76,8 @@
   - 保存/更新组合弹窗新增“参数（每行 key=默认值）”文本；可在部件 Data/Text 里写 `{{key}}`。
   - `编辑选中…` 对带 params 的组合实例显示“组合参数（实例覆盖；留空/默认 = 不覆盖）”，保存写 `compositeParams/compositeParamOverrides`；不用重建 children，改动即时在渲染生效（含预览/运行）。
   - `official.value-tag` 现在演示参数：`label=IAS`、`field=ias`、`unit=KM/H`；可在实例上覆盖为 `field=ny` / `unit=G` 等。
-- 限制：参数是字符串替换，不是强类型校验（type 仅提示/编辑器 UI 用）；模板只能用于 `data` 值/`text`，不能用于 `color`（用 data 颜色键）、`offset/scale`；无嵌套参数作用域。
+- 参数类型校验（第四版补充）：`HudCompositeStore.ValidateParamValue` 检查 `number`（有限数字）、`color`（`#RRGGBB`/`#AARRGGBB`）、`bool`（true/false/1/0）、`expression`（非空）、`text`（任意）；定义默认值在 `Validate` 时检查，实例覆盖在编辑弹窗“应用”时检查并拦截；运行时仍以字符串替换/表达式求值为准。
+- 限制：模板只能用于 `data` 值/`text`，不能用于 `color`（用 data 颜色键）、`offset/scale`；无嵌套参数作用域；参数替换本身不转义（值按原样拼入 data/text）。
 
 ## 嵌套组合（第三版）
 
@@ -107,11 +108,22 @@
     3. **使用包内定义**：用包内版本替换本机同名用户定义（引用不变）。
   - 无冲突的包内用户定义追加进本地库；本地未参与冲突的用户定义保留（不再整文件覆盖）；导入完成后写回合并后的完整 `hud-composites.json`。
   - 实现：`HudCompositeMerge.Analyze/Build/RewriteText/RewriteProject/CopyFolderRewritten`（Core）；编辑器 `EditorWindow.CompositeImport.cs` 负责对话框、包/文件夹暂存改写、导入后写回合并库。若选择重命名，包内 `.wthudpkg` 先暂存为改写后的临时包再走原导入；文件夹先复制到临时目录改写；导入成功后写回合并结果；取消对话框则中止导入。
-  - 注意：命令行 `--import-package` / `--import-layout` 直接走 `OfficialStyleApplier`，仍是旧行为（备份后直接导入，不弹冲突对话框）；编辑器 UI 导入走合并路径。其它 extras 仍按既有覆盖策略。
+  - 命令行 `--import-package` / `--import-layout` 也走同一合并服务（无交互，默认 **全部重命名包内定义** 并改写引用，输出提示合并项数）；布局-only 导入（文件夹含布局文件 + 用户组合定义）同样合并；若文件夹里只有 `.hudlayout`/`.hudmodules` 单文件或没有组合定义则走原路径。其它 extras（variables/units/features 等）仍按既有覆盖策略（`hud-units.json` 在整包导入时被包内版本替换）。
 - **用户组合库管理**（Hub 内）：
   - **复制为我的组合…**：把选中的官方/用户定义复制为新的 `user.*`（名称加“副本”），可改参数/说明后使用。
   - **重命名/编辑…**：仅用户定义；可改名称/版本/作者/说明（id/parts/params 不变）；当前编辑器草稿中同 id 实例的 `compositeName/compositeVersion` 同步更新。
   - **删除用户组合**：确认后从 `hud-composites.json` 删除；已经插入的实例仍保留展开的部件与当前参数（画面不丢，但之后无法从定义更新）；官方定义不可删/不可改名。
+
+## 生成器（Generator，第五版起步）
+
+- 定义增加 `generator`（内置生成器名）；非空时 `parts` 由生成器在展开时计算（静态 `parts` 被忽略）。当前内置：`tick-ruler`。
+- 官方定义 `official.tick-ruler`（名称“刻度尺（生成器）”）：
+  - 参数：`lengthDeg`（总长，度）、`start`、`majorStep`、`minorPerMajor`、`labelEvery`、`tickLenDeg`、`orientation`（`h` 水平 / `v` 垂直）、`showLabels`、`color`、`labelColor`、`labelScale`、`lineWidth`。
+  - 生成部件：轴线 `Line` + 主/次刻度 `Line` + 主刻度数值 `Text`（颜色以 `{{color}}`/`{{labelColor}}` 模板保留，实例改色即时生效；几何/标签数值在展开时按生效参数计算）。
+  - 实例参数修改（`编辑选中…` → 组合参数）：保存时自动 `ApplyDefinition` 重新生成 children（几何/标签随 `lengthDeg/start/majorStep/orientation` 等变化），树节点子项同步刷新。
+  - **复制为我的组合…** 对生成器定义会 `MaterializeGenerator`：按默认参数生成一次静态 parts 并清空 `generator`，得到可逐 part 编辑的用户组合；之后再改参数不会自动重排几何（已是静态组合）。
+  - `Validate`：`generator` 非空时允许 `parts` 为空、检查生成器名已知；嵌套组合生成可在生成器部件中继续使用 `compositeId`（本版 tick-ruler 不生成嵌套）。
+- 说明：这是 generator 化第一步（新增可参数化生成的官方组合）；`Tape/Gauge/ArcTape/RingTape/Bar/ArcBand/Cross` 等动态图元仍由引擎代码渲染，尚未逐个改写为内置生成器。后续生成器只需在 `HudCompositeGenerators` 注册并在官方定义中引用。
 
 ## 限制 / 后续
 

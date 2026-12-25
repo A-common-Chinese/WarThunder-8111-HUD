@@ -317,6 +317,16 @@ public sealed partial class EditorWindow
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
+            foreach (var (param, box) in compParamFields)
+            {
+                var paramError = HudCompositeStore.ValidateParamValue(param, box.Text);
+                if (paramError is not null)
+                {
+                    MessageBox.Show(window, $"组合参数 {param.Key} 的值无效：{paramError}。", "编辑 HudUnit",
+                        MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+            }
             var colorValue = colorText.Text.Trim();
             if (colorValue.Length > 0 && !HudUnitRecord.TryParseColor(colorValue, out _))
             {
@@ -376,8 +386,20 @@ public sealed partial class EditorWindow
                 unit.Data[HudCompositeStore.ParamsKey] = HudValue.FromText(JsonSerializer.Serialize(effective));
                 unit.Data[HudCompositeStore.ParamOverridesKey] = HudValue.FromText(JsonSerializer.Serialize(overrides));
             }
+            if (compDef is { Generator.Length: > 0 })
+            {
+                // Generated composites rebuild their children from the new effective params.
+                HudCompositeStore.ApplyDefinition(compDef, unit, catalog: HudCompositeStore.All(WtHud.AppPaths.DataDirectory));
+            }
             if (tree.SelectedItem is TreeViewItem node)
-                node.Header = $"{unit.Id}   [{unit.Role} / {unit.Primitive}]";
+            {
+                node.Header = HudCompositeStore.IsComposite(unit)
+                    ? $"{unit.Id}   [组合 · {unit.Data.GetValueOrDefault("compositeName")} / {unit.Role}]"
+                    : $"{unit.Id}   [{unit.Role} / {unit.Primitive}]";
+                node.Items.Clear();
+                foreach (var child in unit.Children) AddUnitNode(node.Items, child);
+                node.IsExpanded = true;
+            }
             details.Text = DescribeUnit(unit);
             window.Close();
         };

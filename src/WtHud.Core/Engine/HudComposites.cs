@@ -57,6 +57,8 @@ public sealed class HudCompositeDef
     public string Description { get; set; } = "";
     public string Author { get; set; } = "";
     public string Version { get; set; } = "1.0";
+    /// <summary>Optional built-in generator kind (e.g. "tick-ruler"); when set, Parts are generated at expansion.</summary>
+    public string Generator { get; set; } = "";
     public List<HudCompositeParam> Params { get; set; } = new();
     public List<HudCompositePart> Parts { get; set; } = new();
     [JsonIgnore] public bool IsOfficial => string.Equals(Namespace, "official", StringComparison.OrdinalIgnoreCase);
@@ -110,6 +112,27 @@ public static class HudCompositeStore
     {
         if (string.IsNullOrEmpty(text)) yield break;
         foreach (Match m in ParamRef.Matches(text)) yield return m.Groups[1].Value;
+    }
+
+    /// <summary>Validates a parameter value according to its declared type. Returns null when valid.</summary>
+    public static string? ValidateParamValue(HudCompositeParam param, string? value)
+    {
+        var v = value ?? "";
+        switch ((param.Type ?? "text").ToLowerInvariant())
+        {
+            case "number":
+                return double.TryParse(v.Trim(), System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out var n) && double.IsFinite(n)
+                    ? null : "需要数字（number）";
+            case "color":
+                return HudUnitRecord.TryParseColor(v.Trim(), out _) ? null : "需要颜色 #RRGGBB 或 #AARRGGBB";
+            case "bool":
+                return v.Trim().ToLowerInvariant() is "true" or "false" or "1" or "0" ? null : "需要 true/false 或 1/0";
+            case "expression":
+                return string.IsNullOrWhiteSpace(v) ? "表达式不能为空" : null;
+            default:
+                return null;
+        }
     }
 
     /// <summary>Replaces {{key}} placeholders; unresolved placeholders are kept (validation flags them).</summary>
@@ -249,6 +272,27 @@ public static class HudCompositeStore
                 },
             },
         },
+        new HudCompositeDef
+        {
+            Id = "official.tick-ruler", Namespace = NamespaceOfficial,
+            Name = "刻度尺（生成器）", Version = "1.0", Author = "WtHud", Generator = HudCompositeGenerators.TickRuler,
+            Description = "由内置 tick-ruler 生成器按参数生成轴线/主次刻度/标签；实例参数可覆盖长度/起点/步长/方向/颜色；复制为我的组合会物化为可编辑静态部件。",
+            Params =
+            {
+                new HudCompositeParam { Key = "lengthDeg", Label = "总长度（度）", Type = "number", Default = "8" },
+                new HudCompositeParam { Key = "start", Label = "起始值", Type = "number", Default = "0" },
+                new HudCompositeParam { Key = "majorStep", Label = "主刻度步长", Type = "number", Default = "1" },
+                new HudCompositeParam { Key = "minorPerMajor", Label = "每主刻度小格数", Type = "number", Default = "4" },
+                new HudCompositeParam { Key = "labelEvery", Label = "每 N 个主刻度标数字", Type = "number", Default = "2" },
+                new HudCompositeParam { Key = "tickLenDeg", Label = "主刻度长度（度）", Type = "number", Default = "0.45" },
+                new HudCompositeParam { Key = "orientation", Label = "方向（h 水平 / v 垂直）", Type = "text", Default = "h" },
+                new HudCompositeParam { Key = "showLabels", Label = "显示标签（true/false）", Type = "bool", Default = "true" },
+                new HudCompositeParam { Key = "color", Label = "轴线/刻度颜色", Type = "color", Default = "#78FF96" },
+                new HudCompositeParam { Key = "labelColor", Label = "标签颜色", Type = "color", Default = "#C8E6FF" },
+                new HudCompositeParam { Key = "labelScale", Label = "标签字号缩放", Type = "number", Default = "0.65" },
+                new HudCompositeParam { Key = "lineWidth", Label = "线宽", Type = "number", Default = "1.2" },
+            },
+        },
     };
 
     public static HudCompositeFile Load(string dataDir)
@@ -303,8 +347,11 @@ public static class HudCompositeStore
             if (!allowOfficial && def.IsOfficial) errors.Add("用户组合图元不能使用 official 命名空间: " + def.Id);
             if (def.IsOfficial && def.Id.StartsWith("official.", StringComparison.OrdinalIgnoreCase) == false)
                 errors.Add("official 组合图元 id 应以 official. 开头: " + def.Id);
-            if (def.Parts.Count == 0) { errors.Add(def.Id + ": 没有部件"); continue; }
+            if (def.Parts.Count == 0 && string.IsNullOrWhiteSpace(def.Generator)) { errors.Add(def.Id + ": 没有部件"); continue; }
             if (def.Parts.Count > 128) errors.Add(def.Id + ": 部件过多（上限 128）");
+            var hasGenerator = !string.IsNullOrWhiteSpace(def.Generator);
+            if (hasGenerator && !HudCompositeGenerators.Known.Contains(def.Generator, StringComparer.OrdinalIgnoreCase))
+                errors.Add(def.Id + ": 未知生成器 " + def.Generator);
             var paramKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var param in def.Params)
             {
@@ -313,7 +360,10 @@ public static class HudCompositeStore
                 if (!paramKeys.Add(param.Key)) errors.Add(def.Id + ": 参数 key 重复: " + param.Key);
                 if (param.Type is not ("text" or "number" or "color" or "expression" or "bool"))
                     errors.Add(def.Id + "." + param.Key + ": 参数 type 只能是 text/number/color/expression/bool");
+                else if (ValidateParamValue(param, param.Default) is { } paramError)
+                    errors.Add(def.Id + "." + param.Key + ": 默认值无效（" + paramError + "）");
             }
+            if (hasGenerator) continue; // parts are generated at expansion; static Parts (if any) are ignored
             var partIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var part in def.Parts)
             {
@@ -445,7 +495,10 @@ public static class HudCompositeStore
         group.Data[ParamOverridesKey] = HudValue.FromText(ToParamJson(explicitMap));
         group.Children.Clear();
         if (depth > 8) return;
-        foreach (var part in def.Parts)
+        var parts = string.IsNullOrWhiteSpace(def.Generator)
+            ? def.Parts
+            : HudCompositeGenerators.Expand(def.Generator, def, effective);
+        foreach (var part in parts)
         {
             if (!string.IsNullOrWhiteSpace(part.CompositeId))
             {
@@ -762,6 +815,15 @@ public static class HudCompositeStore
         if (slug.Length > 24) slug = slug[..24];
         if (slug.Length == 0) slug = "composite";
         return "user." + slug + "." + Guid.NewGuid().ToString("N")[..6];
+    }
+
+    /// <summary>Materializes a generator definition into an editable static definition using default params.</summary>
+    public static HudCompositeDef MaterializeGenerator(HudCompositeDef def)
+    {
+        if (string.IsNullOrWhiteSpace(def.Generator)) return def;
+        def.Parts = HudCompositeGenerators.Expand(def.Generator, def, DefaultParams(def));
+        def.Generator = "";
+        return def;
     }
 
     /// <summary>Deep copy of a definition under a new id/name (used by import rename and "copy as my composite").</summary>

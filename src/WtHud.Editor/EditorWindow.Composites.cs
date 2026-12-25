@@ -109,7 +109,7 @@ public sealed partial class EditorWindow
                 var item = new ListBoxItem
                 {
                     Tag = def, Foreground = EditorUi.Text, Background = EditorUi.Input,
-                    Content = $"{def.Name}   [{(def.IsOfficial ? "官方" : "用户")}]   {def.Id}   · {def.Parts.Count} parts · v{def.Version}",
+                    Content = $"{def.Name}   [{(def.IsOfficial ? "官方" : "用户")}]   {def.Id}   · {(string.IsNullOrWhiteSpace(def.Generator) ? def.Parts.Count + " parts" : "生成器 " + def.Generator)} · v{def.Version}",
                     Padding = new Thickness(6, 5, 6, 5),
                 };
                 list.Items.Add(item);
@@ -123,7 +123,7 @@ public sealed partial class EditorWindow
         void UpdateListInfo()
         {
             if ((list.SelectedItem as ListBoxItem)?.Tag is HudCompositeDef d0)
-                listInfo.Text = $"{d0.Id} · v{d0.Version} · {d0.Parts.Count} parts" +
+                listInfo.Text = $"{d0.Id} · v{d0.Version} · {(string.IsNullOrWhiteSpace(d0.Generator) ? d0.Parts.Count + " parts" : "生成器 " + d0.Generator)}" +
                                 (string.IsNullOrWhiteSpace(d0.Description) ? "" : "\n" + d0.Description);
             else listInfo.Text = "";
         }
@@ -144,6 +144,7 @@ public sealed partial class EditorWindow
             var file = HudCompositeStore.Load(dataDir);
             var newId = HudCompositeStore.NewUserId(src.Name + " copy");
             var clone = HudCompositeStore.CloneDefinition(src, newId, src.Name + " 副本", HudCompositeStore.NamespaceUser);
+            HudCompositeStore.MaterializeGenerator(clone);
             file.Composites.RemoveAll(x => string.Equals(x.Id, newId, StringComparison.OrdinalIgnoreCase));
             file.Composites.Add(clone);
             HudCompositeStore.Save(dataDir, file);

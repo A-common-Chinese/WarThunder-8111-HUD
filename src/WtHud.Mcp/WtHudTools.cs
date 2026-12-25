@@ -306,6 +306,7 @@ internal sealed class WtHudTools
                 "组合参数：定义 params=[{key,label,type,default}]，part 的 data 值/text 用 {{key}}；实例 data.compositeParams=全部生效值、compositeParamOverrides=显式覆盖；渲染时替换，Validate 跳过含 {{ 的表达式；part.color 不支持模板，颜色参数用 data color/fillColor 等。实例 part 修改在更新定义时由编辑器 diff 保留（其它同 id 实例）。official.value-tag 演示 label/field/unit 参数。",
                 "嵌套组合：part 可设 primitive=Group + compositeId（引用另一组合）+ paramOverrides + overridesJson；ApplyDefinition 递归展开（catalog=官方+用户定义）；Validate 拒绝缺失/循环引用、嵌套深度>8；运行时 PresentCompositeGroup 递归整体变换。编辑器 Hub 选中组合实例后可勾选“插入为当前选中组合的子组合（嵌套）”；更新外层定义时 CaptureOverrides/ApplyOverrides 递归保留其它实例的内层 part 修改。.wthudpkg 只带被引用的用户定义及嵌套依赖（引用闭包）；导入同名用户组合仍覆盖本地（冲突合并 UI 未做）。",
                 "导入冲突：编辑器导入包/文件夹时对同名不同内容的用户组合弹“组合图元冲突”，逐项选 重命名包内定义再导入（推荐，同步改写包内 layout/modules/color/extras 的 compositeId 及嵌套引用）/ 保留本地 / 使用包内；无冲突追加，本地其它定义保留，完成后写合并库；官方不参与覆盖。Hub 支持 复制为我的组合、重命名/编辑（改名称/版本/作者/说明）、删除用户组合（官方不可改/删；已插入实例保留展开部件）。CLI --import-* 仍直接导入。",
+                "生成器：HudCompositeDef.generator 非空时 parts 在 ApplyDefinition 时生成；内置 tick-ruler → official.tick-ruler（刻度尺；params: lengthDeg/start/majorStep/minorPerMajor/labelEvery/tickLenDeg/orientation/showLabels/color/labelColor/labelScale/lineWidth）。实例改参数保存会重建 children；复制为我的组合会物化为静态 parts 并清空 generator；Validate 检查生成器名已知/参数默认值类型（number/color/bool/expression/text）。其它动态图元（Tape/Gauge/RingTape/Bar 等）仍由引擎渲染，尚未 generator 化。CLI --import-package/--import-layout 也走组合合并（无交互默认重命名包内定义并改写引用）。",
             },
         };
         return ToolOutcome.Ok(JsonSerializer.Serialize(catalog, JsonDefaults.Indented));
