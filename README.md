@@ -414,7 +414,7 @@ MCP 本身**不调用模型、不保存 API Key、不联网**；多模态识别�
   距**敌方机场**小于设定距离（默认 12 km，可调）时 `AF!` 变为闪烁框
 - **地形告警**：`SINK RATE`（低空 + 大下降率，阈值按机型/全局可调）；有机型雷达高度表时升级为 `PULL UP`
   （`PULL UP 提前量` 可配置，默认 5 s：距撞地时间小于该值即告警，按机型覆盖）
-- **地形撞击告警**（独立于 PULL UP，先做给布局1）：地形伴侣沿**当前飞行矢量**（TAS/Vy + 航向）预测未来 20 s、每 0.25 s 的 AGL 曲线；用户设置 `n` 秒内预测触及安全余量 Δ（默认 8 s / 50 m）就告警——不给规避方向。告警阈值还按 **TAS 速度动态加大**：`lead_eff = n + 0.35×max(0, TAS−600)/100`（默认 n=8：900 km/h→9.05 s、1200 km/h→10.1 s、≤600 km/h 不加成），越快的飞机越早告警。效果为官方增量 HUD 布局的**大 Cross（X 形、无圆环、中心高度对齐游戏自带准星（y≈296/720，aim 保持）；**距撞击越近闪越快，TTI≤2 s 直接常亮**）**。开关/数值在地形伴侣的增量 MFD「地形地图」页；`terrain_pool.py mfd --install` 会与地形 MFD 一起按 ID 合并官方 extras-only overlay。详见 [docs/terrain-impact-warning.md](docs/terrain-impact-warning.md)
+- **地形撞击告警**（独立于 PULL UP，先做给布局1）：地形伴侣沿**当前飞行矢量**（TAS/Vy + 航向）预测未来 20 s、每 0.25 s 的 AGL 曲线；用户设置 `n` 秒内预测触及安全余量 Δ（默认 5 s / 50 m）就告警——不给规避方向。告警阈值还按 **TAS 速度动态加大**：`lead_eff = n + 0.35×max(0, TAS−600)/100`（默认 n=5：900 km/h→6.05 s、1200 km/h→7.1 s、≤600 km/h 不加成），越快的飞机越早告警。效果为官方增量 HUD 布局的**大 Cross（X 形、无圆环、中心高度对齐游戏自带准星（y≈296/720，aim 保持）；**距撞击越近闪越快，TTI≤2 s 直接常亮**）**。开关/数值在地形伴侣的增量 MFD「地形地图」页；`terrain_pool.py mfd --install` 会与地形 MFD 一起按 ID 合并官方 extras-only overlay。详见 [docs/terrain-impact-warning.md](docs/terrain-impact-warning.md)
 - **超速**：速度数字变红 + 左右各一个闪烁红框 `REDUCE SPEED`；**VNE / MNE 预测告警 + 固定兜底**：
   动态阈值 `VNE − IAS 加速度×t − Δv`、`MNE − Mach 加速度×t − Δm`（t 默认 5 s，Δv=15 km/h，Δm=0.02），
   固定兜底是 `airframes.json` 的 `overspeedIas/overspeedMach`（绝对 km/h / Mach；0 回退全局 `overspeedKmh/overspeedMach`），
@@ -957,9 +957,9 @@ airbrake indication is driven by the key instead of the noisy telemetry value.
 - Terrain alerts: `SINK RATE` (adjustable threshold per airframe / global), upgraded to `PULL UP`
   when the aircraft exposes radar altitude (`PULL UP lead` time is configurable, default 5 s)
 - Terrain-impact warning (separate from PULL UP, layout1 first): OfflineMap extrapolates the current
-  flight vector into a 20 s predicted-AGL curve (0.25 s steps); HUD alerts when TTI ≤ n (default 8 s,
+  flight vector into a 20 s predicted-AGL curve (0.25 s steps); HUD alerts when TTI ≤ n (default 5 s,
   clearance Δ=50 m) via an official extras-only incremental HUD overlay — big red X Cross, no ring,
-  centre screen, blinking faster as predicted TTI decreases and solid when TTI ≤ 2 s. The alert threshold scales with TAS: `lead_eff = n + 0.35×max(0, TAS−600)/100` (n=8: 900 km/h→9.05 s, 1200 km/h→10.1 s; ≤600 km/h no bonus). No avoidance direction. Settings live on the terrain
+  centre screen, blinking faster as predicted TTI decreases and solid when TTI ≤ 2 s. The alert threshold scales with TAS: `lead_eff = n + 0.35×max(0, TAS−600)/100` (n=5: 900 km/h→6.05 s, 1200 km/h→7.1 s; ≤600 km/h no bonus). No avoidance direction. Settings live on the terrain
   MFD incremental page (`terrain_impact_enabled/lead_s/clearance_m`); `terrain_pool.py mfd --install`
   merges both the MFD increment and the overlay by ID. See [docs/terrain-impact-warning.md](docs/terrain-impact-warning.md)
 - Overspeed: red speed readout plus blinking `REDUCE SPEED` boxes; **VNE/MNE predictive trigger**

@@ -26,8 +26,8 @@
 
 - 输入：`/state` 的 `H`、`TAS`（缺失回退 IAS）、`Vy`，`/indicators` 的 `compass`，`/map_obj.json` 自机 `x/y`；地形栅格与 `metadata.json` 的 `catalog.map_coord0/map_coord1` 世界范围。
 - `v_h = sqrt(max(0,(TAS/3.6)^2 − Vy^2))`；航向 0=北、90=东 → `x += sin(ψ)·v_h·t/spanX`、`y −= cos(ψ)·v_h·t/spanY`；`H(t)=H+Vy·t`；每 0.25 s 采一次 `TerrainStore.Sample`，最多 20 s → 预测 AGL 曲线 `aglM[81]`。
-- 写进 `agl-feed.json` 的 `impact: {valid, method:"straight-vector", dtS:0.25, horizonS, trackDeg, groundSpeedMs, tasKmh, truncated, aglM:[...], error}`（`tasKmh` 供 HUD 做速度动态提前量：>450 km/h 每 100 km/h +0.8 s）；仅当地图识别/采样合法时 `valid:true`，出界截断、地形越界/输入缺失 → invalid，HUD 不告警。
-- 主 HUD 用 `hud-variables.json` 的 `terrain_impact_enabled / terrain_impact_lead_s（默认 8 s）/ terrain_impact_clearance_m（默认 50 m）` 判 TTI 并驱动布局1 的官方增量大 Cross 告警；详见 `docs/terrain-impact-warning.md`。
+- 写进 `agl-feed.json` 的 `impact: {valid, method:"straight-vector", dtS:0.25, horizonS, trackDeg, groundSpeedMs, tasKmh, truncated, aglM:[...], error}`（`tasKmh` 供 HUD 做速度动态提前量：>600 km/h 每 100 km/h +0.35 s）；仅当地图识别/采样合法时 `valid:true`，出界截断、地形越界/输入缺失 → invalid，HUD 不告警。
+- 主 HUD 用 `hud-variables.json` 的 `terrain_impact_enabled / terrain_impact_lead_s（默认 5 s，2–20）/ terrain_impact_clearance_m（默认 50 m）` 判 TTI 并驱动布局1 的官方增量大 Cross 告警；详见 `docs/terrain-impact-warning.md`。
 - 自检：`WtHud.OfflineMap.exe --impact-selftest`（合成平地/山脊/爬升/航向/缺输入/截断/JSON；不读真实地图）。
 - 限制：严格直线外推当前矢量（转弯/拉杆不预测）；仅地形表面（不含树冠/建筑/桥梁）；栅格约 32 m/格；垂直基准目前只 `air_afghan` 经无线电高度验证，其余图需逐图校准；不替代 PULL UP/SINK RATE（HUD 独立告警）。
 

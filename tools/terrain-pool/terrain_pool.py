@@ -362,7 +362,7 @@ def _ensure_terrain_map_var(data: Path) -> None:
     """Seed terrain MFD variables when the menu is installed (never overwrite a user choice).
 
     terrain_map=auto + terrain-impact warning defaults:
-      terrain_impact_enabled=true, terrain_impact_lead_s=8, terrain_impact_clearance_m=50
+      terrain_impact_enabled=true, terrain_impact_lead_s=5, terrain_impact_clearance_m=50
     The incremental HUD overlay (Cross unit) and the HUD/companion read these same variables.
     """
     path = data / "hud-variables.json"
@@ -375,7 +375,7 @@ def _ensure_terrain_map_var(data: Path) -> None:
     defaults = [
         ("terrain_map", {"type": "text", "value": "auto"}),
         ("terrain_impact_enabled", {"type": "bool", "value": "true"}),
-        ("terrain_impact_lead_s", {"type": "number", "value": "8"}),
+        ("terrain_impact_lead_s", {"type": "number", "value": "5"}),
         ("terrain_impact_clearance_m", {"type": "number", "value": "50"}),
     ]
     for name, record in defaults:
@@ -439,7 +439,7 @@ def build_mfd_document(map_ids: list[str]) -> dict:
         "remarks": {
             "terrain_map": "地形地图选择（auto=按已学指纹自动识别；显式地图 id=手动覆盖并记住）",
             "terrain_impact_enabled": "地形撞击告警开关（独立于 PULL UP；大 Cross 快速闪烁，不给规避方向）",
-            "terrain_impact_lead_s": "地形撞击基础提前量 n（秒，5–20，默认 8；最低有效阈值 5 s）；实际阈值按 TAS 动态加大：超过 600 km/h 每 100 km/h +0.35 s（900→9.05 s，1200→10.1 s）",
+            "terrain_impact_lead_s": "地形撞击基础提前量 n（秒，2–20，默认 5）；实际阈值按 TAS 动态加大：超过 600 km/h 每 100 km/h +0.35 s（n=5 时 900→6.05 s，1200→7.1 s）",
             "terrain_impact_clearance_m": "地形撞击安全余量 Δ（米，默认 50；高于 Δ 时提前预警，已低于 Δ 时按实际撞地 AGL<=0 判断）",
         },
         "pages": [
@@ -459,7 +459,7 @@ def build_mfd_document(map_ids: list[str]) -> dict:
                      "labelText": "地形撞击告警", "kind": "Toggle", "bindingKey": "terrain.impact.enabled"},
                     {"id": "terrain.impact.lead", "labelKey": "row.terrain.impact.lead",
                      "labelText": "预测提前量 n", "kind": "Number", "bindingKey": "terrain.impact.lead",
-                     "unit": " s", "step": 1, "min": 5, "max": 20},
+                     "unit": " s", "step": 1, "min": 2, "max": 20},
                     {"id": "terrain.impact.clearance", "labelKey": "row.terrain.impact.clearance",
                      "labelText": "安全余量 Δ", "kind": "Number", "bindingKey": "terrain.impact.clearance",
                      "unit": " m", "step": 5, "min": 0, "max": 300},
@@ -477,7 +477,7 @@ def build_mfd_document(map_ids: list[str]) -> dict:
             {"key": "terrain.current", "variable": "terrain_map", "kind": "ReadOnly", "expression": "terrain_map"},
             {"key": "terrain.impact.enabled", "variable": "terrain_impact_enabled", "kind": "Toggle"},
             {"key": "terrain.impact.lead", "variable": "terrain_impact_lead_s", "kind": "Number",
-             "min": 5, "max": 20, "step": 1},
+             "min": 2, "max": 20, "step": 1},
             {"key": "terrain.impact.clearance", "variable": "terrain_impact_clearance_m", "kind": "Number",
              "min": 0, "max": 300, "step": 5},
         ],

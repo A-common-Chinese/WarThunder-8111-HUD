@@ -7,7 +7,7 @@
     },
     "terrain_impact_lead_s": {
       "type": "number",
-      "value": "8"
+      "value": "5"
     },
     "terrain_impact_clearance_m": {
       "type": "number",

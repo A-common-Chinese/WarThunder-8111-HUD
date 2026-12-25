@@ -8360,8 +8360,8 @@ public static partial class Program
             Directory.CreateDirectory(tmp);
             TerrainImpactSettings.ResetCache();
             var dflt = TerrainImpactSettings.Load(tmp);
-            Check("impact-settings: defaults on / lead 8 / clearance 50",
-                dflt.Enabled && Near(dflt.LeadS, 8) && Near(dflt.ClearanceM, 50));
+            Check("impact-settings: defaults on / lead 5 / clearance 50",
+                dflt.Enabled && Near(dflt.LeadS, 5) && Near(dflt.ClearanceM, 50));
             File.WriteAllText(Path.Combine(tmp, "hud-variables.json"),
                 """{"schemaVersion":1,"variables":{"terrain_impact_enabled":{"type":"bool","value":"false"},"terrain_impact_lead_s":{"type":"number","value":"12"},"terrain_impact_clearance_m":{"type":"number","value":"35"}}}""");
             TerrainImpactSettings.ResetCache();
@@ -8377,8 +8377,8 @@ public static partial class Program
             File.WriteAllText(Path.Combine(tmp, "hud-variables.json"),
                 """{"schemaVersion":1,"variables":{"terrain_impact_lead_s":{"type":"number","value":"2"}}}""");
             TerrainImpactSettings.ResetCache();
-            var floorN = TerrainImpactSettings.Load(tmp);
-            Check("impact-settings: n floor 5 s (raw n=2 → 5)", Near(floorN.LeadS, 5.0));
+            var lowN = TerrainImpactSettings.Load(tmp);
+            Check("impact-settings: n=2 allowed (range 2–20; no forced floor)", Near(lowN.LeadS, 2.0));
         }
         finally
         {
@@ -8393,14 +8393,9 @@ public static partial class Program
         var d5 = TerrainImpactWarning.Evaluate(flatDown, s8);
         Check("impact-math: AGL 100→50 across 5 s => TTI 5.0, alert with lead 8",
             d5.Valid && d5.RawAlert && Near(d5.TtiS, 5.0) && Near(d5.ThresholdM, 50) && Near(d5.CurrentAglM, 100));
-        var dLead5 = TerrainImpactWarning.Evaluate(flat6, new TerrainImpactSettings(true, 5, 50));
-        Check("impact-math: TTI 6 > lead 5 => no alert (TTI still reported for hysteresis)",
-            dLead5.Valid && !dLead5.RawAlert && Near(dLead5.TtiS, 6.0));
-        var floorProfile = Profile(Curve(t => 100 - (50.0 / 4.5) * t)); // TTI 4.5 s
-        var dFloor = TerrainImpactWarning.Evaluate(floorProfile, new TerrainImpactSettings(true, 2, 50));
-        Check("impact-floor: effective lead minimum 5 s (n=2 clamped to 5; TTI 4.5 alerts; LeadS=BaseLeadS=5)",
-            dFloor.Valid && dFloor.RawAlert && Near(dFloor.TtiS, 4.5)
-            && Near(dFloor.LeadS, 5.0) && Near(dFloor.BaseLeadS, 5.0) && Near(dFloor.SpeedBonusS, 0.0));
+        var dLead45 = TerrainImpactWarning.Evaluate(flatDown, new TerrainImpactSettings(true, 4.5, 50));
+        Check("impact-math: TTI 5 > lead 4.5 => no alert (no 5 s floor; TTI still reported for hysteresis)",
+            dLead45.Valid && !dLead45.RawAlert && Near(dLead45.TtiS, 5.0) && Near(dLead45.LeadS, 4.5));
         var flatLow = Profile(Curve(_ => 20, 33));
         Check("impact-math: already below clearance on flat terrain => no permanent alert",
             !TerrainImpactWarning.Evaluate(flatLow, s8).RawAlert);
@@ -8413,18 +8408,19 @@ public static partial class Program
             !TerrainImpactWarning.Evaluate(lowClimb, s8).RawAlert);
         Check("impact-math: high flat terrain => no alert",
             !TerrainImpactWarning.Evaluate(Profile(Curve(_ => 300, 33)), s8).RawAlert);
-        // Speed-dependent effective lead (gentler calibration): TTI 8.8 s is clear at 450 km/h
-        // (lead 8 s) but alerts at 900 km/h (lead 8 + 1.05 = 9.05 s).
-        var slowTti = Profile(Curve(t => 100 - (50.0 / 8.8) * t)); slowTti.TasKmh = 450;
-        var fastTti = Profile(Curve(t => 100 - (50.0 / 8.8) * t)); fastTti.TasKmh = 900;
-        var dSlow10 = TerrainImpactWarning.Evaluate(slowTti, s8);
-        var dFast10 = TerrainImpactWarning.Evaluate(fastTti, s8);
-        Check("impact-speed: TAS 900 raises effective lead 8→9.05 s, so TTI 8.8 s alerts (450 km/h stays clear)",
-            dSlow10.Valid && !dSlow10.RawAlert && Near(dSlow10.LeadS, 8.0) && Near(dSlow10.SpeedBonusS, 0.0)
-            && dFast10.Valid && dFast10.RawAlert && Near(dFast10.TtiS, 8.8)
-            && Near(dFast10.LeadS, 9.05) && Near(dFast10.BaseLeadS, 8.0)
+        // Speed-dependent effective lead with the new default n=5: TTI 5.5 s is clear at 450 km/h
+        // (lead 5 s) but alerts at 900 km/h (lead 5 + 1.05 = 6.05 s).
+        var s5 = new TerrainImpactSettings(true, 5, 50);
+        var slowTti = Profile(Curve(t => 100 - (50.0 / 5.5) * t)); slowTti.TasKmh = 450;
+        var fastTti = Profile(Curve(t => 100 - (50.0 / 5.5) * t)); fastTti.TasKmh = 900;
+        var dSlow10 = TerrainImpactWarning.Evaluate(slowTti, s5);
+        var dFast10 = TerrainImpactWarning.Evaluate(fastTti, s5);
+        Check("impact-speed: default n=5: TAS 900 raises effective lead 5→6.05 s, so TTI 5.5 s alerts (450 km/h stays clear)",
+            dSlow10.Valid && !dSlow10.RawAlert && Near(dSlow10.LeadS, 5.0) && Near(dSlow10.SpeedBonusS, 0.0)
+            && dFast10.Valid && dFast10.RawAlert && Near(dFast10.TtiS, 5.5)
+            && Near(dFast10.LeadS, 6.05) && Near(dFast10.BaseLeadS, 5.0)
             && Near(dFast10.SpeedKmh, 900.0) && Near(dFast10.SpeedBonusS, 1.05)
-            && Near(TerrainImpactWarning.BlinkSpeed(8.8, 9.05), 3.2 + 8.8 * 0.25 / 7.05, 1e-6));
+            && Near(TerrainImpactWarning.BlinkSpeed(5.5, 6.05), 3.2 + 8.8 * 0.55 / 4.05, 1e-6));
         var fallbackSpeed = Profile(Curve(_ => 300, 33)); fallbackSpeed.GroundSpeedMs = 250; fallbackSpeed.TasKmh = null;
         var dFallback = TerrainImpactWarning.Evaluate(fallbackSpeed, s8);
         Check("impact-speed: gentler bonus 0.35 s / 100 km/h above 600 (900→+1.05, 1200→+2.1, 1500→+3.15); ground-speed fallback",
@@ -8441,11 +8437,10 @@ public static partial class Program
         var mon = new TerrainImpactMonitor();
         Check("impact-monitor: 0.10 s below on-delay does not alert", !mon.Update(flatDown, s8, 0.10));
         Check("impact-monitor: sustained 0.15 s alerts", mon.Update(flatDown, s8, 0.10));
-        var sLead5 = new TerrainImpactSettings(true, 5, 50);
-        Check("impact-monitor: +1 s hysteresis keeps alert at TTI 5 with lead 5", mon.Update(flatDown, sLead5, 0.5));
-        var flat65 = Profile(Curve(t => 100 - (50.0 / 6.5) * t));  // AGL 100→50 at t=6.5 s
-        Check("impact-monitor: TTI 6.5 with lead 5 stays for 0.30 s off-delay", mon.Update(flat65, sLead5, 0.30));
-        Check("impact-monitor: clears after 0.35 s beyond hysteresis", !mon.Update(flat65, sLead5, 0.10));
+        var sLead4 = new TerrainImpactSettings(true, 4, 50);
+        Check("impact-monitor: +1 s hysteresis keeps alert at TTI 5 with lead 4", mon.Update(flatDown, sLead4, 0.5));
+        Check("impact-monitor: TTI 6 with lead 4 stays for 0.30 s off-delay", mon.Update(flat6, sLead4, 0.30));
+        Check("impact-monitor: clears after 0.35 s beyond hysteresis", !mon.Update(flat6, sLead4, 0.10));
         mon.Update(flatDown, s8, 0.5);
         Check("impact-monitor: switch off clears immediately", !mon.Update(flatDown, new TerrainImpactSettings(false, 8, 50), 0.1));
 
