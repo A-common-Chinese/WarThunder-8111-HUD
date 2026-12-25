@@ -6,7 +6,7 @@
 
 - **基础/参数化图元**：`Text`、`Line`、`Polyline`、`Circle`、`Arc`、`Box`、`Bracket`、`Marker`、`PlaneArrow`，以及 `Tape`、`Gauge`、`ArcTape`、`RingTape`、`Bar`、`ArcBand`、`Cross`。它们仍由引擎渲染。
 - **组合图元**：一个具名定义（`HudCompositeDef`）= 有序的 `parts`，每个 part 是一个图元 + 相对偏移/缩放/颜色/文字/动画/data。
-  - **静态组合**：由基础图元拼成；目前初版允许 part 使用任意非 `Group` 图元（含上述参数化图元），但**暂不允许嵌套组合**（part 不能是 `Group`）。
+  - **静态组合**：由基础图元拼成；part 可用任意非 `Group` 图元（含上述参数化图元）。**嵌套组合**：part 可设置 `primitive: "Group"` + `compositeId` 引用另一组合；嵌套参数覆盖用 `paramOverrides`，实例内部 part 修改捕获为 `overridesJson`。校验拒绝缺失引用/循环引用，嵌套深度上限 8 层（展开深度上限 12）。
   - 动态参数化图元（`Tape`/`RingTape`/`Bar`…）暂时仍作为“内置参数化图元”参与组合，不强行拆成静态 JSON。
 - **定义与实例分离**：
   - 定义：`hud-composites.json`（用户）或代码内置（官方 `namespace=official`）。
@@ -78,17 +78,29 @@
   - `official.value-tag` 现在演示参数：`label=IAS`、`field=ias`、`unit=KM/H`；可在实例上覆盖为 `field=ny` / `unit=G` 等。
 - 限制：参数是字符串替换，不是强类型校验（type 仅提示/编辑器 UI 用）；模板只能用于 `data` 值/`text`，不能用于 `color`（用 data 颜色键）、`offset/scale`；无嵌套参数作用域。
 
+## 嵌套组合（第三版）
+
+- **定义**：part 增加 `compositeId`（非空时即嵌套组合实例，`primitive` 必须为 `Group`）、`paramOverrides`（外层给内层组合的参数覆盖）、`overridesJson`（内层 part 的实例覆盖，JSON 字符串，由 `CaptureOverrides` 生成）。
+  ```json
+  { "id": "inner", "primitive": "Group", "compositeId": "user.leaf",
+    "paramOverrides": { "label": "INSIDE" }, "offsetXDeg": 2, "offsetYDeg": 1, "scale": 1 }
+  ```
+- **展开**：`ApplyDefinition`/`CreateInstance` 递归解析 catalog（官方 + 用户定义）；嵌套子实例仍存为 `Group + compositeId + 展开 children`，并带自己的 `compositeParams`。运行时 `PresentCompositeGroup` 递归变换（外层 offset/scale × 内层 offset/scale），不需要定义文件。
+- **校验**：`HudCompositeStore.Validate(file, allowOfficial, catalog)` 解析嵌套引用；未知引用/嵌套参数覆盖不存在/循环引用/深度 >8 都报错。`HudUnitDocument.Validate` 的嵌套深度上限放宽到 12。
+- **编辑器**：Hub 里选中一个组合实例后，勾选“插入为当前选中组合的子组合（嵌套）”再插入组合库条目 → 新组合作为该实例的子 Group；展开树可继续编辑内层 part。保存/更新外层组合时 `CaptureDefinition` 把子组合捕获为嵌套 part（保留其参数覆盖与 `overridesJson`）；`CaptureOverrides`/`ApplyOverrides` 递归处理 `nestedOverrides`，更新外层定义时其它实例内层 part 的修改也会保留。
+- **限制**：嵌套深度 ≤8；循环引用会被拒绝；嵌套子实例的编辑器操作沿用“树内展开 + 逐 part 编辑”，没有独立面包屑；导入同名用户组合仍会覆盖本地 `hud-composites.json`（未做冲突合并 UI）。
+
 ## 分享 / 打包
 
-- `.wthudpkg` 的 `extras` 机制已把 `hud-composites.json` 纳入 `HudProjectStore.ExtraFileNames` / `CollectExtraFiles`：导出完整工程/单文件包时，本机用户定义整份随包；官方定义不打包（程序内置）。
+- `.wthudpkg` 的 `extras` 机制已把 `hud-composites.json` 纳入 `HudProjectStore.ExtraFileNames` / `CollectExtraFiles`：导出完整工程/单文件包时，**只带当前工程引用到的非官方组合定义及其嵌套依赖**（`HudCompositeStore.BuildClosureJson`；扫描 extras、项目 layout/modules/color 与 data 顶层 `.json/.hudlayout/.hudmodules/.hudcolor` 的 `compositeId`）；未被引用的用户定义、官方定义不打包；没有引用时省略该文件。
 - 导入包/工程时 `WriteExtraFiles` 写回 `hud-composites.json`；已有的 extras 流程也覆盖 `OfficialStyleApplier.ImportPackage/ImportFolder`。
-- **当前简化**：整份用户 `hud-composites.json` 随包（含未被本布局引用的用户定义）；尚未做“仅打包被引用的非官方定义”的依赖闭包/版本冲突合并 UI。
+- **当前简化**：已做引用闭包（含嵌套依赖）；尚未做同 id 冲突/版本合并 UI（导入时 `WriteExtraFiles` 仍会用包内 `hud-composites.json` 覆盖本地文件）。
 - 运行期：`.wthudpkg` 里的组合实例本身已带展开 children；即使接收端没有定义文件也能渲染成 Group；只是编辑器里没有定义可编辑（仍可 `取消组合` 展开）。
 
 ## 限制 / 后续
 
-- 不支持嵌套组合（part 不能是 Group）；参数是字符串替换（`{{key}}`），无强类型校验/嵌套作用域。
+- 参数是字符串替换（`{{key}}`），无强类型校验；嵌套组合已支持（见下节），但导入同名组合的冲突合并 UI 尚未实现。
 - 动态参数化图元尚未改造成内置组合 generator；本版组合可把它们当 part。
 - 编辑器 UI 初版是 Hub 弹窗 + 树节点，不是画布级组合框/进入组编辑；实例级 part override 尚无独立存储层。
-- `.wthudpkg` 是全量用户组合文件，不是依赖闭包；同 id 冲突/版本迁移 UI 未做。
+- 导入同名用户组合的冲突/版本合并 UI 未做（导出已是引用闭包）。
 - 旧版 `hud-modules.hudmodules` 自定义模块模板不走组合系统（仍是旧格式/元素级）。

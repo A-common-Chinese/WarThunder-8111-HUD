@@ -398,12 +398,12 @@
 
 ### 4.6 组合图元（Composite，post-rc.4 初版）
 
-- 组合定义 `HudCompositeDef { id, namespace(official|user), name, version, params[], description, author, parts[] }`；part 是 `{ id, role, primitive, text, offsetXDeg, offsetYDeg, scale, color, animationId, visible, data }`，offset 相对组合原点（Center）。**part 不能是 Group（暂不允许嵌套组合）**。
+- 组合定义 `HudCompositeDef { id, namespace(official|user), name, version, params[], description, author, parts[] }`；part 是 `{ id, role, primitive, text, offsetXDeg, offsetYDeg, scale, color, animationId, visible, data }`，offset 相对组合原点（Center）。**嵌套**：part 可设 `primitive:"Group"` + `compositeId`（引用另一组合）+ `paramOverrides`/`overridesJson`；校验拒绝缺失/循环引用，深度 ≤8。
 - **params**：`{key,label,type(text|number|color|expression|bool),default,description}`；part 的 data 值 / text 用 `{{key}}` 占位（`part.color` 不支持模板，颜色参数用 data 的 `color`/`fillColor` 等）；实例 data `compositeParams` = 全部生效值、`compositeParamOverrides` = 显式覆盖；渲染时替换（`HudUnitDocument.Validate` 跳过含 `{{` 的表达式；`HudCompositeStore.Validate` 拒绝未定义 ref）。实例级 part 修改（text/color/data/offset）在更新定义时由编辑器 diff 保护（其它同 id 实例）；`official.value-tag` 已演示 label/field/unit 三个参数。
 - 实例是 `primitive: "Group"` 的 unit：`data` 带 `compositeId/compositeVersion/compositeName/compositeNamespace`，`children` 为展开的 parts（`id = 实例id.partId`，`placement.anchor="Center"`）。运行时只读 Group+children；**不依赖定义文件**。整体 offset/scale/visible/visibleExpression 作用到所有 parts（非组合的旧 Group 行为不变）。
-- 组合定义存 `<data>/hud-composites.json`，随 `.wthudpkg` extras 一起打包（当前整份用户文件；官方内置定义不打包）。官方内置：`official.warning-x`（Cross + Text WARN）、`official.value-tag`（Box + 标签 + 数值 textExpression "ias" + 单位）。
+- 组合定义存 `<data>/hud-composites.json`；`.wthudpkg` extras 只带工程引用到的用户定义及其嵌套依赖（`HudCompositeStore.BuildClosureJson` 引用闭包；未使用定义/官方定义不打包）。官方内置：`official.warning-x`（Cross + Text WARN）、`official.value-tag`（Box + 标签 + 数值 textExpression "ias" + 单位）。
 - MCP 侧可直接写这种 Group 实例（`children` 展开）；`KnownDataKeys["Group"]` 已含 compositeId/Version/Name/Namespace，`validate_draft` 不报未知键。编辑器 `HUD 单元 → 组合图元…` 提供保存/更新定义、插入组合库、取消组合、展开 part 编辑。
-- 限制：无嵌套；参数是字符串替换、非强类型；更新定义时被选中实例的局部修改成为新定义（其它实例 diff 保留）；`.wthudpkg` 为整份用户定义文件（未做依赖闭包/冲突合并 UI）；旧 `hud-modules.hudmodules` 自定义模块不走此系统。详见 docs/composite-primitives.md。
+- 限制：参数是字符串替换、非强类型；嵌套深度 ≤8；导出已做引用闭包，但导入同名用户组合仍覆盖本地文件（冲突合并 UI 未做）；旧 `hud-modules.hudmodules` 自定义模块不走此系统。详见 docs/composite-primitives.md。
 
 ## 5. 字段与表达式
 

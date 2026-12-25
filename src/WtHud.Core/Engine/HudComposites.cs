@@ -15,6 +15,12 @@ namespace WtHud.Engine;
 public sealed class HudCompositePart
 {
     public string Id { get; set; } = "";
+    /// <summary>When set, this part is a nested composite instance (primitive must be Group).</summary>
+    public string? CompositeId { get; set; }
+    /// <summary>Explicit parameter overrides for the nested composite.</summary>
+    public Dictionary<string, string> ParamOverrides { get; set; } = new();
+    /// <summary>Instance-level part overrides inside the nested composite (JSON, from CaptureOverrides).</summary>
+    public string? OverridesJson { get; set; }
     public HudUnitRole Role { get; set; } = HudUnitRole.Decoration;
     public HudUnitPrimitive Primitive { get; set; } = HudUnitPrimitive.Text;
     public string Text { get; set; } = "";
@@ -276,9 +282,19 @@ public static class HudCompositeStore
     public static HudCompositeDef? Find(string dataDir, string id) =>
         All(dataDir).FirstOrDefault(d => string.Equals(d.Id, id, StringComparison.OrdinalIgnoreCase));
 
-    public static List<string> Validate(HudCompositeFile file, bool allowOfficial = true)
+    private static Dictionary<string, HudCompositeDef> BuildCatalog(HudCompositeFile file, IReadOnlyList<HudCompositeDef>? extra)
+    {
+        var all = new Dictionary<string, HudCompositeDef>(StringComparer.OrdinalIgnoreCase);
+        foreach (var d in OfficialDefinitions()) all[d.Id] = d;
+        if (extra is not null) foreach (var d in extra) if (!string.IsNullOrWhiteSpace(d.Id)) all[d.Id] = d;
+        foreach (var d in file.Composites) if (!string.IsNullOrWhiteSpace(d.Id)) all[d.Id] = d;
+        return all;
+    }
+
+    public static List<string> Validate(HudCompositeFile file, bool allowOfficial = true, IReadOnlyList<HudCompositeDef>? catalog = null)
     {
         var errors = new List<string>();
+        var all = BuildCatalog(file, catalog);
         var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var def in file.Composites)
         {
@@ -303,10 +319,27 @@ public static class HudCompositeStore
             {
                 if (string.IsNullOrWhiteSpace(part.Id)) { errors.Add(def.Id + ": part id 为空"); continue; }
                 if (!partIds.Add(part.Id)) errors.Add(def.Id + ": part id 重复: " + part.Id);
-                if (part.Primitive == HudUnitPrimitive.Group)
-                    errors.Add(def.Id + "." + part.Id + ": 组合图元暂不支持嵌套组合（part 不能是 Group）");
                 if (!double.IsFinite(part.OffsetXDeg) || !double.IsFinite(part.OffsetYDeg) || !double.IsFinite(part.Scale))
                     errors.Add(def.Id + "." + part.Id + ": offset/scale 不是有限数字");
+                if (!string.IsNullOrWhiteSpace(part.CompositeId))
+                {
+                    if (part.Primitive != HudUnitPrimitive.Group)
+                        errors.Add(def.Id + "." + part.Id + ": 嵌套组合 part 的 primitive 必须是 Group");
+                    if (!all.TryGetValue(part.CompositeId, out var nested))
+                    {
+                        errors.Add(def.Id + "." + part.Id + ": 引用了不存在的组合 " + part.CompositeId);
+                    }
+                    else
+                    {
+                        var nestedKeys = nested.Params.Select(p => p.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                        foreach (var key in part.ParamOverrides.Keys)
+                            if (!nestedKeys.Contains(key))
+                                errors.Add(def.Id + "." + part.Id + ": 嵌套参数覆盖 " + key + " 不存在于 " + nested.Id);
+                    }
+                    continue;
+                }
+                if (part.Primitive == HudUnitPrimitive.Group)
+                    errors.Add(def.Id + "." + part.Id + ": 非嵌套 part 不能是 Group（要嵌套请设置 compositeId）");
                 if (!string.IsNullOrWhiteSpace(part.Color) && !HudUnitRecord.TryParseColor(part.Color, out _))
                     errors.Add(def.Id + "." + part.Id + ": 颜色格式应为 #RRGGBB 或 #AARRGGBB");
                 if (HasTemplate(part.Color))
@@ -316,7 +349,26 @@ public static class HudCompositeStore
                         if (!paramKeys.Contains(key)) errors.Add(def.Id + "." + part.Id + ": 未定义参数 {{" + key + "}}");
             }
         }
+        // Cycle / depth detection over nested composite references.
+        foreach (var def in file.Composites)
+            if (!string.IsNullOrWhiteSpace(def.Id)) CheckCycles(def.Id, all, new List<string>(), errors);
         return errors;
+    }
+
+    private static void CheckCycles(string id, Dictionary<string, HudCompositeDef> all, List<string> path, List<string> errors)
+    {
+        if (path.Count > 8) { errors.Add("组合图元嵌套过深（上限 8 层）: " + string.Join(" → ", path.Append(id))); return; }
+        if (path.Contains(id, StringComparer.OrdinalIgnoreCase))
+        {
+            var cycle = string.Join(" → ", path.Append(id));
+            if (!errors.Any(e => e.Contains("循环引用") && e.Contains(cycle))) errors.Add("组合图元循环引用: " + cycle);
+            return;
+        }
+        if (!all.TryGetValue(id, out var def)) return;
+        path.Add(id);
+        foreach (var part in def.Parts)
+            if (!string.IsNullOrWhiteSpace(part.CompositeId)) CheckCycles(part.CompositeId, all, path, errors);
+        path.RemoveAt(path.Count - 1);
     }
 
     public static HudColor? ParseColor(string? text) =>
@@ -373,7 +425,11 @@ public static class HudCompositeStore
     /// the group (compositeParams = all effective values for runtime; compositeParamOverrides = the
     /// explicit subset, so new defaults still reach instances that never overrode a param).
     /// </summary>
-    public static void ApplyDefinition(HudCompositeDef def, HudUnit group, IReadOnlyDictionary<string, string>? overrides = null)
+    private static HudCompositeDef? FindIn(IReadOnlyList<HudCompositeDef>? catalog, string id) =>
+        catalog?.FirstOrDefault(d => string.Equals(d.Id, id, StringComparison.OrdinalIgnoreCase));
+
+    public static void ApplyDefinition(HudCompositeDef def, HudUnit group, IReadOnlyDictionary<string, string>? overrides = null,
+        IReadOnlyList<HudCompositeDef>? catalog = null, int depth = 0)
     {
         group.Primitive = HudUnitPrimitive.Group;
         group.Data[IdKey] = HudValue.FromText(def.Id);
@@ -388,12 +444,34 @@ public static class HudCompositeStore
         group.Data[ParamsKey] = HudValue.FromText(ToParamJson(effective));
         group.Data[ParamOverridesKey] = HudValue.FromText(ToParamJson(explicitMap));
         group.Children.Clear();
+        if (depth > 8) return;
         foreach (var part in def.Parts)
-            group.Children.Add(BuildChild(group, part));
+        {
+            if (!string.IsNullOrWhiteSpace(part.CompositeId))
+            {
+                var nested = FindIn(catalog, part.CompositeId);
+                if (nested is null) continue;
+                var nestedGroup = CreateInstance(nested, group.Id + "." + part.Id,
+                    new HudUnitPlacement
+                    {
+                        Anchor = HudAnchor.Center, OffsetXDeg = part.OffsetXDeg, OffsetYDeg = part.OffsetYDeg,
+                        Scale = part.Scale <= 0 ? 1 : part.Scale,
+                    }, group.Source, part.ParamOverrides, catalog, depth + 1);
+                nestedGroup.Role = part.Role;
+                nestedGroup.Visible = part.Visible;
+                nestedGroup.AnimationId = part.AnimationId;
+                ApplyOverrides(nestedGroup, part.OverridesJson, catalog);
+                group.Children.Add(nestedGroup);
+            }
+            else
+            {
+                group.Children.Add(BuildChild(group, part));
+            }
+        }
     }
 
     public static HudUnit CreateInstance(HudCompositeDef def, string id, HudUnitPlacement placement, string source = "editor",
-        IReadOnlyDictionary<string, string>? overrides = null)
+        IReadOnlyDictionary<string, string>? overrides = null, IReadOnlyList<HudCompositeDef>? catalog = null, int depth = 0)
     {
         var group = new HudUnit
         {
@@ -403,7 +481,7 @@ public static class HudCompositeStore
             Primitive = HudUnitPrimitive.Group,
             Placement = placement,
         };
-        ApplyDefinition(def, group, overrides);
+        ApplyDefinition(def, group, overrides, catalog, depth);
         return group;
     }
 
@@ -413,7 +491,7 @@ public static class HudCompositeStore
     /// single-part definition. Existing composite Groups keep their local offsets as-is.
     /// </summary>
     public static HudCompositeDef CaptureDefinition(HudUnit unit, string id, string name, string version,
-        string author, string description, string ns = NamespaceUser)
+        string author, string description, string ns = NamespaceUser, IReadOnlyList<HudCompositeDef>? catalog = null)
     {
         const double refW = 1280, refH = 720, pxPerDeg = 16;
         var def = new HudCompositeDef
@@ -451,14 +529,30 @@ public static class HudCompositeStore
                 var partId = baseId;
                 var n = 2;
                 while (!used.Add(partId)) partId = baseId + "_" + n++;
-                var part = new HudCompositePart
+                if (HudCompositeStore.IsComposite(child))
                 {
-                    Id = partId, Role = child.Role, Primitive = child.Primitive, Text = child.Text,
-                    OffsetXDeg = dx, OffsetYDeg = dy, Scale = c.Scale <= 0 ? 1.0 : c.Scale,
-                    Color = ColorText(child.Color), AnimationId = child.AnimationId, Visible = child.Visible,
-                    Data = child.Data.ToDictionary(p => p.Key, p => p.Value.AsText(), StringComparer.OrdinalIgnoreCase),
-                };
-                def.Parts.Add(part);
+                    var nestedId = GetCompositeId(child)!;
+                    var nestedDef = FindIn(catalog, nestedId);
+                    def.Parts.Add(new HudCompositePart
+                    {
+                        Id = partId, Role = child.Role, Primitive = HudUnitPrimitive.Group, CompositeId = nestedId,
+                        ParamOverrides = new Dictionary<string, string>(ReadExplicitParams(child), StringComparer.OrdinalIgnoreCase),
+                        OverridesJson = nestedDef is null ? null : CaptureOverrides(nestedDef, child, catalog),
+                        OffsetXDeg = dx, OffsetYDeg = dy, Scale = c.Scale <= 0 ? 1.0 : c.Scale,
+                        AnimationId = child.AnimationId, Visible = child.Visible,
+                    });
+                }
+                else
+                {
+                    var part = new HudCompositePart
+                    {
+                        Id = partId, Role = child.Role, Primitive = child.Primitive, Text = child.Text,
+                        OffsetXDeg = dx, OffsetYDeg = dy, Scale = c.Scale <= 0 ? 1.0 : c.Scale,
+                        Color = ColorText(child.Color), AnimationId = child.AnimationId, Visible = child.Visible,
+                        Data = child.Data.ToDictionary(p => p.Key, p => p.Value.AsText(), StringComparer.OrdinalIgnoreCase),
+                    };
+                    def.Parts.Add(part);
+                }
             }
         }
         else
@@ -483,7 +577,7 @@ public static class HudCompositeStore
     /// effective params. Used when a definition is updated so other instances keep their
     /// per-part edits (instance-level overrides). Returns null when nothing was overridden.
     /// </summary>
-    public static string? CaptureOverrides(HudCompositeDef def, HudUnit group)
+    public static string? CaptureOverrides(HudCompositeDef def, HudUnit group, IReadOnlyList<HudCompositeDef>? catalog = null)
     {
         if (group.Children.Count == 0) return null;
         var effective = ReadEffectiveParams(group);
@@ -497,6 +591,24 @@ public static class HudCompositeStore
         {
             var actual = group.Children.FirstOrDefault(c => string.Equals(c.Id, group.Id + "." + part.Id, StringComparison.Ordinal));
             if (actual is null) continue;
+            if (!string.IsNullOrWhiteSpace(part.CompositeId))
+            {
+                var no = new JsonObject();
+                if (actual.Role != part.Role) no["role"] = actual.Role.ToString();
+                if (actual.Visible != part.Visible) no["visible"] = actual.Visible;
+                if (actual.AnimationId != part.AnimationId) no["animationId"] = actual.AnimationId;
+                if (Math.Abs(actual.Placement.OffsetXDeg - part.OffsetXDeg) > 1e-6) no["offsetXDeg"] = actual.Placement.OffsetXDeg;
+                if (Math.Abs(actual.Placement.OffsetYDeg - part.OffsetYDeg) > 1e-6) no["offsetYDeg"] = actual.Placement.OffsetYDeg;
+                if (Math.Abs(actual.Placement.Scale - (part.Scale <= 0 ? 1 : part.Scale)) > 1e-6) no["scale"] = actual.Placement.Scale;
+                var nestedDef = FindIn(catalog, part.CompositeId);
+                if (nestedDef is not null)
+                {
+                    var nestedOverrides = CaptureOverrides(nestedDef, actual, catalog);
+                    if (nestedOverrides is not null) no["nestedOverrides"] = nestedOverrides;
+                }
+                if (no.Count > 0) overrides[part.Id] = no;
+                continue;
+            }
             var expected = ResolveChild(BuildChild(group, part), effective);
             var o = new JsonObject();
             if (!string.Equals(actual.Text, expected.Text, StringComparison.Ordinal)) o["text"] = actual.Text;
@@ -529,7 +641,7 @@ public static class HudCompositeStore
     }
 
     /// <summary>Re-applies overrides captured by <see cref="CaptureOverrides"/> after a definition refresh.</summary>
-    public static void ApplyOverrides(HudUnit group, string? json)
+    public static void ApplyOverrides(HudUnit group, string? json, IReadOnlyList<HudCompositeDef>? catalog = null)
     {
         if (string.IsNullOrWhiteSpace(json)) return;
         try
@@ -570,6 +682,8 @@ public static class HudCompositeStore
                         else if (dp.Value is JsonValue dv) child.Data[dp.Key] = HudValue.FromText(dv.GetValue<string>());
                     }
                 }
+                if (o.TryGetPropertyValue("nestedOverrides", out var nestedNode) && nestedNode is JsonValue nv)
+                    ApplyOverrides(child, nv.GetValue<string>(), catalog);
             }
         }
         catch { /* overrides are best-effort; never break loading */ }
@@ -582,6 +696,63 @@ public static class HudCompositeStore
         VisibleInAim = p.VisibleInAim, AimOffsetXDeg = p.AimOffsetXDeg, AimOffsetYDeg = p.AimOffsetYDeg,
         AimScale = p.AimScale,
     };
+
+    private static readonly Regex CompositeIdRef = new("\"compositeId\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"", RegexOptions.Compiled);
+
+    /// <summary>Finds all compositeId values referenced by serialized project/unit documents.</summary>
+    public static HashSet<string> CollectReferencedIds(IEnumerable<string> jsonTexts)
+    {
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var text in jsonTexts)
+        {
+            if (string.IsNullOrEmpty(text) || !text.Contains("compositeId", StringComparison.Ordinal)) continue;
+            foreach (Match m in CompositeIdRef.Matches(text))
+            {
+                var raw = m.Groups[1].Value;
+                try
+                {
+                    var unescaped = JsonSerializer.Deserialize<string>("\"" + raw + "\"");
+                    if (!string.IsNullOrWhiteSpace(unescaped)) ids.Add(unescaped);
+                }
+                catch { if (!string.IsNullOrWhiteSpace(raw)) ids.Add(raw); }
+            }
+        }
+        return ids;
+    }
+
+    /// <summary>
+    /// Dependency closure of non-official definitions referenced by root documents (plus nested
+    /// refs of included definitions). Official definitions are code-built and never packaged.
+    /// </summary>
+    public static List<HudCompositeDef> Closure(HudCompositeFile file, IEnumerable<string> rootTexts)
+    {
+        var all = new Dictionary<string, HudCompositeDef>(StringComparer.OrdinalIgnoreCase);
+        foreach (var d in file.Composites)
+            if (!d.IsOfficial && !string.IsNullOrWhiteSpace(d.Id)) all[d.Id] = d;
+        var result = new List<HudCompositeDef>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        void Visit(string id, int depth)
+        {
+            if (depth > 10 || !seen.Add(id) || !all.TryGetValue(id, out var def)) return;
+            result.Add(def);
+            foreach (var part in def.Parts)
+                if (!string.IsNullOrWhiteSpace(part.CompositeId)) Visit(part.CompositeId, depth + 1);
+        }
+        foreach (var id in CollectReferencedIds(rootTexts)) Visit(id, 0);
+        // Stable file order.
+        var order = file.Composites.Select((d, i) => (d.Id, i)).ToDictionary(x => x.Id, x => x.i, StringComparer.OrdinalIgnoreCase);
+        result.Sort((a, b) => (order.TryGetValue(a.Id, out var ia) ? ia : int.MaxValue)
+            .CompareTo(order.TryGetValue(b.Id, out var ib) ? ib : int.MaxValue));
+        return result;
+    }
+
+    /// <summary>Serialized filtered hud-composites.json for a package, or null when nothing is referenced.</summary>
+    public static string? BuildClosureJson(HudCompositeFile file, IEnumerable<string> rootTexts)
+    {
+        var closure = Closure(file, rootTexts);
+        if (closure.Count == 0) return null;
+        return new HudCompositeFile { SchemaVersion = file.SchemaVersion, Composites = closure }.ToJson();
+    }
 
     /// <summary>Makes a fresh user composite id from a display name.</summary>
     public static string NewUserId(string name)

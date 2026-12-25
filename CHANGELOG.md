@@ -1,3 +1,15 @@
+### 组合图元：嵌套组合 + 引用闭包打包（post-rc.4 第三版）
+
+- **嵌套定义**：`HudCompositePart` 新增 `CompositeId` / `ParamOverrides` / `OverridesJson`；`compositeId` 非空时 part 为嵌套组合实例（`primitive` 必须 `Group`，offset/scale 为外层局部坐标）。`ApplyDefinition`/`CreateInstance` 接受 `catalog`（官方 + 用户定义）递归展开；运行时 `PresentCompositeGroup` 递归整体变换，不需要定义文件。
+- **校验**：`HudCompositeStore.Validate(file, allowOfficial, catalog)` 解析嵌套引用：缺失引用、嵌套 `paramOverrides` 键不存在、循环引用（DFS）、深度 >8 均报错；`HudUnitDocument.Validate` 展开深度上限 4→12。
+- **覆盖保护递归**：`CaptureOverrides`/`ApplyOverrides` 增加 `catalog`，嵌套 part 的 `nestedOverrides` 递归捕获/重放；`CaptureDefinition` 把子组合捕获为嵌套 part（带 `paramOverrides`/`overridesJson`）。更新外层定义时其它实例内层 part 的修改也能保住。
+- **编辑器**：Hub 选中的是组合实例时启用 `插入为当前选中组合的子组合（嵌套）` 复选框；勾选后从组合库插入的条目成为该实例的子 Group（`Anchor=Center` 局部 0,0），树内展开可编辑内层 part；保存外层为组合/更新定义时捕获嵌套引用。`SaveSelectedAsComposite` 全程传 `catalog`。
+- **打包引用闭包**：`HudCompositeStore.CollectReferencedIds` + `Closure` + `BuildClosureJson`；`HudProjectStore.CollectExtraFiles` 扫描 extras、项目 `layout/modules/color`、data 顶层 `.json/.hudlayout/.hudmodules/.hudcolor` 里的 `compositeId`，只把被引用的非官方定义及其嵌套依赖写入包内 `hud-composites.json`；未引用定义/官方定义不打包；无引用时省略该文件。`SavePackage` 同样过滤 `project.ExtraFiles`。
+- **验证**：selftest **954 PASS / 0 FAIL**（+3：嵌套校验/缺失引用/循环；嵌套展开递归 + 参数覆盖 + 整体变换；引用闭包携带 parent+leaf、丢弃 unused/official、无引用返回 null）。`WtHud.sln` 0 error；`mcp-smoke.py` 通过。
+  - **CUA UI 烟测**：HUD 单元 → 插入 `official.warning-x` → 选中后 Hub 的“嵌套”复选框可用；勾选并插入 `official.value-tag` → 树显示 `comp.value-tag.*` 作为 `comp.warning-x.*` 的子节点（含 bg/label/value/unit）；保存父实例为「嵌套测试」→ `hud-composites.json` 中定义 `parts=3`，第 3 个 part `primitive=Group, compositeId=official.value-tag`；关闭编辑器并清理测试文件（草稿未安装）。
+- 部署：WtHud B79F4F7B…8864 / Editor 7212F999…25F7 / MCP C6A73451…166F / OfflineMap 4B335940…9E973；SHA256.txt 已刷新；test selftest 954。
+- 仍限制：导入同名用户组合仍覆盖本地 `hud-composites.json`（冲突/版本合并 UI 未做）；参数是字符串替换；嵌套深度 ≤8；动态图元未 generator 化；旧 `hud-modules` 自定义模块未迁移。
+
 ### 组合图元：参数（params）+ 实例级覆盖（post-rc.4 第二版）
 
 - **参数定义**：`HudCompositeDef.Params` = `[{ key, label, type(text|number|color|expression|bool), default, description }]`；part 的 `data` 值 / `text` 用 `{{key}}` 占位（`textExpression: "{{field}}"`、`text: "{{label}}"`、`color: "{{tint}}"` 等；`part.color` 不支持模板，颜色参数走 data 的 `color`/`fillColor`/...）。`HudCompositeStore.Validate` 检查参数 key 格式/重复/type、未定义 `{{ref}}`、part.color 模板。

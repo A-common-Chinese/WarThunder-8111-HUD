@@ -48,7 +48,7 @@ public sealed class HudUnitDocument
     private static void ValidateUnit(HudUnitRecord unit, int depth, HashSet<string> ids,
                                      List<string> errors, IReadOnlyCollection<string>? extraFields)
     {
-        if (depth > 4) errors.Add("unit nesting too deep: " + unit.Id);
+        if (depth > 12) errors.Add("unit nesting too deep: " + unit.Id);
         if (string.IsNullOrWhiteSpace(unit.Id)) errors.Add("unit id is empty");
         else if (!ids.Add(unit.Id)) errors.Add("duplicate unit id: " + unit.Id);
         if (unit.Children.Count > 512) errors.Add("too many children on " + unit.Id);

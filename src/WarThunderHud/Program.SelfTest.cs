@@ -7574,6 +7574,8 @@ public static partial class Program
                 },
             };
             HudCompositeStore.Save(compositeTmp, new HudCompositeFile { Composites = { userDef } });
+            File.WriteAllText(Path.Combine(compositeTmp, "hud-units.json"),
+                "{\"schemaVersion\":1,\"units\":[{\"id\":\"u\",\"primitive\":\"Group\",\"data\":{\"compositeId\":\"user.selftest\"}}]}");
             var reloadedComposites = HudCompositeStore.Load(compositeTmp);
             Check("composites: hud-composites.json round-trips and joins project extras/packages",
                 reloadedComposites.Composites.Count == 1
@@ -7751,6 +7753,114 @@ public static partial class Program
             pDefault.Children.First(c => c.Id.EndsWith(".txt", StringComparison.Ordinal)).Text == "EDITED"
             && compOverridePrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "EDITED" && p.Color.R == 17 && p.Color.G == 34 && p.Color.B == 51
                 && Math.Abs(p.Points[0].X - (640 + 1.5 * 16)) < 0.01));
+
+        // ---- nested composites + dependency-closure packaging ----
+        var leafDef = new HudCompositeDef
+        {
+            Id = "user.leaf", Namespace = "user", Name = "Leaf", Version = "1.0",
+            Params = { new HudCompositeParam { Key = "label", Default = "LEAF" } },
+            Parts =
+            {
+                new HudCompositePart
+                {
+                    Id = "txt", Primitive = HudUnitPrimitive.Text, Text = "{{label}}",
+                    OffsetXDeg = 0, OffsetYDeg = 0, Data = { ["fontScale"] = "1.0" },
+                },
+            },
+        };
+        var parentDef = new HudCompositeDef
+        {
+            Id = "user.parent", Namespace = "user", Name = "Parent", Version = "1.0",
+            Params = { new HudCompositeParam { Key = "prefix", Default = "P" } },
+            Parts =
+            {
+                new HudCompositePart
+                {
+                    Id = "inner", Primitive = HudUnitPrimitive.Group, CompositeId = "user.leaf",
+                    ParamOverrides = new Dictionary<string, string> { ["label"] = "INSIDE" },
+                    OffsetXDeg = 2, OffsetYDeg = 1, Scale = 1,
+                },
+                new HudCompositePart
+                {
+                    Id = "outer", Primitive = HudUnitPrimitive.Text, Text = "{{prefix}}",
+                    OffsetXDeg = 0, OffsetYDeg = -2, Data = { ["fontScale"] = "1.0" },
+                },
+            },
+        };
+        var unusedDef = new HudCompositeDef
+        {
+            Id = "user.unused", Namespace = "user", Name = "Unused",
+            Parts = { new HudCompositePart { Id = "t", Primitive = HudUnitPrimitive.Text, Text = "U" } },
+        };
+        var nestedCatalog = new List<HudCompositeDef> { leafDef, parentDef };
+        Check("composites: nested definitions validate; missing refs and cycles are rejected",
+            HudCompositeStore.Validate(new HudCompositeFile { Composites = { leafDef, parentDef } }, allowOfficial: false, catalog: nestedCatalog).Count == 0
+            && HudCompositeStore.Validate(new HudCompositeFile
+            {
+                Composites =
+                {
+                    new HudCompositeDef
+                    {
+                        Id = "user.missingref", Namespace = "user", Name = "m",
+                        Parts = { new HudCompositePart { Id = "n", Primitive = HudUnitPrimitive.Group, CompositeId = "user.nope" } },
+                    },
+                },
+            }, allowOfficial: false).Any(e => e.Contains("不存在的组合"))
+            && HudCompositeStore.Validate(new HudCompositeFile
+            {
+                Composites =
+                {
+                    new HudCompositeDef
+                    {
+                        Id = "user.cycleA", Namespace = "user", Name = "a",
+                        Parts = { new HudCompositePart { Id = "n", Primitive = HudUnitPrimitive.Group, CompositeId = "user.cycleB" } },
+                    },
+                    new HudCompositeDef
+                    {
+                        Id = "user.cycleB", Namespace = "user", Name = "b",
+                        Parts = { new HudCompositePart { Id = "n", Primitive = HudUnitPrimitive.Group, CompositeId = "user.cycleA" } },
+                    },
+                },
+            }, allowOfficial: false).Any(e => e.Contains("循环引用")));
+
+        var nestedInstance = HudCompositeStore.CreateInstance(parentDef, "comp.parent",
+            new HudUnitPlacement { Anchor = HudAnchor.Center, OffsetXDeg = 3, OffsetYDeg = 0 }, "selftest", null, nestedCatalog);
+        var nestedPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { nestedInstance }, fillCtx, nestedPrims);
+        Check("composites: nested composite expands recursively with param overrides + whole transform",
+            nestedInstance.Children.Count == 2
+            && nestedInstance.Children[0] is { Primitive: HudUnitPrimitive.Group } nestedChild
+            && HudCompositeStore.GetCompositeId(nestedChild) == "user.leaf"
+            && nestedChild.Children.Count == 1
+            && nestedPrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "P"
+                && Math.Abs(p.Points[0].X - 688) < 0.01 && Math.Abs(p.Points[0].Y - 328) < 0.01)
+            && nestedPrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "INSIDE"
+                && Math.Abs(p.Points[0].X - 720) < 0.01 && Math.Abs(p.Points[0].Y - 376) < 0.01));
+
+        var closureFile = new HudCompositeFile { Composites = { leafDef, parentDef, unusedDef } };
+        var closureJson = HudCompositeStore.BuildClosureJson(closureFile,
+            new[] { "{\"x\":{\"compositeId\":\"user.parent\"}}" });
+        var closureParsed = closureJson is null ? null : HudCompositeFile.FromJson(closureJson);
+        var closureTmp = Path.Combine(Path.GetTempPath(), "wthud-composite-closure-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(closureTmp);
+        try
+        {
+            HudCompositeStore.Save(closureTmp, closureFile);
+            File.WriteAllText(Path.Combine(closureTmp, "hud-units.json"),
+                "{\"schemaVersion\":1,\"units\":[{\"id\":\"u\",\"primitive\":\"Group\",\"data\":{\"compositeId\":\"user.parent\"}}]}");
+            var collected = HudProjectStore.CollectExtraFiles(closureTmp);
+            var packaged = collected.TryGetValue(HudCompositeStore.FileName, out var packedRaw)
+                ? HudCompositeFile.FromJson(packedRaw) : null;
+            Check("composites: packaging closure carries referenced + nested user defs, drops unused/official",
+                closureParsed is not null && closureParsed.Composites.Select(d => d.Id).OrderBy(x => x).SequenceEqual(new[] { "user.leaf", "user.parent" })
+                && packaged is not null && packaged.Composites.Select(d => d.Id).OrderBy(x => x).SequenceEqual(new[] { "user.leaf", "user.parent" })
+                && !packaged.Composites.Any(d => d.IsOfficial || d.Id == "user.unused")
+                && HudCompositeStore.BuildClosureJson(closureFile, new[] { "{\"nothing\":true}" }) is null);
+        }
+        finally
+        {
+            try { Directory.Delete(closureTmp, recursive: true); } catch { }
+        }
 
         // ---- optional offline-map companion auto-start detection ----
         var autoTmp = Path.Combine(Path.GetTempPath(), "wthud-autostart-" + Guid.NewGuid().ToString("N"));

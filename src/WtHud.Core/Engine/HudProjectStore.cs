@@ -316,6 +316,30 @@ public static class HudProjectStore
             }
             catch { }
         }
+        // Package only user composite definitions that are referenced by this project (plus
+        // nested dependencies). Official definitions are built into the program.
+        if (result.TryGetValue(HudCompositeStore.FileName, out var compositeRaw))
+        {
+            var compositeFile = HudCompositeFile.FromJson(compositeRaw) ?? new HudCompositeFile();
+            var roots = result.Where(p => !string.Equals(p.Key, HudCompositeStore.FileName, StringComparison.OrdinalIgnoreCase))
+                .Select(p => p.Value).ToList();
+            try
+            {
+                foreach (var path in Directory.EnumerateFiles(root))
+                {
+                    var ext = Path.GetExtension(path).ToLowerInvariant();
+                    if (ext is not (".json" or ".hudlayout" or ".hudmodules" or ".hudcolor")) continue;
+                    if (string.Equals(Path.GetFileName(path), HudCompositeStore.FileName, StringComparison.OrdinalIgnoreCase)) continue;
+                    var info = new FileInfo(path);
+                    if (info.Length > 16 * 1024 * 1024) continue;
+                    roots.Add(File.ReadAllText(path));
+                }
+            }
+            catch { }
+            var closed = HudCompositeStore.BuildClosureJson(compositeFile, roots);
+            if (closed is null) result.Remove(HudCompositeStore.FileName);
+            else result[HudCompositeStore.FileName] = closed;
+        }
         return result;
     }
 
@@ -347,6 +371,19 @@ public static class HudProjectStore
         var extras = project.ExtraFiles.Count > 0
             ? project.ExtraFiles
             : CollectExtraFiles(project.Directory);
+        extras = new Dictionary<string, string>(extras, StringComparer.OrdinalIgnoreCase);
+        if (extras.TryGetValue(HudCompositeStore.FileName, out var compositeRaw)
+            && HudCompositeFile.FromJson(compositeRaw) is { } compositeFile)
+        {
+            var roots = extras.Where(p => !string.Equals(p.Key, HudCompositeStore.FileName, StringComparison.OrdinalIgnoreCase))
+                .Select(p => p.Value).ToList();
+            roots.Add(JsonSerializer.Serialize(project.Layout, HudProjectFiles.JsonOptions));
+            roots.Add(JsonSerializer.Serialize(project.Modules, HudProjectFiles.JsonOptions));
+            roots.Add(JsonSerializer.Serialize(project.Color, HudProjectFiles.JsonOptions));
+            var closed = HudCompositeStore.BuildClosureJson(compositeFile, roots);
+            if (closed is null) extras.Remove(HudCompositeStore.FileName);
+            else extras[HudCompositeStore.FileName] = closed;
+        }
         var extrasNode = new JsonObject();
         foreach (var (name, content) in extras) extrasNode[name] = content;
         var data = new JsonObject

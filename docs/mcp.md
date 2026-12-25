@@ -213,11 +213,12 @@ DSH 实机：当前 `desktop` profile 已连接 `wthud`，本会话实际调用 
 
 ## 7.4 组合图元（Composite，post-rc.4 初版）
 
-- 定义 `HudCompositeDef`（id/namespace/name/version/parts...）存 `<data>/hud-composites.json`；官方定义内置（`official.warning-x`、`official.value-tag`），用户定义 `user.*`；`.wthudpkg` 的 extras 已包含该文件（`HudProjectStore.ExtraFileNames`），导入时 `WriteExtraFiles` 写回。
+- 定义 `HudCompositeDef`（id/namespace/name/version/params/parts...）存 `<data>/hud-composites.json`；官方定义内置（`official.warning-x`、`official.value-tag`），用户定义 `user.*`；`.wthudpkg` extras 含 `hud-composites.json`，但只带工程引用到的用户定义及嵌套依赖（引用闭包）；导入时 `WriteExtraFiles` 写回。
 - 实例 = `Group` unit + `compositeId/compositeVersion/compositeName/compositeNamespace` + 展开的 `children`（part：Center 局部 offset/scale/color/text/animation/data；`id=instanceId.partId`）。运行时用 children 渲染，整体 offset/scale/visible 变换所有 parts；无需定义文件（缺定义仍可作普通 Group 渲染，可取消组合）。非组合 Group 历史行为不变。
 - 参数：定义 `params: [{key,label,type,default}]`；part data/text 用 `{{key}}` 占位（`part.color` 不支持模板）；实例 `data.compositeParams` 为全部生效值、`compositeParamOverrides` 为显式覆盖；`HudUnitDocument.Validate` 跳过含 `{{` 的表达式，`HudCompositeStore.Validate` 检查未定义 ref。`official.value-tag` 用 `label/field/unit` 演示参数（如 `field=ny`、`unit=G`）。
+- 嵌套：part `{primitive:"Group", compositeId:"user.xxx", paramOverrides:{...}, overridesJson:"..."}`；`ApplyDefinition` 递归解析（catalog = 官方+用户定义）；校验缺失/循环引用、深度 ≤8；运行时 `PresentCompositeGroup` 递归变换。Hub 选中组合实例后可勾选“插入为当前选中组合的子组合（嵌套）”；外层定义捕获嵌套 part 并保留内层 override。
 - 编辑器：`HUD 单元 → 组合图元…` → 保存选中为组合（或更新用户定义、官方自动另存 user）、组合库插入、取消组合；树内展开可逐 part 编辑（包括分部件颜色）。保存/更新弹窗可编辑参数（每行 `key=默认值`）；`编辑选中…` 对带参数实例显示“组合参数（实例覆盖）”；更新定义时其它同 id 实例的 part 修改会按 diff 保留为 override。
-- 边界：part 不能是 Group（无嵌套）；参数是字符串替换；分享为整份用户定义文件（未做依赖闭包与冲突合并 UI）；旧自定义模块模板未迁移。详见 `docs/composite-primitives.md`。
+- 边界：参数是字符串替换；嵌套深度 ≤8；导出为引用闭包，但导入同名用户组合仍覆盖本地文件（冲突合并 UI 未做）；旧自定义模块模板未迁移。详见 `docs/composite-primitives.md`。
 
 ## 8. 已知限制
 

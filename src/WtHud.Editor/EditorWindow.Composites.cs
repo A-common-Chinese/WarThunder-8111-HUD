@@ -33,9 +33,17 @@ public sealed partial class EditorWindow
 
         var selected = (tree.SelectedItem as TreeViewItem)?.Tag as HudUnit;
         var selectedInfo = new TextBlock { Foreground = EditorUi.Text, Margin = new Thickness(0, 0, 0, 10) };
+        var nestCheck = new CheckBox
+        {
+            Content = "插入为当前选中组合的子组合（嵌套）",
+            Foreground = EditorUi.Text, Margin = new Thickness(0, 0, 0, 8),
+            IsEnabled = false,
+        };
         void UpdateSelectedInfo()
         {
             selected = (tree.SelectedItem as TreeViewItem)?.Tag as HudUnit;
+            nestCheck.IsEnabled = selected is not null && HudCompositeStore.IsComposite(selected);
+            if (!nestCheck.IsEnabled) nestCheck.IsChecked = false;
             if (selected is null) { selectedInfo.Text = "当前选中：未选中单元"; }
             else if (HudCompositeStore.IsComposite(selected))
                 selectedInfo.Text = $"当前选中：{selected.Id}（组合：{selected.Data.GetValueOrDefault("compositeName")} · {selected.Children.Count} parts）";
@@ -85,6 +93,7 @@ public sealed partial class EditorWindow
         actions.Children.Add(saveNew);
         actions.Children.Add(ungroup);
         panel.Children.Add(actions);
+        panel.Children.Add(nestCheck);
 
         panel.Children.Add(Label("组合图元库（官方 + 本机用户定义）"));
         var list = new ListBox
@@ -130,11 +139,18 @@ public sealed partial class EditorWindow
         insert.Click += (_, _) =>
         {
             if ((list.SelectedItem as ListBoxItem)?.Tag is not HudCompositeDef def) return;
+            UpdateSelectedInfo();
             var baseName = def.Id.Replace("official.", "").Replace("user.", "").Split('.')[0];
             var id = "comp." + (string.IsNullOrWhiteSpace(baseName) ? "composite" : baseName) + "." + Guid.NewGuid().ToString("N")[..6];
+            var catalog = HudCompositeStore.All(dataDir);
             var group = HudCompositeStore.CreateInstance(def, id,
-                new HudUnitPlacement { Anchor = HudAnchor.Center }, "editor");
-            units.Add(group);
+                new HudUnitPlacement { Anchor = HudAnchor.Center }, "editor", null, catalog);
+            if (nestCheck.IsChecked == true && selected is not null && HudCompositeStore.IsComposite(selected))
+            {
+                group.Placement = new HudUnitPlacement { Anchor = HudAnchor.Center, OffsetXDeg = 0, OffsetYDeg = 0, Scale = 1 };
+                selected.Children.Add(group);
+            }
+            else units.Add(group);
             RebuildUnitTree(tree, units);
             SelectUnitNode(tree.Items, group);
             details.Text = DescribeUnit(group);
@@ -227,12 +243,13 @@ public sealed partial class EditorWindow
             try
             {
                 var file = HudCompositeStore.Load(dataDir);
+                var catalog = HudCompositeStore.All(dataDir);
                 var id = existing is not null && !isOfficialExisting ? existing.Id : HudCompositeStore.NewUserId(displayName);
                 var def = HudCompositeStore.CaptureDefinition(selected, id, displayName,
-                    version.Text.Trim(), author.Text.Trim(), description.Text.Trim(), HudCompositeStore.NamespaceUser);
+                    version.Text.Trim(), author.Text.Trim(), description.Text.Trim(), HudCompositeStore.NamespaceUser, catalog);
                 def.Params = ParseParams(paramsBox.Text, existing?.Params);
                 var candidate = new HudCompositeFile { Composites = { def } };
-                var errors = HudCompositeStore.Validate(candidate, allowOfficial: false);
+                var errors = HudCompositeStore.Validate(candidate, allowOfficial: false, catalog: catalog);
                 if (errors.Count > 0)
                 {
                     MessageBox.Show(window, string.Join(Environment.NewLine, errors), "组合图元校验失败",
@@ -249,7 +266,7 @@ public sealed partial class EditorWindow
                     {
                         if (ReferenceEquals(u, selected)) return;
                         if (string.Equals(HudCompositeStore.GetCompositeId(u), id, StringComparison.OrdinalIgnoreCase))
-                            preservedOverrides[u] = HudCompositeStore.CaptureOverrides(existing, u);
+                            preservedOverrides[u] = HudCompositeStore.CaptureOverrides(existing, u, catalog);
                     });
                 }
                 file.Composites.RemoveAll(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase));
@@ -260,14 +277,14 @@ public sealed partial class EditorWindow
                     WalkUnits(units, u =>
                     {
                         if (!string.Equals(HudCompositeStore.GetCompositeId(u), id, StringComparison.OrdinalIgnoreCase)) return;
-                        HudCompositeStore.ApplyDefinition(def, u);
+                        HudCompositeStore.ApplyDefinition(def, u, catalog: catalog);
                         if (!ReferenceEquals(u, selected) && preservedOverrides.TryGetValue(u, out var ov))
-                            HudCompositeStore.ApplyOverrides(u, ov);
+                            HudCompositeStore.ApplyOverrides(u, ov, catalog);
                     });
                 }
                 else
                 {
-                    HudCompositeStore.ApplyDefinition(def, selected);
+                    HudCompositeStore.ApplyDefinition(def, selected, catalog: catalog);
                 }
                 RebuildUnitTree(tree, units);
                 SelectUnitNode(tree.Items, selected);
