@@ -117,6 +117,20 @@ public static class PodViewState
         {
             if (seq.Contains(ViewState.Third)) return ViewState.Third;
         }
+        // A classic HUD view was disabled while it is the current one (e.g. turning off
+        // 启用第三人称 while sitting in third person).  Prefer another allowed classic view so
+        // we do not fall into an external pod/seeker camera, where the HUD is hidden by design.
+        if (cur.Kind is ViewKind.Third or ViewKind.Cockpit or ViewKind.Nose)
+        {
+            var classicPrefs = cur.Kind switch
+            {
+                ViewKind.Third => new[] { new ViewState(ViewKind.Cockpit, 1), new ViewState(ViewKind.Nose, 1) },
+                ViewKind.Cockpit => new[] { new ViewState(ViewKind.Nose, 1), ViewState.Third },
+                _ => new[] { ViewState.Third, new ViewState(ViewKind.Cockpit, 1) },
+            };
+            foreach (var pref in classicPrefs)
+                if (seq.Contains(pref)) return pref;
+        }
         ViewState? after = null;
         foreach (var v in seq)
             if (KindRank(v.Kind) > KindRank(cur.Kind)) { after = v; break; }

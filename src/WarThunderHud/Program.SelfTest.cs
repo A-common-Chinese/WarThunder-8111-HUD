@@ -7113,6 +7113,11 @@ public static partial class Program
             && PodViewState.Normalize(nose, false, true, 1, true, true, false) == third
             && PodViewState.Normalize(seeker, false, true, 1, false, false, false) == third
             && PodViewState.Next(third, false, false, 1, false, false, false) == third);
+        Check("view switches: disabling a classic view falls back to another HUD view, not pod/seeker",
+            PodViewState.Normalize(third, true, true, 2, false, true, false) == cockpit
+            && PodViewState.Normalize(nose, true, true, 2, true, true, false) == third
+            && PodViewState.Normalize(cockpit, true, true, 2, true, false, false) == third
+            && PodViewState.Normalize(third, true, false, 2, false, true, false) == cockpit);
         Check("view switches: direct third key inert when third is disabled",
             PodViewState.JumpThird(cockpit, false) == cockpit && PodViewState.JumpThird(third, false) == third
             && PodViewState.JumpThird(cockpit, true) == third

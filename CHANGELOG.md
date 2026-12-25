@@ -1,3 +1,11 @@
+### 关掉第三人称后 HUD 消失的修复（post-rc.4）
+
+- 现象：F1 → 显示 → 吊舱/导引头/视角 里关掉「启用第三人称」后 HUD 整个不见了。
+- 根因：当时在第三人称，禁用后 `PodViewState.Normalize` 按 V 序列回退到第一个允许视角。因为 `吊舱/导引头` 总开关开着、`吊舱数量=2`，回退到 **吊舱1**；吊舱/导引头属于外部相机，`HidesHud` 按设计始终隐藏 HUD（日志：`视角 第三人称 已禁用，自动切到 吊舱1` → `hud hide -> on (view)`）。当前配置里 `启用机头视角` 也是关的，所以只剩座舱可用。
+- 修复（`PodViewState.Normalize`）：禁用当前 **经典 HUD 视角**（第三人称/座舱/机头）时，优先回退到另一个允许的经典视角：第三人称→座舱→机头；座舱→机头→第三人称；机头→第三人称→座舱；只有经典视角全被禁用时才退到吊舱/导引头。外部相机（吊舱/导引头）被禁用时仍优先回第三人称（旧行为不变）。
+- 例：`view_third_enabled=false, view_cockpit_enabled=true, view_nose_enabled=false, pod_view_enabled=true` → 从第三人称自动切到**座舱**（HUD 可见，前提 `hide_in_cockpit=false`，当前正是 false），不再切吊舱1。
+- 验证：selftest **928 PASS / 0 FAIL**（新增“禁用经典视角回退到另一个 HUD 视角而非 pod/seeker”4 组断言）。新二进制 `A9FCB475…00AC5` 已落盘；运行中 HUD PID 24736 为旧映像，下次启动生效。临时恢复：按 V 循环到座舱（旧版吊舱1→吊舱2→座舱），或重新打开「启用第三人称」。
+
 ### 视角开关入口与旧数据迁移修复（post-rc.4）
 
 - 入口：`F1` → **显示** → **吊舱 / 导引头 / 视角** → `启用第三人称` / `启用座舱视角` / `启用机头视角`（`row.viewThirdEnabled` / `viewCockpitEnabled` / `viewNoseEnabled`，默认全开）；同页 `吊舱/导引头`、`吊舱数量`、`导引头开关`。`第三人称隐藏` 在 显示 → 显示开关；`HUD 刷新率`（`row.hudFps`）在 显示 → 显示参数。
