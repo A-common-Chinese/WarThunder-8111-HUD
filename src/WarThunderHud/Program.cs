@@ -2932,7 +2932,10 @@ public static partial class Program
                 {
                     prims.AddRange(BuildEngineDataBlockPrims(opt, snap, cal, cfg, w, h, cal.EffectivePxPerDeg(h)));
                 }
-                if (draw && engineFull && customDocuments.Count > 0)
+                // Legacy / non-project path renders custom + overlay units here.  A 1.0 project
+                // (layout1/layout2/FFR) replaces `prims` below with HudProjectRenderer.Render,
+                // so its custom overlay units are appended right after that project render instead.
+                if (draw && engineFull && customDocuments.Count > 0 && liveProject is null)
                 {
                     prims.AddRange(BuildEngineCustomPrims(customDocuments, opt, cfg, engineEval, w, h, cal.EffectivePxPerDeg(h)));
                 }
@@ -2977,6 +2980,18 @@ public static partial class Program
                     };
                     prims = HudProjectRenderer.Render(liveProject, opt, snap, shown, cal, cfg,
                         projectContext, w, h);
+                    // Official extras-only overlay (e.g. terrain-impact Cross): a 1.0 project render
+                    // replaces the engine prims above, so add the custom units AFTER the project
+                    // render.  First version: layout1 only (classic viewId / 布局1 legacy name).
+                    if (classicLayout && customDocuments.Count > 0)
+                    {
+                        var overlayPrims = BuildEngineCustomPrims(customDocuments, opt, cfg, engineEval,
+                            w, h, cal.EffectivePxPerDeg(h));
+                        if (Environment.GetEnvironmentVariable("WTHUD_DEBUG_TERRAIN_IMPACT") == "1"
+                            && opt.TerrainImpactAlert)
+                            Console.Error.WriteLine($"[terrain-impact] overlay prims added after project render: {overlayPrims.Count} (alert=true)");
+                        prims.AddRange(overlayPrims);
+                    }
                 }
                 else if (draw && CurrentCustomization?.EffectiveLayout is not null && customContext is not null)
                     prims = WtHud.Customization.HudCustomizationRenderer.FilterVisible(
