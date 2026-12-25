@@ -190,6 +190,9 @@ public static class TerrainImpactWarning
         var agl = profile.AglM;
         double agl0 = agl[0];
         if (!double.IsFinite(agl0)) return TerrainImpactDecision.Invalid("non-finite AGL[0]");
+        // Already on/below the terrain surface (e.g. runway roll with tiny clamped negative AGL):
+        // no predicted-impact warning — the aircraft is not about to hit terrain from the air.
+        if (agl0 <= 0.0) return TerrainImpactDecision.Invalid("at-or-below-terrain");
         // Already at/below the safety margin: only true terrain contact (AGL<=0) is meaningful,
         // otherwise a normal low-level flight would alert permanently just because Δ > AGL.
         double threshold = agl0 > clearance ? clearance : 0.0;

@@ -33,6 +33,13 @@ internal sealed class MapSession
     private string? _failedMap;
     private DateTime _failedAt;
     private DateTime _convertStarted;
+    // Auto re-evaluation debounce: a single noisy sample (e.g. AGL -0.1 m on the runway) must
+    // not wipe a legitimate learned binding; require several consecutive invalid samples.
+    private const double NegativeAglToleranceM = 30.0;
+    private const int AutoInvalidateConsecutive = 3;
+    private string? _suspectMap;
+    private int _suspectCount;
+    private DateTime _suspectSinceUtc;
 
     private string? _infoSig, _afSig;                 // latest observed signatures
     private string? _matchInfoSig, _matchAfSig;       // signature observed during the active match
@@ -289,17 +296,36 @@ internal sealed class MapSession
                 // Auto re-evaluation: never feed a physically impossible sample.  Drop the suspect
                 // binding; the next poll resolves again from the live fingerprint (possibly another
                 // candidate) and the match end re-learns the true map from the replay header.
-                bool removed = _sigs.Invalidate(infoSig ?? _infoSig, afSig ?? _afSig, badMap);
-                if (removed)
+                // Debounce: only clear after 3 consecutive invalid samples for the same map
+                // (>=0.5 s); transient raster/datum noise must not destroy the binding.
+                var nowInvalid = DateTime.UtcNow;
+                if (!string.Equals(_suspectMap, badMap, StringComparison.OrdinalIgnoreCase))
                 {
-                    _sigs.Save();
-                    _log.Info($"auto re-evaluation: cleared suspect binding '{badMap}' (learned={_sigs.Count}); " +
-                              "re-resolving next poll; HUD keeps real radio/Missing; match end will re-learn");
+                    _suspectMap = badMap;
+                    _suspectCount = 0;
+                    _suspectSinceUtc = nowInvalid;
                 }
-                _loadedMap = null; _terrain = null;
+                _suspectCount++;
+                bool sustained = _suspectCount >= AutoInvalidateConsecutive
+                                 && (nowInvalid - _suspectSinceUtc).TotalSeconds >= 0.5;
+                if (sustained)
+                {
+                    bool removed = _sigs.Invalidate(infoSig ?? _infoSig, afSig ?? _afSig, badMap);
+                    _suspectMap = null;
+                    _suspectCount = 0;
+                    if (removed)
+                    {
+                        _sigs.Save();
+                        _log.Info($"auto re-evaluation: cleared suspect binding '{badMap}' after {AutoInvalidateConsecutive} invalid samples (learned={_sigs.Count}); " +
+                                  "re-resolving next poll; HUD keeps real radio/Missing; match end will re-learn");
+                    }
+                    _loadedMap = null; _terrain = null;
+                    return AglSample.Invalid("", detail +
+                        "; map binding cleared for automatic re-evaluation — HUD uses real radio/Missing; " +
+                        "pick another map via Ctrl+Alt+M / MFD menu or let the match end re-learn", aircraft, ralt);
+                }
                 return AglSample.Invalid("", detail +
-                    "; map binding cleared for automatic re-evaluation — HUD uses real radio/Missing; " +
-                    "pick another map via Ctrl+Alt+M / MFD menu or let the match end re-learn", aircraft, ralt);
+                    $"; suspect sample {_suspectCount}/{AutoInvalidateConsecutive} — binding kept for re-check; HUD uses real radio/Missing", aircraft, ralt);
             }
             return AglSample.Invalid(badMap, detail +
                 "; manual map rejected — choose another map or 自动识别", aircraft, ralt);
@@ -312,6 +338,7 @@ internal sealed class MapSession
         double? vy = TryNumber(state, "Vy, m/s");
         double? heading = TryNumber(indicators, "compass");
         var impact = ImpactPredictor.Build(self.Value.X, self.Value.Y, height, tas, vy, heading, _terrain!);
+        _suspectMap = null; _suspectCount = 0;
         return new AglSample
         {
             Valid = true,
@@ -322,7 +349,7 @@ internal sealed class MapSession
             Y = self.Value.Y,
             HeightM = Math.Round(height, 1),
             TerrainElevationM = Math.Round(elev, 1),
-            TerrainAglM = Math.Round(aglNow, 1),
+            TerrainAglM = Math.Max(0.0, Math.Round(aglNow, 1)),
             RadioAltM = ralt is double r ? Math.Round(r, 1) : null,
             Source = "terrain",
             Impact = impact,
@@ -342,7 +369,11 @@ internal sealed class MapSession
         if (terrain.MinM is double mn && elev < mn - 250) return $"terrain elevation {elev:F1} m below raster range [{mn:F0}..{terrain.MaxM:F0}]";
         if (terrain.MaxM is double mx && elev > mx + 250) return $"terrain elevation {elev:F1} m above raster range [{terrain.MinM:F0}..{mx:F0}]";
         if (!double.IsFinite(agl)) return "non-finite AGL";
-        if (agl < 0) return $"negative terrain AGL {agl:F1} m";
+        // Raster quantization / airfield datum noise can produce small negative AGL near the
+        // ground (observed -0.1 m on the runway).  Only a clearly wrong map is rejected; tiny
+        // negatives are clamped to 0 when written to the feed.
+        if (agl < -NegativeAglToleranceM)
+            return $"negative terrain AGL {agl:F1} m (below -{NegativeAglToleranceM:F0} m tolerance)";
         if (agl > 50000) return $"implausible terrain AGL {agl:F1} m";
         return null;
     }
