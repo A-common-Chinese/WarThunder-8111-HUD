@@ -1,3 +1,15 @@
+### 阈值图元：Bar / ArcBand / Cross（post-rc.4）
+
+参考 [VoidMei](https://github.com/tu10ng/voidmei) 的 `MarkedGauge` / `GaugeBarStyle`（阈值条带：空心轨道、按值填充、阈值线/色区/标签、随值移动的分隔线与读数）与 [wp8f](https://github.com/matrixsukhoi/wp8f) 的 miniHUD 竖/横条、AA 圆弧带 `draw_arc_band_aa`、告警 X `draw_warning_x`，新增三个引擎图元：
+
+- **`Bar` 阈值条带**（`Core/Engine/HudBar.cs` + `HudPresentationLayer.AddBar`）：竖/横；**默认内部空心只描边**，按 `min→value` 从底/左（或 `fillFrom=end` 从上/右）填充；`thresholds="值[:#颜色[:标签]];..."` 全宽阈值线+外侧标签；`zones="from:to[:#颜色[:alpha]];..."` 色带；`ticks="值[:标签];..."` 短刻度（`tickSide=both|outside|inside`）；`showValueMarker` 当前值分隔线；`showValue/valueFormat/unit/valueAt(marker|end)` 读数；`trackColor/trackAlpha/borderColor/fillColor/fillAlpha/lineWidth`；`colorExpression` 可让整条随告警变色。
+- **`ArcBand` 阈值弧带**（`Core/Engine/HudArcBand.cs` + `AddArcBand`）：有厚度的弧带（`radiusDeg/thicknessDeg/startAngle/sweepAngle`）；轨道→进度填充→zones→ticks→阈值径向线→当前值径向线→读数（`valueAt=center|marker`）；相同 thresholds/zones/ticks 格式；`trackAlpha=0` 空心；`360` 整圈；支持负 sweep、`glow`、动画。
+- **`Cross` 告警十字**（`Core/Engine/HudCross.cs` + `AddCross`）：X/Plus 四臂（`style=x|plus`）、`sizeDeg`、`gapDeg`、`rotationDeg|rotationExpression`、`lineWidth`、`showRing/ringRadiusDeg/ringLineWidth`；可配 `animationId` 闪烁，适合 wp8f 式告警 X / VoidMei 准星。
+- `HudUnitPrimitive` 追加 `Bar/ArcBand/Cross`（编辑器下拉自动出现）；MCP `DraftStore.KnownDataKeys`、`get_catalog` notes、`guide.md` 4.4、README、`docs/mcp.md` 7.2、`docs/engine-examples.md` 全部补齐键与示例；新示例 `WtHud.exe engineexamples <dir>` → `threshold-bars/`（竖/横 Bar、ArcBand、Cross），`engineexamples` 计数改为动态 5。
+- 预览：`enginepreview ... 1280 720 threshold-bars/hud-units.json` → 5 units / 57 prims；截图 `docs/screenshots/threshold-bars-demo.png`（450 KM/H 竖条、1.2 G 横条、AOA 弧带、告警十字）。
+- 验证：selftest **932 PASS / 0 FAIL**（新增 4 条：Bar 竖空心 25% 填充+zones/阈值/刻度/读数；横条 fillFrom=end；ArcBand 厚弧/阈值线/读数；Cross 四臂+ring）；MCP smoke 通过；`engineexamples` 写出 5 个示例、校验 0 error；`enginepreview` 渲染并目视检查。
+- 限制：三者只走引擎渲染；`WTHUD_ENGINE_HUD=0` legacy 路径转换时退化为 Text；`glow` 仅作用于线/描边/Arc，不作用于填充面；`Bar` 无旋转、无渐变；`ArcBand` 弧端为平头（Direct2D 描边默认）；阈值/刻度标签很密时可能重叠，需调 `fontScale*` / 间距或自行用 Text。
+
 ### 安装器内置 .NET 8 Desktop Runtime（方案 B，post-rc.4）
 
 - 目标：普通用户不再需要手动判断/安装 .NET 8 Desktop Runtime；不再出现“装完 WtHud 打不开”。

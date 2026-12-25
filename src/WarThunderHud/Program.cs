@@ -7611,7 +7611,7 @@ public static partial class Program
             foreach (var error in errors) Console.Error.WriteLine(example.Name + ": " + error);
             allErrors += errors.Count;
         }
-        Console.WriteLine($"wrote {dir}  examples=4");
+        Console.WriteLine($"wrote {dir}  examples={EngineExamples.Build(cfg, custom).Count}");
         return allErrors == 0 ? 0 : 3;
     }
 

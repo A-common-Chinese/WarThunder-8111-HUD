@@ -178,6 +178,16 @@ DSH 实机：当前 `desktop` profile 已连接 `wthud`，本会话实际调用 
 - `get_catalog` 现在补齐 Circle/Box/Bracket/Marker/Group/Arc/ArcTape 的 data 键；`validate_draft` 对未知 data 键给 warning（不阻断）；`valueExpression`/`rotationExpression` 纳入表达式校验。
 - 参考图 4:3 → 1280×720 归一化会留黑边（HUD 占中间约 74%）；模板按 16:9 重排/放宽，或先 `crop`。详见 `guide.md` 与 `docs/custom-hud-primitives.md`。
 
+## 7.2 阈值图元（post-rc.4）
+
+新增引擎 primitive（MCP `dataKeysByPrimitive` / `KnownDataKeys` 已登记，`validate_draft` 不再对它们的 data 键报未知警告）：
+
+- **`Bar` 阈值条带**（参考 VoidMei `MarkedGauge`）：竖/横条，**默认空心只描边**，按 `min→value` 比例填充；可叠 `thresholds`（`"值[:#颜色[:标签]];..."` 全宽线+标签）、`zones`（`"from:to[:#颜色[:alpha]];..."` 半透明色带）、`ticks`（`"值[:标签];..."`）、当前值标线、读数；`fillFrom=start|end`；`showTrack/trackColor/trackAlpha/borderColor/fillColor/fillAlpha/lineWidth`；`showValue/valueFormat/unit/valueAt(marker|end)`。键的完整清单见 `guide.md` 4.4 与 `get_catalog`。
+- **`ArcBand` 阈值弧带**（参考 wp8f AA arc band）：`radiusDeg/thicknessDeg/startAngle/sweepAngle` 的厚弧带；轨道 → 进度填充 → zones → ticks → 阈值径向线 → 当前值径向线 → 读数（`valueAt=center|marker`）；阈值/区间/刻度格式同 `Bar`；`trackAlpha=0` 可空心；可配 `showValueMarker/valueMarker*`、`glow`、动画。
+- **`Cross` 告警十字**（参考 wp8f 告警 X / VoidMei 准星）：X 或 plus（`style`）、`sizeDeg`、`gapDeg`、`rotationDeg|rotationExpression`、`lineWidth`、`showRing/ringRadiusDeg/ringLineWidth`；适合闪烁告警 / 准星。
+- 样例：`WtHud.exe engineexamples <dir>` 生成 `threshold-bars/hud-units.json`（`enginepreview ... 1280 720 <file>` 可预览：竖直/水平 Bar、ArcBand、Cross、阈值/颜色区间/刻度/读数）；本机预览见 `docs/screenshots/` 或 BUILD 记录。
+- 限制：仅引擎渲染支持；旧 `WTHUD_ENGINE_HUD=0` legacy 路径转换时退化为 Text；`glow` 只作用于 Line/Polyline 描边/Arc，不作用于填充面；阈值/zones/ticks 数值与 `min/max` 同单位（显示单位），不是 0..1 比例（写 `0..1` 值域时自然可用比例）。
+
 ## 8. 已知限制
 
 - 第一版只支持 1.0 三件套；`布局1` 是旧版布局，不能直接作 AI 草稿基底（用 `layout2` 或 `empty`，或在编辑器里先转换）。

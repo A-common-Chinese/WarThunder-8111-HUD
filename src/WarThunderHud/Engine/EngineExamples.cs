@@ -26,6 +26,7 @@ internal static class EngineExamples
         result.Add(Formation(cfg, width, height));
         result.Add(Tapes(cfg, width, height));
         result.Add(Showcase(cfg, width, height));
+        result.Add(ThresholdBars(cfg, width, height));
         return result;
     }
 
@@ -55,6 +56,8 @@ internal static class EngineExamples
             - `tapes`: speed/altitude tape units from the generic tape feature.
             - `showcase`: a complete sample using text, tapes, gauge, box, bracket, line,
               marker, group, expressions, user variables and animation.
+            - `threshold-bars`: the threshold primitives: hollow Bar (vertical + horizontal),
+              ArcBand gauge and a Cross warning marker.
 
             Enable one as a custom feature with `hud-features.json.customFeatures`, or copy
             and edit it in the editor. To run the whole old HUD through the engine feature layer,
@@ -271,6 +274,104 @@ internal static class EngineExamples
         doc.Name = "Engine showcase";
         doc.Description = "Editable sample using every engine primitive, expressions and user variables.";
         return new Example("showcase", "hud-units.json", doc);
+    }
+
+    /// <summary>Showcase for the threshold primitives: Bar (vertical/horizontal), ArcBand and Cross.</summary>
+    private static Example ThresholdBars(HudConfig cfg, int width, int height)
+    {
+        static Dictionary<string, HudValue> D(params (string Key, HudValue Value)[] pairs)
+        {
+            var d = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (k, v) in pairs) d[k] = v;
+            return d;
+        }
+
+        var units = new List<HudUnit>
+        {
+            Text("bars.title", "THRESHOLD BARS", HudAnchor.TopCenter, 0, 4, 0.9),
+            new HudUnit
+            {
+                Id = "bars.ias", Source = "bars", Role = HudUnitRole.Readout,
+                Primitive = HudUnitPrimitive.Bar,
+                Color = new HudColor(120, 220, 150),
+                Placement = new HudUnitPlacement { Anchor = HudAnchor.MiddleLeft, OffsetXDeg = 10, OffsetYDeg = -4 },
+                Data = D(
+                    ("orientation", HudValue.FromText("vertical")),
+                    ("lengthDeg", HudValue.FromNumber(17)),
+                    ("thicknessDeg", HudValue.FromNumber(1.5)),
+                    ("valueExpression", HudValue.FromText("ias")),
+                    ("min", HudValue.FromNumber(0)), ("max", HudValue.FromNumber(1000)),
+                    ("zones", HudValue.FromText("900:1000:#EF4444:0.28")),
+                    ("thresholds", HudValue.FromText("700:#FACC15:700;900:#EF4444:900")),
+                    ("ticks", HudValue.FromText("0;250;500;750;1000")),
+                    ("tickSide", HudValue.FromText("outside")),
+                    ("showValue", HudValue.FromBool(true)),
+                    ("valueFormat", HudValue.FromText("0")), ("unit", HudValue.FromText("KM/H")),
+                    ("valueAt", HudValue.FromText("marker")),
+                    ("valueFontScale", HudValue.FromNumber(0.85))),
+            },
+            new HudUnit
+            {
+                Id = "bars.g", Source = "bars", Role = HudUnitRole.Readout,
+                Primitive = HudUnitPrimitive.Bar,
+                Color = new HudColor(125, 211, 252),
+                Placement = new HudUnitPlacement { Anchor = HudAnchor.BottomLeft, OffsetXDeg = 10, OffsetYDeg = -10 },
+                Data = D(
+                    ("orientation", HudValue.FromText("horizontal")),
+                    ("lengthDeg", HudValue.FromNumber(16)),
+                    ("thicknessDeg", HudValue.FromNumber(0.9)),
+                    ("valueExpression", HudValue.FromText("ny")),
+                    ("min", HudValue.FromNumber(0)), ("max", HudValue.FromNumber(12)),
+                    ("zones", HudValue.FromText("9:12:#EF4444:0.28")),
+                    ("thresholds", HudValue.FromText("7:#FACC15:7G;9:#EF4444:9G")),
+                    ("ticks", HudValue.FromText("0;3;6;9;12")),
+                    ("tickSide", HudValue.FromText("outside")),
+                    ("fillFrom", HudValue.FromText("start")),
+                    ("showValue", HudValue.FromBool(true)),
+                    ("valueFormat", HudValue.FromText("0.0")), ("unit", HudValue.FromText("G")),
+                    ("valueAt", HudValue.FromText("end"))),
+            },
+            new HudUnit
+            {
+                Id = "bars.aoa", Source = "bars", Role = HudUnitRole.Readout,
+                Primitive = HudUnitPrimitive.ArcBand,
+                Color = new HudColor(250, 204, 21),
+                Placement = new HudUnitPlacement { Anchor = HudAnchor.MiddleRight, OffsetXDeg = -14, OffsetYDeg = -2 },
+                Data = D(
+                    ("radiusDeg", HudValue.FromNumber(7.5)),
+                    ("thicknessDeg", HudValue.FromNumber(1.3)),
+                    ("startAngle", HudValue.FromNumber(135)), ("sweepAngle", HudValue.FromNumber(270)),
+                    ("valueExpression", HudValue.FromText("aoa")),
+                    ("min", HudValue.FromNumber(0)), ("max", HudValue.FromNumber(30)),
+                    ("zones", HudValue.FromText("24:30:#EF4444:0.32")),
+                    ("thresholds", HudValue.FromText("24:#FACC15:24;28:#EF4444:28")),
+                    ("ticks", HudValue.FromText("0;10;20;30")),
+                    ("showValue", HudValue.FromBool(true)),
+                    ("valueFormat", HudValue.FromText("0.0")), ("unit", HudValue.FromText("°")),
+                    ("valueAt", HudValue.FromText("center")),
+                    ("valueFontScale", HudValue.FromNumber(1.15))),
+            },
+            new HudUnit
+            {
+                Id = "bars.warn", Source = "bars", Role = HudUnitRole.Alert,
+                Primitive = HudUnitPrimitive.Cross,
+                Color = new HudColor(248, 113, 113),
+                Placement = new HudUnitPlacement { Anchor = HudAnchor.BottomRight, OffsetXDeg = -10, OffsetYDeg = -10 },
+                Data = D(
+                    ("style", HudValue.FromText("x")),
+                    ("sizeDeg", HudValue.FromNumber(1.1)),
+                    ("gapDeg", HudValue.FromNumber(0.12)),
+                    ("lineWidth", HudValue.FromNumber(2.0)),
+                    ("showRing", HudValue.FromBool(true)),
+                    ("ringRadiusDeg", HudValue.FromNumber(1.9)),
+                    ("ringLineWidth", HudValue.FromNumber(1.3))),
+            },
+        };
+        var doc = HudUnitDocument.FromUnits(units);
+        doc.Id = "example.threshold-bars";
+        doc.Name = "Threshold bars / arc band / cross";
+        doc.Description = "Hollow threshold Bar (horizontal + vertical), ArcBand gauge and a Cross warning mark.";
+        return new Example("threshold-bars", "hud-units.json", doc);
     }
 
     private static HudUnit Text(string id, string text, HudAnchor anchor, double x, double y,

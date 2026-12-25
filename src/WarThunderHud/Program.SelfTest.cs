@@ -6416,6 +6416,107 @@ public static partial class Program
             && openPolyPrims.Any(p => p.Kind == HudPrimKind.Polyline && !p.Filled && !p.Closed)
             && !fillCirclePrims.Any(p => p.Filled && p.Width > 0 && p.Kind != HudPrimKind.Circle));
 
+        // Threshold primitives: hollow Bar fill/zones/thresholds, ArcBand progress, Cross arms.
+        HudUnit ThresholdUnit(HudUnitPrimitive primitive, HudColor color, Dictionary<string, HudValue> data,
+            HudUnitPlacement? placement = null) => new()
+        {
+            Id = "selftest.threshold." + primitive, Source = "selftest.threshold", Primitive = primitive,
+            Color = color,
+            Placement = placement ?? new HudUnitPlacement { Anchor = HudAnchor.Center },
+            Data = new Dictionary<string, HudValue>(data, StringComparer.OrdinalIgnoreCase),
+        };
+        var barPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[]
+        {
+            ThresholdUnit(HudUnitPrimitive.Bar, new HudColor(240, 180, 60), new()
+            {
+                ["orientation"] = HudValue.FromText("vertical"),
+                ["lengthDeg"] = HudValue.FromNumber(20), ["thicknessDeg"] = HudValue.FromNumber(2),
+                ["value"] = HudValue.FromNumber(25), ["min"] = HudValue.FromNumber(0), ["max"] = HudValue.FromNumber(100),
+                ["thresholds"] = HudValue.FromText("50:#ff0000:HALF;100::MAX"),
+                ["zones"] = HudValue.FromText("0:25:#00ff00:0.2;75:100:#ff0000:0.3"),
+                ["ticks"] = HudValue.FromText("0;25;50;75;100"),
+                ["showValue"] = HudValue.FromBool(true), ["valueFormat"] = HudValue.FromText("0"),
+                ["unit"] = HudValue.FromText("%"), ["valueAt"] = HudValue.FromText("marker"),
+            }),
+        }, fillCtx, barPrims);
+        var barFilled = barPrims.Where(p => p.Kind == HudPrimKind.Polyline && p.Filled && p.Closed).ToList();
+        var barOutline = barPrims.Where(p => p.Kind == HudPrimKind.Polyline && !p.Filled && p.Closed).ToList();
+        var barFill = barFilled.FirstOrDefault(p => p.Color.A == 255);
+        bool barVerticalOk = barFill is not null
+            && Math.Abs(barFill.Points.Min(q => q.X) - 624) < 0.01 && Math.Abs(barFill.Points.Max(q => q.X) - 656) < 0.01
+            && Math.Abs(barFill.Points.Min(q => q.Y) - 440) < 0.01 && Math.Abs(barFill.Points.Max(q => q.Y) - 520) < 0.01
+            && barFilled.Any(p => p.Color.A < 255 && p.Color.G > 200 && Math.Abs(p.Points.Min(q => q.Y) - 440) < 0.01)
+            && barFilled.Any(p => p.Color.A < 255 && p.Color.R > 200 && Math.Abs(p.Points.Min(q => q.Y) - 200) < 0.01)
+            && barOutline.Count == 1 && barOutline[0].Color.A == 255
+            && barPrims.Any(p => p.Kind == HudPrimKind.Line && p.Color.R > 200 && p.Color.G < 40
+                && Math.Abs(p.Points[0].Y - 360) < 0.01)
+            && barPrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "HALF" && p.Color.R > 200)
+            && barPrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "25%" && p.Align == HudAlign.Left)
+            && barPrims.Any(p => p.Kind == HudPrimKind.Line && p.Width > 1.8 && Math.Abs(p.Points[0].Y - 440) < 0.01);
+        Check("bar: vertical hollow track fills 25% from bottom, keeps zones/thresholds/ticks/readout", barVerticalOk);
+
+        var barHData = new Dictionary<string, HudValue>
+        {
+            ["orientation"] = HudValue.FromText("horizontal"),
+            ["lengthDeg"] = HudValue.FromNumber(20), ["thicknessDeg"] = HudValue.FromNumber(1),
+            ["value"] = HudValue.FromNumber(30), ["min"] = HudValue.FromNumber(0), ["max"] = HudValue.FromNumber(100),
+            ["fillFrom"] = HudValue.FromText("end"), ["showTrack"] = HudValue.FromBool(false),
+            ["showValueMarker"] = HudValue.FromBool(false), ["showValue"] = HudValue.FromBool(false),
+        };
+        var barHPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[]
+        {
+            ThresholdUnit(HudUnitPrimitive.Bar, new HudColor(120, 220, 150), barHData),
+        }, fillCtx, barHPrims);
+        var barHFill = barHPrims.FirstOrDefault(p => p.Kind == HudPrimKind.Polyline && p.Filled);
+        Check("bar: horizontal fillFrom=end fills from the right and stays hollow when showTrack=false",
+            barHPrims.Count == 1 && barHFill is not null
+            && Math.Abs(barHFill.Points.Min(q => q.X) - 704) < 0.01 && Math.Abs(barHFill.Points.Max(q => q.X) - 800) < 0.01
+            && Math.Abs(barHFill.Points.Min(q => q.Y) - 352) < 0.01 && Math.Abs(barHFill.Points.Max(q => q.Y) - 368) < 0.01);
+
+        var bandPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[]
+        {
+            ThresholdUnit(HudUnitPrimitive.ArcBand, new HudColor(250, 204, 21), new()
+            {
+                ["radiusDeg"] = HudValue.FromNumber(10), ["thicknessDeg"] = HudValue.FromNumber(2),
+                ["startAngle"] = HudValue.FromNumber(0), ["sweepAngle"] = HudValue.FromNumber(180),
+                ["value"] = HudValue.FromNumber(50), ["min"] = HudValue.FromNumber(0), ["max"] = HudValue.FromNumber(100),
+                ["thresholds"] = HudValue.FromText("50:#00ff00:MID"), ["ticks"] = HudValue.FromText("0;100"),
+                ["showValue"] = HudValue.FromBool(true), ["valueFormat"] = HudValue.FromText("0"),
+                ["unit"] = HudValue.FromText("%"),
+            }),
+        }, fillCtx, bandPrims);
+        var bandTrack = bandPrims.FirstOrDefault(p => p.Kind == HudPrimKind.Arc && Math.Abs(p.SweepDeg - 180) < 0.01);
+        var bandFill = bandPrims.FirstOrDefault(p => p.Kind == HudPrimKind.Arc && Math.Abs(p.SweepDeg - 90) < 0.01);
+        Check("arcBand: track/fill bands are thick Arc prims and radial threshold/value readout exist",
+            bandTrack is not null && bandFill is not null
+            && Math.Abs(bandTrack.Width - 32) < 0.01 && Math.Abs(bandFill.Width - 32) < 0.01
+            && bandTrack.Color.A < 255 && bandFill.Color.R == 250 && bandFill.Color.B == 21
+            && bandPrims.Any(p => p.Kind == HudPrimKind.Line && p.Color.G > 200 && p.Color.R < 40
+                && Math.Abs(p.Points[0].X - 640) < 0.01 && Math.Abs(p.Points[0].Y - 502.08) < 0.05)
+            && bandPrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "50%" && p.Align == HudAlign.Center)
+            && bandPrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "MID"));
+
+        var crossPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[]
+        {
+            ThresholdUnit(HudUnitPrimitive.Cross, new HudColor(248, 113, 113), new()
+            {
+                ["sizeDeg"] = HudValue.FromNumber(2), ["style"] = HudValue.FromText("x"),
+                ["gapDeg"] = HudValue.FromNumber(0.5), ["lineWidth"] = HudValue.FromNumber(2),
+                ["showRing"] = HudValue.FromBool(true), ["ringRadiusDeg"] = HudValue.FromNumber(3),
+            }),
+        }, fillCtx, crossPrims);
+        var crossLines = crossPrims.Where(p => p.Kind == HudPrimKind.Line).ToList();
+        var crossRing = crossPrims.FirstOrDefault(p => p.Kind == HudPrimKind.Circle);
+        Check("cross: X = four gapped arms + ring; plus style = axis-aligned arms",
+            crossLines.Count == 4 && crossRing is not null && !crossRing.Filled
+            && Math.Abs(crossRing.Radius - 48) < 0.01
+            && crossLines.All(p => Math.Abs(p.Points[0].X - 640) > 1 || Math.Abs(p.Points[0].Y - 360) > 1)
+            && crossLines.Any(p => Math.Abs(p.Points[1].X - 672) < 0.01 && Math.Abs(p.Points[1].Y - 392) < 0.01));
+
         var shapeLayout = WtHud.Customization.HudDefaults.CreateLayout();
         shapeLayout.Modules["test.poly"] = WtHud.Customization.HudCustomModuleTemplates.Create("test.poly", "polyline");
         shapeLayout.Modules["test.tape"] = WtHud.Customization.HudCustomModuleTemplates.Create("test.tape", "tape");

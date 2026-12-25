@@ -2,6 +2,7 @@
 // Copyright (C) 2026 A-common-Chinese
 // This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
 
+using System.Globalization;
 using WtHud.Customization;
 using WtHud.Hud;
 
@@ -111,6 +112,15 @@ public sealed class HudPresentationLayer
                 break;
             case HudUnitPrimitive.PlaneArrow:
                 AddPlaneArrow(sink, renderUnit, context, x, y);
+                break;
+            case HudUnitPrimitive.Bar:
+                AddBar(sink, renderUnit, context, x, y);
+                break;
+            case HudUnitPrimitive.ArcBand:
+                AddArcBand(sink, renderUnit, context, x, y);
+                break;
+            case HudUnitPrimitive.Cross:
+                AddCross(sink, renderUnit, context, x, y);
                 break;
             case HudUnitPrimitive.Polyline:
                 AddPolyline(sink, renderUnit, context, x, y);
@@ -801,6 +811,280 @@ public sealed class HudPresentationLayer
             }
         }
         foreach (var prim in local) output.Add(prim);
+    }
+
+    // ---- Threshold bar / arc band / cross ------------------------------------------------
+    private static double ResolveValue(HudUnit unit, HudPresentationContext context, double fallback)
+    {
+        var value = UnitValue(unit, "value", fallback);
+        if (unit.Data.TryGetValue("valueExpression", out var valueExpr) && context.Eval is not null
+            && !string.IsNullOrWhiteSpace(valueExpr.AsText()))
+        {
+            try
+            {
+                value = HudExpression.CompileCached(valueExpr.AsText(), context.Eval.Variables?.Keys)
+                    .Evaluate(context.Eval).AsNumber();
+            }
+            catch (HudExpressionException) { }
+        }
+        return value;
+    }
+
+    private static bool UnitFlag(HudUnit unit, string key, bool fallback) =>
+        unit.Data.TryGetValue(key, out var value) ? value.AsBool() : fallback;
+
+    private static HudColor? OptionalColor(HudUnit unit, string key)
+    {
+        if (!unit.Data.TryGetValue(key, out var value)) return null;
+        var text = value.AsText();
+        if (string.IsNullOrWhiteSpace(text) || text.Equals("none", StringComparison.OrdinalIgnoreCase)
+            || text.Equals("transparent", StringComparison.OrdinalIgnoreCase)) return null;
+        return TryParseColor(text, out var color) ? color : null;
+    }
+
+    private static double UnitRatio(double value, double min, double max) =>
+        max <= min ? (value >= max ? 1 : 0) : Math.Clamp((value - min) / (max - min), 0, 1);
+
+    private static double ParseNumber(string text) =>
+        double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? value : double.NaN;
+
+    private static List<HudBarThreshold> ParseThresholds(string? text, double min, double max)
+    {
+        var list = new List<HudBarThreshold>();
+        if (string.IsNullOrWhiteSpace(text)) return list;
+        foreach (var raw in text.Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = raw.Split(':', StringSplitOptions.TrimEntries);
+            var value = ParseNumber(parts[0]);
+            if (double.IsNaN(value)) continue;
+            HudColor? color = parts.Length > 1 && TryParseColor(parts[1], out var parsed) ? parsed : null;
+            var label = parts.Length > 2 ? string.Join(":", parts.Skip(2)).Trim() : "";
+            list.Add(new HudBarThreshold(UnitRatio(value, min, max), color, label));
+        }
+        return list;
+    }
+
+    private static List<HudBarZone> ParseZones(string? text, double min, double max)
+    {
+        var list = new List<HudBarZone>();
+        if (string.IsNullOrWhiteSpace(text)) return list;
+        foreach (var raw in text.Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = raw.Split(':', StringSplitOptions.TrimEntries);
+            if (parts.Length < 2) continue;
+            var from = ParseNumber(parts[0]);
+            var to = ParseNumber(parts[1]);
+            if (double.IsNaN(from) || double.IsNaN(to)) continue;
+            HudColor? color = parts.Length > 2 && TryParseColor(parts[2], out var parsed) ? parsed : null;
+            double? alpha = null;
+            if (parts.Length > 3 && double.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out var a))
+                alpha = Math.Clamp(a, 0, 1);
+            list.Add(new HudBarZone(UnitRatio(from, min, max), UnitRatio(to, min, max), color, alpha));
+        }
+        return list;
+    }
+
+    private static List<HudBarTick> ParseTicks(string? text, double min, double max)
+    {
+        var list = new List<HudBarTick>();
+        if (string.IsNullOrWhiteSpace(text)) return list;
+        foreach (var raw in text.Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = raw.Split(':', 2, StringSplitOptions.TrimEntries);
+            var value = ParseNumber(parts[0]);
+            if (double.IsNaN(value)) continue;
+            var label = parts.Length > 1 ? parts[1].Trim() : "";
+            list.Add(new HudBarTick(UnitRatio(value, min, max), label));
+        }
+        return list;
+    }
+
+    private static HudBarTickSide ParseTickSide(string? text, HudBarTickSide fallback) =>
+        (text ?? "").Trim().ToLowerInvariant() switch
+        {
+            "inside" => HudBarTickSide.Inside,
+            "outside" => HudBarTickSide.Outside,
+            "both" => HudBarTickSide.Both,
+            _ => fallback,
+        };
+
+    private static bool FillFromEnd(string text) =>
+        text.Trim().ToLowerInvariant() is "end" or "top" or "right" or "reverse" or "true" or "1";
+
+    private static bool ValueAtMarker(string text) =>
+        !(text.Trim().ToLowerInvariant() is "end" or "fixed" or "max");
+
+    private static void AddBar(ICollection<HudPrim> output, HudUnit unit,
+                               HudPresentationContext context, double x, double y)
+    {
+        var px = context.PxPerDeg;
+        var scale = EffectiveScale(unit.Placement, context);
+        var vertical = !string.Equals(UnitText(unit, "orientation", "vertical"), "horizontal",
+            StringComparison.OrdinalIgnoreCase);
+        var lengthDeg = UnitValue(unit, "lengthDeg", vertical ? unit.Placement.HeightDeg : unit.Placement.WidthDeg);
+        if (lengthDeg <= 0) lengthDeg = 20;
+        var thicknessDeg = UnitValue(unit, "thicknessDeg", vertical ? unit.Placement.WidthDeg : unit.Placement.HeightDeg);
+        if (thicknessDeg <= 0) thicknessDeg = 1.6;
+        var min = UnitValue(unit, "min", 0);
+        var max = UnitValue(unit, "max", 100);
+        var lineWidth = UnitValue(unit, "lineWidth", context.LineWidth);
+        var fontScale = UnitValue(unit, "fontScale", 1.0) * scale;
+        var fillFromEnd = FillFromEnd(UnitText(unit, "fillFrom", "start"));
+
+        HudDraw.Bar(output, new HudBarSpec
+        {
+            Vertical = vertical,
+            CenterX = x,
+            CenterY = y,
+            LengthPx = Math.Max(0.1, lengthDeg * px * scale),
+            ThicknessPx = Math.Max(0.1, thicknessDeg * px * scale),
+            Value = ResolveValue(unit, context, 0),
+            Min = min,
+            Max = max,
+            FillFromEnd = fillFromEnd,
+            ShowFill = UnitFlag(unit, "showFill", true),
+            ShowTrack = UnitFlag(unit, "showTrack", true),
+            LineWidth = lineWidth,
+            Color = EffectiveColor(unit, context),
+            TrackColor = OptionalColor(unit, "trackColor"),
+            TrackAlpha = UnitValue(unit, "trackAlpha", 0),
+            BorderColor = OptionalColor(unit, "borderColor"),
+            FillColor = OptionalColor(unit, "fillColor"),
+            FillAlpha = UnitValue(unit, "fillAlpha", 1),
+            Thresholds = ParseThresholds(UnitText(unit, "thresholds", ""), min, max),
+            Zones = ParseZones(UnitText(unit, "zones", ""), min, max),
+            Ticks = ParseTicks(UnitText(unit, "ticks", ""), min, max),
+            ThresholdOvershootPx = UnitValue(unit, "thresholdOvershootDeg", 0.12) * px * scale,
+            ThresholdLineWidth = UnitValue(unit, "thresholdLineWidth", lineWidth * 1.15),
+            ThresholdFontSize = context.FontSize * fontScale * UnitValue(unit, "thresholdFontScale", 0.8),
+            ThresholdLabelGapPx = UnitValue(unit, "thresholdLabelGapDeg", 0.25) * px,
+            ThresholdColor = OptionalColor(unit, "thresholdColor"),
+            TickLenPx = UnitValue(unit, "tickLenDeg", 0.25) * px * scale,
+            TickSide = ParseTickSide(UnitText(unit, "tickSide", "both"), HudBarTickSide.Both),
+            TickLineWidth = UnitValue(unit, "tickLineWidth", lineWidth * 0.9),
+            TickFontSize = context.FontSize * fontScale * UnitValue(unit, "tickFontScale", 0.72),
+            TickColor = OptionalColor(unit, "tickColor"),
+            ShowValueMarker = UnitFlag(unit, "showValueMarker", true),
+            ValueMarkerColor = OptionalColor(unit, "valueMarkerColor"),
+            ValueMarkerWidth = UnitValue(unit, "valueMarkerWidth", lineWidth * 1.35),
+            ValueMarkerOvershootPx = UnitValue(unit, "valueMarkerOvershootDeg", 0.12) * px * scale,
+            ShowValue = UnitFlag(unit, "showValue", false),
+            ValueText = UnitText(unit, "valueText", ""),
+            ValueFormat = UnitText(unit, "valueFormat", "0"),
+            Unit = UnitText(unit, "unit", ""),
+            ValueFontSize = context.FontSize * fontScale * UnitValue(unit, "valueFontScale", 1.0),
+            ValueColor = OptionalColor(unit, "valueColor"),
+            ValueGapPx = UnitValue(unit, "valueGapDeg", 0.3) * px,
+            ValueAtMarker = ValueAtMarker(UnitText(unit, "valueAt", "marker")),
+            FontFamily = context.FontFamily,
+            ModuleId = unit.Source,
+            SlotId = unit.Id,
+        });
+    }
+
+    private static void AddArcBand(ICollection<HudPrim> output, HudUnit unit,
+                                   HudPresentationContext context, double x, double y)
+    {
+        var px = context.PxPerDeg;
+        var scale = EffectiveScale(unit.Placement, context);
+        var radiusDeg = UnitValue(unit, "radiusDeg", unit.Placement.WidthDeg > 0 ? unit.Placement.WidthDeg * 0.5 : 10);
+        var thicknessDeg = UnitValue(unit, "thicknessDeg", 1.2);
+        if (radiusDeg <= 0 || thicknessDeg <= 0) return;
+        var min = UnitValue(unit, "min", 0);
+        var max = UnitValue(unit, "max", 100);
+        var lineWidth = UnitValue(unit, "lineWidth", context.LineWidth);
+        var fontScale = UnitValue(unit, "fontScale", 1.0) * scale;
+
+        HudDraw.ArcBand(output, new HudArcBandSpec
+        {
+            CenterX = x,
+            CenterY = y,
+            RadiusPx = radiusDeg * px * scale,
+            ThicknessPx = Math.Max(0.5, thicknessDeg * px * scale),
+            StartDeg = UnitValue(unit, "startAngle", -90),
+            SweepDeg = UnitValue(unit, "sweepAngle", 360),
+            Value = ResolveValue(unit, context, 0),
+            Min = min,
+            Max = max,
+            FillFromEnd = FillFromEnd(UnitText(unit, "fillFrom", "start")),
+            ShowFill = UnitFlag(unit, "showFill", true),
+            ShowTrack = UnitFlag(unit, "showTrack", true),
+            LineWidth = lineWidth,
+            Color = EffectiveColor(unit, context),
+            TrackColor = OptionalColor(unit, "trackColor"),
+            TrackAlpha = UnitValue(unit, "trackAlpha", 0.22),
+            FillColor = OptionalColor(unit, "fillColor"),
+            FillAlpha = UnitValue(unit, "fillAlpha", 1),
+            Thresholds = ParseThresholds(UnitText(unit, "thresholds", ""), min, max),
+            Zones = ParseZones(UnitText(unit, "zones", ""), min, max),
+            Ticks = ParseTicks(UnitText(unit, "ticks", ""), min, max),
+            ZoneAlpha = UnitValue(unit, "zoneAlpha", 0.35),
+            ThresholdOvershootPx = UnitValue(unit, "thresholdOvershootDeg", 0.12) * px * scale,
+            ThresholdLineWidth = UnitValue(unit, "thresholdLineWidth", lineWidth * 1.15),
+            ThresholdFontSize = context.FontSize * fontScale * UnitValue(unit, "thresholdFontScale", 0.8),
+            ThresholdLabelGapPx = UnitValue(unit, "thresholdLabelGapDeg", 0.25) * px,
+            ThresholdColor = OptionalColor(unit, "thresholdColor"),
+            TickLenPx = UnitValue(unit, "tickLenDeg", 0.25) * px * scale,
+            TickSide = ParseTickSide(UnitText(unit, "tickSide", "outside"), HudBarTickSide.Outside),
+            TickLineWidth = UnitValue(unit, "tickLineWidth", lineWidth * 0.9),
+            TickFontSize = context.FontSize * fontScale * UnitValue(unit, "tickFontScale", 0.72),
+            TickColor = OptionalColor(unit, "tickColor"),
+            ShowValueMarker = UnitFlag(unit, "showValueMarker", true),
+            ValueMarkerColor = OptionalColor(unit, "valueMarkerColor"),
+            ValueMarkerWidth = UnitValue(unit, "valueMarkerWidth", lineWidth * 1.35),
+            ValueMarkerOvershootPx = UnitValue(unit, "valueMarkerOvershootDeg", 0.12) * px * scale,
+            ShowValue = UnitFlag(unit, "showValue", false),
+            ValueText = UnitText(unit, "valueText", ""),
+            ValueFormat = UnitText(unit, "valueFormat", "0"),
+            Unit = UnitText(unit, "unit", ""),
+            ValueFontSize = context.FontSize * fontScale * UnitValue(unit, "valueFontScale", 1.0),
+            ValueColor = OptionalColor(unit, "valueColor"),
+            ValueAtMarker = string.Equals(UnitText(unit, "valueAt", "center"), "marker", StringComparison.OrdinalIgnoreCase),
+            ValueGapPx = UnitValue(unit, "valueGapDeg", 0.3) * px,
+            FontFamily = context.FontFamily,
+            ModuleId = unit.Source,
+            SlotId = unit.Id,
+        });
+    }
+
+    private static void AddCross(ICollection<HudPrim> output, HudUnit unit,
+                                 HudPresentationContext context, double x, double y)
+    {
+        var px = context.PxPerDeg;
+        var scale = EffectiveScale(unit.Placement, context);
+        var sizeDeg = UnitValue(unit, "sizeDeg", unit.Placement.WidthDeg > 0 ? unit.Placement.WidthDeg * 0.5 : 1.2);
+        if (sizeDeg <= 0) sizeDeg = 1.2;
+        var style = UnitText(unit, "style", "x").Trim().ToLowerInvariant();
+        var rotation = UnitValue(unit, "rotationDeg", 0);
+        if (unit.Data.TryGetValue("rotationExpression", out var rotExpr) && context.Eval is not null
+            && !string.IsNullOrWhiteSpace(rotExpr.AsText()))
+        {
+            try
+            {
+                rotation = HudExpression.CompileCached(rotExpr.AsText(), context.Eval.Variables?.Keys)
+                    .Evaluate(context.Eval).AsNumber();
+            }
+            catch (HudExpressionException) { }
+        }
+        var lineWidth = UnitValue(unit, "lineWidth", context.LineWidth * 1.2);
+        var ring = UnitFlag(unit, "showRing", UnitFlag(unit, "ring", false));
+        var ringRadius = UnitValue(unit, "ringRadiusDeg", sizeDeg * 1.65);
+        HudDraw.Cross(output, new HudCrossSpec
+        {
+            CenterX = x,
+            CenterY = y,
+            HalfSizePx = sizeDeg * px * scale,
+            Plus = style is "plus" or "+" or "cross",
+            GapPx = UnitValue(unit, "gapDeg", 0) * px * scale,
+            RotationDeg = rotation,
+            LineWidth = lineWidth,
+            Color = EffectiveColor(unit, context),
+            ShowRing = ring,
+            RingRadiusPx = ringRadius * px * scale,
+            RingLineWidth = UnitValue(unit, "ringLineWidth", lineWidth * 0.85),
+            ModuleId = unit.Source,
+            SlotId = unit.Id,
+        });
     }
 
     private static void AddPolyline(ICollection<HudPrim> output, HudUnit unit,

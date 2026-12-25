@@ -65,6 +65,13 @@ public enum HudUnitPrimitive
     /// <summary>Flat arrow (cursor-dart shape) lying on a tilted 3D plane at the unit origin;
     /// direction/tilt/distance are in data; projected with HUD FOV perspective.</summary>
     PlaneArrow,
+    /// <summary>Hollow threshold bar: filled from min→value; optional zones, threshold lines,
+    /// ticks, value marker and readout (vertical or horizontal).</summary>
+    Bar,
+    /// <summary>Thick arc band with progress fill, threshold zones/marks and value marker.</summary>
+    ArcBand,
+    /// <summary>X or plus marker with optional centre gap and ring (warning X / reticle).</summary>
+    Cross,
 }
 
 /// <summary>Placement is screen-space for now; layout groups can adapt it later.</summary>

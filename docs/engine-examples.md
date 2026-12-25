@@ -18,6 +18,7 @@ examples/
   showcase/
     hud-units.json
     hud-variables.json
+  threshold-bars/hud-units.json
   README.md
 ```
 
@@ -32,6 +33,8 @@ examples/
   legacy-parity tape is `EngineLegacyTapeFeature` in the runtime.
 - `showcase`: a complete editable sample using every current engine primitive plus user
   variables/expressions and animation, suitable as a starting point for a custom HUD.
+- `threshold-bars`: the threshold primitives: hollow vertical/horizontal `Bar`, thick
+  `ArcBand` gauge, and `Cross` warning marker (see `guide.md` 4.4).
 
 ## Old HUD on the engine
 

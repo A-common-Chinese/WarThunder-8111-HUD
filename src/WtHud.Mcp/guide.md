@@ -136,7 +136,7 @@
 }
 ```
 
-图元 `primitive` 可用：`Text`、`Line`、`Polyline`、`Box`、`Bracket`、`Marker`、`Circle`、`Arc`、`ArcTape`、`RingTape`、`Tape`、`Gauge`、`Group`。
+图元 `primitive` 可用：`Text`、`Line`、`Polyline`、`Box`、`Bracket`、`Marker`、`Circle`、`Arc`、`ArcTape`、`RingTape`、`Tape`、`Gauge`、`Group`、`PlaneArrow`、`Bar`、`ArcBand`、`Cross`。
 角色 `role`：`Decoration`、`Marker`、`Guidance`、`Readout`、`Status`、`Alert`。
 `placement.anchor` 可用：`TopLeft`、`TopCenter`、`TopRight`、`MiddleLeft`、`Center`、`MiddleRight`、`BottomLeft`、`BottomCenter`、`BottomRight`。
 `data` 的值必须是**字符串**（数字也写成 `"12.5"`）；`color` 是 `#RRGGBB` 或 `#AARRGGBB`（省略则用主题色）。
@@ -309,6 +309,77 @@
 - 数据仍是普通双 `RingTape` 单元，可继续和 `Arc` / `Tape` / `Text` 等组合；`selftest` 的 `ringLadder:` 断言覆盖镜像、强调簇、保存往返。
 
 > **填充面（`filled`）**：`Circle`、`Box`、闭合的 `Polyline` 设置 `filled: "true"` 后渲染为实心面（同一颜色/透明度，无描边）。当前是 fill-only；要“填充+描边”请放两个 unit：底层 `filled:true`，上层同几何 `filled:false`（可换/同色）。`Polyline` 的 `closed:false` 即使 `filled:true` 也不会填充（仍为折线）。`Line`/`Arc` 不支持填充。旧自定义图元 `circle` / `box` / 闭合 `polyline` 也有 `filled` 参数（1/0）。`HudDraw.Tape` 的中心指针三角形本来就是 `Filled=true`，现在会显示为实心。
+
+### 4.4 阈值图元：`Bar` / `ArcBand` / `Cross`（post-rc.4）
+
+参考 VoidMei `MarkedGauge`（阈值条带）与 wp8f miniHUD / 圆弧带 / 告警 X 新增，全部由现有 Line/Polyline/Arc/Text 组合，支持 preview、编辑器、动画、glow。data 的数组类字段用 `;` 分隔，颜色用 `#RRGGBB` 或 `#AARRGGBB`（alpha 在前）；阈值/zones/ticks 的数值都是**显示单位**（与 min/max 同一单位）。
+
+**`Bar` 阈值条带** — 竖条或横条，**默认内部空心只描边**，值从 min 端按比例填充；可叠阈值线/颜色区间/刻度/当前值标线/读数：
+
+```json
+{
+  "id": "my.iasbar", "source": "my", "role": "Readout", "primitive": "Bar",
+  "placement": { "anchor": "MiddleLeft", "offsetXDeg": 10, "offsetYDeg": -4 },
+  "color": "#78DC96",
+  "data": {
+    "orientation": "vertical", "lengthDeg": "17", "thicknessDeg": "1.5",
+    "valueExpression": "ias", "min": "0", "max": "1000",
+    "zones": "900:1000:#EF4444:0.28",
+    "thresholds": "700:#FACC15:700;900:#EF4444:900",
+    "ticks": "0;250;500;750;1000", "tickSide": "outside",
+    "showValue": "true", "valueFormat": "0", "unit": "KM/H", "valueAt": "marker"
+  }
+}
+```
+
+| 键 | 说明 | 默认 |
+|---|---|---|
+| `orientation` | `vertical`（下→上）/ `horizontal`（左→右） | vertical |
+| `lengthDeg` / `thicknessDeg` | 沿值轴长度 / 垂直粗细（度） | placement 高/宽，兜底 20 / 1.6 |
+| `valueExpression` \| `value` | 当前值表达式 / 字面量 | 0 |
+| `min` / `max` | 值域 | 0 / 100 |
+| `fillFrom` | `start`（下/左）/ `end`（上/右） | start |
+| `showFill` / `fillColor` / `fillAlpha` | 填充开关/颜色/透明度 | true / 主题色 / 1 |
+| `showTrack` / `borderColor` / `lineWidth` | 空心轨道描边；`showTrack=false` 不画轨道 | true / 主题色 / 1.4 |
+| `trackColor` / `trackAlpha` | 给空心轨道加底色（默认无填充=空心） | 无 / 0 |
+| `thresholds` | `值[:#颜色[:标签]];...` 全宽阈值线 + 外侧标签 | 无 |
+| `zones` | `from:to[:#颜色[:alpha]];...` 区间色带（叠在填充上） | 无 |
+| `ticks` / `tickSide` / `tickLenDeg` | 刻度 `值[:标签];...`；`both|outside|inside` | 无 / both / 0.25 |
+| `showValueMarker` / `valueMarkerColor` / `valueMarkerWidth` | 当前值分隔线 | true / 填充色 / 1.35×线宽 |
+| `showValue` / `valueFormat` / `unit` / `valueAt` | 读数；`valueAt=marker` 跟随液面，`end` 固定在最大值端 | false / 0 / 空 / marker |
+| `thresholdColor` / `thresholdLineWidth` / `thresholdFontScale` / `thresholdLabelGapDeg` | 阈值线/标签样式（单条颜色可在 `thresholds` 内覆盖） | 主题色 / 1.15× / 0.8 / 0.25 |
+| `tickColor` / `tickLineWidth` / `tickFontScale` | 刻度样式 | 主题色 / 0.9× / 0.72 |
+| `valueColor` / `valueFontScale` / `valueGapDeg` | 读数颜色/字号/间距 | 填充色 / 1.0 / 0.3 |
+| `fontScale` / `color` / `colorExpression` / `opacity` / `glow*` | 同其它图元（`colorExpression` 可让整条随告警变色） | — |
+
+**`ArcBand` 阈值弧带** — 有厚度的弧带（不是细 `Arc`，也不是 `Gauge` 指针表）：轨道 → 进度填充 → zones → ticks → 阈值径向线 → 当前值径向线 → 读数。`startAngle=0` 在右、`90` 在下、`-90` 在上；`sweepAngle` 正=顺时针，可负；`360` 画整圈。
+
+```json
+{
+  "primitive": "ArcBand", "color": "#FACC15",
+  "placement": { "anchor": "MiddleRight", "offsetXDeg": -14, "offsetYDeg": -2 },
+  "data": {
+    "radiusDeg": "7.5", "thicknessDeg": "1.3", "startAngle": "135", "sweepAngle": "270",
+    "valueExpression": "aoa", "min": "0", "max": "30",
+    "zones": "24:30:#EF4444:0.32", "thresholds": "24:#FACC15:24;28:#EF4444:28",
+    "ticks": "0;10;20;30", "showValue": "true", "valueFormat": "0.0", "unit": "°", "valueAt": "center"
+  }
+}
+```
+
+键：`radiusDeg`、`thicknessDeg`、`startAngle`、`sweepAngle`、`valueExpression`/`value`、`min`/`max`、`fillFrom`、`showFill`/`fillColor`/`fillAlpha`、`showTrack`/`trackColor`/`trackAlpha`、`thresholds`/`zones`/`ticks`（格式同上）、`zoneAlpha`、`thresholdOvershootDeg`、`thresholdLineWidth`、`thresholdFontScale`、`thresholdLabelGapDeg`、`thresholdColor`、`tickLenDeg`、`tickSide`（默认 outside）、`tickLineWidth`、`tickFontScale`、`tickColor`、`showValueMarker`、`valueMarkerColor`、`valueMarkerWidth`、`valueMarkerOvershootDeg`、`showValue`、`valueFormat`、`unit`、`valueAt`（`center` 默认 / `marker`）、`valueFontScale`、`valueColor`、`valueGapDeg`、`fontScale`、`color`/`colorExpression`/`opacity`/`glow*`。
+
+**`Cross` 十字 / 告警 X** — 4 条臂组成的 X 或 +，可留中心空隙、旋转、外加圆环；适合 wp8f 式告警 X、VoidMei 准星/十字。配合 `animationId`（blink/pulse）即可闪烁。
+
+```json
+{ "primitive": "Cross", "color": "#F87171", "role": "Alert",
+  "placement": { "anchor": "BottomRight", "offsetXDeg": -10, "offsetYDeg": -10 },
+  "data": { "style": "x", "sizeDeg": "1.1", "gapDeg": "0.12", "lineWidth": "2.0", "showRing": "true", "ringRadiusDeg": "1.9" } }
+```
+
+键：`sizeDeg`（半臂长，度）、`style`（`x` 默认 / `plus`）、`gapDeg`（中心空隙）、`rotationDeg` / `rotationExpression`、`lineWidth`、`showRing`（或 `ring`）、`ringRadiusDeg`、`ringLineWidth`、`color`/`colorExpression`/`opacity`/`glow*`。
+模板：`WtHud.exe engineexamples <dir>` 的 `threshold-bars/` 是三者完整样例；编辑器单位图元下拉已自动包含 `Bar`/`ArcBand`/`Cross`。
+限制：三者是引擎图元，旧 `WTHUD_ENGINE_HUD=0` / legacy 渲染路径不实现（转换时退化为 Text）；glow 只作用在线/描边/弧上，不作用于填充面。
 
 ## 5. 字段与表达式
 
