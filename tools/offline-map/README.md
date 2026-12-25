@@ -156,3 +156,4 @@ dotnet publish tools\offline-map\WtHud.OfflineMap.csproj -c Release -r win-x64 -
 ```
 
 本目录不是 `WtHud.sln` 的成员；`scripts\build-release.ps1` 不会自动打包它（由下一版的可选模块发布步骤单独 zip，与本体包并列）。
+- **手动选择保护（2026-12-26）**：若当前 live 布局已属于另一张已学地图，手动 `terrain_map` / `offline-map.json map` 选择**不会被记住**（日志 `manual map 'X' NOT remembered: current layout matches learned map 'Y'`），避免旧手动覆盖留在另一张图时把新图指纹污染到旧 map（曾导致切图后 auto 误选 air_afghan）；请选 `air_grand_canyon` 或恢复自动识别。布局未知时仍允许手动教学新图/新模式。
