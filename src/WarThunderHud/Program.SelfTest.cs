@@ -75,6 +75,42 @@ public static partial class Program
             });
         }
         Check("estimated pitch respects forced sign", estAtt.PitchDeg < -1);
+        // EST bank fusion: Wx drives short-term roll; a steady heading + Ny~1 level gate must
+        // recover even from a >90 deg drift (the old |bank|<88 gate trapped post-loop errors).
+        var hFusion = new WtHud.Telemetry.AttitudeFusion();
+        WtHud.Telemetry.AttitudeSolution hAtt = default;
+        for (int i = 0; i < 30; i++)
+            hAtt = hFusion.Update(new WtHud.Telemetry.TelemetrySnapshot
+            {
+                Valid = true, InFlight = true, VehicleType = "est_fusion_heading",
+                HasHeading = true, HeadingDeg = 90, TasKmh = 900, VyMs = 0, NyG = 1.0, RollRateDegS = 100,
+                ElapsedSeconds = i * 0.04,
+            });
+        bool hRollBuilt = Math.Abs(hAtt.BankDeg) > 90;
+        for (int i = 30; i < 280; i++)
+            hAtt = hFusion.Update(new WtHud.Telemetry.TelemetrySnapshot
+            {
+                Valid = true, InFlight = true, VehicleType = "est_fusion_heading",
+                HasHeading = true, HeadingDeg = 90, TasKmh = 900, VyMs = 0, NyG = 1.0, RollRateDegS = 0,
+                ElapsedSeconds = i * 0.04,
+            });
+        Check("EST heading fusion: Wx integrates bank and level gate recovers from >90 drift",
+            hRollBuilt && Math.Abs(hAtt.BankDeg) < 2.0 && hAtt.Source == AttitudeSource.Estimated);
+
+        var tFusion = new WtHud.Telemetry.AttitudeFusion();
+        WtHud.Telemetry.AttitudeSolution tAtt = default;
+        for (int i = 0; i < 250; i++)
+        {
+            double ht = i * 0.04;
+            tAtt = tFusion.Update(new WtHud.Telemetry.TelemetrySnapshot
+            {
+                Valid = true, InFlight = true, VehicleType = "est_fusion_turn",
+                HasHeading = true, HeadingDeg = 90 + 3.0 * ht, TasKmh = 900, VyMs = 0, AoaDeg = 2.0, NyG = 1.55,
+                RollRateDegS = 0, ElapsedSeconds = ht,
+            });
+        }
+        Check("EST heading fusion: steady 3 deg/s turn converges to ~53 deg bank",
+            Math.Abs(tAtt.BankDeg - 53.2) < 4.0 && tAtt.Source == AttitudeSource.Estimated);
         Check("pitch sign vote decides before reset", pitchFusion.SignDecided);
         pitchFusion.ResetPitchSignDetection();
         Check("pitch sign reset starts a new vote", !pitchFusion.SignDecided);

@@ -434,7 +434,7 @@ MCP 本身**不调用模型、不保存 API Key、不联网**；多模态识别�
 
 - **双机型适配**：
   - 有原生地平仪（`aviahorizon_pitch` / `aviahorizon_roll`）→ **原生数据直通**，标注 `AHRS GAME`
-  - 顶级喷气无姿态数据 → 合成姿态（`俯仰 = 航迹角 + AoA`，坡度由转弯率给出），标注 `AHRS EST`
+  - 顶级喷气无姿态数据 → 合成姿态：`俯仰 = 航迹角 + AoA`；坡度以 `Wx` 滚转率积分为主，航向转弯率/Ny/平直恢复门控校正融合（2026-12-25 实装），标注 `AHRS EST`
 - 面向 17–25 Hz 的接口做了**变化才提交**渲染（4K 下约 15 次/秒合成，CPU ≈ 15% 单核）
 - 全部参数可现场热键标定并保存到 `hud-config.json`（exe 同目录）
 
@@ -586,8 +586,8 @@ dotnet publish src/WarThunderHud/WarThunderHud.csproj -c Release -r win-x64 `
 
 已知限制：
 
-- **顶级喷气无原生姿态**：俯仰/坡度靠 `航迹角 + AoA` 与转弯率合成，稳态可用、剧烈机动有偏差，HUD 会标注 `AHRS EST`
-- **少数机型（如阵风 C）连航向都没有**：坡度改用滚转速率积分（停止滚转后缓慢回平），
+- **顶级喷气无原生姿态**：俯仰 = `航迹角 + AoA`；坡度 = **Wx 滚转率积分（高频跟手）+ 航向转弯率 / Ny / 平直恢复门控校正（低频绝对参考，τ=1.2 s）**，HUD 标注 `AHRS EST`。用 Su-30MKK 原生姿态试飞离线对照（38,771 样本/748 s 的激烈机动）：RMSE 21.1° / MAE 8.1°，旧转弯率 EST 为 28.3° / 12.3°；平直段 2.9° / 0.9°。**连续筋斗/倒飞/低能量大迎角仍有偏差**（`Wx` 不能完整反映大迎角时的坡度变化，8111 也无俯仰/偏航角速率或横向加速度）。
+- **无航向机型（F-35/J-35、阵风 C 等）**：保留原有 Wx 滚转率积分 + 稳态 Ny 锚定 + 缓慢回平（停止滚转后约 4 s 回平）；导航用地图航迹兜底，
   导航方位改用地图位置推算的航迹（COG）；航迹不可用时只显示机场距离
 - **原生姿态是座舱陀螺仪读数**：`AHRS GAME` 机型按游戏数据直通显示，极端姿态下与真实姿态可能有偏差（这是仪表本身的特性）
 - 接口更新率约 17–25 Hz（游戏侧节流），HUD 用预测/插值补偿但仍有轻微滞后
@@ -1096,11 +1096,16 @@ Other CLI modes: `overlay`, `probe`, `selftest`, `fusiontest`, `preview out.png`
 
 Known limitations:
 
-- **Top-tier jets expose no native attitude**: pitch and bank are synthesised from flight-path
-  angle + AoA and turn rate — fine in steady flight, less accurate in hard manoeuvres (marked
-  `AHRS EST`)
-- **A few aircraft (e.g. Rafale C) have no heading at all**: bank falls back to roll-rate
-  integration, navigation uses course over ground derived from map positions
+- **Top-tier jets expose no native attitude**: pitch = flight-path angle + AoA; bank is a fusion of
+  Wx roll-rate integration (fast) with gated heading-turn / Ny / level-recovery corrections
+  (slow absolute reference, tau = 1.2 s), marked `AHRS EST`. Against a Su-30MKK native-attitude
+  test flight (38,771 samples / 748 s of aggressive aerobatics): RMSE 21.1 deg / MAE 8.1 deg vs
+  28.3 / 12.3 for the old turn-rate EST; level flight 2.9 / 0.9. Continuous loops, inverted flight
+  and low-energy high-AoA manoeuvres still show errors (Wx alone cannot reconstruct bank rate
+  there, and 8111 exposes no pitch/yaw rate or lateral acceleration).
+- **Aircraft without heading (F-35/J-35, Rafale C, ...)**: keep the original Wx roll-rate
+  integration + steady-turn Ny anchor + gentle level decay (about 4 s); navigation falls back to
+  course over ground derived from map positions
 - Native attitude is the cockpit gyro reading, passed through as-is on `AHRS GAME` aircraft
 - The API updates at roughly 17–25 Hz; extrapolation hides part of the stepping but some lag
   remains
