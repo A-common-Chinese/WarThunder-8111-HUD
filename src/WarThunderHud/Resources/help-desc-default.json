@@ -93,8 +93,8 @@
     "en": "Pitch zero: calibrates the HUD pitch line onto the real horizon."
   },
   "row.hole": {
-    "zh": "光标洞半径：屏幕中心透明圆孔半径，越小越不遮挡飞行矢量。",
-    "en": "Cursor hole radius: transparent circle at screen centre; smaller hides less of the FPM."
+    "zh": "光标洞半径：屏幕中心透明圆孔半径，越小越不遮挡飞行矢量（默认 8 px）。",
+    "en": "Cursor hole radius: transparent circle at screen centre; smaller hides less of the FPM; default 8 px."
   },
   "row.tapeRadar": {
     "zh": "雷达高度带：机型支持时高度带优先显示雷达高度。",
@@ -157,8 +157,8 @@
     "en": "Altitude and distance unit: metres/km or feet/NM. Display and input only. Below 1 NM it shows feet, above it NM - same convention as a real cockpit."
   },
   "row.hideCockpit": {
-    "zh": "座舱隐藏：进入座舱视角时自动隐藏 HUD。",
-    "en": "Hide in cockpit: hide the HUD in the cockpit view."
+    "zh": "座舱隐藏：进入座舱视角时自动隐藏 HUD（默认开启）。",
+    "en": "Hide in cockpit: hide the HUD in the cockpit view; default on."
   },
   "row.hideNose": {
     "zh": "机头视角隐藏：在机头/瞄准视角隐藏 HUD。",
@@ -197,8 +197,8 @@
     "en": "AoA warning: highlight the AoA readout above this angle."
   },
   "row.bingo": {
-    "zh": "低油量时间：剩余续航低于该秒数时显示 BINGO。",
-    "en": "Bingo time: remaining endurance below this value raises BINGO."
+    "zh": "低油量时间：剩余续航低于该秒数时显示 BINGO。默认 60。",
+    "en": "Bingo time: remaining endurance below this value raises BINGO. Default 60."
   },
   "row.endurance": {
     "zh": "续航标定：把估算续航对齐游戏读数。",
@@ -461,8 +461,8 @@
     "en": "PULL UP lead time in seconds: the alert fires when time-to-impact at the current sink rate drops below it. Default 5 s, range 1.5-10. Larger warns earlier and chatters during low-level manoeuvring."
   },
   "row.sinkRate": {
-    "zh": "下降率告警阈值（m/s），下降率超过它就报。默认 40。只影响告警，不改任何飞控行为。",
-    "en": "Sink rate alert threshold in m/s; fires when the descent rate exceeds it. Default 40. Alerting only - nothing is flown differently."
+    "zh": "下降率告警阈值（m/s），下降率超过它就报。默认 200。只影响告警，不改任何飞控行为。",
+    "en": "Sink rate alert threshold in m/s; fires when the descent rate exceeds it. Default 200. Alerting only - nothing is flown differently."
   },
   "row.keyHoldHide": {
     "zh": "长按隐藏 HUD 的键：按住临时隐藏（例如想看清目标），松开恢复。默认 U。",

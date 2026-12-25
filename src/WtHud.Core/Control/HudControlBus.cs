@@ -128,7 +128,11 @@ public static class HudControlBus
                 var bus = JsonSerializer.Deserialize<HudBusFile>(File.ReadAllText(path), Opts) ?? new HudBusFile();
                 Normalize(bus);
                 ApplyOfficialLayout(bus);
-                lock (Gate) { _cache = bus; _cacheDir = dataDir; _cacheStamp = stamp; }
+                if (ApplyRevisedDefaults(bus))
+                {
+                    try { Save(bus, dataDir); } catch (Exception ex) { Log.Warn("hud-bus.json 新默认值写入失败", ("error", ex.Message)); }
+                }
+                lock (Gate) { _cache = bus; _cacheDir = dataDir; _cacheStamp = Stamp(path); }
                 return bus;
             }
             catch (Exception ex)
@@ -138,6 +142,7 @@ public static class HudControlBus
         }
         var migrated = Migrate(dataDir, out var hadOld);
         ApplyOfficialLayout(migrated);
+        ApplyRevisedDefaults(migrated);
         lock (Gate) { _cache = migrated; _cacheDir = dataDir; _cacheStamp = ""; }
         if (hadOld || File.Exists(path))
         {
@@ -150,6 +155,45 @@ public static class HudControlBus
     {
         try { var fi = new FileInfo(path); return fi.Length + ":" + fi.LastWriteTimeUtc.Ticks; }
         catch { return ""; }
+    }
+
+    /// <summary>
+    /// Post-rc.4 default revisions (from hands-on tuning): these four values became defaults.
+    /// Existing buses keep user-customised values; only a value that still equals the old default
+    /// adopts the new default, and the stored default is updated.
+    /// </summary>
+    private static bool ApplyRevisedDefaults(HudBusFile bus)
+    {
+        var changed = false;
+        void RevNumber(string id, string settingsKey, double oldDefault, double newDefault)
+        {
+            if (!bus.Controls.TryGetValue(id, out var c)) return;
+            bool old = c.Default is JsonValue dv && dv.TryGetValue<double>(out var d) && Math.Abs(d - oldDefault) < 1e-9;
+            if (!old) return;
+            c.Default = JsonValue.Create(newDefault);
+            bool valueOld = c.Value is JsonValue vv && vv.TryGetValue<double>(out var v) && Math.Abs(v - oldDefault) < 1e-9;
+            if (valueOld) c.Value = JsonValue.Create(newDefault);
+            if (bus.Settings is not null && bus.Settings.ContainsKey(settingsKey))
+                bus.Settings[settingsKey] = JsonValue.Create(newDefault);
+            changed = true;
+        }
+        void RevBool(string id, string settingsKey, bool oldDefault, bool newDefault)
+        {
+            if (!bus.Controls.TryGetValue(id, out var c)) return;
+            bool old = c.Default is JsonValue dv && dv.TryGetValue<bool>(out var d) && d == oldDefault;
+            if (!old) return;
+            c.Default = JsonValue.Create(newDefault);
+            bool valueOld = c.Value is JsonValue vv && vv.TryGetValue<bool>(out var v) && v == oldDefault;
+            if (valueOld) c.Value = JsonValue.Create(newDefault);
+            if (bus.Settings is not null && bus.Settings.ContainsKey(settingsKey))
+                bus.Settings[settingsKey] = JsonValue.Create(newDefault);
+            changed = true;
+        }
+        RevNumber("bingo_fuel_seconds", "bingoFuelSeconds", 180, 60);
+        RevNumber("sink_rate_ms", "sinkRateMs", 40, 200);
+        RevNumber("cursor_hole_half_px", "cursorHoleHalfPx", 16, 8);
+        RevBool("hide_in_cockpit", "hideInCockpit", false, true);
+        return changed;
     }
 
     public static void Save(HudBusFile bus, string? dataDir = null)

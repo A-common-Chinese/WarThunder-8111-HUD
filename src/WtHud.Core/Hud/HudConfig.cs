@@ -226,7 +226,7 @@ public sealed class HudConfig
     [JsonPropertyName("friendlySpaaKm")] public double FriendlySpaaKm { get; set; } = 60;
 
     /// <summary>Endurance below this (seconds) blinks the BINGO fuel warning.</summary>
-    [JsonPropertyName("bingoFuelSeconds")] public double BingoFuelSeconds { get; set; } = 180;
+    [JsonPropertyName("bingoFuelSeconds")] public double BingoFuelSeconds { get; set; } = 60;
 
     /// <summary>Sign of the lateral flight-path offset: -1 mirrors the AoS-based marker.</summary>
     [JsonPropertyName("fpmAosSign")] public int FpmAosSign { get; set; } = -1;
@@ -593,7 +593,7 @@ public sealed class HudConfig
     [JsonPropertyName("cursorHoleOffsetX")] public int CursorHoleOffsetX { get; set; }
     [JsonPropertyName("cursorHoleOffsetY")] public int CursorHoleOffsetY { get; set; }
 
-    [JsonPropertyName("cursorHoleHalfPx")] public int CursorHoleHalfPx { get; set; } = 16;   // 32 px hole: hides the game cursor, keeps the FPM ring visible
+    [JsonPropertyName("cursorHoleHalfPx")] public int CursorHoleHalfPx { get; set; } = 8;   // 16 px hole (rc.4+ default): hides the game cursor, keeps the FPM ring visible
 
     /// <summary>Mach number above which the speed readout turns red (manual mode).</summary>
     [JsonPropertyName("overspeedMach")] public double OverspeedMach { get; set; } = 1.80;
@@ -602,7 +602,7 @@ public sealed class HudConfig
     [JsonPropertyName("overspeedKmh")] public double OverspeedKmh { get; set; } = 1400;
 
     /// <summary>下降率告警阈值（m/s，正值；0 = 用内置默认 40）。机型可单独覆盖。</summary>
-    [JsonPropertyName("sinkRateMs")] public double SinkRateMs { get; set; } = 40;
+    [JsonPropertyName("sinkRateMs")] public double SinkRateMs { get; set; } = 200;
 
     /// <summary>PULL UP 提前量（秒；TTI 小于该值触发；默认 5，0 = 用内置默认）。机型可覆盖。</summary>
     [JsonPropertyName("pullUpTtiS")] public double PullUpTtiS { get; set; } = 5.0;
@@ -614,7 +614,7 @@ public sealed class HudConfig
     [JsonPropertyName("playerName")] public string PlayerName { get; set; } = "";
 
     /// <summary>Hide the HUD while the cockpit view is active.</summary>
-    [JsonPropertyName("hideInCockpit")] public bool HideInCockpit { get; set; } = false;
+    [JsonPropertyName("hideInCockpit")] public bool HideInCockpit { get; set; } = true;
 
     /// <summary>Hide the HUD in the nose / gunner view (V twice). Off by default.</summary>
     [JsonPropertyName("hideInNose")] public bool HideInNose { get; set; }

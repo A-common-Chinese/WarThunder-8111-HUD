@@ -526,13 +526,13 @@ MCP 本身**不调用模型、不保存 API Key、不联网**；多模态识别�
 | `extrapolate` | 速度/高度预测（默认关） | false |
 | `hudVisible` | HUD 总开关 | true |
 | `showPitchLadder` / `showFpm` | 显示俯仰梯 / 飞行矢量 | true / true |
-| `hideInCockpit` / `hideInNose` / `hideInThird` | 座舱 / 机头 / **第三人称**隐藏 | false / false / false |
+| `hideInCockpit` / `hideInNose` / `hideInThird` | 座舱 / 机头 / **第三人称**隐藏 | true / false / false |
 | `viewThirdEnabled` / `viewCockpitEnabled` / `viewNoseEnabled` | 启用第三人称 / 座舱 / 机头视角（WtHud 的 V 循环与直键；仿 `podViewEnabled` 的视角开关；新游戏可自定义 V 键视角，按实际开启的视角设置） | true / true / true |
 | `hideOnGround` / `groundHideSpeedKmh` / `groundHideDelayMs` | 地面隐藏 / 判定速度 / 延迟 | true / 5 / 500 |
 | `tapeRadarAltitude` | 高度带优先显示雷达高度（机型支持时） | true |
-| `cursorHoleHalfPx` | 光标洞半径（px，0 = 关闭） | 16 |
+| `cursorHoleHalfPx` | 光标洞半径（px，0 = 关闭） | 8 |
 | `overspeedKmh` / `overspeedMach` | 超速阈值（IAS，机型无 `vne` 时使用 / 马赫阈值）；**两者同时判断** | 1400 / 1.80 |
-| `sinkRateMs` | 下降率告警阈值（m/s） | 40 |
+| `sinkRateMs` | 下降率告警阈值（m/s） | 200 |
 | `pullUpTtiS` | PULL UP 提前量（秒，距撞地时间小于它即告警） | 5.0 |
 | `splashEnabled` / `playerName` | 击杀播报开关 / 自己游戏昵称（用于判断「自己击落」） | true / `""` |
 | `formationAssist` / `formationOnly` | 编队辅助 / 编队模式（只留三个读数） | false / false |
@@ -548,7 +548,7 @@ MCP 本身**不调用模型、不保存 API Key、不联网**；多模态识别�
 | `rollCouplingMode` | 坡度耦合方式：`auto` **按当前视角**（座舱/机头 → 开，第三人称/导引头/吊舱 → 关）/ `on` 全开 / `off` 全关 | auto |
 | `pitchSign` | 原生俯仰符号（0=自动判定，±1=强制） | 0 |
 | `aoaWarnDeg` | AOA 告警阈值（度） | 18 |
-| `bingoFuelSeconds` | BINGO 油量阈值（秒） | 180 |
+| `bingoFuelSeconds` | BINGO 油量阈值（秒） | 60 |
 | `enduranceScale` | 续航标定系数（对齐游戏读数） | 1.30 |
 | `mapYFlip` / `edgeMarginFraction` | 地图 Y 轴翻转 / 边界告警范围 | true / 0.06 |
 | `viewKey` `zoomKey` `mapKey` `scoreboardKey` `holdHideKey` `resetKey` `settingsKey` `pitchZeroKey` `bankFlipKey` `bodyFixedKey` `showKey` `exitKey` `saveKey` `cursorHoleKey` | 全部可自定义键位 | 见上表 |
@@ -1048,7 +1048,7 @@ input, and busy hotkeys are reported in the log.
 See the table in the Chinese section above for every field; the file is written next to the
 executable and can also be edited from the MFD panel. Notables added in v0.3.x:
 
-- `sinkRateMs` — sink-rate alert threshold (m/s, default 40)
+- `sinkRateMs` — sink-rate alert threshold (m/s, default 200)
 - `pullUpTtiS` — PULL UP lead time in seconds (default 5.0)
 - `splashEnabled` / `playerName` — kill banner toggle / your in-game name
 - `formationAssist` / `formationOnly` — formation assist / formation-only display

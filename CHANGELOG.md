@@ -1,3 +1,11 @@
+### 默认值修订（post-rc.4）：低油量 / 下降率告警 / 光标洞 / 座舱隐藏
+
+- 依据实机体验，把四个全局默认值改为：**`bingoFuelSeconds 180 → 60`**、**`sinkRateMs 40 → 200`**、**`cursorHoleHalfPx 16 → 8`**、**`hideInCockpit false → true`**。
+- 代码：`HudConfig` 属性初始值更新（影响新安装/重置默认）；`HudControlBus.ApplyRevisedDefaults` 在加载/迁移旧 `hud-bus.json` 时更新这四项的 `default`；**值仍等于旧默认的未改用户自动采用新默认，已自定义的值保留**（实测：旧默认全部采用新值；`sink_rate_ms` 自定义 500 时保持 500、default 更新为 200）。
+- 当前 `wt-hud-test\data`：四项的值与 `default` 均为新默认；`hud-config.json` 同步；旧 `hud-config` 里被改过的值不再回写覆盖 bus。
+- 帮助/文档：`help-desc-default.json` / `help-desc.json`（下降率“默认 200”、BINGO 默认 60、光标洞默认 8 px、座舱隐藏默认开启）；README 配置表；FFR README 的 bingo 180→60；英文 README 的 default 40→200。
+- 验证：`selftest` 922 PASS；迁移测试通过。**注意：已发布的 rc.4 Release 资产仍带旧默认值**（tag/资产未重切）；本改动进入后续构建/下一版。
+
 # WtHud 1.0.0-rc.4（Pre-release，2026-12-23）
 
 1.0.0 的第四个预发布版，在 rc.3 基础上汇总了 post-rc.3 的改动：**POI 方向指示器**（布局1/布局2/FFR-31MR/D）、**雪风 FFR-31MR/D 更名与样式调整**（POI 走主题 token、IAS/ALT 透明底、Mach/RALT、HDG、燃油表对称）、**可选离线地形伴生程序 OfflineMap + TerrainKit 首次向导 + 增量 MFD「地形地图」选择菜单**（指纹学习自动选图，修复“晚一局”）、**布局1 敌方机场/滚转指针+读数/RETURN 居中/经典字体基准**、**hudFps 与视角开关**，以及编辑器裸名显示、MCP 插件 rc.4。
