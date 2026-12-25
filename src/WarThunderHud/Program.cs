@@ -7531,6 +7531,9 @@ public static partial class Program
             Color = opt.Color,
             LineWidth = Math.Max(1, 0.05 * pxDeg),
             FontSize = Math.Max(8, 0.55 * pxDeg),
+            // Layout1 aim (zoom) moves noseRef bars +5 deg; overlay units carry aimOffsetYDeg
+            // (terrain-impact Cross: +5 deg) so they follow the bars into the aim composition.
+            AimMode = opt.ZoomBlend > 0.5,
             Eval = eval,
         }, prims);
         return prims;

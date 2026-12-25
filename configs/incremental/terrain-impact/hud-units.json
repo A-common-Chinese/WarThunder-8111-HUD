@@ -14,13 +14,13 @@
       "placement": {
         "anchor": "Center",
         "offsetXDeg": 0,
-        "offsetYDeg": 0,
+        "offsetYDeg": -1.8,
         "scale": 1,
         "widthDeg": 0,
         "heightDeg": 0,
         "visibleInAim": true,
         "aimOffsetXDeg": 0,
-        "aimOffsetYDeg": 0,
+        "aimOffsetYDeg": 5.0,
         "aimScale": 1
       },
       "text": "",

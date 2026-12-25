@@ -88,6 +88,7 @@ TTI = 第一个 t ∈ (0, n] 使 AGL(t) <= threshold（0.25 s 采样间线性插
   - `primitive: "Cross"`，`style: "x"`，`sizeDeg: 10.5`（半长 10.5°，整 X 约 21°；1280×720 约 336 px）
   - **`showRing: "false"`**（不要那个圈），`gapDeg: 1.2`，`lineWidth: 5.5`，`color: "#70FF88"`，`anchor: Center`
   - `animationId: "warning-flash"`（3.2 次/秒快速闪烁）；`visibleExpression: "alert_terrain_impact"`
+  - **位置与布局1 `noseRef` 两横杠平齐**：`offsetYDeg: -1.8`（向上 28.8 px @1280×720 → 中心 y=331.2，est 两横杠也在 y=331.2）；`aimOffsetYDeg: +5.0`（aim 总偏移 +3.2° → 中心 y=411.2，对准 aim 两横杠）。`BuildEngineCustomPrims` 传 `AimMode = opt.ZoomBlend > 0.5`，所以按住瞄准（Z）时 Cross 跟随两横杠下移 5°。
   - 无文字、无方向箭头、不做规避建议
 - `hud-features.json`：`{"custom": true}`；`hud-variables.json`：seed 上述三个默认值。
 - `WtHud.exe overlayimport <overlay 文件夹> [dataDir]`：
@@ -113,7 +114,7 @@ TTI = 第一个 t ∈ (0, n] 使 AGL(t) <= threshold（0.25 s 采样间线性插
 
 - `WtHud.OfflineMap.exe --impact-selftest`：10/10 PASS（含 TTI、山脊、东西航向、缺输入、截断、JSON）。
 - 真实 `air_afghan` 栅格 + stub 8111（H=3000 m、TAS=980 km/h、Vy=-25 m/s、compass=275°、x=0.466594、y=0.753252）：`--once` 输出 `impact.valid=true`，81 点，dt=0.25，horizon=20，track=275，gs=271.1 m/s；AGL 由 1462.1 → 983.8 m。
-- `WtHud.exe selftest`：**1026 PASS / 0 FAIL**；新增 impact-feed 解析、settings 默认/覆盖/clamp、纯决策（TTI=5/lead、低空平飞/下降、爬升、禁用、无效）、monitor（0.15/+1/0.35 s、关闭立即清）、runtime 变量独立、官方 Cross 单元（4 条 X 臂、无 Circle、居中、>280 px、warning-flash on/off、仅 alert_terrain_impact 显示）、overlay 合并幂等/本地保留/不动布局。
+- `WtHud.exe selftest`：**1027 PASS / 0 FAIL**；新增 impact-feed 解析、settings 默认/覆盖/clamp、纯决策（TTI=5/lead、低空平飞/下降、爬升、禁用、无效）、monitor（0.15/+1/0.35 s、关闭立即清）、runtime 变量独立、官方 Cross 单元（4 条 X 臂、无 Circle、居中、>280 px、warning-flash on/off、仅 alert_terrain_impact 显示）、overlay 合并幂等/本地保留/不动布局。
 - `terrain_pool.py mfd --install` 临时数据 + 实际 `wt-hud-test/data`：MFD rows/bindings 合并成功，vars seed，overlay 合并 1 unit，`custom=true`，`backup-mfd-*` / `backup-overlay-*` 生成。
 - `mfdpreview`：「地形地图」页可见 地形撞击告警 开 / 预测提前量 n 8 s / 安全余量 Δ 50 m。
 - `enginepreview` 官方 overlay：`WT_PREVIEW_TERRAIN_IMPACT=1`、`WT_PREVIEW_ANIM_TIME=0.1` → 4 prims（绿色大 X、无圈、居中）；`0.4` → 0 prims（闪烁灭）；alert=false → 0 prims。截图：`docs/screenshots/terrain-impact-cross-on.png`、`mfd-terrain-impact-settings.png`。

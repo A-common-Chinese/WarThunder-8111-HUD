@@ -8437,7 +8437,7 @@ public static partial class Program
         {
             overlayDoc = HudUnitDocument.FromJson("""
             {"schemaVersion":1,"id":"official.terrain-impact","units":[{"id":"official.terrain-impact.cross",
-             "source":"official.terrain-impact","role":"Alert","primitive":"Cross","placement":{"anchor":"Center","visibleInAim":true},
+             "source":"official.terrain-impact","role":"Alert","primitive":"Cross","placement":{"anchor":"Center","offsetYDeg":-1.8,"aimOffsetYDeg":5.0,"visibleInAim":true},
              "animationId":"warning-flash","visible":true,"color":"#70FF88",
              "data":{"sizeDeg":"10.5","style":"x","gapDeg":"1.2","lineWidth":"5.5","showRing":"false","visibleExpression":"alert_terrain_impact"}}]}
             """);
@@ -8454,12 +8454,13 @@ public static partial class Program
             && unitRec.Data.TryGetValue("sizeDeg", out var sd) && double.TryParse(sd, NumberStyles.Any, CultureInfo.InvariantCulture, out var sizeV) && sizeV >= 9.0
             && unitRec.Data.TryGetValue("visibleExpression", out var ve) && ve == "alert_terrain_impact");
 
-        List<HudPrim> PresentCross(bool impact, bool pullUp, double t)
+        List<HudPrim> PresentCross(bool impact, bool pullUp, double t, bool aim = false)
         {
             var prims = new List<HudPrim>();
             new HudPresentationLayer().Present(overlayDoc!.Units.Select(u => u.ToUnit()), new HudPresentationContext
             {
                 WidthPx = 1280, HeightPx = 720, PxPerDeg = 16,
+                AimMode = aim,
                 AnimationTimeSeconds = t,
                 Eval = new HudEvalContext
                 {
@@ -8478,11 +8479,20 @@ public static partial class Program
         double maxX = on.Count > 0 ? on.Max(p => p.Points.Max(pt => pt.X)) : 0;
         double minY = on.Count > 0 ? on.Min(p => p.Points.Min(pt => pt.Y)) : 0;
         double maxY = on.Count > 0 ? on.Max(p => p.Points.Max(pt => pt.Y)) : 0;
+        double cx = (minX + maxX) * 0.5, cy = (minY + maxY) * 0.5;
         Check("overlay: Cross = 4 X arms, NO ring/circle, big & centered; blinking & gated by alert_terrain_impact",
             on.Count == 4 && on.All(p => p.Kind == HudPrimKind.Line && p.Color.A > 200)
             && off.Count == 0 && pullOnly.Count == 0 && idle.Count == 0
             && (maxX - minX) > 280 && (maxY - minY) > 280
-            && minX < 510 && maxX > 770 && minY < 230 && maxY > 490);
+            && Near(cx, 640.0, 0.05) && Near(cy, 331.2, 0.05));
+        // Layout1 noseRef bars: y=331.2 (est) / y=411.2 (aim, +5 deg = +80 px @16 px/deg).
+        // Cross offsetYDeg=-1.8 (-28.8 px) puts its centre on the bars; aimOffsetYDeg=+5 follows them.
+        var aimCross = PresentCross(true, false, 0.1, aim: true);
+        double aimMinY = aimCross.Count > 0 ? aimCross.Min(p => p.Points.Min(pt => pt.Y)) : 0;
+        double aimMaxY = aimCross.Count > 0 ? aimCross.Max(p => p.Points.Max(pt => pt.Y)) : 0;
+        double aimCy = (aimMinY + aimMaxY) * 0.5;
+        Check("overlay: Cross centre aligns with the two noseRef bars (est y=331.2; aim y=411.2)",
+            aimCross.Count == 4 && Near(aimCy, 411.2, 0.05));
 
         // ---- official incremental overlay merge: extras-only, by ID, local-first variables, idempotent ----
         string mergeTmp = Path.Combine(Path.GetTempPath(), "wthud-overlay-" + Guid.NewGuid().ToString("N"));

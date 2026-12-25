@@ -414,7 +414,7 @@ MCP 本身**不调用模型、不保存 API Key、不联网**；多模态识别�
   距**敌方机场**小于设定距离（默认 12 km，可调）时 `AF!` 变为闪烁框
 - **地形告警**：`SINK RATE`（低空 + 大下降率，阈值按机型/全局可调）；有机型雷达高度表时升级为 `PULL UP`
   （`PULL UP 提前量` 可配置，默认 5 s：距撞地时间小于该值即告警，按机型覆盖）
-- **地形撞击告警**（独立于 PULL UP，先做给布局1）：地形伴侣沿**当前飞行矢量**（TAS/Vy + 航向）预测未来 20 s、每 0.25 s 的 AGL 曲线；用户设置 `n` 秒内预测触及安全余量 Δ（默认 8 s / 50 m）就告警——不给规避方向。效果为官方增量 HUD 布局的**大 Cross（X 形、无圆环、屏幕正中、快速闪烁）**。开关/数值在地形伴侣的增量 MFD「地形地图」页；`terrain_pool.py mfd --install` 会与地形 MFD 一起按 ID 合并官方 extras-only overlay。详见 [docs/terrain-impact-warning.md](docs/terrain-impact-warning.md)
+- **地形撞击告警**（独立于 PULL UP，先做给布局1）：地形伴侣沿**当前飞行矢量**（TAS/Vy + 航向）预测未来 20 s、每 0.25 s 的 AGL 曲线；用户设置 `n` 秒内预测触及安全余量 Δ（默认 8 s / 50 m）就告警——不给规避方向。效果为官方增量 HUD 布局的**大 Cross（X 形、无圆环、中心与布局1 noseRef 两横杠平齐、快速闪烁；aim 时跟随下移 5°）**。开关/数值在地形伴侣的增量 MFD「地形地图」页；`terrain_pool.py mfd --install` 会与地形 MFD 一起按 ID 合并官方 extras-only overlay。详见 [docs/terrain-impact-warning.md](docs/terrain-impact-warning.md)
 - **超速**：速度数字变红 + 左右各一个闪烁红框 `REDUCE SPEED`；**VNE / MNE 预测告警 + 固定兜底**：
   动态阈值 `VNE − IAS 加速度×t − Δv`、`MNE − Mach 加速度×t − Δm`（t 默认 5 s，Δv=15 km/h，Δm=0.02），
   固定兜底是 `airframes.json` 的 `overspeedIas/overspeedMach`（绝对 km/h / Mach；0 回退全局 `overspeedKmh/overspeedMach`），
