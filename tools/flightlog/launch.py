@@ -35,6 +35,12 @@ for p in (str(HERE.parent), str(HERE)):
     if p not in sys.path:
         sys.path.insert(0, p)
 
+try:
+    from flightlog.appicon import apply as apply_app_icon
+except Exception:  # pragma: no cover - source checkout without package import path
+    def apply_app_icon(root):
+        return None
+
 APP_TITLE = "WtHud 飞行日志解析"
 MODE_WRPL = "wrpl"
 MODE_JSONL = "jsonl"
@@ -139,6 +145,7 @@ def _pick_kind() -> str | None:
 
     chosen: list[str] = []
     root = tk.Tk()
+    apply_app_icon(root)
     root.title(APP_TITLE)
     root.resizable(False, False)
     try:
@@ -216,6 +223,7 @@ def _pick_log(kind: str) -> Path | None:
         ]
 
     root = tk.Tk()
+    apply_app_icon(root)
     root.withdraw()
     root.title(APP_TITLE)
     path = filedialog.askopenfilename(
@@ -440,6 +448,7 @@ def _error(msg: str) -> None:
         from tkinter import messagebox
 
         root = tk.Tk()
+        apply_app_icon(root)
         root.withdraw()
         messagebox.showerror(APP_TITLE, msg)
         root.destroy()

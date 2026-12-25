@@ -2269,6 +2269,8 @@ def test_replay_cli(tmp: Path) -> None:
     # 报告现在始终内联 jsPDF/html2canvas（file:// 下真下载 PDF）：库源码里会出现
     # "<img" / "<link" 之类创建标签的字符串，判断"外链"要先剥掉 <script> 内容。
     replay_shell = re.sub(r"<script\b[^>]*>.*?</script>", "", html, flags=re.S)
+    # An inline data: favicon link is self-contained (no network); allow only that <link>.
+    replay_shell = re.sub(r'<link\b[^>]*\brel="icon"[^>]*>', "", replay_shell)
     check("data-pdf-vendor=\"jspdf\"" in html,
           "回放报告也内联 PDF vendor（file:// 下可直接下载 PDF）")
     check("<script src" not in replay_shell and "<link" not in replay_shell

@@ -6,8 +6,12 @@ REM       so it sits next to FlightLog.exe. If missing, run fetch_wrpl_acmi.ps1
 REM       first (wrpl-acmi is a third-party AGPL-3.0 converter), then rebuild.
 setlocal
 cd /d "%~dp0.."
+set "FL_ICON=%~dp0assets\flightlog.ico"
+set "FL_ASSETS=%~dp0assets"
 python -m PyInstaller --noconfirm --onefile --noconsole --clean ^
   --name FlightLog ^
+  --icon "%FL_ICON%" ^
+  --add-data "%FL_ASSETS%;flightlog\assets" ^
   --distpath "flightlog\dist" ^
   --workpath "flightlog\build_tmp" ^
   --specpath "flightlog\build_tmp" ^

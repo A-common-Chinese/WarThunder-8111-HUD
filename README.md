@@ -66,6 +66,8 @@ no packet interception, no automation.
 
 ### 飞行日志工具（可选）
 
+> 应用图标：工作台为头盔+扳手（图1），飞行日志为头盔+记录板（图2）；来源、生成与接线见 [docs/app-icons.md](docs/app-icons.md)。
+
 如果需要独立的日志分析工具，再下载：
 
 ```text

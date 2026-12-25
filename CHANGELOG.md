@@ -1,3 +1,14 @@
+### 应用图标：工作台 = 图1，飞行日志 = 图2（post-rc.4 第十版）
+
+- **图1 → 工作台 `WtHud.Editor.exe`**：头盔 + 大扳手。`scripts/build-icons.py` 从 `assets/icon-sources/workbench-source.jpg` 去白底/去“豆包AI生成”水印/裁切，合成到蓝图蓝格纹圆角底板，输出 `src/WtHud.Editor/Resources/workbench.ico`（16/20/24/32/40/48/64/128/256）；`WtHud.Editor.csproj` 加 `ApplicationIcon` + `<Resource>`，`EditorWindow.xaml` 加 `Icon="Resources/workbench.ico"`。标题栏/任务栏/资源管理器/安装器快捷方式自动使用新图标。
+- **图2 → 飞行日志 `FlightLog.exe` / 报告**：头盔 + 记录板。输出 `tools/flightlog/assets/flightlog.ico`、`flightlog.png`、`flightlog-favicon.png`（64px）。接线：
+  - PyInstaller `build_exe.bat` / `scripts/build-tools.ps1` 增加 `--icon` 与 `--add-data`（绝对路径，兼容 `--specpath build_tmp`）；已重建 `tools/flightlog/dist/FlightLog.exe`（30.1MB）并部署 `wt-hud-test/FlightLog.exe`；
+  - 新增 `tools/flightlog/appicon.py`，`launch.py` 三个 Tk 窗口 + `picker.py` 玩家选择窗设置 `iconbitmap`（当前 + default；onefile 从 `_MEIPASS/flightlog/assets` 找，源码从 assets 找；PNG iconphoto 兜底）；
+  - `report.py` 注入内联 data-URI favicon（`flightlog-favicon.png`），浏览器标签页显示记录板图标；`selftest.py` 自包含检查放行 `rel="icon"` 的 data URI（仍无外链）。
+- **素材**：`assets/icon-sources/workbench-source.jpg`、`flightlog-source.jpg`（用户提供原图，含生成水印；产物已去水印/去白底）；预览 `docs/screenshots/icon-workbench.png`、`icon-flightlog.png`、`icons-small-sizes.png`、`icon-*-exe-extracted.png`；说明 `docs/app-icons.md`。
+- **验证**：Editor 构建 0 error、启动正常、标题栏新图标可见、exe 提取图标为头盔+扳手；`selftest` 962 PASS / 0 FAIL；FlightLog `selftest` **1327/1327 PASS**；PyInstaller 重建成功，`archive_viewer` 确认 ico/png/favicon 与 `appicon` 在包内；`ExtractAssociatedIcon(FlightLog.exe)` 为头盔+记录板；favicon 注入测试通过。`wt-hud-test` 编辑器与 FlightLog 均已更新，`SHA256.txt` 加入 FlightLog 哈希（`1DBCB558…D8E4`），Editor 变更为 `11BC7289…41A8`。
+- 未改：`WtHud.exe` 主 HUD 图标（仍 `wthud.ico`）、`wrpl-acmi.exe`、安装器 setup 图标。
+
 ### 编辑器视觉巡检与修复（post-rc.4 第九版）
 
 - **主工作台禁用按钮白底白字**：`EditorWindow.xaml` 的 `SecondaryButton` / `PrimaryButton` 增加自定义 `ControlTemplate`（圆角 8、1px 边、`TextElement.Foreground` 绑定）；hover/pressed 用工作台色阶；disabled = `PanelBrush` 底 + `BorderBrush` 边 + 0.62 透明度 + `TextDisabledBrush` 文字。修复顶部“撤销 / 重做”禁用时变纯白方块的问题，所有使用这些样式的按钮统一受益。

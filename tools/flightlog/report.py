@@ -12681,6 +12681,29 @@ def _pdf_enabled(pdf: Optional[bool]) -> bool:
     return True
 
 
+def _favicon_data_uri() -> str:
+    """FlightLog icon as an inline data URI for the report browser tab (best effort)."""
+    try:
+        here = os.path.dirname(os.path.abspath(__file__))
+        for rel in (os.path.join("assets", "flightlog-favicon.png"),
+                    os.path.join("flightlog", "assets", "flightlog-favicon.png")):
+            path = os.path.join(here, rel)
+            if os.path.isfile(path):
+                with open(path, "rb") as fh:
+                    return "data:image/png;base64," + base64.b64encode(fh.read()).decode("ascii")
+    except Exception:
+        pass
+    return ""
+
+
+def inject_favicon(html_text: str) -> str:
+    uri = _favicon_data_uri()
+    if not uri:
+        return html_text
+    link = '<link rel="icon" type="image/png" href="%s">\n' % uri
+    return html_text.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n' + link, 1)
+
+
 def write_report(
     model: LogModel,
     out_path: str,
@@ -12722,6 +12745,7 @@ def write_report(
     )
     # 始终内联方案 B：file:// 双击打开时也能真下载 report.pdf（不再只在 A 失败时注入）
     content = inject_pdf_fallback(content)
+    content = inject_favicon(content)
     with open(out_path, "w", encoding="utf-8", newline="\n") as handle:
         handle.write(content)
 
