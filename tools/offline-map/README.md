@@ -24,7 +24,9 @@
   （地图 bounds/grid/grid_zero/steps/map_generation/hud_type + 机场跑道/轰炸点布局，存
   `<terrain>\map-signatures.json`）；临时回放**只**用于在对局结束时给刚打完的对局打标签并学习指纹。
   换图时自动重新加载栅格；未知指纹时 feed 写 `valid:false`（不会拿上一张图乱算）。
-- **指纹判定优先级（2026-12-25 修正）**：**机场+轰炸点完整布局 → 跑道-only 布局 → info 指纹（仅唯一且不 ambiguous 时）**。实测多张图共用 `map_info.grid_size=131144.1`（如 `spain` / `air_afghan` / `air_vietnam`），旧逻辑 info 优先会把 **spain 错载成 air_afghan**（高山上 3000 m 地形 → AGL −2000 m）；现在 info 冲突不再覆盖已有映射并记入 `ambiguous`，由跑道布局决定。`runways` 表自动从 `airfields` 派生，兼容任务间轰炸点变化。
+- **多套指纹 / 多模式布局（2026-12-25 v2）**：`map-signatures.json` 升级为 `version:2` 的 `entries` 列表：**每个条目 = 一组（info + 机场/轰炸点布局 + 跑道布局）→ mapId**；**同一 mapId 可有多条**（不同模式/任务的机场布局、轰炸点、甚至 map_info 都可能不同；当前 `air_vietnam`、`air_south_eastern_city` 等已存在多布局）。旧 v1 扁平表自动迁移为单字段条目；`signatures/airfields/runways/ambiguous` 仍由 entries 派生写出，兼容旧读取者。
+- **查找规则（严格）**：① 完整机场+轰炸点布局 → 命中条目（多图同布局时用 info 消歧；仍多图→null）；② 跑道-only 布局（任务间轰炸点变化）→ 同上；③ **map_obj 完全没有任何机场/轰炸点布局时**才用 info（仅当不 ambiguous 且所有相关条目指向同一张图）；④ **只要有布局但没见过这个布局 → 直接 unknown**（绝不因 info 相同去猜别的图/别的模式）。实测当前对局出现 `air_south_eastern_city` 的新模式布局（6 个跑道位置偏移）：旧逻辑 info=gen14 会错选 `air_southeastern_cliffs` → AGL −210 m；现在 unknown，等本局结束按回放标签学习新条目，下一局同模式自动命中；不会给负值。共享 `131144.1`（spain/air_afghan/air_vietnam）由跑道布局决定，不再被 info 误导。
+- **对局结束学习**：`Bind(info, af, mapId)`：同组合已存在→同图则 hits+1 / 异图则纠正；同图旧单字段条目→升级为完整 pair；否则**追加新条目**（同图多模式）；`Invalidate` 只删当前指纹对应那一/几条，同图其他模式指纹保留；`--list` 的 learned 统计的是不同地图数（`entries` 才是指纹套数）。
 - **非法数值自动重新判定（2026-12-25）**：采样必须通过：x/y 在 [0,1]±0.02、高度/地形有限且在合理范围、地形在栅格 `minimum_m..maximum_m` ±250 m、**`terrainAgl >= 0`**、AGL ≤ 50000 m。违规时 feed 写 `valid:false`（绝不把负 AGL 给 HUD / 不触发 PULL UP），自动清除该指纹指向的嫌疑地图绑定，下一轮从实时指纹重新判定（可能尝试其它候选；仍未知则等对局结束回放重新学习或手动选图）；手动选图违规只报 invalid、不自动改选。HUD 端 `AglFeedReader` 拒收负/越界 AGL；`EffectiveAglResolver` 拒收负/越界 radio/terrain；`EffectiveRadioAltM` / `PullUpShouldAlert` 同样不放行负值。
 - **首次遇到一张新图**：指纹还没学过 → feed `valid:false`（HUD 用真实雷达或 Missing，不给错值）；
   - 想立刻有地形 AGL：用随外挂包分发的 **增量 MFD「地形地图 → 选择地图」** 选当前图，或 **Ctrl+Alt+M** 循环到当前图（或改 `offline-map.json` 的 `map`）；选择会立即绑定到当前指纹并写盘；

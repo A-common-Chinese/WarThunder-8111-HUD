@@ -39,6 +39,7 @@ internal sealed class MapSession
     private string? _lastTempHeader;
     private bool _tempInit;
     private readonly HashSet<string> _boundNoted = new(StringComparer.Ordinal);
+    private DateTime _lastUnknownLogAt;
 
     public MapSession(OfflineMapConfig cfg, string dataDir, string terrainRoot, TerrainPool pool, Log log, bool forcedByCli)
     {
@@ -187,7 +188,13 @@ internal sealed class MapSession
                     ? $"unknown map fingerprint — press Ctrl+Alt+M to pick the current map (it will be remembered), " +
                       $"or edit offline-map.json map. info={MapFingerprint.Short(infoSig)} af={MapFingerprint.Short(afSig)}"
                     : "waiting for match map fingerprint (not in a battle yet)";
-                _log.InfoOnce("map id: " + why);
+                // Don't spam once per poll while a new mode/layout is unlearned; at most every 30 s.
+                var nowUtc = DateTime.UtcNow;
+                if (_lastUnknownLogAt == default || (nowUtc - _lastUnknownLogAt).TotalSeconds > 30)
+                {
+                    _lastUnknownLogAt = nowUtc;
+                    _log.Info("map id: " + why);
+                }
                 return AglSample.Invalid("", why, aircraft, ralt);
             }
             desired = learned;

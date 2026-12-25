@@ -1,3 +1,11 @@
+### 指纹 v2：同一地图多套指纹 / 多模式布局（post-rc.4）
+
+- 用户提出“同一地图不同模式布局不同，应可存多套指纹”——已实现：`map-signatures.json` 升 v2，**entries 列表**，每条 = `(info, 完整机场/轰炸点布局, 跑道布局) → mapId`；**同一 mapId 可有多条条目**。旧 v1 表自动迁移；`signatures/airfields/runways/ambiguous` 由 entries 派生兼容旧读取者。
+- **查找更严格**：完整布局 → 跑道-only（任务轰炸点变化）→ 仅当 `map_obj` **完全没有布局**时才用唯一 info；**有布局但未学过（新模式）→ unknown**，绝不拿同 info 猜别的图/模式；多图同布局用 info 消歧，仍歧义→null。
+- `Bind`：同组合同图 hits+1；同图老单字段升级为 pair；同图新布局/模式**追加条目**；同组合异图纠正。`Invalidate` 只删当前指纹对应条目，同图其他布局保留。`Count`=不同地图数，`EntryCount`=指纹套数。
+- 实测：在飞对局出现 `air_south_eastern_city` 新布局（6 跑道偏移 + info gen14），旧 info 回退错选 `air_southeastern_cliffs`（−210 m）；v2 严格查找改为 unknown → feed valid:false（HUD 真实雷达/Missing），对局结束由回放标签学习新条目；之后同模式走完整布局、不再依赖 info。
+- 验证：签名单测 24 项全 PASS（v1 迁移、同图 3 套布局、同图多模式、共享 runway 消歧、未知布局不猜、invalidate 保留同图其它模式、纠正）；OfflineMap 合成端到端 A/B/C 仍通过；selftest 923 PASS。测试目录 `WtHud.OfflineMap.exe` 改为新 **single-file 自包含**（67.6 MB，`2BAE825F…BDEBCA`），避免 apphost 误用旧 dll/运行时。
+
 ### 地形判定与非法 AGL 修复（post-rc.4）
 
 - **负面雷达高度根因**：`spain` 与 `air_afghan` 等图共用 `map_info.grid_size=131144.1`；旧 `MapSignatureStore.Lookup` info 优先，13:10 对局把 spain 错载成 air_afghan（地形 ~2848 m），H=617 m 时 `terrainAgl=-2034 m`，HUD 显示负雷达高度并反复 PULL UP 告警/解除。
