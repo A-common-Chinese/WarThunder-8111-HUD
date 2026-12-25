@@ -1,3 +1,22 @@
+### 组合图元：参数（params）+ 实例级覆盖（post-rc.4 第二版）
+
+- **参数定义**：`HudCompositeDef.Params` = `[{ key, label, type(text|number|color|expression|bool), default, description }]`；part 的 `data` 值 / `text` 用 `{{key}}` 占位（`textExpression: "{{field}}"`、`text: "{{label}}"`、`color: "{{tint}}"` 等；`part.color` 不支持模板，颜色参数走 data 的 `color`/`fillColor`/...）。`HudCompositeStore.Validate` 检查参数 key 格式/重复/type、未定义 `{{ref}}`、part.color 模板。
+- **实例参数**：实例 `data.compositeParams` = 全部生效值（默认+覆盖，运行时读它）；`data.compositeParamOverrides` = 仅显式覆盖（定义默认值变化时未覆盖实例跟新默认、覆盖的保持）。children 保留 `{{key}}` 模板；`PresentCompositeGroup` 渲染前用 `ResolveChild` 替换 data/text（含颜色 data → 十六进制生效）。`HudUnitDocument.ValidateUnit` 跳过含 `{{` 的表达式（由 `HudCompositeStore.Validate` 管模板）。
+- **实例级 part 覆盖**：编辑 tree 中某个 part 的 text/color/data/offset/visible 即实例级覆盖。更新定义时（`SaveSelectedAsComposite`）：
+  - 被选中实例的当前 children 捕获为新定义；
+  - 其它同 id 实例先用 `CaptureOverrides(oldDef, instance)` 做 diff（当前 children vs 旧定义+生效参数解析结果，覆盖 text/color/data/offset/scale/visible/animation/role/primitive），新定义展开后 `ApplyOverrides` 还原；
+  - 显式参数覆盖通过 `compositeParamOverrides` 保留。
+- **官方示例**：`official.value-tag` 改用参数 `label=IAS`、`field=ias`、`unit=KM/H`；实例可覆盖为 `field=ny` / `unit=G` 等。
+- **编辑器**：
+  - 保存/更新组合弹窗新增“参数（每行 `key=默认值`）”多行框（更新时保留已有参数的 label/type/description；校验未定义引用）。
+  - `编辑选中…` 对带 params 的组合实例显示“组合参数（实例覆盖；留空 = 定义默认值；只在当前实例生效）”；保存写 `compositeParams` / `compositeParamOverrides`，children 模板不重建。
+  - 编辑弹窗的“其它 Data”在参数区存在时隐藏 `compositeParams`/`compositeParamOverrides` 两个内部键，避免与字段重复。
+- **验证**：selftest **951 PASS / 0 FAIL**（新增 6 条：参数校验/未定义 ref；模板文本+data 颜色替换；默认值；显式覆盖跨默认变更；part 编辑捕获 override；定义刷新后 override 重放）。
+  - **CUA UI 烟测**：组合图元 Hub 插入 `official.value-tag` → 编辑弹窗显示组合参数 3 字段（标签/数值字段表达式/单位，默认 IAS/ias/KM/H）；改为 `G/ny/G` → 应用 → 树详情出现 `compositeParams={"label":"G","field":"ny","unit":"G"}` 与 `compositeParamOverrides=...`；重开弹窗三字段仍为 G/ny/G；关闭编辑器（草稿未安装，无测试文件残留）。
+  - `WtHud.sln` 0 error；`mcp-smoke.py` 通过。
+- 部署：WtHud C90DDAB5…E210 / Editor B0566CA0…B6F1 / MCP 1D06A2B3…5796 / OfflineMap 4B335940…9E973；SHA256.txt 已刷新；test selftest 951。
+- 限制：参数是字符串替换，无强类型校验（type 仅提示）；模板仅支持 data 值/text（`part.color` 用 data 颜色键替代）、不支持 offset/scale 参数；无嵌套组合/嵌套参数作用域；`.wthudpkg` 仍是整份用户定义文件（未做引用闭包/冲突合并 UI）。
+
 ### 组合图元（Composite）初版（post-rc.4）
 
 - **模型**（`Core/Engine/HudComposites.cs`）：`HudCompositeDef { id, namespace(official|user), name, version, description, author, parts[] }`；part = `{ id, role, primitive, text, offsetXDeg, offsetYDeg, scale, color, animationId, visible, data }`（offset 相对组合原点，暂不允许 Group/嵌套组合）。`HudCompositeFile` 存 `<data>/hud-composites.json`（schemaVersion 1，camelCase + 字符串枚举）；`HudCompositeStore` 提供 Load/Save/All/Find/Validate/CreateInstance/ApplyDefinition/CaptureDefinition/NewUserId。

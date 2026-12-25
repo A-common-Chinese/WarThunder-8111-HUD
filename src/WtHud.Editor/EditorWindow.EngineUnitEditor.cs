@@ -4,6 +4,7 @@
 
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -94,6 +95,10 @@ public sealed partial class EditorWindow
         // without losing values.
         var allData = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var pair in unit.Data) allData[pair.Key] = pair.Value.AsText();
+        var compId = HudCompositeStore.GetCompositeId(unit);
+        var compDef = compId is null ? null : HudCompositeStore.Find(WtHud.AppPaths.DataDirectory, compId);
+        var compEffective = compDef is { Params.Count: > 0 } ? HudCompositeStore.ReadEffectiveParams(unit) : null;
+        var compParamFields = new List<(HudCompositeParam Param, TextBox Box)>();
 
         var partFields = new List<(string Key, string Label, TextBox Box)>();
         var dataRows = new ObservableCollection<UnitDataRow>();
@@ -152,6 +157,11 @@ public sealed partial class EditorWindow
         void SyncDataRows(HudUnitPrimitive selected)
         {
             var partKeys = new HashSet<string>(HudColorParts.For(selected).Select(p => p.Key), StringComparer.OrdinalIgnoreCase);
+            if (compDef is { Params.Count: > 0 })
+            {
+                partKeys.Add(HudCompositeStore.ParamsKey);
+                partKeys.Add(HudCompositeStore.ParamOverridesKey);
+            }
             dataRows.Clear();
             foreach (var pair in allData)
                 if (!partKeys.Contains(pair.Key))
@@ -228,6 +238,28 @@ public sealed partial class EditorWindow
         panel.Children.Add(mainColorRow);
         panel.Children.Add(partHeading);
         panel.Children.Add(partHost);
+        if (compDef is { Params.Count: > 0 })
+        {
+            panel.Children.Add(Label("组合参数（实例覆盖；留空 = 定义默认值；只在当前实例生效）"));
+            var defaults = HudCompositeStore.DefaultParams(compDef);
+            foreach (var param in compDef.Params)
+            {
+                var pLabel = new TextBlock
+                {
+                    Text = $"{param.Label} ({param.Key})  默认：{param.Default}",
+                    Foreground = EditorUi.Muted, FontSize = 12, Margin = new Thickness(0, 0, 0, 2),
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    ToolTip = string.IsNullOrWhiteSpace(param.Description) ? "data 引用：{{" + param.Key + "}}" : param.Description,
+                };
+                var box = Field(0);
+                box.Text = compEffective is not null && compEffective.TryGetValue(param.Key, out var cur)
+                    ? cur : (defaults.TryGetValue(param.Key, out var dflt) ? dflt : param.Default);
+                box.ToolTip = "留空或等于默认值 = 不覆盖；修改后只作用于当前实例。";
+                panel.Children.Add(pLabel);
+                panel.Children.Add(box);
+                compParamFields.Add((param, box));
+            }
+        }
         panel.Children.Add(visible);
 
         panel.Children.Add(Label("其它 Data（分部件颜色自动从上面字段写入）"));
@@ -328,6 +360,21 @@ public sealed partial class EditorWindow
             foreach (var pair in allData)
             {
                 if (pair.Key.Length > 0) unit.Data[pair.Key] = HudValue.FromText(pair.Value);
+            }
+            if (compDef is { Params.Count: > 0 })
+            {
+                var defaults = HudCompositeStore.DefaultParams(compDef);
+                var effective = new Dictionary<string, string>(defaults, StringComparer.OrdinalIgnoreCase);
+                var overrides = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var (param, box) in compParamFields)
+                {
+                    var value = box.Text ?? "";
+                    effective[param.Key] = value;
+                    if (!string.Equals(value, param.Default, StringComparison.Ordinal))
+                        overrides[param.Key] = value;
+                }
+                unit.Data[HudCompositeStore.ParamsKey] = HudValue.FromText(JsonSerializer.Serialize(effective));
+                unit.Data[HudCompositeStore.ParamOverridesKey] = HudValue.FromText(JsonSerializer.Serialize(overrides));
             }
             if (tree.SelectedItem is TreeViewItem node)
                 node.Header = $"{unit.Id}   [{unit.Role} / {unit.Primitive}]";

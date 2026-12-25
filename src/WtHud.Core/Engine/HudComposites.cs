@@ -3,7 +3,9 @@
 // This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
 
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using WtHud.Customization;
 using WtHud.Hud;
 
@@ -25,6 +27,17 @@ public sealed class HudCompositePart
     public Dictionary<string, string> Data { get; set; } = new();
 }
 
+/// <summary>One parameter of a composite definition. Parts reference it as {{key}} in data/text.</summary>
+public sealed class HudCompositeParam
+{
+    public string Key { get; set; } = "";
+    public string Label { get; set; } = "";
+    /// <summary>text | number | color | expression | bool (editor hint; values are always strings).</summary>
+    public string Type { get; set; } = "text";
+    public string Default { get; set; } = "";
+    public string Description { get; set; } = "";
+}
+
 /// <summary>
 /// User-editable composite primitive definition. Instances are stored as expanded <c>Group</c>
 /// units (children = basic parts) so runtime/older builds render them without needing this file.
@@ -38,6 +51,7 @@ public sealed class HudCompositeDef
     public string Description { get; set; } = "";
     public string Author { get; set; } = "";
     public string Version { get; set; } = "1.0";
+    public List<HudCompositeParam> Params { get; set; } = new();
     public List<HudCompositePart> Parts { get; set; } = new();
     [JsonIgnore] public bool IsOfficial => string.Equals(Namespace, "official", StringComparison.OrdinalIgnoreCase);
 }
@@ -78,6 +92,69 @@ public static class HudCompositeStore
     public const string VersionKey = "compositeVersion";
     public const string NameKey = "compositeName";
     public const string NamespaceKey = "compositeNamespace";
+    public const string ParamsKey = "compositeParams";
+    public const string ParamOverridesKey = "compositeParamOverrides";
+    public const string OverridesKey = "compositeOverrides";
+
+    private static readonly Regex ParamRef = new(@"\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}", RegexOptions.Compiled);
+
+    public static bool HasTemplate(string? text) => !string.IsNullOrEmpty(text) && text.Contains("{{", StringComparison.Ordinal);
+
+    public static IEnumerable<string> ReferencedParams(string? text)
+    {
+        if (string.IsNullOrEmpty(text)) yield break;
+        foreach (Match m in ParamRef.Matches(text)) yield return m.Groups[1].Value;
+    }
+
+    /// <summary>Replaces {{key}} placeholders; unresolved placeholders are kept (validation flags them).</summary>
+    public static string Substitute(string? text, IReadOnlyDictionary<string, string>? values)
+    {
+        if (string.IsNullOrEmpty(text) || values is null || !text.Contains("{{", StringComparison.Ordinal)) return text ?? "";
+        return ParamRef.Replace(text, m => values.TryGetValue(m.Groups[1].Value, out var v) ? v : m.Value);
+    }
+
+    public static Dictionary<string, string> DefaultParams(HudCompositeDef def)
+    {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var p in def.Params) if (!string.IsNullOrWhiteSpace(p.Key)) map[p.Key] = p.Default ?? "";
+        return map;
+    }
+
+    private static Dictionary<string, string> ParseStringMap(string? json)
+    {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (string.IsNullOrWhiteSpace(json)) return map;
+        try
+        {
+            if (JsonNode.Parse(json) is JsonObject obj)
+                foreach (var pair in obj)
+                    map[pair.Key] = pair.Value is null ? "" : pair.Value.GetValue<string>();
+        }
+        catch { }
+        return map;
+    }
+
+    /// <summary>Effective parameter values stored on the instance (all defaults + overrides).</summary>
+    public static Dictionary<string, string> ReadEffectiveParams(HudUnit group) =>
+        ParseStringMap(group.Data.TryGetValue(ParamsKey, out var v) ? v.AsText() : null);
+
+    /// <summary>Explicit per-instance overrides only (used when the definition defaults change).</summary>
+    public static Dictionary<string, string> ReadExplicitParams(HudUnit group) =>
+        ParseStringMap(group.Data.TryGetValue(ParamOverridesKey, out var v) ? v.AsText() : null);
+
+    private static string ToParamJson(IReadOnlyDictionary<string, string> map) =>
+        JsonSerializer.Serialize(map, new JsonSerializerOptions { WriteIndented = false });
+
+    private static Dictionary<string, string> NormalizeOverrides(HudCompositeDef def, IReadOnlyDictionary<string, string>? overrides)
+    {
+        var defaults = DefaultParams(def);
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (overrides is null) return result;
+        foreach (var pair in overrides)
+            if (defaults.TryGetValue(pair.Key, out var dflt) && !string.Equals(pair.Value, dflt, StringComparison.Ordinal))
+                result[pair.Key] = pair.Value;
+        return result;
+    }
 
     private static readonly (double Fx, double Fy)[] AnchorFractions =
     {
@@ -131,7 +208,13 @@ public static class HudCompositeStore
         {
             Id = "official.value-tag", Namespace = NamespaceOfficial,
             Name = "数值标签", Version = "1.0", Author = "WtHud",
-            Description = "深色底 + 标签 + 实时数值 + 单位；数值文字可用 textExpression 换字段。",
+            Description = "深色底 + 标签 + 实时数值 + 单位；params: label / field（数值字段表达式）/ unit，可实例覆盖。",
+            Params =
+            {
+                new HudCompositeParam { Key = "label", Label = "标签", Default = "IAS" },
+                new HudCompositeParam { Key = "field", Label = "数值字段表达式", Type = "expression", Default = "ias" },
+                new HudCompositeParam { Key = "unit", Label = "单位", Default = "KM/H" },
+            },
             Parts =
             {
                 new HudCompositePart
@@ -143,19 +226,19 @@ public static class HudCompositeStore
                 new HudCompositePart
                 {
                     Id = "label", Role = HudUnitRole.Readout, Primitive = HudUnitPrimitive.Text,
-                    Text = "IAS", OffsetXDeg = -2.9, OffsetYDeg = 0, Color = "#9AFFFFFF",
+                    Text = "{{label}}", OffsetXDeg = -2.9, OffsetYDeg = 0, Color = "#9AFFFFFF",
                     Data = { ["fontScale"] = "0.75", ["align"] = "left", ["fontWeight"] = "SemiBold" },
                 },
                 new HudCompositePart
                 {
                     Id = "value", Role = HudUnitRole.Readout, Primitive = HudUnitPrimitive.Text,
                     Text = "000", OffsetXDeg = 0.3, OffsetYDeg = 0, Color = "#78FF96",
-                    Data = { ["fontScale"] = "1.05", ["align"] = "center", ["fontWeight"] = "Bold", ["textExpression"] = "ias" },
+                    Data = { ["fontScale"] = "1.05", ["align"] = "center", ["fontWeight"] = "Bold", ["textExpression"] = "{{field}}" },
                 },
                 new HudCompositePart
                 {
                     Id = "unit", Role = HudUnitRole.Readout, Primitive = HudUnitPrimitive.Text,
-                    Text = "KM/H", OffsetXDeg = 2.2, OffsetYDeg = 0.15, Color = "#9AFFFFFF",
+                    Text = "{{unit}}", OffsetXDeg = 2.2, OffsetYDeg = 0.15, Color = "#9AFFFFFF",
                     Data = { ["fontScale"] = "0.65", ["align"] = "left" },
                 },
             },
@@ -206,6 +289,15 @@ public static class HudCompositeStore
                 errors.Add("official 组合图元 id 应以 official. 开头: " + def.Id);
             if (def.Parts.Count == 0) { errors.Add(def.Id + ": 没有部件"); continue; }
             if (def.Parts.Count > 128) errors.Add(def.Id + ": 部件过多（上限 128）");
+            var paramKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var param in def.Params)
+            {
+                if (string.IsNullOrWhiteSpace(param.Key) || !Regex.IsMatch(param.Key, "^[A-Za-z_][A-Za-z0-9_]*$"))
+                { errors.Add(def.Id + ": 参数 key 无效（需 [A-Za-z_][A-Za-z0-9_]*）: " + param.Key); continue; }
+                if (!paramKeys.Add(param.Key)) errors.Add(def.Id + ": 参数 key 重复: " + param.Key);
+                if (param.Type is not ("text" or "number" or "color" or "expression" or "bool"))
+                    errors.Add(def.Id + "." + param.Key + ": 参数 type 只能是 text/number/color/expression/bool");
+            }
             var partIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var part in def.Parts)
             {
@@ -217,6 +309,11 @@ public static class HudCompositeStore
                     errors.Add(def.Id + "." + part.Id + ": offset/scale 不是有限数字");
                 if (!string.IsNullOrWhiteSpace(part.Color) && !HudUnitRecord.TryParseColor(part.Color, out _))
                     errors.Add(def.Id + "." + part.Id + ": 颜色格式应为 #RRGGBB 或 #AARRGGBB");
+                if (HasTemplate(part.Color))
+                    errors.Add(def.Id + "." + part.Id + ": part.color 不支持 {{参数}}；请留空 part.color 并在 data 里用 color/fillColor 等 = \"{{key}}\"");
+                foreach (var text in new[] { part.Text }.Concat(part.Data.Values))
+                    foreach (var key in ReferencedParams(text))
+                        if (!paramKeys.Contains(key)) errors.Add(def.Id + "." + part.Id + ": 未定义参数 {{" + key + "}}");
             }
         }
         return errors;
@@ -229,42 +326,74 @@ public static class HudCompositeStore
         ? c.A == 255 ? $"#{c.R:X2}{c.G:X2}{c.B:X2}" : $"#{c.A:X2}{c.R:X2}{c.G:X2}{c.B:X2}"
         : null;
 
-    /// <summary>Expands <paramref name="def"/> into group.Children; group itself stays a Group unit.</summary>
-    public static void ApplyDefinition(HudCompositeDef def, HudUnit group)
+    private static HudUnit BuildChild(HudUnit group, HudCompositePart part)
+    {
+        var child = new HudUnit
+        {
+            Id = group.Id + "." + part.Id,
+            Source = group.Source,
+            Role = part.Role,
+            Primitive = part.Primitive,
+            Text = part.Text,
+            AnimationId = part.AnimationId,
+            Visible = part.Visible,
+            Color = ParseColor(part.Color),
+            Placement = new HudUnitPlacement
+            {
+                Anchor = HudAnchor.Center,
+                OffsetXDeg = part.OffsetXDeg,
+                OffsetYDeg = part.OffsetYDeg,
+                Scale = part.Scale <= 0 ? 1 : part.Scale,
+            },
+            Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase),
+        };
+        foreach (var pair in part.Data) child.Data[pair.Key] = HudValue.FromText(pair.Value);
+        return child;
+    }
+
+    /// <summary>Copies a raw template child, substituting {{param}} in data values and text.
+    /// Color is static (use data color/fillColor/... for parameterised colours).</summary>
+    public static HudUnit ResolveChild(HudUnit child, IReadOnlyDictionary<string, string>? parameters)
+    {
+        var data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase);
+        foreach (var pair in child.Data)
+            data[pair.Key] = HudValue.FromText(Substitute(pair.Value.AsText(), parameters));
+        return new HudUnit
+        {
+            Id = child.Id, Source = child.Source, Role = child.Role, Primitive = child.Primitive,
+            Placement = child.Placement, Text = Substitute(child.Text, parameters),
+            StyleId = child.StyleId, AnimationId = child.AnimationId, Visible = child.Visible,
+            Color = child.Color, Data = data, Children = child.Children,
+        };
+    }
+
+    /// <summary>
+    /// Expands <paramref name="def"/> into group.Children; group itself stays a Group unit.
+    /// Children keep the definition's templates in data/text; effective parameter values live on
+    /// the group (compositeParams = all effective values for runtime; compositeParamOverrides = the
+    /// explicit subset, so new defaults still reach instances that never overrode a param).
+    /// </summary>
+    public static void ApplyDefinition(HudCompositeDef def, HudUnit group, IReadOnlyDictionary<string, string>? overrides = null)
     {
         group.Primitive = HudUnitPrimitive.Group;
         group.Data[IdKey] = HudValue.FromText(def.Id);
         group.Data[VersionKey] = HudValue.FromText(def.Version);
         group.Data[NameKey] = HudValue.FromText(def.Name);
         group.Data[NamespaceKey] = HudValue.FromText(def.Namespace);
+        var explicitMap = overrides is not null
+            ? NormalizeOverrides(def, overrides)
+            : NormalizeOverrides(def, ReadExplicitParams(group));
+        var effective = DefaultParams(def);
+        foreach (var pair in explicitMap) effective[pair.Key] = pair.Value;
+        group.Data[ParamsKey] = HudValue.FromText(ToParamJson(effective));
+        group.Data[ParamOverridesKey] = HudValue.FromText(ToParamJson(explicitMap));
         group.Children.Clear();
         foreach (var part in def.Parts)
-        {
-            var child = new HudUnit
-            {
-                Id = group.Id + "." + part.Id,
-                Source = group.Source,
-                Role = part.Role,
-                Primitive = part.Primitive,
-                Text = part.Text,
-                AnimationId = part.AnimationId,
-                Visible = part.Visible,
-                Color = ParseColor(part.Color),
-                Placement = new HudUnitPlacement
-                {
-                    Anchor = HudAnchor.Center,
-                    OffsetXDeg = part.OffsetXDeg,
-                    OffsetYDeg = part.OffsetYDeg,
-                    Scale = part.Scale <= 0 ? 1.0 : part.Scale,
-                },
-                Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase),
-            };
-            foreach (var pair in part.Data) child.Data[pair.Key] = HudValue.FromText(pair.Value);
-            group.Children.Add(child);
-        }
+            group.Children.Add(BuildChild(group, part));
     }
 
-    public static HudUnit CreateInstance(HudCompositeDef def, string id, HudUnitPlacement placement, string source = "editor")
+    public static HudUnit CreateInstance(HudCompositeDef def, string id, HudUnitPlacement placement, string source = "editor",
+        IReadOnlyDictionary<string, string>? overrides = null)
     {
         var group = new HudUnit
         {
@@ -274,7 +403,7 @@ public static class HudCompositeStore
             Primitive = HudUnitPrimitive.Group,
             Placement = placement,
         };
-        ApplyDefinition(def, group);
+        ApplyDefinition(def, group, overrides);
         return group;
     }
 
@@ -344,6 +473,115 @@ public static class HudCompositeStore
         }
         return def;
     }
+
+    private static bool SameColor(HudColor? a, HudColor? b) =>
+        a is null ? b is null : b is not null && a.Value.R == b.Value.R && a.Value.G == b.Value.G
+            && a.Value.B == b.Value.B && a.Value.A == b.Value.A;
+
+    /// <summary>
+    /// Diffs an instance's current children against the definition resolved with the instance's
+    /// effective params. Used when a definition is updated so other instances keep their
+    /// per-part edits (instance-level overrides). Returns null when nothing was overridden.
+    /// </summary>
+    public static string? CaptureOverrides(HudCompositeDef def, HudUnit group)
+    {
+        if (group.Children.Count == 0) return null;
+        var effective = ReadEffectiveParams(group);
+        if (effective.Count == 0)
+        {
+            effective = DefaultParams(def);
+            foreach (var pair in ReadExplicitParams(group)) effective[pair.Key] = pair.Value;
+        }
+        var overrides = new JsonObject();
+        foreach (var part in def.Parts)
+        {
+            var actual = group.Children.FirstOrDefault(c => string.Equals(c.Id, group.Id + "." + part.Id, StringComparison.Ordinal));
+            if (actual is null) continue;
+            var expected = ResolveChild(BuildChild(group, part), effective);
+            var o = new JsonObject();
+            if (!string.Equals(actual.Text, expected.Text, StringComparison.Ordinal)) o["text"] = actual.Text;
+            if (actual.Visible != expected.Visible) o["visible"] = actual.Visible;
+            if (actual.AnimationId != expected.AnimationId) o["animationId"] = actual.AnimationId;
+            if (actual.Role != expected.Role) o["role"] = actual.Role.ToString();
+            if (actual.Primitive != expected.Primitive) o["primitive"] = actual.Primitive.ToString();
+            if (Math.Abs(actual.Placement.OffsetXDeg - expected.Placement.OffsetXDeg) > 1e-6)
+                o["offsetXDeg"] = actual.Placement.OffsetXDeg;
+            if (Math.Abs(actual.Placement.OffsetYDeg - expected.Placement.OffsetYDeg) > 1e-6)
+                o["offsetYDeg"] = actual.Placement.OffsetYDeg;
+            if (Math.Abs(actual.Placement.Scale - expected.Placement.Scale) > 1e-6)
+                o["scale"] = actual.Placement.Scale;
+            if (!SameColor(actual.Color, expected.Color))
+                o["color"] = actual.Color is { } ac ? JsonValue.Create(ColorText(ac)) : null;
+            var data = new JsonObject();
+            var dataChanged = false;
+            foreach (var key in expected.Data.Keys.Union(actual.Data.Keys, StringComparer.OrdinalIgnoreCase))
+            {
+                var expectedValue = expected.Data.TryGetValue(key, out var ev) ? ev.AsText() : null;
+                var actualValue = actual.Data.TryGetValue(key, out var av) ? av.AsText() : null;
+                if (string.Equals(expectedValue, actualValue, StringComparison.Ordinal)) continue;
+                data[key] = actualValue is null ? null : JsonValue.Create(actualValue);
+                dataChanged = true;
+            }
+            if (dataChanged) o["data"] = data;
+            if (o.Count > 0) overrides[part.Id] = o;
+        }
+        return overrides.Count == 0 ? null : overrides.ToJsonString();
+    }
+
+    /// <summary>Re-applies overrides captured by <see cref="CaptureOverrides"/> after a definition refresh.</summary>
+    public static void ApplyOverrides(HudUnit group, string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return;
+        try
+        {
+            if (JsonNode.Parse(json) is not JsonObject root) return;
+            foreach (var pair in root)
+            {
+                if (pair.Value is not JsonObject o) continue;
+                var child = group.Children.FirstOrDefault(c =>
+                    string.Equals(c.Id, group.Id + "." + pair.Key, StringComparison.Ordinal));
+                if (child is null) continue;
+                if (o.TryGetPropertyValue("text", out var textNode) && textNode is JsonValue tv)
+                    child.Text = tv.GetValue<string>();
+                if (o.TryGetPropertyValue("visible", out var visNode) && visNode is JsonValue vv)
+                    child.Visible = vv.GetValue<bool>();
+                if (o.TryGetPropertyValue("animationId", out var animNode) && animNode is JsonValue an)
+                    child.AnimationId = an.GetValue<string>();
+                if (o.TryGetPropertyValue("role", out var roleNode) && roleNode is JsonValue rn
+                    && Enum.TryParse<HudUnitRole>(rn.GetValue<string>(), out var role)) child.Role = role;
+                if (o.TryGetPropertyValue("primitive", out var primNode) && primNode is JsonValue pn
+                    && Enum.TryParse<HudUnitPrimitive>(pn.GetValue<string>(), out var prim)) child.Primitive = prim;
+                if (o.TryGetPropertyValue("offsetXDeg", out var oxNode) && oxNode is JsonValue ox)
+                    child.Placement = WithPlacement(child.Placement, ox.GetValue<double>(), null, null);
+                if (o.TryGetPropertyValue("offsetYDeg", out var oyNode) && oyNode is JsonValue oy)
+                    child.Placement = WithPlacement(child.Placement, null, oy.GetValue<double>(), null);
+                if (o.TryGetPropertyValue("scale", out var scaleNode) && scaleNode is JsonValue sn)
+                    child.Placement = WithPlacement(child.Placement, null, null, sn.GetValue<double>());
+                if (o.ContainsKey("color"))
+                {
+                    var colorNode = o["color"];
+                    child.Color = colorNode is JsonValue cv ? ParseColor(cv.GetValue<string>()) : null;
+                }
+                if (o.TryGetPropertyValue("data", out var dataNode) && dataNode is JsonObject d)
+                {
+                    foreach (var dp in d)
+                    {
+                        if (dp.Value is null) child.Data.Remove(dp.Key);
+                        else if (dp.Value is JsonValue dv) child.Data[dp.Key] = HudValue.FromText(dv.GetValue<string>());
+                    }
+                }
+            }
+        }
+        catch { /* overrides are best-effort; never break loading */ }
+    }
+
+    private static HudUnitPlacement WithPlacement(HudUnitPlacement p, double? ox, double? oy, double? scale) => new()
+    {
+        Anchor = p.Anchor, OffsetXDeg = ox ?? p.OffsetXDeg, OffsetYDeg = oy ?? p.OffsetYDeg,
+        Scale = scale ?? p.Scale, WidthDeg = p.WidthDeg, HeightDeg = p.HeightDeg,
+        VisibleInAim = p.VisibleInAim, AimOffsetXDeg = p.AimOffsetXDeg, AimOffsetYDeg = p.AimOffsetYDeg,
+        AimScale = p.AimScale,
+    };
 
     /// <summary>Makes a fresh user composite id from a display name.</summary>
     public static string NewUserId(string name)

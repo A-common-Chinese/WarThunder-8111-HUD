@@ -7654,6 +7654,104 @@ public static partial class Program
             try { Directory.Delete(compositeTmp, recursive: true); } catch { }
         }
 
+        // ---- composite params + instance-level overrides ----
+        var paramDef = new HudCompositeDef
+        {
+            Id = "user.paramtest", Namespace = "user", Name = "ParamTest", Version = "1.0",
+            Params =
+            {
+                new HudCompositeParam { Key = "label", Label = "标签", Default = "DEF" },
+                new HudCompositeParam { Key = "tint", Label = "颜色", Type = "color", Default = "#00ff00" },
+                new HudCompositeParam { Key = "expr", Label = "字段", Type = "expression", Default = "ias" },
+            },
+            Parts =
+            {
+                new HudCompositePart
+                {
+                    Id = "txt", Primitive = HudUnitPrimitive.Text, Text = "{{label}}", OffsetXDeg = 0, OffsetYDeg = 0,
+                    Data = { ["fontScale"] = "1.0", ["color"] = "{{tint}}" },
+                },
+                new HudCompositePart
+                {
+                    Id = "expr", Primitive = HudUnitPrimitive.Text, Text = "X", OffsetXDeg = 0, OffsetYDeg = 2,
+                    Data = { ["textExpression"] = "{{expr}}" },
+                },
+            },
+        };
+        Check("composites: params validate and undefined {{refs}} are rejected",
+            HudCompositeStore.Validate(new HudCompositeFile { Composites = { paramDef } }, allowOfficial: false).Count == 0
+            && HudCompositeStore.Validate(new HudCompositeFile
+            {
+                Composites =
+                {
+                    new HudCompositeDef
+                    {
+                        Id = "user.badparam", Namespace = "user", Name = "bad",
+                        Parts = { new HudCompositePart { Id = "t", Primitive = HudUnitPrimitive.Text, Text = "{{nope}}" } },
+                    },
+                },
+            }, allowOfficial: false).Any(e => e.Contains("未定义参数")));
+
+        var pCustom = HudCompositeStore.CreateInstance(paramDef, "comp.param.custom",
+            new HudUnitPlacement { Anchor = HudAnchor.Center, OffsetXDeg = 1, OffsetYDeg = 0 }, "selftest",
+            new Dictionary<string, string> { ["label"] = "CUSTOM", ["tint"] = "#ff8800" });
+        var pDefault = HudCompositeStore.CreateInstance(paramDef, "comp.param.default",
+            new HudUnitPlacement { Anchor = HudAnchor.Center }, "selftest");
+        var pPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { pCustom }, fillCtx, pPrims);
+        var pText = pPrims.FirstOrDefault(p => p.Kind == HudPrimKind.Text && p.Text == "CUSTOM");
+        Check("composites: params substitute into part text and data color at runtime",
+            pCustom.Children[0].Text == "{{label}}" && pCustom.Children[0].Data["color"].AsText() == "{{tint}}"
+            && pCustom.Data[HudCompositeStore.ParamsKey].AsText().Contains("CUSTOM")
+            && pCustom.Data[HudCompositeStore.ParamOverridesKey].AsText().Contains("CUSTOM")
+            && pText is not null && pText.Color.R == 255 && pText.Color.G == 136 && pText.Color.B == 0
+            && Math.Abs(pText.Points[0].X - 656) < 0.01
+            && HudUnitDocument.FromUnits(new[] { pCustom }).Validate().Count == 0);
+        var pDefaultPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { pDefault }, fillCtx, pDefaultPrims);
+        Check("composites: non-overridden params use definition defaults",
+            pDefaultPrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "DEF" && p.Color.G == 255 && p.Color.R == 0)
+            && pDefault.Data[HudCompositeStore.ParamOverridesKey].AsText() == "{}");
+
+        // Change default for 'label'; instances that overrode it keep CUSTOM; others get NEW.
+        var paramDef2 = new HudCompositeDef
+        {
+            Id = paramDef.Id, Namespace = "user", Name = paramDef.Name, Version = "1.1",
+            Params = { new HudCompositeParam { Key = "label", Default = "NEW" }, new HudCompositeParam { Key = "tint", Type = "color", Default = "#00ff00" }, new HudCompositeParam { Key = "expr", Default = "ias" } },
+            Parts = paramDef.Parts,
+        };
+        HudCompositeStore.ApplyDefinition(paramDef2, pCustom);
+        HudCompositeStore.ApplyDefinition(paramDef2, pDefault);
+        var p2Prims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { pCustom, pDefault }, fillCtx, p2Prims);
+        Check("composites: explicit instance params survive definition default changes",
+            pCustom.Data[HudCompositeStore.ParamsKey].AsText().Contains("CUSTOM")
+            && pDefault.Data[HudCompositeStore.ParamsKey].AsText().Contains("NEW")
+            && p2Prims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "CUSTOM")
+            && p2Prims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "NEW"));
+
+        // Per-part edit on pDefault → captured as overrides → survives definition refresh of another instance.
+        var pDefaultText = pDefault.Children.First(c => c.Id.EndsWith(".txt", StringComparison.Ordinal));
+        pDefaultText.Text = "EDITED";
+        pDefaultText.Data["color"] = HudValue.FromText("#112233");
+        pDefaultText.Placement = new HudUnitPlacement
+        {
+            Anchor = HudAnchor.Center, OffsetXDeg = pDefaultText.Placement.OffsetXDeg + 1.5,
+            OffsetYDeg = pDefaultText.Placement.OffsetYDeg, Scale = pDefaultText.Placement.Scale,
+        };
+        var capturedOverrides = HudCompositeStore.CaptureOverrides(paramDef2, pDefault);
+        Check("composites: instance part edits are captured as overrides (text/color/offset)",
+            capturedOverrides is not null && capturedOverrides.Contains("EDITED") && capturedOverrides.Contains("#112233")
+            && capturedOverrides.Contains("offsetXDeg"));
+        HudCompositeStore.ApplyDefinition(paramDef2, pDefault);
+        HudCompositeStore.ApplyOverrides(pDefault, capturedOverrides);
+        var compOverridePrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { pDefault }, fillCtx, compOverridePrims);
+        Check("composites: overrides re-apply after definition refresh",
+            pDefault.Children.First(c => c.Id.EndsWith(".txt", StringComparison.Ordinal)).Text == "EDITED"
+            && compOverridePrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "EDITED" && p.Color.R == 17 && p.Color.G == 34 && p.Color.B == 51
+                && Math.Abs(p.Points[0].X - (640 + 1.5 * 16)) < 0.01));
+
         // ---- optional offline-map companion auto-start detection ----
         var autoTmp = Path.Combine(Path.GetTempPath(), "wthud-autostart-" + Guid.NewGuid().ToString("N"));
         try

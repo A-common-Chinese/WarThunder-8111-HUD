@@ -67,7 +67,16 @@
 4. **编辑内部 part**：树里展开组合实例，选中子单元 → `编辑选中…`（可改颜色/文字/data/可见性）；或只改实例整体（Group 的 offset/scale）。改定义会按新定义重建所有同 id 实例的 children（实例级改动会被覆盖，弹窗说明）。
 5. `AddUnitNode` 标题：组合实例显示 `[组合 · 名称 / Role]`；普通单元保持 `[Role / Primitive]`；详情里显示 `Composite: id · name · v版本 [namespace] · N parts`。
 
-> 初版**没有参数（params）和实例级覆盖层**：part 数据是定义的一部分；实例级修改直接改展开 children，更新定义会用定义覆盖它们。后续再做 `params` + 实例覆盖 + 局部保留。
+### 参数（params）与实例覆盖（post-rc.4 第二版）
+
+- 定义可声明 `params: [{ key, label, type(text|number|color|expression|bool), default, description }]`；part 的 `data` 值 / `text` 中用 `{{key}}` 引用（例如 `textExpression: "{{field}}"`、`text: "{{label}}"`、`color: "{{tint}}"`）。`part.color` 不支持模板（用 data 的 `color`/`fillColor` 等）。
+- **实例**：`data.compositeParams` = 全部生效参数（默认值 + 覆盖；运行时读它）；`data.compositeParamOverrides` = 仅显式覆盖的键（定义默认值变化时，未覆盖的实例跟新默认，覆盖的保持）。children 保留 `{{key}}` 模板，渲染时由 `PresentCompositeGroup` 用实例参数替换（`HudUnitDocument.Validate` 跳过模板表达式校验；`HudCompositeStore.Validate` 检查未定义 `{{ref}}`）。
+- **实例级 part 覆盖**：tree 里改某个 part 的 text/color/data/offset/visible 即实例级修改（children 是每个实例自己的）。当“更新定义”时，编辑器会对**其它的同 id 实例**做 diff（当前 children vs 旧定义用其参数解析后的期望值），保存为 `overrides` 并在新定义展开后重新应用；被选中的实例的修改成为新定义。不会丢其它实例的局部改动。
+- **编辑器**：
+  - 保存/更新组合弹窗新增“参数（每行 key=默认值）”文本；可在部件 Data/Text 里写 `{{key}}`。
+  - `编辑选中…` 对带 params 的组合实例显示“组合参数（实例覆盖；留空/默认 = 不覆盖）”，保存写 `compositeParams/compositeParamOverrides`；不用重建 children，改动即时在渲染生效（含预览/运行）。
+  - `official.value-tag` 现在演示参数：`label=IAS`、`field=ias`、`unit=KM/H`；可在实例上覆盖为 `field=ny` / `unit=G` 等。
+- 限制：参数是字符串替换，不是强类型校验（type 仅提示/编辑器 UI 用）；模板只能用于 `data` 值/`text`，不能用于 `color`（用 data 颜色键）、`offset/scale`；无嵌套参数作用域。
 
 ## 分享 / 打包
 
@@ -78,7 +87,7 @@
 
 ## 限制 / 后续
 
-- 不支持嵌套组合（part 不能是 Group）；不支持参数化定义（`params` / 实例参数覆盖）。
+- 不支持嵌套组合（part 不能是 Group）；参数是字符串替换（`{{key}}`），无强类型校验/嵌套作用域。
 - 动态参数化图元尚未改造成内置组合 generator；本版组合可把它们当 part。
 - 编辑器 UI 初版是 Hub 弹窗 + 树节点，不是画布级组合框/进入组编辑；实例级 part override 尚无独立存储层。
 - `.wthudpkg` 是全量用户组合文件，不是依赖闭包；同 id 冲突/版本迁移 UI 未做。

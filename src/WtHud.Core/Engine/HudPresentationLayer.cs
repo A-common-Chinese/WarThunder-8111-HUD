@@ -152,22 +152,24 @@ public sealed class HudPresentationLayer
         if (Math.Abs(groupScale) < 1e-6) return;
         var baseX = (x - context.WidthPx * 0.5) / context.PxPerDeg;
         var baseY = (y - context.HeightPx * 0.5) / context.PxPerDeg;
+        var parameters = HudCompositeStore.ReadEffectiveParams(unit);
         foreach (var child in unit.Children)
         {
             if (!child.Visible) continue;
-            var cp = child.Placement;
+            var rc = HudCompositeStore.ResolveChild(child, parameters);
+            var cp = rc.Placement;
             // The composite transform owns offset/scale; child-level offset expressions are not
             // re-applied on top of local part offsets (part data remains editable for all else).
-            var data = new Dictionary<string, HudValue>(child.Data, StringComparer.OrdinalIgnoreCase);
+            var data = new Dictionary<string, HudValue>(rc.Data, StringComparer.OrdinalIgnoreCase);
             data.Remove("offsetXExpression");
             data.Remove("offsetYExpression");
             data.Remove("scaleExpression");
             var clone = new HudUnit
             {
-                Id = child.Id,
-                Source = child.Source,
-                Role = child.Role,
-                Primitive = child.Primitive,
+                Id = rc.Id,
+                Source = rc.Source,
+                Role = rc.Role,
+                Primitive = rc.Primitive,
                 Placement = new HudUnitPlacement
                 {
                     Anchor = HudAnchor.Center,
@@ -181,13 +183,13 @@ public sealed class HudPresentationLayer
                     AimOffsetYDeg = 0,
                     AimScale = 1.0,
                 },
-                Text = child.Text,
-                StyleId = child.StyleId,
-                AnimationId = child.AnimationId,
+                Text = rc.Text,
+                StyleId = rc.StyleId,
+                AnimationId = rc.AnimationId,
                 Visible = true,
-                Color = child.Color,
+                Color = rc.Color,
                 Data = data,
-                Children = child.Children,
+                Children = rc.Children,
             };
             PresentUnit(clone, context, output);
         }

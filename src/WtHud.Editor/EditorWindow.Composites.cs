@@ -170,7 +170,7 @@ public sealed partial class EditorWindow
         {
             Owner = owner,
             Title = existing is null ? "保存为组合图元" : isOfficialExisting ? "另存官方组合为用户组合" : "更新组合定义",
-            Width = 520, Height = 480, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Width = 560, Height = 600, WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Background = EditorUi.Background,
         };
         var panel = new StackPanel { Margin = new Thickness(18) };
@@ -187,6 +187,12 @@ public sealed partial class EditorWindow
         var version = MetaField(existing?.Version ?? "1.0");
         var author = MetaField(existing?.Author ?? "");
         var description = MetaField(existing?.Description ?? "");
+        var paramsBox = MetaField(FormatParams(existing?.Params));
+        paramsBox.AcceptsReturn = true;
+        paramsBox.TextWrapping = TextWrapping.Wrap;
+        paramsBox.Height = 72;
+        paramsBox.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+        paramsBox.VerticalAlignment = VerticalAlignment.Top;
         panel.Children.Add(Label("名称"));
         panel.Children.Add(name);
         panel.Children.Add(Label("版本"));
@@ -195,6 +201,8 @@ public sealed partial class EditorWindow
         panel.Children.Add(author);
         panel.Children.Add(Label("说明（可空）"));
         panel.Children.Add(description);
+        panel.Children.Add(Label("参数（每行 key=默认值；可空。部件 Data/Text 里用 {{key}} 引用；颜色参数用 data 的 color/fillColor 等）"));
+        panel.Children.Add(paramsBox);
         var idInfo = new TextBlock
         {
             Text = existing is null ? "新 id 将自动生成为 user.<名称>.<随机>" : isOfficialExisting ? "将生成新的 user id（不改官方定义）" : "用户组合 id：" + existing.Id,
@@ -222,6 +230,7 @@ public sealed partial class EditorWindow
                 var id = existing is not null && !isOfficialExisting ? existing.Id : HudCompositeStore.NewUserId(displayName);
                 var def = HudCompositeStore.CaptureDefinition(selected, id, displayName,
                     version.Text.Trim(), author.Text.Trim(), description.Text.Trim(), HudCompositeStore.NamespaceUser);
+                def.Params = ParseParams(paramsBox.Text, existing?.Params);
                 var candidate = new HudCompositeFile { Composites = { def } };
                 var errors = HudCompositeStore.Validate(candidate, allowOfficial: false);
                 if (errors.Count > 0)
@@ -230,16 +239,30 @@ public sealed partial class EditorWindow
                         MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
+                // Preserve per-instance part edits (overrides) on the OTHER instances before the
+                // definition refresh resets their children; the selected instance's edits become
+                // the new definition.
+                var preservedOverrides = new Dictionary<HudUnit, string?>();
+                if (existing is not null && !isOfficialExisting)
+                {
+                    WalkUnits(units, u =>
+                    {
+                        if (ReferenceEquals(u, selected)) return;
+                        if (string.Equals(HudCompositeStore.GetCompositeId(u), id, StringComparison.OrdinalIgnoreCase))
+                            preservedOverrides[u] = HudCompositeStore.CaptureOverrides(existing, u);
+                    });
+                }
                 file.Composites.RemoveAll(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase));
                 file.Composites.Add(def);
                 HudCompositeStore.Save(dataDir, file);
                 if (existing is not null && !isOfficialExisting)
                 {
-                    // Definition edit: refresh every instance with the same id from the definition.
                     WalkUnits(units, u =>
                     {
-                        if (string.Equals(HudCompositeStore.GetCompositeId(u), id, StringComparison.OrdinalIgnoreCase))
-                            HudCompositeStore.ApplyDefinition(def, u);
+                        if (!string.Equals(HudCompositeStore.GetCompositeId(u), id, StringComparison.OrdinalIgnoreCase)) return;
+                        HudCompositeStore.ApplyDefinition(def, u);
+                        if (!ReferenceEquals(u, selected) && preservedOverrides.TryGetValue(u, out var ov))
+                            HudCompositeStore.ApplyOverrides(u, ov);
                     });
                 }
                 else
@@ -268,6 +291,37 @@ public sealed partial class EditorWindow
         panel.Children.Add(buttons);
         window.Content = panel;
         window.ShowDialog();
+    }
+
+    private static string FormatParams(IReadOnlyList<HudCompositeParam>? parameters) =>
+        parameters is null ? "" : string.Join(Environment.NewLine, parameters.Select(p => p.Key + "=" + p.Default));
+
+    private static List<HudCompositeParam> ParseParams(string? text, IReadOnlyList<HudCompositeParam>? existing)
+    {
+        var result = new List<HudCompositeParam>();
+        var old = (existing ?? Array.Empty<HudCompositeParam>())
+            .GroupBy(p => p.Key, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var raw in (text ?? "").Split('\n'))
+        {
+            var line = raw.Trim();
+            if (line.Length == 0 || line.StartsWith('#')) continue;
+            var eq = line.IndexOf('=');
+            var key = (eq >= 0 ? line[..eq] : line).Trim();
+            var value = eq >= 0 ? line[(eq + 1)..].Trim() : "";
+            if (key.Length == 0 || !seen.Add(key)) continue;
+            old.TryGetValue(key, out var prev);
+            result.Add(new HudCompositeParam
+            {
+                Key = key,
+                Label = prev?.Label ?? key,
+                Type = prev?.Type ?? "text",
+                Description = prev?.Description ?? "",
+                Default = value,
+            });
+        }
+        return result;
     }
 
     private static void WalkUnits(IEnumerable<HudUnit> units, Action<HudUnit> visit)

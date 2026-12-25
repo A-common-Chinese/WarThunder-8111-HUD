@@ -64,6 +64,10 @@ public sealed class HudUnitDocument
         {
             if (!unit.Data.TryGetValue(key, out var expression) || string.IsNullOrWhiteSpace(expression))
                 continue;
+            // Composite template children keep {{param}} placeholders until render time; the
+            // resolved expression is validated per-instance in the runtime evaluator and the
+            // composite definition is validated by HudCompositeStore.Validate.
+            if (HudCompositeStore.HasTemplate(expression)) continue;
             try
             {
                 HudExpression.CompileCached(expression, extraFields);
