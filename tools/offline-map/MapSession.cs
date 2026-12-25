@@ -170,7 +170,17 @@ internal sealed class MapSession
             source = _forcedByCli ? "manual-cli" : (mfd.Present ? "mfd-menu" : "manual");
             if (!_forcedByCli && inMatch && (infoSig is not null || afSig is not null))
             {
-                if (_sigs.Bind(infoSig ?? _infoSig, afSig ?? _afSig, desired!))
+                var bindInfo = infoSig ?? _infoSig;
+                var bindAf = afSig ?? _afSig;
+                // Do NOT remember a manual pick when the live layout already belongs to another
+                // learned map: a manual override left active across a map switch used to poison
+                // map-signatures.json (wrong map kept being auto-selected afterwards).
+                string? conflict = _sigs.ConflictMap(bindInfo, bindAf, desired!);
+                if (conflict is not null)
+                {
+                    _log.InfoOnce($"manual map '{desired}' NOT remembered: current layout matches learned map '{conflict}' — choose '{conflict}' or 自动识别");
+                }
+                else if (_sigs.Bind(bindInfo, bindAf, desired!))
                 {
                     _sigs.Save();
                     _log.Info($"manual map '{desired}' remembered for the current map signature (learned={_sigs.Count})");

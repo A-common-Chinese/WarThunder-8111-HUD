@@ -233,6 +233,39 @@ internal sealed class MapSignatureStore
             ? infoHits[0].MapId : null;
     }
 
+    /// <summary>
+    /// Safety for manual picks: returns another map id when the live layout (or, with no layout, the
+    /// info-only signature) is already learned for a DIFFERENT map.  In that case the manual pick
+    /// must not be bound to the current signature — otherwise switching maps while a manual
+    /// override is still active would poison the learned fingerprints (observed 2026-12-26:
+    /// air_afghan got air_grand_canyon's layout, then auto lookup picked the wrong map).
+    /// Returns null when binding the manual pick is safe (matches only this map, or is a new layout).
+    /// </summary>
+    public string? ConflictMap(string? infoSig, string? afSig, string mapId)
+    {
+        mapId = (mapId ?? "").Trim();
+        if (afSig is not null)
+        {
+            var hits = _entries.Where(e => e.Airfield == afSig).ToList();
+            if (hits.Count == 0 && MapFingerprint.RunwaySignature(afSig) is { } rw)
+                hits = _entries.Where(e => e.Runway == rw).ToList();
+            if (hits.Count > 0)
+            {
+                var other = hits.Select(e => e.MapId)
+                    .FirstOrDefault(m => !m.Equals(mapId, StringComparison.OrdinalIgnoreCase));
+                if (other is not null) return other;
+                return null; // layout already belongs only to this map: safe
+            }
+            return null; // layout unknown: manual pick is allowed to teach it (new mode/layout)
+        }
+        if (infoSig is null) return null;
+        var maps = _entries.Where(e => e.Info == infoSig)
+            .Select(e => e.MapId).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (maps.Count > 0 && maps.All(m => !m.Equals(mapId, StringComparison.OrdinalIgnoreCase)))
+            return maps[0];
+        return null;
+    }
+
     private static string? Pick(List<MapFingerprintEntry> hits, string? infoSig)
     {
         static string? One(IEnumerable<MapFingerprintEntry> hs)
