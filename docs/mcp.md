@@ -188,6 +188,29 @@ DSH 实机：当前 `desktop` profile 已连接 `wthud`，本会话实际调用 
 - 样例：`WtHud.exe engineexamples <dir>` 生成 `threshold-bars/hud-units.json`（`enginepreview ... 1280 720 <file>` 可预览：竖直/水平 Bar、ArcBand、Cross、阈值/颜色区间/刻度/读数）；本机预览见 `docs/screenshots/` 或 BUILD 记录。
 - 限制：仅引擎渲染支持；旧 `WTHUD_ENGINE_HUD=0` legacy 路径转换时退化为 Text；`glow` 只作用于 Line/Polyline 描边/Arc，不作用于填充面；阈值/zones/ticks 数值与 `min/max` 同单位（显示单位），不是 0..1 比例（写 `0..1` 值域时自然可用比例）。
 
+## 7.3 分部件颜色 / 编辑器可编辑性（post-rc.4）
+
+复杂图元的每个视觉部件都可以独立设色（`<part>Color` data 键），留空 = 继承单位主色 `Color`/`colorExpression`；旧文档零改动。`get_catalog.units.colorPartsByPrimitive` 返回机器可读的 `{key,label}` 清单；`KnownDataKeys` 已登记，`validate_draft` 不再对它们报未知键。
+
+| 图元 | 可独立设色的部件（data 键） |
+|---|---|
+| `Tape` | `axisColor` 轴线 / `tickColor` 刻度 / `labelColor` 数字标签 / `valueBoxColor` 当前值框 / `valueColor` 当前值文字 / `trendColor` 趋势线 / `pointerColor` 中央指针 |
+| `Gauge` | `arcColor` 表盘弧 / `tickColor` 刻度 / `needleColor` 指针 / `valueColor` 读数 |
+| `ArcTape` | `arcColor` 弧线 / `tickColor` 刻度 / `majorTickColor` 主刻度 / `labelColor` 标签 / `valueBoxColor` 值框 / `valueColor` 值文字 / `centerMarkerColor` 中心 caret |
+| `RingTape` | `spineColor` 环线 / `tickColor` 小刻度 / `majorTickColor` 长刻度 / `emphasisTickColor` 强调刻度 / `labelColor` 标签 / `markerColor` 当前值菱形 / `valueColor` 数值文字 / `valueBoxColor` 数值框 |
+| `PlaneArrow` | `arrowColor` 箭头 / `labelColor` 标签 |
+| `Bar` | `borderColor` 轨道描边 / `fillColor` 填充 / `trackColor` 空槽底色 / `thresholdColor` 阈值线默认色 / `tickColor` 刻度 / `valueMarkerColor` 当前值线 / `valueColor` 读数 |
+| `ArcBand` | `trackColor` 轨道 / `fillColor` 填充 / `thresholdColor` 阈值线默认色 / `tickColor` 刻度 / `valueMarkerColor` 当前值线 / `valueColor` 读数 |
+| `Cross` | `ringColor` 圆环（臂用主色） |
+
+**编辑器**：`引擎 → HUD 单元…` → 选中单元 → `编辑…`。弹窗现在有：
+- 主色 `Color`（保留 8 位 alpha 显示；带色块/清空）；
+- **分部件颜色** 区：按当前图元自动列出上表字段（中文名 + data 键 + hex 输入 + 色块 + `×` 清空）；留空=继承主色；非法 hex 保存时拦截；
+- 下面的 Data 列表只列“其它键”，不会和颜色字段重复；切换图元时会把已填颜色/数据重新分组，不丢值；
+- 所有颜色仍走 `#RRGGBB` / `#AARRGGBB`（alpha 在前），`color` 主题 token 与 `colorExpression` 仍可作整体色。
+
+限制：本批先覆盖引擎 HUD 单元编辑器（`HudUnit`）；旧版自定义模块（`hud-modules.hudmodules` 的 `ringTape`/`tape`/`ring` 模板）仍是元素/模块级颜色，未逐部件拆分（可后续迁移）。
+
 ## 8. 已知限制
 
 - 第一版只支持 1.0 三件套；`布局1` 是旧版布局，不能直接作 AI 草稿基底（用 `layout2` 或 `empty`，或在编辑器里先转换）。

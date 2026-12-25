@@ -1,3 +1,23 @@
+### 编辑器：复杂图元「分部件颜色」与 HUD 单元编辑弹窗更新（post-rc.4）
+
+- **分部件颜色**（引擎图元）：复杂图元的每个视觉部件可单独设色，data 键为 `<part>Color`（`#RRGGBB` / `#AARRGGBB`），留空/缺省继承单位主色 `Color`/`colorExpression`；旧文档外观不变。
+  - `Tape`：`axisColor` 轴线 / `tickColor` 刻度 / `labelColor` 标签 / `valueBoxColor` 值框 / `valueColor` 值文字 / `trendColor` 趋势线 / `pointerColor` 指针
+  - `Gauge`：`arcColor` 表盘弧 / `tickColor` 刻度 / `needleColor` 指针 / `valueColor` 读数
+  - `ArcTape`：`arcColor` 弧线 / `tickColor` 刻度 / `majorTickColor` 主刻度 / `labelColor` 标签 / `valueBoxColor` 值框 / `valueColor` 值文字 / `centerMarkerColor` 中心 caret
+  - `RingTape`：`spineColor` 环线 / `tickColor` 小刻度 / `majorTickColor` 长刻度 / `emphasisTickColor` 强调刻度 / `labelColor` 标签 / `markerColor` 当前值菱形 / `valueColor` 数值 / `valueBoxColor` 数值框
+  - `PlaneArrow`：`arrowColor` 箭头 / `labelColor` 标签；`Cross`：`ringColor` 圆环（新增）；`Bar`/`ArcBand` 已有 `borderColor/fillColor/trackColor/thresholdColor/tickColor/valueMarkerColor/valueColor` 纳入统一目录。
+  - 新增 `Core/Engine/HudColorParts.cs` 作为唯一键表（键/中文标签）；`HudPresentationLayer`/`HudGauge`/`HudDraw`/`HudArc`/`HudRingTape`/`HudCross` 接线。`ArcTape` 主刻度可单独着色；`RingTape` 三档刻度分别着色（保留远侧淡化 alpha）。
+- **编辑器** `引擎 → HUD 单元… → 编辑选中…`（`EditorWindow.EngineUnitEditor.cs`）：
+  - 新增「分部件颜色」区：按当前图元自动列出字段（中文名 + data 键 + 文本框 + 色块预览 + `×` 清空）；留空 = 继承主色；非法 hex 保存时拦截；切换「图元」下拉时自动换组，并把旧颜色键/其它 data 值保留（不丢值）。
+  - 主色 `Color` 支持 8 位 alpha 显示、色块、清空；下面的「其它 Data」只列非颜色键，不再与颜色字段重复。
+  - 弹窗加宽至 580×800，加滚动；`Data` 的键/值行为保持原样。
+- **MCP / 文档**：`get_catalog.units.colorPartsByPrimitive` 返回 `{key,label}`；`KnownDataKeys` 补齐新键（validate 不再报未知）；README、docs/mcp.md 7.3、guide.md 4.5、`get_catalog` notes 更新键表与限制。
+- 验证：
+  - `selftest` **937 PASS / 0 FAIL**（新增 5 条：Gauge/Tape/ArcTape/RingTape/PlaneArrow+Cross 各部件颜色落到对应图元/行/文本/值框）。
+  - `WtHud.sln` 构建 0 error；`mcp-smoke.py` 通过。
+  - **真实编辑器 UI 烟测**（CUA，`wt-hud-test\WtHud.Editor.exe`）：HUD 单元 → 选中 `altTape [Tape]` → 编辑弹窗显示 7 个 Tape 颜色字段；把「刻度 tickColor」填 `#ff0000` → 应用 → 重新打开弹窗仍为 `#ff0000`（写入编辑草稿，未保存到磁盘）；关闭窗口；截图 `docs/screenshots/editor-unit-color-parts.png`。
+- 限制：本批覆盖**引擎 HUD 单元**（`HudUnit`）；旧版 `hud-modules.hudmodules` 自定义模块（`ringTape`/`tape`/`ring` 模板）仍只有元素/模块级颜色，未逐部件拆分。`Bar`/`ArcBand` 单条阈值线/色区颜色仍写在 `thresholds`/`zones` 字符串内（UI 暂未做列表编辑器）。
+
 ### 阈值图元：Bar / ArcBand / Cross（post-rc.4）
 
 参考 [VoidMei](https://github.com/tu10ng/voidmei) 的 `MarkedGauge` / `GaugeBarStyle`（阈值条带：空心轨道、按值填充、阈值线/色区/标签、随值移动的分隔线与读数）与 [wp8f](https://github.com/matrixsukhoi/wp8f) 的 miniHUD 竖/横条、AA 圆弧带 `draw_arc_band_aa`、告警 X `draw_warning_x`，新增三个引擎图元：

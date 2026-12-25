@@ -73,6 +73,14 @@ public sealed class HudRingTapeSpec
     public double LineWidth { get; init; } = 1.6;
     public double TickLineWidth { get; init; } = 1.0;
     public HudColor Color { get; init; } = new(255, 255, 255);
+    public HudColor? SpineColor { get; init; }
+    public HudColor? TickColor { get; init; }
+    public HudColor? MajorTickColor { get; init; }
+    public HudColor? EmphasisTickColor { get; init; }
+    public HudColor? LabelColor { get; init; }
+    public HudColor? MarkerColor { get; init; }
+    public HudColor? ValueColor { get; init; }
+    public HudColor? ValueBoxColor { get; init; }
     public string ModuleId { get; init; } = "";
     public string SlotId { get; init; } = "";
     public bool ShowSpine { get; init; } = true;
@@ -207,7 +215,7 @@ public static partial class HudDraw
                     SlotId = spec.SlotId + ".spine",
                     Kind = HudPrimKind.Line,
                     Width = Math.Max(0.5, spec.LineWidth * scale),
-                    Color = Fade(spec.Color, Alpha(depth)),
+                    Color = Fade(spec.SpineColor ?? spec.Color, Alpha(depth)),
                     Points = { (p0.X, p0.Y), (p1.X, p1.Y) },
                 }));
             }
@@ -275,7 +283,7 @@ public static partial class HudDraw
         {
             var p = Point(tick.Angle);
             var scale = SizeScale(p.Depth);
-            var color = Fade(spec.Color, Alpha(p.Depth));
+            var color = Fade(spec.LabelColor ?? spec.Color, Alpha(p.Depth));
             if (spec.ShowTicks)
             {
                 void EmitTick(double angle, int kind)
@@ -291,7 +299,9 @@ public static partial class HudDraw
                         SlotId = spec.SlotId + (kind == 2 ? ".emphasis" : ".tick"),
                         Kind = HudPrimKind.Line,
                         Width = Math.Max(0.5, width),
-                        Color = Fade(spec.Color, Alpha(q.Depth)),
+                        Color = Fade(kind == 2 ? (spec.EmphasisTickColor ?? spec.Color)
+                            : kind == 1 ? (spec.MajorTickColor ?? spec.TickColor ?? spec.Color)
+                            : (spec.TickColor ?? spec.Color), Alpha(q.Depth)),
                         Points =
                         {
                             (q.X, q.Y),
@@ -353,14 +363,15 @@ public static partial class HudDraw
                 {
                     ModuleId = spec.ModuleId, SlotId = spec.SlotId + ".marker", Kind = HudPrimKind.Polyline,
                     Closed = true, Width = Math.Max(1.0, spec.LineWidth * 0.8),
-                    Color = Fade(spec.Color, Alpha(mp.Depth)),
+                    Color = Fade(spec.MarkerColor ?? spec.Color, Alpha(mp.Depth)),
                     Points = { (mp.X, mp.Y - mr), (mp.X + mr, mp.Y), (mp.X, mp.Y + mr), (mp.X - mr, mp.Y), (mp.X, mp.Y - mr) },
                 }));
             }
             // The fixed readout is deliberately NOT depth-scaled / depth-faded: at 180° it
             // sits at the far-left of the ring and must stay readable.
             var p = Point(valueAngle);
-            var color = Fade(spec.Color, 1.0);
+            var color = Fade(spec.ValueColor ?? spec.Color, 1.0);
+            var boxColor = Fade(spec.ValueBoxColor ?? spec.Color, 1.0);
             var vx = p.X + p.OutX * valueDirection * spec.ValueGapPx + spec.ValueOffsetXPx;
             var vy = p.Y + p.OutY * valueDirection * spec.ValueGapPx + spec.ValueOffsetYPx;
             var fs = spec.ValueFontSize;
@@ -379,7 +390,7 @@ public static partial class HudDraw
                 items.Add((p.Depth, new HudPrim
                 {
                     ModuleId = spec.ModuleId, SlotId = spec.SlotId + ".valuebox", Kind = HudPrimKind.Polyline,
-                    Closed = true, Width = spec.ValueBoxLineWidth, Color = color,
+                    Closed = true, Width = spec.ValueBoxLineWidth, Color = boxColor,
                     Points =
                     {
                         (vx - halfW + cut, vy - halfH), (vx + halfW - cut, vy - halfH),

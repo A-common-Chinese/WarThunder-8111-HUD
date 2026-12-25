@@ -26,6 +26,7 @@ public sealed class HudCrossSpec
     public bool ShowRing { get; init; }
     public double RingRadiusPx { get; init; }
     public double RingLineWidth { get; init; } = 1.5;
+    public HudColor? RingColor { get; init; }
     public string ModuleId { get; init; } = "";
     public string SlotId { get; init; } = "";
 }
@@ -81,7 +82,7 @@ public static partial class HudDraw
                 Points = { (s.CenterX, s.CenterY) },
                 Radius = radius,
                 Width = s.RingLineWidth,
-                Color = s.Color,
+                Color = s.RingColor ?? s.Color,
             });
         }
     }

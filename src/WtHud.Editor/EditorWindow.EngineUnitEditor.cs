@@ -2,11 +2,14 @@
 // Copyright (C) 2026 A-common-Chinese
 // This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
 
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using WtHud.Customization;
 using WtHud.Engine;
+using WtHud.Hud;
 
 namespace WtHud.UI.EditorWpf;
 
@@ -25,8 +28,8 @@ public sealed partial class EditorWindow
         {
             Owner = owner,
             Title = "编辑 HudUnit · " + unit.Id,
-            Width = 460,
-            Height = 660,
+            Width = 580,
+            Height = 800,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Background = EditorUi.Background,
         };
@@ -70,7 +73,7 @@ public sealed partial class EditorWindow
         var animationId = Field(0);
         animationId.Text = unit.AnimationId;
         var colorText = Field(0);
-        colorText.Text = unit.Color is { } c ? $"#{c.R:X2}{c.G:X2}{c.B:X2}" : "";
+        colorText.Text = FormatColor(unit.Color);
         var text = new TextBox
         {
             Text = unit.Text,
@@ -84,6 +87,123 @@ public sealed partial class EditorWindow
             IsChecked = unit.Visible,
             Foreground = EditorUi.Text,
             Margin = new Thickness(0, 0, 0, 12),
+        };
+
+        // Current data as a string map. Part-colour fields and the generic Data grid are two
+        // views over this map; switching the primitive moves keys between the two views
+        // without losing values.
+        var allData = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var pair in unit.Data) allData[pair.Key] = pair.Value.AsText();
+
+        var partFields = new List<(string Key, string Label, TextBox Box)>();
+        var dataRows = new ObservableCollection<UnitDataRow>();
+        var partHeading = Label("分部件颜色（留空 = 继承主色；点 × 清空）");
+        var partHost = new StackPanel();
+
+        Border SwatchFor(string text)
+        {
+            var swatch = new Border
+            {
+                Width = 24,
+                Height = 24,
+                Margin = new Thickness(6, 0, 6, 0),
+                BorderBrush = EditorUi.Border,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(3),
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            UpdateSwatch(swatch, text);
+            return swatch;
+        }
+
+        void AttachSwatch(TextBox box, Border swatch)
+        {
+            box.TextChanged += (_, _) => UpdateSwatch(swatch, box.Text);
+        }
+
+        var mainSwatch = SwatchFor(colorText.Text);
+        AttachSwatch(colorText, mainSwatch);
+        var mainColorRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
+        colorText.Width = 170;
+        colorText.Margin = new Thickness(0);
+        mainColorRow.Children.Add(colorText);
+        mainColorRow.Children.Add(mainSwatch);
+        var clearMain = MakeClearColorButton("清空（用主题色）");
+        clearMain.Click += (_, _) => colorText.Text = "";
+        mainColorRow.Children.Add(clearMain);
+
+        void CaptureFromUi()
+        {
+            var next = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var row in dataRows)
+            {
+                var k = (row.Key ?? "").Trim();
+                if (k.Length > 0) next[k] = row.Value ?? "";
+            }
+            foreach (var f in partFields)
+            {
+                var v = (f.Box.Text ?? "").Trim();
+                if (v.Length > 0) next[f.Key] = v;
+                else next.Remove(f.Key);
+            }
+            allData = next;
+        }
+
+        void SyncDataRows(HudUnitPrimitive selected)
+        {
+            var partKeys = new HashSet<string>(HudColorParts.For(selected).Select(p => p.Key), StringComparer.OrdinalIgnoreCase);
+            dataRows.Clear();
+            foreach (var pair in allData)
+                if (!partKeys.Contains(pair.Key))
+                    dataRows.Add(new UnitDataRow { Key = pair.Key, Value = pair.Value });
+        }
+
+        void RebuildColorFields(HudUnitPrimitive selected)
+        {
+            partFields.Clear();
+            partHost.Children.Clear();
+            var parts = HudColorParts.For(selected);
+            partHeading.Visibility = parts.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var part in parts)
+            {
+                var box = Field(0);
+                box.Text = allData.TryGetValue(part.Key, out var initial) ? initial : "";
+                box.Width = 150;
+                box.Margin = new Thickness(0);
+                var swatch = SwatchFor(box.Text);
+                AttachSwatch(box, swatch);
+                var clear = MakeClearColorButton("×");
+                clear.ToolTip = "清空（继承主色）";
+                var label = new TextBlock
+                {
+                    Text = part.Label + "  " + part.Key,
+                    Width = 220,
+                    Foreground = EditorUi.Text,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    ToolTip = "data 键：" + part.Key,
+                };
+                var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 5) };
+                row.Children.Add(label);
+                row.Children.Add(box);
+                row.Children.Add(swatch);
+                row.Children.Add(clear);
+                partHost.Children.Add(row);
+                partFields.Add((part.Key, part.Label, box));
+            }
+        }
+
+        var firstPrimitive = unit.Primitive;
+        RebuildColorFields(firstPrimitive);
+        SyncDataRows(firstPrimitive);
+        primitive.SelectionChanged += (_, _) =>
+        {
+            var selected = primitive.SelectedItem is HudUnitPrimitive p ? p : HudUnitPrimitive.Text;
+            if (selected == firstPrimitive) return;
+            CaptureFromUi();
+            firstPrimitive = selected;
+            RebuildColorFields(selected);
+            SyncDataRows(selected);
         };
 
         panel.Children.Add(Label("角色"));
@@ -104,19 +224,19 @@ public sealed partial class EditorWindow
         panel.Children.Add(styleId);
         panel.Children.Add(Label("AnimationId（可空）"));
         panel.Children.Add(animationId);
-        panel.Children.Add(Label("Color（#RRGGBB，可空）"));
-        panel.Children.Add(colorText);
+        panel.Children.Add(Label("主色 / 整体颜色（#RRGGBB 或 #AARRGGBB；留空 = 主题色）"));
+        panel.Children.Add(mainColorRow);
+        panel.Children.Add(partHeading);
+        panel.Children.Add(partHost);
         panel.Children.Add(visible);
-        panel.Children.Add(Label("Data"));
 
-        var dataRows = new System.Collections.ObjectModel.ObservableCollection<UnitDataRow>(
-            unit.Data.Select(p => new UnitDataRow { Key = p.Key, Value = p.Value.AsText() }));
+        panel.Children.Add(Label("其它 Data（分部件颜色自动从上面字段写入）"));
         var dataGrid = new DataGrid
         {
             ItemsSource = dataRows,
             AutoGenerateColumns = false,
             CanUserAddRows = false,
-            Height = 130,
+            Height = 120,
             Background = EditorUi.Input,
             Foreground = EditorUi.Text,
             RowBackground = EditorUi.Input,
@@ -168,10 +288,21 @@ public sealed partial class EditorWindow
             var colorValue = colorText.Text.Trim();
             if (colorValue.Length > 0 && !HudUnitRecord.TryParseColor(colorValue, out _))
             {
-                MessageBox.Show(window, "颜色格式应为 #RRGGBB 或 #AARRGGBB。", "编辑 HudUnit",
+                MessageBox.Show(window, "主色格式应为 #RRGGBB 或 #AARRGGBB。", "编辑 HudUnit",
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
+            foreach (var field in partFields)
+            {
+                var value = field.Box.Text.Trim();
+                if (value.Length > 0 && !HudUnitRecord.TryParseColor(value, out _))
+                {
+                    MessageBox.Show(window, $"分部件颜色「{field.Label}」格式应为 #RRGGBB 或 #AARRGGBB。", "编辑 HudUnit",
+                        MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+            }
+            CaptureFromUi();
             unit.Role = role.SelectedItem is HudUnitRole r ? r : HudUnitRole.Decoration;
             unit.Primitive = primitive.SelectedItem is HudUnitPrimitive p ? p : HudUnitPrimitive.Text;
             unit.StyleId = styleId.Text.Trim();
@@ -194,10 +325,9 @@ public sealed partial class EditorWindow
             unit.Text = text.Text;
             unit.Visible = visible.IsChecked == true;
             unit.Data.Clear();
-            foreach (var row in dataRows)
+            foreach (var pair in allData)
             {
-                var key = row.Key.Trim();
-                if (key.Length > 0) unit.Data[key] = HudValue.FromText(row.Value);
+                if (pair.Key.Length > 0) unit.Data[pair.Key] = HudValue.FromText(pair.Value);
             }
             if (tree.SelectedItem is TreeViewItem node)
                 node.Header = $"{unit.Id}   [{unit.Role} / {unit.Primitive}]";
@@ -213,6 +343,34 @@ public sealed partial class EditorWindow
         window.Content = scroll;
         window.ShowDialog();
     }
+
+    private static string FormatColor(HudColor? color) => color is { } c
+        ? c.A == 255 ? $"#{c.R:X2}{c.G:X2}{c.B:X2}" : $"#{c.A:X2}{c.R:X2}{c.G:X2}{c.B:X2}"
+        : "";
+
+    private static void UpdateSwatch(Border swatch, string? text)
+    {
+        if (!string.IsNullOrWhiteSpace(text) && HudUnitRecord.TryParseColor(text, out var c))
+        {
+            swatch.Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(c.A, c.R, c.G, c.B));
+            swatch.ToolTip = $"#{c.A:X2}{c.R:X2}{c.G:X2}{c.B:X2}";
+        }
+        else
+        {
+            swatch.Background = Brushes.Transparent;
+            swatch.ToolTip = "留空 = 继承主色 / 主题色";
+        }
+    }
+
+    private static Button MakeClearColorButton(string content) => new()
+    {
+        Content = content,
+        Padding = new Thickness(6, 2, 6, 2),
+        Background = EditorUi.Panel,
+        Foreground = EditorUi.Text,
+        BorderBrush = EditorUi.Border,
+        VerticalAlignment = VerticalAlignment.Center,
+    };
 
     private sealed class UnitDataRow
     {

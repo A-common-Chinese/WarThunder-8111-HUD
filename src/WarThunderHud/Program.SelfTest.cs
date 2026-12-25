@@ -6517,6 +6517,142 @@ public static partial class Program
             && crossLines.All(p => Math.Abs(p.Points[0].X - 640) > 1 || Math.Abs(p.Points[0].Y - 360) > 1)
             && crossLines.Any(p => Math.Abs(p.Points[1].X - 672) < 0.01 && Math.Abs(p.Points[1].Y - 392) < 0.01));
 
+        // Per-part colours (editor "分部件颜色"): complex primitives accept independent keys,
+        // all falling back to the unit's main colour when omitted.
+        HudUnit ColorUnit(HudUnitPrimitive prim, Dictionary<string, HudValue> data) => new()
+        {
+            Id = "selftest.color." + prim, Source = "selftest.color", Primitive = prim,
+            Color = new HudColor(16, 32, 48),
+            Placement = new HudUnitPlacement { Anchor = HudAnchor.Center },
+            Data = new Dictionary<string, HudValue>(data, StringComparer.OrdinalIgnoreCase),
+        };
+        bool IsRgb(HudColor c, byte r, byte g, byte b) => c.R == r && c.G == g && c.B == b && c.A == 255;
+        bool IsRgbAnyAlpha(HudColor c, byte r, byte g, byte b) => c.R == r && c.G == g && c.B == b;
+        var gColorPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[]
+        {
+            ColorUnit(HudUnitPrimitive.Gauge, new()
+            {
+                ["value"] = HudValue.FromNumber(50), ["min"] = HudValue.FromNumber(0), ["max"] = HudValue.FromNumber(100),
+                ["ticks"] = HudValue.FromNumber(10), ["radiusDeg"] = HudValue.FromNumber(5),
+                ["arcColor"] = HudValue.FromText("#ff0000"), ["tickColor"] = HudValue.FromText("#00ff00"),
+                ["needleColor"] = HudValue.FromText("#0000ff"), ["valueColor"] = HudValue.FromText("#ffff00"),
+            }),
+        }, fillCtx, gColorPrims);
+        Check("colors: Gauge arc/ticks/needle/value accept independent colours",
+            gColorPrims.Any(p => p.Kind == HudPrimKind.Arc && IsRgb(p.Color, 255, 0, 0))
+            && gColorPrims.Any(p => p.Kind == HudPrimKind.Line && IsRgb(p.Color, 0, 255, 0))
+            && gColorPrims.Any(p => p.Kind == HudPrimKind.Line && IsRgb(p.Color, 0, 0, 255))
+            && gColorPrims.Any(p => p.Kind == HudPrimKind.Text && IsRgb(p.Color, 255, 255, 0)));
+
+        var tapeColorPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[]
+        {
+            ColorUnit(HudUnitPrimitive.Tape, new()
+            {
+                ["value"] = HudValue.FromNumber(50), ["min"] = HudValue.FromNumber(0), ["max"] = HudValue.FromNumber(100),
+                ["tickStep"] = HudValue.FromNumber(10), ["labelStep"] = HudValue.FromNumber(20),
+                ["halfLengthPx"] = HudValue.FromNumber(80), ["halfTickCount"] = HudValue.FromNumber(4),
+                ["majorEvery"] = HudValue.FromNumber(2), ["showValueBox"] = HudValue.FromBool(true),
+                ["valueText"] = HudValue.FromText("50"), ["showTrend"] = HudValue.FromBool(true),
+                ["trendValue"] = HudValue.FromNumber(5), ["trendPxPerUnit"] = HudValue.FromNumber(2),
+                ["showPointer"] = HudValue.FromBool(true),
+                ["axisColor"] = HudValue.FromText("#ff0000"), ["tickColor"] = HudValue.FromText("#00ff00"),
+                ["labelColor"] = HudValue.FromText("#0000ff"), ["valueBoxColor"] = HudValue.FromText("#00ffff"),
+                ["valueColor"] = HudValue.FromText("#ffff00"), ["trendColor"] = HudValue.FromText("#ff00ff"),
+                ["pointerColor"] = HudValue.FromText("#ffffff"),
+            }),
+        }, fillCtx, tapeColorPrims);
+        Check("colors: Tape axis/tick/label/valueBox/value/trend/pointer accept independent colours",
+            tapeColorPrims.Any(p => p.Kind == HudPrimKind.Line && IsRgb(p.Color, 255, 0, 0))
+            && tapeColorPrims.Any(p => p.Kind == HudPrimKind.Line && IsRgb(p.Color, 0, 255, 0))
+            && tapeColorPrims.Any(p => p.Kind == HudPrimKind.Text && IsRgb(p.Color, 0, 0, 255))
+            && tapeColorPrims.Any(p => p.Kind == HudPrimKind.Polyline && !p.Filled && IsRgb(p.Color, 0, 255, 255))
+            && tapeColorPrims.Any(p => p.Kind == HudPrimKind.Text && IsRgb(p.Color, 255, 255, 0))
+            && tapeColorPrims.Any(p => p.Kind == HudPrimKind.Line && IsRgb(p.Color, 255, 0, 255))
+            && tapeColorPrims.Any(p => p.Kind == HudPrimKind.Polyline && p.Filled && IsRgb(p.Color, 255, 255, 255)));
+
+        var arcTapeColorPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[]
+        {
+            ColorUnit(HudUnitPrimitive.ArcTape, new()
+            {
+                ["radiusDeg"] = HudValue.FromNumber(10), ["centerAngleDeg"] = HudValue.FromNumber(-90),
+                ["sweepAngleDeg"] = HudValue.FromNumber(120), ["anglePerUnitDeg"] = HudValue.FromNumber(4),
+                ["value"] = HudValue.FromNumber(50), ["min"] = HudValue.FromNumber(0), ["max"] = HudValue.FromNumber(100),
+                ["tickStep"] = HudValue.FromNumber(10), ["labelStep"] = HudValue.FromNumber(20),
+                ["majorTickStep"] = HudValue.FromNumber(20), ["showCenterMarker"] = HudValue.FromBool(true),
+                ["arcColor"] = HudValue.FromText("#ff0000"), ["tickColor"] = HudValue.FromText("#00ff00"),
+                ["majorTickColor"] = HudValue.FromText("#00ffff"), ["labelColor"] = HudValue.FromText("#0000ff"),
+                ["valueColor"] = HudValue.FromText("#ffff00"), ["valueBoxColor"] = HudValue.FromText("#ff00ff"),
+                ["centerMarkerColor"] = HudValue.FromText("#ffffff"),
+            }),
+        }, fillCtx, arcTapeColorPrims);
+        Check("colors: ArcTape arc/tick/major/label/value/valueBox/caret accept independent colours",
+            arcTapeColorPrims.Any(p => p.Kind == HudPrimKind.Arc && IsRgb(p.Color, 255, 0, 0))
+            && arcTapeColorPrims.Any(p => p.Kind == HudPrimKind.Line && IsRgb(p.Color, 0, 255, 0))
+            && arcTapeColorPrims.Any(p => p.Kind == HudPrimKind.Line && IsRgb(p.Color, 0, 255, 255))
+            && arcTapeColorPrims.Any(p => p.Kind == HudPrimKind.Text && IsRgb(p.Color, 0, 0, 255))
+            && arcTapeColorPrims.Any(p => p.Kind == HudPrimKind.Text && IsRgb(p.Color, 255, 255, 0))
+            && arcTapeColorPrims.Any(p => p.Kind == HudPrimKind.Polyline && !p.Filled && IsRgb(p.Color, 255, 0, 255))
+            && arcTapeColorPrims.Any(p => p.Kind == HudPrimKind.Polyline && !p.Filled && IsRgb(p.Color, 255, 255, 255)));
+
+        var ringColorPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[]
+        {
+            ColorUnit(HudUnitPrimitive.RingTape, new()
+            {
+                ["radiusDeg"] = HudValue.FromNumber(10), ["deflectionPx"] = HudValue.FromNumber(64),
+                ["visibleStartDeg"] = HudValue.FromNumber(0), ["visibleEndDeg"] = HudValue.FromNumber(360),
+                ["currentAngleDeg"] = HudValue.FromNumber(30), ["value"] = HudValue.FromNumber(50),
+                ["min"] = HudValue.FromNumber(0), ["max"] = HudValue.FromNumber(360),
+                ["tickStep"] = HudValue.FromNumber(15), ["labelStep"] = HudValue.FromNumber(45),
+                ["majorTickStep"] = HudValue.FromNumber(45), ["emphasisTickStep"] = HudValue.FromNumber(90),
+                ["emphasisCount"] = HudValue.FromNumber(1), ["showValue"] = HudValue.FromBool(true),
+                ["spineColor"] = HudValue.FromText("#ff0000"), ["tickColor"] = HudValue.FromText("#00ff00"),
+                ["majorTickColor"] = HudValue.FromText("#00ffff"), ["emphasisTickColor"] = HudValue.FromText("#ffa500"),
+                ["labelColor"] = HudValue.FromText("#0000ff"), ["markerColor"] = HudValue.FromText("#ffffff"),
+                ["valueColor"] = HudValue.FromText("#ffff00"), ["valueBoxColor"] = HudValue.FromText("#ff00ff"),
+            }),
+        }, fillCtx, ringColorPrims);
+        Check("colors: RingTape spine/tick/major/emphasis/label/marker/value/valueBox accept independent colours",
+            ringColorPrims.Any(p => p.SlotId.EndsWith(".spine") && IsRgbAnyAlpha(p.Color, 255, 0, 0))
+            && ringColorPrims.Any(p => p.SlotId.EndsWith(".tick") && IsRgbAnyAlpha(p.Color, 0, 255, 0))
+            && ringColorPrims.Any(p => p.SlotId.EndsWith(".tick") && IsRgbAnyAlpha(p.Color, 0, 255, 255))
+            && ringColorPrims.Any(p => p.SlotId.EndsWith(".emphasis") && IsRgbAnyAlpha(p.Color, 255, 165, 0))
+            && ringColorPrims.Any(p => p.SlotId.EndsWith(".label") && IsRgbAnyAlpha(p.Color, 0, 0, 255))
+            && ringColorPrims.Any(p => p.SlotId.EndsWith(".marker") && IsRgbAnyAlpha(p.Color, 255, 255, 255))
+            && ringColorPrims.Any(p => p.SlotId.EndsWith(".value") && IsRgbAnyAlpha(p.Color, 255, 255, 0))
+            && ringColorPrims.Any(p => p.SlotId.EndsWith(".valuebox") && IsRgbAnyAlpha(p.Color, 255, 0, 255)));
+
+        var arrowColorPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[]
+        {
+            ColorUnit(HudUnitPrimitive.PlaneArrow, new()
+            {
+                ["distanceDeg"] = HudValue.FromNumber(0), ["lengthDeg"] = HudValue.FromNumber(3),
+                ["widthDeg"] = HudValue.FromNumber(1), ["arrowColor"] = HudValue.FromText("#ff0000"),
+                ["labelColor"] = HudValue.FromText("#00ff00"), ["labelText"] = HudValue.FromText("LBL"),
+            }),
+        }, fillCtx, arrowColorPrims);
+        var ringedCrossPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[]
+        {
+            ColorUnit(HudUnitPrimitive.Cross, new()
+            {
+                ["sizeDeg"] = HudValue.FromNumber(2), ["showRing"] = HudValue.FromBool(true),
+                ["ringColor"] = HudValue.FromText("#00ff00"),
+            }),
+        }, fillCtx, ringedCrossPrims);
+        Check("colors: PlaneArrow arrow/label and Cross arms/ring accept independent colours",
+            arrowColorPrims.Any(p => p.Kind == HudPrimKind.Polyline && IsRgb(p.Color, 255, 0, 0))
+            && arrowColorPrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "LBL" && IsRgb(p.Color, 0, 255, 0))
+            && ringedCrossPrims.Any(p => p.Kind == HudPrimKind.Line && IsRgb(p.Color, 16, 32, 48))
+            && ringedCrossPrims.Any(p => p.Kind == HudPrimKind.Circle && IsRgb(p.Color, 0, 255, 0))
+            && HudColorParts.For(HudUnitPrimitive.Tape).Count == 7
+            && HudColorParts.For(HudUnitPrimitive.RingTape).Count == 8
+            && HudColorParts.For(HudUnitPrimitive.Bar).Count == 7);
+
         var shapeLayout = WtHud.Customization.HudDefaults.CreateLayout();
         shapeLayout.Modules["test.poly"] = WtHud.Customization.HudCustomModuleTemplates.Create("test.poly", "polyline");
         shapeLayout.Modules["test.tape"] = WtHud.Customization.HudCustomModuleTemplates.Create("test.tape", "tape");

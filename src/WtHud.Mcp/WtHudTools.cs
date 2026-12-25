@@ -261,6 +261,9 @@ internal sealed class WtHudTools
                 unitFields = new[] { "id", "source", "role", "primitive", "placement", "text", "styleId", "animationId", "visible", "color", "data", "children" },
                 placementFields = new[] { "anchor", "offsetXDeg", "offsetYDeg", "scale", "widthDeg", "heightDeg", "visibleInAim", "aimOffsetXDeg", "aimOffsetYDeg", "aimScale" },
                 dataKeysByPrimitive = dk,
+                colorPartsByPrimitive = Enum.GetValues<HudUnitPrimitive>().ToDictionary(
+                    p => p.ToString(),
+                    p => HudColorParts.For(p).Select(c => new { key = c.Key, label = c.Label }).ToArray()),
             },
             layout = new
             {
@@ -298,6 +301,7 @@ internal sealed class WtHudTools
                 "重要：项目渲染时 unit.placement.anchor 会被归一化为 Center；unit 的 offsetXDeg/offsetYDeg 是相对模块 placement 原点的度偏移。要贴四角，请把 layout placement.anchor 设为 BottomLeft/TopRight 等，或给 unit 足够的 offset。",
                 "曲线：Arc 画任意弧；ArcTape 画弧+径向刻度+标签+当前值框+中心 caret；labelDirection/tickDirection/centerMarkerDirection 可分别设 +1（外）/-1（内）。RingTape 是纵向立体圆环（立式环带）：角度 0=正前方中央、90=顶点、180=正后方中央、270=底点；visibleStartDeg/visibleEndDeg 为显示范围（起点>终点时走背后长弧）；deflectionPx 是圆环偏转（像素总跨度，+右/-左，0=正立侧视）；radiusDeg 为圆环半径，currentAngleDeg 默认 30（当前标记/刻度）；valueAngleDeg 是固定数值框角度（预设 180=最左侧，配 valueOffsetX/valueOffsetY 像素微调）；tickHorizontal 默认 true（刻度线水平、不随环旋转）；三级刻度 tickLenDeg/majorTickLenDeg/emphasisTickLenDeg（配 emphasisTickStep/emphasisCount/emphasisGapDeg 生成 ±20 强调簇）；valueExpression 为空占位时可按 value 静态显示。编辑器的“纵向圆环俯仰梯”复合预设就是 left/right 两个 RingTape 半环（pitch 镜像，径向内伸，showSpine/showValue=false）。填充面：Circle/Box/闭合 Polyline 设 filled:true 为实心（fill-only，无描边；要描边再叠一个 filled:false 的同几何单元）；open Polyline 不填充。Tape 的 tickLenDeg/majorTickLenDeg、ArcTape 的 tickLenDeg/majorTickLenDeg 都可改刻度长度。glow=true 用于任意线状图元（Line/Polyline/Circle/Arc/ArcTape/RingTape/Gauge）自动叠宽柔光，glowWidth/glowAlpha 可调；RingTape 的 glow 自带远近层次。",
                 "阈值图元：Bar = 空心阈值条带（竖/横，min→value 填充；thresholds/zones/ticks 用 ';' 分隔、显示单位；fillFrom=start|end；showValue/borderColor/fillColor 等）。ArcBand = 有厚度的阈值弧带（radiusDeg/thicknessDeg/startAngle/sweepAngle + 相同 thresholds/zones/ticks + 进度填充）；Cross = X/plus 告警十字（sizeDeg/style/gapDeg/showRing，可配动画闪烁）。完整键见 guide 4.4 与 get_catalog.dataKeysByPrimitive；样例 WtHud.exe engineexamples → threshold-bars/。",
+                "分部件颜色：复杂图元各部件可用 <part>Color data 键独立设色（留空=继承主色）；机器可读清单见 get_catalog.units.colorPartsByPrimitive（Tape axis/tick/label/valueBox/value/trend/pointer，Gauge arc/tick/needle/value，ArcTape arc/tick/majorTick/label/valueBox/value/centerMarker，RingTape spine/tick/major/emphasis/label/marker/value/valueBox，PlaneArrow arrow/label，Bar border/fill/track/threshold/tick/valueMarker/value，ArcBand track/fill/threshold/tick/valueMarker/value，Cross ringColor）。编辑器 引擎→HUD 单元→编辑 的「分部件颜色」区已提供色块/清空/校验；旧 hud-modules 自定义模块仍是元素级颜色。",
             },
         };
         return ToolOutcome.Ok(JsonSerializer.Serialize(catalog, JsonDefaults.Indented));

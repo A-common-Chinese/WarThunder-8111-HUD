@@ -62,6 +62,13 @@ public sealed class HudArcTapeSpec
     public double LineWidth { get; init; } = 1.2;
     public double TickLineWidth { get; init; } = 1.0;
     public HudColor Color { get; init; } = new(255, 255, 255);
+    public HudColor? ArcColor { get; init; }
+    public HudColor? TickColor { get; init; }
+    public HudColor? MajorTickColor { get; init; }
+    public HudColor? LabelColor { get; init; }
+    public HudColor? ValueColor { get; init; }
+    public HudColor? ValueBoxColor { get; init; }
+    public HudColor? CenterMarkerColor { get; init; }
     public string ModuleId { get; init; } = "";
     public string SlotId { get; init; } = "";
     public bool ShowArc { get; init; } = true;
@@ -109,7 +116,7 @@ public static partial class HudDraw
             Arc(prims, new HudArcSpec
             {
                 CenterX = spec.CenterX, CenterY = spec.CenterY, RadiusPx = spec.RadiusPx,
-                StartDeg = start, SweepDeg = sweep, LineWidth = spec.LineWidth, Color = spec.Color,
+                StartDeg = start, SweepDeg = sweep, LineWidth = spec.LineWidth, Color = spec.ArcColor ?? spec.Color,
                 ModuleId = spec.ModuleId, SlotId = spec.SlotId,
             });
         }
@@ -160,8 +167,9 @@ public static partial class HudDraw
             var cos = Math.Cos(angle);
             var sin = Math.Sin(angle);
             var fade = 1.0 - fadeEnds * u * u;
-            var tickColor = Fade(spec.Color, fade);
             var isMajor = IsMultiple(labelValue, spec.MajorTickStep > 0 ? spec.MajorTickStep : spec.LabelStep);
+            var tickColor = Fade(isMajor ? (spec.MajorTickColor ?? spec.TickColor ?? spec.Color) : (spec.TickColor ?? spec.Color), fade);
+            var labelColor = Fade(spec.LabelColor ?? spec.Color, fade);
             var tickLen = isMajor ? spec.MajorTickLenPx : spec.TickLenPx;
             if (spec.ShowTicks)
             {
@@ -196,7 +204,7 @@ public static partial class HudDraw
                     Text = text,
                     Align = spec.LabelAlign,
                     FontSize = spec.FontSize,
-                    Color = tickColor,
+                    Color = labelColor,
                     Points = { (spec.CenterX + cos * labelRadius, spec.CenterY + sin * labelRadius) },
                 });
             }
@@ -221,7 +229,7 @@ public static partial class HudDraw
                     Align = HudAlign.Center,
                     FontSize = spec.ValueFontSize,
                     FontWeight = "Bold",
-                    Color = spec.Color,
+                    Color = spec.ValueColor ?? spec.Color,
                     Points = { (vx, vy) },
                 });
                 if (spec.ValueBox)
@@ -237,7 +245,7 @@ public static partial class HudDraw
                         Kind = HudPrimKind.Polyline,
                         Closed = true,
                         Width = spec.ValueBoxLineWidth,
-                        Color = spec.Color,
+                        Color = spec.ValueBoxColor ?? spec.Color,
                         Points =
                         {
                             (vx - halfW + cut, vy - halfH), (vx + halfW - cut, vy - halfH),
@@ -273,7 +281,7 @@ public static partial class HudDraw
                 Kind = HudPrimKind.Polyline,
                 Closed = false,
                 Width = spec.LineWidth * 1.15,
-                Color = spec.Color,
+                Color = spec.CenterMarkerColor ?? spec.Color,
                 Points = { a, b, c },
             });
         }

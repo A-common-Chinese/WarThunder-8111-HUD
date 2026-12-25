@@ -44,6 +44,13 @@ public sealed class HudTapeSpec
     public double LineWidth { get; init; } = 1;
     public double FontSize { get; init; } = 12;
     public HudColor Color { get; init; } = new(255, 255, 255);
+    public HudColor? AxisColor { get; init; }
+    public HudColor? TickColor { get; init; }
+    public HudColor? LabelColor { get; init; }
+    public HudColor? ValueColor { get; init; }
+    public HudColor? ValueBoxColor { get; init; }
+    public HudColor? TrendColor { get; init; }
+    public HudColor? PointerColor { get; init; }
     public bool ShowAxis { get; init; } = true;
     public bool ShowLabels { get; init; } = true;
     public bool ShowPointer { get; init; } = true;
@@ -85,7 +92,7 @@ public static partial class HudDraw
                 SlotId = spec.SlotId,
                 Kind = HudPrimKind.Line,
                 Width = spec.LineWidth,
-                Color = spec.Color,
+                Color = spec.AxisColor ?? spec.Color,
                 Points = { axisStart, axisEnd },
             });
         }
@@ -127,7 +134,7 @@ public static partial class HudDraw
                     SlotId = spec.SlotId,
                     Kind = HudPrimKind.Line,
                     Width = spec.LineWidth,
-                    Color = spec.Color,
+                    Color = spec.TickColor ?? spec.Color,
                     Points =
                     {
                         (spec.CenterX - tickLength, y),
@@ -145,7 +152,7 @@ public static partial class HudDraw
                     SlotId = spec.SlotId,
                     Kind = HudPrimKind.Line,
                     Width = spec.LineWidth,
-                    Color = spec.Color,
+                    Color = spec.TickColor ?? spec.Color,
                     Points =
                     {
                         (x, spec.CenterY - tickLength),
@@ -174,7 +181,7 @@ public static partial class HudDraw
                 SlotId = spec.SlotId,
                 Kind = HudPrimKind.Polyline,
                 Width = spec.LineWidth,
-                Color = spec.Color,
+                Color = spec.ValueBoxColor ?? spec.Color,
                 Points =
                 {
                     (cx - boxW / 2, cy - boxH / 2), (cx + boxW / 2, cy - boxH / 2),
@@ -190,7 +197,7 @@ public static partial class HudDraw
                 Text = text,
                 Align = HudAlign.Center,
                 FontSize = spec.FontSize,
-                Color = spec.Color,
+                Color = spec.ValueColor ?? spec.Color,
                 Points = { (cx, cy) },
             });
         }
@@ -206,7 +213,7 @@ public static partial class HudDraw
                 {
                     ModuleId = spec.ModuleId, SlotId = spec.SlotId,
                     Kind = HudPrimKind.Line, Width = spec.LineWidth,
-                    Color = spec.Color,
+                    Color = spec.TrendColor ?? spec.Color,
                     Points = { (tx, spec.CenterY), (tx, spec.CenterY - trend) },
                 });
             }
@@ -217,7 +224,7 @@ public static partial class HudDraw
                 {
                     ModuleId = spec.ModuleId, SlotId = spec.SlotId,
                     Kind = HudPrimKind.Line, Width = spec.LineWidth,
-                    Color = spec.Color,
+                    Color = spec.TrendColor ?? spec.Color,
                     Points = { (spec.CenterX, ty), (spec.CenterX + trend, ty) },
                 });
             }
@@ -232,7 +239,7 @@ public static partial class HudDraw
             SlotId = spec.SlotId,
             Kind = HudPrimKind.Polyline,
             Width = spec.LineWidth,
-            Color = spec.Color,
+            Color = spec.PointerColor ?? spec.Color,
             Filled = true,
         };
         if (vertical)
@@ -280,7 +287,7 @@ public static partial class HudDraw
                 SlotId = spec.SlotId,
                 Kind = HudPrimKind.Line,
                 Width = spec.LineWidth,
-                Color = spec.Color,
+                Color = spec.TickColor ?? spec.Color,
                 Points = { (spec.CenterX, y), (x2, y) },
             });
             if (!labeled) continue;
@@ -302,7 +309,7 @@ public static partial class HudDraw
             Text = value.ToString(spec.LabelFormat, CultureInfo.InvariantCulture),
             Align = align,
             FontSize = spec.FontSize,
-            Color = spec.Color,
+            Color = spec.LabelColor ?? spec.Color,
             Points = { (x, y) },
         });
     }

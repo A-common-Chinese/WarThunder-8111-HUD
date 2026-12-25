@@ -381,6 +381,21 @@
 模板：`WtHud.exe engineexamples <dir>` 的 `threshold-bars/` 是三者完整样例；编辑器单位图元下拉已自动包含 `Bar`/`ArcBand`/`Cross`。
 限制：三者是引擎图元，旧 `WTHUD_ENGINE_HUD=0` / legacy 渲染路径不实现（转换时退化为 Text）；glow 只作用在线/描边/弧上，不作用于填充面。
 
+### 4.5 分部件颜色（per-part colors，post-rc.4）
+
+复杂图元的各部件可独立设色：在 `unit.data` 写 `<part>Color`（如 `tickColor: "#FACC15"`），`#RRGGBB` / `#AARRGGBB`；**留空/缺省 = 继承主色**（`color`/`colorExpression`/`unit.Color`），旧文档外观不变。`get_catalog.units.colorPartsByPrimitive` 给出每图元的 `{key,label}` 清单。
+
+- `Tape`: `axisColor`, `tickColor`, `labelColor`, `valueBoxColor`, `valueColor`, `trendColor`, `pointerColor`
+- `Gauge`: `arcColor`, `tickColor`, `needleColor`, `valueColor`
+- `ArcTape`: `arcColor`, `tickColor`, `majorTickColor`, `labelColor`, `valueBoxColor`, `valueColor`, `centerMarkerColor`
+- `RingTape`: `spineColor`, `tickColor`, `majorTickColor`, `emphasisTickColor`, `labelColor`, `markerColor`, `valueColor`, `valueBoxColor`
+- `PlaneArrow`: `arrowColor`, `labelColor`
+- `Bar`: `borderColor`, `fillColor`, `trackColor`, `thresholdColor`, `tickColor`, `valueMarkerColor`, `valueColor`（单条阈值线/区间颜色仍写在 `thresholds`/`zones` 内）
+- `ArcBand`: `trackColor`, `fillColor`, `thresholdColor`, `tickColor`, `valueMarkerColor`, `valueColor`
+- `Cross`: `ringColor`（四臂用主色）
+
+编辑器：`引擎 → HUD 单元…` → 选单元 → `编辑…` → 「分部件颜色」区（中文标签+data 键+hex+色块+清空）；`Data` 只剩其它键；切换图元自动重新分组。键清单与 MCP 文档同源；`validate_draft` 不再报这些键为未知。旧自定义模块（`hud-modules.hudmodules` 的 ringTape/tape/ring 模板）本批未改，仍走元素/模块级颜色。
+
 ## 5. 字段与表达式
 
 ### 5.1 字段目录（210 个变量名，9 个分组）

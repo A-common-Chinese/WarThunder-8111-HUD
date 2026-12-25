@@ -21,6 +21,10 @@ public sealed class HudGaugeSpec
     public double LineWidth { get; init; } = 1.2;
     public double FontSize { get; init; } = 12;
     public HudColor Color { get; init; } = new(255, 255, 255);
+    public HudColor? ArcColor { get; init; }
+    public HudColor? TickColor { get; init; }
+    public HudColor? NeedleColor { get; init; }
+    public HudColor? ValueColor { get; init; }
     public bool ShowNeedle { get; init; } = true;
     public bool ShowValue { get; init; } = true;
     public string ModuleId { get; init; } = "";
@@ -42,7 +46,7 @@ public static partial class HudDraw
             SweepDeg = spec.SweepDeg,
             Radius = spec.RadiusPx,
             Width = spec.LineWidth,
-            Color = spec.Color,
+            Color = spec.ArcColor ?? spec.Color,
             Points = { (spec.CenterX, spec.CenterY) },
         });
 
@@ -58,7 +62,7 @@ public static partial class HudDraw
                 SlotId = spec.SlotId,
                 Kind = HudPrimKind.Line,
                 Width = spec.LineWidth,
-                Color = spec.Color,
+                Color = spec.TickColor ?? spec.Color,
                 Points =
                 {
                     (spec.CenterX + Math.Cos(angle) * inner, spec.CenterY + Math.Sin(angle) * inner),
@@ -79,7 +83,7 @@ public static partial class HudDraw
                 SlotId = spec.SlotId,
                 Kind = HudPrimKind.Line,
                 Width = spec.LineWidth * 1.2,
-                Color = spec.Color,
+                Color = spec.NeedleColor ?? spec.Color,
                 Points =
                 {
                     (spec.CenterX, spec.CenterY),
@@ -98,7 +102,7 @@ public static partial class HudDraw
                 Text = value.ToString("0", CultureInfo.InvariantCulture),
                 Align = HudAlign.Center,
                 FontSize = spec.FontSize,
-                Color = spec.Color,
+                Color = spec.ValueColor ?? spec.Color,
                 Points = { (spec.CenterX, spec.CenterY + spec.FontSize * 0.4) },
             });
         }
