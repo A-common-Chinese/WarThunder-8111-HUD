@@ -88,7 +88,7 @@ TTI = 第一个 t ∈ (0, n] 使 AGL(t) <= threshold（0.25 s 采样间线性插
   - `primitive: "Cross"`，`style: "x"`，`sizeDeg: 10.5`（半长 10.5°，整 X 约 21°；1280×720 约 336 px）
   - **`showRing: "false"`**（不要那个圈），`gapDeg: 1.2`，`lineWidth: 5.5`，`color: "#70FF88"`，`anchor: Center`
   - `animationId: "warning-flash"`（3.2 次/秒快速闪烁）；`visibleExpression: "alert_terrain_impact"`
-  - **位置与布局1 `noseRef` 两横杠平齐**：`offsetYDeg: -1.8`（向上 28.8 px @1280×720 → 中心 y=331.2，est 两横杠也在 y=331.2）；`aimOffsetYDeg: +5.0`（aim 总偏移 +3.2° → 中心 y=411.2，对准 aim 两横杠）。`BuildEngineCustomPrims` 传 `AimMode = opt.ZoomBlend > 0.5`，所以按住瞄准（Z）时 Cross 跟随两横杠下移 5°。
+  - **高度对齐游戏自带瞄准圈（鼠标准星）**：用户截图 2730×1536 中，游戏准星中心≈(1358, 631.5) → 1280×720 等效 y≈296.0；Cross `offsetYDeg: -4.0`（向上 4° = 64 px @16 px/deg）→ 中心 y=296.0，水平仍居中 x=640。`aimOffsetYDeg: 0.0` → aim/缩放时保持同一高度（游戏准星在屏幕上的鼠标位置；不是固定贴 noseRef：noseRef est y=331.2 / aim y=411.2，仅作参考）。`BuildEngineCustomPrims` 仍传 `AimMode = opt.ZoomBlend > 0.5`，故 aim 时 `aimOffset` 生效（当前为 0）。
   - 无文字、无方向箭头、不做规避建议
 - `hud-features.json`：`{"custom": true}`；`hud-variables.json`：seed 上述三个默认值。
 - `WtHud.exe overlayimport <overlay 文件夹> [dataDir]`：

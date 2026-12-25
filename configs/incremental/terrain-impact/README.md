@@ -8,7 +8,7 @@
   - `Cross` 图元，`style: x`（X 形），`showRing: false`（**不要圆环**）
   - `sizeDeg: 10.5`（半长 10.5°，整 X 约 21°；1280×720 约 336 px，很大）
   - `gapDeg: 1.2`、`lineWidth: 5.5`、颜色 `#70FF88`、`anchor: Center`（屏幕正中）
-  - 与布局1 的 `noseRef` 两个短横杠**中心平齐**：`offsetYDeg: -1.8`（向上 28.8 px @1280×720）→ 中心 y=331.2（est，两横杠 y=331.2）；`aimOffsetYDeg: +5.0`（+80 px）→ aim 时总偏移 +3.2°，对准 aim 两横杠 y=411.2（`BuildEngineCustomPrims` 在 `ZoomBlend>0.5` 时传 `AimMode`）
+  - 高度对齐用户截图中**游戏自带瞄准圈（鼠标准星）**：`offsetYDeg: -4.0` → 中心 y=296.0 @1280×720（截图 2730×1536 中瞄准圈中心 ≈(1358, 631.5) → 720p y≈296；向上共 4° = 64 px），水平仍 `offsetXDeg: 0`（x=640）。`aimOffsetYDeg: 0.0`：瞄准时保持同一高度（游戏准星在屏幕上的鼠标位置；`noseRef` 两横杠 est 331.2 / aim 411.2 不再作为对齐基准）。
   - `animationId: warning-flash`（约 3.2 次/秒快速闪烁，灭时整组清空）
   - `visibleExpression: alert_terrain_impact`（**仅**地形撞击告警为真时显示；与 `alert_pullup` 无关）
   - 无文字、无方向箭头、无规避建议

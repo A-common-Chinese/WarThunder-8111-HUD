@@ -8437,7 +8437,7 @@ public static partial class Program
         {
             overlayDoc = HudUnitDocument.FromJson("""
             {"schemaVersion":1,"id":"official.terrain-impact","units":[{"id":"official.terrain-impact.cross",
-             "source":"official.terrain-impact","role":"Alert","primitive":"Cross","placement":{"anchor":"Center","offsetYDeg":-1.8,"aimOffsetYDeg":5.0,"visibleInAim":true},
+             "source":"official.terrain-impact","role":"Alert","primitive":"Cross","placement":{"anchor":"Center","offsetYDeg":-4.0,"aimOffsetYDeg":0.0,"visibleInAim":true},
              "animationId":"warning-flash","visible":true,"color":"#70FF88",
              "data":{"sizeDeg":"10.5","style":"x","gapDeg":"1.2","lineWidth":"5.5","showRing":"false","visibleExpression":"alert_terrain_impact"}}]}
             """);
@@ -8484,15 +8484,16 @@ public static partial class Program
             on.Count == 4 && on.All(p => p.Kind == HudPrimKind.Line && p.Color.A > 200)
             && off.Count == 0 && pullOnly.Count == 0 && idle.Count == 0
             && (maxX - minX) > 280 && (maxY - minY) > 280
-            && Near(cx, 640.0, 0.05) && Near(cy, 331.2, 0.05));
-        // Layout1 noseRef bars: y=331.2 (est) / y=411.2 (aim, +5 deg = +80 px @16 px/deg).
-        // Cross offsetYDeg=-1.8 (-28.8 px) puts its centre on the bars; aimOffsetYDeg=+5 follows them.
+            && Near(cx, 640.0, 0.05) && Near(cy, 296.0, 0.05));
+        // User screenshot (2730x1536): game mouse-aim reticle centre ≈ (1358, 631.5) → 1280x720
+        // equivalent y≈296.0.  offsetYDeg=-4.0 → 360-64=296.0.  aimOffsetYDeg=0 keeps that height
+        // when zoomed (game reticle stays at the cursor's screen position; noseRef moves instead).
         var aimCross = PresentCross(true, false, 0.1, aim: true);
         double aimMinY = aimCross.Count > 0 ? aimCross.Min(p => p.Points.Min(pt => pt.Y)) : 0;
         double aimMaxY = aimCross.Count > 0 ? aimCross.Max(p => p.Points.Max(pt => pt.Y)) : 0;
         double aimCy = (aimMinY + aimMaxY) * 0.5;
-        Check("overlay: Cross centre aligns with the two noseRef bars (est y=331.2; aim y=411.2)",
-            aimCross.Count == 4 && Near(aimCy, 411.2, 0.05));
+        Check("overlay: Cross centre at game-reticle height (y≈296, est & aim)",
+            aimCross.Count == 4 && Near(aimCy, 296.0, 0.05));
 
         // ---- official incremental overlay merge: extras-only, by ID, local-first variables, idempotent ----
         string mergeTmp = Path.Combine(Path.GetTempPath(), "wthud-overlay-" + Guid.NewGuid().ToString("N"));
