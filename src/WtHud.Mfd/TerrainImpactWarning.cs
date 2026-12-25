@@ -118,6 +118,36 @@ public readonly record struct TerrainImpactDecision(
 /// </summary>
 public static class TerrainImpactWarning
 {
+    /// <summary>
+    /// Blink-speed ramp for the big Cross (HudAnimate "Speed" units: a blink cycle takes
+    /// 2 / Speed seconds; warning-flash is 3.2 = 0.625 s/cycle).  When alerting starts at
+    /// TTI ≈ lead the Cross blinks at the original warning-flash speed; as TTI approaches
+    /// <see cref="SteadyTtiS"/> the blink speeds up to <see cref="BlinkSpeedMax"/>, then
+    /// stays fully lit (no blink) when TTI &lt;= <see cref="SteadyTtiS"/>.
+    /// </summary>
+    public const double SteadyTtiS = 2.0;
+    public const double BlinkSpeedAtLead = 3.2;
+    public const double BlinkSpeedMax = 12.0;
+
+    /// <summary>True when the predicted impact is close enough that the Cross should stay lit.</summary>
+    public static bool ShouldSteady(double ttiS) =>
+        double.IsFinite(ttiS) && ttiS <= SteadyTtiS + 1e-9;
+
+    /// <summary>
+    /// Blink speed (HudAnimate Speed) as a function of predicted time-to-impact: linear from
+    /// BlinkSpeedAtLead at TTI = lead to BlinkSpeedMax at TTI = SteadyTtiS; clamped outside.
+    /// </summary>
+    public static double BlinkSpeed(double ttiS, double leadS)
+    {
+        if (!double.IsFinite(ttiS)) return BlinkSpeedAtLead;
+        if (ShouldSteady(ttiS)) return BlinkSpeedMax;
+        double lead = Math.Clamp(leadS, 1.0, 20.0);
+        double span = lead - SteadyTtiS;
+        if (span <= 1e-6) return BlinkSpeedAtLead;
+        double closeness = Math.Clamp((lead - ttiS) / span, 0.0, 1.0);
+        return BlinkSpeedAtLead + (BlinkSpeedMax - BlinkSpeedAtLead) * closeness;
+    }
+
     public static TerrainImpactDecision Evaluate(TerrainImpactProfile? profile, TerrainImpactSettings settings)
     {
         if (!settings.Enabled) return TerrainImpactDecision.Invalid("disabled");

@@ -396,6 +396,10 @@ public sealed class HudOptions
     public bool OverspeedAlert { get; set; }
     /// <summary>Terrain-impact prediction alert (layout1 Cross overlay; separate from PULL UP).</summary>
     public bool TerrainImpactAlert { get; set; }
+    /// <summary>Predicted TTI (s) of the terrain-impact alert; NaN when not alerting.</summary>
+    public double TerrainImpactTtiS { get; set; } = double.NaN;
+    /// <summary>User lead time n (s) in effect for the terrain-impact blink ramp.</summary>
+    public double TerrainImpactLeadS { get; set; } = 8.0;
 
     /// <summary>Mach threshold for the manual overspeed warning.</summary>
     public double OverspeedMach { get; set; } = 1.8;
@@ -3294,7 +3298,6 @@ public sealed class HudGeometry
         _ = pxDeg;
     }
 }
-
 
 
 

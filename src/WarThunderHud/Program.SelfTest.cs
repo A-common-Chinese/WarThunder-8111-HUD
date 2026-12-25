@@ -8439,7 +8439,8 @@ public static partial class Program
             {"schemaVersion":1,"id":"official.terrain-impact","units":[{"id":"official.terrain-impact.cross",
              "source":"official.terrain-impact","role":"Alert","primitive":"Cross","placement":{"anchor":"Center","offsetYDeg":-4.0,"aimOffsetYDeg":0.0,"visibleInAim":true},
              "animationId":"warning-flash","visible":true,"color":"#70FF88",
-             "data":{"sizeDeg":"10.5","style":"x","gapDeg":"1.2","lineWidth":"5.5","showRing":"false","visibleExpression":"alert_terrain_impact"}}]}
+             "data":{"sizeDeg":"10.5","style":"x","gapDeg":"1.2","lineWidth":"5.5","showRing":"false","visibleExpression":"alert_terrain_impact",
+                     "animationSpeedExpression":"terrain_impact_blink_speed","animationSteadyExpression":"terrain_impact_steady"}}]}
             """);
         }
         var extra = new HashSet<string>(HudRuntimeVariables.Names, StringComparer.OrdinalIgnoreCase);
@@ -8452,9 +8453,12 @@ public static partial class Program
             && unitRec.Data.TryGetValue("showRing", out var ring) && ring == "false"
             && unitRec.Data.TryGetValue("style", out var st) && st == "x"
             && unitRec.Data.TryGetValue("sizeDeg", out var sd) && double.TryParse(sd, NumberStyles.Any, CultureInfo.InvariantCulture, out var sizeV) && sizeV >= 9.0
-            && unitRec.Data.TryGetValue("visibleExpression", out var ve) && ve == "alert_terrain_impact");
+            && unitRec.Data.TryGetValue("visibleExpression", out var ve) && ve == "alert_terrain_impact"
+            && unitRec.Data.TryGetValue("animationSpeedExpression", out var ase) && ase == "terrain_impact_blink_speed"
+            && unitRec.Data.TryGetValue("animationSteadyExpression", out var ast) && ast == "terrain_impact_steady");
 
-        List<HudPrim> PresentCross(bool impact, bool pullUp, double t, bool aim = false)
+        List<HudPrim> PresentCross(bool impact, bool pullUp, double t, bool aim = false,
+            double tti = double.NaN, double blinkSpeed = 3.2, bool steady = false)
         {
             var prims = new List<HudPrim>();
             new HudPresentationLayer().Present(overlayDoc!.Units.Select(u => u.ToUnit()), new HudPresentationContext
@@ -8466,7 +8470,11 @@ public static partial class Program
                 {
                     Snapshot = new TelemetrySnapshot { Valid = true },
                     Variables = HudRuntimeVariables.Create(HudClockVariables.Create(),
-                        new HudRuntimeState { TerrainImpact = impact, PullUp = pullUp }),
+                        new HudRuntimeState
+                        {
+                            TerrainImpact = impact, PullUp = pullUp,
+                            TerrainImpactTtiS = tti, TerrainImpactBlinkSpeed = blinkSpeed, TerrainImpactSteady = steady,
+                        }),
                 },
             }, prims);
             return prims;
@@ -8494,6 +8502,54 @@ public static partial class Program
         double aimCy = (aimMinY + aimMaxY) * 0.5;
         Check("overlay: Cross centre at game-reticle height (y≈296, est & aim)",
             aimCross.Count == 4 && Near(aimCy, 296.0, 0.05));
+
+        // ---- dynamic blink: faster as TTI approaches; solid when TTI <= 2 s ----
+        Check("impact-blink: steady only within 2 s; speed ramps 3.2@lead → 12@2s",
+            TerrainImpactWarning.ShouldSteady(1.5) && TerrainImpactWarning.ShouldSteady(2.0)
+            && !TerrainImpactWarning.ShouldSteady(2.01) && !TerrainImpactWarning.ShouldSteady(double.NaN)
+            && Near(TerrainImpactWarning.BlinkSpeed(8.0, 8.0), 3.2, 1e-9)
+            && Near(TerrainImpactWarning.BlinkSpeed(5.0, 8.0), 7.6, 1e-9)
+            && Near(TerrainImpactWarning.BlinkSpeed(3.0, 8.0), 3.2 + 8.8 * 5.0 / 6.0, 1e-9)
+            && Near(TerrainImpactWarning.BlinkSpeed(2.0, 8.0), 12.0, 1e-9)
+            && Near(TerrainImpactWarning.BlinkSpeed(1.0, 8.0), 12.0, 1e-9)
+            && Near(TerrainImpactWarning.BlinkSpeed(9.5, 8.0), 3.2, 1e-9));
+        // At t=0.15 s: Speed 3.2 → phase 0.48 (ON); Speed 7.6 (TTI 5 s, lead 8) → phase 1.14 (OFF).
+        var slowOn = PresentCross(true, false, 0.15, tti: 8.0, blinkSpeed: 3.2, steady: false);
+        var fastOff = PresentCross(true, false, 0.15, tti: 5.0, blinkSpeed: 7.6, steady: false);
+        Check("impact-blink: Cross blinks faster as TTI decreases (HudAnimate speed expression)",
+            slowOn.Count == 4 && fastOff.Count == 0);
+        var st1 = PresentCross(true, false, 0.15, tti: 1.5, blinkSpeed: 12.0, steady: true);
+        var st2 = PresentCross(true, false, 0.40, tti: 1.5, blinkSpeed: 12.0, steady: true);
+        var st3 = PresentCross(true, false, 0.55, tti: 1.5, blinkSpeed: 12.0, steady: true);
+        var offIfNotSteady = PresentCross(true, false, 0.15, tti: 1.5, blinkSpeed: 12.0, steady: false);
+        Check("impact-blink: very close (TTI≤2 s) Cross stays solid at all phases",
+            st1.Count == 4 && st2.Count == 4 && st3.Count == 4 && offIfNotSteady.Count == 0);
+        var rtBlink = HudRuntimeVariables.Create(HudClockVariables.Create(), new HudRuntimeState
+        {
+            TerrainImpact = true, TerrainImpactTtiS = 3.0, TerrainImpactBlinkSpeed = 10.533333, TerrainImpactSteady = false,
+        });
+        var rtOff = HudRuntimeVariables.Create(HudClockVariables.Create(), new HudRuntimeState { TerrainImpact = false });
+        Check("runtime: terrain_impact_tti / _blink_speed / _steady exposed; -1/3.2/false when not alerting",
+            Near(rtBlink["terrain_impact_tti"].AsNumber(), 3.0)
+            && Near(rtBlink["terrain_impact_blink_speed"].AsNumber(), 10.533333, 1e-5)
+            && !rtBlink["terrain_impact_steady"].AsBool()
+            && Near(rtOff["terrain_impact_tti"].AsNumber(), -1.0)
+            && Near(rtOff["terrain_impact_blink_speed"].AsNumber(), 3.2)
+            && !rtOff["terrain_impact_steady"].AsBool()
+            && HudRuntimeVariables.Contains("terrain_impact_tti")
+            && HudRuntimeVariables.Contains("terrain_impact_blink_speed")
+            && HudRuntimeVariables.Contains("terrain_impact_steady"));
+        var rtMidOpt = new HudOptions { TerrainImpactAlert = true, TerrainImpactTtiS = 5.0, TerrainImpactLeadS = 8.0 };
+        var rtMid = HudRuntimeVariables.Create(HudClockVariables.Create(), BuildRuntimeState(rtMidOpt));
+        var rtNearOpt = new HudOptions { TerrainImpactAlert = true, TerrainImpactTtiS = 1.5, TerrainImpactLeadS = 8.0 };
+        var rtNear = HudRuntimeVariables.Create(HudClockVariables.Create(), BuildRuntimeState(rtNearOpt));
+        Check("runtime wiring: BuildRuntimeState TTI 5→speed 7.6 blink; TTI 1.5→speed 12.0 steady",
+            Near(rtMid["terrain_impact_tti"].AsNumber(), 5.0)
+            && Near(rtMid["terrain_impact_blink_speed"].AsNumber(), 7.6)
+            && !rtMid["terrain_impact_steady"].AsBool()
+            && Near(rtNear["terrain_impact_tti"].AsNumber(), 1.5)
+            && Near(rtNear["terrain_impact_blink_speed"].AsNumber(), 12.0)
+            && rtNear["terrain_impact_steady"].AsBool());
 
         // ---- official incremental overlay merge: extras-only, by ID, local-first variables, idempotent ----
         string mergeTmp = Path.Combine(Path.GetTempPath(), "wthud-overlay-" + Guid.NewGuid().ToString("N"));

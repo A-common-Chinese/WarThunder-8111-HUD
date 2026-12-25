@@ -34,7 +34,9 @@
         "gapDeg": "1.2",
         "lineWidth": "5.5",
         "showRing": "false",
-        "visibleExpression": "alert_terrain_impact"
+        "visibleExpression": "alert_terrain_impact",
+        "animationSpeedExpression": "terrain_impact_blink_speed",
+        "animationSteadyExpression": "terrain_impact_steady"
       },
       "children": []
     }

@@ -2606,15 +2606,22 @@ public static partial class Program
             }
 
             opt.TerrainImpactAlert = impactNow;
+            var impactState = terrainImpactMonitor.Last;
+            double impactTtiS = impactNow && double.IsFinite(impactState.TtiS) ? impactState.TtiS : double.NaN;
+            opt.TerrainImpactTtiS = impactTtiS;
+            opt.TerrainImpactLeadS = impactSettings.LeadS;
             if (Environment.GetEnvironmentVariable("WTHUD_DEBUG_TERRAIN_IMPACT") == "1"
                 && alertTicks / 500 != terrainImpactDebugTicks)
             {
                 terrainImpactDebugTicks = alertTicks / 500;
                 var dbgDec = terrainImpactMonitor.Last;
+                double dbgBlink = WtHud.Hud.TerrainImpactWarning.BlinkSpeed(impactTtiS, impactSettings.LeadS);
+                bool dbgSteady = WtHud.Hud.TerrainImpactWarning.ShouldSteady(impactTtiS);
                 Console.Error.WriteLine($"[terrain-impact] classic={classicLayout} view='{layoutView}' name='{layoutName}' inflight={snap.InFlight} "
                     + $"feedValid={aglFeedNow is { Valid: true }} map={aglFeedNow?.MapId ?? "-"} impact={(aglFeedNow?.Impact is { } ip ? (ip.Valid ? "valid" : "invalid:" + ip.Error) : "null")} "
                     + $"enabled={impactSettings.Enabled} lead={impactSettings.LeadS} clearance={impactSettings.ClearanceM} "
-                    + $"tti={dbgDec.TtiS} agl0={dbgDec.CurrentAglM} raw={dbgDec.RawAlert} alert={impactNow}");
+                    + $"tti={dbgDec.TtiS} agl0={dbgDec.CurrentAglM} raw={dbgDec.RawAlert} alert={impactNow} "
+                    + $"blinkSpeed={dbgBlink:F3} steady={dbgSteady}");
             }
             opt.PullUpAlert = pullUpNow;
             opt.SinkRateAlert = !pullUpNow && sinkNow;
@@ -4675,10 +4682,15 @@ public static partial class Program
 
     private static WtHud.Customization.HudRuntimeState BuildRuntimeState(HudOptions o)
     {
+        bool impactAlert = o.TerrainImpactAlert;
+        double impactTti = impactAlert && double.IsFinite(o.TerrainImpactTtiS) ? o.TerrainImpactTtiS : double.NaN;
         return new()
         {
         Overspeed = o.OverspeedAlert,
-        TerrainImpact = o.TerrainImpactAlert,
+        TerrainImpact = impactAlert,
+        TerrainImpactTtiS = impactTti,
+        TerrainImpactBlinkSpeed = WtHud.Hud.TerrainImpactWarning.BlinkSpeed(impactTti, o.TerrainImpactLeadS),
+        TerrainImpactSteady = impactAlert && WtHud.Hud.TerrainImpactWarning.ShouldSteady(impactTti),
         Stall = o.StallWarnLevel > 0,
         StallLevel = o.StallWarnLevel,
         PullUp = o.PullUpAlert,

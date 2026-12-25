@@ -16,7 +16,7 @@ WtHud 主程序
   BuildRuntimeState → HudRuntimeState.TerrainImpact → HudRuntimeVariables: alert_terrain_impact
         ↓
 官方增量 HUD 布局（extras-only overlay，按 ID 合并）
-  hud-units.json: official.terrain-impact.cross（Cross 图元，X 形，showRing=false，屏幕正中，10.5° 半长，warning-flash 快速闪烁）
+  hud-units.json: official.terrain-impact.cross（Cross 图元，X 形，showRing=false，屏幕正中 y≈296，10.5° 半长，随 TTI 越近闪越快、≤2 s 常亮）
   仅当 alert_terrain_impact 为真时显示；与 alert_pullup 无关
 ```
 
@@ -80,6 +80,28 @@ TTI = 第一个 t ∈ (0, n] 使 AGL(t) <= threshold（0.25 s 采样间线性插
 - 与 PULL UP 完全独立：`PullUpShouldAlert` / `opt.PullUpAlert` / `alert_pullup` 原样保留；新状态是 `opt.TerrainImpactAlert` / `HudRuntimeState.TerrainImpact` / `alert_terrain_impact`。日志独立：`地形撞击告警` / `地形撞击告警解除`（含 tti/lead/clearance/agl0/map/rule），`PULL UP` 仍用原日志。
 - 回放没有实时 impact feed → 不触发（`BuildReplayRuntimeState` 默认 false）。
 
+## 2.5 动态闪烁（TTI 越近越快，≤2 s 常亮）
+
+2026-12-26 新增。告警激活时 Cross 的闪烁速度随预测撞击时间 TTI 变化：
+
+- 常量（`TerrainImpactWarning`）：`SteadyTtiS = 2.0`、`BlinkSpeedAtLead = 3.2`、`BlinkSpeedMax = 12.0`。
+- `closeness = clamp((n − TTI) / (n − 2.0), 0, 1)`；`Speed = 3.2 + (12.0 − 3.2)·closeness`；`TTI ≤ 2.0 s` → **常亮**（`steady=true`，不再闪烁）。
+- HudAnimate 的 Speed 单位：一次完整闪周期 = `2 / Speed` 秒。`Speed 3.2` = 0.625 s/周期（1.6 次/秒，与 `warning-flash` 原速相同）；`Speed 12` = 0.167 s/周期（6 次/秒）。
+- 默认 n=8 s 示例：
+
+| TTI | Speed | 完整周期 | 行为 |
+|---:|---:|---:|---|
+| 8.0 s（刚触发） | 3.20 | 0.625 s（1.6 次/秒） | 慢闪 |
+| 5.0 s | 7.60 | 0.263 s（3.8 次/秒） | 加快 |
+| 3.0 s | 10.53 | 0.190 s（5.3 次/秒） | 很快 |
+| 2.6 s | 11.19 | 0.179 s（5.6 次/秒） | 很快 |
+| ≤ 2.0 s | 12.0（未用） | — | **常亮**（不闪） |
+
+- 实现：`HudRuntimeState` 新增 `TerrainImpactTtiS / TerrainImpactBlinkSpeed / TerrainImpactSteady`；`BuildRuntimeState(opt)` 由 `opt.TerrainImpactTtiS`、`opt.TerrainImpactLeadS` 计算；运行时变量 `terrain_impact_tti`（-1=无）、`terrain_impact_blink_speed`、`terrain_impact_steady`（均受 `alert_terrain_impact` 门控；非告警时 -1 / 3.2 / false）。
+- `HudAnimate.Apply` 新增数据键 `animationSpeedExpression`（数值，覆盖 `HudAnimationSpec.Speed`，clamp 0.01–60）与 `animationSteadyExpression`（布尔为真 → 直接返回，保持全亮不闪）；表达式失败时回退到预设 `warning-flash` 的 3.2。`HudUnitDocument.Validate` 校验这两个键。
+- 官方 Cross unit 数据：`"animationSpeedExpression": "terrain_impact_blink_speed"`、`"animationSteadyExpression": "terrain_impact_steady"`；`animationId` 仍为 `warning-flash`（提供 blink 模式与 Min 0 / Max 1；Speed 被表达式覆盖）。
+- 边界：`n ≤ 2 s` 时告警一出现 TTI 就 ≤ n ≤ 2 → 直接常亮；`n=3 s` 时只在 3→2 s 快速闪，然后常亮；用户 n 越大加速区间越长。TTI 取自 `TerrainImpactMonitor.Last.TtiS`（含 +1 s 滞回期间可 > n，此时 closeness=0 → 3.2 慢闪）。`FrameKey` 在 `TerrainImpactAlert` 为真时按 32 ms tick 重绘，足够承载 6 次/秒（周期 0.167 s）的闪烁。
+
 ## 3. 官方增量 HUD 布局（extras-only overlay）
 
 目录：`configs/incremental/terrain-impact/`（随 TerrainKit 打到 `incremental/terrain-impact/`）。**不带 layout/modules**，不替换当前布局。
@@ -87,7 +109,7 @@ TTI = 第一个 t ∈ (0, n] 使 AGL(t) <= threshold（0.25 s 采样间线性插
 - `hud-units.json`：`official.terrain-impact.cross`
   - `primitive: "Cross"`，`style: "x"`，`sizeDeg: 10.5`（半长 10.5°，整 X 约 21°；1280×720 约 336 px）
   - **`showRing: "false"`**（不要那个圈），`gapDeg: 1.2`，`lineWidth: 5.5`，`color: "#70FF88"`，`anchor: Center`
-  - `animationId: "warning-flash"`（3.2 次/秒快速闪烁）；`visibleExpression: "alert_terrain_impact"`
+  - `animationId: "warning-flash"`（提供 blink 模式；Speed 由 `animationSpeedExpression` 动态覆盖——见 §2.5）；`visibleExpression: "alert_terrain_impact"`；`animationSpeedExpression: "terrain_impact_blink_speed"`；`animationSteadyExpression: "terrain_impact_steady"`
   - **高度对齐游戏自带瞄准圈（鼠标准星）**：用户截图 2730×1536 中，游戏准星中心≈(1358, 631.5) → 1280×720 等效 y≈296.0；Cross `offsetYDeg: -4.0`（向上 4° = 64 px @16 px/deg）→ 中心 y=296.0，水平仍居中 x=640。`aimOffsetYDeg: 0.0` → aim/缩放时保持同一高度（游戏准星在屏幕上的鼠标位置；不是固定贴 noseRef：noseRef est y=331.2 / aim y=411.2，仅作参考）。`BuildEngineCustomPrims` 仍传 `AimMode = opt.ZoomBlend > 0.5`，故 aim 时 `aimOffset` 生效（当前为 0）。
   - 无文字、无方向箭头、不做规避建议
 - `hud-features.json`：`{"custom": true}`；`hud-variables.json`：seed 上述三个默认值。
@@ -114,12 +136,13 @@ TTI = 第一个 t ∈ (0, n] 使 AGL(t) <= threshold（0.25 s 采样间线性插
 
 - `WtHud.OfflineMap.exe --impact-selftest`：10/10 PASS（含 TTI、山脊、东西航向、缺输入、截断、JSON）。
 - 真实 `air_afghan` 栅格 + stub 8111（H=3000 m、TAS=980 km/h、Vy=-25 m/s、compass=275°、x=0.466594、y=0.753252）：`--once` 输出 `impact.valid=true`，81 点，dt=0.25，horizon=20，track=275，gs=271.1 m/s；AGL 由 1462.1 → 983.8 m。
-- `WtHud.exe selftest`：**1027 PASS / 0 FAIL**；新增 impact-feed 解析、settings 默认/覆盖/clamp、纯决策（TTI=5/lead、低空平飞/下降、爬升、禁用、无效）、monitor（0.15/+1/0.35 s、关闭立即清）、runtime 变量独立、官方 Cross 单元（4 条 X 臂、无 Circle、居中、>280 px、warning-flash on/off、仅 alert_terrain_impact 显示）、overlay 合并幂等/本地保留/不动布局。
+- `WtHud.exe selftest`：**1032 PASS / 0 FAIL**；新增 impact-feed 解析、settings 默认/覆盖/clamp、纯决策（TTI=5/lead、低空平飞/下降、爬升、禁用、无效）、monitor（0.15/+1/0.35 s、关闭立即清）、runtime 变量独立、官方 Cross 单元（4 条 X 臂、无 Circle、居中、>280 px、warning-flash on/off、仅 alert_terrain_impact 显示）、overlay 合并幂等/本地保留/不动布局。
 - `terrain_pool.py mfd --install` 临时数据 + 实际 `wt-hud-test/data`：MFD rows/bindings 合并成功，vars seed，overlay 合并 1 unit，`custom=true`，`backup-mfd-*` / `backup-overlay-*` 生成。
 - `mfdpreview`：「地形地图」页可见 地形撞击告警 开 / 预测提前量 n 8 s / 安全余量 Δ 50 m。
 - `enginepreview` 官方 overlay：`WT_PREVIEW_TERRAIN_IMPACT=1`、`WT_PREVIEW_ANIM_TIME=0.1` → 4 prims（绿色大 X、无圈、居中）；`0.4` → 0 prims（闪烁灭）；alert=false → 0 prims。截图：`docs/screenshots/terrain-impact-cross-on.png`、`mfd-terrain-impact-settings.png`。
 - **自定义 unit 校验允许运行时变量**：`HudUnitDocument.Validate` 自动把 `HudRuntimeVariables.Names`（含 `alert_terrain_impact`）与时钟变量加入允许字段，`HudCustomFeatureLoader` 加载 `hud-units.json` 不再报「未知字段: alert_terrain_impact」；编辑器/engineinstall/overlayimport 同样受益。
 - **实机 live overlay 冒烟**（临时 data，stub 8111，`WTHUD_DATA_DIR` 指向临时 data，持续刷新 `agl-feed.json`：H=2800 m、AGL 100→0 m/10 s、lead 8 s、Δ 50 m）：`classic=True inflight=True feedValid=True impact=valid enabled=True` → 0.15 s 后 `alert=True`；`wthud-overlay.log` 出现独立日志 `tti=5.0 lead=8.0 clearance=50 agl0=100 map=air_afghan rule=predicted-impact 地形撞击告警`，无 custom feature 加载错误、无 PULL UP 混淆。可选诊断 `WTHUD_DEBUG_TERRAIN_IMPACT=1` 在 stderr 每 0.5 s 打印地形撞击判定；当 AGL 曲线不穿越阈值（如 300→250 m 只到 250 m）时 `raw=False`，不告警——符合数学预期。
 - 说明：`WtHud.OfflineMap.exe` 已重新单文件发布（64.5 MB）并部署 `wt-hud-test`；`wt-hud-test/terrain-kit/` 已同步地形 MFD 脚本、overlay、新的 mfd-terrain.json。
+- **动态闪烁验证**：新增 `impact-blink: steady only within 2 s; speed ramps 3.2@lead → 12@2s`、`impact-blink: Cross blinks faster as TTI decreases`、`impact-blink: very close (TTI≤2 s) Cross stays solid at all phases`、`runtime wiring: BuildRuntimeState TTI 5→speed 7.6 blink; TTI 1.5→speed 12.0 steady`、`runtime: terrain_impact_tti / _blink_speed / _steady exposed` 等断言；live debug（重启后）：`TTI 8.0→Speed 3.200`、`3.8→9.400`、`3.0→10.510`、`2.6→11.185`、`1.8→12.000 steady=True`、`1.0→12.000 steady=True`、`0.8→12.000 steady=True`；`overlay prims added` 在常亮阶段连续为 `4`。
 - **live 修复记录**：1.0 项目（布局1）实际走 `HudProjectRenderer.Render`，它替换 engine prims；原实现只在 engine prims 里追加 custom overlay，导致日志有「地形撞击告警」但画面没有 Cross。现于 `liveProject` 渲染之后按 `classicLayout` 追加 `BuildEngineCustomPrims`；`WTHUD_DEBUG_TERRAIN_IMPACT=1` 下可见 `overlay prims added after project render: 4 (alert=true)`（亮）并在临时 live 冒烟中验证。已重启 `wt-hud-test` HUD/OfflineMap（PIDs 29956/11536）确认 `classic=True feedValid=True impact=valid`；`WtHud.exe selftest` 仍 1026 PASS。
 

@@ -19,6 +19,12 @@ public sealed class HudRuntimeState
     public bool SinkRate { get; init; }
     /// <summary>Terrain-impact prediction alert (OfflineMap forward AGL curve; separate from PullUp).</summary>
     public bool TerrainImpact { get; init; }
+    /// <summary>Predicted seconds to impact when alerting (NaN / -1 runtime value = unavailable).</summary>
+    public double TerrainImpactTtiS { get; init; } = double.NaN;
+    /// <summary>HudAnimate Speed for the terrain-impact Cross; ramps up as TTI decreases.</summary>
+    public double TerrainImpactBlinkSpeed { get; init; } = 3.2;
+    /// <summary>True when TTI is very small: Cross stays fully lit instead of blinking.</summary>
+    public bool TerrainImpactSteady { get; init; }
     public bool Bingo { get; init; }
     public bool AoaWarn { get; init; }
     public bool GearDown { get; init; }
@@ -50,7 +56,7 @@ public static class HudRuntimeVariables
     private static readonly HashSet<string> ReservedNames = new(StringComparer.OrdinalIgnoreCase)
     {
         "alert_overspeed", "alert_stall", "alert_stall_level", "alert_pullup", "alert_sinkrate",
-        "alert_terrain_impact",
+        "alert_terrain_impact", "terrain_impact_tti", "terrain_impact_blink_speed", "terrain_impact_steady",
         "alert_bingo", "alert_aoa", "alert_edge", "alert_notice_warn",
         "gear_down", "gear_transit", "flaps_down", "flaps_transit",
         "airbrake_out", "airbrake_transit",
@@ -97,6 +103,11 @@ public static class HudRuntimeVariables
         Bool("alert_pullup", state.PullUp);
         Bool("alert_sinkrate", state.SinkRate);
         Bool("alert_terrain_impact", state.TerrainImpact);
+        result["terrain_impact_tti"] = HudValue.FromNumber(
+            state.TerrainImpact && double.IsFinite(state.TerrainImpactTtiS) ? state.TerrainImpactTtiS : -1);
+        result["terrain_impact_blink_speed"] = HudValue.FromNumber(
+            state.TerrainImpact && state.TerrainImpactBlinkSpeed > 0 ? state.TerrainImpactBlinkSpeed : 3.2);
+        Bool("terrain_impact_steady", state.TerrainImpact && state.TerrainImpactSteady);
         Bool("alert_bingo", state.Bingo);
         Bool("alert_aoa", state.AoaWarn);
         Bool("alert_edge", state.EdgeWarning);

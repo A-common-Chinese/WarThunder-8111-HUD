@@ -68,6 +68,7 @@ public sealed class HudUnitDocument
                      "scaleExpression", "visibleExpression", "colorExpression", "rotationExpression",
                      "directionExpression", "labelExpression",
                      "animationGate", "animationCondition",
+                     "animationSpeedExpression", "animationSteadyExpression",
                  })
         {
             if (!unit.Data.TryGetValue(key, out var expression) || string.IsNullOrWhiteSpace(expression))

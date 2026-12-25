@@ -95,6 +95,32 @@ public static class HudAnimate
         else
             spec = CustomSpec(unit);
         if (spec is null) return;
+        // Dynamic overlay animation (e.g. terrain-impact Cross): optional data expressions driven
+        // by live runtime variables.  animationSteadyExpression=true keeps the unit fully lit
+        // (no blink); animationSpeedExpression overrides the blink speed (HudAnimate Speed units:
+        // one blink cycle = 2 / Speed seconds).
+        if (unit.Data.TryGetValue("animationSteadyExpression", out var steadyExpr)
+            && !string.IsNullOrWhiteSpace(steadyExpr.AsText()) && context.Eval is not null)
+        {
+            try
+            {
+                if (HudExpression.CompileCached(steadyExpr.AsText(), context.Eval.Variables?.Keys)
+                        .Evaluate(context.Eval).AsBool()) return;
+            }
+            catch (HudExpressionException) { }
+        }
+        if (unit.Data.TryGetValue("animationSpeedExpression", out var speedExpr)
+            && !string.IsNullOrWhiteSpace(speedExpr.AsText()) && context.Eval is not null)
+        {
+            try
+            {
+                double dynamicSpeed = HudExpression.CompileCached(speedExpr.AsText(), context.Eval.Variables?.Keys)
+                    .Evaluate(context.Eval).AsNumber();
+                if (double.IsFinite(dynamicSpeed) && dynamicSpeed > 0)
+                    spec.Speed = Math.Clamp(dynamicSpeed, 0.01, 60.0);
+            }
+            catch (HudExpressionException) { }
+        }
         var transform = EvaluateSpec(spec, context);
         if (transform.Opacity <= 0)
         {

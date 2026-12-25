@@ -9,7 +9,7 @@
   - `sizeDeg: 10.5`（半长 10.5°，整 X 约 21°；1280×720 约 336 px，很大）
   - `gapDeg: 1.2`、`lineWidth: 5.5`、颜色 `#70FF88`、`anchor: Center`（屏幕正中）
   - 高度对齐用户截图中**游戏自带瞄准圈（鼠标准星）**：`offsetYDeg: -4.0` → 中心 y=296.0 @1280×720（截图 2730×1536 中瞄准圈中心 ≈(1358, 631.5) → 720p y≈296；向上共 4° = 64 px），水平仍 `offsetXDeg: 0`（x=640）。`aimOffsetYDeg: 0.0`：瞄准时保持同一高度（游戏准星在屏幕上的鼠标位置；`noseRef` 两横杠 est 331.2 / aim 411.2 不再作为对齐基准）。
-  - `animationId: warning-flash`（约 3.2 次/秒快速闪烁，灭时整组清空）
+  - **动态闪烁**：`animationSpeedExpression: terrain_impact_blink_speed` + `animationSteadyExpression: terrain_impact_steady`（`animationId: warning-flash` 提供 blink 模式）。TTI 从 lead 到 2 s：Speed 3.2→12.0（完整周期 0.625 s→0.167 s ≈ 1.6→6 次/秒，越近越快）；**TTI ≤ 2 s 时常亮**（不闪）；灭时整组清空
   - `visibleExpression: alert_terrain_impact`（**仅**地形撞击告警为真时显示；与 `alert_pullup` 无关）
   - 无文字、无方向箭头、无规避建议
 - `hud-variables.json`：`terrain_impact_enabled=true`、`terrain_impact_lead_s=8`、`terrain_impact_clearance_m=50`（local-first：不覆盖用户已改值）
