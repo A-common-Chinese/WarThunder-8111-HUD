@@ -35,7 +35,11 @@ internal sealed class EngineAttitudeFeature : IHudFeature
     public double TargetLineWidth { get; set; } = 3.6;
     public double BaseCenterYDeg { get; set; }
     public double PresentationFontSize { get; set; }
-    /// <summary>Classic aim-layout drop for the ladder/horizon (aimDropDeg * blend), degrees down; nose-ref does not move.</summary>
+    /// <summary>
+    /// Classic aim-layout drop (aimDropDeg * blend), degrees down. Applies to the ladder rungs,
+    /// the horizon bars and the two nose-ref bars together so the whole attitude picture moves
+    /// down as one block in aim mode (2026-12-26: nose-ref used to stay behind).
+    /// </summary>
     public double LadderAimOffsetYDeg { get; set; }
     public HudColor Color { get; set; } = new(255, 255, 255);
 
@@ -350,7 +354,7 @@ internal sealed class EngineAttitudeFeature : IHudFeature
             Role = HudUnitRole.Decoration,
             Primitive = HudUnitPrimitive.Line,
             Placement = Place(CenterOffsetXDeg + a.X,
-                CenterOffsetYDeg + a.Y + (kind is "ladder" or "horizon" ? LadderAimOffsetYDeg : 0.0)),
+                CenterOffsetYDeg + a.Y + (kind is "ladder" or "horizon" or "noseRef" ? LadderAimOffsetYDeg : 0.0)),
             Color = color,
             Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
             {

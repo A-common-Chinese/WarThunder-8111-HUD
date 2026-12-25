@@ -1,3 +1,10 @@
+### 布局1 瞄准态：机头基准双横杠随俯仰梯下移（post-rc.4 第十一版补 2）
+
+- 现象：布局1（经典瞄准布局）进入瞄准态时俯仰梯、地平线按 `aimDropDeg` 下移 5°，但中间那对短横杠（`noseRef` 机头基准）停在原处。
+- 根因：经典 `EngineAttitudeFeature.EmitLine` 只给 `kind is "ladder" or "horizon"` 加 `LadderAimOffsetYDeg`，漏了 `"noseRef"`；布局1的 `pitchLadder` 模块同时绘制 rungs 与 noseRef 两横杠。
+- 修复：`kind is "ladder" or "horizon" or "noseRef"` → 三组一起下移 `aimDropDeg × aimBlend`（默认 5°）。仅影响经典路径；目标布局（布局2 `TargetStyle` → `CollectTarget`/`LineUnit`）不变。
+- 验证：`preview` 1280×720 布局1 aim：梯级/地平线/noseRef 全部 +80px（5°）；noseRef y 331.2→411.2（修复前 331.2 不动）；对比图 `docs/screenshots/layout1-aim-noseref-before-after.png`；新增 selftest `layout1 aim: nose-ref two bars drop with ladder rungs and horizon (5°)`，`WtHud.exe selftest` **1003 PASS / 0 FAIL**；说明 `docs/layout1-aim-attitude.md`；`wt-hud-test` 已部署新 WtHud.exe/dll。
+
 ### VNE 优先级确认（post-rc.4 第十一版补）
 
 - **8111 座舱 `vne` 是 VNE 原始数值的最高优先级**：`EffectiveSettings.VneIasKmh` 中，`/indicators vne`（m/s→km/h，>10 m/s）压过 `airframes.json` 的 `vneIas` 手填值与 `aircraft-limits.json` 拉取表；只有座舱 `vne` 缺失时才依次回退手填 / 拉取表。

@@ -7333,6 +7333,39 @@ public static partial class Program
             Math.Abs(bankTick0.Placement.OffsetYDeg + 8.6) < 0.01
             && Math.Abs(bankTick1.Placement.OffsetYDeg + 17.2 + 0.5) < 0.01);
 
+        // layout1 aim drop: ladder rungs, horizon bars and the two nose-ref bars (the short
+        // "two horizontal bars") must all move down by aimDropDeg together; previously the
+        // nose-ref bars were left fixed while the ladder dropped 5°.
+        List<HudUnit> L1Attitude(bool showLadder, bool showHorizon, bool showNoseRef, double aimDrop)
+        {
+            var us = new List<HudUnit>();
+            new EngineAttitudeFeature
+            {
+                PitchDeg = 8, BankDeg = 24, RollCoupling = 1, AttAlpha = 1,
+                ShowLadder = showLadder, ShowHorizon = showHorizon, ShowNoseRef = showNoseRef,
+                LadderAimOffsetYDeg = aimDrop,
+            }.Collect(new HudFeatureContext
+            {
+                Snapshot = new TelemetrySnapshot { Valid = true }, Config = new HudConfig(), PxPerDeg = 16,
+            }, us);
+            return us;
+        }
+        double L1Y(List<HudUnit> us, string id) => us.First(u => u.Id == id).Placement.OffsetYDeg;
+        var l1AttStatic = L1Attitude(true, false, true, 0);
+        var l1AttAim = L1Attitude(true, false, true, 5.0);
+        bool noseRefMoves = Math.Abs(L1Y(l1AttAim, "engine.attitude.noseRef.0.0.0")
+                                     - L1Y(l1AttStatic, "engine.attitude.noseRef.0.0.0") - 5.0) < 0.01
+                            && Math.Abs(L1Y(l1AttAim, "engine.attitude.noseRef.0.1.0")
+                                     - L1Y(l1AttStatic, "engine.attitude.noseRef.0.1.0") - 5.0) < 0.01;
+        bool ladderMoves = Math.Abs(L1Y(l1AttAim, "engine.attitude.ladder.5.0.0")
+                                    - L1Y(l1AttStatic, "engine.attitude.ladder.5.0.0") - 5.0) < 0.01;
+        var l1HorStatic = L1Attitude(false, true, false, 0);
+        var l1HorAim = L1Attitude(false, true, false, 5.0);
+        bool horizonMoves = Math.Abs(L1Y(l1HorAim, "engine.attitude.horizon.0.0.0")
+                                     - L1Y(l1HorStatic, "engine.attitude.horizon.0.0.0") - 5.0) < 0.01;
+        Check("layout1 aim: nose-ref two bars drop with ladder rungs and horizon (5°)",
+            noseRefMoves && ladderMoves && horizonMoves);
+
         // ---- new-game custom view switches: third/cockpit/nose toggles are like podViewEnabled ----
         Check("view switches: defaults keep old cycle and allow skipping cockpit/nose/third",
             new HudConfig() is { ViewThirdEnabled: true, ViewCockpitEnabled: true, ViewNoseEnabled: true, HideInThird: false }

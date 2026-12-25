@@ -624,7 +624,8 @@ internal static class HudProjectRenderer
                     ShowLadder = true, ShowHorizon = false, ShowNoseRef = On("show_nose_ref", true), TargetStyle = false,
                     GeometryScale = placement.Scale, LadderStepDeg = 5.0,
                     PresentationFontSize = fontSize, Color = hudColor,
-                    // Old classic aim layout drops the ladder 5° (aimDropDeg) and keeps nose ref fixed.
+                    // Old classic aim layout drops ladder + horizon + nose-ref bars 5° together
+                    // (aimDropDeg); the two nose-ref bars must not be left behind above the ladder.
                     LadderAimOffsetYDeg = P("aimDropDeg", 5.0) * aimBlend,
                 }.Collect(new HudFeatureContext { Snapshot = snap, Config = cfg, Eval = eval, PxPerDeg = px },
                     units);
