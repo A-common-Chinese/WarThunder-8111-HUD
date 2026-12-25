@@ -17,31 +17,71 @@ public sealed partial class EditorWindow
     private void ShowCompositeHub(Window owner, TreeView tree, TextBox details, List<HudUnit> units)
     {
         var dataDir = WtHud.AppPaths.DataDirectory;
+        // Adopt the same Blueprint theme resources as the main workbench (Themes/Colors.xaml):
+        // blueprint-grid background, deep-blue panels, cyan accent, rounded 10/8/6 corners,
+        // Microsoft YaHei UI typography and raised-blue secondary buttons.
+        var theme = new ResourceDictionary { Source = new Uri("pack://application:,,,/Themes/Colors.xaml", UriKind.Absolute) };
+        Brush TB(string key) => theme[key] as Brush ?? EditorUi.Text;
+        var windowBg = TB("BlueprintGridBrush");
+        var panelBrush = TB("PanelBrush");
+        var inputBrush = TB("InputBrush");
+        var raisedBrush = TB("RaisedBrush");
+        var borderBrush = TB("BorderBrush");
+        var borderStrongBrush = TB("BorderStrongBrush");
+        var dividerBrush = TB("DividerBrush");
+        var textBrush = TB("TextBrush");
+        var textSecondaryBrush = TB("TextSecondaryBrush");
+        var mutedBrush = TB("TextMutedBrush");
+        var textDisabledBrush = TB("TextDisabledBrush");
+        var textInverseBrush = TB("TextInverseBrush");
+        var accentBrush = TB("AccentBrush");
+        var accentHoverBrush = TB("AccentHoverBrush");
+        var accentPressedBrush = TB("AccentPressedBrush");
+        var selectionBrush = TB("SelectionBrush");
+        var selectionBorderBrush = TB("SelectionBorderBrush");
+        var successBrush = TB("SuccessBrush");
+        var warningBrush = TB("WarningBrush");
         var window = new Window
         {
             Owner = owner, Title = "组合图元库", Width = 980, Height = 720,
             MinWidth = 860, MinHeight = 600,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Background = EditorUi.Background, ResizeMode = ResizeMode.CanResizeWithGrip,
+            Background = windowBg, ResizeMode = ResizeMode.CanResizeWithGrip,
+            FontFamily = theme["UiFontFamily"] as FontFamily ?? new FontFamily("Microsoft YaHei UI"),
+            FontSize = theme["BodyFontSize"] is double bodySize ? bodySize : 12,
         };
-        // Dark-friendly button template: the stock WPF template turns disabled buttons white,
-        // which made e.g. "取消组合…" unreadable on the dark hub. Keep the template minimal and
-        // dim via opacity when disabled.
-        var hubButtonStyle = new Style(typeof(Button));
-        hubButtonStyle.Setters.Add(new Setter(Control.ForegroundProperty, EditorUi.Text));
-        hubButtonStyle.Setters.Add(new Setter(Control.TemplateProperty, (ControlTemplate)System.Windows.Markup.XamlReader.Parse(
-            "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' " +
-            "xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='{x:Type Button}'>" +
-            "<Border x:Name='bd' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' " +
-            "BorderThickness='{TemplateBinding BorderThickness}' CornerRadius='3' Padding='{TemplateBinding Padding}'>" +
-            "<ContentPresenter HorizontalAlignment='{TemplateBinding HorizontalContentAlignment}' " +
-            "VerticalAlignment='{TemplateBinding VerticalContentAlignment}' TextElement.Foreground='{TemplateBinding Foreground}'/>" +
-            "</Border><ControlTemplate.Triggers>" +
-            "<Trigger Property='IsEnabled' Value='False'><Setter TargetName='bd' Property='Opacity' Value='0.38'/></Trigger>" +
-            "<Trigger Property='IsMouseOver' Value='True'><Setter TargetName='bd' Property='Opacity' Value='0.86'/></Trigger>" +
-            "<Trigger Property='IsPressed' Value='True'><Setter TargetName='bd' Property='Opacity' Value='0.62'/></Trigger>" +
-            "</ControlTemplate.Triggers></ControlTemplate>")));
-        var root = new Grid { Margin = new Thickness(16) };
+        window.Resources.MergedDictionaries.Add(theme);
+
+        Style HubButtonStyle(Brush normal, Brush hover, Brush pressed, bool primary)
+        {
+            var style = new Style(typeof(Button));
+            style.Setters.Add(new Setter(Control.ForegroundProperty, primary ? textInverseBrush : textBrush));
+            style.Setters.Add(new Setter(Control.BackgroundProperty, normal));
+            style.Setters.Add(new Setter(Control.BorderBrushProperty, primary ? normal : borderStrongBrush));
+            style.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(1)));
+            style.Setters.Add(new Setter(Control.CursorProperty, System.Windows.Input.Cursors.Hand));
+            if (primary) style.Setters.Add(new Setter(Control.FontWeightProperty, FontWeights.SemiBold));
+            string Hex(Brush b) => ((SolidColorBrush)b).Color.ToString();
+            var xaml =
+                "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' " +
+                "xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='{x:Type Button}'>" +
+                "<Border x:Name='bd' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' " +
+                "BorderThickness='{TemplateBinding BorderThickness}' CornerRadius='8' Padding='{TemplateBinding Padding}'>" +
+                "<ContentPresenter x:Name='cp' HorizontalAlignment='{TemplateBinding HorizontalContentAlignment}' " +
+                "VerticalAlignment='{TemplateBinding VerticalContentAlignment}' TextElement.Foreground='{TemplateBinding Foreground}'/>" +
+                "</Border><ControlTemplate.Triggers>" +
+                $"<Trigger Property='IsMouseOver' Value='True'><Setter TargetName='bd' Property='Background' Value='{Hex(hover)}'/></Trigger>" +
+                $"<Trigger Property='IsPressed' Value='True'><Setter TargetName='bd' Property='Background' Value='{Hex(pressed)}'/></Trigger>" +
+                $"<Trigger Property='IsEnabled' Value='False'><Setter TargetName='bd' Property='Background' Value='{Hex(panelBrush)}'/>" +
+                $"<Setter TargetName='bd' Property='BorderBrush' Value='{Hex(borderBrush)}'/><Setter TargetName='bd' Property='Opacity' Value='0.62'/>" +
+                $"<Setter TargetName='cp' Property='TextElement.Foreground' Value='{Hex(textDisabledBrush)}'/></Trigger>" +
+                "</ControlTemplate.Triggers></ControlTemplate>";
+            style.Setters.Add(new Setter(Control.TemplateProperty, (ControlTemplate)System.Windows.Markup.XamlReader.Parse(xaml)));
+            return style;
+        }
+        var primaryButtonStyle = HubButtonStyle(accentBrush, accentHoverBrush, accentPressedBrush, primary: true);
+        var secondaryButtonStyle = HubButtonStyle(raisedBrush, TB("RaisedHoverBrush"), inputBrush, primary: false);
+        var root = new Grid { Margin = new Thickness(20, 18, 20, 16) };
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -54,17 +94,17 @@ public sealed partial class EditorWindow
         var titleStack = new StackPanel();
         titleStack.Children.Add(new TextBlock
         {
-            Text = "组合图元库", FontSize = 19, FontWeight = FontWeights.SemiBold, Foreground = EditorUi.Text,
+            Text = "组合图元库", FontSize = 24, FontWeight = FontWeights.SemiBold, Foreground = textBrush,
         });
         titleStack.Children.Add(new TextBlock
         {
             Text = "保存/复用可编辑图元组合 · 实例存为 Group + 展开部件 · 用户定义随包分享（引用闭包），官方定义随程序内置",
-            Foreground = EditorUi.Muted, FontSize = 12, Margin = new Thickness(0, 3, 0, 0), TextWrapping = TextWrapping.Wrap,
+            Foreground = textSecondaryBrush, FontSize = 12.5, Margin = new Thickness(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap,
         });
         header.Children.Add(titleStack);
         var headerCount = new TextBlock
         {
-            Foreground = EditorUi.Muted, FontSize = 12, VerticalAlignment = VerticalAlignment.Bottom,
+            Foreground = mutedBrush, FontSize = 12, VerticalAlignment = VerticalAlignment.Bottom,
             HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(12, 0, 0, 2),
         };
         Grid.SetColumn(headerCount, 1);
@@ -74,31 +114,29 @@ public sealed partial class EditorWindow
 
         // ---- selected unit context ----
         HudUnit? currentSelected = (tree.SelectedItem as TreeViewItem)?.Tag as HudUnit;
-        var selTitle = new TextBlock { Foreground = EditorUi.Text, FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
-        var selSub = new TextBlock { Foreground = EditorUi.Muted, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
+        var selTitle = new TextBlock { Foreground = textBrush, FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+        var selSub = new TextBlock { Foreground = mutedBrush, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
         var primaryBtn = new Button
         {
-            Padding = new Thickness(12, 6, 12, 6), Background = EditorUi.Accent, Foreground = EditorUi.Background,
-            BorderBrush = EditorUi.Border, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
-            Style = hubButtonStyle,
+            Padding = new Thickness(13, 7, 13, 7), Margin = new Thickness(10, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center, Style = primaryButtonStyle,
         };
         var ungroupBtn = new Button
         {
-            Content = "取消组合…", Padding = new Thickness(10, 6, 10, 6), Background = EditorUi.Panel,
-            Foreground = EditorUi.Text, BorderBrush = EditorUi.Border, Margin = new Thickness(8, 0, 0, 0),
+            Content = "取消组合…", Padding = new Thickness(11, 7, 11, 7), Margin = new Thickness(8, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center, ToolTip = "删除组合元数据，保留展开的部件为普通 Group（会先确认）",
-            Style = hubButtonStyle,
+            Style = secondaryButtonStyle,
         };
         var selCard = new Border
         {
-            Background = EditorUi.Panel, BorderBrush = EditorUi.Border, BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(4), Padding = new Thickness(12, 9, 12, 9), Margin = new Thickness(0, 0, 0, 12),
+            Background = panelBrush, BorderBrush = borderBrush, BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10), Padding = new Thickness(14, 10, 14, 10), Margin = new Thickness(0, 0, 0, 12),
         };
         var selGrid = new Grid();
         selGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         selGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var selText = new StackPanel();
-        selText.Children.Add(new TextBlock { Text = "当前画布选中", Foreground = EditorUi.Muted, FontSize = 11, Margin = new Thickness(0, 0, 0, 2) });
+        selText.Children.Add(new TextBlock { Text = "当前画布选中", Foreground = textSecondaryBrush, FontSize = 11, Margin = new Thickness(0, 0, 0, 2) });
         selText.Children.Add(selTitle);
         selText.Children.Add(selSub);
         selGrid.Children.Add(selText);
@@ -131,15 +169,16 @@ public sealed partial class EditorWindow
         var searchHost = new Grid();
         var searchBox = new TextBox
         {
-            Background = EditorUi.Input, Foreground = EditorUi.Text, BorderBrush = EditorUi.Border,
-            Padding = new Thickness(8, 5, 8, 5), CaretBrush = EditorUi.Text,
+            Background = inputBrush, Foreground = textBrush, BorderBrush = borderStrongBrush,
+            Height = 34, Padding = new Thickness(10, 6, 10, 6), CaretBrush = textBrush,
+            SelectionBrush = accentBrush,
             ToolTip = "搜索名称、id 或说明（Ctrl+F）", VerticalContentAlignment = VerticalAlignment.Center,
         };
         System.Windows.Automation.AutomationProperties.SetName(searchBox, "搜索组合图元");
         searchHost.Children.Add(searchBox);
         var searchPlaceholder = new TextBlock
         {
-            Text = "搜索名称 / id / 说明…  (Ctrl+F)", Foreground = EditorUi.Muted, FontSize = 12,
+            Text = "搜索名称 / id / 说明…  (Ctrl+F)", Foreground = mutedBrush, FontSize = 12,
             Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
             IsHitTestVisible = false, Visibility = Visibility.Visible,
         };
@@ -154,10 +193,8 @@ public sealed partial class EditorWindow
             var idx = fi;
             var fb = new Button
             {
-                Content = filterLabels[fi], Padding = new Thickness(9, 5, 9, 5), Margin = new Thickness(fi == 0 ? 0 : 5, 0, 0, 0),
-                Style = hubButtonStyle, BorderBrush = EditorUi.Border,
-                Background = fi == 0 ? EditorUi.Accent : EditorUi.Panel,
-                Foreground = fi == 0 ? EditorUi.Background : EditorUi.Text,
+                Content = filterLabels[fi], Padding = new Thickness(11, 6, 11, 6), Margin = new Thickness(fi == 0 ? 0 : 5, 0, 0, 0),
+                Style = fi == 0 ? primaryButtonStyle : secondaryButtonStyle,
                 ToolTip = fi == 0 ? "显示全部组合" : fi == 1 ? "仅显示官方内置组合" : "仅显示本机用户组合",
             };
             filterBtnList.Add(fb);
@@ -170,46 +207,55 @@ public sealed partial class EditorWindow
 
         var list = new ListBox
         {
-            Background = EditorUi.Input, Foreground = EditorUi.Text, BorderBrush = EditorUi.Border,
-            Margin = new Thickness(0, 8, 0, 0), BorderThickness = new Thickness(1),
+            Background = Brushes.Transparent, Foreground = textBrush, BorderThickness = new Thickness(0),
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             ToolTip = "双击或按 Enter 插入选中的组合",
         };
         ScrollViewer.SetHorizontalScrollBarVisibility(list, ScrollBarVisibility.Disabled);
         var itemStyle = new Style(typeof(ListBoxItem));
-        itemStyle.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(8, 7, 8, 7)));
+        itemStyle.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(10, 8, 10, 8)));
         itemStyle.Setters.Add(new Setter(Control.MarginProperty, new Thickness(0, 0, 0, 2)));
         itemStyle.Setters.Add(new Setter(Control.BackgroundProperty, Brushes.Transparent));
-        itemStyle.Setters.Add(new Setter(Control.ForegroundProperty, EditorUi.Text));
+        itemStyle.Setters.Add(new Setter(Control.ForegroundProperty, textBrush));
         itemStyle.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(1)));
         itemStyle.Setters.Add(new Setter(Control.BorderBrushProperty, Brushes.Transparent));
         itemStyle.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch));
         var selectedTrigger = new Trigger { Property = ListBoxItem.IsSelectedProperty, Value = true };
-        selectedTrigger.Setters.Add(new Setter(Control.BackgroundProperty, new SolidColorBrush(Color.FromArgb(72, 143, 198, 232))));
-        selectedTrigger.Setters.Add(new Setter(Control.BorderBrushProperty, EditorUi.Accent));
+        selectedTrigger.Setters.Add(new Setter(Control.BackgroundProperty, selectionBrush));
+        selectedTrigger.Setters.Add(new Setter(Control.BorderBrushProperty, selectionBorderBrush));
         itemStyle.Triggers.Add(selectedTrigger);
         var hoverTrigger = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
-        hoverTrigger.Setters.Add(new Setter(Control.BackgroundProperty, new SolidColorBrush(Color.FromArgb(28, 143, 198, 232))));
+        hoverTrigger.Setters.Add(new Setter(Control.BackgroundProperty, TB("RaisedHoverBrush")));
         itemStyle.Triggers.Add(hoverTrigger);
         list.ItemContainerStyle = itemStyle;
-        Grid.SetRow(list, 2);
-        left.Children.Add(list);
+        var listBorder = new Border
+        {
+            Background = inputBrush, BorderBrush = borderBrush, BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 10, 0, 0), Child = list,
+        };
+        Grid.SetRow(listBorder, 2);
+        left.Children.Add(listBorder);
 
-        var countText = new TextBlock { Foreground = EditorUi.Muted, FontSize = 11.5, Margin = new Thickness(0, 7, 0, 0) };
+        var countText = new TextBlock { Foreground = mutedBrush, FontSize = 11.5, Margin = new Thickness(0, 7, 0, 0) };
         Grid.SetRow(countText, 3);
         left.Children.Add(countText);
 
         // ---- detail pane ----
+        var detailBorder = new Border
+        {
+            Background = panelBrush, BorderBrush = borderBrush, BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10), Padding = new Thickness(16, 14, 16, 14),
+        };
         var detailScroll = new ScrollViewer
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Background = EditorUi.Panel, BorderBrush = EditorUi.Border, BorderThickness = new Thickness(1),
-            Padding = new Thickness(14), Margin = new Thickness(0, 0, 0, 0),
+            Background = Brushes.Transparent,
         };
         var detailHost = new StackPanel();
         detailScroll.Content = detailHost;
-        Grid.SetColumn(detailScroll, 1);
-        main.Children.Add(detailScroll);
+        detailBorder.Child = detailScroll;
+        Grid.SetColumn(detailBorder, 1);
+        main.Children.Add(detailBorder);
 
         HudCompositeDef? currentDef = null;
         CheckBox? nestCheck = null;
@@ -220,18 +266,18 @@ public sealed partial class EditorWindow
             WalkUnits(units, u => { if (string.Equals(HudCompositeStore.GetCompositeId(u), id, StringComparison.OrdinalIgnoreCase)) n++; });
             return n;
         }
-        Border Badge(string text, Color bg, Brush fg) => new()
+        Border Badge(string text, Brush bg, Brush fg, bool border = false) => new()
         {
-            Background = new SolidColorBrush(bg), CornerRadius = new CornerRadius(3),
-            Padding = new Thickness(5, 1, 5, 1), Margin = new Thickness(5, 0, 0, 0),
+            Background = bg, CornerRadius = new CornerRadius(6),
+            BorderBrush = border ? borderStrongBrush : Brushes.Transparent, BorderThickness = new Thickness(border ? 1 : 0),
+            Padding = new Thickness(7, 2, 7, 2), Margin = new Thickness(6, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock { Text = text, Foreground = fg, FontSize = 10.5, FontWeight = FontWeights.SemiBold },
         };
         Button SmallButton(string text, string? tip = null) => new()
         {
-            Content = text, Padding = new Thickness(9, 5, 9, 5), Background = EditorUi.Panel,
-            Foreground = EditorUi.Text, BorderBrush = EditorUi.Border, ToolTip = tip, Margin = new Thickness(0, 0, 6, 6),
-            Style = hubButtonStyle,
+            Content = text, Padding = new Thickness(10, 6, 10, 6), ToolTip = tip, Margin = new Thickness(0, 0, 6, 6),
+            Style = secondaryButtonStyle,
         };
         void UpdateSelectedContext()
         {
@@ -303,13 +349,13 @@ public sealed partial class EditorWindow
             {
                 detailHost.Children.Add(new TextBlock
                 {
-                    Text = "没有匹配的组合图元", Foreground = EditorUi.Text, FontSize = 15, FontWeight = FontWeights.SemiBold,
+                    Text = "没有匹配的组合图元", Foreground = textBrush, FontSize = 15, FontWeight = FontWeights.SemiBold,
                     Margin = new Thickness(0, 8, 0, 6),
                 });
                 detailHost.Children.Add(new TextBlock
                 {
                     Text = "调整搜索关键字或筛选条件；也可以关闭本窗口，在 HUD 单元树里选中单元/Group，再用上方按钮保存为新组合。",
-                    Foreground = EditorUi.Muted, FontSize = 12, TextWrapping = TextWrapping.Wrap,
+                    Foreground = mutedBrush, FontSize = 12, TextWrapping = TextWrapping.Wrap,
                 });
                 return;
             }
@@ -317,25 +363,24 @@ public sealed partial class EditorWindow
             var nameRow = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
             nameRow.Children.Add(new TextBlock
             {
-                Text = def.Name, Foreground = EditorUi.Text, FontSize = 16, FontWeight = FontWeights.SemiBold,
+                Text = def.Name, Foreground = textBrush, FontSize = 16, FontWeight = FontWeights.SemiBold,
                 VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 2, 0),
             });
-            nameRow.Children.Add(Badge(def.IsOfficial ? "官方" : "用户", def.IsOfficial ? Color.FromArgb(64, 143, 198, 232) : Color.FromArgb(64, 124, 255, 178), EditorUi.Text));
-            if (!string.IsNullOrWhiteSpace(def.Generator)) nameRow.Children.Add(Badge("生成器 " + def.Generator, Color.FromArgb(64, 230, 180, 120), EditorUi.Text));
-            if (usage > 0) nameRow.Children.Add(Badge($"草稿使用 {usage}", Color.FromArgb(48, 255, 255, 255), EditorUi.Muted));
+            nameRow.Children.Add(Badge(def.IsOfficial ? "官方" : "用户", def.IsOfficial ? accentBrush : successBrush, textInverseBrush));
+            if (!string.IsNullOrWhiteSpace(def.Generator)) nameRow.Children.Add(Badge("生成器 " + def.Generator, warningBrush, textInverseBrush));
+            if (usage > 0) nameRow.Children.Add(Badge($"草稿使用 {usage}", raisedBrush, textSecondaryBrush, border: true));
             detailHost.Children.Add(nameRow);
             var idRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
             idRow.Children.Add(new TextBlock
             {
-                Text = def.Id, Foreground = EditorUi.Muted, FontSize = 12, VerticalAlignment = VerticalAlignment.Center,
+                Text = def.Id, Foreground = mutedBrush, FontSize = 12, VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 300,
             });
             var copyId = new Button
             {
-                Content = "复制 id", Padding = new Thickness(6, 1, 6, 1), FontSize = 11,
-                Background = EditorUi.Panel, Foreground = EditorUi.Muted, BorderBrush = EditorUi.Border,
+                Content = "复制 id", Padding = new Thickness(7, 2, 7, 2), FontSize = 11,
                 Margin = new Thickness(8, 0, 0, 0), ToolTip = "复制定义 id 到剪贴板",
-                Style = hubButtonStyle,
+                Style = secondaryButtonStyle,
             };
             copyId.Click += (_, _) => { try { Clipboard.SetText(def.Id); } catch { } };
             idRow.Children.Add(copyId);
@@ -343,7 +388,7 @@ public sealed partial class EditorWindow
             detailHost.Children.Add(new TextBlock
             {
                 Text = string.IsNullOrWhiteSpace(def.Description) ? "（无说明）" : def.Description,
-                Foreground = EditorUi.Text, FontSize = 12.5, TextWrapping = TextWrapping.Wrap,
+                Foreground = textBrush, FontSize = 12.5, TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 0, 0, 10), Opacity = string.IsNullOrWhiteSpace(def.Description) ? 0.55 : 0.9,
             });
 
@@ -370,8 +415,8 @@ public sealed partial class EditorWindow
                 var row = new Grid();
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(92) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                var l = new TextBlock { Text = metaRows[i].Label, Foreground = EditorUi.Muted, FontSize = 12, Margin = new Thickness(0, 2, 0, 2) };
-                var v = new TextBlock { Text = metaRows[i].Value, Foreground = EditorUi.Text, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 2) };
+                var l = new TextBlock { Text = metaRows[i].Label, Foreground = mutedBrush, FontSize = 12, Margin = new Thickness(0, 2, 0, 2) };
+                var v = new TextBlock { Text = metaRows[i].Value, Foreground = textBrush, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 2) };
                 row.Children.Add(l);
                 Grid.SetColumn(v, 1);
                 row.Children.Add(v);
@@ -384,25 +429,25 @@ public sealed partial class EditorWindow
 
             if (def.Params.Count > 0)
             {
-                detailHost.Children.Add(new TextBlock { Text = $"参数（{def.Params.Count}）", Foreground = EditorUi.Text, FontWeight = FontWeights.SemiBold, FontSize = 12.5, Margin = new Thickness(0, 4, 0, 5) });
+                detailHost.Children.Add(new TextBlock { Text = $"参数（{def.Params.Count}）", Foreground = textBrush, FontWeight = FontWeights.SemiBold, FontSize = 12.5, Margin = new Thickness(0, 4, 0, 5) });
                 var chips = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
                 foreach (var param in def.Params)
                 {
                     var val = param.Default.Length > 14 ? param.Default[..14] + "…" : param.Default;
                     chips.Children.Add(new Border
                     {
-                        Background = EditorUi.Input, BorderBrush = EditorUi.Border, BorderThickness = new Thickness(1),
-                        CornerRadius = new CornerRadius(3), Padding = new Thickness(6, 2, 6, 2), Margin = new Thickness(0, 0, 5, 5),
+                        Background = inputBrush, BorderBrush = borderBrush, BorderThickness = new Thickness(1),
+                        CornerRadius = new CornerRadius(6), Padding = new Thickness(7, 3, 7, 3), Margin = new Thickness(0, 0, 5, 5),
                         ToolTip = $"{(string.IsNullOrWhiteSpace(param.Label) ? param.Key : param.Label)} · {param.Type}\n默认：{(string.IsNullOrWhiteSpace(param.Default) ? "（空）" : param.Default)}" + (string.IsNullOrWhiteSpace(param.Description) ? "" : "\n" + param.Description),
-                        Child = new TextBlock { Text = $"{param.Key}={(val.Length == 0 ? "—" : val)}", Foreground = EditorUi.Text, FontSize = 11 },
+                        Child = new TextBlock { Text = $"{param.Key}={(val.Length == 0 ? "—" : val)}", Foreground = textSecondaryBrush, FontSize = 11 },
                     });
                 }
                 detailHost.Children.Add(chips);
             }
 
-            detailHost.Children.Add(new TextBlock { Text = $"部件预览（{previewParts.Count}）", Foreground = EditorUi.Text, FontWeight = FontWeights.SemiBold, FontSize = 12.5, Margin = new Thickness(0, 4, 0, 5) });
+            detailHost.Children.Add(new TextBlock { Text = $"部件预览（{previewParts.Count}）", Foreground = textBrush, FontWeight = FontWeights.SemiBold, FontSize = 12.5, Margin = new Thickness(0, 4, 0, 5) });
             if (previewParts.Count == 0)
-                detailHost.Children.Add(new TextBlock { Text = "（没有部件）", Foreground = EditorUi.Muted, FontSize = 12, Margin = new Thickness(0, 0, 0, 8) });
+                detailHost.Children.Add(new TextBlock { Text = "（没有部件）", Foreground = mutedBrush, FontSize = 12, Margin = new Thickness(0, 0, 0, 8) });
             else
             {
                 var partsPanel = new StackPanel { Margin = new Thickness(0, 0, 0, 6) };
@@ -411,16 +456,16 @@ public sealed partial class EditorWindow
                     partsPanel.Children.Add(new TextBlock
                     {
                         Text = $"{part.Id}   ·   {part.Primitive}   ·   ({part.OffsetXDeg:0.##}, {part.OffsetYDeg:0.##})°",
-                        Foreground = EditorUi.Muted, FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis,
+                        Foreground = mutedBrush, FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis,
                         Margin = new Thickness(0, 0, 0, 2), ToolTip = string.IsNullOrWhiteSpace(part.Text) ? null : "文本：" + part.Text,
                     });
                 }
                 if (previewParts.Count > 8)
-                    partsPanel.Children.Add(new TextBlock { Text = $"… 还有 {previewParts.Count - 8} 个部件", Foreground = EditorUi.Muted, FontSize = 11.5, Opacity = 0.8 });
+                    partsPanel.Children.Add(new TextBlock { Text = $"… 还有 {previewParts.Count - 8} 个部件", Foreground = mutedBrush, FontSize = 11.5, Opacity = 0.8 });
                 detailHost.Children.Add(partsPanel);
             }
 
-            detailHost.Children.Add(new Border { Height = 1, Background = EditorUi.Border, Margin = new Thickness(0, 8, 0, 10) });
+            detailHost.Children.Add(new Border { Height = 1, Background = dividerBrush, Margin = new Thickness(0, 8, 0, 10) });
             var selectedNow = currentSelected;
             var canNest = selectedNow is not null && HudCompositeStore.IsComposite(selectedNow);
             nestCheck = new CheckBox
@@ -428,7 +473,7 @@ public sealed partial class EditorWindow
                 Content = canNest
                     ? $"作为当前选中组合的子组合插入（嵌套到 {selectedNow!.Id}）"
                     : "作为子组合插入（先在画布树中选中一个组合实例）",
-                Foreground = EditorUi.Text, IsEnabled = canNest, IsChecked = false,
+                Foreground = textBrush, IsEnabled = canNest, IsChecked = false,
                 Margin = new Thickness(0, 0, 0, 7),
                 ToolTip = "嵌套：新组合成为选中组合的子 Group（局部 0,0）；不勾选则插入为根级实例。",
             };
@@ -436,22 +481,21 @@ public sealed partial class EditorWindow
             var insertRow = new StackPanel { Orientation = Orientation.Horizontal };
             var insertBtn = new Button
             {
-                Content = "插入选中组合", Padding = new Thickness(14, 6, 14, 6), Background = EditorUi.Accent,
-                Foreground = EditorUi.Background, BorderBrush = EditorUi.Border,
+                Content = "插入选中组合", Padding = new Thickness(15, 7, 15, 7),
                 ToolTip = "插入组合实例；若勾选嵌套则进入当前选中组合，否则插入根级。插入后关闭本窗口并在树中选中新实例。",
-                Style = hubButtonStyle,
+                Style = primaryButtonStyle,
             };
             insertBtn.Click += (_, _) => InsertSelected();
             insertRow.Children.Add(insertBtn);
             insertRow.Children.Add(new TextBlock
             {
                 Text = canNest ? "勾选则嵌套，否则插入根级" : "插入根级实例",
-                Foreground = EditorUi.Muted, FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center,
+                Foreground = mutedBrush, FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(9, 0, 0, 0),
             });
             detailHost.Children.Add(insertRow);
 
-            detailHost.Children.Add(new TextBlock { Text = "管理此定义", Foreground = EditorUi.Muted, FontSize = 11, Margin = new Thickness(0, 12, 0, 5) });
+            detailHost.Children.Add(new TextBlock { Text = "管理此定义", Foreground = mutedBrush, FontSize = 11, Margin = new Thickness(0, 12, 0, 5) });
             var libRow = new WrapPanel();
             var copyBtn = SmallButton("复制为我的组合…", "复制成新的用户定义（生成器会物化为可编辑静态部件）");
             copyBtn.Click += (_, _) =>
@@ -515,7 +559,7 @@ public sealed partial class EditorWindow
             detailHost.Children.Add(new TextBlock
             {
                 Text = def.IsOfficial ? "官方定义只读；用“复制为我的组合…”得到可修改的用户组合，或用上方“另存实例为用户组合…”。" : "修改 part / 参数默认值：选中一个实例后打开“编辑选中…”，改部件或参数后回这里“用当前实例更新定义…”。",
-                Foreground = EditorUi.Muted, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0),
+                Foreground = mutedBrush, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0),
             });
         }
 
@@ -537,29 +581,29 @@ public sealed partial class EditorWindow
                 var top = new WrapPanel();
                 top.Children.Add(new TextBlock
                 {
-                    Text = def.Name, Foreground = EditorUi.Text, FontSize = 13.5, FontWeight = FontWeights.SemiBold,
+                    Text = def.Name, Foreground = textBrush, FontSize = 13.5, FontWeight = FontWeights.SemiBold,
                     VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 1, 0),
                 });
-                top.Children.Add(Badge(def.IsOfficial ? "官方" : "用户", def.IsOfficial ? Color.FromArgb(64, 143, 198, 232) : Color.FromArgb(64, 124, 255, 178), EditorUi.Text));
-                if (!string.IsNullOrWhiteSpace(def.Generator)) top.Children.Add(Badge("生成器", Color.FromArgb(64, 230, 180, 120), EditorUi.Text));
-                if (usage > 0) top.Children.Add(Badge($"使用 {usage}", Color.FromArgb(40, 255, 255, 255), EditorUi.Muted));
+                top.Children.Add(Badge(def.IsOfficial ? "官方" : "用户", def.IsOfficial ? accentBrush : successBrush, textInverseBrush));
+                if (!string.IsNullOrWhiteSpace(def.Generator)) top.Children.Add(Badge("生成器", warningBrush, textInverseBrush));
+                if (usage > 0) top.Children.Add(Badge($"使用 {usage}", raisedBrush, textSecondaryBrush, border: true));
                 var stack = new StackPanel();
                 stack.Children.Add(top);
                 stack.Children.Add(new TextBlock
                 {
-                    Text = def.Id, Foreground = EditorUi.Muted, FontSize = 11, Margin = new Thickness(0, 3, 0, 0),
+                    Text = def.Id, Foreground = mutedBrush, FontSize = 11, Margin = new Thickness(0, 3, 0, 0),
                     TextTrimming = TextTrimming.CharacterEllipsis,
                 });
                 stack.Children.Add(new TextBlock
                 {
                     Text = (string.IsNullOrWhiteSpace(def.Generator) ? $"{def.Parts.Count} parts" : $"生成器 {def.Generator}")
                            + (def.Params.Count > 0 ? $" · {def.Params.Count} params" : "") + $" · v{def.Version}",
-                    Foreground = EditorUi.Muted, FontSize = 11, Margin = new Thickness(0, 1, 0, 0),
+                    Foreground = mutedBrush, FontSize = 11, Margin = new Thickness(0, 1, 0, 0),
                 });
                 if (!string.IsNullOrWhiteSpace(def.Description))
                     stack.Children.Add(new TextBlock
                     {
-                        Text = def.Description, Foreground = EditorUi.Muted, FontSize = 11.5, Margin = new Thickness(0, 2, 0, 0),
+                        Text = def.Description, Foreground = mutedBrush, FontSize = 11.5, Margin = new Thickness(0, 2, 0, 0),
                         TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap, Opacity = 0.85,
                     });
                 var listItem = new ListBoxItem { Tag = def, Content = stack };
@@ -583,10 +627,7 @@ public sealed partial class EditorWindow
         {
             activeFilter = 0;
             for (var k = 0; k < filterBtnList.Count; k++)
-            {
-                filterBtnList[k].Background = k == activeFilter ? EditorUi.Accent : EditorUi.Panel;
-                filterBtnList[k].Foreground = k == activeFilter ? EditorUi.Background : EditorUi.Text;
-            }
+                    filterBtnList[k].Style = k == activeFilter ? primaryButtonStyle : secondaryButtonStyle;
             if (!string.IsNullOrEmpty(searchBox.Text)) searchBox.Text = "";
             ReloadList(selectId);
         }
@@ -627,10 +668,7 @@ public sealed partial class EditorWindow
             {
                 activeFilter = idx;
                 for (var k = 0; k < filterBtnList.Count; k++)
-                {
-                    filterBtnList[k].Background = k == activeFilter ? EditorUi.Accent : EditorUi.Panel;
-                    filterBtnList[k].Foreground = k == activeFilter ? EditorUi.Background : EditorUi.Text;
-                }
+                    filterBtnList[k].Style = k == activeFilter ? primaryButtonStyle : secondaryButtonStyle;
                 ReloadList();
             };
         }
@@ -651,9 +689,9 @@ public sealed partial class EditorWindow
         var footerLeft = new StackPanel { Orientation = Orientation.Horizontal };
         var migrateBtn = new Button
         {
-            Content = "迁移旧自定义模块…", Padding = new Thickness(9, 4, 9, 4), Background = EditorUi.Panel,
-            Foreground = EditorUi.Text, BorderBrush = EditorUi.Border, ToolTip = "把旧 hud-modules Custom 模块（经 legacy 适配器转换出的单元/子元素）保存为用户组合图元定义",
-            Style = hubButtonStyle,
+            Content = "迁移旧自定义模块…", Padding = new Thickness(11, 5, 11, 5),
+            ToolTip = "把旧 hud-modules Custom 模块（经 legacy 适配器转换出的单元/子元素）保存为用户组合图元定义",
+            Style = secondaryButtonStyle,
         };
         migrateBtn.Click += (_, _) =>
         {
@@ -716,15 +754,14 @@ public sealed partial class EditorWindow
         footerLeft.Children.Add(migrateBtn);
         footerLeft.Children.Add(new TextBlock
         {
-            Text = "双击或 Enter 插入 · Esc 关闭 · Ctrl+F 搜索", Foreground = EditorUi.Muted, FontSize = 11.5,
+            Text = "双击或 Enter 插入 · Esc 关闭 · Ctrl+F 搜索", Foreground = mutedBrush, FontSize = 11.5,
             VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0),
         });
         footer.Children.Add(footerLeft);
         var closeBtn = new Button
         {
-            Content = "关闭", Padding = new Thickness(14, 5, 14, 5), Background = EditorUi.Panel,
-            Foreground = EditorUi.Text, BorderBrush = EditorUi.Border,
-            Style = hubButtonStyle,
+            Content = "关闭", Padding = new Thickness(15, 6, 15, 6),
+            Style = secondaryButtonStyle,
         };
         closeBtn.Click += (_, _) => window.Close();
         Grid.SetColumn(closeBtn, 1);

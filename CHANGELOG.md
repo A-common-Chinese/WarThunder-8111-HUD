@@ -1,3 +1,17 @@
+### 组合图元库 Hub 美术风格统一到工作台蓝图主题（post-rc.4 第八版）
+
+- **直接加载工作台同一份 `Themes/Colors.xaml`**（不复制硬编码色值）到 Hub 窗口资源，并设置 `UiFontFamily`（Microsoft YaHei UI）/`BodyFontSize`：
+  - 窗口背景 `BlueprintGridBrush`（蓝本网格 `#0A2E63`）；卡片/详情 `PanelBrush` `#0B346B`；输入/列表 `InputBrush` `#082958`；边框 `BorderBrush`/`BorderStrongBrush`；分隔线 `DividerBrush`。
+  - 主按钮 `AccentBrush` 青底深蓝字（hover `#B3F4FF` / pressed `#5CC8E8`）；次按钮 `RaisedBrush` 蓝底 + `BorderStrongBrush` + hover `RaisedHoverBrush`；圆角沿用主题：面板 10、按钮 8、字段/列表 8、徽标 6。
+  - 徽标：官方=强调青；用户=`SuccessBrush` 绿；生成器=`WarningBrush` 黄；使用数=raised 蓝 + 边框；列表选中=`SelectionBrush` + `SelectionBorderBrush` 亮青边；悬停=`RaisedHoverBrush`。
+  - 统一 `HubButtonStyle(normal, hover, pressed, primary)`：primary/secondary 两套样式 + 自定义 ControlTemplate（`CornerRadius=8`、hover/pressed 色阶、disabled=面板底 + 边框 + 0.62 透明度 + `TextDisabledBrush` 文字）；所有按钮（主操作/次操作/筛选/复制 id/迁移/关闭）都走该样式；筛选按钮切换 `Style` 而不是改本地颜色，修复旧版局部颜色压过悬停状态的问题。
+  - 标题 24 semibold（对齐 `PageTitleFontSize`），副标题 `TextSecondaryBrush`，次级文字 `TextMutedBrush`，搜索框/列表/详情/参数 chips/部件预览全部换为工作台蓝本配色；列表/详情加圆角边框卡片。
+- **CUA 实测**：打开 `wt-hud-test` 编辑器 → HUD 单元 → 组合图元库：蓝本网格背景 + 深蓝面板 + 青主按钮 + 蓝次按钮；文字/禁用态/徽标/选中项全部可读；切“用户”筛选→空状态并高亮当前筛选；搜索 `tick-ruler` → 选中详情（39 parts / 12 params / 部件预览）；关闭后无测试文件残留。
+- 截图：`docs/screenshots/composite-library-hub.png`（主界面）、`docs/screenshots/composite-library-hub-tick-ruler.png`（刻度尺详情）。
+- 范围说明：本次统一的是 **Hub 库窗口**；从 Hub 打开的保存/更新、重命名/编辑、冲突对话框等子弹窗仍沿用编辑器既有表单样式；HUD 单元页内部深色树/详情区域未改（工作台原本就是蓝图外框 + 该页深色内容区）。
+- 验证：`WtHud.sln` 0 error；`selftest` **962 PASS / 0 FAIL**（纯 UI 样式变更）；Editor 已重新部署到 `wt-hud-test`（exe `01E7C0E2…E8EA`）；`SHA256.txt` 已刷新。
+- 改动：`src/WtHud.Editor/EditorWindow.Composites.cs`（`ShowCompositeHub` 主题化）、docs/screenshots、`docs/composite-primitives.md` 第八版、README。
+
 ### 组合图元库 Hub 交互重做（post-rc.4 第七版）
 
 - **两栏可缩放窗口**（980×720，可拖拽）：顶部“当前画布选中”上下文卡片 + 主按钮随上下文切换（保存选中 / 用当前实例更新定义 / 另存实例为用户组合 / 定义缺失另存）；`取消组合…` 仅对组合实例启用并加确认；左下迁移旧自定义模块；右下关闭；快捷键 Enter 插入、Esc 关闭、Ctrl+F 搜索。

@@ -147,7 +147,17 @@
 
 ## 组合图元库 Hub 交互（第七版）
 
-窗口重做为 **两栏可调整大小** 的「组合图元库」（980×720，可拖拽缩放；`docs/screenshots/composite-library-hub.png`）：
+窗口重做为 **两栏可调整大小** 的「组合图元库」（980×720，可拖拽缩放；`docs/screenshots/composite-library-hub.png`、`docs/screenshots/composite-library-hub-tick-ruler.png`）。
+
+**美术风格（第八版）：与工作台蓝图主题统一**——直接加载工作台同一份 `Themes/Colors.xaml` 资源（不复制色值）：
+- 窗口背景 `BlueprintGridBrush`（蓝本网格 `#0A2E63`）；卡片/详情 `PanelBrush` `#0B346B`；输入/列表 `InputBrush` `#082958`；边框 `BorderBrush`/`BorderStrongBrush`；分隔线 `DividerBrush`。
+- 强调色 `AccentBrush` `#8DEBFF`（主按钮青底深蓝字；悬停 `#B3F4FF`、按下 `#5CC8E8`）；次按钮 `RaisedBrush` 蓝底、`RaisedHoverBrush` 悬停；圆角沿用主题：面板 10、按钮 8、字段/列表 6–8、徽标 6。
+- 字体 `UiFontFamily`（Microsoft YaHei UI）+ `BodyFontSize`；标题 24（接近工作台 `PageTitleFontSize`），副标题 `TextSecondaryBrush`，次级文字 `TextMutedBrush`。
+- 徽标：官方=强调青；用户=`SuccessBrush` 绿；生成器=`WarningBrush` 黄；使用数=raised 蓝 + 边框；选中项=`SelectionBrush` 蓝底 + `SelectionBorderBrush` 亮青边；悬停=`RaisedHoverBrush`。
+- 禁用态：沿用工作台 `TextDisabledBrush`，面板底 + 边框 + 0.62 透明度（修复旧版白底白字）；所有主要按钮统一走同一套 `HubButtonStyle`（primary / secondary 两种，含 hover/pressed/disabled 触发器）。
+- 范围：本次统一的是 **Hub 库窗口**；从 Hub 打开的 `保存/更新组合`、`重命名/编辑`、冲突对话框等子弹窗仍沿用既有编辑器表单样式。
+
+功能布局：
 
 - **顶部“当前画布选中”卡片**：显示选中单元/组合实例与定义状态；主按钮随上下文变化：
   - 普通单元/Group → `保存选中为组合图元…`
@@ -162,7 +172,7 @@
   - 插入后关闭窗口；取消组合/重命名/复制原地更新并刷新树/列表。
   - 复制/重命名/迁移后若新定义不匹配当前搜索/筛选，会**自动重置为“全部”并清空搜索**，并 `ScrollIntoView` 滚动到选中的新条目；切换详情时右侧滚动回到顶部。
   - 删除确认提示当前草稿有多少个实例引用该定义；取消组合也有确认。
-  - 禁用按钮不再被系统模板变白（自定义深色按钮模板：禁用=38% 透明度，悬停/按下反馈），修掉旧版“取消组合…”白底白字不可读的问题。
+  - 禁用按钮不再被系统模板变白（统一 `HubButtonStyle`：禁用=面板底 + 弱化文字，悬停/按下=工作台色阶），修掉旧版“取消组合…”白底白字不可读的问题。
   - 列表空状态（搜索/筛选无结果或用户库为空）显示说明；初始详情自动选中当前/首项；列表计数“共 N 个 / 匹配 M / N”。
   - 迁移旧自定义模块入口放在左下角；提示“双击或 Enter 插入 · Esc 关闭 · Ctrl+F 搜索”。
 - **实测（CUA，`wt-hud-test`）**：打开 Hub；搜索“刻度”→ 匹配 7/10；切“用户”+ 搜索→ 空状态；“全部”清空→ 选中 `official.tick-ruler`，详情显示“由 tick-ruler 生成 39 parts（默认参数）”、12 个参数 chips、部件预览；双击插入→ Hub 关闭，树出现 `comp.tick-ruler.16683a [组合 · 刻度尺（生成器）]` 及子部件；重开 Hub（选中该实例）→ 顶部显示“组合实例「刻度尺（生成器）」”、主按钮“另存实例为用户组合…”、`取消组合…` 启用、嵌套复选框启用且文案带目标 id；`复制为我的组合…` → 生成物化 39-part 用户副本并自动选中/滚动到可见；切“用户”筛选可见；删除确认后回到官方列表。测试后关闭编辑器并删除测试生成的 `hud-composites.json`（草稿未安装）。
