@@ -63,15 +63,19 @@ WtHud 主程序
 | 变量 | 类型 | 默认 | 说明 |
 |---|---|---:|---|
 | `terrain_impact_enabled` | bool | `true` | 开关；关闭立即清 Cross |
-| `terrain_impact_lead_s` | number | `8` | 提前量 n（秒，2–20；与 PULL UP lead 独立） |
+| `terrain_impact_lead_s` | number | `8` | 基础提前量 n（秒，2–20；与 PULL UP lead 独立）；实际阈值 `lead_eff = n + 速度补偿`（§2.1） |
 | `terrain_impact_clearance_m` | number | `50` | 安全余量 Δ（米，0–300） |
 
 ```text
 threshold = (AGL(0) > Δ) ? Δ : 0
   - 正常高度：预测 AGL 先触及 Δ → 提前预警
   - 已经低于 Δ（低空飞行）：改用真实地形接触 AGL<=0，避免低空平飞永久报警
-TTI = 第一个 t ∈ (0, n] 使 AGL(t) <= threshold（0.25 s 采样间线性插值）
-告警 = 数据有效 && TTI <= n
+baseLead = n（用户基础提前量，默认 8 s）
+TAS_kmh  = impact.tasKmh（旧 feed 无此字段回退 groundSpeedMs*3.6；都无 → 0）
+speedBonus = 0.8 * max(0, TAS_kmh − 450) / 100        # 秒
+lead_eff = baseLead + speedBonus
+TTI = 第一个 t 使 AGL(t) <= threshold（0.25 s 采样间线性插值；搜索窗 lead_eff + 1.25 s 供滞回）
+告警 = 数据有效 && TTI <= lead_eff
 ```
 
 - 爬升远离 / 高平原飞 / 低空平飞 → 无穿越，不报警；低空下降或地形抬升 → 穿越并提前报警。
@@ -80,14 +84,36 @@ TTI = 第一个 t ∈ (0, n] 使 AGL(t) <= threshold（0.25 s 采样间线性插
 - 与 PULL UP 完全独立：`PullUpShouldAlert` / `opt.PullUpAlert` / `alert_pullup` 原样保留；新状态是 `opt.TerrainImpactAlert` / `HudRuntimeState.TerrainImpact` / `alert_terrain_impact`。日志独立：`地形撞击告警` / `地形撞击告警解除`（含 tti/lead/clearance/agl0/map/rule），`PULL UP` 仍用原日志。
 - 回放没有实时 impact feed → 不触发（`BuildReplayRuntimeState` 默认 false）。
 
+### 2.1 速度相关动态阈值（TAS 越快 → 提前量越大）
+
+2026-12-26 新增。飞机越快，滚转/拉杆改出所需时间越长；TTI 阈值按 **TAS（`impact.tasKmh`）** 动态加大：
+
+- 常量（`TerrainImpactWarning`）：`SpeedRefKmh = 450.0`、`SpeedGainSPer100Kmh = 0.8`。
+- `speedBonus = 0.8 × max(0, TAS_kmh − 450) / 100`（秒）；`lead_eff = n + speedBonus`；`TTI <= lead_eff` 才告警。
+- TAS ≤ 450 km/h：不补偿，`lead_eff = n`（基础值不变）。
+- 默认 n=8 s、无速度补偿（TAS≤450 km/h）示例：
+
+| TAS | speedBonus | lead_eff | 说明 |
+|---:|---:|---:|---|
+| ≤450 km/h | 0.0 s | 8.0 s | 基础阈值 |
+| 600 km/h | 1.2 s | 9.2 s | 稍早 |
+| 900 km/h | 3.6 s | 11.6 s | 明显提前 |
+| 1200 km/h | 6.0 s | 14.0 s | 高速提前很多 |
+| 1500 km/h | 8.4 s | 16.4 s | 更快 |
+
+- **为什么用 TAS 而不是水平地速**：俯冲时水平分量下降，但飞机能量/机动所需时间由真实空速决定；`tasKmh` 由 OfflineMap 从 `/state` 的 `TAS, km/h` 写入 `impact`。旧 feed 没有 `tasKmh` → 回退 `groundSpeedMs*3.6`；两者都没有 → 只按基础 n，不加成。
+- 影响范围：告警触发、+1 s 释放滞回、闪烁加速区间的“起始 lead”全部用 `lead_eff`（`TerrainImpactDecision.LeadS`）；用户基础 `n` 不变（MFD 仍调 n/Δ）；`TTI≤2 s` 常亮不变。预测曲线仅 20 s：默认 8+6=14 s 在范围内；若 `n` 调得很大导致 `lead_eff>20`，只能看到 20 s 内的穿越。
+- 日志：`lead` = 有效阈值，另带 `baseLead / tas / speedBonus`；`WTHUD_DEBUG_TERRAIN_IMPACT=1` 的每 0.5 s 诊断同样输出。
+- 验证：新增断言 `impact-speed: TAS 900 raises effective lead 8→11.6 s, so TTI 10 s alerts (450 km/h stays clear)`、`impact-speed: bonus 0.8 s per 100 km/h above 450 ... ground-speed fallback = 900 km/h`；live：`03:17:16.800 tti=10.6 lead=11.2 baseLead=8.0 tas=844 speedBonus=3.2 clearance=50 agl0=1288 ... 地形撞击告警`（若按旧阈值 8 s 此时不会告警）；debug `lead=12.69 baseLead=8.00 tas=1036 speedBonus=4.69 tti=3.17 blinkSpeed=11.039 steady=False` 等。
+
 ## 2.5 动态闪烁（TTI 越近越快，≤2 s 常亮）
 
 2026-12-26 新增。告警激活时 Cross 的闪烁速度随预测撞击时间 TTI 变化：
 
 - 常量（`TerrainImpactWarning`）：`SteadyTtiS = 2.0`、`BlinkSpeedAtLead = 3.2`、`BlinkSpeedMax = 12.0`。
-- `closeness = clamp((n − TTI) / (n − 2.0), 0, 1)`；`Speed = 3.2 + (12.0 − 3.2)·closeness`；`TTI ≤ 2.0 s` → **常亮**（`steady=true`，不再闪烁）。
+- `closeness = clamp((lead_eff − TTI) / (lead_eff − 2.0), 0, 1)`；`Speed = 3.2 + (12.0 − 3.2)·closeness`；`TTI ≤ 2.0 s` → **常亮**（`steady=true`，不再闪烁）。`lead_eff` 是含速度补偿的有效阈值（§2.1）；TAS 越高，刚触发时的“起始 lead”越晚、能闪的区间越长。
 - HudAnimate 的 Speed 单位：一次完整闪周期 = `2 / Speed` 秒。`Speed 3.2` = 0.625 s/周期（1.6 次/秒，与 `warning-flash` 原速相同）；`Speed 12` = 0.167 s/周期（6 次/秒）。
-- 默认 n=8 s 示例：
+- 默认 n=8 s、无速度补偿（TAS≤450 km/h）示例：
 
 | TTI | Speed | 完整周期 | 行为 |
 |---:|---:|---:|---|
@@ -136,13 +162,14 @@ TTI = 第一个 t ∈ (0, n] 使 AGL(t) <= threshold（0.25 s 采样间线性插
 
 - `WtHud.OfflineMap.exe --impact-selftest`：10/10 PASS（含 TTI、山脊、东西航向、缺输入、截断、JSON）。
 - 真实 `air_afghan` 栅格 + stub 8111（H=3000 m、TAS=980 km/h、Vy=-25 m/s、compass=275°、x=0.466594、y=0.753252）：`--once` 输出 `impact.valid=true`，81 点，dt=0.25，horizon=20，track=275，gs=271.1 m/s；AGL 由 1462.1 → 983.8 m。
-- `WtHud.exe selftest`：**1032 PASS / 0 FAIL**；新增 impact-feed 解析、settings 默认/覆盖/clamp、纯决策（TTI=5/lead、低空平飞/下降、爬升、禁用、无效）、monitor（0.15/+1/0.35 s、关闭立即清）、runtime 变量独立、官方 Cross 单元（4 条 X 臂、无 Circle、居中、>280 px、warning-flash on/off、仅 alert_terrain_impact 显示）、overlay 合并幂等/本地保留/不动布局。
+- `WtHud.exe selftest`：**1034 PASS / 0 FAIL**；新增 impact-feed 解析、settings 默认/覆盖/clamp、纯决策（TTI=5/lead、低空平飞/下降、爬升、禁用、无效）、monitor（0.15/+1/0.35 s、关闭立即清）、runtime 变量独立、官方 Cross 单元（4 条 X 臂、无 Circle、居中、>280 px、warning-flash on/off、仅 alert_terrain_impact 显示）、overlay 合并幂等/本地保留/不动布局。
 - `terrain_pool.py mfd --install` 临时数据 + 实际 `wt-hud-test/data`：MFD rows/bindings 合并成功，vars seed，overlay 合并 1 unit，`custom=true`，`backup-mfd-*` / `backup-overlay-*` 生成。
 - `mfdpreview`：「地形地图」页可见 地形撞击告警 开 / 预测提前量 n 8 s / 安全余量 Δ 50 m。
 - `enginepreview` 官方 overlay：`WT_PREVIEW_TERRAIN_IMPACT=1`、`WT_PREVIEW_ANIM_TIME=0.1` → 4 prims（绿色大 X、无圈、居中）；`0.4` → 0 prims（闪烁灭）；alert=false → 0 prims。截图：`docs/screenshots/terrain-impact-cross-on.png`、`mfd-terrain-impact-settings.png`。
 - **自定义 unit 校验允许运行时变量**：`HudUnitDocument.Validate` 自动把 `HudRuntimeVariables.Names`（含 `alert_terrain_impact`）与时钟变量加入允许字段，`HudCustomFeatureLoader` 加载 `hud-units.json` 不再报「未知字段: alert_terrain_impact」；编辑器/engineinstall/overlayimport 同样受益。
 - **实机 live overlay 冒烟**（临时 data，stub 8111，`WTHUD_DATA_DIR` 指向临时 data，持续刷新 `agl-feed.json`：H=2800 m、AGL 100→0 m/10 s、lead 8 s、Δ 50 m）：`classic=True inflight=True feedValid=True impact=valid enabled=True` → 0.15 s 后 `alert=True`；`wthud-overlay.log` 出现独立日志 `tti=5.0 lead=8.0 clearance=50 agl0=100 map=air_afghan rule=predicted-impact 地形撞击告警`，无 custom feature 加载错误、无 PULL UP 混淆。可选诊断 `WTHUD_DEBUG_TERRAIN_IMPACT=1` 在 stderr 每 0.5 s 打印地形撞击判定；当 AGL 曲线不穿越阈值（如 300→250 m 只到 250 m）时 `raw=False`，不告警——符合数学预期。
 - 说明：`WtHud.OfflineMap.exe` 已重新单文件发布（64.5 MB）并部署 `wt-hud-test`；`wt-hud-test/terrain-kit/` 已同步地形 MFD 脚本、overlay、新的 mfd-terrain.json。
+- **动态阈值验证**：新增 `impact-speed: TAS 900 raises effective lead 8→11.6 s...`、`impact-speed: bonus 0.8 s per 100 km/h above 450 ... ground-speed fallback` 断言；`OfflineMap --impact-selftest` 10/10（JSON 契约加入 `tasKmh`）；live：`tti=10.6 lead=11.2 baseLead=8.0 tas=844 speedBonus=3.2 → 地形撞击告警`（旧 8 s 阈值下 TTI 10.6 不会告警），debug `lead=12.69 baseLead=8.00 tas=1036 speedBonus=4.69 blinkSpeed=11.039`；feed `tasKmh=1079`。
 - **动态闪烁验证**：新增 `impact-blink: steady only within 2 s; speed ramps 3.2@lead → 12@2s`、`impact-blink: Cross blinks faster as TTI decreases`、`impact-blink: very close (TTI≤2 s) Cross stays solid at all phases`、`runtime wiring: BuildRuntimeState TTI 5→speed 7.6 blink; TTI 1.5→speed 12.0 steady`、`runtime: terrain_impact_tti / _blink_speed / _steady exposed` 等断言；live debug（重启后）：`TTI 8.0→Speed 3.200`、`3.8→9.400`、`3.0→10.510`、`2.6→11.185`、`1.8→12.000 steady=True`、`1.0→12.000 steady=True`、`0.8→12.000 steady=True`；`overlay prims added` 在常亮阶段连续为 `4`。
 - **live 修复记录**：1.0 项目（布局1）实际走 `HudProjectRenderer.Render`，它替换 engine prims；原实现只在 engine prims 里追加 custom overlay，导致日志有「地形撞击告警」但画面没有 Cross。现于 `liveProject` 渲染之后按 `classicLayout` 追加 `BuildEngineCustomPrims`；`WTHUD_DEBUG_TERRAIN_IMPACT=1` 下可见 `overlay prims added after project render: 4 (alert=true)`（亮）并在临时 live 冒烟中验证。已重启 `wt-hud-test` HUD/OfflineMap（PIDs 29956/11536）确认 `classic=True feedValid=True impact=valid`；`WtHud.exe selftest` 仍 1026 PASS。
 

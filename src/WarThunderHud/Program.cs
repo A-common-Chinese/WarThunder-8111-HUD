@@ -2599,7 +2599,10 @@ public static partial class Program
                 var impactDecision = terrainImpactMonitor.Last;
                 Log.Info(impactNow ? "地形撞击告警" : "地形撞击告警解除",
                     ("tti", Log.Num(double.IsFinite(impactDecision.TtiS) ? impactDecision.TtiS : -1, "F1")),
-                    ("lead", Log.Num(impactSettings.LeadS, "F1")),
+                    ("lead", Log.Num(impactDecision.LeadS > 0 ? impactDecision.LeadS : impactSettings.LeadS, "F1")),
+                    ("baseLead", Log.Num(impactSettings.LeadS, "F1")),
+                    ("tas", Log.Num(impactDecision.SpeedKmh, "F0")),
+                    ("speedBonus", Log.Num(impactDecision.SpeedBonusS, "F1")),
                     ("clearance", Log.Num(impactSettings.ClearanceM, "F0")),
                     ("agl0", Log.Num(impactDecision.CurrentAglM, "F0")),
                     ("map", aglFeedNow?.MapId ?? ""), ("rule", impactDecision.Reason));
@@ -2609,17 +2612,20 @@ public static partial class Program
             var impactState = terrainImpactMonitor.Last;
             double impactTtiS = impactNow && double.IsFinite(impactState.TtiS) ? impactState.TtiS : double.NaN;
             opt.TerrainImpactTtiS = impactTtiS;
-            opt.TerrainImpactLeadS = impactSettings.LeadS;
+            // Effective lead = user base n + TAS speed bonus (used by the blink ramp too).
+            double impactEffectiveLeadS = impactNow && impactState.LeadS > 0 ? impactState.LeadS : impactSettings.LeadS;
+            opt.TerrainImpactLeadS = impactEffectiveLeadS;
             if (Environment.GetEnvironmentVariable("WTHUD_DEBUG_TERRAIN_IMPACT") == "1"
                 && alertTicks / 500 != terrainImpactDebugTicks)
             {
                 terrainImpactDebugTicks = alertTicks / 500;
                 var dbgDec = terrainImpactMonitor.Last;
-                double dbgBlink = WtHud.Hud.TerrainImpactWarning.BlinkSpeed(impactTtiS, impactSettings.LeadS);
+                double dbgBlink = WtHud.Hud.TerrainImpactWarning.BlinkSpeed(impactTtiS, impactEffectiveLeadS);
                 bool dbgSteady = WtHud.Hud.TerrainImpactWarning.ShouldSteady(impactTtiS);
                 Console.Error.WriteLine($"[terrain-impact] classic={classicLayout} view='{layoutView}' name='{layoutName}' inflight={snap.InFlight} "
                     + $"feedValid={aglFeedNow is { Valid: true }} map={aglFeedNow?.MapId ?? "-"} impact={(aglFeedNow?.Impact is { } ip ? (ip.Valid ? "valid" : "invalid:" + ip.Error) : "null")} "
-                    + $"enabled={impactSettings.Enabled} lead={impactSettings.LeadS} clearance={impactSettings.ClearanceM} "
+                    + $"enabled={impactSettings.Enabled} lead={dbgDec.LeadS:F2} baseLead={impactSettings.LeadS:F2} "
+                    + $"tas={dbgDec.SpeedKmh:F0} speedBonus={dbgDec.SpeedBonusS:F2} clearance={impactSettings.ClearanceM} "
                     + $"tti={dbgDec.TtiS} agl0={dbgDec.CurrentAglM} raw={dbgDec.RawAlert} alert={impactNow} "
                     + $"blinkSpeed={dbgBlink:F3} steady={dbgSteady}");
             }

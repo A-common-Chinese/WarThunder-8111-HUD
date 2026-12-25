@@ -57,7 +57,7 @@ python tools\terrain-pool\terrain_pool.py first-run --data <WtHud data> [--confi
   - **选择地图**（Submenu）→ 二级子页「**选择地图**」：`自动识别（按已学指纹）` + 每张已转换地图一行（按钮列表；超过 10 行自动分页）；
   - **当前选择**（只读）：显示 `terrain_map`（`auto` 或手选图）；
   - **恢复自动识别**（Action）。
-  - **地形撞击告警**（Toggle，`terrain_impact_enabled`，默认开）；**预测提前量 n**（Number，`terrain_impact_lead_s`，默认 8 s，2–20）；**安全余量 Δ**（Number，`terrain_impact_clearance_m`，默认 50 m，0–300）。三行由 `MfdUserBindingFactory` 的 Toggle/Number 绑定直接写 `hud-variables.json`，HUD 与 OfflineMap 读取同一份变量；详见 `docs/terrain-impact-warning.md`。
+  - **地形撞击告警**（Toggle，`terrain_impact_enabled`，默认开）；**预测提前量 n**（Number，`terrain_impact_lead_s`，默认 8 s，2–20；实际阈值按 TAS 动态加大：>450 km/h 每 100 km/h +0.8 s，900→11.6 s、1200→14 s）；**安全余量 Δ**（Number，`terrain_impact_clearance_m`，默认 50 m，0–300）。三行由 `MfdUserBindingFactory` 的 Toggle/Number 绑定直接写 `hud-variables.json`，HUD 与 OfflineMap 读取同一份变量；详见 `docs/terrain-impact-warning.md`。
 - `mfd --install` / `first-run` 在 `mfdimport` 成功后**默认一并**执行 `WtHud.exe overlayimport incremental\terrain-impact <data>`：把官方增量 HUD 布局（大 Cross、X 形无圆环、屏幕正中、warning-flash 快速闪烁，仅 `alert_terrain_impact` 为真时显示；**独立于 PULL UP**）按 `units[].id` 合并进 `hud-units.json`，只补变量默认值，不动当前布局/模块。`--no-overlay` 可跳过；手工：`WtHud.exe overlayimport "<kit>\incremental\terrain-impact" "<data>"`。规则见 `configs/incremental/README.md`。
 - 选择动作写 `hud-variables.json` 的 `terrain_map`（text）；`OfflineMap` 每 250ms 读取它：
   - `auto` → 按已学指纹自动识别；

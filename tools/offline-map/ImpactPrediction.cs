@@ -25,6 +25,8 @@ internal sealed class ImpactProfile
     public double HorizonS { get; set; }
     public double? TrackDeg { get; set; }
     public double? GroundSpeedMs { get; set; }
+    /// <summary>Current true airspeed (km/h): HUD uses it to scale the alert lead with speed.</summary>
+    public double? TasKmh { get; set; }
     public bool Truncated { get; set; }
     public List<double> AglM { get; set; } = new();
     public string? Error { get; set; }
@@ -117,6 +119,7 @@ internal static class ImpactPredictor
             HorizonS = Math.Round((agl.Count - 1) * dtS, 3),
             TrackDeg = Math.Round(NormalizeDeg(hdg), 1),
             GroundSpeedMs = Math.Round(vh, 1),
+            TasKmh = Math.Round(tas, 1),
             Truncated = truncated,
             AglM = agl,
         };
@@ -196,9 +199,10 @@ internal static class ImpactSelfTest
         {
             PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase,
         });
-        Check("JSON contract: valid/method/dtS/horizonS/trackDeg/groundSpeedMs/aglM present",
+        Check("JSON contract: valid/method/dtS/horizonS/trackDeg/groundSpeedMs/tasKmh/aglM present",
             json.Contains("\"valid\":true") && json.Contains("\"method\":\"straight-vector\"")
-            && json.Contains("\"dtS\":0.25") && json.Contains("\"aglM\":["));
+            && json.Contains("\"dtS\":0.25") && json.Contains("\"aglM\":[")
+            && json.Contains("\"tasKmh\":360") && flat.TasKmh is double fTas && Math.Abs(fTas - 360) < 0.01);
 
         Console.WriteLine(failed == 0 ? "impact-selftest passed" : $"impact-selftest FAILED ({failed})");
         return failed == 0 ? 0 : 1;

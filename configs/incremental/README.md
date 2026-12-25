@@ -6,7 +6,7 @@
 
 | 目录 | 作用 | 目标布局 | 合并内容 |
 |---|---|---|---|
-| `terrain-impact/` | 地形撞击告警的大 Cross（X 形、无圆环、屏幕正中 y≈296、随 TTI 越近闪越快、≤2 s 常亮） | 布局1（`classic`） | `units[]` 按 `id`（`official.terrain-impact.cross`）；`variables` 按 key local-first；`features.custom=true` |
+| `terrain-impact/` | 地形撞击告警的大 Cross（X 形、无圆环、屏幕正中 y≈296、按 TAS 动态加大阈值（>450 km/h 每 100 km/h +0.8 s）、随 TTI 越近闪越快、≤2 s 常亮） | 布局1（`classic`） | `units[]` 按 `id`（`official.terrain-impact.cross`）；`variables` 按 key local-first；`features.custom=true` |
 
 ## 安装
 

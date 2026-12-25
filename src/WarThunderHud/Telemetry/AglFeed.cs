@@ -143,6 +143,8 @@ public sealed class AglFeedReader : IDisposable
         }
         double? track = it.TryGetProperty("trackDeg", out var td) && td.TryGetDouble(out double tdv) && double.IsFinite(tdv) ? tdv : null;
         double? gs = it.TryGetProperty("groundSpeedMs", out var gd) && gd.TryGetDouble(out double gdv) && double.IsFinite(gdv) ? gdv : null;
+        double? tasKmh = it.TryGetProperty("tasKmh", out var tv) && tv.TryGetDouble(out double tvd)
+                         && double.IsFinite(tvd) && tvd > 0 && tvd <= 5000 ? tvd : null;
         double horizon = it.TryGetProperty("horizonS", out var hv) && hv.TryGetDouble(out double hdv) && double.IsFinite(hdv)
             ? hdv : (len - 1) * dt;
         bool truncated = it.TryGetProperty("truncated", out var trv) && trv.ValueKind == JsonValueKind.True;
@@ -151,7 +153,7 @@ public sealed class AglFeedReader : IDisposable
         return new TerrainImpactProfile
         {
             Valid = true, Method = method, DtS = dt, HorizonS = horizon,
-            TrackDeg = track, GroundSpeedMs = gs, Truncated = truncated, AglM = agl,
+            TrackDeg = track, GroundSpeedMs = gs, TasKmh = tasKmh, Truncated = truncated, AglM = agl,
         };
     }
 

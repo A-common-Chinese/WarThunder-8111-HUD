@@ -21,6 +21,8 @@ public sealed class TerrainImpactProfile
     public double HorizonS { get; set; }
     public double? TrackDeg { get; set; }
     public double? GroundSpeedMs { get; set; }
+    /// <summary>Current true airspeed (km/h) written by OfflineMap; drives the speed lead bonus.</summary>
+    public double? TasKmh { get; set; }
     public bool Truncated { get; set; }
     public double[] AglM { get; set; } = Array.Empty<double>();
     public string? Error { get; set; }
@@ -102,7 +104,10 @@ public readonly record struct TerrainImpactDecision(
     double ThresholdM,
     double CurrentAglM,
     double MinAglM,
-    string Reason)
+    string Reason,
+    double BaseLeadS = 0,
+    double SpeedKmh = 0,
+    double SpeedBonusS = 0)
 {
     public static TerrainImpactDecision Invalid(string reason) =>
         new(false, false, double.PositiveInfinity, 0, 0, 0, 0, 0, reason);
@@ -118,6 +123,21 @@ public readonly record struct TerrainImpactDecision(
 /// </summary>
 public static class TerrainImpactWarning
 {
+    // ---- speed-dependent alert threshold (2026-12-26) ----
+    // Faster aircraft take longer to roll/pull out: TTI threshold = base n + speed bonus.
+    //   bonus = SpeedGainSPer100Kmh * max(0, TAS - SpeedRefKmh) / 100
+    // Below the reference speed the base n applies unchanged.  Defaults: n=8 s, TAS 1200 km/h
+    // → 8 + 0.8*(1200-450)/100 = 14 s effective lead; 900 km/h → 11.6 s; 600 km/h → 9.2 s.
+    public const double SpeedRefKmh = 450.0;
+    public const double SpeedGainSPer100Kmh = 0.8;
+
+    /// <summary>Extra lead seconds for the current true airspeed (0 at/below SpeedRefKmh).</summary>
+    public static double SpeedBonusFor(double tasKmh)
+    {
+        if (!double.IsFinite(tasKmh) || tasKmh <= SpeedRefKmh) return 0.0;
+        return SpeedGainSPer100Kmh * (tasKmh - SpeedRefKmh) / 100.0;
+    }
+
     /// <summary>
     /// Blink-speed ramp for the big Cross (HudAnimate "Speed" units: a blink cycle takes
     /// 2 / Speed seconds; warning-flash is 3.2 = 0.625 s/cycle).  When alerting starts at
@@ -141,7 +161,7 @@ public static class TerrainImpactWarning
     {
         if (!double.IsFinite(ttiS)) return BlinkSpeedAtLead;
         if (ShouldSteady(ttiS)) return BlinkSpeedMax;
-        double lead = Math.Clamp(leadS, 1.0, 20.0);
+        double lead = Math.Clamp(leadS, SteadyTtiS + 0.05, 40.0);
         double span = lead - SteadyTtiS;
         if (span <= 1e-6) return BlinkSpeedAtLead;
         double closeness = Math.Clamp((lead - ttiS) / span, 0.0, 1.0);
@@ -156,8 +176,16 @@ public static class TerrainImpactWarning
         double dt = profile.DtS;
         if (!double.IsFinite(dt) || dt <= 0.01 || dt > 2.0) return TerrainImpactDecision.Invalid("invalid dtS");
 
-        double lead = Math.Clamp(settings.LeadS, 1.0, 20.0);
+        double baseLead = Math.Clamp(settings.LeadS, 1.0, 20.0);
         double clearance = Math.Clamp(settings.ClearanceM, 0.0, 300.0);
+        // TAS is the aircraft's energy/speed for maneuver-time scaling (not the horizontal
+        // ground-speed component, which shrinks in a steep dive).  Old feeds without tasKmh
+        // fall back to GroundSpeedMs*3.6; without either, no speed bonus (base n only).
+        double speedKmh = profile.TasKmh is double tas && double.IsFinite(tas) && tas > 0
+            ? tas
+            : (profile.GroundSpeedMs is double gs && double.IsFinite(gs) && gs > 0 ? gs * 3.6 : 0.0);
+        double speedBonus = SpeedBonusFor(speedKmh);
+        double lead = baseLead + speedBonus;
         var agl = profile.AglM;
         double agl0 = agl[0];
         if (!double.IsFinite(agl0)) return TerrainImpactDecision.Invalid("non-finite AGL[0]");
@@ -201,7 +229,8 @@ public static class TerrainImpactWarning
         bool raw = double.IsFinite(tti) && tti <= lead + 1e-9;
         return new TerrainImpactDecision(
             true, raw, tti, lead, clearance, threshold, agl0,
-            double.IsFinite(minAgl) ? minAgl : agl0, raw ? "predicted-impact" : "clear");
+            double.IsFinite(minAgl) ? minAgl : agl0, raw ? "predicted-impact" : "clear",
+            baseLead, speedKmh, speedBonus);
     }
 }
 
