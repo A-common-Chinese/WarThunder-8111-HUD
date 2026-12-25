@@ -4,7 +4,7 @@
 - **查找更严格**：完整布局 → 跑道-only（任务轰炸点变化）→ 仅当 `map_obj` **完全没有布局**时才用唯一 info；**有布局但未学过（新模式）→ unknown**，绝不拿同 info 猜别的图/模式；多图同布局用 info 消歧，仍歧义→null。
 - `Bind`：同组合同图 hits+1；同图老单字段升级为 pair；同图新布局/模式**追加条目**；同组合异图纠正。`Invalidate` 只删当前指纹对应条目，同图其他布局保留。`Count`=不同地图数，`EntryCount`=指纹套数。
 - 实测：在飞对局出现 `air_south_eastern_city` 新布局（6 跑道偏移 + info gen14），旧 info 回退错选 `air_southeastern_cliffs`（−210 m）；v2 严格查找改为 unknown → feed valid:false（HUD 真实雷达/Missing），对局结束由回放标签学习新条目；之后同模式走完整布局、不再依赖 info。
-- 验证：签名单测 24 项全 PASS（v1 迁移、同图 3 套布局、同图多模式、共享 runway 消歧、未知布局不猜、invalidate 保留同图其它模式、纠正）；OfflineMap 合成端到端 A/B/C 仍通过；selftest 923 PASS。测试目录 `WtHud.OfflineMap.exe` 改为新 **single-file 自包含**（67.6 MB，`2BAE825F…BDEBCA`），避免 apphost 误用旧 dll/运行时。
+- 验证：签名单测 23 项全 PASS（v1 迁移、同图 3 套布局、同图多模式、共享 runway 消歧、未知布局不猜、invalidate 保留同图其它模式、纠正）；OfflineMap 合成端到端 A/B/C 仍通过；selftest 923 PASS。测试目录 `WtHud.OfflineMap.exe` 改为新 **single-file 自包含**（67.6 MB，`2BAE825F…BDEBCA`），避免 apphost 误用旧 dll/运行时。
 
 ### 地形判定与非法 AGL 修复（post-rc.4）
 
