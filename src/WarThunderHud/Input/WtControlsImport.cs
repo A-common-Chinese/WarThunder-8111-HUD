@@ -9,7 +9,8 @@ namespace WtHud.Input;
 
 /// <summary>
 /// 从战雷导出的 controls .blk 里导入 HUD 关心的按键绑定
-/// （显示 HUD / 减速板 / 计分板 / 导引头 / 吊舱 / 第三人称 / 人在回路）。
+/// （只导入与游戏动作对应的键：减速板 / 计分板 / 导引头 / 吊舱 / 第三人称 / 人在回路）。
+/// HUD 专有键（显示 HUD、长按瞄准、地图、纯机体固连、布局/FOV 等）不从 .blk 导入。
 /// 1.0.0 起同时解析 keyboardKey 与 mouseButton（MOUSE1-5，含 Ctrl/Alt/Shift 修饰），
 /// 并让导入值走新的 KeyConflicts（双槽 toggle/hold、鼠标键、布局/FOV 等全部纳入冲突检测）。
 /// 只读文件、只改 HUD 自己的配置；用户仍需 SAVE 才落盘（CANCEL 可回退）。
@@ -26,7 +27,6 @@ public static class WtControlsImport
     /// </summary>
     private static readonly (string Field, string Zh, string En, string[] Actions)[] Targets =
     {
-        ("ShowKey", "显示 HUD·开关", "SHOW HUD (TOGGLE)", new[] { "ID_HIDE_HUD" }),
         ("AirbrakeKey", "减速板·主键", "AIRBRAKE", new[] { "ID_AIR_BRAKE" }),
         ("AirbrakeKeyHeli", "减速板·直升机键", "AIRBRAKE (HELI)", new[] { "ID_AIR_BRAKE_HELICOPTER" }),
         ("ScoreboardKey", "计分板", "SCOREBOARD", new[] { "ID_MPSTATSCREEN" }),
@@ -194,7 +194,6 @@ public static class WtControlsImport
 
     private static string GetField(HudConfig c, string field) => field switch
     {
-        "ShowKey" => c.ShowKey,
         "AirbrakeKey" => c.AirbrakeKey,
         "AirbrakeKeyHeli" => c.AirbrakeKeyHeli,
         "ScoreboardKey" => c.ScoreboardKey,
@@ -210,7 +209,6 @@ public static class WtControlsImport
     {
         switch (field)
         {
-            case "ShowKey": c.ShowKey = value; break;
             case "AirbrakeKey": c.AirbrakeKey = value; break;
             case "AirbrakeKeyHeli": c.AirbrakeKeyHeli = value; break;
             case "ScoreboardKey": c.ScoreboardKey = value; break;

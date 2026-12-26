@@ -3325,8 +3325,8 @@ public static partial class Program
         var newCfg = new HudConfig();
         var newMap = WtHud.Input.WtControlsFile.ParseDetailed(blkNew);
         var newSum = WtHud.Input.WtControlsImport.Apply(newCfg, newMap, WtHud.UI.Lang.Zh);
-        Check("blk import 1.0: ID_HIDE_HUD imports into ShowKey toggle slot",
-            newCfg.ShowKey == "HOME");
+        Check("blk import 1.0: HUD-only ID_HIDE_HUD must NOT be imported into ShowKey",
+            newCfg.ShowKey == "F10" && !newSum.Contains("显示 HUD"));
         Check("blk import 1.0: mouse buttons import with modifiers into the right fields",
             newCfg.AirbrakeKey == "MOUSE4" && newCfg.AirbrakeKeyHeli == "J"
             && newCfg.PodViewKey == "CTRL+MOUSE3" && newCfg.TpsViewKey == "MOUSE5"
@@ -3334,15 +3334,15 @@ public static partial class Program
             && newCfg.ScoreboardKey == "CTRL+N" && newCfg.SeekerViewKey == "");
         Check("blk import 1.0: wheel-only action is reported, others still imported",
             newSum.Contains("仅鼠标滚轮/手柄") && newSum.Contains("导引头视角")
-            && newSum.Contains("显示 HUD·开关=HOME") && newSum.Contains("减速板·主键=MOUSE4"));
+            && newSum.Contains("减速板·主键=MOUSE4"));
         var mouseConflictCfg = new HudConfig();
         var mouseConflictSum = WtHud.Input.WtControlsImport.Apply(mouseConflictCfg,
-            WtHud.Input.WtControlsFile.ParseDetailed("ID_HIDE_HUD { mouseButton:i=1; }"), WtHud.UI.Lang.Zh);
+            WtHud.Input.WtControlsFile.ParseDetailed("ID_AIR_BRAKE { mouseButton:i=1; }"), WtHud.UI.Lang.Zh);
         Check("blk import 1.0: mouse binding conflicting with AimHoldKey is skipped with a note",
-            mouseConflictCfg.ShowKey == "F10" && mouseConflictSum.Contains("键位冲突")
+            mouseConflictCfg.AirbrakeKey == "H" && mouseConflictSum.Contains("键位冲突")
             && mouseConflictSum.Contains("MOUSE2"));
 
-        // PCv5.blk 的真实键盘值（显示/减速板/计分板/导引头/吊舱/第三人称/人在回路）。
+        // PCv5.blk 的真实键盘值（减速板/计分板/导引头/吊舱/第三人称/人在回路；ID_HIDE_HUD 不导入）。
         // HoldHideKey 默认 U 与 PCv5 的 ManLoopKeyHeli=U 同键；这里清空它来单独核对全部映射，
         // 默认配置下的同键会被冲突检测拦下（见下一条）。
         const string blkPcv5 = """
@@ -3359,8 +3359,9 @@ public static partial class Program
         var pcv5Cfg = new HudConfig { HoldHideKey = "" };
         var pcv5Sum = WtHud.Input.WtControlsImport.Apply(pcv5Cfg,
             WtHud.Input.WtControlsFile.ParseDetailed(blkPcv5), WtHud.UI.Lang.Zh);
-        Check("blk import PCv5: all keyboard targets incl. ShowKey/HOME and ManLoopHeli/U",
-            pcv5Cfg.ShowKey == "HOME" && pcv5Cfg.AirbrakeKey == "B" && pcv5Cfg.AirbrakeKeyHeli == "B"
+        Check("blk import PCv5: game actions only; ShowKey/HOME stays untouched and ManLoopHeli/U imports",
+            pcv5Cfg.ShowKey == "F10" && !pcv5Sum.Contains("显示 HUD")
+            && pcv5Cfg.AirbrakeKey == "B" && pcv5Cfg.AirbrakeKeyHeli == "B"
             && pcv5Cfg.ScoreboardKey == "CTRL+N" && pcv5Cfg.SeekerViewKey == "CTRL+Q"
             && pcv5Cfg.PodViewKey == "CTRL+V" && pcv5Cfg.TpsViewKey == "CTRL+V"
             && pcv5Cfg.ManLoopKey == "CTRL+E" && pcv5Cfg.ManLoopKeyHeli == "U"
@@ -3369,7 +3370,7 @@ public static partial class Program
         var pcv5DefaultSum = WtHud.Input.WtControlsImport.Apply(pcv5DefaultCfg,
             WtHud.Input.WtControlsFile.ParseDetailed(blkPcv5), WtHud.UI.Lang.Zh);
         Check("blk import PCv5: default config keeps HoldHideKey=U and reports ManLoopKeyHeli conflict",
-            pcv5DefaultCfg.ShowKey == "HOME" && pcv5DefaultCfg.HoldHideKey == "U"
+            pcv5DefaultCfg.ShowKey == "F10" && pcv5DefaultCfg.HoldHideKey == "U"
             && pcv5DefaultCfg.ManLoopKeyHeli == "" && pcv5DefaultSum.Contains("冲突未导入")
             && pcv5DefaultCfg.ManLoopKey == "CTRL+E");
 
