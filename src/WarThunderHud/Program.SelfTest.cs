@@ -1353,6 +1353,15 @@ public static partial class Program
         var kbAliasCfg = new HudConfig { ManLoopKey = "MOUSE4" };
         Check("keyconflicts: mouse aliases compare by VK",
             WtHud.Input.KeyConflicts.FindConflict(kbAliasCfg, "ViewKey", "XBUTTON1") is { Field: "ManLoopKey" });
+        Check("keyconflicts: default config has no duplicate bindings",
+            WtHud.Input.KeyConflicts.All(new HudConfig()).Count == 0);
+        var kbBuiltLabels = WtHud.UI.Mfd.MfdPages.Build()
+            .SelectMany(p => p.Items)
+            .Where(i => i.Kind == WtHud.UI.Mfd.ItemKind.KeyBinding)
+            .Select(i => i.LabelKey).ToList();
+        Check("keyconflicts: every built KeyBinding row has metadata",
+            kbBuiltLabels.Count >= 30
+            && kbBuiltLabels.All(l => WtHud.Input.KeyConflicts.FieldOfLabelKey(l) is not null));
 
         // ---- 面板那一行文本 ↔ 配置里的列表（F1 数据链模块里直接改地址） ----
         string peerText = HudConfig.PeersToText(new[] { "172.16.5.23:48017", "10.0.0.5" });

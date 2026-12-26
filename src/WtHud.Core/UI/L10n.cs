@@ -315,8 +315,10 @@ public static class L10n
         ["row.keyBodyFixedHold"] = ("纯机体固连 · 长按键位", "BODY FIXED · HOLD"),
         ["row.keyLayoutUp"] = ("布局上移 0.5°", "LAYOUT UP +0.5°"),
         ["row.keyLayoutDown"] = ("布局下移 0.5°", "LAYOUT DOWN −0.5°"),
-        ["row.keyFovNarrow"] = ("视场角 −1°（符号放大）", "FOV −1° (SYMBOLS BIGGER)"),
-        ["row.keyFovWide"] = ("视场角 +1°（符号缩小）", "FOV +1° (SYMBOLS SMALLER)"),
+        // Keep labels short: the value column (CTRL+ALT+PGUP/PGDN) shares the ~half-width cell;
+        // the "symbols bigger/smaller" explanation lives in the help text instead of the row.
+        ["row.keyFovNarrow"] = ("视场角 −1°", "FOV −1°"),
+        ["row.keyFovWide"] = ("视场角 +1°", "FOV +1°"),
         ["row.keyView"] = ("视角循环", "CYCLE VIEW"),
         ["row.keyBrake"] = ("减速板", "AIRBRAKE"),
         ["row.keySave"] = ("保存配置", "SAVE CONFIG"),
@@ -742,7 +744,6 @@ public static class L10n
         ["bingo"] = ("低油量", "BINGO"),
     };
 }
-
 
 
 

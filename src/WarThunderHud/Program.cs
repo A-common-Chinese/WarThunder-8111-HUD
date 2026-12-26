@@ -8275,6 +8275,7 @@ public static partial class Program
             else if (view == "diag") { form.PreviewOpen(10, 0); }   // 模块顺序：… Snapshots(8) → FlightLog(9) → Diag(10)，此前写的 8/9 都会错位
             else if (view is "keys" or "keysstate") { form.PreviewOpen(5, 0); form.PreviewSub(0); }
             else if (view is "keys2" or "keysfunc") { form.PreviewOpen(5, 0); form.PreviewSub(1); }
+            else if (view == "keys5") { form.PreviewOpen(5, 0); form.PreviewSub(1); form.PreviewItemPage(1); }
             else if (view is "keys3" or "keysatt") { form.PreviewOpen(5, 0); form.PreviewSub(2); }
             else if (view is "keys4" or "keystools") { form.PreviewOpen(5, 0); form.PreviewSub(3); }
             // 0.5.11：按键页第 2/3 页（导引头/吊舱/第三人称/人在回路 6 行都在这里）
