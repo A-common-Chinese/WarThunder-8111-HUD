@@ -1,5 +1,5 @@
 {
-  "_version": 66,
+  "_version": 67,
   "_default": {
     "zh": "暂无说明。可在 help-desc.json 中补充。",
     "en": "No description yet. Add one in help-desc.json."
@@ -13,16 +13,16 @@
     "en": "Display: HUD master switch, field of view, layout offset, cursor hole, pitch ladder, flight path marker, and the three auto-hide conditions (cockpit / nose / ground). Formation settings moved to the FORMATION page."
   },
   "page.camera": {
-    "zh": "姿态与校准：俯仰零点、坡度方向与耦合、符号源，以及各校准动作（俯仰零位 / 坡度翻转 / 机体固连 / 状态复位 / 失速迎角）的触发键。俯仰梯与速度矢量不在这里，在「显示」页。",
-    "en": "Attitude and calibration: pitch zero, bank direction and coupling, symbol source, and the key that triggers each calibration action (pitch zero / bank flip / body-fixed / state reset / stall AoA). Pitch ladder and flight path marker live on DISPLAY, not here."
+    "zh": "姿态与校准：俯仰零点、坡度方向与耦合、符号源，以及校准动作（俯仰零位 / 坡度翻转 / 纯机体固连 / 状态复位）的触发键。俯仰梯与速度矢量不在这里，在「显示」页。",
+    "en": "Attitude and calibration: pitch zero, bank direction and coupling, symbol source, and the keys for calibration actions (pitch zero / bank flip / body fixed / state reset)."
   },
   "page.alerts": {
     "zh": "告警设置：失速迎角、迎角告警阈值、极速判定方式与阈值、低油量时间、机场/边界告警距离。",
     "en": "Alerts: stall AoA, AoA warning, overspeed mode and limits, bingo time, airfield and map-edge warning ranges."
   },
   "page.keys": {
-    "zh": "按键设置：显示隐藏、视角、地图、保存、光标洞等热键；选中后按 CONFIRM 进入捕获页重新绑定。校准动作的按键不在这里，在「姿态与校准」页。",
-    "en": "Key bindings: show/hide, view, map, save, cursor hole and the rest. CONFIRM opens live capture. Keys for calibration actions live on the ATTITUDE page."
+    "zh": "按键设置：有状态动作分成「开关键位（按一下切换）」和「长按键位（按住生效、松开恢复）」；支持键盘、鼠标键（MOUSE1 左键 / MOUSE2 右键 / MOUSE3 中键 / MOUSE4-5 侧键）与清空键位。RESET 恢复默认；清空 = 明确不绑定。校准动作的按键在「姿态与校准」页。",
+    "en": "Key bindings: stateful actions have a TOGGLE slot (press to latch) and a HOLD slot (active while held). Keyboard and mouse buttons (MOUSE1 left / MOUSE2 right / MOUSE3 middle / MOUSE4-5 side) are supported; CLEAR explicitly unbinds a slot, RESET restores the default. Calibration keys live on the ATTITUDE page."
   },
   "page.panel": {
     "zh": "面板设置：文本颜色、高亮颜色（各 5 个预设）、拟真按键操作，以及界面语言（外板 / 屏幕 / 告警三处可分别选中英文）。",
@@ -123,10 +123,6 @@
   "row.extrapolate": {
     "zh": "数据外推：在低频接口上做预测插值，画面更顺滑。",
     "en": "Extrapolation: predict between the low-rate API samples for smoother motion."
-  },
-  "row.aimRmb": {
-    "zh": "右键瞄准布局：按住右键时数据带外推、俯仰梯下移。",
-    "en": "Right-button aiming layout: tapes move outboard and the ladder drops while held."
   },
   "row.rollCouple": {
     "zh": "坡度耦合：补偿第三人称相机随坡度产生的旋转。",
@@ -237,24 +233,24 @@
     "en": "Pitch memory: number of per-aircraft pitch signs stored."
   },
   "row.keyShow": {
-    "zh": "显示/隐藏 HUD 的按键（默认 F10）。",
-    "en": "Show/hide HUD key (default F10)."
+    "zh": "显示 HUD · 开关键位：按一下切换显示/隐藏（默认 F10）。",
+    "en": "Show HUD · toggle: press once to toggle visibility (default F10)."
   },
   "row.keyView": {
     "zh": "视角循环计数按键（默认 V）。",
     "en": "View-cycle counter key (default V)."
   },
   "row.keyZoom": {
-    "zh": "瞄准布局切换键（默认 Z）。",
-    "en": "Aiming layout key (default Z)."
+    "zh": "瞄准布局 · 开关键位：按一下锁存/取消瞄准布局（默认 Z）。",
+    "en": "Aiming layout · toggle: press once to latch/cancel the aiming layout (default Z)."
   },
   "row.keyMap": {
-    "zh": "按住显示地图的按键（默认 M）。",
-    "en": "Hold-to-show-map key (default M)."
+    "zh": "战术地图 · 长按键位：按住显示地图并隐藏 HUD，松开恢复（默认 M）。",
+    "en": "Tactical map · hold: hold to hide the HUD for the map (default M)."
   },
   "row.keyScore": {
-    "zh": "计分板按键（默认 TAB）。",
-    "en": "Scoreboard key (default TAB)."
+    "zh": "记分板 · 开关键位：按一下切换记分板隐藏（默认 TAB）。",
+    "en": "Scoreboard · toggle: press once to toggle the scoreboard hide (default TAB)."
   },
   "row.keyBrake": {
     "zh": "减速板指示键（默认 B）。",
@@ -453,16 +449,12 @@
     "en": "Bank flip key. Inverts the bank sign when the HUD rolls the wrong way; each press flips it again. Default F8."
   },
   "row.keyBodyFixed": {
-    "zh": "纯机体固连开关。开 = HUD 固定在机体坐标系里，跟着飞机一起转、不做地平线稳定；关 = 正常按地平线稳定。默认 F9。",
-    "en": "Body-fixed toggle. ON locks the HUD to the airframe so it rotates with the aircraft instead of staying horizon-stable; OFF is normal. Default F9."
+    "zh": "纯机体固连 · 开关键位：按一下锁存/取消纯机体固连（默认 F9）。",
+    "en": "Body-fixed · toggle: press once to latch/cancel body-fixed HUD (default F9)."
   },
   "row.keyReset": {
     "zh": "状态复位键：清掉运行时的临时状态（视角、地图、计分板这类开关状态），不动任何配置项。默认 F5。",
     "en": "State reset: clears runtime state (view / map / scoreboard toggles) back to initial. Touches no configuration. Default F5."
-  },
-  "row.keyStall": {
-    "zh": "失速迎角校准键。平飞减速到抖杆或失速，按一下把当前迎角记成失速迎角，之后 AOA 告警按它算余量。默认 CTRL+ALT+S。",
-    "en": "Stall AoA calibration. Slow to the buffet and press once; the current angle of attack becomes the stall reference the AoA alert measures margin against. Default CTRL+ALT+S."
   },
   "row.spaaRange": {
     "zh": "友军防空（SPAA）在导航块里的显示距离上限，单位 km。0 = 不显示。默认 60。调大能看到更远的友军防空，但也更容易把无关目标塞进视野。",
@@ -477,20 +469,8 @@
     "en": "Sink rate alert threshold in m/s; fires when the descent rate exceeds it. Default 200. Alerting only - nothing is flown differently."
   },
   "row.keyHoldHide": {
-    "zh": "长按隐藏 HUD 的键：按住临时隐藏（例如想看清目标），松开恢复。默认 U。",
-    "en": "Hold-to-hide key: hold to hide the HUD temporarily (to see a target), release to bring it back. Default U."
-  },
-  "row.keyFix1": {
-    "zh": "固定组合键，不可改：CTRL+ALT+↑/↓ 把整块 HUD 上下移动 0.5°（改的就是「上下偏移」那一项）。飞的时候不用开面板也能调位置，调完按 SAVE 才存。",
-    "en": "Fixed, not rebindable: CTRL+ALT+Up/Down shifts the whole HUD by 0.5 deg - the same value as the VERT OFFSET row. Reposition in flight without opening the panel; SAVE to keep it."
-  },
-  "row.keyFix2": {
-    "zh": "固定组合键，不可改：CTRL+ALT+PgUp/PgDn 改视场角 1°。PgUp 变小（符号更大），PgDn 变大（符号更小）。和「视场角」那一项是同一个值。",
-    "en": "Fixed, not rebindable: CTRL+ALT+PgUp/PgDn changes FOV by 1 deg. PgUp narrows it (symbols bigger), PgDn widens it. Same value as the FOV row."
-  },
-  "row.keyFix3": {
-    "zh": "固定组合键，不可改：CTRL+ALT+R 在坡度耦合 0 / 1 之间来回切（第三人称 ↔ 座舱 1:1）。它改的是耦合数值本身，不改变上面的「坡度耦合方式」。",
-    "en": "Fixed, not rebindable: CTRL+ALT+R toggles roll coupling between 0 and 1 (third-person to cockpit 1:1). It changes the coupling value, not the ROLL COUPLING MODE row."
+    "zh": "显示 HUD · 长按键位：按住临时隐藏、松开恢复（默认 U）。",
+    "en": "Show HUD · hold: hold to hide temporarily, release to restore (default U)."
   },
   "row.importWt": {
     "zh": "从战雷导出的 controls .blk 读减速板 / 计分板的热键，省得手填。页脚会说结果：\n「已导入」= 改好了，按 SAVE 保存；\n「无需修改」= 本来就是这两个键（重复导入同一份文件会这样，不是出错）；\n「只绑了鼠标/手柄」= 游戏里没设键盘键，手填；「解析到 0 个动作」= 文件选错了。",
@@ -795,5 +775,41 @@
   "row.debugShowAll": {
     "zh": "调试：强制绘制全部 HUD 元素，忽略显示开关、隐藏状态和自定义显隐；占位数据仅用于排查，默认关闭。",
     "en": "Debug: force-draw all HUD elements, ignoring display switches, hidden state and custom visibility. Placeholder data is for troubleshooting only. Off by default."
+  },
+  "row.keyAimHold": {
+    "zh": "瞄准布局 · 长按键位：按住进入瞄准布局、松开恢复；默认鼠标右键 MOUSE2。可改任意键盘键或鼠标键，清空 = 关闭长按瞄准。",
+    "en": "Aiming layout · hold: hold to enter aiming layout, release to restore (default MOUSE2 right mouse button). Rebindable to any key or mouse button; clear = disable hold aim."
+  },
+  "row.keyMapToggle": {
+    "zh": "战术地图 · 开关键位：按一下锁定/取消「显示地图并隐藏 HUD」（默认未绑定）。",
+    "en": "Tactical map · toggle: press once to latch/unlatch hiding the HUD for the map (default unbound)."
+  },
+  "row.keyScoreHold": {
+    "zh": "记分板 · 长按键位：按住隐藏 HUD，松开恢复（默认未绑定）。",
+    "en": "Scoreboard · hold: hold to hide the HUD (default unbound)."
+  },
+  "row.keyBodyFixedHold": {
+    "zh": "纯机体固连 · 长按键位：按住强制纯机体固连、松开恢复（默认未绑定）。",
+    "en": "Body-fixed · hold: hold to force body-fixed HUD (default unbound)."
+  },
+  "row.keyLayoutUp": {
+    "zh": "布局上移 0.5°（默认 CTRL+ALT+↑，可改键/鼠标键/清空）。",
+    "en": "Shift whole HUD up 0.5° (default CTRL+ALT+Up; rebindable/clearable)."
+  },
+  "row.keyLayoutDown": {
+    "zh": "布局下移 0.5°（默认 CTRL+ALT+↓）。",
+    "en": "Shift whole HUD down 0.5° (default CTRL+ALT+Down)."
+  },
+  "row.keyFovNarrow": {
+    "zh": "视场角 −1°（符号放大），默认 CTRL+ALT+PgUp。",
+    "en": "FOV −1° (symbols bigger), default CTRL+ALT+PgUp."
+  },
+  "row.keyFovWide": {
+    "zh": "视场角 +1°（符号缩小），默认 CTRL+ALT+PgDn。",
+    "en": "FOV +1° (symbols smaller), default CTRL+ALT+PgDn."
+  },
+  "row.terrain.hotkey": {
+    "zh": "离线地图手动切换热键（地形地图增量页）：默认 CTRL+ALT+M，可改键或清空。OfflineMap 实时读取 hud-variables.json 的 offline_map_hotkey 并重建热键监听。",
+    "en": "Offline-map manual cycle hotkey (incremental terrain page): default CTRL+ALT+M, rebindable or clearable. OfflineMap reads offline_map_hotkey from hud-variables.json and rebuilds its watcher live."
   }
 }

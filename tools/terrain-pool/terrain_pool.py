@@ -361,8 +361,9 @@ def _find_wthud(cfg: dict) -> Path | None:
 def _ensure_terrain_map_var(data: Path) -> None:
     """Seed terrain MFD variables when the menu is installed (never overwrite a user choice).
 
-    terrain_map=auto + terrain-impact warning defaults:
-      terrain_impact_enabled=true, terrain_impact_lead_s=5, terrain_impact_clearance_m=50
+    terrain_map=auto + terrain-impact warning defaults + offline map hotkey:
+      terrain_impact_enabled=true, terrain_impact_lead_s=5, terrain_impact_clearance_m=50,
+      offline_map_hotkey=<offline-map.json hotkey, default Ctrl+Alt+M>
     The incremental HUD overlay (Cross unit) and the HUD/companion read these same variables.
     """
     path = data / "hud-variables.json"
@@ -372,11 +373,19 @@ def _ensure_terrain_map_var(data: Path) -> None:
     if not isinstance(root.get("variables"), dict):
         root["variables"] = {}
     changed = False
+    # Seed the offline-map hotkey from the current offline-map.json value (default Ctrl+Alt+M);
+    # the MFD key row edits offline_map_hotkey, which becomes authoritative when present.
+    om = _load_json(data / "offline-map.json", None)
+    hotkey_default = "Ctrl+Alt+M"
+    if isinstance(om, dict) and "hotkey" in om:
+        raw_hotkey = om.get("hotkey")
+        hotkey_default = raw_hotkey.strip() if isinstance(raw_hotkey, str) else ""
     defaults = [
         ("terrain_map", {"type": "text", "value": "auto"}),
         ("terrain_impact_enabled", {"type": "bool", "value": "true"}),
         ("terrain_impact_lead_s", {"type": "number", "value": "5"}),
         ("terrain_impact_clearance_m", {"type": "number", "value": "50"}),
+        ("offline_map_hotkey", {"type": "text", "value": hotkey_default}),
     ]
     for name, record in defaults:
         if not any(k.lower() == name.lower() for k in root["variables"]):
@@ -441,6 +450,7 @@ def build_mfd_document(map_ids: list[str]) -> dict:
             "terrain_impact_enabled": "地形撞击告警开关（独立于 PULL UP；大 Cross 快速闪烁，不给规避方向）",
             "terrain_impact_lead_s": "地形撞击基础提前量 n（秒，2–20，默认 5）；实际阈值按 TAS 动态加大：超过 600 km/h 每 100 km/h +0.35 s（n=5 时 900→6.05 s，1200→7.1 s）",
             "terrain_impact_clearance_m": "地形撞击安全余量 Δ（米，默认 50；高于 Δ 时提前预警，已低于 Δ 时按实际撞地 AGL<=0 判断）",
+            "offline_map_hotkey": "离线地图手动切换热键（默认 Ctrl+Alt+M；清空 = 关闭热键；OfflineMap 实时读取）",
         },
         "pages": [
             {
@@ -463,6 +473,8 @@ def build_mfd_document(map_ids: list[str]) -> dict:
                     {"id": "terrain.impact.clearance", "labelKey": "row.terrain.impact.clearance",
                      "labelText": "安全余量 Δ", "kind": "Number", "bindingKey": "terrain.impact.clearance",
                      "unit": " m", "step": 5, "min": 0, "max": 300},
+                    {"id": "terrain.menu.hotkey", "labelKey": "row.terrain.hotkey",
+                     "labelText": "离线地图快捷键", "kind": "KeyBinding", "bindingKey": "terrain.hotkey"},
                 ],
             },
             {
@@ -480,6 +492,8 @@ def build_mfd_document(map_ids: list[str]) -> dict:
              "min": 2, "max": 20, "step": 1},
             {"key": "terrain.impact.clearance", "variable": "terrain_impact_clearance_m", "kind": "Number",
              "min": 0, "max": 300, "step": 5},
+            {"key": "terrain.hotkey", "variable": "offline_map_hotkey", "kind": "KeyBinding",
+             "value": "Ctrl+Alt+M"},
         ],
         "actions": actions,
     }

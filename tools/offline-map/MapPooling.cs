@@ -266,16 +266,65 @@ internal sealed class HotkeyWatcher
                 case "SHIFT": mods.Add(0x10); break;
                 case "WIN": case "WINDOWS": mods.Add(0x5B); break;
                 default:
-                    if (k.Length == 1 && ((k[0] >= 'A' && k[0] <= 'Z') || (k[0] >= '0' && k[0] <= '9')))
-                        vk = k[0];
-                    else if (k.StartsWith("F", StringComparison.Ordinal) && int.TryParse(k[1..], out int f) && f >= 1 && f <= 12)
-                        vk = 0x70 + f - 1;
-                    else { log.Info($"hotkey '{spec}' not supported (use Ctrl/Alt/Shift + A-Z/0-9/F1-F12); disabled"); return null; }
+                    vk = KeyNameToVk(k);
+                    if (vk == 0)
+                    {
+                        log.Info($"hotkey '{spec}' not supported (use Ctrl/Alt/Shift + A-Z/0-9/F1-F12, arrows, PgUp/PgDn, Space/Tab/Enter, OEM symbols, NUM0-9 or MOUSE1-5); disabled");
+                        return null;
+                    }
                     break;
             }
         }
         if (vk == 0) { log.Info($"hotkey '{spec}' has no key; disabled"); return null; }
         return new HotkeyWatcher(spec, mods, vk);
+    }
+
+    /// <summary>Accepted key names mirror the HUD capture page (KeyBinding.NameToVk + mouse keys).</summary>
+    private static int KeyNameToVk(string k)
+    {
+        if (k.Length == 1 && ((k[0] >= 'A' && k[0] <= 'Z') || (k[0] >= '0' && k[0] <= '9')))
+            return k[0];
+        if (k.StartsWith("F", StringComparison.Ordinal) && int.TryParse(k[1..], out int f) && f >= 1 && f <= 12)
+            return 0x70 + f - 1;
+        if (k.Length == 4 && k.StartsWith("NUM", StringComparison.Ordinal) && k[3] >= '0' && k[3] <= '9')
+            return 0x60 + (k[3] - '0');
+        return k switch
+        {
+            "MOUSE1" or "LMB" or "MOUSEL" or "MOUSELEFT" or "LBUTTON" or "VK_LBUTTON" => 0x01,
+            "MOUSE2" or "RMB" or "MOUSER" or "MOUSERIGHT" or "RBUTTON" or "VK_RBUTTON" => 0x02,
+            "MOUSE3" or "MMB" or "MOUSEM" or "MOUSEMIDDLE" or "MBUTTON" or "VK_MBUTTON" => 0x04,
+            "MOUSE4" or "X1" or "XBUTTON1" or "MOUSEBACK" or "MOUSE_BACK" => 0x05,
+            "MOUSE5" or "X2" or "XBUTTON2" or "MOUSEFORWARD" or "MOUSE_FORWARD" => 0x06,
+            "TAB" => 0x09,
+            "SPACE" => 0x20,
+            "ENTER" or "RETURN" => 0x0D,
+            "ESC" or "ESCAPE" => 0x1B,
+            "UP" => 0x26,
+            "DOWN" => 0x28,
+            "LEFT" => 0x25,
+            "RIGHT" => 0x27,
+            "PGUP" or "PAGEUP" => 0x21,
+            "PGDN" or "PAGEDOWN" => 0x22,
+            "HOME" => 0x24,
+            "END" => 0x23,
+            "INSERT" or "INS" => 0x2D,
+            "DELETE" or "DEL" => 0x2E,
+            "BACKSPACE" or "BACK" => 0x08,
+            "`" or "~" or "OEMTILDE" or "OEM3" => 0xC0,
+            "-" or "OEMMINUS" => 0xBD,
+            "=" or "OEMPLUS" => 0xBB,
+            "[" or "OEMOPENBRACKETS" or "OEM4" => 0xDB,
+            "]" or "OEMCLOSEBRACKETS" or "OEM6" => 0xDD,
+            "\\" or "OEMPIPE" or "OEM5" or "OEMBACKSLASH" => 0xDC,
+            ";" or "OEMSEMICOLON" or "OEM1" => 0xBA,
+            "'" or "OEMQUOTES" or "OEM7" => 0xDE,
+            "," or "OEMCOMMA" => 0xBC,
+            "." or "OEMPERIOD" => 0xBE,
+            "/" or "OEMQUESTION" or "OEM2" => 0xBF,
+            "OEM8" => 0xDF,
+            "OEM102" => 0xE2,
+            _ => 0,
+        };
     }
 
     /// <summary>True exactly once on the rising edge while all modifiers are held.</summary>

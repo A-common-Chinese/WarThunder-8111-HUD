@@ -40,6 +40,7 @@ internal static class Program
             return 0;
         }
         if (opts.ImpactSelfTest) return ImpactSelfTest.Run();
+        if (opts.HotkeySelfTest) return HotkeySelfTest.Run();
         var log = new Log(opts.LogPath, opts.Verbose);
         try
         {
@@ -72,16 +73,30 @@ internal static class Program
                      (session.LearnedCount == 0
                          ? " — first meeting of a map needs a manual pick (Ctrl+Alt+M / offline-map.json); it is remembered after that battle ends"
                          : ""));
+            // Effective hotkey = MFD variable offline_map_hotkey (authoritative when present) else
+            // offline-map.json.hotkey.  Re-evaluated every loop so the incremental MFD key row
+            // takes effect live; a changed spec rebuilds the passive watcher.
             HotkeyWatcher? hotkey = null;
-            if (!opts.NoHotkey && !forcedByCli)
+            string activeHotkey = "\0";
+            void RefreshHotkey()
             {
-                hotkey = HotkeyWatcher.Create(cfg.Hotkey, log);
-                if (hotkey is not null) log.Info($"manual map override hotkey: {hotkey.Spec} (cycles auto / cached maps)");
+                var hv = MfdSelection.ReadHotkey(dataDir);
+                string next = HotkeyPolicy.Effective(forcedByCli, opts.NoHotkey, cfg.Hotkey, hv);
+                if (string.Equals(next, activeHotkey, StringComparison.OrdinalIgnoreCase)) return;
+                activeHotkey = next;
+                hotkey = next.Length == 0 ? null : HotkeyWatcher.Create(next, log);
+                if (next.Length == 0)
+                {
+                    if (forcedByCli)
+                        log.Info("--map / WTHUD_TERRAIN_MAP fixes the map for this process; config/hotkey overrides are ignored");
+                    else
+                        log.Info("manual map override hotkey disabled" +
+                                 (hv.Present ? " (offline_map_hotkey is empty in hud-variables.json)" : ""));
+                }
+                else if (hotkey is not null)
+                    log.Info($"manual map override hotkey: {hotkey.Spec} (cycles auto / cached maps; from {(hv.Present ? "hud-variables.json offline_map_hotkey" : "offline-map.json")})");
             }
-            else if (forcedByCli)
-            {
-                log.Info("--map / WTHUD_TERRAIN_MAP fixes the map for this process; config/hotkey overrides are ignored");
-            }
+            RefreshHotkey();
 
             if (opts.List)
             {
@@ -143,9 +158,11 @@ internal static class Program
                     var reloaded = OfflineMapConfig.Load(dataDir, log);
                     if (opts.NoConvert) reloaded.AutoConvert = false;
                     if (opts.NoHotkey) reloaded.Hotkey = "";
+                    cfg = reloaded;
                     session.UpdateConfig(reloaded);
                     log.Info($"config reloaded: map={reloaded.Map} autoConvert={reloaded.AutoConvert} converter={(MapConverter.IsConfigured(reloaded) ? "set" : "not set")}");
                 }
+                RefreshHotkey();
                 if (hotkey is not null && hotkey.Pressed()) session.CycleMapOverride(log);
 
                 AglSample sample;
@@ -315,7 +332,7 @@ internal sealed class Options
     public string ApiUrl = "http://127.0.0.1:8111";
     public int IntervalMs = 250;
     public bool Once, Verbose, ShowHelp, List, NoConvert, NoHotkey;
-    public bool ImpactSelfTest;
+    public bool ImpactSelfTest, HotkeySelfTest;
 
     public const string Help = """
 WtHud.OfflineMap — optional offline-map companion (terrain-derived AGL feed for WtHud)
@@ -343,6 +360,7 @@ Map pool / auto selection:
   --no-convert     Force autoConvert=false (it is already false by default; conversion belongs in
                    the first-run TerrainKit wizard, never automatically inside a battle).
   --no-hotkey      Disable the manual map-cycle hotkey (default Ctrl+Alt+M).
+  --hotkey-selftest  Run the offline-map hotkey policy/parser/variable self-test and exit.
   --parent-pid <pid>  Exit when this parent process is gone (WtHud sets this when it
                    auto-starts the companion; manual runs normally omit it).
 
@@ -387,6 +405,7 @@ First-run conversion (TerrainKit; NOT inside a battle):
                 case "--once": o.Once = true; break;
                 case "--list": o.List = true; break;
                 case "--impact-selftest": o.ImpactSelfTest = true; break;
+                case "--hotkey-selftest": o.HotkeySelfTest = true; break;
                 case "--no-convert": o.NoConvert = true; break;
                 case "--no-hotkey": o.NoHotkey = true; break;
                 case "--parent-pid": if (int.TryParse(Next(), out int pp) && pp > 0) o.ParentPid = pp; break;

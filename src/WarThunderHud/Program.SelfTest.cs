@@ -587,6 +587,31 @@ public static partial class Program
             && WtHud.UI.L10n.Get(WtHud.UI.LangScope.Screen, "capture.clearHint").Length > 0
             && WtHud.UI.L10n.Get(WtHud.UI.LangScope.Screen, "capture.none").Length > 0);
 
+        // ---- 1.0.0: toggle/hold confirm labels, mouse capture, RequestDefault, modifier-only reject ----
+        var capHold = new WtHud.UI.Mfd.Pages.KeyCapturePage(() => "aim", null!, "hold", "MOUSE2");
+        Check("key capture: hold slot label + mouse capture",
+            capHold.ConfirmLabelKey == "capture.saveHold"
+            && capHold.CaptureMouse(System.Windows.Forms.MouseButtons.Left, System.Windows.Forms.Keys.None)
+            && capHold.Result == "MOUSE1"
+            && capHold.CaptureMouse(System.Windows.Forms.MouseButtons.Right, System.Windows.Forms.Keys.Control)
+            && capHold.Result == "CTRL+MOUSE2"
+            && capHold.CaptureMouse(System.Windows.Forms.MouseButtons.XButton1, System.Windows.Forms.Keys.None)
+            && capHold.Result == "MOUSE4");
+        capHold.RequestDefault();
+        Check("key capture: RequestDefault fills default pending confirm",
+            capHold.Buffer == "MOUSE2" && !capHold.ClearRequested && capHold.Result == "MOUSE2");
+        var capTogglePad = new WtHud.UI.Mfd.Pages.KeyCapturePage(() => "x", null!, "toggle", "Z");
+        Check("key capture: toggle slot label", capTogglePad.ConfirmLabelKey == "capture.saveToggle");
+        var capEmptyDef = new WtHud.UI.Mfd.Pages.KeyCapturePage(() => "x", null!, "hold", "");
+        capEmptyDef.RequestDefault();
+        Check("key capture: empty default behaves as clear",
+            capEmptyDef.Buffer == "" && capEmptyDef.ClearRequested);
+        var capMods = new WtHud.UI.Mfd.Pages.KeyCapturePage(() => "x", null!);
+        capMods.KeyDown(System.Windows.Forms.Keys.ControlKey);
+        Check("key capture: modifier-only is not a valid result", capMods.Result is null);
+        capMods.KeyDown(System.Windows.Forms.Keys.N);
+        Check("key capture: modifier + key still records", capMods.Result == "CTRL+N");
+
         // ---- 面板分页：键漏了不会报错，屏幕上会直接印出键名（曾经出现过 val.roleWing）----
         var modules = WtHud.UI.Mfd.MfdPages.Build();
         Check("menu has 12 modules after adding the engine page", modules.Count == 12);
@@ -1275,6 +1300,59 @@ public static partial class Program
             WtHud.Input.KeyBinding.Parse("OEMTILDE", 0x70, "F1").VirtualKey == 0xC0);
         Check("unknown key falls back",
             WtHud.Input.KeyBinding.Parse("NOPE", 0x70, "F1").VirtualKey == 0x70);
+
+        // ---- 1.0.0 keybinding overhaul: explicit empty, mouse buttons, fallback modifiers ----
+        var kbCleared = WtHud.Input.KeyBinding.Parse("", 0x79, "F10");
+        Check("keybinding: explicit empty is unbound, not fallback",
+            kbCleared.VirtualKey == 0 && kbCleared.Text == "" && kbCleared.IsEmpty && !kbCleared.IsDown());
+        var kbNullDefault = WtHud.Input.KeyBinding.Parse(null, 0x79, "F10");
+        Check("keybinding: null still uses default", kbNullDefault.VirtualKey == 0x79 && kbNullDefault.Text == "F10");
+        var kbNullCombo = WtHud.Input.KeyBinding.Parse(null, 0x26, "CTRL+ALT+UP");
+        Check("keybinding: null fallback keeps modifiers",
+            kbNullCombo.VirtualKey == 0x26 && kbNullCombo.Ctrl && kbNullCombo.Alt && !kbNullCombo.Shift);
+        Check("keybinding: mouse VKs MOUSE1..5",
+            WtHud.Input.KeyBinding.Parse("MOUSE1", 0, "").VirtualKey == 0x01
+            && WtHud.Input.KeyBinding.Parse("MOUSE2", 0, "").VirtualKey == 0x02
+            && WtHud.Input.KeyBinding.Parse("MOUSE3", 0, "").VirtualKey == 0x04
+            && WtHud.Input.KeyBinding.Parse("MOUSE4", 0, "").VirtualKey == 0x05
+            && WtHud.Input.KeyBinding.Parse("MOUSE5", 0, "").VirtualKey == 0x06);
+        var kbMouse = WtHud.Input.KeyBinding.Parse("CTRL+MOUSE4", 0, "");
+        Check("keybinding: mouse modifiers + aliases + IsMouse",
+            kbMouse.VirtualKey == 0x05 && kbMouse.Ctrl && kbMouse.IsMouse
+            && WtHud.Input.KeyBinding.Parse("XBUTTON1", 0, "").VirtualKey == 0x05
+            && WtHud.Input.KeyBinding.Parse("LMB", 0, "").VirtualKey == 0x01
+            && WtHud.Input.KeyBinding.Parse("RMB", 0, "").SameAs(WtHud.Input.KeyBinding.Parse("MOUSE2", 0, ""))
+            && !WtHud.Input.KeyBinding.Parse("A", 0, "").IsMouse);
+        Check("keybinding: numpad/back/prior aliases",
+            WtHud.Input.KeyBinding.NameToVk("NUM0") == 0x60
+            && WtHud.Input.KeyBinding.NameToVk("NUMPAD9") == 0x69
+            && WtHud.Input.KeyBinding.NameToVk("BACK") == 0x08
+            && WtHud.Input.KeyBinding.NameToVk("PRIOR") == 0x21
+            && WtHud.Input.KeyBinding.NameToVk("EQUALS") == 0xBB);
+        var kbCfgModes = new HudConfig();
+        var kbSlots = WtHud.Input.KeyConflicts.Slots(kbCfgModes);
+        Check("keyconflicts: toggle/hold slot metadata defaults",
+            kbSlots.Count >= 33
+            && WtHud.Input.KeyConflicts.ModeOfField("ZoomKey") == "toggle"
+            && WtHud.Input.KeyConflicts.ModeOfField("AimHoldKey") == "hold"
+            && WtHud.Input.KeyConflicts.ModeOfField("MapKey") == "hold"
+            && WtHud.Input.KeyConflicts.ModeOfField("MapToggleKey") == "toggle"
+            && WtHud.Input.KeyConflicts.ModeOfField("ShowKey") == "toggle"
+            && WtHud.Input.KeyConflicts.ModeOfField("HoldHideKey") == "hold"
+            && WtHud.Input.KeyConflicts.ModeOfLabelKey("row.keyAimHold") == "hold"
+            && WtHud.Input.KeyConflicts.FieldOfLabelKey("row.turnKey") == "FormationTurnAssistKey"
+            && WtHud.Input.KeyConflicts.DefaultOfField("AimHoldKey") == "MOUSE2"
+            && WtHud.Input.KeyConflicts.DefaultOfField("MapToggleKey") == ""
+            && WtHud.Input.KeyConflicts.DefaultOfField("LayoutUpKey") == "CTRL+ALT+UP"
+            && WtHud.Input.KeyConflicts.DefaultOfField("FovNarrowKey") == "CTRL+ALT+PGUP");
+        Check("keyconflicts: default aim-hold MOUSE2 conflicts with another action",
+            WtHud.Input.KeyConflicts.FindConflict(kbCfgModes, "ZoomKey", "MOUSE2") is { Field: "AimHoldKey" }
+            && WtHud.Input.KeyConflicts.FindConflict(kbCfgModes, "MapToggleKey", "M") is { Field: "MapKey" }
+            && WtHud.Input.KeyConflicts.FindConflict(kbCfgModes, "ScoreboardHoldKey", "TAB") is { Field: "ScoreboardKey" }
+            && WtHud.Input.KeyConflicts.FindConflict(kbCfgModes, "ViewKey", "") is null);
+        var kbAliasCfg = new HudConfig { ManLoopKey = "MOUSE4" };
+        Check("keyconflicts: mouse aliases compare by VK",
+            WtHud.Input.KeyConflicts.FindConflict(kbAliasCfg, "ViewKey", "XBUTTON1") is { Field: "ManLoopKey" });
 
         // ---- 面板那一行文本 ↔ 配置里的列表（F1 数据链模块里直接改地址） ----
         string peerText = HudConfig.PeersToText(new[] { "172.16.5.23:48017", "10.0.0.5" });
@@ -3791,6 +3869,48 @@ public static partial class Program
                 !WtHud.Bus.HudControlBus.BuildConfig(migratedBus).ShowFpm
                 && WtHud.Bus.HudControlBus.BuildConfig(migratedBus).ShowPitchLadder
                 && WtHud.Bus.HudControlBus.BuildConfig(migratedBus).SpeedUnit == 1);
+
+            // 1.0.0 keybinding migration: old aimOnRightMouse=false -> AimHoldKey="" (unbound);
+            // old default/true -> MOUSE2; a later deliberate clear must survive reload.
+            string aimTemp = Path.Combine(Path.GetTempPath(), "wthud-selftest-aim-" + Guid.NewGuid().ToString("N")[..8]);
+            try
+            {
+                Directory.CreateDirectory(aimTemp);
+                // Simulate a pre-1.0.0 config: no aimHoldKey field, only the legacy bool.
+                var legacyAim = System.Text.Json.Nodes.JsonNode.Parse(
+                    System.Text.Json.JsonSerializer.Serialize(new HudConfig { AimOnRightMouse = false }))!.AsObject();
+                legacyAim.Remove("aimHoldKey");
+                File.WriteAllText(Path.Combine(aimTemp, "hud-config.json"), legacyAim.ToJsonString());
+                var aimMigBus = WtHud.Bus.HudControlBus.LoadOrCreate(aimTemp);
+                var aimMigCfg = WtHud.Bus.HudControlBus.BuildConfig(aimMigBus);
+                Check("key migration: aimOnRightMouse=false -> AimHoldKey unbound",
+                    aimMigCfg.AimHoldKey == "" && aimMigBus.Controls.ContainsKey("aim_hold_key"));
+                aimMigCfg.AimHoldKey = "MOUSE4";
+                WtHud.Bus.HudControlBus.SyncFromConfig(aimMigBus, aimMigCfg);
+                WtHud.Bus.HudControlBus.Save(aimMigBus, aimTemp);
+                Check("key migration: rebind AimHoldKey round-trips through bus",
+                    WtHud.Bus.HudControlBus.BuildConfig(WtHud.Bus.HudControlBus.LoadOrCreate(aimTemp)).AimHoldKey == "MOUSE4");
+                string aimTemp2 = Path.Combine(Path.GetTempPath(), "wthud-selftest-aim2-" + Guid.NewGuid().ToString("N")[..8]);
+                try
+                {
+                    Directory.CreateDirectory(aimTemp2);
+                    var legacyAim2 = System.Text.Json.Nodes.JsonNode.Parse(
+                        System.Text.Json.JsonSerializer.Serialize(new HudConfig { AimOnRightMouse = true }))!.AsObject();
+                    legacyAim2.Remove("aimHoldKey");
+                    File.WriteAllText(Path.Combine(aimTemp2, "hud-config.json"), legacyAim2.ToJsonString());
+                    var aimMigBus2 = WtHud.Bus.HudControlBus.LoadOrCreate(aimTemp2);
+                    Check("key migration: aimOnRightMouse=true -> MOUSE2",
+                        WtHud.Bus.HudControlBus.BuildConfig(aimMigBus2).AimHoldKey == "MOUSE2");
+                    var aimMigCfg2 = WtHud.Bus.HudControlBus.BuildConfig(aimMigBus2);
+                    aimMigCfg2.AimHoldKey = "";
+                    WtHud.Bus.HudControlBus.SyncFromConfig(aimMigBus2, aimMigCfg2);
+                    WtHud.Bus.HudControlBus.Save(aimMigBus2, aimTemp2);
+                    Check("key migration: explicit clear survives reload",
+                        WtHud.Bus.HudControlBus.BuildConfig(WtHud.Bus.HudControlBus.LoadOrCreate(aimTemp2)).AimHoldKey == "");
+                }
+                finally { try { Directory.Delete(aimTemp2, recursive: true); } catch { } }
+            }
+            finally { try { Directory.Delete(aimTemp, recursive: true); } catch { } }
             migratedBus.Controls["hud_master"] = new WtHud.Bus.HudControlDef { Id = "hud_master", Type = "toggle", Value = true, Default = true, Source = "control" };
             migratedBus.Controls["show_fpm"].Parent = "hud_master";
             migratedBus.Controls["show_pitch_ladder"].Parent = "hud_master";
@@ -3999,7 +4119,9 @@ public static partial class Program
                 && officialDoc.FindPage("mfdp.display.params")!.Items.All(i => i.LabelKey != "row.endurance")
                 && officialDoc.FindPage("mfdp.values.endurance")!.Items.Any(i => i.LabelKey == "row.endurance")
                 && officialDoc.FindPage("mfdp.display.calibration")!.Items.Any(i => i.LabelKey == "row.rollCoupleMode")
-                && officialDoc.FindPage("mfdp.display.switches")!.Items.Any(i => i.LabelKey == "row.aimRmb")
+                && officialDoc.FindPage("mfdp.keys.state")!.Items.Any(i => i.LabelKey == "row.keyAimHold")
+                && officialDoc.FindPage("mfdp.keys.state")!.Items.Any(i => i.LabelKey == "row.keyBodyFixedHold")
+                && officialDoc.FindPage("mfdp.keys.attitude")!.Items.Any(i => i.LabelKey == "row.keyLayoutUp")
                 && officialDoc.FindPage("mfdp.display.heading")!.Items.Any(i => i.LabelKey == "row.tapeRadar")
                 && officialDoc.FindPage("mfdp.display.nav")!.Items.Any(i => i.LabelKey == "row.mapFlip")
                 && officialDoc.FindPage("mfdp.records.settings")!.Items.Any(i => i.LabelKey == "row.recEnabled")
@@ -4119,7 +4241,7 @@ public static partial class Program
             var quickHud = treeEff[0].Items[0];
             quickHud.SetBool!(new HudConfig(), false);
             Check("mfd tree: second-level display entry resolves switches and quick toggle shares bus state",
-                treeSwitches.Items.Count == 9 && treeSwitches.Items[0].LabelKey == "row.show_hud"
+                treeSwitches.Items.Count == 8 && treeSwitches.Items[0].LabelKey == "row.show_hud"
                 && !WtHud.Bus.HudControlBus.EffectiveBool(WtHud.Bus.HudControlBus.LoadOrCreate(treeDir), "show_hud")
                 && !treeSwitches.Items[0].GetBool!(new HudConfig()));
             var quickClassic = treeEff[0].Items[2];
@@ -7513,6 +7635,11 @@ public static partial class Program
                         Id = "terrain.menu.current", LabelKey = "row.terrain.current", LabelText = "当前选择",
                         Kind = "ReadOnly", BindingKey = "terrain.current",
                     },
+                    new HudPageItemRecord
+                    {
+                        Id = "terrain.menu.hotkey", LabelKey = "row.terrain.hotkey", LabelText = "离线地图快捷键",
+                        Kind = "KeyBinding", BindingKey = "terrain.hotkey",
+                    },
                 },
             });
             incomingMfd.Pages.Add(new HudPageRecord
@@ -7531,6 +7658,10 @@ public static partial class Program
             incomingMfd.Bindings.Add(new HudUserBindingRecord
             {
                 Key = "terrain.current", Variable = "terrain_map", Kind = "ReadOnly", Expression = "terrain_map",
+            });
+            incomingMfd.Bindings.Add(new HudUserBindingRecord
+            {
+                Key = "terrain.hotkey", Variable = "offline_map_hotkey", Kind = "KeyBinding", Value = "Ctrl+Alt+M",
             });
             incomingMfd.Actions.Add(new HudUserActionRecord
             {
@@ -7556,6 +7687,25 @@ public static partial class Program
                 && mergedDoc.Pages.Any(p => p.Id == "terrain.select")
                 && afterVar == "air_falklands"
                 && curItem?.GetText?.Invoke(new HudConfig()) == "air_falklands");
+            var hotKeyItem = menuPage?.Items.FirstOrDefault(mi => mi.LabelKey == "row.terrain.hotkey");
+            Check("incremental MFD: KeyBinding row validates, merges and shows the default hotkey",
+                incomingMfd.Validate().Count == 0
+                && importRes.Ok && mergedDoc is not null
+                && mergedDoc.Bindings.Any(b => b.Key == "terrain.hotkey" && b.Kind == "KeyBinding")
+                && hotKeyItem is { Kind: ItemKind.KeyBinding }
+                && hotKeyItem.KeyDefault == "Ctrl+Alt+M"
+                && hotKeyItem.GetText?.Invoke(new HudConfig()) == "Ctrl+Alt+M");
+            hotKeyItem?.SetText2?.Invoke(new HudConfig(), "MOUSE4");
+            var hotAfter = HudVariableStore.Load(mfdTmp).GetValue("offline_map_hotkey").AsText();
+            var effHot = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(mfdTmp)
+                .FirstOrDefault(p => p.Key == "terrain.menu")?.Items.FirstOrDefault(mi => mi.LabelKey == "row.terrain.hotkey");
+            hotKeyItem?.SetText2?.Invoke(new HudConfig(), "");
+            var hotCleared = HudVariableStore.Load(mfdTmp).GetValue("offline_map_hotkey").AsText();
+            var effHotCleared = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(mfdTmp)
+                .FirstOrDefault(p => p.Key == "terrain.menu")?.Items.FirstOrDefault(mi => mi.LabelKey == "row.terrain.hotkey");
+            Check("incremental MFD: KeyBinding row writes/clears offline_map_hotkey variable",
+                hotAfter == "MOUSE4" && effHot?.GetText?.Invoke(new HudConfig()) == "MOUSE4"
+                && hotCleared == "" && effHotCleared?.GetText?.Invoke(new HudConfig()) == "");
         }
         finally
         {

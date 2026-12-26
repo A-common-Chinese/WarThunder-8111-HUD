@@ -45,7 +45,7 @@ python tools\terrain-pool\terrain_pool.py first-run --data <WtHud data> [--confi
 - 交互终端按 Enter（或 `--yes`）开始转换全部缺失地图；`--skip` / 输入 `n` 跳过，并在 `<pool>\first-run.json` 记 `skipped`，**下次启动仍会提醒**。
 - 转换完成后自动：
   1. 把 `fingerprint-pack.json`（如果随包提供）**只增不覆盖**地合并进 `<terrain>\map-signatures.json`；
-  2. 生成 `mfd-terrain.json` 并调用 `WtHud.exe mfdimport` **增量合并**「地形地图」页（自动备份 `backup-mfd-*`）；初始化 `hud-variables.json` 的 `terrain_map=auto`（已有选择不覆盖）。
+  2. 生成 `mfd-terrain.json` 并调用 `WtHud.exe mfdimport` **增量合并**「地形地图」页（自动备份 `backup-mfd-*`）；初始化 `hud-variables.json` 的 `terrain_map=auto`、`terrain_impact_*` 与 `offline_map_hotkey`（默认取当前 `offline-map.json.hotkey`，缺省 `Ctrl+Alt+M`；已有值不覆盖）。
 - 转换可续跑：再双击 `first-run.cmd` 或 `--yes` 会跳过已完成的图。`first-run.json` 记录 `status=done|skipped|prompted|running|failed` 与计数。
 - 若 `WtHud.exe` 不在数据目录旁，`mfd` 会提示手动导入：`WtHud.exe mfdimport <mfd-terrain.json> <data>`（或编辑器「导入 MFD…」）。
 
@@ -59,6 +59,7 @@ python tools\terrain-pool\terrain_pool.py first-run --data <WtHud data> [--confi
   - **恢复自动识别**（Action）。
   - **地形撞击告警**（Toggle，`terrain_impact_enabled`，默认开）；**预测提前量 n**（Number，`terrain_impact_lead_s`，默认 5 s，2–20；实际阈值按 TAS 动态加大：>600 km/h 每 100 km/h +0.35 s，n=5 时 900→6.05 s、1200→7.1 s）；**安全余量 Δ**（Number，`terrain_impact_clearance_m`，默认 50 m，0–300）。三行由 `MfdUserBindingFactory` 的 Toggle/Number 绑定直接写 `hud-variables.json`，HUD 与 OfflineMap 读取同一份变量；详见 `docs/terrain-impact-warning.md`。
 - `mfd --install` / `first-run` 在 `mfdimport` 成功后**默认一并**执行 `WtHud.exe overlayimport incremental\terrain-impact <data>`：把官方增量 HUD 布局（大 Cross、X 形无圆环、屏幕正中、warning-flash 快速闪烁，仅 `alert_terrain_impact` 为真时显示；**独立于 PULL UP**）按 `units[].id` 合并进 `hud-units.json`，只补变量默认值，不动当前布局/模块。`--no-overlay` 可跳过；手工：`WtHud.exe overlayimport "<kit>\incremental\terrain-impact" "<data>"`。规则见 `configs/incremental/README.md`。
+- **离线地图快捷键**（KeyBinding，`offline_map_hotkey`，默认 `Ctrl+Alt+M`）：新增在「地形地图」页末尾；点它进入捕获页，可按键盘/鼠标键、保存、清空（清空 = 禁用热键）或 RESET 回默认；写入 `hud-variables.json`。`OfflineMap` 每轮读取并在变化时重建监听（无需重启）；变量存在时优先于 `offline-map.json.hotkey`；变量为空/none/off = 禁用。
 - 选择动作写 `hud-variables.json` 的 `terrain_map`（text）；`OfflineMap` 每 250ms 读取它：
   - `auto` → 按已学指纹自动识别；
   - 显式 id → 手动覆盖（`source=mfd-menu`），并立即把当前指纹记住；缺图只报 `not cached`（**不会**在游戏里自动转换）；

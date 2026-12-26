@@ -27,7 +27,7 @@ public sealed class HudCalibration
     /// <summary>
     /// Moves the ENTIRE HUD (attitude group, tapes, heading tape, data block) up by this
     /// many degrees of view angle; positive = up. This is a pure layout knob, tuned live
-    /// with Ctrl+Alt+Up/Down and then baked as the default.
+    /// with the configurable LayoutUpKey/LayoutDownKey (default Ctrl+Alt+Up/Down) and then baked as the default.
     ///
     /// Note: shifting the HUD away from the camera axis means the ladder no longer lines
     /// up with the real horizon; the F7 zero-calibration is the knob for that, and it is

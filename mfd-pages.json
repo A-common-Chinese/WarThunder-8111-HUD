@@ -1,5 +1,8 @@
 {
   "schemaVersion": 1,
+  "id": "000000000000.00000000",
+  "controls": [],
+  "remarks": {},
   "pages": [
     {
       "id": "page.display",
@@ -28,7 +31,9 @@
           "bindingKey": "page.display.row.speedUnit.0",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.lengthUnit.1",
@@ -46,7 +51,9 @@
           "bindingKey": "page.display.row.lengthUnit.1",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.hideCockpit.2",
@@ -61,7 +68,9 @@
           "bindingKey": "page.display.row.hideCockpit.2",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.hideNose.3",
@@ -76,7 +85,9 @@
           "bindingKey": "page.display.row.hideNose.3",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.podViewEnabled.4",
@@ -91,7 +102,9 @@
           "bindingKey": "page.display.row.podViewEnabled.4",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.podViewCount.5",
@@ -106,7 +119,9 @@
           "bindingKey": "page.display.row.podViewCount.5",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.seekerViewEnabled.6",
@@ -121,7 +136,9 @@
           "bindingKey": "page.display.row.seekerViewEnabled.6",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.extrapolate.7",
@@ -136,7 +153,9 @@
           "bindingKey": "page.display.row.extrapolate.7",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.hideGround.8",
@@ -151,7 +170,9 @@
           "bindingKey": "page.display.row.hideGround.8",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.groundSpeed.9",
@@ -166,7 +187,9 @@
           "bindingKey": "page.display.row.groundSpeed.9",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.groundDelay.10",
@@ -181,7 +204,9 @@
           "bindingKey": "page.display.row.groundDelay.10",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.showHud.11",
@@ -196,7 +221,9 @@
           "bindingKey": "page.display.row.showHud.11",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.fov.12",
@@ -211,7 +238,9 @@
           "bindingKey": "page.display.row.fov.12",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.yoff.13",
@@ -226,7 +255,9 @@
           "bindingKey": "page.display.row.yoff.13",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.holeX.14",
@@ -241,7 +272,9 @@
           "bindingKey": "page.display.row.holeX.14",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.holeY.15",
@@ -256,7 +289,9 @@
           "bindingKey": "page.display.row.holeY.15",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.hole.16",
@@ -271,7 +306,9 @@
           "bindingKey": "page.display.row.hole.16",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.ladder.17",
@@ -286,7 +323,9 @@
           "bindingKey": "page.display.row.ladder.17",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.ladderOffset.18",
@@ -301,7 +340,9 @@
           "bindingKey": "page.display.row.ladderOffset.18",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.layoutTune.19",
@@ -316,7 +357,9 @@
           "bindingKey": null,
           "actionId": "page.display.row.layoutTune.19",
           "subPageId": "page.display.row.layoutTune.19.sub",
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.fpm.20",
@@ -331,7 +374,9 @@
           "bindingKey": "page.display.row.fpm.20",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.endurance.21",
@@ -346,7 +391,9 @@
           "bindingKey": "page.display.row.endurance.21",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.configDebug.22",
@@ -361,7 +408,9 @@
           "bindingKey": "page.display.row.configDebug.22",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.splashEnabled.23",
@@ -376,7 +425,9 @@
           "bindingKey": "page.display.row.splashEnabled.23",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.playerName.24",
@@ -391,7 +442,94 @@
           "bindingKey": "page.display.row.playerName.24",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
+        },
+        {
+          "id": "page.display.row.hideThird.25",
+          "labelKey": "row.hideThird",
+          "labelText": null,
+          "kind": "Toggle",
+          "unit": "",
+          "step": 1,
+          "min": -1000000000,
+          "max": 1000000000,
+          "choices": null,
+          "bindingKey": "page.display.row.hideThird.25",
+          "actionId": null,
+          "subPageId": null,
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
+        },
+        {
+          "id": "page.display.row.viewThirdEnabled.26",
+          "labelKey": "row.viewThirdEnabled",
+          "labelText": null,
+          "kind": "Toggle",
+          "unit": "",
+          "step": 1,
+          "min": -1000000000,
+          "max": 1000000000,
+          "choices": null,
+          "bindingKey": "page.display.row.viewThirdEnabled.26",
+          "actionId": null,
+          "subPageId": null,
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
+        },
+        {
+          "id": "page.display.row.viewCockpitEnabled.27",
+          "labelKey": "row.viewCockpitEnabled",
+          "labelText": null,
+          "kind": "Toggle",
+          "unit": "",
+          "step": 1,
+          "min": -1000000000,
+          "max": 1000000000,
+          "choices": null,
+          "bindingKey": "page.display.row.viewCockpitEnabled.27",
+          "actionId": null,
+          "subPageId": null,
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
+        },
+        {
+          "id": "page.display.row.viewNoseEnabled.28",
+          "labelKey": "row.viewNoseEnabled",
+          "labelText": null,
+          "kind": "Toggle",
+          "unit": "",
+          "step": 1,
+          "min": -1000000000,
+          "max": 1000000000,
+          "choices": null,
+          "bindingKey": "page.display.row.viewNoseEnabled.28",
+          "actionId": null,
+          "subPageId": null,
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
+        },
+        {
+          "id": "page.display.row.hudFps.29",
+          "labelKey": "row.hudFps",
+          "labelText": null,
+          "kind": "Number",
+          "unit": "fps",
+          "step": 5,
+          "min": 10,
+          "max": 60,
+          "choices": null,
+          "bindingKey": "page.display.row.hudFps.29",
+          "actionId": null,
+          "subPageId": null,
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         }
       ]
     },
@@ -419,7 +557,9 @@
           "bindingKey": null,
           "actionId": "page.display.row.layoutTune.19.sub.row.advancedCustom.0",
           "subPageId": "page.display.row.layoutTune.19.sub.row.advancedCustom.0.sub",
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.layoutTune.19.sub.row.spdOffX.1",
@@ -434,7 +574,9 @@
           "bindingKey": "page.display.row.layoutTune.19.sub.row.spdOffX.1",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.layoutTune.19.sub.row.spdOffY.2",
@@ -449,7 +591,9 @@
           "bindingKey": "page.display.row.layoutTune.19.sub.row.spdOffY.2",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.layoutTune.19.sub.row.spdScale.3",
@@ -464,7 +608,9 @@
           "bindingKey": "page.display.row.layoutTune.19.sub.row.spdScale.3",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.layoutTune.19.sub.row.altOffX.4",
@@ -479,7 +625,9 @@
           "bindingKey": "page.display.row.layoutTune.19.sub.row.altOffX.4",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.layoutTune.19.sub.row.altOffY.5",
@@ -494,7 +642,9 @@
           "bindingKey": "page.display.row.layoutTune.19.sub.row.altOffY.5",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.layoutTune.19.sub.row.altScale.6",
@@ -509,7 +659,9 @@
           "bindingKey": "page.display.row.layoutTune.19.sub.row.altScale.6",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.layoutTune.19.sub.row.hdgOffY.7",
@@ -524,7 +676,9 @@
           "bindingKey": "page.display.row.layoutTune.19.sub.row.hdgOffY.7",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.layoutTune.19.sub.row.hdgScale.8",
@@ -539,7 +693,9 @@
           "bindingKey": "page.display.row.layoutTune.19.sub.row.hdgScale.8",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.layoutTune.19.sub.row.dbOffY.9",
@@ -554,7 +710,9 @@
           "bindingKey": "page.display.row.layoutTune.19.sub.row.dbOffY.9",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.layoutTune.19.sub.row.dbScale.10",
@@ -569,7 +727,9 @@
           "bindingKey": "page.display.row.layoutTune.19.sub.row.dbScale.10",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.layoutTune.19.sub.row.navOffY.11",
@@ -584,7 +744,9 @@
           "bindingKey": "page.display.row.layoutTune.19.sub.row.navOffY.11",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.layoutTune.19.sub.row.navScale.12",
@@ -599,7 +761,9 @@
           "bindingKey": "page.display.row.layoutTune.19.sub.row.navScale.12",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.layoutTune.19.sub.row.trOffY.13",
@@ -614,7 +778,9 @@
           "bindingKey": "page.display.row.layoutTune.19.sub.row.trOffY.13",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.layoutTune.19.sub.row.trScale.14",
@@ -629,7 +795,9 @@
           "bindingKey": "page.display.row.layoutTune.19.sub.row.trScale.14",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.layoutTune.19.sub.row.fmOffY.15",
@@ -644,7 +812,9 @@
           "bindingKey": "page.display.row.layoutTune.19.sub.row.fmOffY.15",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.layoutTune.19.sub.row.fmScale.16",
@@ -659,7 +829,9 @@
           "bindingKey": "page.display.row.layoutTune.19.sub.row.fmScale.16",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         }
       ]
     },
@@ -687,7 +859,9 @@
           "bindingKey": null,
           "actionId": "page.display.row.layoutTune.19.sub.row.advancedCustom.0.sub.row.customEditor.0",
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.display.row.layoutTune.19.sub.row.advancedCustom.0.sub.row.customProfile.1",
@@ -702,7 +876,9 @@
           "bindingKey": "page.display.row.layoutTune.19.sub.row.advancedCustom.0.sub.row.customProfile.1",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         }
       ]
     },
@@ -735,7 +911,9 @@
           "bindingKey": "page.formationTune.row.role.0",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.formation.1",
@@ -750,7 +928,9 @@
           "bindingKey": "page.formationTune.row.formation.1",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.formationOnly.2",
@@ -765,7 +945,9 @@
           "bindingKey": "page.formationTune.row.formationOnly.2",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.formationShapeMenu.3",
@@ -780,7 +962,9 @@
           "bindingKey": null,
           "actionId": "page.formationTune.row.formationShapeMenu.3",
           "subPageId": "page.formationTune.row.formationShapeMenu.3.sub",
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fDoneHold.4",
@@ -795,7 +979,9 @@
           "bindingKey": "page.formationTune.row.fDoneHold.4",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fWingMenu.5",
@@ -810,7 +996,9 @@
           "bindingKey": null,
           "actionId": "page.formationTune.row.fWingMenu.5",
           "subPageId": "page.formationTune.row.fWingMenu.5.sub",
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fLeadMenu.6",
@@ -825,7 +1013,9 @@
           "bindingKey": null,
           "actionId": "page.formationTune.row.fLeadMenu.6",
           "subPageId": "page.formationTune.row.fLeadMenu.6.sub",
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.dlConnMenu.7",
@@ -840,7 +1030,9 @@
           "bindingKey": null,
           "actionId": "page.formationTune.row.dlConnMenu.7",
           "subPageId": "page.formationTune.row.dlConnMenu.7.sub",
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fDoneBand.8",
@@ -855,7 +1047,9 @@
           "bindingKey": "page.formationTune.row.fDoneBand.8",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fDropBand.9",
@@ -870,7 +1064,9 @@
           "bindingKey": "page.formationTune.row.fDropBand.9",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         }
       ]
     },
@@ -903,7 +1099,9 @@
           "bindingKey": "page.formationTune.row.formationShapeMenu.3.sub.row.fShape.0",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.formationShapeMenu.3.sub.row.fSlot.1",
@@ -922,7 +1120,9 @@
           "bindingKey": "page.formationTune.row.formationShapeMenu.3.sub.row.fSlot.1",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.formationShapeMenu.3.sub.row.fSpacing.2",
@@ -937,7 +1137,9 @@
           "bindingKey": "page.formationTune.row.formationShapeMenu.3.sub.row.fSpacing.2",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.formationShapeMenu.3.sub.row.fSlant.3",
@@ -952,7 +1154,9 @@
           "bindingKey": "page.formationTune.row.formationShapeMenu.3.sub.row.fSlant.3",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.formationShapeMenu.3.sub.row.fMargin.4",
@@ -967,7 +1171,9 @@
           "bindingKey": "page.formationTune.row.formationShapeMenu.3.sub.row.fMargin.4",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.formationShapeMenu.3.sub.row.wingSide.5",
@@ -982,7 +1188,9 @@
           "bindingKey": "page.formationTune.row.formationShapeMenu.3.sub.row.wingSide.5",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.formationShapeMenu.3.sub.row.fWingOffset.6",
@@ -997,7 +1205,9 @@
           "bindingKey": "page.formationTune.row.formationShapeMenu.3.sub.row.fWingOffset.6",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.formationShapeMenu.3.sub.row.fStationBack.7",
@@ -1012,7 +1222,9 @@
           "bindingKey": "page.formationTune.row.formationShapeMenu.3.sub.row.fStationBack.7",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.formationShapeMenu.3.sub.row.fUpM.8",
@@ -1027,7 +1239,9 @@
           "bindingKey": "page.formationTune.row.formationShapeMenu.3.sub.row.fUpM.8",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         }
       ]
     },
@@ -1055,7 +1269,9 @@
           "bindingKey": "page.formationTune.row.fWingMenu.5.sub.row.leadIcon.0",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fWingMenu.5.sub.row.fCallsign.1",
@@ -1070,7 +1286,9 @@
           "bindingKey": "page.formationTune.row.fWingMenu.5.sub.row.fCallsign.1",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fWingMenu.5.sub.row.dataLinkLeadId.2",
@@ -1085,7 +1303,9 @@
           "bindingKey": "page.formationTune.row.fWingMenu.5.sub.row.dataLinkLeadId.2",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fWingMenu.5.sub.row.dataLinkLeadState.3",
@@ -1100,7 +1320,9 @@
           "bindingKey": "page.formationTune.row.fWingMenu.5.sub.row.dataLinkLeadState.3",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fWingMenu.5.sub.row.fAlignDeg.4",
@@ -1115,7 +1337,9 @@
           "bindingKey": "page.formationTune.row.fWingMenu.5.sub.row.fAlignDeg.4",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fWingMenu.5.sub.row.fSteadyDeg.5",
@@ -1130,7 +1354,9 @@
           "bindingKey": "page.formationTune.row.fWingMenu.5.sub.row.fSteadyDeg.5",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fWingMenu.5.sub.row.fSteadyKmh.6",
@@ -1145,7 +1371,9 @@
           "bindingKey": "page.formationTune.row.fWingMenu.5.sub.row.fSteadyKmh.6",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fWingMenu.5.sub.row.fVertFirst.7",
@@ -1163,7 +1391,9 @@
           "bindingKey": "page.formationTune.row.fWingMenu.5.sub.row.fVertFirst.7",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fWingMenu.5.sub.row.fVertGate.8",
@@ -1178,7 +1408,9 @@
           "bindingKey": "page.formationTune.row.fWingMenu.5.sub.row.fVertGate.8",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fWingMenu.5.sub.row.fVertMax.9",
@@ -1193,7 +1425,9 @@
           "bindingKey": "page.formationTune.row.fWingMenu.5.sub.row.fVertMax.9",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fWingMenu.5.sub.row.fFarRange.10",
@@ -1208,7 +1442,9 @@
           "bindingKey": "page.formationTune.row.fWingMenu.5.sub.row.fFarRange.10",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fWingMenu.5.sub.row.fKp.11",
@@ -1223,7 +1459,9 @@
           "bindingKey": "page.formationTune.row.fWingMenu.5.sub.row.fKp.11",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fWingMenu.5.sub.row.fKpNear.12",
@@ -1238,7 +1476,9 @@
           "bindingKey": "page.formationTune.row.fWingMenu.5.sub.row.fKpNear.12",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fWingMenu.5.sub.row.fKi.13",
@@ -1253,7 +1493,9 @@
           "bindingKey": "page.formationTune.row.fWingMenu.5.sub.row.fKi.13",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fWingMenu.5.sub.row.fKv.14",
@@ -1268,7 +1510,9 @@
           "bindingKey": "page.formationTune.row.fWingMenu.5.sub.row.fKv.14",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fWingMenu.5.sub.row.fBlendM.15",
@@ -1283,7 +1527,9 @@
           "bindingKey": "page.formationTune.row.fWingMenu.5.sub.row.fBlendM.15",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fWingMenu.5.sub.row.fTau.16",
@@ -1298,7 +1544,9 @@
           "bindingKey": "page.formationTune.row.fWingMenu.5.sub.row.fTau.16",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fWingMenu.5.sub.row.fLeadFeed.17",
@@ -1313,7 +1561,9 @@
           "bindingKey": "page.formationTune.row.fWingMenu.5.sub.row.fLeadFeed.17",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fWingMenu.5.sub.row.fLeadMin.18",
@@ -1328,7 +1578,9 @@
           "bindingKey": "page.formationTune.row.fWingMenu.5.sub.row.fLeadMin.18",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fWingMenu.5.sub.row.fLeadMax.19",
@@ -1343,7 +1595,9 @@
           "bindingKey": "page.formationTune.row.fWingMenu.5.sub.row.fLeadMax.19",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fWingMenu.5.sub.row.formationWarnG.20",
@@ -1358,7 +1612,9 @@
           "bindingKey": "page.formationTune.row.fWingMenu.5.sub.row.formationWarnG.20",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fWingMenu.5.sub.row.fMaxRatio.21",
@@ -1373,7 +1629,9 @@
           "bindingKey": "page.formationTune.row.fWingMenu.5.sub.row.fMaxRatio.21",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fWingMenu.5.sub.row.fMinRatio.22",
@@ -1388,7 +1646,9 @@
           "bindingKey": "page.formationTune.row.fWingMenu.5.sub.row.fMinRatio.22",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         }
       ]
     },
@@ -1416,7 +1676,9 @@
           "bindingKey": "page.formationTune.row.fLeadMenu.6.sub.row.leadHeading.0",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fLeadMenu.6.sub.row.formationOmni.1",
@@ -1431,7 +1693,9 @@
           "bindingKey": "page.formationTune.row.fLeadMenu.6.sub.row.formationOmni.1",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fLeadMenu.6.sub.row.leadMach.2",
@@ -1446,7 +1710,9 @@
           "bindingKey": "page.formationTune.row.fLeadMenu.6.sub.row.leadMach.2",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fLeadMenu.6.sub.row.turnAssistMenu.3",
@@ -1461,7 +1727,9 @@
           "bindingKey": null,
           "actionId": "page.formationTune.row.fLeadMenu.6.sub.row.turnAssistMenu.3",
           "subPageId": "page.formationTune.row.fLeadMenu.6.sub.row.turnAssistMenu.3.sub",
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fLeadMenu.6.sub.row.dataLinkWings.4",
@@ -1476,7 +1744,9 @@
           "bindingKey": "page.formationTune.row.fLeadMenu.6.sub.row.dataLinkWings.4",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         }
       ]
     },
@@ -1504,7 +1774,9 @@
           "bindingKey": "page.formationTune.row.fLeadMenu.6.sub.row.turnAssistMenu.3.sub.row.turnKey.0",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fLeadMenu.6.sub.row.turnAssistMenu.3.sub.row.turnG.1",
@@ -1519,7 +1791,9 @@
           "bindingKey": "page.formationTune.row.fLeadMenu.6.sub.row.turnAssistMenu.3.sub.row.turnG.1",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fLeadMenu.6.sub.row.turnAssistMenu.3.sub.row.turnTol.2",
@@ -1534,7 +1808,9 @@
           "bindingKey": "page.formationTune.row.fLeadMenu.6.sub.row.turnAssistMenu.3.sub.row.turnTol.2",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fLeadMenu.6.sub.row.turnAssistMenu.3.sub.row.turnBcast.3",
@@ -1549,7 +1825,9 @@
           "bindingKey": "page.formationTune.row.fLeadMenu.6.sub.row.turnAssistMenu.3.sub.row.turnBcast.3",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fLeadMenu.6.sub.row.turnAssistMenu.3.sub.row.turnBank.4",
@@ -1564,7 +1842,9 @@
           "bindingKey": "page.formationTune.row.fLeadMenu.6.sub.row.turnAssistMenu.3.sub.row.turnBank.4",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fLeadMenu.6.sub.row.turnAssistMenu.3.sub.row.turnStatus.5",
@@ -1579,7 +1859,9 @@
           "bindingKey": "page.formationTune.row.fLeadMenu.6.sub.row.turnAssistMenu.3.sub.row.turnStatus.5",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.fLeadMenu.6.sub.row.turnAssistMenu.3.sub.row.turnWing.6",
@@ -1594,7 +1876,9 @@
           "bindingKey": "page.formationTune.row.fLeadMenu.6.sub.row.turnAssistMenu.3.sub.row.turnWing.6",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         }
       ]
     },
@@ -1622,7 +1906,9 @@
           "bindingKey": "page.formationTune.row.dlConnMenu.7.sub.row.dataLinkOn.0",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.dlConnMenu.7.sub.row.fMapOnly.1",
@@ -1637,7 +1923,9 @@
           "bindingKey": "page.formationTune.row.dlConnMenu.7.sub.row.fMapOnly.1",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.dlConnMenu.7.sub.row.dataLinkPeer.2",
@@ -1652,7 +1940,9 @@
           "bindingKey": "page.formationTune.row.dlConnMenu.7.sub.row.dataLinkPeer.2",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.dlConnMenu.7.sub.row.dataLinkPeerNow.3",
@@ -1667,7 +1957,9 @@
           "bindingKey": "page.formationTune.row.dlConnMenu.7.sub.row.dataLinkPeerNow.3",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.dlConnMenu.7.sub.row.dataLinkId.4",
@@ -1682,7 +1974,9 @@
           "bindingKey": "page.formationTune.row.dlConnMenu.7.sub.row.dataLinkId.4",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.dlConnMenu.7.sub.row.dlStatusMenu.5",
@@ -1697,7 +1991,9 @@
           "bindingKey": null,
           "actionId": "page.formationTune.row.dlConnMenu.7.sub.row.dlStatusMenu.5",
           "subPageId": "page.formationTune.row.dlConnMenu.7.sub.row.dlStatusMenu.5.sub",
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.dlConnMenu.7.sub.row.cfgMenu.6",
@@ -1712,7 +2008,9 @@
           "bindingKey": null,
           "actionId": "page.formationTune.row.dlConnMenu.7.sub.row.cfgMenu.6",
           "subPageId": "page.formationTune.row.dlConnMenu.7.sub.row.cfgMenu.6.sub",
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         }
       ]
     },
@@ -1740,7 +2038,9 @@
           "bindingKey": "page.formationTune.row.dlConnMenu.7.sub.row.dlStatusMenu.5.sub.row.apiHealth.0",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.dlConnMenu.7.sub.row.dlStatusMenu.5.sub.row.dataLinkRole.1",
@@ -1755,7 +2055,9 @@
           "bindingKey": "page.formationTune.row.dlConnMenu.7.sub.row.dlStatusMenu.5.sub.row.dataLinkRole.1",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.dlConnMenu.7.sub.row.dlStatusMenu.5.sub.row.dataLinkState.2",
@@ -1770,7 +2072,9 @@
           "bindingKey": "page.formationTune.row.dlConnMenu.7.sub.row.dlStatusMenu.5.sub.row.dataLinkState.2",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.dlConnMenu.7.sub.row.dlStatusMenu.5.sub.row.dataLinkNodes.3",
@@ -1785,7 +2089,9 @@
           "bindingKey": "page.formationTune.row.dlConnMenu.7.sub.row.dlStatusMenu.5.sub.row.dataLinkNodes.3",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.dlConnMenu.7.sub.row.dlStatusMenu.5.sub.row.dataLinkTeam.4",
@@ -1800,7 +2106,9 @@
           "bindingKey": "page.formationTune.row.dlConnMenu.7.sub.row.dlStatusMenu.5.sub.row.dataLinkTeam.4",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.dlConnMenu.7.sub.row.dlStatusMenu.5.sub.row.dataLinkWings.5",
@@ -1815,7 +2123,9 @@
           "bindingKey": "page.formationTune.row.dlConnMenu.7.sub.row.dlStatusMenu.5.sub.row.dataLinkWings.5",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.dlConnMenu.7.sub.row.dlStatusMenu.5.sub.row.dataLinkPort.6",
@@ -1830,7 +2140,9 @@
           "bindingKey": "page.formationTune.row.dlConnMenu.7.sub.row.dlStatusMenu.5.sub.row.dataLinkPort.6",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.dlConnMenu.7.sub.row.dlStatusMenu.5.sub.row.dataLinkDesc.7",
@@ -1845,7 +2157,9 @@
           "bindingKey": "page.formationTune.row.dlConnMenu.7.sub.row.dlStatusMenu.5.sub.row.dataLinkDesc.7",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         }
       ]
     },
@@ -1873,7 +2187,9 @@
           "bindingKey": null,
           "actionId": "page.formationTune.row.dlConnMenu.7.sub.row.cfgMenu.6.sub.row.cfgBroadcast.0",
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.dlConnMenu.7.sub.row.cfgMenu.6.sub.row.cfgInbox.1",
@@ -1888,7 +2204,9 @@
           "bindingKey": null,
           "actionId": "page.formationTune.row.dlConnMenu.7.sub.row.cfgMenu.6.sub.row.cfgInbox.1",
           "subPageId": "page.formationTune.row.dlConnMenu.7.sub.row.cfgMenu.6.sub.row.cfgInbox.1.sub",
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.dlConnMenu.7.sub.row.cfgMenu.6.sub.row.cfgExport.2",
@@ -1903,7 +2221,9 @@
           "bindingKey": null,
           "actionId": "page.formationTune.row.dlConnMenu.7.sub.row.cfgMenu.6.sub.row.cfgExport.2",
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.formationTune.row.dlConnMenu.7.sub.row.cfgMenu.6.sub.row.cfgImport.3",
@@ -1918,7 +2238,9 @@
           "bindingKey": null,
           "actionId": "page.formationTune.row.dlConnMenu.7.sub.row.cfgMenu.6.sub.row.cfgImport.3",
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         }
       ]
     },
@@ -1958,7 +2280,9 @@
           "bindingKey": "datalink.conn.row.dataLinkOn.0",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "datalink.conn.row.fMapOnly.1",
@@ -1973,7 +2297,9 @@
           "bindingKey": "datalink.conn.row.fMapOnly.1",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "datalink.conn.row.dataLinkPeer.2",
@@ -1988,7 +2314,9 @@
           "bindingKey": "datalink.conn.row.dataLinkPeer.2",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "datalink.conn.row.dataLinkPeerNow.3",
@@ -2003,7 +2331,9 @@
           "bindingKey": "datalink.conn.row.dataLinkPeerNow.3",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "datalink.conn.row.dataLinkId.4",
@@ -2018,7 +2348,9 @@
           "bindingKey": "datalink.conn.row.dataLinkId.4",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "datalink.conn.row.dlStatusMenu.5",
@@ -2033,7 +2365,9 @@
           "bindingKey": null,
           "actionId": "datalink.conn.row.dlStatusMenu.5",
           "subPageId": "datalink.conn.row.dlStatusMenu.5.sub",
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "datalink.conn.row.cfgMenu.6",
@@ -2048,7 +2382,9 @@
           "bindingKey": null,
           "actionId": "datalink.conn.row.cfgMenu.6",
           "subPageId": "datalink.conn.row.cfgMenu.6.sub",
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         }
       ]
     },
@@ -2076,7 +2412,9 @@
           "bindingKey": "datalink.conn.row.dlStatusMenu.5.sub.row.apiHealth.0",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "datalink.conn.row.dlStatusMenu.5.sub.row.dataLinkRole.1",
@@ -2091,7 +2429,9 @@
           "bindingKey": "datalink.conn.row.dlStatusMenu.5.sub.row.dataLinkRole.1",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "datalink.conn.row.dlStatusMenu.5.sub.row.dataLinkState.2",
@@ -2106,7 +2446,9 @@
           "bindingKey": "datalink.conn.row.dlStatusMenu.5.sub.row.dataLinkState.2",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "datalink.conn.row.dlStatusMenu.5.sub.row.dataLinkNodes.3",
@@ -2121,7 +2463,9 @@
           "bindingKey": "datalink.conn.row.dlStatusMenu.5.sub.row.dataLinkNodes.3",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "datalink.conn.row.dlStatusMenu.5.sub.row.dataLinkTeam.4",
@@ -2136,7 +2480,9 @@
           "bindingKey": "datalink.conn.row.dlStatusMenu.5.sub.row.dataLinkTeam.4",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "datalink.conn.row.dlStatusMenu.5.sub.row.dataLinkWings.5",
@@ -2151,7 +2497,9 @@
           "bindingKey": "datalink.conn.row.dlStatusMenu.5.sub.row.dataLinkWings.5",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "datalink.conn.row.dlStatusMenu.5.sub.row.dataLinkPort.6",
@@ -2166,7 +2514,9 @@
           "bindingKey": "datalink.conn.row.dlStatusMenu.5.sub.row.dataLinkPort.6",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "datalink.conn.row.dlStatusMenu.5.sub.row.dataLinkDesc.7",
@@ -2181,7 +2531,9 @@
           "bindingKey": "datalink.conn.row.dlStatusMenu.5.sub.row.dataLinkDesc.7",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         }
       ]
     },
@@ -2209,7 +2561,9 @@
           "bindingKey": null,
           "actionId": "datalink.conn.row.cfgMenu.6.sub.row.cfgBroadcast.0",
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "datalink.conn.row.cfgMenu.6.sub.row.cfgInbox.1",
@@ -2224,7 +2578,9 @@
           "bindingKey": null,
           "actionId": "datalink.conn.row.cfgMenu.6.sub.row.cfgInbox.1",
           "subPageId": "datalink.conn.row.cfgMenu.6.sub.row.cfgInbox.1.sub",
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "datalink.conn.row.cfgMenu.6.sub.row.cfgExport.2",
@@ -2239,7 +2595,9 @@
           "bindingKey": null,
           "actionId": "datalink.conn.row.cfgMenu.6.sub.row.cfgExport.2",
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "datalink.conn.row.cfgMenu.6.sub.row.cfgImport.3",
@@ -2254,7 +2612,9 @@
           "bindingKey": null,
           "actionId": "datalink.conn.row.cfgMenu.6.sub.row.cfgImport.3",
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         }
       ]
     },
@@ -2294,7 +2654,9 @@
           "bindingKey": "page.camera.row.pitchzero.0",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.camera.row.rollCoupleMode.1",
@@ -2313,7 +2675,9 @@
           "bindingKey": "page.camera.row.rollCoupleMode.1",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.camera.row.rollCouple.2",
@@ -2328,7 +2692,9 @@
           "bindingKey": "page.camera.row.rollCouple.2",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.camera.row.bankSign.3",
@@ -2346,7 +2712,9 @@
           "bindingKey": "page.camera.row.bankSign.3",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.camera.row.pitchSign.4",
@@ -2365,7 +2733,9 @@
           "bindingKey": "page.camera.row.pitchSign.4",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.camera.row.pitchSignRedetect.5",
@@ -2380,7 +2750,9 @@
           "bindingKey": null,
           "actionId": "page.camera.row.pitchSignRedetect.5",
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.camera.row.aoaIndexer.6",
@@ -2399,7 +2771,9 @@
           "bindingKey": "page.camera.row.aoaIndexer.6",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.camera.row.bankTrim.7",
@@ -2414,7 +2788,9 @@
           "bindingKey": "page.camera.row.bankTrim.7",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.camera.row.fpmTrim.8",
@@ -2429,7 +2805,9 @@
           "bindingKey": "page.camera.row.fpmTrim.8",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.camera.row.tapeRadar.9",
@@ -2444,7 +2822,9 @@
           "bindingKey": "page.camera.row.tapeRadar.9",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.camera.row.radarAltUnit.10",
@@ -2462,25 +2842,12 @@
           "bindingKey": "page.camera.row.radarAltUnit.10",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
-          "id": "page.camera.row.aimRmb.11",
-          "labelKey": "row.aimRmb",
-          "labelText": null,
-          "kind": "Toggle",
-          "unit": "",
-          "step": 1,
-          "min": -1000000000,
-          "max": 1000000000,
-          "choices": null,
-          "bindingKey": "page.camera.row.aimRmb.11",
-          "actionId": null,
-          "subPageId": null,
-          "enabledWhen": null
-        },
-        {
-          "id": "page.camera.row.source.12",
+          "id": "page.camera.row.source.11",
           "labelKey": "row.source",
           "labelText": null,
           "kind": "ReadOnly",
@@ -2489,13 +2856,15 @@
           "min": -1000000000,
           "max": 1000000000,
           "choices": null,
-          "bindingKey": "page.camera.row.source.12",
+          "bindingKey": "page.camera.row.source.11",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
-          "id": "page.camera.row.keyPitchZero.13",
+          "id": "page.camera.row.keyPitchZero.12",
           "labelKey": "row.keyPitchZero",
           "labelText": null,
           "kind": "KeyBinding",
@@ -2504,13 +2873,15 @@
           "min": -1000000000,
           "max": 1000000000,
           "choices": null,
-          "bindingKey": "page.camera.row.keyPitchZero.13",
+          "bindingKey": "page.camera.row.keyPitchZero.12",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
-          "id": "page.camera.row.keyBankFlip.14",
+          "id": "page.camera.row.keyBankFlip.13",
           "labelKey": "row.keyBankFlip",
           "labelText": null,
           "kind": "KeyBinding",
@@ -2519,13 +2890,15 @@
           "min": -1000000000,
           "max": 1000000000,
           "choices": null,
-          "bindingKey": "page.camera.row.keyBankFlip.14",
+          "bindingKey": "page.camera.row.keyBankFlip.13",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
-          "id": "page.camera.row.keyBodyFixed.15",
+          "id": "page.camera.row.keyBodyFixed.14",
           "labelKey": "row.keyBodyFixed",
           "labelText": null,
           "kind": "KeyBinding",
@@ -2534,10 +2907,29 @@
           "min": -1000000000,
           "max": 1000000000,
           "choices": null,
-          "bindingKey": "page.camera.row.keyBodyFixed.15",
+          "bindingKey": "page.camera.row.keyBodyFixed.14",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
+        },
+        {
+          "id": "page.camera.row.keyBodyFixedHold.15",
+          "labelKey": "row.keyBodyFixedHold",
+          "labelText": null,
+          "kind": "KeyBinding",
+          "unit": "",
+          "step": 1,
+          "min": -1000000000,
+          "max": 1000000000,
+          "choices": null,
+          "bindingKey": "page.camera.row.keyBodyFixedHold.15",
+          "actionId": null,
+          "subPageId": null,
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.camera.row.keyReset.16",
@@ -2552,7 +2944,9 @@
           "bindingKey": "page.camera.row.keyReset.16",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         }
       ]
     },
@@ -2580,7 +2974,9 @@
           "bindingKey": "page.alerts.row.stallAoa.0",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.alerts.row.spaaRange.1",
@@ -2595,7 +2991,9 @@
           "bindingKey": "page.alerts.row.spaaRange.1",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.alerts.row.aoaWarn.2",
@@ -2610,7 +3008,9 @@
           "bindingKey": "page.alerts.row.aoaWarn.2",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.alerts.row.overspeedMach.3",
@@ -2625,7 +3025,9 @@
           "bindingKey": "page.alerts.row.overspeedMach.3",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.alerts.row.overspeedIas.4",
@@ -2640,10 +3042,63 @@
           "bindingKey": "page.alerts.row.overspeedIas.4",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
-          "id": "page.alerts.row.pullUp.5",
+          "id": "page.alerts.row.overspeedLookahead.5",
+          "labelKey": "row.overspeedLookahead",
+          "labelText": null,
+          "kind": "Number",
+          "unit": " s",
+          "step": 0.5,
+          "min": 0,
+          "max": 10,
+          "choices": null,
+          "bindingKey": "page.alerts.row.overspeedLookahead.5",
+          "actionId": null,
+          "subPageId": null,
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
+        },
+        {
+          "id": "page.alerts.row.overspeedMarginIas.6",
+          "labelKey": "row.overspeedMarginIas",
+          "labelText": null,
+          "kind": "Number",
+          "unit": " km/h",
+          "step": 1,
+          "min": 0,
+          "max": 200,
+          "choices": null,
+          "bindingKey": "page.alerts.row.overspeedMarginIas.6",
+          "actionId": null,
+          "subPageId": null,
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
+        },
+        {
+          "id": "page.alerts.row.overspeedMarginMach.7",
+          "labelKey": "row.overspeedMarginMach",
+          "labelText": null,
+          "kind": "Number",
+          "unit": "M",
+          "step": 0.01,
+          "min": 0,
+          "max": 0.5,
+          "choices": null,
+          "bindingKey": "page.alerts.row.overspeedMarginMach.7",
+          "actionId": null,
+          "subPageId": null,
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
+        },
+        {
+          "id": "page.alerts.row.pullUp.8",
           "labelKey": "row.pullUp",
           "labelText": null,
           "kind": "Number",
@@ -2652,13 +3107,15 @@
           "min": 1.5,
           "max": 10,
           "choices": null,
-          "bindingKey": "page.alerts.row.pullUp.5",
+          "bindingKey": "page.alerts.row.pullUp.8",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
-          "id": "page.alerts.row.sinkRate.6",
+          "id": "page.alerts.row.sinkRate.9",
           "labelKey": "row.sinkRate",
           "labelText": null,
           "kind": "Number",
@@ -2667,13 +3124,15 @@
           "min": 5,
           "max": 200,
           "choices": null,
-          "bindingKey": "page.alerts.row.sinkRate.6",
+          "bindingKey": "page.alerts.row.sinkRate.9",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
-          "id": "page.alerts.row.bingo.7",
+          "id": "page.alerts.row.bingo.10",
           "labelKey": "row.bingo",
           "labelText": null,
           "kind": "Number",
@@ -2682,13 +3141,15 @@
           "min": 0,
           "max": 3600,
           "choices": null,
-          "bindingKey": "page.alerts.row.bingo.7",
+          "bindingKey": "page.alerts.row.bingo.10",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
-          "id": "page.alerts.row.afAlert.8",
+          "id": "page.alerts.row.afAlert.11",
           "labelKey": "row.afAlert",
           "labelText": null,
           "kind": "Number",
@@ -2697,13 +3158,15 @@
           "min": 0,
           "max": 100,
           "choices": null,
-          "bindingKey": "page.alerts.row.afAlert.8",
+          "bindingKey": "page.alerts.row.afAlert.11",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
-          "id": "page.alerts.row.edgeMargin.9",
+          "id": "page.alerts.row.edgeMargin.12",
           "labelKey": "row.edgeMargin",
           "labelText": null,
           "kind": "Number",
@@ -2712,10 +3175,12 @@
           "min": 0.01,
           "max": 0.4,
           "choices": null,
-          "bindingKey": "page.alerts.row.edgeMargin.9",
+          "bindingKey": "page.alerts.row.edgeMargin.12",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         }
       ]
     },
@@ -2743,160 +3208,12 @@
           "bindingKey": "page.keys.row.keyShow.0",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
-          "id": "page.keys.row.keyZoom.1",
-          "labelKey": "row.keyZoom",
-          "labelText": null,
-          "kind": "KeyBinding",
-          "unit": "",
-          "step": 1,
-          "min": -1000000000,
-          "max": 1000000000,
-          "choices": null,
-          "bindingKey": "page.keys.row.keyZoom.1",
-          "actionId": null,
-          "subPageId": null,
-          "enabledWhen": null
-        },
-        {
-          "id": "page.keys.row.keyView.2",
-          "labelKey": "row.keyView",
-          "labelText": null,
-          "kind": "KeyBinding",
-          "unit": "",
-          "step": 1,
-          "min": -1000000000,
-          "max": 1000000000,
-          "choices": null,
-          "bindingKey": "page.keys.row.keyView.2",
-          "actionId": null,
-          "subPageId": null,
-          "enabledWhen": null
-        },
-        {
-          "id": "page.keys.row.keyMap.3",
-          "labelKey": "row.keyMap",
-          "labelText": null,
-          "kind": "KeyBinding",
-          "unit": "",
-          "step": 1,
-          "min": -1000000000,
-          "max": 1000000000,
-          "choices": null,
-          "bindingKey": "page.keys.row.keyMap.3",
-          "actionId": null,
-          "subPageId": null,
-          "enabledWhen": null
-        },
-        {
-          "id": "page.keys.row.keyScore.4",
-          "labelKey": "row.keyScore",
-          "labelText": null,
-          "kind": "KeyBinding",
-          "unit": "",
-          "step": 1,
-          "min": -1000000000,
-          "max": 1000000000,
-          "choices": null,
-          "bindingKey": "page.keys.row.keyScore.4",
-          "actionId": null,
-          "subPageId": null,
-          "enabledWhen": null
-        },
-        {
-          "id": "page.keys.row.keyBrake.5",
-          "labelKey": "row.keyBrake",
-          "labelText": null,
-          "kind": "KeyBinding",
-          "unit": "",
-          "step": 1,
-          "min": -1000000000,
-          "max": 1000000000,
-          "choices": null,
-          "bindingKey": "page.keys.row.keyBrake.5",
-          "actionId": null,
-          "subPageId": null,
-          "enabledWhen": null
-        },
-        {
-          "id": "page.keys.row.keySave.6",
-          "labelKey": "row.keySave",
-          "labelText": null,
-          "kind": "KeyBinding",
-          "unit": "",
-          "step": 1,
-          "min": -1000000000,
-          "max": 1000000000,
-          "choices": null,
-          "bindingKey": "page.keys.row.keySave.6",
-          "actionId": null,
-          "subPageId": null,
-          "enabledWhen": null
-        },
-        {
-          "id": "page.keys.row.keyHole.7",
-          "labelKey": "row.keyHole",
-          "labelText": null,
-          "kind": "KeyBinding",
-          "unit": "",
-          "step": 1,
-          "min": -1000000000,
-          "max": 1000000000,
-          "choices": null,
-          "bindingKey": "page.keys.row.keyHole.7",
-          "actionId": null,
-          "subPageId": null,
-          "enabledWhen": null
-        },
-        {
-          "id": "page.keys.row.keySettings.8",
-          "labelKey": "row.keySettings",
-          "labelText": null,
-          "kind": "KeyBinding",
-          "unit": "",
-          "step": 1,
-          "min": -1000000000,
-          "max": 1000000000,
-          "choices": null,
-          "bindingKey": "page.keys.row.keySettings.8",
-          "actionId": null,
-          "subPageId": null,
-          "enabledWhen": null
-        },
-        {
-          "id": "page.keys.row.keyFormation.9",
-          "labelKey": "row.keyFormation",
-          "labelText": null,
-          "kind": "KeyBinding",
-          "unit": "",
-          "step": 1,
-          "min": -1000000000,
-          "max": 1000000000,
-          "choices": null,
-          "bindingKey": "page.keys.row.keyFormation.9",
-          "actionId": null,
-          "subPageId": null,
-          "enabledWhen": null
-        },
-        {
-          "id": "page.keys.row.keyExit.10",
-          "labelKey": "row.keyExit",
-          "labelText": null,
-          "kind": "KeyBinding",
-          "unit": "",
-          "step": 1,
-          "min": -1000000000,
-          "max": 1000000000,
-          "choices": null,
-          "bindingKey": "page.keys.row.keyExit.10",
-          "actionId": null,
-          "subPageId": null,
-          "enabledWhen": null
-        },
-        {
-          "id": "page.keys.row.keyHoldHide.11",
+          "id": "page.keys.row.keyHoldHide.1",
           "labelKey": "row.keyHoldHide",
           "labelText": null,
           "kind": "KeyBinding",
@@ -2905,13 +3222,270 @@
           "min": -1000000000,
           "max": 1000000000,
           "choices": null,
-          "bindingKey": "page.keys.row.keyHoldHide.11",
+          "bindingKey": "page.keys.row.keyHoldHide.1",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
-          "id": "page.keys.row.keySeeker.12",
+          "id": "page.keys.row.keyZoom.2",
+          "labelKey": "row.keyZoom",
+          "labelText": null,
+          "kind": "KeyBinding",
+          "unit": "",
+          "step": 1,
+          "min": -1000000000,
+          "max": 1000000000,
+          "choices": null,
+          "bindingKey": "page.keys.row.keyZoom.2",
+          "actionId": null,
+          "subPageId": null,
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
+        },
+        {
+          "id": "page.keys.row.keyAimHold.3",
+          "labelKey": "row.keyAimHold",
+          "labelText": null,
+          "kind": "KeyBinding",
+          "unit": "",
+          "step": 1,
+          "min": -1000000000,
+          "max": 1000000000,
+          "choices": null,
+          "bindingKey": "page.keys.row.keyAimHold.3",
+          "actionId": null,
+          "subPageId": null,
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
+        },
+        {
+          "id": "page.keys.row.keyMapToggle.4",
+          "labelKey": "row.keyMapToggle",
+          "labelText": null,
+          "kind": "KeyBinding",
+          "unit": "",
+          "step": 1,
+          "min": -1000000000,
+          "max": 1000000000,
+          "choices": null,
+          "bindingKey": "page.keys.row.keyMapToggle.4",
+          "actionId": null,
+          "subPageId": null,
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
+        },
+        {
+          "id": "page.keys.row.keyMap.5",
+          "labelKey": "row.keyMap",
+          "labelText": null,
+          "kind": "KeyBinding",
+          "unit": "",
+          "step": 1,
+          "min": -1000000000,
+          "max": 1000000000,
+          "choices": null,
+          "bindingKey": "page.keys.row.keyMap.5",
+          "actionId": null,
+          "subPageId": null,
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
+        },
+        {
+          "id": "page.keys.row.keyScore.6",
+          "labelKey": "row.keyScore",
+          "labelText": null,
+          "kind": "KeyBinding",
+          "unit": "",
+          "step": 1,
+          "min": -1000000000,
+          "max": 1000000000,
+          "choices": null,
+          "bindingKey": "page.keys.row.keyScore.6",
+          "actionId": null,
+          "subPageId": null,
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
+        },
+        {
+          "id": "page.keys.row.keyScoreHold.7",
+          "labelKey": "row.keyScoreHold",
+          "labelText": null,
+          "kind": "KeyBinding",
+          "unit": "",
+          "step": 1,
+          "min": -1000000000,
+          "max": 1000000000,
+          "choices": null,
+          "bindingKey": "page.keys.row.keyScoreHold.7",
+          "actionId": null,
+          "subPageId": null,
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
+        },
+        {
+          "id": "page.keys.row.keyBodyFixed.8",
+          "labelKey": "row.keyBodyFixed",
+          "labelText": null,
+          "kind": "KeyBinding",
+          "unit": "",
+          "step": 1,
+          "min": -1000000000,
+          "max": 1000000000,
+          "choices": null,
+          "bindingKey": "page.keys.row.keyBodyFixed.8",
+          "actionId": null,
+          "subPageId": null,
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
+        },
+        {
+          "id": "page.keys.row.keyBodyFixedHold.9",
+          "labelKey": "row.keyBodyFixedHold",
+          "labelText": null,
+          "kind": "KeyBinding",
+          "unit": "",
+          "step": 1,
+          "min": -1000000000,
+          "max": 1000000000,
+          "choices": null,
+          "bindingKey": "page.keys.row.keyBodyFixedHold.9",
+          "actionId": null,
+          "subPageId": null,
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
+        },
+        {
+          "id": "page.keys.row.keyView.10",
+          "labelKey": "row.keyView",
+          "labelText": null,
+          "kind": "KeyBinding",
+          "unit": "",
+          "step": 1,
+          "min": -1000000000,
+          "max": 1000000000,
+          "choices": null,
+          "bindingKey": "page.keys.row.keyView.10",
+          "actionId": null,
+          "subPageId": null,
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
+        },
+        {
+          "id": "page.keys.row.keyBrake.11",
+          "labelKey": "row.keyBrake",
+          "labelText": null,
+          "kind": "KeyBinding",
+          "unit": "",
+          "step": 1,
+          "min": -1000000000,
+          "max": 1000000000,
+          "choices": null,
+          "bindingKey": "page.keys.row.keyBrake.11",
+          "actionId": null,
+          "subPageId": null,
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
+        },
+        {
+          "id": "page.keys.row.keySave.12",
+          "labelKey": "row.keySave",
+          "labelText": null,
+          "kind": "KeyBinding",
+          "unit": "",
+          "step": 1,
+          "min": -1000000000,
+          "max": 1000000000,
+          "choices": null,
+          "bindingKey": "page.keys.row.keySave.12",
+          "actionId": null,
+          "subPageId": null,
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
+        },
+        {
+          "id": "page.keys.row.keyHole.13",
+          "labelKey": "row.keyHole",
+          "labelText": null,
+          "kind": "KeyBinding",
+          "unit": "",
+          "step": 1,
+          "min": -1000000000,
+          "max": 1000000000,
+          "choices": null,
+          "bindingKey": "page.keys.row.keyHole.13",
+          "actionId": null,
+          "subPageId": null,
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
+        },
+        {
+          "id": "page.keys.row.keySettings.14",
+          "labelKey": "row.keySettings",
+          "labelText": null,
+          "kind": "KeyBinding",
+          "unit": "",
+          "step": 1,
+          "min": -1000000000,
+          "max": 1000000000,
+          "choices": null,
+          "bindingKey": "page.keys.row.keySettings.14",
+          "actionId": null,
+          "subPageId": null,
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
+        },
+        {
+          "id": "page.keys.row.keyFormation.15",
+          "labelKey": "row.keyFormation",
+          "labelText": null,
+          "kind": "KeyBinding",
+          "unit": "",
+          "step": 1,
+          "min": -1000000000,
+          "max": 1000000000,
+          "choices": null,
+          "bindingKey": "page.keys.row.keyFormation.15",
+          "actionId": null,
+          "subPageId": null,
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
+        },
+        {
+          "id": "page.keys.row.keyExit.16",
+          "labelKey": "row.keyExit",
+          "labelText": null,
+          "kind": "KeyBinding",
+          "unit": "",
+          "step": 1,
+          "min": -1000000000,
+          "max": 1000000000,
+          "choices": null,
+          "bindingKey": "page.keys.row.keyExit.16",
+          "actionId": null,
+          "subPageId": null,
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
+        },
+        {
+          "id": "page.keys.row.keySeeker.17",
           "labelKey": "row.keySeeker",
           "labelText": null,
           "kind": "KeyBinding",
@@ -2920,13 +3494,15 @@
           "min": -1000000000,
           "max": 1000000000,
           "choices": null,
-          "bindingKey": "page.keys.row.keySeeker.12",
+          "bindingKey": "page.keys.row.keySeeker.17",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
-          "id": "page.keys.row.keyPod.13",
+          "id": "page.keys.row.keyPod.18",
           "labelKey": "row.keyPod",
           "labelText": null,
           "kind": "KeyBinding",
@@ -2935,13 +3511,15 @@
           "min": -1000000000,
           "max": 1000000000,
           "choices": null,
-          "bindingKey": "page.keys.row.keyPod.13",
+          "bindingKey": "page.keys.row.keyPod.18",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
-          "id": "page.keys.row.keyTps.14",
+          "id": "page.keys.row.keyTps.19",
           "labelKey": "row.keyTps",
           "labelText": null,
           "kind": "KeyBinding",
@@ -2950,13 +3528,15 @@
           "min": -1000000000,
           "max": 1000000000,
           "choices": null,
-          "bindingKey": "page.keys.row.keyTps.14",
+          "bindingKey": "page.keys.row.keyTps.19",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
-          "id": "page.keys.row.keySeekerToggle.15",
+          "id": "page.keys.row.keySeekerToggle.20",
           "labelKey": "row.keySeekerToggle",
           "labelText": null,
           "kind": "KeyBinding",
@@ -2965,13 +3545,15 @@
           "min": -1000000000,
           "max": 1000000000,
           "choices": null,
-          "bindingKey": "page.keys.row.keySeekerToggle.15",
+          "bindingKey": "page.keys.row.keySeekerToggle.20",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
-          "id": "page.keys.row.keyManLoop.16",
+          "id": "page.keys.row.keyManLoop.21",
           "labelKey": "row.keyManLoop",
           "labelText": null,
           "kind": "KeyBinding",
@@ -2980,13 +3562,15 @@
           "min": -1000000000,
           "max": 1000000000,
           "choices": null,
-          "bindingKey": "page.keys.row.keyManLoop.16",
+          "bindingKey": "page.keys.row.keyManLoop.21",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
-          "id": "page.keys.row.keyManLoopHeli.17",
+          "id": "page.keys.row.keyManLoopHeli.22",
           "labelKey": "row.keyManLoopHeli",
           "labelText": null,
           "kind": "KeyBinding",
@@ -2995,13 +3579,15 @@
           "min": -1000000000,
           "max": 1000000000,
           "choices": null,
-          "bindingKey": "page.keys.row.keyManLoopHeli.17",
+          "bindingKey": "page.keys.row.keyManLoopHeli.22",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
-          "id": "page.keys.row.keyAoaCheck.18",
+          "id": "page.keys.row.keyAoaCheck.23",
           "labelKey": "row.keyAoaCheck",
           "labelText": null,
           "kind": "KeyBinding",
@@ -3010,13 +3596,15 @@
           "min": -1000000000,
           "max": 1000000000,
           "choices": null,
-          "bindingKey": "page.keys.row.keyAoaCheck.18",
+          "bindingKey": "page.keys.row.keyAoaCheck.23",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
-          "id": "page.keys.row.keyHideReset.19",
+          "id": "page.keys.row.keyHideReset.24",
           "labelKey": "row.keyHideReset",
           "labelText": null,
           "kind": "KeyBinding",
@@ -3025,58 +3613,83 @@
           "min": -1000000000,
           "max": 1000000000,
           "choices": null,
-          "bindingKey": "page.keys.row.keyHideReset.19",
+          "bindingKey": "page.keys.row.keyHideReset.24",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
-          "id": "page.keys.row.keyFix1.20",
-          "labelKey": "row.keyFix1",
+          "id": "page.keys.row.keyLayoutUp.25",
+          "labelKey": "row.keyLayoutUp",
           "labelText": null,
-          "kind": "ReadOnly",
+          "kind": "KeyBinding",
           "unit": "",
           "step": 1,
           "min": -1000000000,
           "max": 1000000000,
           "choices": null,
-          "bindingKey": "page.keys.row.keyFix1.20",
+          "bindingKey": "page.keys.row.keyLayoutUp.25",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
-          "id": "page.keys.row.keyFix2.21",
-          "labelKey": "row.keyFix2",
+          "id": "page.keys.row.keyLayoutDown.26",
+          "labelKey": "row.keyLayoutDown",
           "labelText": null,
-          "kind": "ReadOnly",
+          "kind": "KeyBinding",
           "unit": "",
           "step": 1,
           "min": -1000000000,
           "max": 1000000000,
           "choices": null,
-          "bindingKey": "page.keys.row.keyFix2.21",
+          "bindingKey": "page.keys.row.keyLayoutDown.26",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
-          "id": "page.keys.row.keyFix3.22",
-          "labelKey": "row.keyFix3",
+          "id": "page.keys.row.keyFovNarrow.27",
+          "labelKey": "row.keyFovNarrow",
           "labelText": null,
-          "kind": "ReadOnly",
+          "kind": "KeyBinding",
           "unit": "",
           "step": 1,
           "min": -1000000000,
           "max": 1000000000,
           "choices": null,
-          "bindingKey": "page.keys.row.keyFix3.22",
+          "bindingKey": "page.keys.row.keyFovNarrow.27",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
-          "id": "page.keys.row.importWt.23",
+          "id": "page.keys.row.keyFovWide.28",
+          "labelKey": "row.keyFovWide",
+          "labelText": null,
+          "kind": "KeyBinding",
+          "unit": "",
+          "step": 1,
+          "min": -1000000000,
+          "max": 1000000000,
+          "choices": null,
+          "bindingKey": "page.keys.row.keyFovWide.28",
+          "actionId": null,
+          "subPageId": null,
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
+        },
+        {
+          "id": "page.keys.row.importWt.29",
           "labelKey": "row.importWt",
           "labelText": null,
           "kind": "Action",
@@ -3086,9 +3699,11 @@
           "max": 1000000000,
           "choices": null,
           "bindingKey": null,
-          "actionId": "page.keys.row.importWt.23",
+          "actionId": "page.keys.row.importWt.29",
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         }
       ]
     },
@@ -3116,7 +3731,9 @@
           "bindingKey": "page.panel.row.inkColor.0",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.panel.row.accentColor.1",
@@ -3131,7 +3748,9 @@
           "bindingKey": "page.panel.row.accentColor.1",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.panel.row.realisticKeys.2",
@@ -3146,7 +3765,9 @@
           "bindingKey": "page.panel.row.realisticKeys.2",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.panel.row.mfdScale.3",
@@ -3167,7 +3788,9 @@
           "bindingKey": "page.panel.row.mfdScale.3",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.panel.row.mfdCompact.4",
@@ -3182,7 +3805,9 @@
           "bindingKey": "page.panel.row.mfdCompact.4",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.panel.lang.panel.5",
@@ -3200,7 +3825,9 @@
           "bindingKey": "page.panel.lang.panel.5",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.panel.lang.screen.6",
@@ -3218,7 +3845,9 @@
           "bindingKey": "page.panel.lang.screen.6",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.panel.lang.alerts.7",
@@ -3236,7 +3865,9 @@
           "bindingKey": "page.panel.lang.alerts.7",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.panel.lang.follow.8",
@@ -3251,7 +3882,9 @@
           "bindingKey": "page.panel.lang.follow.8",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.panel.lang.reset.9",
@@ -3266,7 +3899,9 @@
           "bindingKey": null,
           "actionId": "page.panel.lang.reset.9",
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         }
       ]
     },
@@ -3330,7 +3965,9 @@
           "bindingKey": null,
           "actionId": "page.diag.row.dlStatusMenu.0",
           "subPageId": "page.diag.row.dlStatusMenu.0.sub",
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.diag.row.diagState.1",
@@ -3345,7 +3982,9 @@
           "bindingKey": "page.diag.row.diagState.1",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.diag.row.diagInd.2",
@@ -3360,7 +3999,9 @@
           "bindingKey": "page.diag.row.diagInd.2",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.diag.row.diagMap.3",
@@ -3375,7 +4016,9 @@
           "bindingKey": "page.diag.row.diagMap.3",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.diag.row.diagInfo.4",
@@ -3390,7 +4033,9 @@
           "bindingKey": "page.diag.row.diagInfo.4",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.diag.row.version.5",
@@ -3405,7 +4050,9 @@
           "bindingKey": "page.diag.row.version.5",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.diag.row.mapFlip.6",
@@ -3420,7 +4067,9 @@
           "bindingKey": "page.diag.row.mapFlip.6",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.diag.row.stallMem.7",
@@ -3435,7 +4084,9 @@
           "bindingKey": "page.diag.row.stallMem.7",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.diag.row.pitchMem.8",
@@ -3450,7 +4101,9 @@
           "bindingKey": "page.diag.row.pitchMem.8",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.diag.row.dupKeys.9",
@@ -3465,7 +4118,9 @@
           "bindingKey": "page.diag.row.dupKeys.9",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.diag.row.debugShowAll.10",
@@ -3480,7 +4135,9 @@
           "bindingKey": "page.diag.row.debugShowAll.10",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.diag.row.copyDiag.11",
@@ -3495,7 +4152,9 @@
           "bindingKey": null,
           "actionId": "page.diag.row.copyDiag.11",
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.diag.row.update.12",
@@ -3510,7 +4169,9 @@
           "bindingKey": "page.diag.row.update.12",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.diag.row.checkUpdate.13",
@@ -3525,7 +4186,9 @@
           "bindingKey": null,
           "actionId": "page.diag.row.checkUpdate.13",
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.diag.row.recEnabled.14",
@@ -3540,7 +4203,9 @@
           "bindingKey": "page.diag.row.recEnabled.14",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.diag.row.recKeep.15",
@@ -3555,7 +4220,9 @@
           "bindingKey": "page.diag.row.recKeep.15",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         }
       ]
     },
@@ -3583,7 +4250,9 @@
           "bindingKey": "page.diag.row.dlStatusMenu.0.sub.row.apiHealth.0",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.diag.row.dlStatusMenu.0.sub.row.dataLinkRole.1",
@@ -3598,7 +4267,9 @@
           "bindingKey": "page.diag.row.dlStatusMenu.0.sub.row.dataLinkRole.1",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.diag.row.dlStatusMenu.0.sub.row.dataLinkState.2",
@@ -3613,7 +4284,9 @@
           "bindingKey": "page.diag.row.dlStatusMenu.0.sub.row.dataLinkState.2",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.diag.row.dlStatusMenu.0.sub.row.dataLinkNodes.3",
@@ -3628,7 +4301,9 @@
           "bindingKey": "page.diag.row.dlStatusMenu.0.sub.row.dataLinkNodes.3",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.diag.row.dlStatusMenu.0.sub.row.dataLinkTeam.4",
@@ -3643,7 +4318,9 @@
           "bindingKey": "page.diag.row.dlStatusMenu.0.sub.row.dataLinkTeam.4",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.diag.row.dlStatusMenu.0.sub.row.dataLinkWings.5",
@@ -3658,7 +4335,9 @@
           "bindingKey": "page.diag.row.dlStatusMenu.0.sub.row.dataLinkWings.5",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.diag.row.dlStatusMenu.0.sub.row.dataLinkPort.6",
@@ -3673,7 +4352,9 @@
           "bindingKey": "page.diag.row.dlStatusMenu.0.sub.row.dataLinkPort.6",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "page.diag.row.dlStatusMenu.0.sub.row.dataLinkDesc.7",
@@ -3688,7 +4369,9 @@
           "bindingKey": "page.diag.row.dlStatusMenu.0.sub.row.dataLinkDesc.7",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         }
       ]
     },
@@ -3716,7 +4399,9 @@
           "bindingKey": "engine.row.engineFormation.0",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "engine.row.engineTapes.1",
@@ -3731,7 +4416,9 @@
           "bindingKey": "engine.row.engineTapes.1",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "engine.row.engineData.2",
@@ -3746,7 +4433,9 @@
           "bindingKey": "engine.row.engineData.2",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "engine.row.engineNavigation.3",
@@ -3761,7 +4450,9 @@
           "bindingKey": "engine.row.engineNavigation.3",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "engine.row.engineAlerts.4",
@@ -3776,7 +4467,9 @@
           "bindingKey": "engine.row.engineAlerts.4",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "engine.row.engineCustom.5",
@@ -3791,7 +4484,9 @@
           "bindingKey": "engine.row.engineCustom.5",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "engine.row.engineState.6",
@@ -3806,7 +4501,9 @@
           "bindingKey": "engine.row.engineState.6",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         },
         {
           "id": "engine.row.engineFile.7",
@@ -3821,7 +4518,9 @@
           "bindingKey": "engine.row.engineFile.7",
           "actionId": null,
           "subPageId": null,
-          "enabledWhen": null
+          "enabledWhen": null,
+          "controlId": null,
+          "views": null
         }
       ]
     }

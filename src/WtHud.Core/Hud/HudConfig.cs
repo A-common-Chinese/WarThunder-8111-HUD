@@ -77,12 +77,21 @@ public sealed class HudConfig
 
     // ---- key bindings (passthrough polling, the game still gets every key) ----
     [JsonPropertyName("viewKey")] public string ViewKey { get; set; } = "V";
+    /// <summary>瞄准布局 · 开关键位：按一下锁存/取消（默认 Z）。</summary>
     [JsonPropertyName("zoomKey")] public string ZoomKey { get; set; } = "Z";
+    /// <summary>瞄准布局 · 长按键位：按住进入瞄准布局，松开恢复（默认鼠标右键）。</summary>
+    [JsonPropertyName("aimHoldKey")] public string AimHoldKey { get; set; } = "MOUSE2";
     [JsonPropertyName("updateCheckOnStartup")] public bool UpdateCheckOnStartup { get; set; } = true;
     [JsonPropertyName("updateChannel")] public string UpdateChannel { get; set; } = "stable";
     [JsonPropertyName("updateSkippedVersion")] public string? UpdateSkippedVersion { get; set; }
+    /// <summary>战术地图 · 开关键位（默认空：按一下锁定打开/再按关闭）。</summary>
+    [JsonPropertyName("mapToggleKey")] public string MapToggleKey { get; set; } = "";
+    /// <summary>战术地图 · 长按键位（默认 M：按住时隐藏 HUD / 显示地图）。</summary>
     [JsonPropertyName("mapKey")] public string MapKey { get; set; } = "M";
+    /// <summary>记分板 · 开关键位（默认 TAB：按一下切换）。</summary>
     [JsonPropertyName("scoreboardKey")] public string ScoreboardKey { get; set; } = "TAB";
+    /// <summary>记分板 · 长按键位（默认空：按住时隐藏 HUD）。</summary>
+    [JsonPropertyName("scoreboardHoldKey")] public string ScoreboardHoldKey { get; set; } = "";
 
     /// <summary>Settings dialog key.</summary>
     [JsonPropertyName("settingsKey")] public string SettingsKey { get; set; } = "F1";
@@ -92,6 +101,8 @@ public sealed class HudConfig
     [JsonPropertyName("bankFlipKey")] public string BankFlipKey { get; set; } = "F8";
     /// <summary>Body-fixed mode key.</summary>
     [JsonPropertyName("bodyFixedKey")] public string BodyFixedKey { get; set; } = "F9";
+    /// <summary>纯机体固连 · 长按键位（默认空：按住强制固连）。</summary>
+    [JsonPropertyName("bodyFixedHoldKey")] public string BodyFixedHoldKey { get; set; } = "";
     /// <summary>Show / hide HUD key.</summary>
     [JsonPropertyName("showKey")] public string ShowKey { get; set; } = "F10";
     /// <summary>Exit key (press twice within 0.7 s).</summary>
@@ -100,6 +111,15 @@ public sealed class HudConfig
     [JsonPropertyName("saveKey")] public string SaveKey { get; set; } = "CTRL+F12";   // plain F12 is taken by Steam screenshots
     /// <summary>Cursor-hole cycle key.</summary>
     [JsonPropertyName("cursorHoleKey")] public string CursorHoleKey { get; set; } = "CTRL+ALT+H";
+
+    /// <summary>HUD 整体上移 0.5°（原固定 Ctrl+Alt+↑）。</summary>
+    [JsonPropertyName("layoutUpKey")] public string LayoutUpKey { get; set; } = "CTRL+ALT+UP";
+    /// <summary>HUD 整体下移 0.5°（原固定 Ctrl+Alt+↓）。</summary>
+    [JsonPropertyName("layoutDownKey")] public string LayoutDownKey { get; set; } = "CTRL+ALT+DOWN";
+    /// <summary>视场角 −1° / 符号放大（原固定 Ctrl+Alt+PgUp）。</summary>
+    [JsonPropertyName("fovNarrowKey")] public string FovNarrowKey { get; set; } = "CTRL+ALT+PGUP";
+    /// <summary>视场角 +1° / 符号缩小（原固定 Ctrl+Alt+PgDn）。</summary>
+    [JsonPropertyName("fovWideKey")] public string FovWideKey { get; set; } = "CTRL+ALT+PGDN";
 
     /// <summary>Custom key: reset every internal hide state (view / map / scoreboard / hold, default F5).</summary>
     [JsonPropertyName("resetKey")] public string ResetKey { get; set; } = "F5";
@@ -575,7 +595,9 @@ public sealed class HudConfig
         return list;
     }
 
-    /// <summary>Hold the right mouse button to enter the aiming layout.</summary>
+    /// <summary>Legacy 0.x/early-1.0 bool: hold right mouse to enter the aiming layout.
+    /// Migrated once to <see cref="AimHoldKey"/> (true → MOUSE2, false → unbound); runtime now
+    /// reads AimHoldKey only. Kept so old configs/buses can be migrated without losing intent.</summary>
     [JsonPropertyName("aimOnRightMouse")] public bool AimOnRightMouse { get; set; } = true;
 
     /// <summary>

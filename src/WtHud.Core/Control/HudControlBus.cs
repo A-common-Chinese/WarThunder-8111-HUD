@@ -129,6 +129,7 @@ public static class HudControlBus
                 Normalize(bus);
                 ApplyOfficialLayout(bus);
                 bool dirty = ApplyRevisedDefaults(bus);
+                dirty |= ApplyKeyBindingMigrations(bus);
                 // Existing buses migrated before newer HudConfig fields (e.g. viewThirdEnabled /
                 // hideInThird) were added: create the missing config controls from current values
                 // so MFD toggles persist and BuildConfig sees them on the next load.
@@ -148,6 +149,7 @@ public static class HudControlBus
         var migrated = Migrate(dataDir, out var hadOld);
         ApplyOfficialLayout(migrated);
         ApplyRevisedDefaults(migrated);
+        ApplyKeyBindingMigrations(migrated);
         SyncFromConfig(migrated, BuildConfig(migrated));
         lock (Gate) { _cache = migrated; _cacheDir = dataDir; _cacheStamp = ""; }
         if (hadOld || File.Exists(path))
@@ -200,6 +202,26 @@ public static class HudControlBus
         RevNumber("cursor_hole_half_px", "cursorHoleHalfPx", 16, 8);
         RevBool("hide_in_cockpit", "hideInCockpit", false, true);
         return changed;
+    }
+
+    /// <summary>
+    /// One-time keybinding migrations.  1.0.0 turned the hard-coded "hold right mouse = aiming
+    /// layout" bool into the configurable <c>AimHoldKey</c> slot:
+    /// <c>aimOnRightMouse=true</c> → MOUSE2, <c>false</c> → explicitly unbound ("").  Only runs
+    /// while the new control is absent, so a later deliberate clear is never overwritten.
+    /// </summary>
+    private static bool ApplyKeyBindingMigrations(HudBusFile bus)
+    {
+        if (bus.Controls.ContainsKey("aim_hold_key")) return false;
+        bool rmb = true;
+        if (bus.Settings is not null
+            && bus.Settings.TryGetPropertyValue("aimOnRightMouse", out var node)
+            && node is JsonValue jv && jv.TryGetValue<bool>(out var b))
+            rmb = b;
+        if (rmb) return false;          // SyncFromConfig adds aim_hold_key = "MOUSE2"
+        var cfg = BuildConfig(bus);
+        cfg.AimHoldKey = "";
+        return SyncFromConfig(bus, cfg);
     }
 
     public static void Save(HudBusFile bus, string? dataDir = null)

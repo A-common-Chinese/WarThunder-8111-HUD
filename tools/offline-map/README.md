@@ -57,7 +57,7 @@
 - **D 手动兜底**：
   - **增量 MFD「地形地图 → 选择地图」**：`自动识别（按已学指纹）` + 已转换地图列表；选择写入 `hud-variables.json` 的 `terrain_map`；`OfflineMap` 在变量存在时以它为准（`source=mfd-menu`）。恢复自动识别 = `auto`。
   - `data\offline-map.json` 的 `"map"`：`"auto"` 或显式 id；仅在 MFD `terrain_map` 变量不存在时作为兜底；运行中改文件即时生效；
-  - 游戏内 **Ctrl+Alt+M**：`auto → 缓存图（按 id 排序）→ auto` 循环，同时写 `offline-map.json` 与 `hud-variables.json`，与 MFD 菜单同步；
+  - 游戏内 **Ctrl+Alt+M**（可在增量 MFD「地形地图 → 离线地图快捷键」改键/清空，默认 `Ctrl+Alt+M`）：`auto → 缓存图（按 id 排序）→ auto` 循环，同时写 `offline-map.json` 与 `hud-variables.json`，与 MFD 菜单同步；有效热键优先级：MFD 变量 `offline_map_hotkey`（存在即权威；空/`none`/`off` = 禁用）→ `offline-map.json.hotkey`（变量不存在时兜底）；每轮重新读取，热键变化会实时重建 `HotkeyWatcher`；
   - `--map <id|auto>` / 环境变量 `WTHUD_TERRAIN_MAP` 固定本进程地图（最高优先级，忽略菜单/配置/热键）；
   - 选中的显式图会**记住**为该指纹的映射；切回 `auto` 会清除当前指纹的手动弹绑定（重新学习）。
 - 换图/未缓存/转换中/8111 不在对局时，`agl-feed.json` 都是 `valid:false` → WtHud 的 `AglFeedReader`
@@ -76,7 +76,7 @@
 }
 ```
 
-`{map} {pool} {terrain} {data} {game}` 会被替换；`hotkey` 支持 Ctrl/Alt/Shift + A-Z/0-9/F1-F12，空/`none` 关闭。
+`{map} {pool} {terrain} {data} {game}` 会被替换；`hotkey` 支持 Ctrl/Alt/Shift/Win + A-Z/0-9/F1-F12、方向键、PgUp/PgDn、Space/Tab/Enter/Esc、OEM 符号、NUM0-9 与 MOUSE1-5（鼠标键与 HUD 捕获页一致）；空/`none`/`off` 关闭。MFD 写入的 `offline_map_hotkey` 变量存在时优先于本字段。
 `--no-convert` / `--no-hotkey` 可临时关闭。旧配置只有 `{"map":"air_afghan"}` 仍兼容（=手动固定）。
 **当前验证水平**：指纹学习/首次未知→invalid、手动选图绑定→valid、`auto` 走 learned-signature、模拟对局结束学指纹均已在
 隔离 stub API + 临时地形池上实测；**真实对局的每张图仍需你首次跑一遍以学习指纹**（之前 6 张图的旧指纹数据库
@@ -156,5 +156,6 @@ dotnet publish tools\offline-map\WtHud.OfflineMap.csproj -c Release -r win-x64 -
 ```
 
 本目录不是 `WtHud.sln` 的成员；`scripts\build-release.ps1` 不会自动打包它（由下一版的可选模块发布步骤单独 zip，与本体包并列）。
+- **离线地图快捷键进增量 MFD（1.0.0）**：地形 MFD「地形地图」页 `离线地图快捷键` 行（KeyBinding，写 `hud-variables.json.offline_map_hotkey`）；默认 `Ctrl+Alt+M`；清空=禁用；运行中改键实时生效（日志 `manual map override hotkey: ... from hud-variables.json offline_map_hotkey`）。`--no-hotkey` / `--map` 仍最高优先级。
 - **手动选择保护（2026-12-26）**：若当前 live 布局已属于另一张已学地图，手动 `terrain_map` / `offline-map.json map` 选择**不会被记住**（日志 `manual map 'X' NOT remembered: current layout matches learned map 'Y'`），避免旧手动覆盖留在另一张图时把新图指纹污染到旧 map（曾导致切图后 auto 误选 air_afghan）；请选 `air_grand_canyon` 或恢复自动识别。布局未知时仍允许手动教学新图/新模式。
 - **低空噪声保护（2026-12-26）**：`ValidateSample` 对 `-30 m` 以内的负 AGL 容差（仅明显错图才拒绝），写入 feed 时 AGL clamp 到 ≥0；自动重评只在同一 map **连续 3 次 INVALID 且 ≥0.5 s** 时才清除绑定（单次只记 `suspect sample n/3`），避免跑道/低空 -0.1 m 的栅格噪声误删合法指纹。

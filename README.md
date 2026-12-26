@@ -419,7 +419,7 @@ MCP 本身**不调用模型、不保存 API Key、不联网**；多模态识别�
   动态阈值 `VNE − IAS 加速度×t − Δv`、`MNE − Mach 加速度×t − Δm`（t 默认 5 s，Δv=15 km/h，Δm=0.02），
   固定兜底是 `airframes.json` 的 `overspeedIas/overspeedMach`（绝对 km/h / Mach；0 回退全局 `overspeedKmh/overspeedMach`），
   四路任一先到即告警；座舱 8111 `vne` 是 VNE 最高优先级（压过手填/拉取表），MNE 独立不反推
-- **失速**：闪烁 `STALL`（琥珀=预失速，红=失速）。判定优先用**按机型校准值**（飞行中按 `Ctrl+Alt+S` 记录临界迎角），
+- **失速**：闪烁 `STALL`（琥珀=预失速，红=失速）。判定优先用**按机型阈值**（`stallAoaByVehicle`），
   其次用座舱迎角指示灯（200 ms 防抖 + 0.85 回差，避免拉杆瞬间误闪），最后用通用阈值；且要求机翼卸载（Ny < 2.5）才告警
 - **A-10 家族减速板**：A-10 使用副翼分裂式（deceleron）减速板，遥测值随滚转抖动，
   因此改为**按减速板键切换**常亮 `AIR BRAKE`（键位可在 F1 设置，或从战雷 `.blk` 导入）
@@ -430,7 +430,7 @@ MCP 本身**不调用模型、不保存 API Key、不联网**；多模态识别�
 
 - **Z 瞄准布局**：数据带外推、俯仰梯下移、数值区下沉、航向带置顶、坡度圆弧放大，**0.28 s 平滑过渡**
 - **视角感知**：座舱内自动隐藏 HUD（机头视角可选），`V` 键计数视图切换
-- **地图 / 计分板按住时隐藏 HUD**
+- **地图 / 计分板 / 纯机体固连 / 瞄准**：每个有状态动作都有「开关键位（按一下切换）」和「长按键位（按住生效、松开恢复）」，可分别绑定/清空；地图默认 M（长按），记分板默认 TAB（开关），机体固连默认 F9（开关），瞄准默认 Z（开关）+ 鼠标右键（长按）
 - **地面也显示数据类符号**（姿态类自动淡出，避免地面 AoA/AoS 噪声）
 - **光标洞可调**：`Ctrl+Alt+H` 循环 0/32/48/64/80/112/140 px（默认 32 px），
   越小越不会遮挡飞行矢量；配合光标看门狗自动清理残留箭头
@@ -486,39 +486,44 @@ MCP 本身**不调用模型、不保存 API Key、不联网**；多模态识别�
 
 ## 快捷键
 
-除下面三个固定组合外，**其余键位都可以在 F1 设置面板里逐项自定义**（支持 `CTRL+N`、`SHIFT+TAB`、`ALT+F1` 这类组合键）。
+**全部键位都可以在 F1 设置面板里自定义**（支持 `CTRL+N`、`SHIFT+TAB`、`ALT+F1` 这类组合键，也支持鼠标键）。原固定组合 `Ctrl+Alt+↑/↓`、`Ctrl+Alt+PgUp/PgDn` 已可改；`Ctrl+Alt+R` 已删除（坡度耦合在面板里设值）。
 
-### 固定（不可改）
+### 键位模型（1.0.0）
 
-| 热键 | 功能 |
-|---|---|
-| `Ctrl+Alt+↑ / ↓` | HUD 整体上移 / 下移 0.5° |
-| `Ctrl+Alt+PgUp / PgDn` | 垂直视场角（角度尺度）∓1° |
-| `Ctrl+Alt+R` | 相机滚转耦合 0/1 |
+- **有状态动作**拆成两槽：**开关键位**（按一下锁存/切换）和**长按键位**（按住生效、松开恢复）；对应按键页「状态按键（开关 / 长按）」子页：
+  - 显示 HUD：开关 `F10`（原显示/隐藏） + 长按 `U`（按住临时隐藏）；
+  - 瞄准布局：开关 `Z`（锁存） + 长按 `鼠标右键`（`MOUSE2`，按住进入）；
+  - 战术地图：开关 默认空 + 长按 `M`；
+  - 记分板：开关 `TAB` + 长按 默认空；
+  - 纯机体固连：开关 `F9` + 长按 默认空。
+- **单键动作**（保存/退出/设置/视角循环/俯仰零位/坡度翻转/状态复位/AOA 自检/导引头/吊舱/第三人称/减速板/编队辅助/长机转向辅助/布局与视场角步进等）各自一键。
+- **鼠标键**：`MOUSE1` 左键、`MOUSE2` 右键、`MOUSE3` 中键、`MOUSE4` 侧键后退、`MOUSE5` 侧键前进；支持 `CTRL+MOUSE4` 这类组合。捕获页里**在屏幕空白处按鼠标键**即录制（点「保存…/清空键位/取消」行仍然执行按钮；左键也能录：空白处点左键 → MOUSE1，再点确认行）。左/右键通常对应游戏开火/瞄准，绑定后会随开火/瞄准触发，建议优先用中键/侧键。
+- **清空键位**：捕获页三行「保存为开关键位 / 保持为长按键位 / 确认 → 清空键位 → 取消」；「清空键位」写入空串 = 明确不绑定（不是恢复默认），需再按确认才生效；取消/返回保留原键位。列表页 `RESET` 才是恢复默认键；捕获页 `RESET` 填入默认键（待确认）。
+- 空键位不再回退默认键，也不参与冲突检测；同一组合键仍做冲突提示（鼠标别名等同按 VK 比较）。
+- 需要 `RegisterHotKey` 的全局动作（显示 HUD、退出、设置面板、俯仰零位、坡度翻转、保存、光标洞、长机转向辅助、纯机体固连开关）在绑定键盘键时仍走系统热键；绑定鼠标键时改走**被动轮询**（不吞游戏点击；仅游戏前台且 F1 面板关闭时触发）。其它键位一直都是被动轮询，不吞游戏输入；被其它程序占用的系统热键会在日志提示。
 
-### 可自定义（括号内为默认值）
+### 默认键位
 
 | 功能 | 默认键 |
 |---|---|
-| 显示 / 隐藏 HUD | `F10` |
-| 纯机体固连模式 | `F9` |
+| 显示 HUD · 开关键位 / 长按键位 | `F10` / `U` |
+| 瞄准布局 · 开关键位 / 长按键位 | `Z` / `MOUSE2`（鼠标右键） |
+| 战术地图 · 开关键位 / 长按键位 | 空 / `M` |
+| 记分板 · 开关键位 / 长按键位 | `TAB` / 空 |
+| 纯机体固连 · 开关键位 / 长按键位 | `F9` / 空 |
 | 退出（连按两次） | `F11` |
 | 设置面板 | `F1` |
-| 俯仰零位校准 | `F7` |
-| 坡度方向翻转 | `F8` |
+| 俯仰零位校准 / 坡度方向翻转 | `F7` / `F8` |
 | 保存配置 | `CTRL+F12`（F12 被 Steam 截图占用） |
 | 光标洞尺寸循环 | `CTRL+ALT+H` |
-| 视角切换计数 | `V` |
-| 瞄准布局切换 | `Z` |
-| 地图（按住隐藏 HUD） | `M` |
-| 计分板（单击切换隐藏） | `CTRL+N` |
-| 长按隐藏 HUD | `U` |
-| 状态复位（视角/地图/计分板） | `F5` |
+| 视角循环 / 导引头 / 吊舱 / 第三人称 | `V` / 空 / 空 / 空 |
+| 减速板 / 编队辅助 / 长机转向辅助 | `H` / `CTRL+SHIFT+F` / `CTRL+SHIFT+T` |
+| 状态复位 | `F5` |
+| 布局上移 / 下移 0.5° | `CTRL+ALT+↑` / `CTRL+ALT+↓` |
+| 视场角 −1°（符号放大） / +1°（符号缩小） | `CTRL+ALT+PgUp` / `CTRL+ALT+PgDn` |
 
-所有按键要么是被动轮询、要么是系统热键注册；轮询的键**不会吞掉游戏输入**，热键被其他程序占用时会在日志里提示。
-
-> 按键页第 2 页底部可「从战雷 (.blk) 导入按键」：选战雷导出的 controls `.blk`，自动导入减速板 / 计分板两个键；
-> `俯仰零位(F7)`、`坡度翻转(F8)`、`纯机体固连(F9)`、`状态复位(F5)`、`长按隐藏(U)`、`失速校准(CTRL+ALT+S)` 也都能在面板里重新绑定。
+> 按键页「键位工具」子页可「从战雷 (.blk) 导入按键」：选战雷导出的 controls `.blk`，自动导入减速板 / 记分板等键盘键（仅鼠标/手柄的动作不导入）。
+> **离线地图手动切换热键**（默认 `Ctrl+Alt+M`）在**地形伴侣的增量 MFD「地形地图」页**里改（`离线地图快捷键` 行，写入 `hud-variables.json` 的 `offline_map_hotkey`，可清空=禁用；OfflineMap 实时读取并重建监听，无需重启）。
 
 ## 配置项（`hud-config.json`）
 
@@ -545,7 +550,7 @@ MCP 本身**不调用模型、不保存 API Key、不联网**；多模态识别�
 | `overspeedLookaheadS` / `overspeedMarginKmh` / `overspeedMarginMach` | 预测提前量 t（s）/ IAS 安全余量 Δ（km/h）/ Mach 安全余量 Δ | 5.0 / 15 / 0.02 |
 | `sinkRateMs` | 下降率告警阈值（m/s） | 200 |
 | `pullUpTtiS` | PULL UP 提前量（秒，距撞地时间小于它即告警） | 5.0 |
-| `terrain_impact_enabled` / `terrain_impact_lead_s` / `terrain_impact_clearance_m`（`hud-variables.json`，地形 MFD 页写入） | 地形撞击告警开关 / 提前量 n（s）/ 安全余量 Δ（m）；由 OfflineMap `impact` 预测曲线 + 布局1 官方增量 Cross 使用 | true / 8 / 50 |
+| `terrain_impact_enabled` / `terrain_impact_lead_s` / `terrain_impact_clearance_m`（`hud-variables.json`，地形 MFD 页写入） | 地形撞击告警开关 / 提前量 n（s）/ 安全余量 Δ（m）；由 OfflineMap `impact` 预测曲线 + 布局1 官方增量 Cross 使用 | true / 5 / 50 |
 | `splashEnabled` / `playerName` | 击杀播报开关 / 自己游戏昵称（用于判断「自己击落」） | true / `""` |
 | `formationAssist` / `formationOnly` | 编队辅助 / 编队模式（只留三个读数） | false / false |
 | `leadMode` / `leadHeadingDeg` / `leadMach` | 长机模式 / 设定航向（-1 = 锁存进入时的航向）/ 设定马赫 | false / -1 / 0.7 |
@@ -554,7 +559,7 @@ MCP 本身**不调用模型、不保存 API Key、不联网**；多模态识别�
 | `formationLeadFeed` / `formationLeadMinRate` / `formationLeadMaxDeg` | 转弯提前量开关 / 启用门槛（°/s）/ 前置角上限（°） | true / 1.5 / 45 |
 | `dataLinkEnabled` / `dataLinkId` | 数据链开关 / 节点 ID（首次启用自动生成 6 位） | false / 0 |
 | `perVehicleOverrides` | 按机型覆盖表（机型 → 参数），10 项可覆盖 | `{}` |
-| `stallKey` / `stallAoaDeg` / `stallAoaByVehicle` | 失速校准键 / 通用阈值 / 每机型校准表 | CTRL+ALT+S / 22 / {} |
+| `stallAoaDeg` / `stallAoaByVehicle` | 失速迎角通用阈值 / 每机型阈值表（无校准按键） | 22 / {} |
 | `enemyAirfieldAlertKm` | 敌机场告警距离（km，0=关闭） | 12 |
 | `friendlySpaaKm` | 友军防空（SPAA）显示距离（km，0=关闭） | 60 |
 | `rollCouplingMode` | 坡度耦合方式：`auto` **按当前视角**（座舱/机头 → 开，第三人称/导引头/吊舱 → 关）/ `on` 全开 / `off` 全关 | auto |
@@ -563,7 +568,8 @@ MCP 本身**不调用模型、不保存 API Key、不联网**；多模态识别�
 | `bingoFuelSeconds` | BINGO 油量阈值（秒） | 60 |
 | `enduranceScale` | 续航标定系数（对齐游戏读数） | 1.30 |
 | `mapYFlip` / `edgeMarginFraction` | 地图 Y 轴翻转 / 边界告警范围 | true / 0.06 |
-| `viewKey` `zoomKey` `mapKey` `scoreboardKey` `holdHideKey` `resetKey` `settingsKey` `pitchZeroKey` `bankFlipKey` `bodyFixedKey` `showKey` `exitKey` `saveKey` `cursorHoleKey` | 全部可自定义键位 | 见上表 |
+| `viewKey` `zoomKey` `aimHoldKey` `mapKey` `mapToggleKey` `scoreboardKey` `scoreboardHoldKey` `holdHideKey` `resetKey` `settingsKey` `pitchZeroKey` `bankFlipKey` `bodyFixedKey` `bodyFixedHoldKey` `showKey` `exitKey` `saveKey` `cursorHoleKey` `layoutUpKey` `layoutDownKey` `fovNarrowKey` `fovWideKey` 等 | 全部可自定义键位（鼠标键 `MOUSE1..5`；空串 = 明确未绑定；旧 `aimOnRightMouse=false` 迁移为 `aimHoldKey=""`） | 见上表 |
+
 ## 从源码构建
 
 需要 **.NET 8 SDK**：
@@ -1024,43 +1030,40 @@ Use `WtHud.Editor.exe` to customize the layout (installed from the Start menu, o
 
 ## Hotkeys
 
-Everything except the three fixed combinations can be rebound in the F1 panel (combos such as
-`CTRL+N`, `SHIFT+TAB`, `ALT+F1` are supported).
+**Every binding is rebindable in the F1 panel** — keyboard combinations (`CTRL+N`, `SHIFT+TAB`, `ALT+F1`), mouse buttons and explicit clearing are supported. The old fixed `Ctrl+Alt+↑/↓` and `Ctrl+Alt+PgUp/PgDn` combos are now ordinary bindings; `Ctrl+Alt+R` was removed (set roll coupling in the panel value row).
 
-### Fixed
+### Key model (1.0.0)
 
-| Hotkey | Action |
-|---|---|
-| `Ctrl+Alt+↑ / ↓` | Move the HUD up/down by 0.5° |
-| `Ctrl+Alt+PgUp / PgDn` | Vertical FoV (angular scale) ∓1° |
-| `Ctrl+Alt+R` | Camera roll coupling 0/1 |
-
-### Rebindable (default in brackets)
+- **Stateful actions** have two independent slots: **toggle key** (press to latch/switch) and **hold key** (active while held, release restores). They live in the Keys → "状态按键（开关 / 长按）" subpage:
+  - Show HUD: toggle `F10` + hold `U` (hold-to-hide);
+  - Aiming layout: toggle `Z` + hold `MOUSE2` (right mouse button);
+  - Tactical map: toggle unbound + hold `M`;
+  - Scoreboard: toggle `TAB` + hold unbound;
+  - Body-fixed: toggle `F9` + hold unbound.
+- **One-shot actions** keep a single key (save, exit, settings, cycle view, pitch zero, bank flip, state reset, AOA self-test, seeker/pod/third-person view, airbrake, formation, turn assist, layout/FOV steps, ...).
+- **Mouse buttons**: `MOUSE1` left, `MOUSE2` right, `MOUSE3` middle, `MOUSE4` XButton1/back, `MOUSE5` XButton2/forward, with combos like `CTRL+MOUSE4`. In the capture page, **click a blank area of the screen** to record the mouse button; the action rows ("save as toggle key" / "keep as hold key" / "clear binding" / "cancel") still work with clicks, so binding left click works: click blank → `MOUSE1`, then click the save row. Left/right mouse are usually fire/aim in the game and will also trigger the bound action — prefer middle/side buttons.
+- **Clear binding**: the capture page has "clear binding" between the save row and cancel. Clear writes an empty string = **explicitly unbound** (not reset to default) and only applies after confirm; cancel/back keeps the old binding. RESET on the list restores the factory default; RESET inside capture fills the default key (pending confirm).
+- Empty slots never fall back to defaults and never participate in conflict checks; duplicate combos are still flagged (mouse aliases compare by virtual key).
+- Actions that need a global `RegisterHotKey` (show HUD, exit, settings, pitch zero, bank flip, save, cursor hole, turn-assist, body-fixed toggle) keep the system-hotkey path for keyboard bindings; when bound to a mouse button they use **passive polling** instead (the game still receives the click; only while the game is foreground and the F1 panel is closed). All other bindings are passive polling and never swallow game input; busy system hotkeys are logged.
+- **Offline-map hotkey** (default `Ctrl+Alt+M`): edit the `离线地图快捷键` row in the **incremental terrain MFD "地形地图" page** (writes `offline_map_hotkey` in `hud-variables.json`; clear = disabled; OfflineMap re-reads it live and rebuilds the watcher, no restart). `offline-map.json.hotkey` remains the fallback when the variable is absent.
 
 | Function | Default |
 |---|---|
-| Show / hide HUD | `F10` |
-| Body-fixed mode | `F9` |
-| Exit (press twice) | `F11` |
-| Settings panel | `F1` |
-| Pitch zero calibration | `F7` |
-| Flip bank direction | `F8` |
-| Save config | `CTRL+F12` |
-| Cycle cursor hole size | `CTRL+ALT+H` |
-| View counter | `V` |
-| Aiming layout | `Z` |
-| Map (hold to hide HUD) | `M` |
-| Scoreboard (toggle hide) | `CTRL+N` |
-| Hold to hide HUD | `U` |
-| Reset state | `F5` |
+| Show HUD · toggle / hold | `F10` / `U` |
+| Aiming layout · toggle / hold | `Z` / `MOUSE2` (right mouse) |
+| Tactical map · toggle / hold | unbound / `M` |
+| Scoreboard · toggle / hold | `TAB` / unbound |
+| Body-fixed · toggle / hold | `F9` / unbound |
+| Exit (press twice) / Settings | `F11` / `F1` |
+| Pitch zero / Bank flip | `F7` / `F8` |
+| Save config / Cursor hole | `CTRL+F12` / `CTRL+ALT+H` |
+| View / Seeker / Pod / Third-person | `V` / unbound / unbound / unbound |
+| Airbrake / Formation / Turn assist | `H` / `CTRL+SHIFT+F` / `CTRL+SHIFT+T` |
+| State reset | `F5` |
+| Layout up / down 0.5° | `CTRL+ALT+Up` / `CTRL+ALT+Down` |
+| FOV −1° (bigger) / +1° (smaller) | `CTRL+ALT+PgUp` / `CTRL+ALT+PgDn` |
 
-Keys are either polled passively or registered as system hotkeys; polled keys never swallow game
-input, and busy hotkeys are reported in the log.
-
-> The bottom of Keys page 2 has **"Import WT .blk keys"**: pick a War Thunder `controls` export and
-> the airbrake / scoreboard bindings are imported automatically. Pitch zero (F7), flip bank (F8),
-> body-fixed (F9), reset (F5), hold-to-hide (U) and stall calibration (CTRL+ALT+S) are rebindable
-> in the panel as well.
+> Keys → "键位工具" → **"Import WT .blk keys"** imports keyboard bindings (airbrake / scoreboard etc.) from a War Thunder controls export; mouse/HOTAS-only actions are skipped.
 
 ## Configuration (`hud-config.json`)
 

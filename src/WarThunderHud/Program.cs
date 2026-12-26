@@ -1355,6 +1355,7 @@ public static partial class Program
                 manLoopLatched = false;
                 hideState.ClearAll();
                 mapHeld = false;
+                mapLatched = false;
                 scoreboardLatched = false;
                 scoreboardHeld = false;
                 holdKeyStart = 0;
@@ -1527,7 +1528,9 @@ public static partial class Program
         WtHud.Customization.HudAimPreviewSignal.StartListening(v => _aimPreviewActive = v);
         UpdateTray.SetActions(
             () => { show = !show; Console.WriteLine($"tray -> HUD {(show ? "on" : "off")}"); },
-            () => { Console.WriteLine("tray -> exit"); overlay.RequestClose(); });
+            () => { Console.WriteLine("tray -> exit"); overlay.RequestClose(); },
+            // 清空「设置面板」键位（F1）后的兜底入口：托盘菜单仍可打开 F1 面板。
+            () => OpenMfdSettings(cfg, cal, v => show = v));
         UpdateTray.Start(cfg);
         int hotkeyFails = overlay.ApplyHotkeys(cfg);
         if (hotkeyFails > 0)
@@ -1549,10 +1552,17 @@ public static partial class Program
         EnsureElevationMatchesGame(gamePid);
         if (game?.MainWindowHandle is IntPtr gameHwnd && gameHwnd != IntPtr.Zero) NativeMethods.SetForegroundWindow(gameHwnd);
 
-        overlay.HotkeyPressed += id =>
+        // 全局动作统一入口：键盘绑定由 overlay 的 RegisterHotKey 触发；鼠标绑定/清空后的
+        // 回退由输入线程调用同一个函数，保证两条路径语义一致。
+        void HandleHotkey(int id)
         {
-            if (id == 1) { show = !show; Console.WriteLine($"F10 -> HUD {(show ? "on" : "off")}"); }
-            else if (id == 2) { opt.BodyFixedOnly = !opt.BodyFixedOnly; Console.WriteLine($"F9 -> body-fixed mode {(opt.BodyFixedOnly ? "on" : "off")}"); }
+            if (id == 1) { show = !show; Console.WriteLine($"show key -> HUD {(show ? "on" : "off")}"); }
+            else if (id == 2)
+            {
+                bodyFixedLatched = !bodyFixedLatched;
+                opt.BodyFixedOnly = bodyFixedLatched;
+                Console.WriteLine($"body-fixed toggle -> {(bodyFixedLatched ? "on" : "off")}");
+            }
             else if (id == 3)
             {
                 // Double-press to quit: one F11 is far too close to the F10 toggle.
@@ -1568,8 +1578,6 @@ public static partial class Program
                     Console.WriteLine("F11 pressed once (press again within 0.7 s to exit)");
                 }
             }
-            else if (id == 4) { cal.LayoutOffsetYDeg += 0.5; cfg.LayoutOffsetYDeg = cal.LayoutOffsetYDeg; Console.WriteLine($"Ctrl+Alt+Up   -> LayoutOffsetYDeg = {cal.LayoutOffsetYDeg:F1}"); }
-            else if (id == 5) { cal.LayoutOffsetYDeg -= 0.5; cfg.LayoutOffsetYDeg = cal.LayoutOffsetYDeg; Console.WriteLine($"Ctrl+Alt+Down -> LayoutOffsetYDeg = {cal.LayoutOffsetYDeg:F1}"); }
             else if (id == 6)
             {
                 // Fly level, press F7: the ladder then reads 0 against the real horizon.
@@ -1580,18 +1588,6 @@ public static partial class Program
             {
                 cfg.BankSign = -cfg.BankSign;
                 Console.WriteLine($"F8  -> bank sign = {cfg.BankSign}");
-            }
-            else if (id == 8)
-            {
-                cfg.VerticalFovDeg = Math.Max(15, cfg.VerticalFovDeg - 1);
-                cal.VerticalFovDeg = cfg.VerticalFovDeg;
-                Console.WriteLine($"Ctrl+Alt+PgUp   -> FOV = {cfg.VerticalFovDeg:F0} deg (symbols bigger)");
-            }
-            else if (id == 9)
-            {
-                cfg.VerticalFovDeg = Math.Min(120, cfg.VerticalFovDeg + 1);
-                cal.VerticalFovDeg = cfg.VerticalFovDeg;
-                Console.WriteLine($"Ctrl+Alt+PgDn   -> FOV = {cfg.VerticalFovDeg:F0} deg (symbols smaller)");
             }
             else if (id == 15)
             {
@@ -1609,8 +1605,6 @@ public static partial class Program
                 cfg.CursorHoleHalfPx = next;
                 Console.WriteLine($"cursor hole -> {next * 2}x{next * 2} px  (Ctrl+Alt+H cycles, F12 saves)");
                 Console.WriteLine($"  cursor now : {NativeMethods.DescribeCursor()}");
-                Thread.Sleep(220);
-                Console.WriteLine($"  cursor +220: {NativeMethods.DescribeCursor()}");
             }
             else if (id == 13)
             {
@@ -1618,6 +1612,7 @@ public static partial class Program
                 SetView(ViewState.Third);
                 ClearManLoopLatch();
                 mapHeld = false;
+                mapLatched = false;
                 scoreboardLatched = false;
                 scoreboardHeld = false;
                 holdKeyStart = 0;
@@ -1629,18 +1624,13 @@ public static partial class Program
             {
                 OpenMfdSettings(cfg, cal, v => show = v);
             }
-            else if (id == 11)
-            {
-                cfg.RollCoupling = Math.Abs(cfg.RollCoupling) < 0.5 ? 1.0 : 0.0;
-                cal.RollCoupling = cfg.RollCoupling;
-                Console.WriteLine($"Ctrl+Alt+R -> camera roll coupling = {cfg.RollCoupling:F1} (0=third person, 1=cockpit 1:1)");
-            }
             else if (id == 10)
             {
                 LogSave(cfg.Save(), "F12 save");
                 Console.WriteLine($"F12 -> saved hud-config.json (fov={cfg.VerticalFovDeg:F0} yoff={cfg.LayoutOffsetYDeg:F1} pzero={cfg.PitchZeroDeg:F1} bankSign={cfg.BankSign})");
             }
-        };
+        }
+        overlay.HotkeyPressed += HandleHotkey;
 
         // 游戏以无边框窗口跑、用户切到另一块屏之后，点游戏画面回不来（只能 Alt+Tab 或点任务栏
         // 图标）。那种合成状态下顶层覆盖层可能把这一下点击吃掉。正常情况覆盖层是穿透的、根本
@@ -1675,6 +1665,19 @@ public static partial class Program
             bool prevManLoop = false;
             bool prevManLoopHeli = false;
             bool prevEsc = false;
+            bool prevLayoutUp = false;
+            bool prevLayoutDown = false;
+            bool prevFovNarrow = false;
+            bool prevFovWide = false;
+            bool prevMapToggle = false;
+            var hotkeyPrev = new bool[16];
+            void PollMouseHotkey(int id, in WtHud.Input.KeyBinding b, bool gate)
+            {
+                if (b.VirtualKey == 0 || !b.IsMouse) { hotkeyPrev[id] = false; return; }
+                bool down = gate && b.IsDown();
+                if (down && !hotkeyPrev[id]) HandleHotkey(id);
+                hotkeyPrev[id] = down;
+            }
             RebindeKeys(cfg);   // parse from config at startup (and again after F1 saves)
             bool wasForeground = false;
             bool panelBelowHud = false;
@@ -1805,6 +1808,7 @@ public static partial class Program
                         SetView(ViewState.Third);
                         manLoopLatched = false;
                         mapHeld = false;
+                        mapLatched = false;
                         scoreboardLatched = false;
                         scoreboardHeld = false;
                         holdKeyStart = 0;
@@ -1858,21 +1862,65 @@ public static partial class Program
                 // 会被清掉 → HUD 在记分板打开后又自己冒出来，Tab/Esc 也一起失灵。
                 // Steam 覆盖层（steamOverlay）仍然抑制按键，它是可靠的窗口检测。
                 bool armed = foreground && !settingsOpen && !steamOverlay && show;
+                bool hotkeyGate = foreground && !settingsOpen && !steamOverlay;
 
-                // Aiming layout: Z/key toggles it, holding the right mouse button forces it on
-                // for as long as it is held (momentary), which matches how most players look
-                // through the sight.
+                // 原本 RegisterHotKey 的全局动作：绑定到鼠标时走被动轮询回退（键盘仍走注册热键；
+                // 空键位两者都不走）。F1 面板打开时抑制鼠标触发，避免点面板同时改 HUD 状态。
+                PollMouseHotkey(1, _showKeyBinding, hotkeyGate);
+                PollMouseHotkey(2, _bodyFixedKeyBinding, hotkeyGate);
+                PollMouseHotkey(3, _exitKeyBinding, hotkeyGate);
+                PollMouseHotkey(6, _pitchZeroKeyBinding, hotkeyGate);
+                PollMouseHotkey(7, _bankFlipKeyBinding, hotkeyGate);
+                PollMouseHotkey(10, _saveKeyBinding, hotkeyGate);
+                PollMouseHotkey(12, _settingsKeyBinding, hotkeyGate);
+                PollMouseHotkey(14, _cursorHoleKeyBinding, hotkeyGate);
+                PollMouseHotkey(15, _formationTurnKeyBinding, hotkeyGate);
+                // 纯机体固连：开关键位锁存 OR 长按键位按住；结果每轮写回 opt。
+                opt.BodyFixedOnly = bodyFixedLatched || HoldDown(_bodyFixedHoldKeyBinding, hotkeyGate);
+
+                // 原固定组合键改为可自定义：布局上下移、视场角步进（Ctrl+Alt+R 已删除）。
+                bool layoutUpEdge = PollEdge(_layoutUpKeyBinding, ref prevLayoutUp);
+                bool layoutDownEdge = PollEdge(_layoutDownKeyBinding, ref prevLayoutDown);
+                bool fovNarrowEdge = PollEdge(_fovNarrowKeyBinding, ref prevFovNarrow);
+                bool fovWideEdge = PollEdge(_fovWideKeyBinding, ref prevFovWide);
+                if (hotkeyGate)
+                {
+                    if (layoutUpEdge)
+                    {
+                        cal.LayoutOffsetYDeg += 0.5; cfg.LayoutOffsetYDeg = cal.LayoutOffsetYDeg;
+                        Console.WriteLine($"{_layoutUpKeyBinding.Text} -> LayoutOffsetYDeg = {cal.LayoutOffsetYDeg:F1}");
+                    }
+                    if (layoutDownEdge)
+                    {
+                        cal.LayoutOffsetYDeg -= 0.5; cfg.LayoutOffsetYDeg = cal.LayoutOffsetYDeg;
+                        Console.WriteLine($"{_layoutDownKeyBinding.Text} -> LayoutOffsetYDeg = {cal.LayoutOffsetYDeg:F1}");
+                    }
+                    if (fovNarrowEdge)
+                    {
+                        cfg.VerticalFovDeg = Math.Max(15, cfg.VerticalFovDeg - 1);
+                        cal.VerticalFovDeg = cfg.VerticalFovDeg;
+                        Console.WriteLine($"{_fovNarrowKeyBinding.Text} -> FOV = {cfg.VerticalFovDeg:F0} deg (symbols bigger)");
+                    }
+                    if (fovWideEdge)
+                    {
+                        cfg.VerticalFovDeg = Math.Min(120, cfg.VerticalFovDeg + 1);
+                        cal.VerticalFovDeg = cfg.VerticalFovDeg;
+                        Console.WriteLine($"{_fovWideKeyBinding.Text} -> FOV = {cfg.VerticalFovDeg:F0} deg (symbols smaller)");
+                    }
+                }
+
+                // Aiming layout: 开关键位锁存，长按键位（默认鼠标右键）按住期间强制进入。
                 // 切换只看「按下」边沿：以前 180 ms 冷却会把快速双击的第二下吞掉，Z/V 就反了。
                 bool zoomNow = _zoomKeyBinding.IsDown();
-                bool zoomEdge = ToggleEdge(zoomNow, _zoomKeyBinding.PressedSinceLastPoll(), ref prevZoom);
+                bool zoomEdge = ToggleEdge(zoomNow, _zoomKeyBinding.PressedSinceLastPollMatchingModifiers(), ref prevZoom);
                 if (zoomEdge && armed)
                 {
                     zoomLatched = !zoomLatched;
                     Console.WriteLine($"aim key -> layout {(zoomLatched ? "on" : "off")}");
                 }
 
-                bool rightHeld = cfg.AimOnRightMouse && WtHud.Input.KeyBinding.IsVirtualKeyDown(0x02);
-                opt.ZoomLayout = zoomLatched || (armed && rightHeld) || _aimPreviewActive;
+                bool aimHoldDown = armed && HoldDown(_aimHoldKeyBinding, true);
+                opt.ZoomLayout = zoomLatched || aimHoldDown || _aimPreviewActive;
 
                 // V：视角序列。0.5.11 起序列由 PodViewState 纯函数决定：
                 //   默认（旧行为）第三人称 → 座舱 → 机头 → 第三人称
@@ -1953,37 +2001,40 @@ public static partial class Program
                              ("key", manLoopEdge ? _manLoopKeyBinding.Text : _manLoopKeyHeliBinding.Text));
                 }
 
-                // Both the map and the scoreboard are hold-to-hide in this setup. The map key
-                // ignores modifier state: pressing M together with another key used to fall
-                // through and let the HUD pop back up.
-                // Single-key map binding ignores modifier state (pressing M with Shift held used
-                // to fall through and pop the HUD back up); a real combo binding stays strict.
-                bool mapHasMods = _mapKeyBinding.Ctrl || _mapKeyBinding.Shift || _mapKeyBinding.Alt;
-                mapHeld = armed && (mapHasMods ? _mapKeyBinding.IsDown() : _mapKeyBinding.IsKeyDownIgnoringModifiers());
+                // 战术地图：开关键位锁存 OR 长按键位按住（默认 M，按住时隐藏 HUD）。
+                // 长按键位沿旧行为：单键忽略修饰状态，真实组合键严格匹配。
+                mapHeld = armed && HoldDown(_mapKeyBinding, true);
+                bool mapToggleEdge = PollEdge(_mapToggleKeyBinding, ref prevMapToggle);
+                if (mapToggleEdge && armed)
+                {
+                    mapLatched = !mapLatched;
+                    Console.WriteLine($"map toggle -> latched {(mapLatched ? "on" : "off")}");
+                }
 
                 // 记分板是「按一次切换」：游戏里 Tab 切换记分板，HUD 跟着 latch 同步切换。
                 // 只认按下边沿（统一走 ToggleEdge），不做时间冷却：以前用 200 ms 冷却，快速双击的
                 // 第二下会被吞掉，游戏已经关掉记分板而 HUD 还停在隐藏状态（issue #2）。
                 bool scoreNow = _scoreKeyBinding.IsDown();
-                bool scoreEdge = ToggleEdge(scoreNow, _scoreKeyBinding.PressedSinceLastPoll(), ref prevScore);
+                bool scoreEdge = ToggleEdge(scoreNow, _scoreKeyBinding.PressedSinceLastPollMatchingModifiers(), ref prevScore);
                 if (scoreEdge && armed)
                 {
                     scoreboardLatched = !scoreboardLatched;
                     Console.WriteLine($"scoreboard key -> hidden {(scoreboardLatched ? "on" : "off")}");
                 }
-                scoreboardHeld = armed && scoreboardLatched;
-                hideState.Set(HideReason.Map, mapHeld);
+                // 记分板 · 长按键位：按住时隐藏 HUD；开关键位锁存与它取 OR。
+                scoreboardHeld = armed && (scoreboardLatched || HoldDown(_scoreboardHoldKeyBinding, true));
+                hideState.Set(HideReason.Map, armed && (mapLatched || mapHeld));
                 hideState.Set(HideReason.Scoreboard, scoreboardHeld);
 
                 // A-10 family: airbrake box follows the key (deceleron telemetry is unusable).
                 // 与 Z/V/TAB 用同一个切换边沿：按住不会自动重复，极短按也不会丢。
                 // 主键/直升机键两个都轮询；同键时同帧只 toggle 一次（否则会互相抵消）。
                 bool airbrakeNow = _airbrakeKeyBinding.IsDown();
-                bool airbrakeEdge = ToggleEdge(airbrakeNow, _airbrakeKeyBinding.PressedSinceLastPoll(),
+                bool airbrakeEdge = ToggleEdge(airbrakeNow, _airbrakeKeyBinding.PressedSinceLastPollMatchingModifiers(),
                                                ref prevAirbrake);
                 bool airbrakeHeliNow = _airbrakeKeyHeliBinding.IsDown();
                 bool airbrakeHeliEdge = ToggleEdge(airbrakeHeliNow,
-                    _airbrakeKeyHeliBinding.PressedSinceLastPoll(), ref prevAirbrakeHeli);
+                    _airbrakeKeyHeliBinding.PressedSinceLastPollMatchingModifiers(), ref prevAirbrakeHeli);
                 if (armed && (airbrakeEdge || airbrakeHeliEdge) && latest is { } abSnap
                     && abSnap.VehicleType.StartsWith("a_10", StringComparison.OrdinalIgnoreCase))
                 {
@@ -1994,16 +2045,17 @@ public static partial class Program
 
                 // AOA 指示器自检键（默认不绑定）：只置请求，条件（飞行中/非地面/单位=默认）
                 // 由轮询线程用新鲜快照校验，避免输入线程拿到的 latest 已经过时。
-                if (armed && _aoaIndexerCheckKeyBinding.PressedSinceLastPoll())
+                if (armed && _aoaIndexerCheckKeyBinding.PressedSinceLastPollMatchingModifiers())
                     RequestAoaIndexerCheck();
 
                 // Reset key (default F5, configurable): clear every hide state, the man-loop latch
                 // and the view (back to third person).
-                if (armed && _resetKeyBinding.PressedSinceLastPoll())
+                if (armed && _resetKeyBinding.PressedSinceLastPollMatchingModifiers())
                 {
                     SetView(ViewState.Third);
                     ClearManLoopLatch();
                     mapHeld = false;
+                    mapLatched = false;
                     scoreboardLatched = false;
                     scoreboardHeld = false;
                     holdKeyStart = 0;
@@ -2041,8 +2093,8 @@ public static partial class Program
                     {
                         // 记分板是锁存：清状态必须同时清锁存，否则 5 ms 后的下一轮轮询立刻又写回隐藏。
                         if (cleared.Contains(HideReason.Scoreboard)) scoreboardLatched = false;
-                        if (cleared.Contains(HideReason.Map)) mapHeld = false;
-                        scoreboardHeld = armed && scoreboardLatched;
+                        if (cleared.Contains(HideReason.Map)) { mapHeld = false; mapLatched = false; }
+                        scoreboardHeld = armed && (scoreboardLatched || HoldDown(_scoreboardHoldKeyBinding, true));
                         Console.WriteLine($"esc -> cleared hide states ({HudHideState.ActiveText(cleared)})");
                     }
                 }
@@ -4612,6 +4664,25 @@ public static partial class Program
 
     private static bool lastCursorShowing = true;
     private static WtHud.Input.KeyBinding _zoomKeyBinding = WtHud.Input.KeyBinding.Parse("Z", 0x5A, "Z");
+    private static WtHud.Input.KeyBinding _aimHoldKeyBinding = WtHud.Input.KeyBinding.Parse("MOUSE2", 0x02, "MOUSE2");
+    private static WtHud.Input.KeyBinding _mapToggleKeyBinding = new WtHud.Input.KeyBinding();
+    private static WtHud.Input.KeyBinding _scoreboardHoldKeyBinding = new WtHud.Input.KeyBinding();
+    private static WtHud.Input.KeyBinding _bodyFixedHoldKeyBinding = new WtHud.Input.KeyBinding();
+    private static WtHud.Input.KeyBinding _layoutUpKeyBinding = WtHud.Input.KeyBinding.Parse("CTRL+ALT+UP", 0x26, "CTRL+ALT+UP");
+    private static WtHud.Input.KeyBinding _layoutDownKeyBinding = WtHud.Input.KeyBinding.Parse("CTRL+ALT+DOWN", 0x28, "CTRL+ALT+DOWN");
+    private static WtHud.Input.KeyBinding _fovNarrowKeyBinding = WtHud.Input.KeyBinding.Parse("CTRL+ALT+PGUP", 0x21, "CTRL+ALT+PGUP");
+    private static WtHud.Input.KeyBinding _fovWideKeyBinding = WtHud.Input.KeyBinding.Parse("CTRL+ALT+PGDN", 0x22, "CTRL+ALT+PGDN");
+    // 原本走 RegisterHotKey 的全局动作：键盘绑定仍由 overlay 注册；绑定到鼠标（或清空）时
+    // 改由输入线程被动轮询，这样鼠标点击不会被吞、空键位也不会再报注册失败。
+    private static WtHud.Input.KeyBinding _showKeyBinding = WtHud.Input.KeyBinding.Parse("F10", 0x79, "F10");
+    private static WtHud.Input.KeyBinding _bodyFixedKeyBinding = WtHud.Input.KeyBinding.Parse("F9", 0x78, "F9");
+    private static WtHud.Input.KeyBinding _exitKeyBinding = WtHud.Input.KeyBinding.Parse("F11", 0x7A, "F11");
+    private static WtHud.Input.KeyBinding _pitchZeroKeyBinding = WtHud.Input.KeyBinding.Parse("F7", 0x76, "F7");
+    private static WtHud.Input.KeyBinding _bankFlipKeyBinding = WtHud.Input.KeyBinding.Parse("F8", 0x77, "F8");
+    private static WtHud.Input.KeyBinding _saveKeyBinding = WtHud.Input.KeyBinding.Parse("CTRL+F12", 0x7B, "CTRL+F12");
+    private static WtHud.Input.KeyBinding _settingsKeyBinding = WtHud.Input.KeyBinding.Parse("F1", 0x70, "F1");
+    private static WtHud.Input.KeyBinding _cursorHoleKeyBinding = WtHud.Input.KeyBinding.Parse("CTRL+ALT+H", 0x48, "CTRL+ALT+H");
+    private static WtHud.Input.KeyBinding _formationTurnKeyBinding = WtHud.Input.KeyBinding.Parse("CTRL+SHIFT+T", 0x54, "CTRL+SHIFT+T");
     private static WtHud.Input.KeyBinding _viewKeyBinding = WtHud.Input.KeyBinding.Parse("V", 0x56, "V");
     private static WtHud.Input.KeyBinding _mapKeyBinding = WtHud.Input.KeyBinding.Parse("M", 0x4D, "M");
     private static WtHud.Input.KeyBinding _scoreKeyBinding = WtHud.Input.KeyBinding.Parse("TAB", 0x09, "TAB");
@@ -4986,19 +5057,43 @@ public static partial class Program
     private static bool PollEdge(in WtHud.Input.KeyBinding binding, ref bool prev) =>
         ToggleEdge(binding.IsDown(), binding.PressedSinceLastPollMatchingModifiers(), ref prev);
 
+    /// <summary>按住判定（长按键位）：单键忽略多余修饰键状态，真实组合键严格匹配；空/未启用返回 false。</summary>
+    private static bool HoldDown(in WtHud.Input.KeyBinding binding, bool gate)
+    {
+        if (!gate || binding.VirtualKey == 0) return false;
+        bool hasMods = binding.Ctrl || binding.Shift || binding.Alt;
+        return hasMods ? binding.IsDown() : binding.IsKeyDownIgnoringModifiers();
+    }
+
     /// <summary>Re-parse every key binding from the config (called on startup and after F1 save).</summary>
     private static void RebindeKeys(HudConfig c)
     {
         _zoomKeyBinding = WtHud.Input.KeyBinding.Parse(c.ZoomKey, 0x5A, "Z");
+        _aimHoldKeyBinding = WtHud.Input.KeyBinding.Parse(c.AimHoldKey, 0x02, "MOUSE2");
+        _mapToggleKeyBinding = WtHud.Input.KeyBinding.Parse(c.MapToggleKey, 0, "");
+        _scoreboardHoldKeyBinding = WtHud.Input.KeyBinding.Parse(c.ScoreboardHoldKey, 0, "");
+        _bodyFixedHoldKeyBinding = WtHud.Input.KeyBinding.Parse(c.BodyFixedHoldKey, 0, "");
+        _layoutUpKeyBinding = WtHud.Input.KeyBinding.Parse(c.LayoutUpKey, 0x26, "CTRL+ALT+UP");
+        _layoutDownKeyBinding = WtHud.Input.KeyBinding.Parse(c.LayoutDownKey, 0x28, "CTRL+ALT+DOWN");
+        _fovNarrowKeyBinding = WtHud.Input.KeyBinding.Parse(c.FovNarrowKey, 0x21, "CTRL+ALT+PGUP");
+        _fovWideKeyBinding = WtHud.Input.KeyBinding.Parse(c.FovWideKey, 0x22, "CTRL+ALT+PGDN");
+        _showKeyBinding = WtHud.Input.KeyBinding.Parse(c.ShowKey, 0x79, "F10");
+        _bodyFixedKeyBinding = WtHud.Input.KeyBinding.Parse(c.BodyFixedKey, 0x78, "F9");
+        _exitKeyBinding = WtHud.Input.KeyBinding.Parse(c.ExitKey, 0x7A, "F11");
+        _pitchZeroKeyBinding = WtHud.Input.KeyBinding.Parse(c.PitchZeroKey, 0x76, "F7");
+        _bankFlipKeyBinding = WtHud.Input.KeyBinding.Parse(c.BankFlipKey, 0x77, "F8");
+        _saveKeyBinding = WtHud.Input.KeyBinding.Parse(c.SaveKey, 0x7B, "CTRL+F12");
+        _settingsKeyBinding = WtHud.Input.KeyBinding.Parse(c.SettingsKey, 0x70, "F1");
+        _cursorHoleKeyBinding = WtHud.Input.KeyBinding.Parse(c.CursorHoleKey, 0x48, "CTRL+ALT+H");
+        _formationTurnKeyBinding = WtHud.Input.KeyBinding.Parse(c.FormationTurnAssistKey, 0x54, "CTRL+SHIFT+T");
         _viewKeyBinding = WtHud.Input.KeyBinding.Parse(c.ViewKey, 0x56, "V");
         _mapKeyBinding = WtHud.Input.KeyBinding.Parse(c.MapKey, 0x4D, "M");
         _scoreKeyBinding = WtHud.Input.KeyBinding.Parse(c.ScoreboardKey, 0x09, "TAB");
         _holdHideKeyBinding = WtHud.Input.KeyBinding.Parse(c.HoldHideKey, 0x55, "U");
         _hideResetKeyBinding = WtHud.Input.KeyBinding.Parse(c.HideResetKey, 0x1B, "ESC");
         _resetKeyBinding = WtHud.Input.KeyBinding.Parse(c.ResetKey, 0x74, "F5");
-        // 空 = 不绑定：Parse(null, 0, "") 得到 VirtualKey 0，PressedSinceLastPoll 恒 false。
-        _aoaIndexerCheckKeyBinding = WtHud.Input.KeyBinding.Parse(
-            string.IsNullOrWhiteSpace(c.AoaIndexerCheckKey) ? null : c.AoaIndexerCheckKey, 0, "");
+        // 空串 = 不绑定（VirtualKey 0 → 永不触发），不再回退默认键。
+        _aoaIndexerCheckKeyBinding = WtHud.Input.KeyBinding.Parse(c.AoaIndexerCheckKey, 0, "");
         _airbrakeKeyBinding = WtHud.Input.KeyBinding.Parse(c.AirbrakeKey, 0x48, "H");
         _airbrakeKeyHeliBinding = ParseOptionalKey(c.AirbrakeKeyHeli);
         _seekerViewKeyBinding = ParseOptionalKey(c.SeekerViewKey);
@@ -5007,10 +5102,11 @@ public static partial class Program
         _seekerToggleKeyBinding = ParseOptionalKey(c.SeekerToggleKey);
         _manLoopKeyBinding = ParseOptionalKey(c.ManLoopKey);
         _manLoopKeyHeliBinding = ParseOptionalKey(c.ManLoopKeyHeli);
-        _formationKeyBinding = WtHud.Input.KeyBinding.Parse(
-            string.IsNullOrWhiteSpace(c.FormationKey) ? "CTRL+SHIFT+F" : c.FormationKey, 0x46, "CTRL+SHIFT+F");
-        Console.WriteLine($"keys: view={_viewKeyBinding.Text} zoom={_zoomKeyBinding.Text} map={_mapKeyBinding.Text} " +
-                          $"score={_scoreKeyBinding.Text} hold={_holdHideKeyBinding.Text} esc={_hideResetKeyBinding.Text}");
+        _formationKeyBinding = WtHud.Input.KeyBinding.Parse(c.FormationKey, 0x46, "CTRL+SHIFT+F");
+        Console.WriteLine($"keys: view={_viewKeyBinding.Text} zoom={_zoomKeyBinding.Text} aimHold={_aimHoldKeyBinding.Text} " +
+                          $"map={_mapKeyBinding.Text} mapToggle={_mapToggleKeyBinding.Text} " +
+                          $"score={_scoreKeyBinding.Text} scoreHold={_scoreboardHoldKeyBinding.Text} " +
+                          $"hold={_holdHideKeyBinding.Text} esc={_hideResetKeyBinding.Text}");
     }
 
     private static bool prevScore;
@@ -5059,6 +5155,7 @@ public static partial class Program
     private static long cursorProbeTicks;
 
     private static bool zoomLatched;          // Z key toggle state (RMB adds momentary aiming)
+    private static bool bodyFixedLatched;     // 纯机体固连 · 开关键位锁存（长按键位按住时临时叠加）
     private static bool _aimPreviewActive;    // 编辑器「预览瞄准模式」临时强制
     private static long holdKeyStart;         // long-press hide timer
     private static bool holdKeyHidden;
@@ -5069,6 +5166,7 @@ public static partial class Program
     private static string lastVehicle = "";
     private static bool prevValid;
     private static volatile bool mapHeld;
+    private static volatile bool mapLatched;  // 战术地图 · 开关键位锁存（长按键位按住时临时叠加）
 
     /// <summary>
     /// 统一的 HUD 隐藏状态机（issue #2）：每个隐藏来源独立记 bool，任一为 true 即隐藏。
@@ -8106,14 +8204,14 @@ public static partial class Program
             else if (view == "edit") { form.PreviewEdit(0, 7); }   // FOV 行（数值行）
             else if (view == "alerts") { form.PreviewOpen(2, 0); }
             else if (view == "display") { form.PreviewOpen(0, 0); }
-            else if (view == "terrain" || view == "terrainselect")
+            else if (view == "terrain" || view == "terrainselect" || view == "terrainhotkey")
             {
                 // Optional incremental MFD (TerrainKit): open the appended 地形地图 page, optionally into 选择地图.
                 var eff = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(WtHud.AppPaths.DataDirectory);
                 int ti = eff.FindIndex(p => string.Equals(p.Key, "terrain.menu", StringComparison.Ordinal));
                 if (ti >= 0)
                 {
-                    form.PreviewOpen(ti, 0);
+                    form.PreviewOpen(ti, view == "terrainhotkey" ? 6 : 0);
                     if (view == "terrainselect") form.PreviewSub(0);
                 }
             }
@@ -8175,8 +8273,10 @@ public static partial class Program
                 Console.WriteLine($"PAGE items p{p} after PAGE+ -> page{form.PreviewActivePageIndex} sel{form.PreviewActiveSelection}");
             }
             else if (view == "diag") { form.PreviewOpen(10, 0); }   // 模块顺序：… Snapshots(8) → FlightLog(9) → Diag(10)，此前写的 8/9 都会错位
-            else if (view == "keys") { form.PreviewOpen(3, 0); }
-            else if (view == "keys2") { form.PreviewOpen(3, 0); form.PreviewItemPage(1); }
+            else if (view is "keys" or "keysstate") { form.PreviewOpen(5, 0); form.PreviewSub(0); }
+            else if (view is "keys2" or "keysfunc") { form.PreviewOpen(5, 0); form.PreviewSub(1); }
+            else if (view is "keys3" or "keysatt") { form.PreviewOpen(5, 0); form.PreviewSub(2); }
+            else if (view is "keys4" or "keystools") { form.PreviewOpen(5, 0); form.PreviewSub(3); }
             // 0.5.11：按键页第 2/3 页（导引头/吊舱/第三人称/人在回路 6 行都在这里）
             else if (view is "keyspage2" or "keyspage3")
             {
@@ -8184,7 +8284,10 @@ public static partial class Program
                 form.PreviewItemPage(view == "keyspage2" ? 1 : 2);
             }
             else if (view == "editscoped") { form.PreviewEdit(2, 0); }   // 告警页首行（按机型）
-            else if (view == "capture") { form.PreviewCapture(3, 0); }
+            else if (view == "capture") { form.PreviewOpen(5, 0); form.PreviewSub(0); form.PreviewCapture(5, 0); }
+            else if (view == "captureclear") { form.PreviewOpen(5, 0); form.PreviewSub(0); form.PreviewCaptureClear(5, 0); }
+            else if (view == "captureaim") { form.PreviewOpen(5, 0); form.PreviewSub(0); form.PreviewCaptureText(5, 3, "MOUSE2"); }
+            else if (view == "capturekey") { form.PreviewOpen(5, 0); form.PreviewSub(0); form.PreviewCaptureText(5, 0, "MOUSE4"); }
             else if (view == "discard")
             {
                 form.PreviewDiscard();

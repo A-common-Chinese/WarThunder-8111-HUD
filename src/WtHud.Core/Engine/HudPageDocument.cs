@@ -209,7 +209,9 @@ public sealed class HudPageDocument
             if ((needsVariable || !string.IsNullOrWhiteSpace(binding.Variable))
                 && !HudVariableStore.IsValidName(binding.Variable))
                 errors.Add(prefix + ": invalid variable name: " + binding.Variable);
-            if (binding.Kind is not ("Toggle" or "Number" or "Enum" or "Text" or "ReadOnly"))
+            // KeyBinding: text variable edited through the MFD capture page (e.g. incremental
+            // TerrainKit page's offline map hotkey).  Value is the display/restore default.
+            if (binding.Kind is not ("Toggle" or "Number" or "Enum" or "Text" or "ReadOnly" or "KeyBinding"))
                 errors.Add(prefix + ": unsupported kind: " + binding.Kind);
             if (binding.Kind == "Number"
                 && (!double.IsFinite(binding.Step) || binding.Step <= 0

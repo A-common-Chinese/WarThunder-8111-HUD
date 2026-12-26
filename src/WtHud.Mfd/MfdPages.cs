@@ -79,6 +79,10 @@ public sealed class MfdItem
     public Action<HudConfig, double>? SetNumber { get; init; }
     public Func<HudConfig, string>? GetText { get; init; }
     public Action<HudConfig, string>? SetText2 { get; init; }
+    /// <summary>KeyBinding row: RESET/捕获页 RESTORE 用的默认键；null = 由 KeyConflicts 按内置字段推导。</summary>
+    public string? KeyDefault { get; init; }
+    /// <summary>KeyBinding row: toggle / hold / trigger；null = 由 KeyConflicts 按内置字段推导。</summary>
+    public string? KeyMode { get; init; }
     public Func<HudConfig, string>? GetPreset { get; init; }
     public Action<HudConfig, string>? SetPreset { get; init; }
     public Action<HudConfig>? Run { get; init; }
@@ -144,6 +148,8 @@ public sealed class MfdItem
         SetNumber = SetNumber,
         GetText = GetText,
         SetText2 = SetText2,
+        KeyDefault = KeyDefault,
+        KeyMode = KeyMode,
         GetPreset = GetPreset,
         SetPreset = SetPreset,
         Run = Run,
@@ -621,7 +627,7 @@ public static class MfdPages
             Enum("row.radarAltUnit", new[] { "unit.metric", "unit.imperial" },
                  c => Scoped.GetInt(c, "row.radarAltUnit", c.RadarAltitudeUnit),
                  (c, v) => Scoped.Set(c, "row.radarAltUnit", v, () => c.RadarAltitudeUnit = v)),
-            Toggle("row.aimRmb", c => c.AimOnRightMouse, (c, v) => c.AimOnRightMouse = v),
+            // 右键瞄准的布尔开关已升级为可绑定键位「瞄准布局 · 长按键位」（见按键页 / 显示开关）
             Info("row.source", c =>
             {
                 var sign = c.PitchSign;
@@ -632,10 +638,11 @@ public static class MfdPages
                 return sign == 0 ? "AUTO" : (sign > 0 ? "+1" : "-1");
             }),
             // ---- 校准动作的触发键：校准时人就在这一页，键位跟着放这里比放「按键」页顺手 ----
-            Key("row.keyPitchZero", c => c.PitchZeroKey, (c, v) => c.PitchZeroKey = v),
-            Key("row.keyBankFlip", c => c.BankFlipKey, (c, v) => c.BankFlipKey = v),
-            Key("row.keyBodyFixed", c => c.BodyFixedKey, (c, v) => c.BodyFixedKey = v),
-            Key("row.keyReset", c => c.ResetKey, (c, v) => c.ResetKey = v),
+            Key("row.keyPitchZero", c => KeyOrDash(c.PitchZeroKey), (c, v) => c.PitchZeroKey = v),
+            Key("row.keyBankFlip", c => KeyOrDash(c.BankFlipKey), (c, v) => c.BankFlipKey = v),
+            Key("row.keyBodyFixed", c => KeyOrDash(c.BodyFixedKey), (c, v) => c.BodyFixedKey = v),
+            Key("row.keyBodyFixedHold", c => KeyOrDash(c.BodyFixedHoldKey), (c, v) => c.BodyFixedHoldKey = v),
+            Key("row.keyReset", c => KeyOrDash(c.ResetKey), (c, v) => c.ResetKey = v),
         },
     };
 
@@ -731,20 +738,27 @@ public static class MfdPages
         MenuHintKey = "menu.hint.keys",
         Items =
         {
-            Key("row.keyShow", c => c.ShowKey, (c, v) => c.ShowKey = v),
-            Key("row.keyZoom", c => c.ZoomKey, (c, v) => c.ZoomKey = v),
-            Key("row.keyView", c => c.ViewKey, (c, v) => c.ViewKey = v),
-            Key("row.keyMap", c => c.MapKey, (c, v) => c.MapKey = v),
-            Key("row.keyScore", c => c.ScoreboardKey, (c, v) => c.ScoreboardKey = v),
-            Key("row.keyBrake", c => c.AirbrakeKey, (c, v) => c.AirbrakeKey = v),
-            Key("row.keySave", c => c.SaveKey, (c, v) => c.SaveKey = v),
-            Key("row.keyHole", c => c.CursorHoleKey, (c, v) => c.CursorHoleKey = v),
-            Key("row.keySettings", c => c.SettingsKey, (c, v) => c.SettingsKey = v),
+            // 有状态动作：开关键位（按一下锁存） + 长按键位（按住生效、松开恢复）
+            Key("row.keyShow", c => KeyOrDash(c.ShowKey), (c, v) => c.ShowKey = v),
+            Key("row.keyHoldHide", c => KeyOrDash(c.HoldHideKey), (c, v) => c.HoldHideKey = v),
+            Key("row.keyZoom", c => KeyOrDash(c.ZoomKey), (c, v) => c.ZoomKey = v),
+            Key("row.keyAimHold", c => KeyOrDash(c.AimHoldKey), (c, v) => c.AimHoldKey = v),
+            Key("row.keyMapToggle", c => KeyOrDash(c.MapToggleKey), (c, v) => c.MapToggleKey = v),
+            Key("row.keyMap", c => KeyOrDash(c.MapKey), (c, v) => c.MapKey = v),
+            Key("row.keyScore", c => KeyOrDash(c.ScoreboardKey), (c, v) => c.ScoreboardKey = v),
+            Key("row.keyScoreHold", c => KeyOrDash(c.ScoreboardHoldKey), (c, v) => c.ScoreboardHoldKey = v),
+            Key("row.keyBodyFixed", c => KeyOrDash(c.BodyFixedKey), (c, v) => c.BodyFixedKey = v),
+            Key("row.keyBodyFixedHold", c => KeyOrDash(c.BodyFixedHoldKey), (c, v) => c.BodyFixedHoldKey = v),
+            // 单键动作
+            Key("row.keyView", c => KeyOrDash(c.ViewKey), (c, v) => c.ViewKey = v),
+            Key("row.keyBrake", c => KeyOrDash(c.AirbrakeKey), (c, v) => c.AirbrakeKey = v),
+            Key("row.keySave", c => KeyOrDash(c.SaveKey), (c, v) => c.SaveKey = v),
+            Key("row.keyHole", c => KeyOrDash(c.CursorHoleKey), (c, v) => c.CursorHoleKey = v),
+            Key("row.keySettings", c => KeyOrDash(c.SettingsKey), (c, v) => c.SettingsKey = v),
             // 编队辅助开关（长机/僚机都用）：原来只有默认值，面板里改不了 ——
             // 其余热键都能在这一页改，唯独它漏了
-            Key("row.keyFormation", c => c.FormationKey, (c, v) => c.FormationKey = v),
-            Key("row.keyExit", c => c.ExitKey, (c, v) => c.ExitKey = v),
-            Key("row.keyHoldHide", c => c.HoldHideKey, (c, v) => c.HoldHideKey = v),
+            Key("row.keyFormation", c => KeyOrDash(c.FormationKey), (c, v) => c.FormationKey = v),
+            Key("row.keyExit", c => KeyOrDash(c.ExitKey), (c, v) => c.ExitKey = v),
             // 导引头 / 吊舱 / 第三人称直键与人在回路隐藏键：默认全空（游戏里默认也没绑），
             // 空时显示「—」，用 .blk 导入或按键捕获填。
             Key("row.keySeeker", c => KeyOrDash(c.SeekerViewKey), (c, v) => c.SeekerViewKey = v),
@@ -754,15 +768,14 @@ public static class MfdPages
             Key("row.keyManLoop", c => KeyOrDash(c.ManLoopKey), (c, v) => c.ManLoopKey = v),
             Key("row.keyManLoopHeli", c => KeyOrDash(c.ManLoopKeyHeli), (c, v) => c.ManLoopKeyHeli = v),
             // AOA 指示器自检键：默认不绑定（显示「—」），用户绑了才会响应。
-            Key("row.keyAoaCheck",
-                c => string.IsNullOrWhiteSpace(c.AoaIndexerCheckKey) ? "—" : c.AoaIndexerCheckKey,
-                (c, v) => c.AoaIndexerCheckKey = v),
+            Key("row.keyAoaCheck", c => KeyOrDash(c.AoaIndexerCheckKey), (c, v) => c.AoaIndexerCheckKey = v),
             // Esc：只清 P2（地图 / 记分板），清完立刻打日志；没有可清状态时不动作
-            Key("row.keyHideReset", c => c.HideResetKey, (c, v) => c.HideResetKey = v),
-            // 固定组合键（不可改，只读展示）
-            Info("row.keyFix1", _ => "CTRL+ALT+\u2191/\u2193"),
-            Info("row.keyFix2", _ => "CTRL+ALT+PgUp/PgDn"),
-            Info("row.keyFix3", _ => "CTRL+ALT+R"),
+            Key("row.keyHideReset", c => KeyOrDash(c.HideResetKey), (c, v) => c.HideResetKey = v),
+            // 原固定组合键，现已全部可改；Ctrl+Alt+R 已删除
+            Key("row.keyLayoutUp", c => KeyOrDash(c.LayoutUpKey), (c, v) => c.LayoutUpKey = v),
+            Key("row.keyLayoutDown", c => KeyOrDash(c.LayoutDownKey), (c, v) => c.LayoutDownKey = v),
+            Key("row.keyFovNarrow", c => KeyOrDash(c.FovNarrowKey), (c, v) => c.FovNarrowKey = v),
+            Key("row.keyFovWide", c => KeyOrDash(c.FovWideKey), (c, v) => c.FovWideKey = v),
             // 从战雷导出的 controls .blk 导入（减速板 / 计分板）
             ActionDirectMsg("row.importWt",
                 c => MfdRuntimeHost.ImportWtControls(c),
@@ -994,7 +1007,7 @@ public static class MfdPages
         MenuHintKey = "menu.hint.turnAssist",
         Items =
         {
-            Key("row.turnKey", c => c.FormationTurnAssistKey, (c, v) => c.FormationTurnAssistKey = v),
+            Key("row.turnKey", c => KeyOrDash(c.FormationTurnAssistKey), (c, v) => c.FormationTurnAssistKey = v),
             Number("row.turnG", c => c.FormationTurnTargetG, (c, v) => c.FormationTurnTargetG = v, 0.1, 1.2, 9.0, "G"),
             Number("row.turnTol", c => c.FormationTurnTolG, (c, v) => c.FormationTurnTolG = v, 0.05, 0.05, 1.50, "G"),
             Toggle("row.turnBcast", c => c.FormationTurnBroadcast, (c, v) => c.FormationTurnBroadcast = v),
@@ -1499,11 +1512,17 @@ internal static class DiagState
     {
         var keys = new[]
         {
-            c.ViewKey, c.ZoomKey, c.MapKey, c.ScoreboardKey, c.SettingsKey,
-            c.ShowKey, c.SaveKey, c.ExitKey, c.AirbrakeKey, c.CursorHoleKey, c.AoaIndexerCheckKey,
+            c.ViewKey, c.ZoomKey, c.AimHoldKey, c.MapKey, c.MapToggleKey, c.ScoreboardKey,
+            c.ScoreboardHoldKey, c.SettingsKey, c.ShowKey, c.HoldHideKey, c.SaveKey, c.ExitKey,
+            c.AirbrakeKey, c.AirbrakeKeyHeli, c.CursorHoleKey, c.AoaIndexerCheckKey,
             c.SeekerViewKey, c.PodViewKey, c.TpsViewKey, c.SeekerToggleKey,
-            c.ManLoopKey, c.ManLoopKeyHeli,
-        }.Where(k => !string.IsNullOrWhiteSpace(k)).ToArray();
+            c.ManLoopKey, c.ManLoopKeyHeli, c.BodyFixedKey, c.BodyFixedHoldKey,
+            c.PitchZeroKey, c.BankFlipKey, c.ResetKey, c.HideResetKey, c.FormationKey,
+            c.FormationTurnAssistKey,
+            c.LayoutUpKey, c.LayoutDownKey, c.FovNarrowKey, c.FovWideKey,
+        }.Where(k => !string.IsNullOrWhiteSpace(k))
+         .Select(k => k.Trim().ToUpperInvariant().Replace(" ", ""))
+         .ToArray();
         var dup = keys.GroupBy(k => k).Where(g => g.Count() > 1).Select(g => g.Key).ToArray();
         return dup.Length == 0 ? "OK" : string.Join(",", dup);
     }

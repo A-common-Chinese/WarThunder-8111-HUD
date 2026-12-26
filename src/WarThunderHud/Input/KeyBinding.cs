@@ -8,8 +8,10 @@ namespace WtHud.Input;
 
 /// <summary>
 /// A single key binding with optional CTRL/SHIFT/ALT prefix, parsed from strings like
-/// "V", "Z", "TAB", "CTRL+N", "SHIFT+TAB", "ALT+F1".
+/// "V", "Z", "TAB", "CTRL+N", "SHIFT+TAB", "ALT+F1", or mouse buttons MOUSE1..MOUSE5.
 /// Bindings are polled passively with GetAsyncKeyState, so the game still receives every key.
+/// <para><b>Empty string means explicitly unbound</b> (VirtualKey = 0).  Only a null/missing
+/// value falls back to the caller's default key — this is what makes "清空键位" possible.</para>
 /// </summary>
 public readonly struct KeyBinding
 {
@@ -18,6 +20,14 @@ public readonly struct KeyBinding
     public bool Shift { get; }
     public bool Alt { get; }
     public string Text { get; }
+
+    /// <summary>Explicitly unbound (cleared) key binding.</summary>
+    public bool IsEmpty => VirtualKey == 0;
+
+    /// <summary>True for the five supported mouse buttons (left/right/middle/X1/X2).</summary>
+    public bool IsMouse => IsMouseVirtualKey(VirtualKey);
+
+    public static bool IsMouseVirtualKey(uint vk) => vk is 0x01 or 0x02 or 0x04 or 0x05 or 0x06;
 
     private KeyBinding(uint vk, bool ctrl, bool shift, bool alt, string text)
     {
@@ -30,9 +40,13 @@ public readonly struct KeyBinding
 
     public static KeyBinding Parse(string? text, uint fallbackVk, string fallbackText)
     {
-        if (string.IsNullOrWhiteSpace(text)) return new KeyBinding(fallbackVk, false, false, false, fallbackText);
+        // null/missing = caller's default; explicit "" = cleared (do NOT fall back to default).
+        // Null uses the fallback text (including its modifiers); unknown text falls back safely.
+        if (text is null) text = string.IsNullOrWhiteSpace(fallbackText) ? null : fallbackText;
+        if (text is null) return new KeyBinding(fallbackVk, false, false, false, "");
 
         string raw = text.Trim().ToUpperInvariant().Replace(" ", "");
+        if (raw.Length == 0) return new KeyBinding(0, false, false, false, "");
         bool ctrl = false, shift = false, alt = false;
         while (true)
         {
@@ -45,8 +59,10 @@ public readonly struct KeyBinding
         uint vk = NameToVk(raw);
         if (vk == 0)
         {
-            vk = fallbackVk;
-            raw = fallbackText;
+            if (!string.IsNullOrWhiteSpace(fallbackText)
+                && !string.Equals(fallbackText, text, StringComparison.OrdinalIgnoreCase))
+                return Parse(fallbackText, fallbackVk, fallbackText);
+            return new KeyBinding(fallbackVk, false, false, false, fallbackText ?? "");
         }
         return new KeyBinding(vk, ctrl, shift, alt, text.Trim().ToUpperInvariant());
     }
@@ -62,9 +78,24 @@ public readonly struct KeyBinding
 
         if (name.Length >= 2 && name[0] == 'F' && int.TryParse(name[1..], out int f) && f >= 1 && f <= 12)
             return (uint)(0x70 + f - 1);
+        if (name.Length == 4 && name.StartsWith("NUM", StringComparison.Ordinal)
+            && name[3] >= '0' && name[3] <= '9')
+            return (uint)(0x60 + (name[3] - '0'));
+        if (name.Length == 7 && name.StartsWith("NUMPAD", StringComparison.Ordinal)
+            && name[6] >= '0' && name[6] <= '9')
+            return (uint)(0x60 + (name[6] - '0'));
 
         return name switch
         {
+            // ---- 鼠标键（GetAsyncKeyState 的虚拟键码）----
+            // MOUSE1=左键 0x01, MOUSE2=右键 0x02, MOUSE3=中键 0x04,
+            // MOUSE4=侧键后退 XBUTTON1 0x05, MOUSE5=侧键前进 XBUTTON2 0x06.
+            "MOUSE1" or "LMB" or "MOUSEL" or "MOUSELEFT" or "LBUTTON" or "VK_LBUTTON" => 0x01,
+            "MOUSE2" or "RMB" or "MOUSER" or "MOUSERIGHT" or "RBUTTON" or "VK_RBUTTON" => 0x02,
+            "MOUSE3" or "MMB" or "MOUSEM" or "MOUSEMIDDLE" or "MBUTTON" or "VK_MBUTTON" => 0x04,
+            "MOUSE4" or "X1" or "XBUTTON1" or "MOUSEBACK" or "MOUSE_BACK" => 0x05,
+            "MOUSE5" or "X2" or "XBUTTON2" or "MOUSEFORWARD" or "MOUSE_FORWARD" => 0x06,
+
             "TAB" => 0x09,
             "SPACE" => 0x20,
             "ENTER" or "RETURN" => 0x0D,
@@ -73,13 +104,13 @@ public readonly struct KeyBinding
             "DOWN" => 0x28,
             "LEFT" => 0x25,
             "RIGHT" => 0x27,
-            "PGUP" or "PAGEUP" => 0x21,
-            "PGDN" or "PAGEDOWN" => 0x22,
+            "PGUP" or "PAGEUP" or "PRIOR" => 0x21,
+            "PGDN" or "PAGEDOWN" or "NEXT" => 0x22,
             "HOME" => 0x24,
             "END" => 0x23,
             "INSERT" => 0x2D,
             "DELETE" => 0x2E,
-            "BACKSPACE" => 0x08,
+            "BACKSPACE" or "BACK" => 0x08,
             "LSHIFT" or "SHIFT" => 0x10,
             "LCTRL" or "CTRL" => 0x11,
             "LALT" or "ALT" => 0x12,
@@ -88,17 +119,22 @@ public readonly struct KeyBinding
             // 以前这里没有它们：捕获页把 ` 存成 "OEMTILDE"，解析时落进 `_ => 0`，
             // 于是静默退回默认键 —— 表现就是「按 ` 能录进去，但游戏里不生效」。
             // 符号和 WinForms 名字都收，WPF 风格的 OEM1..OEM7 也收，免得两种来源各写一套。
-            "`" or "~" or "OEMTILDE" or "OEM3" => 0xC0,
-            "-" or "OEMMINUS" => 0xBD,
-            "=" or "OEMPLUS" => 0xBB,
-            "[" or "OEMOPENBRACKETS" or "OEM4" => 0xDB,
-            "]" or "OEMCLOSEBRACKETS" or "OEM6" => 0xDD,
-            "\\" or "OEMPIPE" or "OEM5" or "OEMBACKSLASH" => 0xDC,
-            ";" or "OEMSEMICOLON" or "OEM1" => 0xBA,
-            "'" or "OEMQUOTES" or "OEM7" => 0xDE,
-            "," or "OEMCOMMA" => 0xBC,
-            "." or "OEMPERIOD" => 0xBE,
-            "/" or "OEMQUESTION" or "OEM2" => 0xBF,
+            "`" or "~" or "OEMTILDE" or "OEM3" or "GRAVE" => 0xC0,
+            "-" or "OEMMINUS" or "MINUS" => 0xBD,
+            "=" or "OEMPLUS" or "EQUALS" => 0xBB,
+            "[" or "OEMOPENBRACKETS" or "OEM4" or "LBRACKET" => 0xDB,
+            "]" or "OEMCLOSEBRACKETS" or "OEM6" or "RBRACKET" => 0xDD,
+            "\\" or "OEMPIPE" or "OEM5" or "OEMBACKSLASH" or "BACKSLASH" => 0xDC,
+            ";" or "OEMSEMICOLON" or "OEM1" or "SEMICOLON" => 0xBA,
+            "'" or "OEMQUOTES" or "OEM7" or "APOSTROPHE" => 0xDE,
+            "," or "OEMCOMMA" or "COMMA" => 0xBC,
+            "." or "OEMPERIOD" or "PERIOD" => 0xBE,
+            "/" or "OEMQUESTION" or "OEM2" or "SLASH" => 0xBF,
+            "NUMPADMULTIPLY" => 0x6A,
+            "NUMPADADD" => 0x6B,
+            "NUMPADSUBTRACT" => 0x6D,
+            "NUMPADDECIMAL" => 0x6E,
+            "NUMPADDIVIDE" => 0x6F,
             "OEM8" => 0xDF,
             "OEM102" => 0xE2,
             _ => 0,
@@ -129,15 +165,31 @@ public readonly struct KeyBinding
     /// <summary>Raw virtual-key state (used for mouse buttons such as VK_RBUTTON = 0x02).</summary>
     public static bool IsVirtualKeyDown(uint vk) => vk != 0 && Down(vk);
 
+    [ThreadStatic] private static Dictionary<uint, bool>? _mousePrevDown;
+
     /// <summary>True if the key was pressed since the previous call (catches very short taps).</summary>
-    public bool PressedSinceLastPoll() => VirtualKey != 0 && PressedSince(VirtualKey);
+    public bool PressedSinceLastPoll()
+    {
+        if (VirtualKey == 0) return false;
+        if (!IsMouse)
+            return PressedSince(VirtualKey);
+        // Mouse button low bit is not dependable across all drivers; combine the OS "pressed
+        // since last call" flag with our own high-bit edge (the 5 ms input thread usually sees
+        // the down transition directly).
+        bool down = Down(VirtualKey);
+        bool low = PressedSince(VirtualKey);
+        var prev = _mousePrevDown ??= new Dictionary<uint, bool>();
+        prev.TryGetValue(VirtualKey, out bool wasDown);
+        prev[VirtualKey] = down;
+        return low || (down && !wasDown);
+    }
 
     /// <summary>
     /// 「跨轮询超短按」标志，但要求修饰键与绑定一致。
     /// <para>不检查修饰键时，按 CTRL+V 会让 V 键的 <see cref="PressedSinceLastPoll"/> 变成 true，
     /// V 的视角循环和 CTRL+V 的吊舱组合键会在同一帧一起触发。所有带组合键语义的轮询都要用它。</para>
     /// </summary>
-    public bool PressedSinceLastPollMatchingModifiers() => VirtualKey != 0 && PressedSince(VirtualKey) && ModifiersMatch();
+    public bool PressedSinceLastPollMatchingModifiers() => PressedSinceLastPoll() && ModifiersMatch();
 
     /// <summary>解析后是否指向同一个键（含修饰键）；空绑定（VirtualKey=0）永远不相等。</summary>
     public bool SameAs(in KeyBinding other) =>
@@ -147,4 +199,3 @@ public readonly struct KeyBinding
     [DllImport("user32.dll")]
     private static extern short GetAsyncKeyState(uint vKey);
 }
-

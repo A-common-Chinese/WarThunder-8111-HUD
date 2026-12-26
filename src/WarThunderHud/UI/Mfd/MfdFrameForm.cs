@@ -611,6 +611,25 @@ public sealed class MfdFrameForm : Form
     {
         base.OnMouseDown(e);
 
+        // 键位捕获页：先认三行动作行（确认 / 清空键位 / 取消）；点在屏幕空白处则录制鼠标键。
+        // 这样左键也能录：空白处点左键 → MOUSE1，再用左键点「保存…」行提交。
+        if (_mode == Mode.CaptureKey && _keyPage is { } capturePage)
+        {
+            var capPt = new PointF(e.X, e.Y);
+            if (capturePage.HitRow(capPt) is int capRow && capRow >= 0)
+            {
+                ExecuteCaptureRow(capRow);
+                Invalidate();
+                return;
+            }
+            if (_layout.Glass.Contains(capPt) && capturePage.CaptureMouse(e.Button, ModifierKeys))
+            {
+                _toast = null;
+                Invalidate();
+                return;
+            }
+        }
+
         // 拖机框移动面板：右键/中键按在屏幕玻璃之外（机框区域）时拖动。
         // 左键留给机框上的实体按键，屏幕内也仍走原来的行/按键逻辑。
         if ((e.Button == MouseButtons.Right || e.Button == MouseButtons.Middle)
@@ -800,6 +819,26 @@ public sealed class MfdFrameForm : Form
         Invalidate();
     }
 
+    // Side mouse buttons (XButton1/2) are not reliably raised as MouseDown by every WinForms
+    // backend/driver; intercept WM_XBUTTONDOWN directly while capturing so MOUSE4/MOUSE5 work.
+    private const int WM_XBUTTONDOWN = 0x020B;
+
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == WM_XBUTTONDOWN && _mode == Mode.CaptureKey && _keyPage is { } capturePage)
+        {
+            int which = (int)((long)m.WParam >> 16) & 0xFFFF;
+            if (capturePage.CaptureMouse(
+                    which == 2 ? MouseButtons.XButton2 : MouseButtons.XButton1, ModifierKeys))
+            {
+                _toast = null;
+                Invalidate();
+                return;
+            }
+        }
+        base.WndProc(ref m);
+    }
+
     /// <summary>主菜单行的命中（一页最多 10 个模块）。矩形由布局统一给出。</summary>
     private bool RowHitTest(PointF p, out int cell) =>
         new MfdPageLayout(_layout, _layout.Width / 1330f).TryHitListCell(p, 10, out cell);
@@ -852,7 +891,13 @@ public sealed class MfdFrameForm : Form
         if (_mode == Mode.CaptureKey)
         {
             if (index == 2) Confirm();
-            else if (index == 3) CancelSecondLevel();
+            else if (index == 3)
+            {
+                _keyPage?.RequestClear();
+                _toast = L10n.Get(LangScope.Screen, "capture.clearHint");
+                Invalidate();
+            }
+            else if (index == 4) CancelSecondLevel();
             return;
         }
 
@@ -1140,14 +1185,15 @@ public sealed class MfdFrameForm : Form
                 item.SetText2?.Invoke(_work, "");
                 _dirty = true;
                 WtHud.Hud.ConfigSnapshots.SaveSession(_work, "edit");
-                _toast = L10n.Get(LangScope.Screen, "capture.cleared");
+                _toast = L10n.Get(LangScope.Screen, "capture.clearedToast");
             }
             else if (_keyPage?.Result is { } captured)
             {
                 // 同一组合键不能同时绑两个动作：先查冲突，命中就留在捕获页让用户换键，
                 // 不写配置（以前会静默写进去，两个功能抢一个键）。
                 string? field = item.LabelKey is { } labelKey ? KeyConflicts.FieldOfLabelKey(labelKey) : null;
-                if (field is not null && KeyConflicts.FindConflict(_work, field, captured) is { } conflict)
+                // 增量 MFD 的自定义键位（如地形地图的离线地图快捷键）也要和 HUD 内置键位避让。
+                if (KeyConflicts.FindConflict(_work, field ?? "", captured) is { } conflict)
                 {
                     _toast = string.Format(L10n.Get(LangScope.Screen, "capture.conflict"),
                         L10n.Get(LangScope.Screen, conflict.LabelKey));
@@ -1166,6 +1212,20 @@ public sealed class MfdFrameForm : Form
         }
         _mode = Mode.Items;
         _keyPage = null;
+    }
+
+    /// <summary>键位捕获页三行动作：0=确认、1=清空键位、2=取消（行点击与侧键共用）。</summary>
+    private void ExecuteCaptureRow(int row)
+    {
+        switch (row)
+        {
+            case 0: Confirm(); break;
+            case 1:
+                _keyPage?.RequestClear();
+                _toast = L10n.Get(LangScope.Screen, "capture.clearHint");
+                break;
+            case 2: CancelSecondLevel(); break;
+        }
     }
 
     private void Activate(MfdItem item)
@@ -1333,9 +1393,18 @@ public sealed class MfdFrameForm : Form
     /// <summary>键位行 → 实时按键捕获页。</summary>
     private void EnterCaptureKey()
     {
+        var item = SelectedItem;
+        var labelKey = item?.LabelKey;
+        var field = labelKey is null ? null : WtHud.Input.KeyConflicts.FieldOfLabelKey(labelKey);
+        var mode = field is not null ? WtHud.Input.KeyConflicts.ModeOfField(field)
+            : (string.IsNullOrWhiteSpace(item?.KeyMode) ? "trigger" : item!.KeyMode!);
+        var defaultText = field is not null ? WtHud.Input.KeyConflicts.DefaultOfField(field)
+            : (item?.KeyDefault ?? "");
         _keyPage = new Pages.KeyCapturePage(
-            label: () => L10n.Get(LangScope.Screen, SelectedItem?.LabelKey ?? ""),
-            layout: new MfdPageLayout(_layout, _layout.Width / 1330f));
+            label: () => SelectedItem?.Label ?? "",
+            layout: new MfdPageLayout(_layout, _layout.Width / 1330f),
+            mode: mode,
+            defaultText: defaultText);
         _mode = Mode.CaptureKey;
     }
 
@@ -1840,9 +1909,9 @@ public sealed class MfdFrameForm : Form
             case 0:
                 if (_mode == Mode.CaptureKey)
                 {
-                    // 键位捕获页：RESET = 清除当前这一行键位（只标记，CONFIRM 才落配置）
-                    _keyPage?.RequestClear();
-                    _toast = L10n.Get(LangScope.Screen, "capture.cleared");
+                    // 键位捕获页：RESET = 填回该槽的默认键（待确认）；清空键位走中间的「清空键位」行
+                    _keyPage?.RequestDefault();
+                    _toast = L10n.Get(LangScope.Screen, "capture.resetPending");
                     break;
                 }
                 if (_mode == Mode.Detail) _detailPageUI?.Handle(MfdCommand.Of("reset"));
@@ -1868,6 +1937,21 @@ public sealed class MfdFrameForm : Form
         if (_mode == Mode.Snapshots)                 // 快照列表是只读的，RESET 不碰配置
         {
             _toast = L10n.Get(LangScope.Screen, "hint.readonly");
+            return;
+        }
+
+        // 键位行上的 RESET = 恢复该槽位的出厂默认键（与捕获页的「清空键位」不同）。
+        if (_mode == Mode.Items && SelectedItem is { Kind: ItemKind.KeyBinding } keyItem)
+        {
+            var keyField = keyItem.LabelKey is { } keyLabel
+                ? WtHud.Input.KeyConflicts.FieldOfLabelKey(keyLabel) : null;
+            var keyDefault = keyField is not null ? WtHud.Input.KeyConflicts.DefaultOfField(keyField)
+                : keyItem.KeyDefault;
+            keyItem.SetText2?.Invoke(_work, keyDefault ?? "");
+            _dirty = true;
+            WtHud.Hud.ConfigSnapshots.SaveSession(_work, "edit");
+            _toast = L10n.Get(LangScope.Screen, "capture.resetDefault");
+            SyncDiagProbe();
             return;
         }
 
@@ -2045,6 +2129,20 @@ public sealed class MfdFrameForm : Form
         PreviewOpen(pageIndex, itemIndex);
         if (SelectedItem is { } item) Activate(item);
         _keyPage?.SetPreview("CTRL+N");
+    }
+
+    /// <summary>预览用：捕获页显示指定键（如 MOUSE2 / 未绑定）。</summary>
+    public void PreviewCaptureText(int pageIndex, int itemIndex, string text)
+    {
+        PreviewCapture(pageIndex, itemIndex);
+        _keyPage?.SetPreview(text);
+    }
+
+    /// <summary>预览用：捕获页显示「清空键位」待确认状态。</summary>
+    public void PreviewCaptureClear(int pageIndex, int itemIndex)
+    {
+        PreviewCapture(pageIndex, itemIndex);
+        _keyPage?.SetPreviewClear();
     }
 
     /// <summary>Preview helper: simulates "CANCEL with unsaved changes".</summary>
@@ -2408,11 +2506,6 @@ public sealed class MfdFrameForm : Form
     [System.Runtime.InteropServices.DllImport("gdi32.dll")]
     private static extern IntPtr ExtCreateRegion(IntPtr lpXform, int nCount, IntPtr lpRgnData);
 }
-
-
-
-
-
 
 
 

@@ -77,7 +77,6 @@ public static class MfdOfficialLayout
         ["row.radarAltUnit"] = new[] { MfdViewContext.Classic, MfdViewContext.Target }, // radio-alt input unit (no FFR radar-alt element)
         ["row.configDebug"] = new[] { MfdViewContext.Classic }, // classic bottom-alert debug block
         ["row.playerName"] = new[] { MfdViewContext.Target },   // layout2 splash name only
-        ["row.aimRmb"] = new[] { MfdViewContext.Target, MfdViewContext.Ffr }, // layout2 + FFR aim layouts
     };
 
     private static RowRef R(string page, string label) => new(page, label);
@@ -92,6 +91,10 @@ public static class MfdOfficialLayout
         "row.hideThird", "row.hudFps",
         "row.viewThirdEnabled", "row.viewCockpitEnabled", "row.viewNoseEnabled",
         "row.overspeedLookahead", "row.overspeedMarginIas", "row.overspeedMarginMach",
+        // 1.0.0 键位优化：双槽位（开关/长按）、长按瞄准、布局/FOV 自定义、离线地图键位。
+        "row.keyAimHold", "row.keyMapToggle", "row.keyScoreHold",
+        "row.keyBodyFixed", "row.keyBodyFixedHold",
+        "row.keyLayoutUp", "row.keyLayoutDown", "row.keyFovNarrow", "row.keyFovWide",
     };
 
     // Formation tuning hierarchy (mirrors the old formation tuning page: shape / wing / lead / turn assist).
@@ -132,7 +135,7 @@ public static class MfdOfficialLayout
         new() { Id = QuickId, Title = "快捷", Subs = Array.Empty<SubSpec>() },
         new() { Id = DisplayId, Title = "显示", Subs = new[]
         {
-            new SubSpec { Id = "mfdp.display.switches", Title = "显示开关", Rows = new[] { R(E, "row.show_hud"), R(D, "row.hideCockpit"), R(D, "row.hideNose"), R(D, "row.hideThird"), R(D, "row.hideGround"), R(D, "row.groundSpeed"), R(D, "row.groundDelay"), R(D, "row.extrapolate"), R(C, "row.aimRmb") } },
+            new SubSpec { Id = "mfdp.display.switches", Title = "显示开关", Rows = new[] { R(E, "row.show_hud"), R(D, "row.hideCockpit"), R(D, "row.hideNose"), R(D, "row.hideThird"), R(D, "row.hideGround"), R(D, "row.groundSpeed"), R(D, "row.groundDelay"), R(D, "row.extrapolate") } },
             new SubSpec { Id = "mfdp.display.attitude", Title = "姿态元素", Rows = Rows(E, "row.show_fpm", "row.show_pitch_ladder", "row.show_horizon", "row.show_bank_scale", "row.show_w", "row.show_nose_ref") },
             new SubSpec { Id = "mfdp.display.heading", Title = "航向 · 速度 · 高度", Rows = new[] { R(E, "row.show_heading"), R(E, "row.show_speed"), R(E, "row.show_alt"), R(C, "row.tapeRadar") } },
             new SubSpec { Id = "mfdp.display.fuel", Title = "燃油 · AOA", Rows = new[] { R(E, "row.show_fuel"), R(E, "row.show_aoa"), R(C, "row.aoaIndexer") } },
@@ -179,16 +182,51 @@ public static class MfdOfficialLayout
         } },
         new() { Id = KeysId, Title = "键位", Subs = new[]
         {
-            new SubSpec { Id = "mfdp.keys.display", Title = "显示与界面按键", Rows = Rows(K, "row.keyShow", "row.keyZoom", "row.keyView", "row.keyMap", "row.keyScore", "row.keyBrake", "row.keySave", "row.keyHole", "row.keySettings") },
-            new SubSpec { Id = "mfdp.keys.functions", Title = "功能按键", Rows = Rows(K, "row.keyFormation", "row.keyExit", "row.keyHoldHide", "row.keySeeker", "row.keyPod", "row.keyTps", "row.keySeekerToggle", "row.keyManLoop", "row.keyManLoopHeli", "row.keyAoaCheck", "row.keyHideReset") },
-            new SubSpec { Id = "mfdp.keys.attitude", Title = "姿态与转向按键", Rows = new[] { R(C, "row.keyPitchZero"), R(C, "row.keyBankFlip"), R(C, "row.keyBodyFixed"), R(C, "row.keyReset") } },
-            new SubSpec { Id = "mfdp.keys.tools", Title = "键位工具", Rows = Rows(K, "row.keyFix1", "row.keyFix2", "row.keyFix3", "row.importWt") },
+            // 有状态动作成对出现：开关键位 + 长按键位
+            new SubSpec { Id = "mfdp.keys.state", Title = "状态按键（开关 / 长按）", Rows = Rows(K,
+                "row.keyShow", "row.keyHoldHide", "row.keyZoom", "row.keyAimHold",
+                "row.keyMapToggle", "row.keyMap", "row.keyScore", "row.keyScoreHold",
+                "row.keyBodyFixed", "row.keyBodyFixedHold") },
+            new SubSpec { Id = "mfdp.keys.functions", Title = "功能按键", Rows = Rows(K,
+                "row.keyView", "row.keyBrake", "row.keySave", "row.keyHole", "row.keySettings",
+                "row.keyFormation", "row.keyExit", "row.keySeeker", "row.keyPod", "row.keyTps",
+                "row.keySeekerToggle", "row.keyManLoop", "row.keyManLoopHeli", "row.keyAoaCheck",
+                "row.keyHideReset") },
+            new SubSpec { Id = "mfdp.keys.attitude", Title = "姿态 · 布局 · 视场角按键", Rows = new[] {
+                R(C, "row.keyPitchZero"), R(C, "row.keyBankFlip"), R(C, "row.keyReset"),
+                R(K, "row.keyLayoutUp"), R(K, "row.keyLayoutDown"),
+                R(K, "row.keyFovNarrow"), R(K, "row.keyFovWide") } },
+            new SubSpec { Id = "mfdp.keys.tools", Title = "键位工具", Rows = Rows(K, "row.importWt") },
             new SubSpec { Id = "mfdp.keys.panel", Title = "面板按键", Rows = Rows(P, "row.realisticKeys") },
         } },
     };
 
     public static bool IsNewLayout(HudPageDocument doc) =>
         doc.FindPage(QuickId) is not null && doc.FindPage(ValuesId) is not null && doc.FindPage(FunctionsId) is not null;
+
+    /// <summary>Reference row records from the current built pages, keyed by labelKey (first wins).
+    /// Binding/action ids embed the flat-page item index; when rows move or the flat page order
+    /// changes, old ids would resolve to null in MfdPageRegistry, so migrated rows take the
+    /// current id from this reference while keeping user overrides/ControlId.</summary>
+    private static Dictionary<string, HudPageItemRecord> ReferenceRows()
+    {
+        var reference = MfdPageDocumentAdapter.Export(MfdPages.Build());
+        MfdOfficialControls.EnsureOfficialControlsPage(reference);
+        var rows = new Dictionary<string, HudPageItemRecord>(StringComparer.Ordinal);
+        foreach (var pg in reference.Pages)
+            foreach (var item in pg.Items)
+                if (item.Kind != "Submenu" && !string.IsNullOrWhiteSpace(item.LabelKey) && !rows.ContainsKey(item.LabelKey))
+                    rows[item.LabelKey] = item;
+        return rows;
+    }
+
+    private static void RemapRowToReference(HudPageItemRecord row, HudPageItemRecord refRow)
+    {
+        row.Kind = refRow.Kind;
+        row.BindingKey = refRow.BindingKey;
+        row.ActionId = refRow.ActionId;
+        if (string.IsNullOrWhiteSpace(row.ControlId)) row.ControlId = refRow.ControlId;
+    }
 
     public static bool HasLegacyOfficialPages(HudPageDocument doc) =>
         doc.Pages.Any(p => OldOfficialIds.Contains(p.Id));
@@ -197,6 +235,7 @@ public static class MfdOfficialLayout
     public static bool Restructure(HudPageDocument doc)
     {
         if (IsNewLayout(doc)) return false;
+        var referenceRows = ReferenceRows();
         var oldPages = doc.Pages.ToList();
         var oldById = new Dictionary<string, HudPageRecord>(StringComparer.Ordinal);
         foreach (var p in oldPages) oldById[p.Id] = p;
@@ -234,6 +273,7 @@ public static class MfdOfficialLayout
                 }
                 if (!rowLookup.TryGetValue((rr.Page, rr.Label), out var srcRow)) continue;
                 var row = CloneRow(srcRow);
+                if (referenceRows.TryGetValue(rr.Label, out var remapRow)) RemapRowToReference(row, remapRow);
                 if (sub.Views is { Length: > 0 }) row.Views = sub.Views.ToArray();
                 else if (RowViews.TryGetValue(row.LabelKey, out var rv)) row.Views = rv.ToArray();
                 // Keep ids unique and deterministic in the new tree.
@@ -338,6 +378,19 @@ public static class MfdOfficialLayout
         {
             RebuildNewTree(doc);
             changed = true;
+        }
+        else
+        {
+            // Rebuilds made before the toggle/hold flat-order change can carry stale index-based
+            // binding ids; rebuild once so they resolve, then this is a no-op.
+            var referenceRows = ReferenceRows();
+            bool staleIds = doc.Pages.Where(p => p.Id.StartsWith("mfdp.keys.", StringComparison.Ordinal))
+                .SelectMany(p => p.Items)
+                .Any(i => i.Kind != "Submenu" && i.LabelKey is { } lk
+                          && referenceRows.TryGetValue(lk, out var rr)
+                          && (!string.Equals(rr.BindingKey, i.BindingKey, StringComparison.Ordinal)
+                              || !string.Equals(rr.ActionId, i.ActionId, StringComparison.Ordinal)));
+            if (staleIds) { RebuildNewTree(doc); changed = true; }
         }
         var retired = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -460,6 +513,7 @@ public static class MfdOfficialLayout
                 if (oldRows.TryGetValue(rr.Label, out var oldRow)) row = CloneRow(oldRow);
                 else if (referenceRows.TryGetValue(rr.Label, out var refRow)) row = CloneRow(refRow);
                 if (row is null) continue;
+                if (referenceRows.TryGetValue(rr.Label, out var remapRow)) RemapRowToReference(row, remapRow);
                 if (sub.Views is { Length: > 0 }) row.Views = sub.Views.ToArray();
                 else if (RowViews.TryGetValue(row.LabelKey, out var rv)) row.Views = rv.ToArray();
                 else row.Views = null;

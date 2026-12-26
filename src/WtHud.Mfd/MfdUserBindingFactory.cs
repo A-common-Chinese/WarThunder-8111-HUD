@@ -94,6 +94,33 @@ internal static class MfdUserBindingFactory
                     },
                 };
             }
+            case "KeyBinding":
+            {
+                // Incremental pages can bind a variable to the same live capture page as the
+                // built-in key rows (e.g. TerrainKit's offline_map_hotkey). The variable is the
+                // authority; `binding.Value` is the default shown when the variable is absent
+                // and used by RESET / capture-page RequestDefault.
+                var fallback = (binding.Value ?? "").Trim();
+                return new MfdItem
+                {
+                    LabelKey = labelKey, LabelText = labelText, Unit = unit,
+                    Kind = ItemKind.KeyBinding, EnabledWhen = enabled,
+                    KeyDefault = fallback.Length == 0 ? null : fallback,
+                    KeyMode = "trigger",
+                    GetText = _ =>
+                    {
+                        var v = store.GetValue(binding.Variable);
+                        var text = (v.Kind == HudValueKind.Missing ? fallback : v.AsText()).Trim();
+                        return text.Equals("none", StringComparison.OrdinalIgnoreCase)
+                            || text.Equals("off", StringComparison.OrdinalIgnoreCase) ? "" : text;
+                    },
+                    SetText2 = (_, value) =>
+                    {
+                        store.SetValue(binding.Variable, HudValue.FromText((value ?? "").Trim()));
+                        store.Save(dataDirectory);
+                    },
+                };
+            }
             default:
             {
                 var expression = binding.Expression;
