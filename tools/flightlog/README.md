@@ -372,7 +372,7 @@ WtHud 1.0.0-rc.5-test 起，飞行日志样本可带地图指纹与本机位置�
 - **样例字段**（schema 3）：`map_x`、`map_y`（0..1 本机地图坐标，每样本）；`map_id`、`map_info`、`map_af`（指纹，首帧/变化时写，解析器按顺序继承；同一份日志=同一局，后续架次/重生沿用最近指纹）。`ralt_m` 在原始日志里**只记原生无线电高度**（不再把 HUD 的有效/地形回退写进去）；地形补齐发生在 FlightLog 解析阶段。
 - **向后兼容**：`schema 1/2` 的旧日志没有 `map_x/map_y/map_info/map_af` → 完全不做地形补齐，输出与之前一致；`summary` 里也不出现 `terrain_ralt`。
 - **输出**：被地形补齐的样本 `ralt_source="terrain"`，保留原生的 `ralt_source="radio"`；HTML 概览「解析提示」显示 `离线地形 ralt：已用 <map> 的地形 AGL 补齐 N 个…（原生无线电优先；M 个保留原生读数）`；`--summary` 增加 `terrain_ralt`（`available/fingerprint_present/recognized/map_id/matched_by/filled/native_radio/missing/rejected/maps/reason`）；`--mfd-json` 的 `ralt_m` 同样用补齐后的值。图表图例仍沿用「雷达高度」命名（解析提示会注明哪些是地形估算）；`terrain_ralt` 是估算值，只有 air_afghan 经真实雷达校准，其余地图同一公式，不要当真实无线电高度。
-- **地形目录自动探测顺序**：`--terrain-dir` → `--hud-dir/terrain`、`--hud-dir/data/terrain` → `WTHUD_TERRAIN_DIR` → `WTHUD_DATA_DIR/terrain` →（打包 exe）exe 旁 `data/terrain`、`terrain`、上一级 `data/terrain` → 源码 tools 目录 → 当前目录。都不存在则视为未安装，不影响解析。`--terrain-dir DIR` 可指向 WtHud 的 `data\terrain` 目录或包含 `terrain\` 的 data 目录。
+- **地形目录自动探测顺序**：`--terrain-dir` → `--hud-dir/terrain`、`--hud-dir/data/terrain` → `WTHUD_TERRAIN_DIR` → `WTHUD_DATA_DIR/terrain` →（打包 exe）exe 旁 `data/terrain`、`terrain`、上一级 `data/terrain` → 源码 tools 目录 → 当前目录。都不存在则视为未安装，不影响解析。`--terrain-dir DIR` 可指向 WtHud 的 `data\terrain` 目录或包含 `terrain\` 的 data 目录。**打包的 `FlightLog.exe` 启动器同样接受 `--terrain-dir DIR` / `--hud-dir DIR`**；把 tools 包解压进 WtHud 目录或其子目录（`<WtHud>\tools\...`）会自动找到 `<WtHud>\data\terrain`；tools 放在完全独立的位置时请显式给这两个参数或设置 `WTHUD_TERRAIN_DIR`。双击 exe 选日志的默认流程没有命令行参数时只走自动探测。
 
 ### 容错约定
 

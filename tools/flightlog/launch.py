@@ -249,11 +249,16 @@ def _out_path(source: Path, suffix: str = "") -> Path:
     return base / f"{stem}{tail}-{stamp}.html"
 
 
-def _parse_argv(argv: list[str]) -> tuple[Path | None, list[str], str | None]:
-    """极简参数解析：第一个非选项是路径，``--player NAME`` 可重复，``--mode`` 跳过选择框。"""
+def _parse_argv(argv: list[str]) -> tuple[Path | None, list[str], str | None, str | None, str | None]:
+    """极简参数解析：第一个非选项是路径，``--player NAME`` 可重复，``--mode`` 跳过选择框。
+
+    ``--terrain-dir DIR`` / ``--hud-dir DIR`` 透传给 FlightLog 的离线地形 ralt 补齐
+    （不传则自动探测 WtHud 的 data\\terrain）。"""
     path: Path | None = None
     players: list[str] = []
     mode: str | None = None
+    terrain_dir: str | None = None
+    hud_dir: str | None = None
     index = 1
     while index < len(argv):
         token = argv[index]
@@ -276,10 +281,28 @@ def _parse_argv(argv: list[str]) -> tuple[Path | None, list[str], str | None]:
                 mode = MODE_WRPL if value in ("wrpl", "replay") else MODE_JSONL
                 index += 2
                 continue
+        elif token == "--terrain-dir":
+            if index + 1 < len(argv):
+                terrain_dir = argv[index + 1]
+                index += 2
+                continue
+        elif token.startswith("--terrain-dir="):
+            terrain_dir = token.split("=", 1)[1]
+            index += 1
+            continue
+        elif token == "--hud-dir":
+            if index + 1 < len(argv):
+                hud_dir = argv[index + 1]
+                index += 2
+                continue
+        elif token.startswith("--hud-dir="):
+            hud_dir = token.split("=", 1)[1]
+            index += 1
+            continue
         elif not token.startswith("-") and path is None:
             path = Path(token)
         index += 1
-    return path, players, mode
+    return path, players, mode, terrain_dir, hud_dir
 
 
 def main(argv: list[str]) -> int:
@@ -292,7 +315,7 @@ def main(argv: list[str]) -> int:
 
         return flightlog_main(cli_argv)
 
-    path, players, mode = _parse_argv(argv)
+    path, players, mode, terrain_dir, hud_dir = _parse_argv(argv)
 
     if path is not None:
         source = path
@@ -313,7 +336,7 @@ def main(argv: list[str]) -> int:
     started = time.time()
     try:
         if kind == "jsonl":
-            out = _run_jsonl(source)
+            out = _run_jsonl(source, terrain_dir=terrain_dir, hud_dir=hud_dir)
         else:
             out = _run_replay(source, players, kind)
             if out is None:
@@ -350,11 +373,11 @@ def _log_pdf(status: dict) -> None:
         _log("PDF: 离线组件不可用 → 报告退回浏览器打印（默认 %s）" % label)
 
 
-def _run_jsonl(source: Path) -> Path:
+def _run_jsonl(source: Path, terrain_dir: str | None = None, hud_dir: str | None = None) -> Path:
     from flightlog import analyze, write_report
 
     _log("读取飞行日志: %s" % source.name)
-    result = analyze(str(source))
+    result = analyze(str(source), terrain_dir=terrain_dir, hud_dir=hud_dir)
     out = _out_path(source)
     status: dict = {}
     write_report(result, str(out), status=status)
