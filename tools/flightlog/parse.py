@@ -198,7 +198,7 @@ class LogModel:
     counters: Dict[str, Any]
     warnings: List[str]
     summary: Dict[str, Any] = field(default_factory=dict)
-    #: Offline-terrain RALT enrichment report (rc.5-test+; see terrain.py)
+    #: Offline-terrain RALT enrichment report (rc.5+; see terrain.py)
     terrain: Dict[str, Any] = field(default_factory=dict)
 
 

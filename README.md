@@ -89,7 +89,7 @@ compliance/
 - FlightLog 不依赖 HUD 运行
 - 报告默认写到 `FlightLog.exe` 旁边的 `reports/`
 - 源码和许可证说明在压缩包的 `compliance/` 中
-- **离线地形 ralt（rc.5-test 新，B 方案：原生优先）**：装了离线地形时，若 `wtlog-*.jsonl` 带地图指纹（`map_info`/`map_af`）且被 `terrain\map-signatures.json` 识别成功，解析器会用离线地形 AGL 补齐**缺少原生无线电高度**的 `ralt_m` 样本；**原生无线电高度永远优先**（即使离线地形有值也不覆盖）。没装地形、无指纹、指纹未识别/歧义时保持原样（`ralt_m` 缺失的曲线断开）；旧日志没有指纹 → 完全不变。地形目录自动探测 `WTHUD_TERRAIN_DIR` / `WTHUD_DATA_DIR\terrain` / `FlightLog.exe` 旁的 `data\terrain`（tools 解压在 WtHud 目录或其子目录下可直接找到）；tools 放在别处时用 `FlightLog.exe <日志> --terrain-dir <WtHud data>\terrain` 或 `--hud-dir <WtHud data>`（Python CLI 同名参数同样可用）。HTML 概览的「解析提示」会注明被地形补齐的样本数，`--summary` 的 `terrain_ralt` 给出 `filled/native_radio/map_id/matched_by`。详见 [tools/flightlog/README.md](tools/flightlog/README.md)。
+- **离线地形 ralt（rc.5 新，B 方案：原生优先）**：装了离线地形时，若 `wtlog-*.jsonl` 带地图指纹（`map_info`/`map_af`）且被 `terrain\map-signatures.json` 识别成功，解析器会用离线地形 AGL 补齐**缺少原生无线电高度**的 `ralt_m` 样本；**原生无线电高度永远优先**（即使离线地形有值也不覆盖）。没装地形、无指纹、指纹未识别/歧义时保持原样（`ralt_m` 缺失的曲线断开）；旧日志没有指纹 → 完全不变。地形目录自动探测 `WTHUD_TERRAIN_DIR` / `WTHUD_DATA_DIR\terrain` / `FlightLog.exe` 旁的 `data\terrain`（tools 解压在 WtHud 目录或其子目录下可直接找到）；tools 放在别处时用 `FlightLog.exe <日志> --terrain-dir <WtHud data>\terrain` 或 `--hud-dir <WtHud data>`（Python CLI 同名参数同样可用）。HTML 概览的「解析提示」会注明被地形补齐的样本数，`--summary` 的 `terrain_ralt` 给出 `filled/native_radio/map_id/matched_by`。详见 [tools/flightlog/README.md](tools/flightlog/README.md)。
 
 ### 校验下载
 

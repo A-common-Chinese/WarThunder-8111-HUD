@@ -359,9 +359,9 @@ JSONL，一行一个 JSON 对象，共四类记录（schema 3 的样本可选带
 工具实际用到：`t`、`utc`、`valid`、`inflight`、`vehicle`、`ias_kmh`、`tas_kmh`、`mach`、
 `alt_m`、`ralt_m`、`vy_ms`、`aoa_deg`、`ny_g`、`pitch_deg`、`bank_deg`；其余字段解析但不上图。
 
-### 离线地形补齐 `ralt`（rc.5-test 新，B 方案：原生优先）
+### 离线地形补齐 `ralt`（rc.5 新，B 方案：原生优先）
 
-WtHud 1.0.0-rc.5-test 起，飞行日志样本可带地图指纹与本机位置；装了离线地形时，FlightLog 可以**只给缺少原生无线电高度的样本**补上地形 AGL，写入同一个 `ralt_m`（图表/统计/MFD JSON 共用）：
+WtHud 1.0.0-rc.5 起，飞行日志样本可带地图指纹与本机位置；装了离线地形时，FlightLog 可以**只给缺少原生无线电高度的样本**补上地形 AGL，写入同一个 `ralt_m`（图表/统计/MFD JSON 共用）：
 
 - **策略 B（原生优先）**：样本有原生 `ralt_m`（真实无线电高度）→ 原样保留，即使离线地形能算出别的值；只有 `ralt_m` 缺失的样本才尝试离线地形。原生高度更准。
 - **识别条件（缺一不可）**：

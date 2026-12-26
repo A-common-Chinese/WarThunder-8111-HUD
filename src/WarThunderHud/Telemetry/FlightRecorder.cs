@@ -64,7 +64,7 @@ public sealed class FlightRecorder : IDisposable
             Type = "meta",
             // JSONL 录制 schema（和 FlightLog --mfd-json 的 payload schema 是两套，别混）：
             // schema 2（0.5.10 起）样本行可选带舵面/杆舵 6 个字段，缺键时整条省略。
-            // schema 3（1.0.0-rc.5-test 起）：
+            // schema 3（1.0.0-rc.5 起）：
             //   * ralt_m 只记录原生无线电高度（真实雷达）；没有就是缺省，不再把地形 AGL 写进
             //     ralt_m（是否用离线地形由 FlightLog 按“原生优先、地形补缺”决定）；
             //   * 样本可选带 map_x/map_y（本机 0..1 地图坐标）与 map_id/map_info/map_af
