@@ -143,7 +143,7 @@
 - 顶层 6 页，二级入口：显示 10 / 数值 7 / 功能 6 / 记录 4 / 键位 5；文档页 **38**。
 - 数值页已撤掉「经典校准（布局1）」（原布局微调 16 行）；`cfg.Layout.*` 仍为旧配置兼容读取但不作为 MFD 设置。
 - 功能页已撤掉「引擎」（旧 `row.engine*` 开关只影响旧非项目引擎，1.0 project 不读）和「高级自定义（旧）」（旧 0.6 自定义编辑器入口）；功能页最终入口：编队辅助（原“自动编队辅助”）、数据链、数据链状态、配置传递、配置收件箱、其他功能。
-- 视图专属行：`row.tapeRadar`=classic+target（FFR 无雷达高度元素）、`row.radarAltUnit`=classic+target、`row.configDebug`=classic、`row.playerName`=target、`row.aimRmb`=target（布局1/FFR 无 aim offsets）；其它布局灰显「当前布局未使用」（快捷页同样）。
+- 视图专属行：`row.tapeRadar`=classic+target（FFR 无雷达高度元素）、`row.radarAltUnit`=classic+target、`row.configDebug`=classic、`row.playerName`=target；其它布局灰显「当前布局未使用」（快捷页同样）。1.0.0 起长按瞄准改为可绑定键位 `row.keyAimHold`（全布局可用，不再用灰显的 `row.aimRmb` 开关）。
 - `MfdOfficialLayout.UpgradeNewTree` 幂等升级旧六页树文档：删旧子页/菜单/共享控件行、改名、补 Views；不升 ID、无 backup-mfd。
 
 
