@@ -1,5 +1,5 @@
 {
-  "_version": 67,
+  "_version": 68,
   "_default": {
     "zh": "暂无说明。可在 help-desc.json 中补充。",
     "en": "No description yet. Add one in help-desc.json."
@@ -473,8 +473,8 @@
     "en": "Show HUD · hold: hold to hide temporarily, release to restore (default U)."
   },
   "row.importWt": {
-    "zh": "从战雷导出的 controls .blk 读减速板 / 计分板的热键，省得手填。页脚会说结果：\n「已导入」= 改好了，按 SAVE 保存；\n「无需修改」= 本来就是这两个键（重复导入同一份文件会这样，不是出错）；\n「只绑了鼠标/手柄」= 游戏里没设键盘键，手填；「解析到 0 个动作」= 文件选错了。",
-    "en": "Reads the airbrake / scoreboard keys out of a War Thunder controls .blk. The footer says what happened: IMPORTED = changed, press SAVE; NO CHANGE NEEDED = both already matched, which is what re-importing the same file does (not an error); MOUSE/HOTAS ONLY = that action has no keyboard key in the game; 0 ACTIONS PARSED = wrong file."
+    "zh": "从战雷导出的 controls .blk 导入 HUD 关心的绑定：显示 HUD·开关键位（ID_HIDE_HUD）、减速板主/直升机、计分板·开关键位、导引头/吊舱/第三人称视角、人在回路主/直升机。支持 keyboardKey + mouseButton：0/1/2 → MOUSE1/2/3，5/6 → MOUSE4/5（3/4 是鼠标滚轮，无法导入）；Ctrl/Alt/Shift 修饰会保留（如 Ctrl+中键 → CTRL+MOUSE3、Alt+左键 → ALT+MOUSE1）。导入结果走新的按键冲突检测（长按瞄准 MOUSE2、长按隐藏 U 等新槽位也参与），冲突的会跳过并在页脚列出。长按瞄准/地图/纯机体固连/布局与视场角是 HUD 专用键，不从 .blk 导入。页脚：「已导入」= 按 SAVE 保存；「无需修改」= 已是该值（重复导入不会出错）；「仅鼠标滚轮/手柄」= 没有可导入的键盘/鼠标主键；「键位冲突」= 已被其它动作占用；「0 个动作」= 文件选错。",
+    "en": "Imports HUD-relevant bindings from a War Thunder controls .blk: Show HUD toggle (ID_HIDE_HUD), airbrake main/heli, scoreboard toggle, seeker/pod/third-person views, man-loop main/heli. Both keyboardKey and mouseButton are read: 0/1/2 -> MOUSE1/2/3, 5/6 -> MOUSE4/5 (3/4 are the wheel and cannot be imported); Ctrl/Alt/Shift modifiers are kept (e.g. Ctrl+middle -> CTRL+MOUSE3, Alt+left -> ALT+MOUSE1). Imported values run through the full new conflict check (AimHold=MOUSE2, HoldHide=U and other new slots included); conflicts are skipped and listed. Hold-aim/map/body-fixed/layout/FOV keys are HUD-only and are not imported from .blk. Footer: IMPORTED = press SAVE; NO CHANGE NEEDED = already matched; MOUSE WHEEL/HOTAS ONLY = no importable main key; KEY CONFLICT = already used by another action; 0 ACTIONS PARSED = wrong file."
   },
   "page.formationTune": {
     "zh": "编队（通用）：两边都要用的都在这一页 —— 辅助开关、长机模式、队形、完成/掉队判定，外加三个入口：「僚机参数」放识别、站位、增益、油门与提前量；「长机参数」放航向、马赫、转向辅助；「数据链」放连接与状态。★ 长机模式是决定你是哪一边的开关，所以它留在通用页，不藏进角色页。",

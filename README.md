@@ -522,7 +522,11 @@ MCP 本身**不调用模型、不保存 API Key、不联网**；多模态识别�
 | 布局上移 / 下移 0.5° | `CTRL+ALT+↑` / `CTRL+ALT+↓` |
 | 视场角 −1°（符号放大） / +1°（符号缩小） | `CTRL+ALT+PgUp` / `CTRL+ALT+PgDn` |
 
-> 按键页「键位工具」子页可「从战雷 (.blk) 导入按键」：选战雷导出的 controls `.blk`，自动导入减速板 / 记分板等键盘键（仅鼠标/手柄的动作不导入）。
+> 按键页「键位工具」子页可「从战雷 (.blk) 导入按键」：选战雷导出的 controls `.blk`，自动导入 HUD 关心的绑定，并接入 1.0.0 新键位系统：
+> - **导入目标**：显示 HUD·开关键位（`ID_HIDE_HUD` → `ShowKey`）、减速板主键/直升机键、计分板·开关键位、导引头/吊舱/第三人称视角、人在回路主键/直升机键；长按瞄准/地图/纯机体固连/布局与视场角是 HUD 专用键，不从 `.blk` 导入。
+> - **鼠标键**：同时解析 `keyboardKey` 与 `mouseButton`：`0/1/2` → `MOUSE1/2/3`，`5/6` → `MOUSE4/5`（`3/4` 是鼠标滚轮，无法轮询，提示「仅鼠标滚轮/手柄」）；`Ctrl/Alt/Shift` 修饰保留（`Ctrl+中键`→`CTRL+MOUSE3`、`Alt+左键`→`ALT+MOUSE1`）。
+> - **冲突检测**：导入值走新的 `KeyConflicts`（含 `AimHoldKey=MOUSE2`、`HoldHideKey=U` 等新槽位）；冲突的跳过并在结果页脚列出；`RESET`/`取消` 可回退（需 SAVE 才落盘）。
+> - 以 `PCv5.blk` 为例：`ID_HIDE_HUD`→`HOME`（显示 HUD·开关），`ID_AIR_BRAKE`→`B`，`ID_MPSTATSCREEN`→`CTRL+N`，`ID_CAMERA_SEEKER`→`CTRL+Q`，`ID_CAMERA_OPTICS/TPS`→`CTRL+V`，`ID_CAMERA_SHELL_FPV`→`CTRL+E`，`_HELICOPTER`→`U`；若默认 `HoldHideKey=U` 未改，`人在回路·直升机键=U` 会作为冲突跳过并提示。
 > **离线地图手动切换热键**（默认 `Ctrl+Alt+M`）在**地形伴侣的增量 MFD「地形地图」页**里改（`离线地图快捷键` 行，写入 `hud-variables.json` 的 `offline_map_hotkey`，可清空=禁用；OfflineMap 实时读取并重建监听，无需重启）。
 
 ## 配置项（`hud-config.json`）
@@ -1063,7 +1067,11 @@ Use `WtHud.Editor.exe` to customize the layout (installed from the Start menu, o
 | Layout up / down 0.5° | `CTRL+ALT+Up` / `CTRL+ALT+Down` |
 | FOV −1° (bigger) / +1° (smaller) | `CTRL+ALT+PgUp` / `CTRL+ALT+PgDn` |
 
-> Keys → "键位工具" → **"Import WT .blk keys"** imports keyboard bindings (airbrake / scoreboard etc.) from a War Thunder controls export; mouse/HOTAS-only actions are skipped.
+> Keys → "键位工具" → **"Import WT .blk keys"** reads a War Thunder controls export into the new key system:
+> - **Targets**: Show HUD toggle (`ID_HIDE_HUD` → `ShowKey`), airbrake main/heli, scoreboard toggle, seeker/pod/third-person views, man-loop main/heli. Hold-aim/map/body-fixed/layout/FOV are HUD-only and not imported.
+> - **Mouse buttons**: both `keyboardKey` and `mouseButton` are parsed: `0/1/2` → `MOUSE1/2/3`, `5/6` → `MOUSE4/5` (`3/4` are the wheel and cannot be polled → reported as wheel/HOTAS only); Ctrl/Alt/Shift modifiers are kept (`Ctrl+middle` → `CTRL+MOUSE3`, `Alt+left` → `ALT+MOUSE1`).
+> - **Conflicts**: imported values use the full new `KeyConflicts` (including `AimHoldKey=MOUSE2`, `HoldHideKey=U`, ...); conflicting rows are skipped and listed in the summary; SAVE commits, CANCEL discards.
+> - With `PCv5.blk`: `ID_HIDE_HUD`→`HOME` (Show HUD toggle), `ID_AIR_BRAKE`→`B`, `ID_MPSTATSCREEN`→`CTRL+N`, `ID_CAMERA_SEEKER`→`CTRL+Q`, `ID_CAMERA_OPTICS/TPS`→`CTRL+V`, `ID_CAMERA_SHELL_FPV`→`CTRL+E`, `_HELICOPTER`→`U`; with the default `HoldHideKey=U` unchanged, the heli man-loop `U` is skipped as a conflict and reported.
 
 ## Configuration (`hud-config.json`)
 

@@ -3301,6 +3301,78 @@ public static partial class Program
         Check("blk import: pod/tps sharing one key is reported as combo mode",
             comboSum.Contains("组合键"));
 
+        // ---- 1.0.0 .blk import: mouseButton -> MOUSE1-5 (+ modifiers), ID_HIDE_HUD -> ShowKey,
+        //      new-slot conflict detection (AimHoldKey=MOUSE2 default), wheel-only reporting ----
+        Check("blk mouseButton names: 0/1/2/5/6 -> MOUSE1..5, wheel 3/4 unsupported",
+            WtHud.Input.WtControlsFile.MouseButtonName(0) == "MOUSE1"
+            && WtHud.Input.WtControlsFile.MouseButtonName(1) == "MOUSE2"
+            && WtHud.Input.WtControlsFile.MouseButtonName(2) == "MOUSE3"
+            && WtHud.Input.WtControlsFile.MouseButtonName(5) == "MOUSE4"
+            && WtHud.Input.WtControlsFile.MouseButtonName(6) == "MOUSE5"
+            && WtHud.Input.WtControlsFile.MouseButtonName(3) is null
+            && WtHud.Input.WtControlsFile.MouseButtonName(4) is null);
+        const string blkNew = """
+        ID_HIDE_HUD { keyboardKey:i=199; }
+        ID_AIR_BRAKE { mouseButton:i=5; }
+        ID_AIR_BRAKE_HELICOPTER { keyboardKey:i=36; }
+        ID_MPSTATSCREEN { keyboardKey:i=29; keyboardKey:i=49; }
+        ID_CAMERA_SEEKER { mouseButton:i=3; }
+        ID_CAMERA_OPTICS { keyboardKey:i=29; mouseButton:i=2; }
+        ID_CAMERA_TPS { mouseButton:i=6; }
+        ID_CAMERA_SHELL_FPV { keyboardKey:i=56; mouseButton:i=0; }
+        ID_CAMERA_SHELL_FPV_HELICOPTER { keyboardKey:i=45; }
+        """;
+        var newCfg = new HudConfig();
+        var newMap = WtHud.Input.WtControlsFile.ParseDetailed(blkNew);
+        var newSum = WtHud.Input.WtControlsImport.Apply(newCfg, newMap, WtHud.UI.Lang.Zh);
+        Check("blk import 1.0: ID_HIDE_HUD imports into ShowKey toggle slot",
+            newCfg.ShowKey == "HOME");
+        Check("blk import 1.0: mouse buttons import with modifiers into the right fields",
+            newCfg.AirbrakeKey == "MOUSE4" && newCfg.AirbrakeKeyHeli == "J"
+            && newCfg.PodViewKey == "CTRL+MOUSE3" && newCfg.TpsViewKey == "MOUSE5"
+            && newCfg.ManLoopKey == "ALT+MOUSE1" && newCfg.ManLoopKeyHeli == "X"
+            && newCfg.ScoreboardKey == "CTRL+N" && newCfg.SeekerViewKey == "");
+        Check("blk import 1.0: wheel-only action is reported, others still imported",
+            newSum.Contains("仅鼠标滚轮/手柄") && newSum.Contains("导引头视角")
+            && newSum.Contains("显示 HUD·开关=HOME") && newSum.Contains("减速板·主键=MOUSE4"));
+        var mouseConflictCfg = new HudConfig();
+        var mouseConflictSum = WtHud.Input.WtControlsImport.Apply(mouseConflictCfg,
+            WtHud.Input.WtControlsFile.ParseDetailed("ID_HIDE_HUD { mouseButton:i=1; }"), WtHud.UI.Lang.Zh);
+        Check("blk import 1.0: mouse binding conflicting with AimHoldKey is skipped with a note",
+            mouseConflictCfg.ShowKey == "F10" && mouseConflictSum.Contains("键位冲突")
+            && mouseConflictSum.Contains("MOUSE2"));
+
+        // PCv5.blk 的真实键盘值（显示/减速板/计分板/导引头/吊舱/第三人称/人在回路）。
+        // HoldHideKey 默认 U 与 PCv5 的 ManLoopKeyHeli=U 同键；这里清空它来单独核对全部映射，
+        // 默认配置下的同键会被冲突检测拦下（见下一条）。
+        const string blkPcv5 = """
+        ID_HIDE_HUD { keyboardKey:i=199; }
+        ID_AIR_BRAKE { keyboardKey:i=48; }
+        ID_AIR_BRAKE_HELICOPTER { keyboardKey:i=48; }
+        ID_MPSTATSCREEN { keyboardKey:i=29; keyboardKey:i=49; }
+        ID_CAMERA_SEEKER { keyboardKey:i=29; keyboardKey:i=16; }
+        ID_CAMERA_OPTICS { keyboardKey:i=29; keyboardKey:i=47; }
+        ID_CAMERA_TPS { keyboardKey:i=29; keyboardKey:i=47; }
+        ID_CAMERA_SHELL_FPV { keyboardKey:i=29; keyboardKey:i=18; }
+        ID_CAMERA_SHELL_FPV_HELICOPTER { keyboardKey:i=22; }
+        """;
+        var pcv5Cfg = new HudConfig { HoldHideKey = "" };
+        var pcv5Sum = WtHud.Input.WtControlsImport.Apply(pcv5Cfg,
+            WtHud.Input.WtControlsFile.ParseDetailed(blkPcv5), WtHud.UI.Lang.Zh);
+        Check("blk import PCv5: all keyboard targets incl. ShowKey/HOME and ManLoopHeli/U",
+            pcv5Cfg.ShowKey == "HOME" && pcv5Cfg.AirbrakeKey == "B" && pcv5Cfg.AirbrakeKeyHeli == "B"
+            && pcv5Cfg.ScoreboardKey == "CTRL+N" && pcv5Cfg.SeekerViewKey == "CTRL+Q"
+            && pcv5Cfg.PodViewKey == "CTRL+V" && pcv5Cfg.TpsViewKey == "CTRL+V"
+            && pcv5Cfg.ManLoopKey == "CTRL+E" && pcv5Cfg.ManLoopKeyHeli == "U"
+            && pcv5Sum.Contains("主键与直升机键相同") && pcv5Sum.Contains("组合键"));
+        var pcv5DefaultCfg = new HudConfig();
+        var pcv5DefaultSum = WtHud.Input.WtControlsImport.Apply(pcv5DefaultCfg,
+            WtHud.Input.WtControlsFile.ParseDetailed(blkPcv5), WtHud.UI.Lang.Zh);
+        Check("blk import PCv5: default config keeps HoldHideKey=U and reports ManLoopKeyHeli conflict",
+            pcv5DefaultCfg.ShowKey == "HOME" && pcv5DefaultCfg.HoldHideKey == "U"
+            && pcv5DefaultCfg.ManLoopKeyHeli == "" && pcv5DefaultSum.Contains("冲突未导入")
+            && pcv5DefaultCfg.ManLoopKey == "CTRL+E");
+
         // 新配置项 JSON 往返（名称必须稳定，老配置缺键 = 默认值）
         var podJsonCfg = new HudConfig
         {

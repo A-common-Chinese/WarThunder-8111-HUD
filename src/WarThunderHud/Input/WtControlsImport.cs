@@ -9,7 +9,9 @@ namespace WtHud.Input;
 
 /// <summary>
 /// 从战雷导出的 controls .blk 里导入 HUD 关心的按键绑定
-/// （减速板 / 计分板 / 导引头 / 吊舱 / 第三人称 / 人在回路）。
+/// （显示 HUD / 减速板 / 计分板 / 导引头 / 吊舱 / 第三人称 / 人在回路）。
+/// 1.0.0 起同时解析 keyboardKey 与 mouseButton（MOUSE1-5，含 Ctrl/Alt/Shift 修饰），
+/// 并让导入值走新的 KeyConflicts（双槽 toggle/hold、鼠标键、布局/FOV 等全部纳入冲突检测）。
 /// 只读文件、只改 HUD 自己的配置；用户仍需 SAVE 才落盘（CANCEL 可回退）。
 /// </summary>
 public static class WtControlsImport
@@ -24,6 +26,7 @@ public static class WtControlsImport
     /// </summary>
     private static readonly (string Field, string Zh, string En, string[] Actions)[] Targets =
     {
+        ("ShowKey", "显示 HUD·开关", "SHOW HUD (TOGGLE)", new[] { "ID_HIDE_HUD" }),
         ("AirbrakeKey", "减速板·主键", "AIRBRAKE", new[] { "ID_AIR_BRAKE" }),
         ("AirbrakeKeyHeli", "减速板·直升机键", "AIRBRAKE (HELI)", new[] { "ID_AIR_BRAKE_HELICOPTER" }),
         ("ScoreboardKey", "计分板", "SCOREBOARD", new[] { "ID_MPSTATSCREEN" }),
@@ -59,7 +62,7 @@ public static class WtControlsImport
 
         try
         {
-            var map = WtControlsFile.Parse(File.ReadAllText(dlg.FileName));
+            var map = WtControlsFile.ParseDetailed(File.ReadAllText(dlg.FileName));
             LastSummary = Apply(cfg, map, L10n.Screen);
         }
         catch (Exception ex)
@@ -76,7 +79,16 @@ public static class WtControlsImport
     /// <para>★ 主键/备用键必须分别写清（「主键=…」「直升机键=…」）：两套动作在游戏里本来
     /// 就分开，混成一句话用户不知道自己改的是哪个。</para>
     /// </summary>
-    internal static string Apply(HudConfig cfg, IReadOnlyDictionary<string, int[]> map, Lang lang)
+    internal static string Apply(HudConfig cfg, IReadOnlyDictionary<string, int[]> keyboardOnlyMap, Lang lang)
+    {
+        // Backwards-compatible entry point for keyboard-only callers/tests.
+        var detailed = new Dictionary<string, WtActionBinding>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (action, codes) in keyboardOnlyMap)
+            detailed[action] = new WtActionBinding { ScanCodes = codes };
+        return Apply(cfg, detailed, lang);
+    }
+
+    internal static string Apply(HudConfig cfg, IReadOnlyDictionary<string, WtActionBinding> map, Lang lang)
     {
         bool zh = lang == Lang.Zh;
         var applied = new List<string>();
@@ -94,10 +106,9 @@ public static class WtControlsImport
 
             for (int i = 0; i < actions.Length; i++)
             {
-                if (!map.TryGetValue(actions[i], out var codes)) continue;   // 文件里没有这条动作
+                if (!map.TryGetValue(actions[i], out var raw)) continue;   // 文件里没有这条动作
                 found = true;
-                if (codes.Length == 0) continue;                              // 这条只绑了鼠标/手柄
-                string? b = WtControlsFile.BuildBinding(codes);
+                var (b, _, _) = WtControlsFile.BuildBindingInfo(raw);
                 if (!string.IsNullOrEmpty(b))
                 {
                     binding = b;
@@ -107,7 +118,7 @@ public static class WtControlsImport
             }
 
             if (!found) continue;
-            if (binding is null) { noKey.Add(label); continue; }              // 有动作但没键盘键
+            if (binding is null) { noKey.Add(label); continue; }              // 有动作但只有滚轮/手柄/空绑定
 
             string current = GetField(cfg, field);
             if (current == binding)
@@ -137,8 +148,8 @@ public static class WtControlsImport
                        + string.Join(zh ? "、" : ", ", conflicts);
             if (noKey.Count > 0)
                 return zh
-                    ? string.Join("、", noKey) + " 只绑了鼠标/手柄，没有键盘键"
-                    : string.Join(", ", noKey) + ": MOUSE/HOTAS ONLY, NO KEYBOARD KEY";
+                    ? string.Join("、", noKey) + " 只绑了鼠标滚轮/手柄或没有可导入的主键"
+                    : string.Join(", ", noKey) + ": WHEEL/HOTAS ONLY OR NO IMPORTABLE MAIN KEY";
             if (map.Count == 0)
                 return zh
                     ? "解析到 0 个动作 · 确认选的是 controls .blk"
@@ -161,7 +172,7 @@ public static class WtControlsImport
         if (unchanged.Count > 0)
             notes.Add(string.Join(zh ? "、" : ", ", unchanged) + (zh ? " 未变" : " unchanged"));
         if (noKey.Count > 0)
-            notes.Add(string.Join(zh ? "、" : ", ", noKey) + (zh ? " 仅鼠标/手柄" : " mouse/HOTAS only"));
+            notes.Add(string.Join(zh ? "、" : ", ", noKey) + (zh ? " 仅鼠标滚轮/手柄" : " mouse wheel/HOTAS only"));
         if (heliVariant.Count > 0)
             notes.Add(string.Join(zh ? "、" : ", ", heliVariant) + (zh ? " 取自直升机变体" : " FROM HELI VARIANT"));
         foreach (var (main, alt) in Pairs)
@@ -183,6 +194,7 @@ public static class WtControlsImport
 
     private static string GetField(HudConfig c, string field) => field switch
     {
+        "ShowKey" => c.ShowKey,
         "AirbrakeKey" => c.AirbrakeKey,
         "AirbrakeKeyHeli" => c.AirbrakeKeyHeli,
         "ScoreboardKey" => c.ScoreboardKey,
@@ -198,6 +210,7 @@ public static class WtControlsImport
     {
         switch (field)
         {
+            case "ShowKey": c.ShowKey = value; break;
             case "AirbrakeKey": c.AirbrakeKey = value; break;
             case "AirbrakeKeyHeli": c.AirbrakeKeyHeli = value; break;
             case "ScoreboardKey": c.ScoreboardKey = value; break;
