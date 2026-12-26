@@ -351,6 +351,8 @@ internal sealed class MapSession
             TerrainElevationM = Math.Round(elev, 1),
             TerrainAglM = Math.Max(0.0, Math.Round(aglNow, 1)),
             RadioAltM = ralt is double r ? Math.Round(r, 1) : null,
+            InfoSig = _infoSig,
+            AfSig = _afSig,
             Source = "terrain",
             Impact = impact,
         };

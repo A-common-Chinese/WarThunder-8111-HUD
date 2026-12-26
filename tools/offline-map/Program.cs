@@ -315,6 +315,11 @@ internal sealed class AglSample
     public double? TerrainElevationM { get; set; }
     public double? TerrainAglM { get; set; }
     public double? RadioAltM { get; set; }
+    // Live map fingerprint observed for this poll (same strings OfflineMap uses for
+    // map-signatures.json).  WtHud copies these into wtlog so FlightLog can re-identify
+    // the map from its own installed terrain/map-signatures.json.
+    public string? InfoSig { get; set; }
+    public string? AfSig { get; set; }
     public string? Error { get; set; }
     /// <summary>Forward terrain-impact prediction curve (straight current flight vector).</summary>
     public ImpactProfile? Impact { get; set; }

@@ -68,6 +68,20 @@ internal static class HotkeySelfTest
                 MfdSelection.WriteHotkey(tmp, "", log)
                 && MfdSelection.ReadHotkey(tmp) == (true, "")
                 && HotkeyPolicy.Effective(false, false, "Ctrl+Alt+M", MfdSelection.ReadHotkey(tmp)) == "");
+
+            // FlightLog terrain-ralt bridge: the valid feed must carry the live fingerprint + position
+            // with exactly the camelCase names WtHud's AglFeedReader reads (x/y/infoSig/afSig).
+            var feedSample = new AglSample
+            {
+                Valid = true, MapId = "air_x", X = 0.375, Y = 0.625,
+                InfoSig = "map_min=-1,-1;grid_size=10", AfSig = "af:1,2,3,4;bp:5,6",
+            };
+            var feedJson = JsonSerializer.Serialize(feedSample,
+                new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
+            Check("agl-feed JSON carries x/y/infoSig/afSig for FlightLog terrain ralt",
+                feedJson.Contains("\"x\":0.375") && feedJson.Contains("\"y\":0.625")
+                && feedJson.Contains("\"infoSig\":\"map_min=-1,-1;grid_size=10\"")
+                && feedJson.Contains("\"afSig\":\"af:1,2,3,4;bp:5,6\""));
         }
         catch (Exception ex)
         {

@@ -4706,6 +4706,7 @@ def main() -> int:
         test_player_picker()
         test_replay_boundaries(tmp)
         test_replay_cli(tmp)
+        test_terrain_ralt(tmp)
 
     print("\n" + "=" * 72)
     if FAILURES:
@@ -4715,6 +4716,184 @@ def main() -> int:
         return 1
     print("自检通过：%d/%d 项全部通过" % (CHECKS, CHECKS))
     return 0
+
+
+# ---------------------------------------------------------------------------
+# 离线地形补齐 ralt（rc.5-test，B 方案：原生无线电优先，缺原生时才用离线地形）
+# ---------------------------------------------------------------------------
+
+def test_terrain_ralt(tmp: Path) -> None:
+    import struct
+    from flightlog import terrain as T
+
+    # Synthetic 4x4 int16 raster: value = 100 + row*10 + col, bilinear at (0.375,0.375) = 111 m.
+    troot = tmp / "terrain"
+    mdir = troot / "maps" / "air_test"
+    mdir.mkdir(parents=True, exist_ok=True)
+    values = [100 + r * 10 + c for r in range(4) for c in range(4)]
+    (mdir / "air_test.data").write_bytes(struct.pack("<%dh" % len(values), *values))
+    (mdir / "metadata.json").write_text(json.dumps({
+        "schema_version": 1, "id": "air_test",
+        "output": {"width": 4, "height": 4, "data_file": "air_test.data",
+                   "minimum_m": 100, "maximum_m": 133},
+    }), encoding="utf-8")
+    (troot / "map-signatures.json").write_text(json.dumps({
+        "version": 2,
+        "entries": [
+            {"mapId": "air_test", "info": "info=test", "airfield": "af:1,2,3,4;bp:5,6",
+             "runway": "af:1,2,3,4", "hits": 1},
+            {"mapId": "air_missing", "info": "info=missing", "airfield": "af:2,2,2,2;bp:0,0",
+             "runway": "af:2,2,2,2", "hits": 1},
+            {"mapId": "air_other", "info": "info=amb", "airfield": "af:9,9,9,9;bp:0,0",
+             "runway": "af:9,9,9,9", "hits": 1},
+        ],
+        "ambiguous": ["info=amb"],
+    }), encoding="utf-8")
+
+    raster = T.TerrainRaster.load(str(troot), "air_test")
+    check(abs(raster.sample(0.375, 0.375) - 111.0) < 1e-9,
+          "terrain raster: bilinear sample at (0.375,0.375) = 111 m")
+    check(abs(raster.sample(1.5, -1.0) - 103.0) < 1e-9,
+          "terrain raster: out-of-range x/y clamped (x=1 -> col3, y=0 -> row0 = 103)")
+    sigs = T.MapSignatures.load(str(troot / "map-signatures.json"))
+    check(sigs.lookup("info=test", "af:1,2,3,4;bp:5,6") == ("air_test", "airfield"),
+          "fingerprint lookup: exact airfield layout")
+    check(sigs.lookup("info=test", "af:1,2,3,4;bp=999,999".replace("bp=", "bp:")) == ("air_test", "runway"),
+          "fingerprint lookup: runway fallback when bombing points differ")
+    check(sigs.lookup("info=test", "af:7,7,7,7;bp:8,8") == (None, "layout-unknown"),
+          "fingerprint lookup: unknown layout never falls back to info-only")
+    check(sigs.lookup("info=amb", None) == (None, "ambiguous"),
+          "fingerprint lookup: ambiguous info rejected")
+    check(sigs.lookup("info=test", None) == ("air_test", "info"),
+          "fingerprint lookup: unambiguous info-only allowed")
+
+    def write_log(path: Path, rows) -> None:
+        lines = [json.dumps({"type": "meta", "schema": 3, "app": "selftest", "utc": "2026-12-26T00:00:00Z",
+                             "vehicle": "test_plane", "rate": "per-sample"})]
+        for row in rows:
+            sample = {"type": "sample", "valid": True, "inflight": True, "vehicle": "test_plane",
+                      "ias_kmh": 500, "tas_kmh": 520, "mach": 0.5, "alt_m": 1111}
+            sample.update(row)
+            lines.append(json.dumps(sample))
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    def fp(info=None, af=None):
+        out = {}
+        if info is not None:
+            out["map_info"] = info
+        if af is not None:
+            out["map_af"] = af
+        return out
+
+    xy = {"map_x": 0.375, "map_y": 0.375}
+    log1 = tmp / "terrain-ralt.jsonl"
+    write_log(log1, [
+        # native radio present -> must stay 900, even though terrain would give 1000
+        dict(t=0.0, ralt_m=900.0, map_id="air_test", **xy, **fp("info=test", "af:1,2,3,4;bp:5,6")),
+        # no native ralt, fingerprint carried forward -> terrain fills 1000.0
+        dict(t=1.0, **xy),
+        # same runway, different bombing points -> runway lookup still air_test -> 1000.0
+        dict(t=2.0, **xy, **fp("info=test", "af:1,2,3,4;bp:999,999")),
+        # unknown layout + known info -> must NOT guess -> stays None
+        dict(t=3.0, **xy, **fp("info=test", "af:7,7,7,7;bp:8,8")),
+    ])
+    model = P.analyze(str(log1), terrain_dir=str(troot))
+    fl = model.flights[0]
+    s = fl.samples
+    check(s[0]["ralt"] == 900.0 and s[0]["ralt_source"] == "radio",
+          "terrain ralt B: native radio altitude is kept even when terrain differs")
+    check(s[1]["ralt"] == 1000.0 and s[1]["ralt_source"] == "terrain"
+          and s[1].get("terrain_elevation") == 111.0,
+          "terrain ralt B: missing native ralt filled from offline terrain (raised to 1111-111)")
+    check(s[2]["ralt"] == 1000.0 and s[2]["ralt_source"] == "terrain",
+          "terrain ralt B: runway fingerprint fallback fills terrain ralt")
+    check(s[3]["ralt"] is None and s[3]["ralt_source"] is None,
+          "terrain ralt B: unknown airfield layout does not guess by info-only")
+    check(model.terrain.get("filled") == 2 and model.terrain.get("native_radio") == 1
+          and model.terrain.get("recognized") is True and model.terrain.get("map_id") == "air_test"
+          and model.terrain.get("fingerprint_present") is True,
+          "terrain ralt: report counts native vs filled")
+    check(model.summary.get("terrain_ralt", {}).get("filled") == 2
+          and model.summary["terrain_ralt"]["native_radio"] == 1
+          and model.summary["terrain_ralt"]["map_id"] == "air_test",
+          "terrain ralt: summary carries terrain_ralt metadata")
+    check(fl.series["ralt"] == [900.0, 1000.0, 1000.0, None]
+          and fl.stats["ralt"]["min"] == 900.0 and fl.stats["ralt"]["max"] == 1000.0,
+          "terrain ralt: series/stats use enriched ralt (native 900 + terrain 1000)")
+    check(any("离线地形 ralt" in w and "air_test" in w for w in model.warnings),
+          "terrain ralt: parse note explains terrain-filled samples")
+    mfd = MF.build_mfd_payload(model)
+    mfd_series = mfd["flights"][0]["series"]
+    check(mfd_series["ralt_m"] == [900.0, 1000.0, 1000.0, None],
+          "terrain ralt: MFD JSON ralt_m uses the same enriched values")
+
+    # info-only positive + ambiguous info; no airfield in these samples.
+    log2 = tmp / "terrain-ralt-info.jsonl"
+    write_log(log2, [
+        dict(t=0.0, **xy, **fp("info=test")),
+        dict(t=1.0, **xy, **fp("info=amb")),
+    ])
+    m2 = P.analyze(str(log2), terrain_dir=str(troot))
+    s2 = m2.flights[0].samples
+    check(s2[0]["ralt"] == 1000.0 and s2[0]["ralt_source"] == "terrain"
+          and m2.terrain.get("matched_by") in ("info", "ambiguous")
+          and m2.terrain.get("filled") == 1,
+          "terrain ralt: unambiguous info-only recognized, ambiguous info not filled")
+    check(s2[1]["ralt"] is None and s2[1]["ralt_source"] is None,
+          "terrain ralt: ambiguous info leaves ralt missing")
+
+    # terrain installed but the recognized map has no raster.
+    log3 = tmp / "terrain-ralt-missing-map.jsonl"
+    write_log(log3, [dict(t=0.0, **xy, **fp("info=missing"))])
+    m3 = P.analyze(str(log3), terrain_dir=str(troot))
+    check(m3.flights[0].samples[0]["ralt"] is None
+          and m3.terrain.get("filled") == 0
+          and str(m3.terrain.get("reason", "")).startswith("terrain-missing:air_missing"),
+          "terrain ralt: recognized map without installed raster leaves ralt missing")
+
+    # old log without fingerprint: untouched, identical summary shape (no terrain_ralt key).
+    log_old = tmp / "terrain-ralt-old.jsonl"
+    write_log(log_old, [dict(t=0.0, ralt_m=500.0), dict(t=1.0)])
+    m_old = P.analyze(str(log_old), terrain_dir=str(troot))
+    check(m_old.flights[0].samples[0]["ralt"] == 500.0
+          and m_old.flights[0].samples[1]["ralt"] is None
+          and m_old.terrain.get("fingerprint_present") is False
+          and "terrain_ralt" not in m_old.summary,
+          "terrain ralt: old log without fingerprint is untouched (no summary changes)")
+
+    # no terrain installed -> fingerprint present but ralt stays missing; native kept.
+    saved = {k: os.environ.pop(k, None) for k in ("WTHUD_TERRAIN_DIR", "WTHUD_DATA_DIR")}
+    try:
+        m_none = P.analyze(str(log1), terrain_dir=str(tmp / "no-such-terrain"))
+    finally:
+        for k, v in saved.items():
+            if v is not None:
+                os.environ[k] = v
+    check(m_none.flights[0].samples[0]["ralt"] == 900.0
+          and m_none.flights[0].samples[1]["ralt"] is None
+          and m_none.terrain.get("available") is False
+          and m_none.terrain.get("filled") == 0,
+          "terrain ralt: terrain not installed -> native kept, missing stays missing")
+
+    # hud-dir auto detection: <hud_dir>/terrain
+    m_hud = P.analyze(str(log1), hud_dir=str(tmp))
+    check(m_hud.terrain.get("available") is True and m_hud.terrain.get("filled") == 2,
+          "terrain ralt: auto-detected from --hud-dir/<hud_dir>/terrain")
+
+    # Fingerprint arrives a couple of samples after spawn (OfflineMap feed became valid late):
+    # the flight-level fingerprint still fills earlier missing-radio samples.
+    log4 = tmp / "terrain-ralt-late-fp.jsonl"
+    write_log(log4, [
+        dict(t=0.0, **xy),
+        dict(t=1.0, **xy),
+        dict(t=2.0, **xy, **fp("info=test", "af:1,2,3,4;bp:5,6")),
+        dict(t=3.0, **xy),
+    ])
+    m4 = P.analyze(str(log4), terrain_dir=str(troot))
+    s4 = m4.flights[0].samples
+    check(all(x.get("ralt") == 1000.0 and x.get("ralt_source") == "terrain" for x in s4)
+          and m4.terrain.get("filled") == 4,
+          "terrain ralt: late-arriving fingerprint backfills earlier missing-radio samples in the flight")
 
 
 if __name__ == "__main__":

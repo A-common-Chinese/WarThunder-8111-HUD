@@ -2097,6 +2097,29 @@ public static partial class Program
                 PitchDeg = 1, BankDeg = 2,
                 Source = AttitudeSource.Estimated, Confidence = 0.9,
             });
+            // 1.0.0 schema 3: native radio only + map coordinates/fingerprint (context on change).
+            var mapSnap1 = new TelemetrySnapshot
+            {
+                Valid = true, InFlight = true, VehicleType = "selftest",
+                ElapsedSeconds = 1.7, TimestampUtc = DateTime.UtcNow, IasKmh = 500, AltM = 1000,
+                RadioAltM = 321.4, TerrainAglM = 999, EffectiveAglM = 999, AglSource = "terrain",
+            };
+            rec.Add(mapSnap1, new AttitudeSolution
+            {
+                PitchDeg = 1, BankDeg = 2, Source = AttitudeSource.Estimated, Confidence = 0.9,
+            }, WtHud.Telemetry.FlightRecorder.NativeRadioAltM(mapSnap1), 0.123456, 0.654321,
+                "air_test", "info=abc", "af:xyz");
+            var mapSnap2 = new TelemetrySnapshot
+            {
+                Valid = true, InFlight = true, VehicleType = "selftest",
+                ElapsedSeconds = 1.8, TimestampUtc = DateTime.UtcNow, IasKmh = 500, AltM = 1000,
+                RadioAltM = null, TerrainAglM = 888, EffectiveAglM = 888, AglSource = "terrain",
+            };
+            rec.Add(mapSnap2, new AttitudeSolution
+            {
+                PitchDeg = 1, BankDeg = 2, Source = AttitudeSource.Estimated, Confidence = 0.9,
+            }, WtHud.Telemetry.FlightRecorder.NativeRadioAltM(mapSnap2), 0.2, 0.3,
+                "air_test", "info=abc", "af:xyz");
             rec.Event("death");
             // 击落事件：kind=kill + target（被击落目标名）
             rec.Event("kill", null, null, "=FdX= Target");
@@ -2135,7 +2158,7 @@ public static partial class Program
 
             // ★ 0.5.10 舵面 / 配平：写盘格式与「缺字段就省略」的行为。
             var sampleLines = lines.Where(l => l.Contains("\"type\":\"sample\"")).ToArray();
-            Check("recorder meta announces schema 2", lines[0].Contains("\"schema\":2"));
+            Check("recorder meta announces schema 3", lines[0].Contains("\"schema\":3"));
             Check("recorder writes surface + trimmer fields",
                 sampleLines.Length >= 1
                 && sampleLines[0].Contains("\"aileron_pct\":-12")
@@ -2154,6 +2177,30 @@ public static partial class Program
                 && !sampleLines[1].Contains("\"stick_ailerons\"")
                 && !sampleLines[1].Contains("\"stick_elevator\"")
                 && !sampleLines[1].Contains("\"pedals\""));
+            var mapSampleLines = sampleLines.Skip(2).Take(2).ToArray();
+            Check("recorder schema 3: ralt_m is native radio only, map coords + fingerprint written",
+                mapSampleLines.Length == 2
+                && mapSampleLines[0].Contains("\"ralt_m\":321.4")
+                && mapSampleLines[0].Contains("\"map_x\":0.12346")
+                && mapSampleLines[0].Contains("\"map_y\":0.65432")
+                && mapSampleLines[0].Contains("\"map_id\":\"air_test\"")
+                && mapSampleLines[0].Contains("\"map_info\":\"info=abc\"")
+                && mapSampleLines[0].Contains("\"map_af\":\"af:xyz\""));
+            Check("recorder schema 3: missing native radio stays absent (terrain not written by HUD)",
+                mapSampleLines.Length == 2
+                && !mapSampleLines[1].Contains("\"ralt_m\"")
+                && mapSampleLines[1].Contains("\"map_x\":0.2")
+                && mapSampleLines[1].Contains("\"map_y\":0.3"));
+            Check("recorder schema 3: unchanged fingerprint is not repeated every sample",
+                mapSampleLines.Length == 2
+                && !mapSampleLines[1].Contains("\"map_info\"")
+                && !mapSampleLines[1].Contains("\"map_af\"")
+                && !mapSampleLines[1].Contains("\"map_id\""));
+            Check("recorder: NativeRadioAltM ignores terrain/effective/hold values",
+                WtHud.Telemetry.FlightRecorder.NativeRadioAltM(new TelemetrySnapshot { RadioAltM = 500 }) == 500
+                && WtHud.Telemetry.FlightRecorder.NativeRadioAltM(
+                    new TelemetrySnapshot { RadioAltM = null, TerrainAglM = 80, EffectiveAglM = 80, AglSource = "terrain" }) is null
+                && WtHud.Telemetry.FlightRecorder.NativeRadioAltM(new TelemetrySnapshot { RadioAltM = -5 }) is null);
         }
         finally
         {
@@ -7439,12 +7486,17 @@ public static partial class Program
         var feedParsed = AglFeedReader.ParseSample("""
         {"schema":1,"valid":true,"updatedUtc":"2026-12-22T12:00:17.0182777Z","mapId":"air_afghan",
          "aircraft":"f_16c_block_52_aesa","x":0.466594,"y":0.753252,"heightM":1540,
-         "terrainElevationM":1537.9,"terrainAglM":2.1,"radioAltM":null,"source":"terrain"}
+         "terrainElevationM":1537.9,"terrainAglM":2.1,"radioAltM":null,"source":"terrain",
+         "infoSig":"map_min=-1;grid_size=10","afSig":"af:1,2,3,4;bp:5,6"}
         """);
         Check("offline-map feed: camelCase sample parsed; invalid feed rejected",
             feedParsed is { Valid: true } fp && fp.MapId == "air_afghan" && fp.Aircraft == "f_16c_block_52_aesa"
             && fp.TerrainElevationM is double fe && Math.Abs(fe - 1537.9) < 1e-9
             && fp.TerrainAglM is double fa && Math.Abs(fa - 2.1) < 1e-9
+            && fp.X is double fx && Math.Abs(fx - 0.466594) < 1e-9
+            && fp.Y is double fy && Math.Abs(fy - 0.753252) < 1e-9
+            && fp.InfoSignature == "map_min=-1;grid_size=10"
+            && fp.AirfieldSignature == "af:1,2,3,4;bp:5,6"
             && AglFeedReader.ParseSample("""{"valid":false,"updatedUtc":"2026-12-22T12:00:17Z"}""") is { Valid: false });
 
         // ---- single effective AGL data flow: radio → 400 ms hold → terrain, consumed by alerts/fields ----

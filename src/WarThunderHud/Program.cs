@@ -1395,7 +1395,7 @@ public static partial class Program
 
             // 飞行数据记录：拿到新快照就写样本（不再等渲染帧）。写在轮询线程上，
             // 渲染卡顿就不会再把采样间距拉长；对局判定仍靠 map 里有没有自己。
-            UpdateFlightRecording(cfg, s, mapData.Self is not null);
+            UpdateFlightRecording(cfg, s, mapData.Self is not null, mapData.Self, aglFeed.Current);
         };
         hudMsgWatcher.OwnKill += t =>
         {
@@ -2190,7 +2190,7 @@ public static partial class Program
             if (flightRecorder != null && recLastPacketTicks != 0
                 && Environment.TickCount64 - recLastPacketTicks > 1000)
             {
-                UpdateFlightRecording(cfg, rawSnap, mapData.Self is not null);
+                UpdateFlightRecording(cfg, rawSnap, mapData.Self is not null, mapData.Self, aglFeed.Current);
             }
 
 
@@ -4113,10 +4113,11 @@ public static partial class Program
     /// 状态机整体在 <see cref="recGate"/> 里跑；唯一的例外是停录时的 <c>Stop()</c>（要 Join
     /// 写线程最多 3 s）—— 锁内只把 recorder 摘下来返回，锁外再停。</para>
     /// </summary>
-    private static void UpdateFlightRecording(HudConfig cfg, TelemetrySnapshot snap, bool inBattle)
+    private static void UpdateFlightRecording(HudConfig cfg, TelemetrySnapshot snap, bool inBattle,
+        (double X, double Y)? mapSelf = null, AglFeedSample? terrainFeed = null)
     {
         FlightRecorder? toStop;
-        lock (recGate) toStop = UpdateFlightRecordingLocked(cfg, snap, inBattle);
+        lock (recGate) toStop = UpdateFlightRecordingLocked(cfg, snap, inBattle, mapSelf, terrainFeed);
         // ★ Stop() 要 Join 写线程（最多 3 s），必须在 recGate 外面做：锁里等它的话，
         // 轮询线程和主循环的断流看护会一起堵在锁上，录制收尾反而拖慢整条 HUD。
         StopRecorderOutsideGate(toStop);
@@ -4140,7 +4141,8 @@ public static partial class Program
     /// 锁内的记录状态机。需要停录时只把 <see cref="flightRecorder"/> 摘下来并返回它，
     /// 由调用方在锁外 Stop()（<see cref="UpdateFlightRecording"/> 负责）。
     /// </summary>
-    private static FlightRecorder? UpdateFlightRecordingLocked(HudConfig cfg, TelemetrySnapshot snap, bool inBattle)
+    private static FlightRecorder? UpdateFlightRecordingLocked(HudConfig cfg, TelemetrySnapshot snap, bool inBattle,
+        (double X, double Y)? mapSelf = null, AglFeedSample? terrainFeed = null)
     {
         long nowTicks = Environment.TickCount64;
 
@@ -4282,9 +4284,9 @@ public static partial class Program
                         {
                             var heldAtt = recZeroHeldAtt;
                             recZeroHeldSnap = null;
-                            WriteRecordSample(cfg, heldSnap, heldAtt);
+                            WriteRecordSample(cfg, heldSnap, heldAtt, mapSelf, terrainFeed);
                         }
-                        WriteRecordSample(cfg, snap, lastAttitude);
+                        WriteRecordSample(cfg, snap, lastAttitude, mapSelf, terrainFeed);
                         break;
                 }
             }
@@ -4336,7 +4338,8 @@ public static partial class Program
     /// 跳过一段全 0 快照期间 recLastSampleElapsed 不前进，所以下一条真实样本间隔 &gt;1 s 时
     /// 照旧写 gap —— 那正是数据中断。
     /// </summary>
-    private static void WriteRecordSample(HudConfig cfg, TelemetrySnapshot snap, AttitudeSolution att)
+    private static void WriteRecordSample(HudConfig cfg, TelemetrySnapshot snap, AttitudeSolution att,
+        (double X, double Y)? mapSelf = null, AglFeedSample? terrainFeed = null)
     {
         if (flightRecorder is not { } rec) return;
         // ★ 间隔用单调时间（ElapsedSeconds）算：系统时钟跳变不会造成假 gap。
@@ -4347,7 +4350,16 @@ public static partial class Program
             Console.WriteLine(GapLogLine(gapS, snap.ElapsedSeconds));
         }
         recLastSampleElapsed = snap.ElapsedSeconds;
-        rec.Add(snap, att, EffectiveRadioAltM(snap, cfg));
+        // flightlog schema 3: ralt_m 只写原生无线电高度；原生缺失的样本由 FlightLog 按
+        // “离线地形已安装 + 日志指纹识别成功”用离线地形补 ralt（原生优先，B 方案）。
+        // 地图上下文只在离线地图 feed 有效时带指纹；坐标优先用 HUD 自己的 map_obj 自机位置。
+        bool feedValid = terrainFeed is { Valid: true };
+        double? mapX = mapSelf?.X ?? (feedValid ? terrainFeed!.X : null);
+        double? mapY = mapSelf?.Y ?? (feedValid ? terrainFeed!.Y : null);
+        rec.Add(snap, att, FlightRecorder.NativeRadioAltM(snap), mapX, mapY,
+            feedValid ? terrainFeed!.MapId : null,
+            feedValid ? terrainFeed!.InfoSignature : null,
+            feedValid ? terrainFeed!.AirfieldSignature : null);
     }
 
     /// <summary>

@@ -90,7 +90,8 @@ python selftest.py
 | `--title TEXT` | HTML 页面标题 |
 | `--theme NAME` | HTML 美术主题：`blueprint` / `glass` / `manual` / `tactical` / `clean` / `mfd`（默认 `blueprint` = A 工程蓝图）；只影响 HTML，`--mfd-json` 下忽略 |
 | `--vne-kmh KMH` | 手动指定限速（Vne IAS, km/h）用于「限速预警」批注；默认自动读 `aircraft-limits.json`（FM 拉取表）与 `airframes.json` 的手动 `vneIas` |
-| `--hud-dir DIR` | 指定 `aircraft-limits.json` / `airframes.json` / `hud-config.json` 所在目录（开发时指向 WtHud 发布目录；默认 exe 同目录，portable 布局读 `data\`） |
+| `--hud-dir DIR` | 指定 `aircraft-limits.json` / `airframes.json` / `hud-config.json` 所在目录（开发时指向 WtHud 发布目录；默认 exe 同目录，portable 布局读 `data\`）；离线地形也会自动从 `<DIR>\terrain` 找 |
+| `--terrain-dir DIR` | 显式指定离线地形根目录（含 `maps\<id>\<id>.data` + `metadata.json` + `map-signatures.json`）；默认自动探测 `WTHUD_TERRAIN_DIR` / `WTHUD_DATA_DIR\terrain` / FlightLog.exe 旁的 `data\terrain` 等 |
 | `--gap SEC` | 相邻样本间隔超过多少秒切新架次，默认 `30` |
 | `--list` | **（回放）** 只列出玩家，不生成 HTML |
 | `--player NAME` | **（回放）** 选玩家，可重复 / 逗号分隔 / 也可用 1 起的序号 |
@@ -342,7 +343,7 @@ powershell -ExecutionPolicy Bypass -File .\fetch_wrpl_acmi.ps1
 
 ## 5. 日志格式（输入）
 
-JSONL，一行一个 JSON 对象，共四类记录：
+JSONL，一行一个 JSON 对象，共四类记录（schema 3 的样本可选带 `map_x`/`map_y`/`map_id`/`map_info`/`map_af`，见下文「离线地形补齐 ralt」）：
 
 ```jsonc
 {"type":"meta","schema":1,"app":"0.5.0","utc":"...","vehicle":"jh_7a","rate":"per-sample"}
@@ -358,13 +359,28 @@ JSONL，一行一个 JSON 对象，共四类记录：
 工具实际用到：`t`、`utc`、`valid`、`inflight`、`vehicle`、`ias_kmh`、`tas_kmh`、`mach`、
 `alt_m`、`ralt_m`、`vy_ms`、`aoa_deg`、`ny_g`、`pitch_deg`、`bank_deg`；其余字段解析但不上图。
 
+### 离线地形补齐 `ralt`（rc.5-test 新，B 方案：原生优先）
+
+WtHud 1.0.0-rc.5-test 起，飞行日志样本可带地图指纹与本机位置；装了离线地形时，FlightLog 可以**只给缺少原生无线电高度的样本**补上地形 AGL，写入同一个 `ralt_m`（图表/统计/MFD JSON 共用）：
+
+- **策略 B（原生优先）**：样本有原生 `ralt_m`（真实无线电高度）→ 原样保留，即使离线地形能算出别的值；只有 `ralt_m` 缺失的样本才尝试离线地形。原生高度更准。
+- **识别条件（缺一不可）**：
+  1. 已安装离线地形：找到 `<terrain>\maps\<id>\<id>.data + metadata.json`（至少一张图），且有 `<terrain>\map-signatures.json`；
+  2. 日志带指纹：`map_info`（`/map_info.json` 签名）与/或 `map_af`（`/map_obj.json` 机场+轰炸点布局；HUD 从有效 OfflineMap feed 抄入；指纹只在变化时写，后续样本继承）；
+  3. 按与 OfflineMap 相同的规则识别成功：**airfield 精确 → runway（忽略轰炸点差异）→ 仅 info（无机场布局且无歧义时）**；`ambiguous` 或未知布局**不猜**；识别出的地图必须已安装 raster。
+- **计算**：`terrain_agl = alt_m − TerrainStore.Sample(x, y)`；raster 为 int16 小端、按 `col = x*W−0.5, row = y*H−0.5` 双线性采样（与 OfflineMap `TerrainStore` 相同）。`terrain_agl < −30 m`（明显错图）或 `> 50000 m` 时拒绝该样本（`rejected`），保持缺失；`−30..0` 夹到 0。
+- **样例字段**（schema 3）：`map_x`、`map_y`（0..1 本机地图坐标，每样本）；`map_id`、`map_info`、`map_af`（指纹，首帧/变化时写，解析器按顺序继承；同一份日志=同一局，后续架次/重生沿用最近指纹）。`ralt_m` 在原始日志里**只记原生无线电高度**（不再把 HUD 的有效/地形回退写进去）；地形补齐发生在 FlightLog 解析阶段。
+- **向后兼容**：`schema 1/2` 的旧日志没有 `map_x/map_y/map_info/map_af` → 完全不做地形补齐，输出与之前一致；`summary` 里也不出现 `terrain_ralt`。
+- **输出**：被地形补齐的样本 `ralt_source="terrain"`，保留原生的 `ralt_source="radio"`；HTML 概览「解析提示」显示 `离线地形 ralt：已用 <map> 的地形 AGL 补齐 N 个…（原生无线电优先；M 个保留原生读数）`；`--summary` 增加 `terrain_ralt`（`available/fingerprint_present/recognized/map_id/matched_by/filled/native_radio/missing/rejected/maps/reason`）；`--mfd-json` 的 `ralt_m` 同样用补齐后的值。图表图例仍沿用「雷达高度」命名（解析提示会注明哪些是地形估算）；`terrain_ralt` 是估算值，只有 air_afghan 经真实雷达校准，其余地图同一公式，不要当真实无线电高度。
+- **地形目录自动探测顺序**：`--terrain-dir` → `--hud-dir/terrain`、`--hud-dir/data/terrain` → `WTHUD_TERRAIN_DIR` → `WTHUD_DATA_DIR/terrain` →（打包 exe）exe 旁 `data/terrain`、`terrain`、上一级 `data/terrain` → 源码 tools 目录 → 当前目录。都不存在则视为未安装，不影响解析。`--terrain-dir DIR` 可指向 WtHud 的 `data\terrain` 目录或包含 `terrain\` 的 data 目录。
+
 ### 容错约定
 
 | 情况 | 行为 |
 | --- | --- |
 | 坏 JSON / 非对象行 / 缺 `t` / `t` 不是数字 | 计数跳过，继续解析 |
 | 样本乱序 | 按 `t` 稳定排序后再切架次 |
-| 缺少 `ralt_m` | 该点 `None`，雷达高度曲线断开 |
+| 缺少 `ralt_m` | 原生没有时：若装了离线地形 + 日志指纹识别成功 → 用离线地形补（B 方案）；否则该点 `None`，雷达高度曲线断开 |
 | 旧日志没有 `vehicle` / `pitch_deg` / `bank_deg` | 机型回退到 `meta.vehicle`；姿态图自动不画 |
 | 事件只有 `utc` 没有 `t` | 用样本 `utc - t` 的中位数偏移换算成秒 |
 | 事件没有 `target`（非击落 / 旧日志） | `target` 为空串，报告不显示目标（击落时 legend 写「未知目标」） |

@@ -198,6 +198,8 @@ class LogModel:
     counters: Dict[str, Any]
     warnings: List[str]
     summary: Dict[str, Any] = field(default_factory=dict)
+    #: Offline-terrain RALT enrichment report (rc.5-test+; see terrain.py)
+    terrain: Dict[str, Any] = field(default_factory=dict)
 
 
 # ---------------------------------------------------------------------------
@@ -298,6 +300,12 @@ def _coerce_sample(obj: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     sample["has_hdg"] = _bool(obj.get("has_hdg"))
     sample["att_src"] = _text(obj.get("att_src"))
     sample["att_conf"] = _num(obj.get("att_conf"))
+    # 1.0.0 schema 3: own-ship map position + map fingerprint (carried forward in analyze()).
+    sample["map_x"] = _num(obj.get("map_x"))
+    sample["map_y"] = _num(obj.get("map_y"))
+    sample["map_id"] = _text(obj.get("map_id"))
+    sample["map_info"] = _text(obj.get("map_info"))
+    sample["map_af"] = _text(obj.get("map_af"))
     return sample
 
 
@@ -997,6 +1005,23 @@ def build_summary(model: LogModel) -> Dict[str, Any]:
         "flights": [f.stats for f in flights],
         "warnings": list(model.warnings),
     }
+    if model.terrain.get("fingerprint_present"):
+        # Only add when the log actually carries a map fingerprint (old logs keep identical summary).
+        t = model.terrain
+        summary["terrain_ralt"] = {
+            "available": bool(t.get("available")),
+            "terrain_root": t.get("terrain_root", ""),
+            "fingerprint_present": bool(t.get("fingerprint_present")),
+            "recognized": bool(t.get("recognized")),
+            "map_id": t.get("map_id", ""),
+            "matched_by": t.get("matched_by", ""),
+            "maps": list(t.get("maps") or []),
+            "filled": int(t.get("filled", 0)),
+            "native_radio": int(t.get("native_radio", 0)),
+            "missing": int(t.get("missing", 0)),
+            "rejected": int(t.get("rejected", 0)),
+            "reason": t.get("reason", ""),
+        }
     return summary
 
 
@@ -1005,8 +1030,16 @@ def build_summary(model: LogModel) -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
-def analyze(path: str, gap_split_s: float = DEFAULT_GAP_SPLIT_S) -> LogModel:
-    """读取并分析一个日志文件，返回完整模型（含 summary）。"""
+def analyze(path: str, gap_split_s: float = DEFAULT_GAP_SPLIT_S,
+            terrain_dir: Optional[str] = None, hud_dir: Optional[str] = None) -> LogModel:
+    """读取并分析一个日志文件，返回完整模型（含 summary）。
+
+    ``terrain_dir`` / ``hud_dir`` 可显式指定离线地形目录（默认按环境变量与 FlightLog.exe
+    相邻的 data\\terrain 自动探测）；离线地形仅在“日志带地图指纹且识别成功”时用于补齐
+    缺少原生无线电高度的 ``ralt_m`` 样本（原生优先，B 方案）。
+    """
+    from . import terrain as _terrain
+
     raw = load_log(path)
     counters = raw["counters"]
     warnings: List[str] = []
@@ -1051,6 +1084,16 @@ def analyze(path: str, gap_split_s: float = DEFAULT_GAP_SPLIT_S) -> LogModel:
 
     flights = build_flights(samples, events, meta_vehicle=meta_vehicle, gap_split_s=gap_split_s)
 
+    # Offline-terrain RALT (B): native radio altitude always wins; only samples without a native
+    # reading are filled from installed terrain when the logged fingerprint is recognized.
+    terrain_ctx = _terrain.TerrainContext.discover(terrain_dir=terrain_dir, hud_dir=hud_dir)
+    terrain_info = _terrain.enrich_flights(flights, terrain_ctx)
+    if terrain_info.get("filled", 0) > 0:
+        warnings.append(
+            "离线地形 ralt：已用 %s 的地形 AGL 补齐 %d 个缺少原生无线电高度的样本（原生无线电优先；%d 个样本保留原生读数）"
+            % (terrain_info.get("map_id") or "?", terrain_info["filled"], terrain_info.get("native_radio", 0))
+        )
+
     missing_vehicle = sum(1 for s in samples if not s.get("vehicle"))
     if missing_vehicle == len(samples):
         warnings.append("样本里没有 vehicle 字段（旧格式），机型取自 meta 或未知")
@@ -1075,6 +1118,7 @@ def analyze(path: str, gap_split_s: float = DEFAULT_GAP_SPLIT_S) -> LogModel:
         events=events,
         counters=counters,
         warnings=warnings,
+        terrain=terrain_info,
     )
     model.summary = build_summary(model)
     return model

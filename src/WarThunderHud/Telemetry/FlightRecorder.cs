@@ -25,6 +25,11 @@ public sealed class FlightRecorder : IDisposable
     private readonly string _path;
     private readonly object _stopGate = new();
     private volatile bool _closed;
+    // Last fingerprint written into the JSONL.  Fingerprint strings are long; they are only
+    // repeated when the live map context changes.  FlightLog carries the last seen values forward.
+    private string _lastInfoSig = "";
+    private string _lastAfSig = "";
+    private string _lastMapId = "";
 
     /// <summary>记录文件所在目录（exe 同目录 /recordings）。</summary>
     public static string Folder => Path.Combine(WtHud.AppPaths.DataDirectory, "recordings");
@@ -59,8 +64,13 @@ public sealed class FlightRecorder : IDisposable
             Type = "meta",
             // JSONL 录制 schema（和 FlightLog --mfd-json 的 payload schema 是两套，别混）：
             // schema 2（0.5.10 起）样本行可选带舵面/杆舵 6 个字段，缺键时整条省略。
-            // schema 1 的旧文件解析器的 get() 逻辑完全兼容，不需要迁移。
-            Schema = 2,
+            // schema 3（1.0.0-rc.5-test 起）：
+            //   * ralt_m 只记录原生无线电高度（真实雷达）；没有就是缺省，不再把地形 AGL 写进
+            //     ralt_m（是否用离线地形由 FlightLog 按“原生优先、地形补缺”决定）；
+            //   * 样本可选带 map_x/map_y（本机 0..1 地图坐标）与 map_id/map_info/map_af
+            //     （地图指纹；仅首帧/变化时写，FlightLog 按样本顺序继承最近一次）。
+            // schema 1/2 的旧文件解析器的 get() 逻辑完全兼容，不需要迁移。
+            Schema = 3,
             App = WtHud.Program.ShortVersion,
             Utc = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture),
             Vehicle = vehicle,
@@ -69,10 +79,30 @@ public sealed class FlightRecorder : IDisposable
         return rec;
     }
 
-    /// <summary>写一帧本机数据（在渲染循环里调用，只入队）。</summary>
-    public void Add(TelemetrySnapshot s, AttitudeSolution att, double? radioAltM = null)
+    /// <summary>原生无线电高度（米，仅真实雷达读数；不含地形/保持值），无效返回 null。</summary>
+    public static double? NativeRadioAltM(TelemetrySnapshot s) =>
+        s.RadioAltM is double ra && double.IsFinite(ra) && ra >= 0 ? ra : null;
+
+    /// <summary>
+    /// 写一帧本机数据（在轮询线程里调用，只入队）。
+    /// radioAltM 只传原生无线电高度；地图上下文可选（未安装离线地形/不可用时为 null）。
+    /// </summary>
+    public void Add(TelemetrySnapshot s, AttitudeSolution att, double? radioAltM = null,
+        double? mapX = null, double? mapY = null, string? mapId = null,
+        string? mapInfoSig = null, string? mapAirfieldSig = null)
     {
         if (_closed) return;
+        bool hasMapX = mapX is double mx && double.IsFinite(mx);
+        bool hasMapY = mapY is double my && double.IsFinite(my);
+        string infoSig = string.IsNullOrWhiteSpace(mapInfoSig) ? "" : mapInfoSig.Trim();
+        string afSig = string.IsNullOrWhiteSpace(mapAirfieldSig) ? "" : mapAirfieldSig.Trim();
+        string mapText = string.IsNullOrWhiteSpace(mapId) ? "" : mapId.Trim();
+        bool writeInfo = infoSig.Length > 0 && infoSig != _lastInfoSig;
+        bool writeAf = afSig.Length > 0 && afSig != _lastAfSig;
+        bool writeMapId = mapText.Length > 0 && mapText != _lastMapId;
+        if (writeInfo) _lastInfoSig = infoSig;
+        if (writeAf) _lastAfSig = afSig;
+        if (writeMapId) _lastMapId = mapText;
         var line = JsonSerializer.Serialize(new SampleLine
         {
             Type = "sample",
@@ -86,6 +116,11 @@ public sealed class FlightRecorder : IDisposable
             Mach = Math.Round(s.Mach, 3),
             Alt = Math.Round(s.AltM, 1),
             Ralt = radioAltM is double ra ? Math.Round(ra, 1) : null,
+            MapX = hasMapX ? Math.Round(mapX!.Value, 5) : null,
+            MapY = hasMapY ? Math.Round(mapY!.Value, 5) : null,
+            MapId = writeMapId ? mapText : null,
+            MapInfo = writeInfo ? infoSig : null,
+            MapAf = writeAf ? afSig : null,
             Vy = Math.Round(s.VyMs, 2),
             Aoa = Math.Round(s.AoaDeg, 2),
             Aos = Math.Round(s.AosDeg, 2),
@@ -284,6 +319,12 @@ public sealed class FlightRecorder : IDisposable
         [JsonPropertyName("mach")] public double Mach { get; set; }
         [JsonPropertyName("alt_m")] public double Alt { get; set; }
         [JsonPropertyName("ralt_m")] public double? Ralt { get; set; }
+        // 1.0.0 schema 3: own-ship map position (0..1) + map fingerprint (written on change only).
+        [JsonPropertyName("map_x")] public double? MapX { get; set; }
+        [JsonPropertyName("map_y")] public double? MapY { get; set; }
+        [JsonPropertyName("map_id")] public string? MapId { get; set; }
+        [JsonPropertyName("map_info")] public string? MapInfo { get; set; }
+        [JsonPropertyName("map_af")] public string? MapAf { get; set; }
         [JsonPropertyName("vy_ms")] public double Vy { get; set; }
         [JsonPropertyName("aoa_deg")] public double Aoa { get; set; }
         [JsonPropertyName("aos_deg")] public double Aos { get; set; }

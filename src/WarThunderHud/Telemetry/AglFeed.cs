@@ -16,7 +16,16 @@ public sealed record AglFeedSample(
     string Aircraft,
     double? TerrainElevationM,
     double? TerrainAglM,
-    TerrainImpactProfile? Impact = null);
+    TerrainImpactProfile? Impact = null)
+{
+    /// <summary>Own-ship normalised map position reported by OfflineMap for this poll.</summary>
+    public double? X { get; init; }
+    public double? Y { get; init; }
+    /// <summary>Live /map_info.json fingerprint (same format as terrain/map-signatures.json).</summary>
+    public string InfoSignature { get; init; } = "";
+    /// <summary>Live /map_obj.json airfield+bombing layout fingerprint.</summary>
+    public string AirfieldSignature { get; init; } = "";
+}
 
 /// <summary>
 /// Reads the optional offline-map module's local feed file (<c>agl-feed.json</c> in the WtHud
@@ -112,7 +121,15 @@ public sealed class AglFeedReader : IDisposable
             if (string.IsNullOrWhiteSpace(mapId)) return new AglFeedSample(false, DateTime.UtcNow, "", "", null, null);
             if (agl is double a && (a < 0 || a > 50000)) return new AglFeedSample(false, DateTime.UtcNow, "", "", null, null);
             if (elev is double e && (e < -12000 || e > 12000)) return new AglFeedSample(false, DateTime.UtcNow, "", "", null, null);
-            return new AglFeedSample(true, updated, mapId, aircraft, elev, agl, ParseImpact(r));
+            return new AglFeedSample(true, updated, mapId, aircraft, elev, agl, ParseImpact(r))
+            {
+                X = ReadNullableNumber(r, "x"),
+                Y = ReadNullableNumber(r, "y"),
+                InfoSignature = r.TryGetProperty("infoSig", out var isig) && isig.ValueKind == JsonValueKind.String
+                    ? isig.GetString() ?? "" : "",
+                AirfieldSignature = r.TryGetProperty("afSig", out var asig) && asig.ValueKind == JsonValueKind.String
+                    ? asig.GetString() ?? "" : "",
+            };
         }
         catch (JsonException) { return null; }
     }
