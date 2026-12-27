@@ -35,17 +35,17 @@ no packet interception, no automation.
 
 | 下载文件 | 安装方式 | 是否需要 .NET | 数据位置 | 推荐场景 |
 |---|---|---|---|---|
-| `WtHud-<版本>-setup.exe` | 安装器，按用户安装 | 不需要手动装；内置 .NET 8 Desktop Runtime 8.0.34（缺失时自动安装） | `%LocalAppData%\WtHud` | 日常使用，推荐 |
+| `WtHud-<版本>-setup.exe` | **统一安装器**，按用户安装；安装时可勾选「离线地图包」「飞行工具」附件 | 不需要手动装；内置 .NET 8 Desktop Runtime 8.0.34（缺失时自动安装） | `%LocalAppData%\WtHud` | 日常使用，推荐 |
 | `WtHud-<版本>-portable-win-x64.zip` | 解压即用 | 不需要，自带运行时 | 程序目录下 `data\` | 便携使用、测试、放在 U 盘 |
 
 两个包功能相同，区别只在安装方式和数据位置。
 
-> **rc.4 起：** 便携包/安装器内置可选的 `WtHud.OfflineMap.exe`（离线地形 AGL 伴生程序，自包含单文件）。地形数据不随主包分发；要使用地形 AGL，请另下载 Release 附件 `WtHud-1.0.0-rc.4-terrain-kit-win-x64.zip`（TerrainKit，首次在游戏外转换全部地图），解压到 `WtHud.exe` 同目录后先运行 `first-run.cmd`。**下载/转换完成后无需手动启动地图工具：只要 `<data>\terrain\maps` 里有至少一张完整地图，启动 `WtHud.exe` 就会自动拉起 `WtHud.OfflineMap.exe` 来提供地形 AGL/RA；没有缓存地图时不启动。已有手动运行的实例会被复用；HUD 正常退出会停掉自动拉起的子进程，异常退出由 `--parent-pid` 兜底。** 调试时可加 `--no-offlinemap` 或 `WTHUD_NO_OFFLINEMAP=1` 关闭自动启动；更多选项见 [TerrainKit 说明](tools/terrain-pool/README.md) 与 [OfflineMap 说明](tools/offline-map/README.md)。
+> **1.0.0 起（统一安装器）：** `WtHud-1.0.0-setup.exe` 一个安装包内含主程序与两个可选附件——**离线地图包（TerrainKit）**与**飞行工具（FlightLog）**。安装时在「可选附件」页勾选/取消（默认勾选，不需要可取消）；不勾选也可之后重跑安装器补装，或继续使用 Release 里的独立 zip。离线地图包安装到 `{app}\terrain-kit`，开始菜单「WtHud 离线地图包（首次转换）」调用 `{app}\first-run.cmd` 包装器，把地图转换到 `%LocalAppData%\WtHud\terrain`；飞行工具安装到 `{app}\FlightLog`。安装后从开始菜单运行「WtHud 离线地图包（首次转换）」完成一次地图转换。主包仍内置 `WtHud.OfflineMap.exe`（离线地形 AGL 伴生程序，自包含单文件）；地形数据不随主包分发。**下载/转换完成后无需手动启动地图工具：只要 `<data>\terrain\maps` 里有至少一张完整地图，启动 `WtHud.exe` 就会自动拉起 `WtHud.OfflineMap.exe` 来提供地形 AGL/RA；没有缓存地图时不启动。已有手动运行的实例会被复用；HUD 正常退出会停掉自动拉起的子进程，异常退出由 `--parent-pid` 兜底。** 调试时可加 `--no-offlinemap` 或 `WTHUD_NO_OFFLINEMAP=1` 关闭自动启动；更多选项见 [TerrainKit 说明](tools/terrain-pool/README.md) 与 [OfflineMap 说明](tools/offline-map/README.md)。
 
 ### 安装版
 
 1. 下载 `WtHud-<版本>-setup.exe`
-2. 运行安装器，按提示安装（**无需手动安装 .NET**：安装器自带官方 .NET 8 Desktop Runtime x64 8.0.34；系统已有 8.x 运行时则跳过，没有则自动安装并弹出一次 UAC 管理员授权）
+2. 运行安装器，按提示安装：在「可选附件」页勾选/取消「离线地图包 TerrainKit」（约 250 MB）与「飞行工具 FlightLog」（约 80 MB）；两者默认勾选，取消后仍可后补。**无需手动安装 .NET**：安装器自带官方 .NET 8 Desktop Runtime x64 8.0.34；系统已有 8.x 运行时则跳过，没有则自动安装并弹出一次 UAC 管理员授权
 3. 程序安装到 `%LocalAppData%\Programs\WtHud`（按用户安装，安装器本身不需要管理员权限）
 4. 用户配置、日志和录制保存到 `%LocalAppData%\WtHud`
 5. 开始菜单和桌面会创建快捷方式
@@ -68,7 +68,7 @@ no packet interception, no automation.
 
 > 应用图标：工作台为头盔+扳手（图1），飞行日志为头盔+记录板（图2）；来源、生成与接线见 [docs/app-icons.md](docs/app-icons.md)。
 
-如果需要独立的日志分析工具，再下载：
+**1.0.0 统一安装器**可在安装时勾选「飞行工具 FlightLog」，安装到 `{app}\FlightLog`，并在开始菜单创建「WtHud 飞行工具 FlightLog」快捷方式（不需要可取消勾选）。也可以继续使用独立 zip：
 
 ```text
 WtHud-<版本>-tools-win-x64.zip
@@ -87,7 +87,8 @@ compliance/
 
 - HUD 本体不依赖 FlightLog
 - FlightLog 不依赖 HUD 运行
-- 报告默认写到 `FlightLog.exe` 旁边的 `reports/`
+- 报告默认写到 `FlightLog.exe` 旁边的 `reports/`（安装版为 `{app}\FlightLog\reports\`）
+- 同一版本的统一安装器装了离线地图包时，FlightLog 会自动读取 `%LocalAppData%\WtHud\terrain`，用于补齐缺失的无线电高度（原生 ralt 优先）
 - 源码和许可证说明在压缩包的 `compliance/` 中
 - **离线地形 ralt（rc.5 新，B 方案：原生优先）**：装了离线地形时，若 `wtlog-*.jsonl` 带地图指纹（`map_info`/`map_af`）且被 `terrain\map-signatures.json` 识别成功，解析器会用离线地形 AGL 补齐**缺少原生无线电高度**的 `ralt_m` 样本；**原生无线电高度永远优先**（即使离线地形有值也不覆盖）。没装地形、无指纹、指纹未识别/歧义时保持原样（`ralt_m` 缺失的曲线断开）；旧日志没有指纹 → 完全不变。地形目录自动探测 `WTHUD_TERRAIN_DIR` / `WTHUD_DATA_DIR\terrain` / `FlightLog.exe` 旁的 `data\terrain`（tools 解压在 WtHud 目录或其子目录下可直接找到）；tools 放在别处时用 `FlightLog.exe <日志> --terrain-dir <WtHud data>\terrain` 或 `--hud-dir <WtHud data>`（Python CLI 同名参数同样可用）。HTML 概览的「解析提示」会注明被地形补齐的样本数，`--summary` 的 `terrain_ralt` 给出 `filled/native_radio/map_id/matched_by`。详见 [tools/flightlog/README.md](tools/flightlog/README.md)。
 
@@ -234,7 +235,7 @@ configs/styles/FFR-31MR-D/hud-features.json
 导入参考图 → 生成隔离草稿 → 校验 → `WtHud.exe preview` 预览 → 与参考图并排对照 → 导出文件夹/`.wthudpkg` → 确认后应用（自动备份）。
 MCP 本身**不调用模型、不保存 API Key、不联网**；多模态识别由 DeepSeek Harness 当前模型完成。
 
-- 当前机器已安装 DSH bundle `@local/wthud-mcp`，工具名为 `mcp__wthud__*`（16 个）。
+- DSH bundle：`@wthud/dsh-mcp@1.0.0`（npm 稳定版；本机 DSH 已安装；工具名为 `mcp__wthud__*`，17 个）。
 - 详细说明：[docs/mcp.md](docs/mcp.md)；DSH 接入：[integrations/dsh/README.md](integrations/dsh/README.md)。
 - 冒烟测试：`python scripts/mcp-smoke.py`（使用临时 data 副本，30 项检查，不碰活跃数据）。
 - 1.0 新增曲线图元：`Arc`（自由弧）与 `ArcTape`（弧+径向刻度+标签+当前值框+中心 caret），以及通用 `glow` 柔光、`anglePower` 非线性间距、`fadeEnds` 端部渐隐；参考图那种科幻弧形 HUD 的可辨识近似已可用 MCP 草稿复现。

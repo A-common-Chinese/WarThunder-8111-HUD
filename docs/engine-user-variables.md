@@ -26,7 +26,9 @@ Types: `number`, `bool`, `text`, `color`.
 
 Names must be identifiers and must not shadow a built-in telemetry field or clock variable.
 
-Editor: `引擎 → 变量…`.
+Editor: `变量 → 数据变量`（统一变量页；可编辑名称/类型/值/备注）。
+
+备注是**纯本机个人备注**，不会写入 `hud-variables.json`、也不会随 `.wthudpkg`/布局包分发；所有变量备注（数据变量、状态机输出、总线控件）统一存于 `hud-bus-remarks.json`。`mfd-pages.json.remarks` 里的既有说明只作为数据变量备注的初始显示值。
 
 ## MFD bindings
 

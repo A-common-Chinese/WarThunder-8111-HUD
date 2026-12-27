@@ -98,6 +98,34 @@ public sealed partial class EditorWindow
         }
 
         // ---- layout: slot/element expressions and visibility ---------------------------------
+        // ---- 1.0 project modules: unit expressions + module visibility formulas ---------------
+        try
+        {
+            if (HudProjectStore.IsNewPackage(dataDir))
+            {
+                var project = HudProjectStore.Load(dataDir, persistConverted: false);
+                void VisitProjectUnit(HudUnitRecord unit, string moduleId)
+                {
+                    foreach (var (key, text) in unit.Data)
+                        if (Ref(text))
+                            result.Add(new VariableUsage("HUD 单元（1.0）", $"{moduleId} / {unit.Id} · {key}",
+                                text, 3, ModuleId: moduleId));
+                    foreach (var child in unit.Children) VisitProjectUnit(child, moduleId);
+                }
+                foreach (var (moduleId, module) in project.Modules.Modules)
+                {
+                    if (Ref(module.Visibility?.Expression))
+                        result.Add(new VariableUsage("HUD 单元（1.0）", $"{moduleId} · visibility",
+                            module.Visibility!.Expression!, 3, ModuleId: moduleId));
+                    foreach (var unit in module.Units) VisitProjectUnit(unit, moduleId);
+                }
+            }
+        }
+        catch
+        {
+            // Project extras are optional for the variable index.
+        }
+
         foreach (var (moduleId, module) in _set.Layout.Modules)
         {
             var moduleName = ModuleName(moduleId);

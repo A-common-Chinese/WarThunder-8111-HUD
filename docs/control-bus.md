@@ -7,7 +7,7 @@
 | 文件 | 作用 |
 |---|---|
 | `hud-bus.json` | 唯一权威控制状态：`controls`（id/type/value/default/parent/scope/source/remark）+ `settings`（旧 HudConfig 全量投影，非标量字段保留） |
-| `hud-bus-remarks.json` | 全局备注：`控件ID -> 备注`；页面 item 的 `labelText` 可临时覆盖 |
+| `hud-bus-remarks.json` | 全局备注（用户覆盖）：`控件ID -> 备注`；加载时叠加到 `hud-bus.json` 的 `control.remark`，官方/默认备注只在无用户条目时播种；编辑备注会同步仍使用旧默认名的 MFD 行 `labelText`，已单独自定义的 `LabelText` 保持页面覆盖 |
 | `hud-layout.hudlayout` 的 `bus` | 布局域配置：`controls`（本地声明的控件）、`bindings`（control→target）、`parents`、`remarks`、`mfdPages`；随项目导出 |
 | `mfd-pages.json` | 唯一 MFD 文档格式：`id`、`controls`、`remarks`、`pages/items`（item 可带 `controlId` 绑定总线控件） |
 | `backup-migrate-*` | 旧 `hud-config.json` / `hud-features.json` 迁移前备份 |
@@ -50,6 +50,10 @@
 ## 6. 编辑器入口
 
 `编辑器 → MFD 页面`：新增总线开关…、备注…、导出 MFD…、导入 MFD…、新建 MFD、恢复官方 MFD、备份/恢复…。标题状态栏显示 `ID ...`。导入冲突时弹出逐项二选一窗口。
+
+备注保存路径：`备注…` 写入 `hud-bus-remarks.json`（同时更新 `hud-bus.json` 的 `remark`），并对 `ControlId` 行做默认标签同步；备注/标签属于展示信息，不升 MFD ID。直接编辑 `hud-bus-remarks.json` 也会在下次 `LoadOrCreate`（含缓存 stamp 校验）时生效。
+
+自定义备注是**纯本机个人备注，不随包分发**：状态机输出（只读运行时变量）与数据变量（`hud-variables.json`）的自定义备注都只存于 `hud-bus-remarks.json`（由统一变量页保存，`SetVariableRemark`；不会创建 control、不写 `hud-bus.json`、不写 `hud-variables.json`，也不在项目导出 extras 里）。`RemarkFor` 可读取；`mfd-pages.json.remarks` 的既有地形说明仅作为数据变量初始显示值。
 
 ## 7. 代码位置
 

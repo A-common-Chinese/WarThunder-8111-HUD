@@ -29,9 +29,9 @@ DeepSeek Harness
 当前机器已经安装并验证：
 
 - DSH 版本：`0.3.0-rc.4`（profile `desktop`）
-- bundle：**`@wthud/dsh-mcp@1.0.0-rc.4`**（npm 可发布配置型 bundle，源码在 `integrations/dsh/wthud-mcp`；已发布到 npm（`@wthud/dsh-mcp@1.0.0-rc.4`，`next` 标签指向 rc.4，`latest` 仍为 rc.2；registry tarball 与 Release tgz SHA-256 一致 `99A15F08…3D2DE43`）；本机开发/验证也可用 tgz 或目录安装）
+- bundle：**`@wthud/dsh-mcp@1.0.0`**（已发布到 npm：**`latest` → 1.0.0**；`next` 仍为历史预发布标签 `1.0.0-rc.4`；源码在 `integrations/dsh/wthud-mcp`；本机 DSH 已安装 1.0.0；离线 tgz `wthud-dsh-mcp-1.0.0.tgz` 随 Release 附件）
 - 工具命名：`mcp__wthud__*`（17 个，见下表）
-- MCP 程序：由 WtHud 安装包提供（本机 `wt-hud-test\mcp\WtHud.Mcp.exe`，自包含 win-x64）；bundle 不内嵌运行时
+- MCP 程序：由 WtHud 安装包提供（本机 `wt-hud-test\mcp\WtHud.Mcp.exe`，自包含 win-x64；1.0.0 安装版也随包提供 `mcp\WtHud.Mcp.exe`）；bundle 不内嵌运行时
 - 激活数据：本机 `wt-hud-test\data`（**只在 `apply_draft(confirm:true)` 时写入**）
 - 草稿沙箱：本机 `wt-hud-test\mcp-drafts`
 - 风格基底：本机 `wt-hud-test\data\configs\styles`（`布局2` 默认；`布局1` / `FFR-31MR/D` 可用于新建草稿）
@@ -54,16 +54,17 @@ bundle 已改为**自动解析 WtHud 根目录**（`cordis.patch.yml` 使用 DSH
 
 便携版（根目录有 `portable.flag` 或 `data\`）自动用 `<root>\data`、`<root>\mcp-drafts`、`data\configs\styles`（回退 `<root>\configs\styles`）、`<root>\WtHud.exe`、`--workspace <root>`；安装器版用 `%LocalAppData%\WtHud` 作数据/草稿/工作区，程序与样式按安装根解析。便携版用户请设置 `WTHUD_HOME` 后重启 DSH，或写覆盖文件。
 
-**安装（npm）**（需 `@wthud` npm scope 已创建且维护者已登录；预发布版用 `next` 标签）：
+**安装（npm）**（`@wthud/dsh-mcp@1.0.0` 为稳定版，`latest` → 1.0.0；`next` 历史标签仍为 rc.4，建议用 `latest` 或显式版本）：
 
 ```powershell
 cd integrations\dsh\wthud-mcp
-npm publish --access public --tag next
-# 用户在 DSH：Plugins → Add plugin → @wthud/dsh-mcp@1.0.0-rc.4
-# 或 plugin_manager { action: "install_bundle", target: "@wthud/dsh-mcp@1.0.0-rc.4" }
+npm publish --access public --tag latest
+npm dist-tag add @wthud/dsh-mcp@1.0.0 next
+# 用户在 DSH：Plugins → Add plugin → @wthud/dsh-mcp@1.0.0
+# 或 plugin_manager { action: "install_bundle", target: "@wthud/dsh-mcp@1.0.0" }
 ```
 
-离线：把 `wthud-dsh-mcp-1.0.0-rc.4.tgz` 传给用户，DSH Plugins → Add plugin 选 tarball，或 `install_bundle` target 填 `.tgz` 绝对路径。开发：`install_bundle` target 填 `integrations/dsh/wthud-mcp` 目录（Junction；发布前用 `npm pack` 验证真实包）。
+离线：把 `wthud-dsh-mcp-1.0.0.tgz` 传给用户，DSH Plugins → Add plugin 选 tarball，或 `install_bundle` target 填 `.tgz` 绝对路径。开发：`install_bundle` target 填 `integrations/dsh/wthud-mcp` 目录（Junction；发布前用 `npm pack` 验证真实包）。
 
 ### 当前机器的维护 / 重载
 

@@ -2,16 +2,16 @@
 
 WtHud HUD template tools for **DeepSeek Harness (DSH)**. This is a small configuration-only DSH bundle: it connects DSH to the local `WtHud.Mcp.exe` stdio MCP server and exposes 16 tools as `mcp__wthud__*`, so an agent can turn reference images into editable, validate/preview-able WtHud 1.0 HUD drafts.
 
-- Version: `1.0.0-rc.4` (published on npm; released alongside WtHud `1.0.0-rc.4`, pre-release; `next` → rc.4, `latest` → rc.2)
+- Version: `1.0.0` (stable on npm; released alongside WtHud `1.0.0`; `latest` → `1.0.0`, `next` → `1.0.0`)
 - DSH: `^0.3.0-rc.4` (tested with DSH `0.3.0-rc.4`)
-- WtHud: `1.0.0-rc.4` or newer 1.0 pre-release (Windows x64; includes `WtHud.exe` and `mcp\WtHud.Mcp.exe`)
+- WtHud: `1.0.0` (Windows x64; installer or portable; includes `WtHud.exe` and `mcp\WtHud.Mcp.exe`; installed edition now ships MCP too)
 
 ## Requirements
 
 1. DeepSeek Harness desktop with plugin manager support.
 2. WtHud 1.0 installed from this repository's Release:
    - Installer: default app folder `%LocalAppData%\Programs\WtHud` (data at `%LocalAppData%\WtHud`).
-   - Portable: extract `WtHud-1.0.0-rc.4-portable-win-x64.zip` anywhere (it contains `WtHud.exe`, `mcp\WtHud.Mcp.exe`, `data\`, `configs\styles\` and `portable.flag`).
+   - Portable: extract `WtHud-1.0.0-portable-win-x64.zip` anywhere (it contains `WtHud.exe`, `mcp\WtHud.Mcp.exe`, `data\`, `configs\styles\` and `portable.flag`).
 
 The bundle itself does **not** ship the 100+ MB WtHud runtime; it starts the `WtHud.Mcp.exe` already inside your WtHud installation.
 
@@ -22,23 +22,23 @@ The bundle itself does **not** ship the 100+ MB WtHud runtime; it starts the `Wt
 In DSH: **Plugins → Add plugin**, choose the package install option and enter:
 
 ```
-@wthud/dsh-mcp@1.0.0-rc.4
+@wthud/dsh-mcp@1.0.0
 ```
 
 Or ask an agent to call `plugin_manager`:
 
 ```
-plugin_manager { action: "install_bundle", target: "@wthud/dsh-mcp@1.0.0-rc.4" }
+plugin_manager { action: "install_bundle", target: "@wthud/dsh-mcp@1.0.0" }
 ```
 
-The release is a pre-release, so it is published under the `next` dist-tag (`@wthud/dsh-mcp@next`); always pin the explicit version for reproducibility.
+This is the stable `1.0.0` release, published under the `latest` dist-tag (`@wthud/dsh-mcp@latest`; `next` also points to `1.0.0`). Pin the explicit version for reproducibility.
 
 ### From the release tarball (offline)
 
-Download `wthud-dsh-mcp-1.0.0-rc.4.tgz` from the WtHud `v1.0.0-rc.4` Release and install it via **Plugins → Add plugin → local package/tarball**, or:
+Download `wthud-dsh-mcp-1.0.0.tgz` from the WtHud `v1.0.0` Release and install it via **Plugins → Add plugin → local package/tarball**, or:
 
 ```
-plugin_manager { action: "install_bundle", target: "C:\\path\\to\\wthud-dsh-mcp-1.0.0-rc.4.tgz" }
+plugin_manager { action: "install_bundle", target: "C:\\path\\to\\wthud-dsh-mcp-1.0.0.tgz" }
 ```
 
 ### From a source checkout (development only)
@@ -102,8 +102,9 @@ Release notes live in the main repository. From this directory:
 ```powershell
 npm whoami                    # must be logged in with access to the @wthud scope
 npm pack --dry-run            # inspect the tarball file list
-npm pack                      # produces wthud-dsh-mcp-1.0.0-rc.4.tgz
-npm publish --access public --tag next   # pre-release: do NOT move `latest`
+npm pack                      # produces wthud-dsh-mcp-1.0.0.tgz
+npm publish --access public --tag latest   # stable: moves `latest` to 1.0.0
+npm dist-tag add @wthud/dsh-mcp@1.0.0 next   # keep `next` on the stable release too
 ```
 
 `@wthud` must exist as an npm org/scope owned by the publisher before the first publish. After publishing, attach the `.tgz` from `npm pack` to the matching GitHub Release as an offline fallback.

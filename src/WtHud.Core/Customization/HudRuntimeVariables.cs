@@ -35,6 +35,24 @@ public sealed class HudRuntimeState
     public bool AirbrakeTransit { get; init; }
     public bool EdgeWarning { get; init; }
     public bool NoticeWarn { get; init; }
+    // ---- Read-only state-machine outputs (see HudStateMachines registry) ----
+    public bool FormationConverge { get; init; }
+    public bool FormationMaintain { get; init; }
+    public bool FormationDisabled { get; init; }
+    public bool TurnAssistOff { get; init; } = true;
+    public bool TurnAssistArming { get; init; }
+    public bool TurnAssistActive { get; init; }
+    public bool HudHidden { get; init; }
+    public bool HudHiddenManual { get; init; }
+    public bool HudHiddenView { get; init; }
+    public bool HudHiddenManLoop { get; init; }
+    public bool HudHiddenMap { get; init; }
+    public bool HudHiddenScoreboard { get; init; }
+    public bool ViewThird { get; init; } = true;
+    public bool ViewSeeker { get; init; }
+    public bool ViewPod { get; init; }
+    public bool ViewCockpit { get; init; }
+    public bool ViewNose { get; init; }
     public string Notice { get; init; } = "";
     public string AirbrakeSteadyText { get; init; } = "";
     public string AirbrakeTransitText { get; init; } = "";
@@ -78,6 +96,12 @@ public static class HudRuntimeVariables
         "airfield_friendly_ok", "airfield_friendly_dir", "airfield_friendly_dist_text",
         "airfield_enemy_ok", "airfield_enemy_dir", "airfield_enemy_dist_text",
         "airfield_enemy_alert", "edge_ok", "edge_dir",
+        // State-machine outputs (HudStateMachines.cs). Read-only / ephemeral; never saved to hud-bus.json.
+        "formation_converge", "formation_maintain", "formation_disabled",
+        "turn_assist_off", "turn_assist_arming", "turn_assist_active",
+        "hud_hidden", "hud_hidden_manual", "hud_hidden_view", "hud_hidden_manloop",
+        "hud_hidden_map", "hud_hidden_scoreboard",
+        "view_third", "view_seeker", "view_pod", "view_cockpit", "view_nose",
     };
 
     public static bool Contains(string name) => ReservedNames.Contains(name);
@@ -112,6 +136,23 @@ public static class HudRuntimeVariables
         Bool("alert_aoa", state.AoaWarn);
         Bool("alert_edge", state.EdgeWarning);
         Bool("alert_notice_warn", state.NoticeWarn);
+        Bool("formation_converge", state.FormationConverge);
+        Bool("formation_maintain", state.FormationMaintain);
+        Bool("formation_disabled", state.FormationDisabled);
+        Bool("turn_assist_off", state.TurnAssistOff);
+        Bool("turn_assist_arming", state.TurnAssistArming);
+        Bool("turn_assist_active", state.TurnAssistActive);
+        Bool("hud_hidden", state.HudHidden);
+        Bool("hud_hidden_manual", state.HudHiddenManual);
+        Bool("hud_hidden_view", state.HudHiddenView);
+        Bool("hud_hidden_manloop", state.HudHiddenManLoop);
+        Bool("hud_hidden_map", state.HudHiddenMap);
+        Bool("hud_hidden_scoreboard", state.HudHiddenScoreboard);
+        Bool("view_third", state.ViewThird);
+        Bool("view_seeker", state.ViewSeeker);
+        Bool("view_pod", state.ViewPod);
+        Bool("view_cockpit", state.ViewCockpit);
+        Bool("view_nose", state.ViewNose);
         Bool("gear_down", state.GearDown);
         Bool("gear_transit", state.GearTransit);
         Bool("flaps_down", state.FlapsDown);

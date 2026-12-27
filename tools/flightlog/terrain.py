@@ -244,6 +244,11 @@ def terrain_root_candidates(terrain_dir: Optional[str] = None,
     env = os.environ.get("WTHUD_DATA_DIR")
     if env:
         add(os.path.join(env, "terrain"))
+    local = os.environ.get("LOCALAPPDATA")
+    if local:
+        # Installed WtHud keeps its data (and optional TerrainKit output) under %LocalAppData%\WtHud.
+        add(os.path.join(local, "WtHud", "terrain"))
+        add(os.path.join(local, "WtHud", "data", "terrain"))
     if getattr(sys, "frozen", False):
         exe_dir = os.path.dirname(os.path.abspath(sys.executable))
         add(os.path.join(exe_dir, "data", "terrain"))

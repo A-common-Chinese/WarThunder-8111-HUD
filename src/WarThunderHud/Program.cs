@@ -4773,6 +4773,13 @@ public static partial class Program
     {
         bool impactAlert = o.TerrainImpactAlert;
         double impactTti = impactAlert && double.IsFinite(o.TerrainImpactTtiS) ? o.TerrainImpactTtiS : double.NaN;
+        // Read-only state-machine snapshot for expressions (see HudStateMachines registry).
+        // Hide/view states are static per-process machines; hide reasons are also exposed
+        // individually. Formation phases only apply to the wingman formation flow while
+        // formation assist is enabled (lead mode has LeadStatusMain / TurnAssist; not a wing phase).
+        bool wingFormation = o.FormationAssist && o.TurnAssist is null && string.IsNullOrWhiteSpace(o.LeadStatusMain);
+        var hide = hideState;
+        var view = CurrentView;
         return new()
         {
         Overspeed = o.OverspeedAlert,
@@ -4803,6 +4810,23 @@ public static partial class Program
         NavUnits = string.Join("  ", new[] { o.NavUnit1, o.NavUnit2 }.Where(x => !string.IsNullOrWhiteSpace(x))),
         FuelTimeSeconds = o.EnduranceSeconds,
         FuelTimeText = FormatFuelTime(o.EnduranceSeconds),
+        FormationConverge = wingFormation && formationStage == FormationStage.Converge,
+        FormationMaintain = wingFormation && formationStage == FormationStage.Maintain,
+        FormationDisabled = wingFormation && formationStage == FormationStage.Disabled,
+        TurnAssistOff = o.TurnAssist is null,
+        TurnAssistArming = o.TurnAssist?.Arming == true,
+        TurnAssistActive = o.TurnAssist is { Arming: false },
+        HudHidden = hide.IsHidden,
+        HudHiddenManual = hide.IsSet(HideReason.Manual),
+        HudHiddenView = hide.IsSet(HideReason.View),
+        HudHiddenManLoop = hide.IsSet(HideReason.ManLoop),
+        HudHiddenMap = hide.IsSet(HideReason.Map),
+        HudHiddenScoreboard = hide.IsSet(HideReason.Scoreboard),
+        ViewThird = view.Kind == ViewKind.Third,
+        ViewSeeker = view.Kind == ViewKind.Seeker,
+        ViewPod = view.Kind == ViewKind.Pod,
+        ViewCockpit = view.Kind == ViewKind.Cockpit,
+        ViewNose = view.Kind == ViewKind.Nose,
         ShowFpm = o.ShowFpm,
         ShowPitchLadder = o.ShowPitchLadder,
         ShowHorizon = o.ShowHorizon,

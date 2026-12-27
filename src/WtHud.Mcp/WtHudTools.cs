@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using WtHud.Bus;
 using WtHud.Customization;
 using WtHud.Engine;
 using WtHud.Telemetry;
@@ -286,6 +287,16 @@ internal sealed class WtHudTools
             desc = f.Description, stability = f.Stability,
         }).ToArray(),
         runtimeVariables = HudRuntimeVariables.Names.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray(),
+        stateMachines = HudStateMachines.All.Select(m => new
+        {
+            id = m.Id, label = m.Label, description = m.Description, states = m.States,
+            outputs = m.Outputs.Select(o => new
+            {
+                id = o.Id, label = o.Label, type = o.Type, unit = o.Unit,
+                description = o.Description, readOnly = true, ephemeral = true,
+            }).ToArray(),
+        }).ToArray(),
+        stateVariables = HudStateMachines.OutputIds.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray(),
             blocked = new[]
             {
                 "navEnemy / navUnits 模块（不要启用或新增）",
@@ -702,7 +713,11 @@ internal sealed class WtHudTools
         if (fixture is not ("full" or "modern" or "default"))
             throw new McpToolException("不支持的 fixture: " + fixture + "（可用 full/modern/default）");
         var snapshot = LoadEvalFixture(fixture);
-        var vars = BuildEvalVariables(snapshot, args["variables"] as JsonObject);
+        // Mirror HudProjectRenderer.WithControlVariables: 1.0 expressions can read the live
+        // control bus (show_alert_*, show_nav, show_edge, ...), so offline try-out must too.
+        var controlBus = HudControlBus.LoadOrCreate(_o.DataDir);
+        var vars = BuildEvalVariables(snapshot, args["variables"] as JsonObject,
+            HudControlBus.AsVariables(controlBus));
         try
         {
             var compiled = HudExpression.CompileCached(expression, vars.Keys);
@@ -805,7 +820,8 @@ internal sealed class WtHudTools
         return snap;
     }
 
-    private static Dictionary<string, HudValue> BuildEvalVariables(TelemetrySnapshot snapshot, JsonObject? overrides)
+    private static Dictionary<string, HudValue> BuildEvalVariables(TelemetrySnapshot snapshot, JsonObject? overrides,
+        IReadOnlyDictionary<string, HudValue>? busVars = null)
     {
         var vars = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase);
         foreach (var pair in HudClockVariables.Create()) vars[pair.Key] = pair.Value;
@@ -847,6 +863,10 @@ internal sealed class WtHudTools
         vars["airfield_enemy_alert"] = HudValue.FromBool(false);
         vars["edge_ok"] = HudValue.FromBool(false);
         vars["edge_dir"] = HudValue.Missing;
+        if (busVars is not null)
+        {
+            foreach (var pair in busVars) vars[pair.Key] = pair.Value;
+        }
         if (overrides is not null)
         {
             foreach (var (k, v) in overrides)

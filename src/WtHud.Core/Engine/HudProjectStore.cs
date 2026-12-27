@@ -250,7 +250,12 @@ public static class HudProjectStore
             }
         }
 
+        // Runtime expression evaluation sees both the reserved runtime variables and the
+        // control-bus values (HudProjectRenderer.WithControlVariables). Allow the same field
+        // names here so bus-gated expressions (show_alert_*, show_nav, show_edge, ...) validate.
         var runtime = HudRuntimeVariables.Names.ToList();
+        runtime.AddRange(WtHud.Bus.HudControlBus.ExpressionControlIds(project.Layout.Bus));
+        runtime.AddRange(HudStateMachines.OutputIds);
         foreach (var (id, module) in project.Modules.Modules)
         {
             if (string.IsNullOrWhiteSpace(module.Id)) errors.Add("模块 " + id + ": id 为空");

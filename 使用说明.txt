@@ -1,33 +1,49 @@
-【WtHud 0.7.1 双版本说明】
+WtHud 1.0.0 使用说明（速查）
+========================================
+完整操作、截图与排障见同目录《使用手册.pdf》。本文件只负责“马上能用”。
 
-一、免安装版
-- 文件：WtHud-0.7.1-portable-win-x64.zip
-- 解压到任意可写目录，双击 WtHud.exe
-- 自带 .NET 运行时，不需要另外安装
-- 配置、预设、日志都在解压目录
-- 编辑器：双击 WtHud.Editor.exe，或 WtHud.exe customedit
+一、准备
+- Windows 10 / 11 x64；War Thunder 端游。
+- 游戏显示模式设为「无边框窗口」；独占全屏无法叠加。
+- 先启动游戏并进入试飞 / 对局；试飞或自定义战斗要勾选「允许使用网页界面（Allow web UI）」。
+- 8111 服务随游戏进程启动；同一时间只运行一个 WtHud。
 
-二、安装器版
-- 文件：WtHud-0.7.1-setup.exe
-- 按用户安装到 %LocalAppData%\Programs\WtHud
-- 内置官方 .NET 8 Desktop Runtime x64 (8.0.34)：系统没有时安装器会自动安装（会弹一次 UAC 管理员授权）；已有 8.x 则跳过，无需手动准备运行时
-- 自动创建开始菜单/桌面快捷方式
-- 卸载时配置文件可保留
+二、安装与启动
+- 便携版：解压到可写目录，双击 WtHud.exe；数据与配置在 data\；升级时替换程序文件、保留 data\。
+- 安装版：运行 WtHud-<版本>-setup.exe；默认装到 %LocalAppData%\Programs\WtHud，用户数据在 %LocalAppData%\WtHud；内置 .NET 8，缺失时才需一次 UAC。
+- 统一安装器：安装时在「可选附件」里勾选「离线地图包」（TerrainKit，约 250 MB）和/或「飞行工具」（FlightLog，约 80 MB）；默认勾选，不需要可取消。不勾选也可之后重跑安装器补装，或下载独立附件包。离线地图包装好后，从开始菜单运行「WtHud 离线地图包（首次转换）」一次。
+- SmartScreen：确认文件来自项目 Release 后再选「更多信息 → 仍要运行」。
+- 启动后托盘出现 WtHud 图标；HUD 叠在游戏上。
 
-三、编辑器
-- 独立进程 WtHud.Editor.exe
-- 左侧树选择区块/区域/模块/元素/槽位
-- 右侧编辑位置、缩放、显隐、公式、文本、颜色
-- 全部文本、全局主题内嵌页签
-- 保存后自动通知正在运行的 HUD 热重载
-- 从 MFD 打开编辑器时自动隐藏 F1 面板；编辑期间隐藏 HUD
+三、最常用按键（默认）
+F1 设置面板；F10 显示 / 隐藏；按住 U 临时隐藏；按住 M 地图；TAB 记分板；Z / 鼠标右键 瞄准布局；F9 纯机体固连；H 减速板；CTRL+SHIFT+F 编队辅助；CTRL+SHIFT+T 长机转向辅助；V 视角循环；F11 连按两次退出。
+托盘图标右键可显示 / 隐藏、检查更新、退出。
+全部键位可在：设置面板 → 键位 中修改。
 
-四、配置文件
-- hud-layout.json / hud-text.json / hud-theme.json
-- 首次运行自动生成；损坏时保留 .bad 并回退默认
-- presets/ 下附带：默认 绿色 / 默认 紫色 / 默认 黄色 / 默认布局1 / 默认布局2
-- 三套默认配色也可从 三套默认配色-hud-theme.json 选择
+四、第一次使用
+1. 进入试飞，确认 HUD 有读数。
+2. 按 F1 打开设置面板：显示 → 单位 / 显示开关 / 视角；告警 → 阈值；按键 → 改键；数据链 → 双机高度交换。
+3. 换风格：打开 WtHud.Editor.exe → 导入布局 → 选 布局1 / 布局2 / FFR-31MR/D；导入前自动备份原 hud-*，不改 hud-config.json。
+4. 想改 HUD：编辑器 → 变量页 / HUD 单元 / HUD 预览 / 校验 → 保存至本机设置。
+5. 分享：编辑器 → 文件 → 导出配置 → 单文件工程包（.wthudpkg）；对方用「导入布局」导入。
+   不随包：hud-config.json（键位、玩家名、击落播报、告警阈值、按机型覆盖、数据链设置等）、个人备注 hud-bus-remarks.json、地形数据 / 日志 / 录制。
 
-五、其它
-- 解析器/日志工具没有改动，不提供新的 tools 包
-- 继续使用 WtHud-0.5.12-tools.zip
+五、看不到 HUD 时先查
+□ 是否无边框窗口（独占全屏不叠加）。
+□ 是否按过 F10 / 按住 U；托盘里是否已有 WtHud；右键托盘 → 显示 HUD。
+□ 是否已进入试飞 / 对局；试飞是否勾选「允许使用网页界面」。
+□ 是否重复启动多个 WtHud；先退出多余实例。
+□ 仍不行：重启 WtHud.exe；看 data\wthud-overlay.log。
+
+六、附加功能
+- 告警 / 构型 / 地形撞击：见《使用手册.pdf》第 05、06 章；地形撞击需安装离线地图包（统一安装器勾选，或另装 terrain kit）并运行首次转换；目前仅布局1显示 Cross。
+- 编队与数据链：设置面板 → 编队 / 数据链；两端都开数据链并放行 UDP 48017；跨网段填对端 IP:48017。
+- FlightLog：统一安装器勾选「飞行工具」后，用开始菜单「WtHud 飞行工具 FlightLog」或 `FlightLog\FlightLog.exe`；也可用独立 tools 包（WtHud-<版本>-tools-win-x64.zip）。HUD 中 设置面板 → 记录 → 记录设置 开启「记录飞行数据」；再用 FlightLog 选 wtlog-*.jsonl 或 .wrpl。
+- 变量页：状态机只读、数据变量可写；备注只在本机 hud-bus-remarks.json，不随包。
+- AI / MCP：WtHud.Mcp.exe 给支持 stdio MCP 的 Agent 使用；草稿在沙箱里，只有 apply_draft(confirm:true) 才写当前 data。
+
+七、合规
+基于8111端口工作 · 不注入 · 不读内存 · 不显示敌方单位 · 非官方工具。
+与 Gaijin Entertainment 无关；许可证 AGPL-3.0-or-later。
+项目主页：https://github.com/A-common-Chinese/WarThunder-8111-HUD
+短链（封面 Code 128 条码内容）：https://tinyurl.com/27rjlkch

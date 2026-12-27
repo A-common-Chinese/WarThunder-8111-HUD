@@ -17,6 +17,7 @@ using WtHud.Graphics;
 using WtHud.Customization;
 using WtHud.Overlay;
 using WtHud.Engine;
+using WtHud.Bus;
 
 namespace WtHud;
 
@@ -4064,6 +4065,63 @@ public static partial class Program
             Check("bus: remarks map has defaults and file",
                 remarked["show_fpm"] == "FPM 显示" && File.Exists(WtHud.Bus.HudControlBus.RemarksPathFor(busTemp)));
 
+            // ---- variable remarks: edits must survive reload / restart, and follow into MFD labels ----
+            var remarkTemp = Path.Combine(busTemp, "remarks-check");
+            Directory.CreateDirectory(remarkTemp);
+            var rbus = WtHud.Bus.HudControlBus.LoadOrCreate(remarkTemp);
+            HudControlBus.SaveRemarks(new Dictionary<string, string>(HudControlBus.LoadRemarks(remarkTemp, persist: false), StringComparer.Ordinal)
+            {
+                ["show_nav"] = "导航信息（自定义备注）",
+                ["show_fpm"] = "FPM（自定义）",
+            }, remarkTemp);
+            rbus.Controls["show_nav"].Remark = "导航信息（自定义备注）";
+            rbus.Controls["show_fpm"].Remark = "FPM（自定义）";
+            HudControlBus.Save(rbus, remarkTemp);
+            var reloadedRemarkBus = HudControlBus.LoadOrCreate(remarkTemp);
+            Check("bus remarks: edited official/config remarks survive reload",
+                reloadedRemarkBus.Controls["show_nav"].Remark == "导航信息（自定义备注）"
+                && reloadedRemarkBus.Controls["show_fpm"].Remark == "FPM（自定义）"
+                && HudControlBus.RemarkFor("show_nav", remarkTemp) == "导航信息（自定义备注）"
+                && reloadedRemarkBus.Controls["show_alert_overspeed"].Remark == "超速告警");
+            var directRemarkMap = HudControlBus.LoadRemarks(remarkTemp, persist: false);
+            directRemarkMap["show_alert_stall"] = "失速（文件直改）";
+            HudControlBus.SaveRemarks(directRemarkMap, remarkTemp);
+            var directRemarkBus = HudControlBus.LoadOrCreate(remarkTemp);
+            Check("bus remarks: direct hud-bus-remarks.json edit is honoured by the next load",
+                directRemarkBus.Controls["show_alert_stall"].Remark == "失速（文件直改）"
+                && HudControlBus.RemarkFor("show_alert_stall", remarkTemp) == "失速（文件直改）");
+            var stateRemarkDir = Path.Combine(busTemp, "state-remarks-check");
+            Directory.CreateDirectory(stateRemarkDir);
+            HudControlBus.SetVariableRemark("formation_maintain", "编队已保持（自定义说明）", stateRemarkDir);
+            var stateRemarkMap = HudControlBus.LoadRemarks(stateRemarkDir, persist: false);
+            var stateRemarkBus = HudControlBus.LoadOrCreate(stateRemarkDir);
+            Check("state remarks: read-only state output custom note persists in remarks map without creating a control",
+                stateRemarkMap.TryGetValue("formation_maintain", out var stateRemarkText)
+                && stateRemarkText == "编队已保持（自定义说明）"
+                && !stateRemarkBus.Controls.ContainsKey("formation_maintain")
+                && HudControlBus.RemarkFor("formation_maintain", stateRemarkDir) == "编队已保持（自定义说明）");
+            HudControlBus.SetVariableRemark("formation_maintain", "", stateRemarkDir);
+            Check("state remarks: clearing the custom note removes the entry and leaves other state notes alone",
+                !HudControlBus.LoadRemarks(stateRemarkDir, persist: false).ContainsKey("formation_maintain")
+                && !HudControlBus.LoadOrCreate(stateRemarkDir).Controls.ContainsKey("formation_maintain"));
+            var remarkDoc = WtHud.UI.Mfd.MfdDocumentService.OfficialDocument();
+            var navRemarkItem = remarkDoc.FindPage("mfdp.display.nav")!.Items.First(i => i.ControlId == "show_nav");
+            var oldNavLabel = navRemarkItem.LabelText;
+            var remarkRows = WtHud.UI.Mfd.MfdDocumentService.SyncRemarkToPageLabels(remarkDoc, "show_nav",
+                new[] { oldNavLabel }, "导航信息（自定义备注）");
+            var edgeRemarkItem = remarkDoc.FindPage("mfdp.display.nav")!.Items.First(i => i.ControlId == "show_edge");
+            edgeRemarkItem.LabelText = "我的边界开关";
+            var customRemarkRows = WtHud.UI.Mfd.MfdDocumentService.SyncRemarkToPageLabels(remarkDoc, "show_edge",
+                new[] { "边界告警" }, "新边界备注");
+            var wRemarkItem = remarkDoc.Pages.SelectMany(p => p.Items).First(i => i.ControlId == "show_w");
+            var wOldLabel = wRemarkItem.LabelText;
+            var wRemarkRows = WtHud.UI.Mfd.MfdDocumentService.SyncRemarkToPageLabels(remarkDoc, "show_w",
+                new string?[] { null }, "机头基准 W");
+            Check("mfd remarks: remark edit follows old default label but not a custom label",
+                remarkRows >= 1 && navRemarkItem.LabelText == "导航信息（自定义备注）"
+                && customRemarkRows == 0 && edgeRemarkItem.LabelText == "我的边界开关"
+                && wOldLabel is not null && wRemarkRows >= 1 && wRemarkItem.LabelText == "机头基准 W");
+
             // MFD single document: id policy, archive, merge / conflict / replace / restore
             var ctlMfdDir = Path.Combine(busTemp, "mfd");
             Directory.CreateDirectory(ctlMfdDir);
@@ -4215,6 +4273,83 @@ public static partial class Program
             var roleBad = new WtHud.Bus.HudLayoutBusConfig();
             roleBad.Bindings.Add(new WtHud.Bus.HudLayoutBusBinding { Role = "no_such_role", Target = "module:x" });
             Check("official roles: unknown role rejected", WtHud.Bus.HudControlBus.Validate(officialBus, roleBad).Any(e => e.Contains("unknown role")));
+
+            // 1.0 expression validation must accept the control-bus variables that
+            // HudProjectRenderer injects at runtime (official FFR-31MR/D uses 7 of them).
+            var ffrStyleDir = new[]
+            {
+                Path.Combine(Environment.CurrentDirectory, "configs", "styles", "FFR-31MR-D"),
+                Path.Combine(AppContext.BaseDirectory, "configs", "styles", "FFR-31MR-D"),
+            }.FirstOrDefault(d => File.Exists(Path.Combine(d, "hud-modules.hudmodules")));
+            var officialFfr = ffrStyleDir is null ? null : HudProjectStore.Load(ffrStyleDir, persistConverted: false);
+            var officialFfrErrors = officialFfr is null ? new List<string> { "FFR style dir not found" } : HudProjectStore.Validate(officialFfr);
+            var expectedFfrErrors = officialFfr is null ? 1 : HudProjectStore.Validate(officialFfr).Count;
+            var ffrSpeedExprMissing = officialFfr is null || !officialFfr.Modules.Modules.TryGetValue("sci.speed", out var ffrSpeedMod)
+                || !ffrSpeedMod.Units.Any(u => u.Data.Values.Any(v => v.Contains("show_alert_overspeed")));
+            Check("project validator: official FFR bus-gated expressions validate without unknown fields",
+                officialFfrErrors.Count == 0 && expectedFfrErrors == 0 && !ffrSpeedExprMissing);
+
+            var controlVarsBus = new WtHud.Bus.HudBusFile();
+            WtHud.Bus.HudControlBus.ApplyOfficialLayout(controlVarsBus);
+            var controlVarsBase = HudRuntimeVariables.Create(HudClockVariables.Create(), new HudRuntimeState());
+            var controlVars = WtHud.Bus.HudControlBus.AsVariables(controlVarsBus, controlVarsBase);
+            Check("FFR alerts: all 7 bus-gated switches are injected as true runtime variables",
+                new[] { "show_alert_overspeed", "show_alert_sinkrate", "show_alert_aoa", "show_alert_stall", "show_alert_bingo", "show_nav", "show_edge" }
+                    .All(id => controlVars.TryGetValue(id, out var cv) && cv.AsBool())
+                && HudRuntimeVariables.Contains("show_fpm") && HudRuntimeVariables.Contains("show_horizon"));
+            WtHud.Bus.HudControlBus.SetBool(controlVarsBus, "show_alert_overspeed", false);
+            WtHud.Bus.HudControlBus.SetBool(controlVarsBus, "show_nav", false);
+            var controlVarsOff = WtHud.Bus.HudControlBus.AsVariables(controlVarsBus, controlVarsBase);
+            Check("FFR alerts: bus switch off propagates to the expression variable (alert_* raw bool unchanged)",
+                !controlVarsOff["show_alert_overspeed"].AsBool() && !controlVarsOff["show_nav"].AsBool()
+                && controlVarsOff["show_edge"].AsBool() && controlVarsOff["show_alert_sinkrate"].AsBool()
+                && controlVarsBase.ContainsKey("alert_overspeed") && !controlVarsBase["alert_overspeed"].AsBool());
+
+            // State-machine variable layer: registry -> reserved runtime names -> expression evaluation.
+            var stateIds = HudStateMachines.OutputIds.ToList();
+            Check("state machines: registry outputs are reserved runtime names and do not shadow telemetry",
+                HudStateMachines.All.Count == 6 && stateIds.Count == 32
+                && stateIds.Distinct(StringComparer.OrdinalIgnoreCase).Count() == stateIds.Count
+                && stateIds.All(id => HudRuntimeVariables.Contains(id))
+                && stateIds.All(id => !HudFields.Names.Contains(id, StringComparer.OrdinalIgnoreCase))
+                && stateIds.All(id => !HudClockVariables.Contains(id))
+                && stateIds.All(id => !WtHud.Bus.HudControlBus.IsValidControlId(id))
+                && WtHud.Bus.HudControlBus.IsValidControlId("show_alert_overspeed"));
+            var stateDefaults = HudStateMachines.AsVariables(new HudRuntimeState());
+            Check("state machines: defaults — view_third/turn_assist_off on, phases/hide off",
+                stateDefaults["view_third"].AsBool() && stateDefaults["turn_assist_off"].AsBool()
+                && !stateDefaults["formation_converge"].AsBool() && !stateDefaults["formation_maintain"].AsBool()
+                && !stateDefaults["formation_disabled"].AsBool() && !stateDefaults["hud_hidden"].AsBool()
+                && stateDefaults["view_nose"].AsBool() == false && !stateDefaults.ContainsKey("aim_blend"));
+            var stateOn = HudStateMachines.AsVariables(new HudRuntimeState
+            {
+                FormationMaintain = true, TurnAssistArming = true, HudHidden = true, HudHiddenMap = true,
+                ViewCockpit = true, ViewThird = false, TurnAssistOff = false,
+            });
+            Check("state machines: phase/hide/view outputs follow snapshot and stay mutually exclusive",
+                stateOn["formation_maintain"].AsBool() && !stateOn["formation_converge"].AsBool()
+                && stateOn["turn_assist_arming"].AsBool() && !stateOn["turn_assist_off"].AsBool()
+                && stateOn["hud_hidden"].AsBool() && stateOn["hud_hidden_map"].AsBool() && !stateOn["hud_hidden_manual"].AsBool()
+                && stateOn["view_cockpit"].AsBool() && !stateOn["view_third"].AsBool());
+            var stateDoc = HudUnitDocument.FromJson("""
+            {"schemaVersion":1,"id":"state.test","units":[{"id":"state.test.cue","primitive":"Cross",
+             "placement":{"anchor":"Center","offsetXDeg":0,"offsetYDeg":0},
+             "visibleExpression":"show_nav && (formation_maintain || turn_assist_active)",
+             "colorExpression":"hud_hidden_map ? '#FFFF3B3B' : '#F8D6FCF4'","data":{"sizeDeg":"3"}}]}
+            """);
+            var stateAllowed = new HashSet<string>(HudRuntimeVariables.Names, StringComparer.OrdinalIgnoreCase);
+            Check("state machines: units can reference phase/hide/view outputs in expressions",
+                stateDoc is not null && stateDoc.Validate(stateAllowed).Count == 0);
+            var savedFormationStage = formationStage;
+            formationStage = FormationStage.Maintain;
+            var builtWingState = BuildRuntimeState(new HudOptions { FormationAssist = true });
+            formationStage = savedFormationStage;
+            var builtWingVars = HudRuntimeVariables.Create(null, builtWingState);
+            Check("state wiring: BuildRuntimeState maps wing formation Maintain + off/third defaults into variables",
+                builtWingState.FormationMaintain && !builtWingState.FormationConverge && !builtWingState.FormationDisabled
+                && builtWingState.TurnAssistOff && builtWingState.ViewThird
+                && builtWingVars["formation_maintain"].AsBool() && builtWingVars["turn_assist_off"].AsBool()
+                && builtWingVars["view_third"].AsBool() && !builtWingVars["hud_hidden"].AsBool());
             var officialDoc = WtHud.UI.Mfd.MfdDocumentService.OfficialDocument();
             var sharedRows = officialDoc.Pages.SelectMany(p => p.Items).Where(i => !string.IsNullOrWhiteSpace(i.ControlId)).ToList();
             Check("official mfd: six top-level pages in order quick/display/values/functions/records/keys",
@@ -5757,6 +5892,25 @@ public static partial class Program
             && Math.Abs(variableRoundTrip.GetValue("myGain").AsNumber() - 2.5) < 1e-9
             && variableRoundTrip.GetValue("showExtra").AsBool()
             && variableStore.Validate().Count == 0);
+        // Remarks are personal/local only: data variable notes live in hud-bus-remarks.json and
+        // must never leak into hud-variables.json or the portable project extras.
+        var dataRemarkDir = Path.Combine(busTemp, "data-remark-local-check");
+        Directory.CreateDirectory(dataRemarkDir);
+        var localVarStore = new HudVariableStore();
+        localVarStore.SetValue("terrain_map", HudValue.FromText("auto"));
+        localVarStore.Save(dataRemarkDir);
+        var varJsonBefore = File.ReadAllText(Path.Combine(dataRemarkDir, HudVariableStore.FileName));
+        var remarkExtrasBefore = HudProjectStore.CollectExtraFiles(dataRemarkDir);
+        HudControlBus.SetVariableRemark("terrain_map", "地形图备注（个人）", dataRemarkDir);
+        var varJsonAfter = File.ReadAllText(Path.Combine(dataRemarkDir, HudVariableStore.FileName));
+        var remarkExtrasAfter = HudProjectStore.CollectExtraFiles(dataRemarkDir);
+        Check("data variable remarks: local-only — never in hud-variables.json or package extras",
+            varJsonBefore == varJsonAfter && !varJsonAfter.Contains("个人")
+            && !remarkExtrasBefore.ContainsKey(HudControlBus.RemarksFileName)
+            && !remarkExtrasAfter.ContainsKey(HudControlBus.RemarksFileName)
+            && HudControlBus.LoadRemarks(dataRemarkDir, persist: false).TryGetValue("terrain_map", out var localRemarkText)
+            && localRemarkText == "地形图备注（个人）"
+            && HudControlBus.RemarkFor("terrain_map", dataRemarkDir) == "地形图备注（个人）");
         var variableEval = new HudEvalContext
         {
             Snapshot = new TelemetrySnapshot { Valid = true },

@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Version = "1.0.0",
     [string]$Configuration = "Release",
     [switch]$SkipInstaller
@@ -47,7 +47,7 @@ dotnet publish (Join-Path $root "tools\offline-map\WtHud.OfflineMap.csproj") `
 if ($LASTEXITCODE -ne 0) { throw "publish OfflineMap failed" }
 Copy-Item (Join-Path $offlineOut "WtHud.OfflineMap.exe") $portable -Force
 
-foreach ($f in @("使用说明.txt", "使用教程.md", "编队速查卡.md", "公式速查卡.md", "LICENSE", "NOTICE", "mfd-pages.json", "mfd-catalog.json")) {
+foreach ($f in @("使用说明.txt", "使用手册.pdf", "LICENSE", "NOTICE", "mfd-pages.json", "mfd-catalog.json")) {
     $src = Join-Path $root $f
     if (Test-Path $src) { Copy-Item $src $portable -Force }
 }
@@ -94,6 +94,14 @@ if (-not $SkipInstaller) {
         -c $Configuration -p:Version=$Version -r win-x64 --self-contained false -o $installerApp --nologo
     if ($LASTEXITCODE -ne 0) { throw "publish installer updater failed" }
     Copy-Item (Join-Path $offlineOut "WtHud.OfflineMap.exe") $installerApp -Force
+    # MCP stdio server: framework-dependent here (the installer already guarantees the
+    # .NET 8 Desktop Runtime).  Installed to {app}\mcp so the documented
+    # "%WTHUD_HOME%\mcp\WtHud.Mcp.exe" path exists for the installed edition too.
+    $installerMcp = Join-Path $installerApp "mcp"
+    New-Item -ItemType Directory -Force $installerMcp | Out-Null
+    dotnet publish (Join-Path $root "src\WtHud.Mcp\WtHud.Mcp.csproj") `
+        -c $Configuration -p:Version=$Version -r win-x64 --self-contained false -o $installerMcp --nologo
+    if ($LASTEXITCODE -ne 0) { throw "publish installer MCP failed" }
 
     $iscc = $null
     foreach ($candidate in @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "C:\Program Files (x86)\Inno Setup 6\ISCC.exe", "C:\Program Files\Inno Setup 6\ISCC.exe")) {
@@ -127,6 +135,15 @@ if (-not $SkipInstaller) {
             throw ".NET runtime installer signature is not valid: $($runtimeSig.Status)"
         }
         Write-Host ".NET runtime prereq: $runtimeFile ($([math]::Round((Get-Item $runtimePath).Length / 1MB, 1)) MB, signer $($runtimeSig.SignerCertificate.Subject))"
+
+        # Optional attachments bundled into the unified installer:
+        #   - tools: FlightLog + wrpl-acmi + compliance (installed to {app}\FlightLog)
+        #   - terrain kit: offline map parser/wizard (installed into {app}, run first-run.cmd)
+        Write-Host "== building optional attachments for unified installer =="
+        & (Join-Path $PSScriptRoot "build-tools.ps1") -Version $Version
+        if ($LASTEXITCODE -ne 0) { throw "tools build failed" }
+        & (Join-Path $PSScriptRoot "build-terrain-kit.ps1") -Version $Version
+        if ($LASTEXITCODE -ne 0) { throw "terrain-kit build failed" }
 
         & $iscc "/DMyVersion=$Version" (Join-Path $root "installer\wthud.iss")
         if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }

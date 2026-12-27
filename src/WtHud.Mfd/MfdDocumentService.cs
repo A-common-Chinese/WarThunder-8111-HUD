@@ -132,6 +132,38 @@ public static class MfdDocumentService
         HudControlBus.MergeRemarks(combined, dataDir);
     }
 
+    /// <summary>
+    /// After a global control remark is edited, update MFD page rows that still show the old
+    /// default label, so the new remark is visible on the HUD immediately. Rows with a bespoke
+    /// LabelText (not equal to an old remark) keep their page-specific override.
+    /// Returns the number of rows whose label changed.
+    /// </summary>
+    public static int SyncRemarkToPageLabels(HudPageDocument doc, string controlId,
+        IEnumerable<string?> oldLabels, string? newLabel)
+    {
+        if (string.IsNullOrWhiteSpace(controlId)) return 0;
+        var target = (newLabel ?? "").Trim();
+        if (target.Length == 0) return 0;
+        var olds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var old in oldLabels)
+            if (!string.IsNullOrWhiteSpace(old)) olds.Add(old.Trim());
+        // No previous remark (e.g. official controls whose remark was empty and whose rows
+        // carry a generated label such as "W 基准线"): treat the edit as naming those rows.
+        var generatedFallback = olds.Count == 0;
+        var changed = 0;
+        foreach (var page in doc.Pages)
+            foreach (var item in page.Items)
+            {
+                if (!string.Equals(item.ControlId, controlId, StringComparison.Ordinal)) continue;
+                if (string.IsNullOrWhiteSpace(item.LabelText)) continue; // already falls back to remark
+                if (!generatedFallback && !olds.Contains(item.LabelText!.Trim())) continue;
+                if (string.Equals(item.LabelText, target, StringComparison.Ordinal)) continue;
+                item.LabelText = target;
+                changed++;
+            }
+        return changed;
+    }
+
     public static MfdImportPlan Analyze(HudPageDocument current, HudPageDocument incoming)
     {
         // Incoming documents produced by an older build still use the flat official pages:

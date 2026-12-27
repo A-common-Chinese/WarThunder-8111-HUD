@@ -118,7 +118,7 @@ public static class HudControlBus
         var path = PathFor(dataDir);
         if (File.Exists(path))
         {
-            var stamp = Stamp(path);
+            var stamp = CacheStamp(path, dataDir);
             lock (Gate)
             {
                 if (_cache is not null && _cacheDir == dataDir && _cacheStamp == stamp) return _cache;
@@ -128,6 +128,7 @@ public static class HudControlBus
                 var bus = JsonSerializer.Deserialize<HudBusFile>(File.ReadAllText(path), Opts) ?? new HudBusFile();
                 Normalize(bus);
                 ApplyOfficialLayout(bus);
+                ApplyRemarkOverrides(bus, dataDir);
                 bool dirty = ApplyRevisedDefaults(bus);
                 dirty |= ApplyKeyBindingMigrations(bus);
                 // Existing buses migrated before newer HudConfig fields (e.g. viewThirdEnabled /
@@ -138,7 +139,7 @@ public static class HudControlBus
                 {
                     try { Save(bus, dataDir); } catch (Exception ex) { Log.Warn("hud-bus.json 新默认值写入失败", ("error", ex.Message)); }
                 }
-                lock (Gate) { _cache = bus; _cacheDir = dataDir; _cacheStamp = Stamp(path); }
+                lock (Gate) { _cache = bus; _cacheDir = dataDir; _cacheStamp = CacheStamp(path, dataDir); }
                 return bus;
             }
             catch (Exception ex)
@@ -148,6 +149,7 @@ public static class HudControlBus
         }
         var migrated = Migrate(dataDir, out var hadOld);
         ApplyOfficialLayout(migrated);
+        ApplyRemarkOverrides(migrated, dataDir);
         ApplyRevisedDefaults(migrated);
         ApplyKeyBindingMigrations(migrated);
         SyncFromConfig(migrated, BuildConfig(migrated));
@@ -164,6 +166,11 @@ public static class HudControlBus
         try { var fi = new FileInfo(path); return fi.Length + ":" + fi.LastWriteTimeUtc.Ticks; }
         catch { return ""; }
     }
+
+    /// <summary>Cache key covers both the bus and the global remarks file so direct edits to
+    /// hud-bus-remarks.json are picked up without restarting the editor/full process.</summary>
+    private static string CacheStamp(string busPath, string dataDir) =>
+        Stamp(busPath) + "|" + Stamp(RemarksPathFor(dataDir));
 
     /// <summary>
     /// Post-rc.4 default revisions (from hands-on tuning): these four values became defaults.
@@ -238,8 +245,8 @@ public static class HudControlBus
             try { File.Replace(tmp, path, null); } catch (PlatformNotSupportedException) { File.Move(tmp, path, overwrite: true); }
         }
         else File.Move(tmp, path);
-        lock (Gate) { _cache = bus; _cacheDir = dataDir; _cacheStamp = Stamp(path); }
         EnsureRemarks(dataDir);
+        lock (Gate) { _cache = bus; _cacheDir = dataDir; _cacheStamp = CacheStamp(path, dataDir); }
     }
 
     public static void InvalidateCache()
@@ -270,7 +277,9 @@ public static class HudControlBus
             if (bus.Controls.TryGetValue(def.Id, out var c))
             {
                 c.Parent = def.Parent;
-                if (string.IsNullOrWhiteSpace(c.Remark) || c.Source is "official" or "control") c.Remark = def.Remark;
+                // Only seed a missing remark. Never clobber a user-edited remark (global
+                // remarks are overlaid again in ApplyRemarkOverrides after this call).
+                if (string.IsNullOrWhiteSpace(c.Remark)) c.Remark = def.Remark;
                 if (c.Value is null) c.Value = JsonValue.Create(def.Default);
                 c.Default ??= JsonValue.Create(def.Default);
                 if (string.IsNullOrWhiteSpace(c.Type)) c.Type = def.Type;
@@ -306,6 +315,31 @@ public static class HudControlBus
                     Parent = def.Parent, Scope = def.Scope, Source = "official", Remark = def.Remark,
                 };
             }
+        }
+    }
+
+    /// <summary>
+    /// Overlay explicit user remarks from hud-bus-remarks.json onto the loaded bus. The global
+    /// remarks file is the durable home for notes edited in the workbench; official defaults
+    /// only seed controls that have no entry there. Keeps bus.Remark / RemarkFor consistent.
+    /// </summary>
+    private static void ApplyRemarkOverrides(HudBusFile bus, string dataDir)
+    {
+        try
+        {
+            var path = RemarksPathFor(dataDir);
+            if (!File.Exists(path)) return;
+            var raw = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(path));
+            if (raw is null) return;
+            foreach (var (id, remark) in raw)
+            {
+                if (string.IsNullOrWhiteSpace(id) || !bus.Controls.TryGetValue(id, out var c)) continue;
+                c.Remark = string.IsNullOrWhiteSpace(remark) ? null : remark.Trim();
+            }
+        }
+        catch
+        {
+            // A malformed remarks file must never prevent loading hud-bus.json.
         }
     }
 
@@ -440,7 +474,10 @@ public static class HudControlBus
         && (char.IsAsciiLetter(id[0]) || id[0] == '_')
         && id.All(c => char.IsAsciiLetterOrDigit(c) || c == '_')
         && !HudFields.Names.Contains(id, StringComparer.OrdinalIgnoreCase)
-        && !HudClockVariables.Contains(id);
+        && !HudClockVariables.Contains(id)
+        // Read-only state-machine outputs live on the state layer; never let a writable
+        // hud-bus.json control shadow them (it would override the runtime value in eval).
+        && !HudStateMachines.Contains(id);
 
     private static IEnumerable<(string Path, JsonNode Node)> FlattenScalars(JsonObject obj, string prefix = "")
     {
@@ -742,6 +779,37 @@ public static class HudControlBus
         return OfficialControlLayout.Current.ControlForRole(binding.Role);
     }
 
+    /// <summary>
+    /// Control ids that 1.0 project expressions may reference. HudProjectRenderer injects the
+    /// whole live control bus into expression evaluation (WithControlVariables), so the static
+    /// project validator must accept the shared official controls plus any controls declared or
+    /// bound by the layout's bus. Without this, official styles such as FFR-31MR/D that gate
+    /// colours/visibility on show_alert_*/show_nav/show_edge fail validation with "未知字段"
+    /// even though the same expressions evaluate correctly at runtime.
+    /// </summary>
+    public static IReadOnlyCollection<string> ExpressionControlIds(HudLayoutBusConfig? layoutBus)
+    {
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var c in OfficialControlLayout.Current.Controls)
+            if (!string.IsNullOrWhiteSpace(c.Id)) ids.Add(c.Id);
+        if (layoutBus is null) return ids;
+        foreach (var c in layoutBus.Controls)
+            if (!string.IsNullOrWhiteSpace(c.Id)) ids.Add(c.Id);
+        foreach (var b in layoutBus.Bindings)
+        {
+            var controlId = ResolveBindingControl(b);
+            if (!string.IsNullOrWhiteSpace(controlId)) ids.Add(controlId);
+        }
+        foreach (var (child, parent) in layoutBus.Parents)
+        {
+            if (!string.IsNullOrWhiteSpace(child)) ids.Add(child);
+            if (!string.IsNullOrWhiteSpace(parent)) ids.Add(parent);
+        }
+        foreach (var id in layoutBus.Remarks.Keys)
+            if (!string.IsNullOrWhiteSpace(id)) ids.Add(id);
+        return ids;
+    }
+
     public static bool IsAncestor(HudBusFile bus, string ancestor, string descendant)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -803,6 +871,22 @@ public static class HudControlBus
         dataDir ??= WtHud.AppPaths.DataDirectory;
         var map = LoadRemarks(dataDir, persist: false);
         foreach (var (k, v) in incoming) if (!string.IsNullOrWhiteSpace(k) && !string.IsNullOrWhiteSpace(v)) map[k] = v;
+        SaveRemarks(map, dataDir);
+    }
+
+    /// <summary>
+    /// Save (or clear, when remark is empty) a custom remark for a variable id. This is also
+    /// used for read-only state-machine outputs, which have no control record in hud-bus.json;
+    /// their custom notes live in the global hud-bus-remarks.json map and are resolved by
+    /// RemarkFor. Unknown ids are allowed here on purpose (state outputs / data variable ids).
+    /// </summary>
+    public static void SetVariableRemark(string id, string? remark, string? dataDir = null)
+    {
+        if (string.IsNullOrWhiteSpace(id)) return;
+        dataDir ??= WtHud.AppPaths.DataDirectory;
+        var map = LoadRemarks(dataDir, persist: false);
+        var text = (remark ?? "").Trim();
+        if (text.Length == 0) map.Remove(id); else map[id] = text;
         SaveRemarks(map, dataDir);
     }
 

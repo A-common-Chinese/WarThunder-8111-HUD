@@ -160,8 +160,25 @@ public sealed partial class EditorWindow
         cancel.Click += (_, _) => win.DialogResult = false;
         var ok = new Button { Content = "保存备注", Padding = new Thickness(14, 5, 14, 5), Background = EditorUi.Accent, Foreground = EditorUi.Background };
         ok.Click += (_, _) => win.DialogResult = true;
-        bar.Children.Add(cancel); bar.Children.Add(ok); DockPanel.SetDock(bar, Dock.Bottom); root.Children.Add(bar); root.Children.Add(scroll); win.Content = root;
+        var remarkHint = new TextBlock
+        {
+            Text = "备注 = 总线变量的全局显示名/说明：保存后会同步到仍在使用旧默认名的 MFD 行；已单独填写 LabelText 的行保留页面覆盖，不随备注变化。",
+            Foreground = EditorUi.Muted, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8),
+        };
+        bar.Children.Add(cancel); bar.Children.Add(ok);
+        DockPanel.SetDock(remarkHint, Dock.Top);
+        DockPanel.SetDock(bar, Dock.Bottom);
+        root.Children.Add(remarkHint);
+        root.Children.Add(bar);
+        root.Children.Add(scroll);
+        win.Content = root;
         if (win.ShowDialog() != true) return;
+        // Snapshot the pre-edit remarks so generated/official MFD row labels that still carry the
+        // old default can follow the new remark; custom per-row labels remain untouched.
+        var oldBusRemarks = boxes.Keys.ToDictionary(id => id,
+            id => bus.Controls.TryGetValue(id, out var oldBus) ? oldBus.Remark : null, StringComparer.Ordinal);
+        var oldMapRemarks = boxes.Keys.ToDictionary(id => id,
+            id => map.TryGetValue(id, out var oldMap) ? oldMap : null, StringComparer.Ordinal);
         foreach (var (id, tb) in boxes)
         {
             var v = tb.Text.Trim();
@@ -172,7 +189,20 @@ public sealed partial class EditorWindow
         foreach (var (id, tb) in boxes)
             if (bus.Controls.TryGetValue(id, out var c)) c.Remark = string.IsNullOrWhiteSpace(tb.Text) ? null : tb.Text.Trim();
         HudControlBus.Save(bus, dir);
-        status("已保存控件备注（hud-bus-remarks.json）");
+        var relabeled = 0;
+        foreach (var (id, tb) in boxes)
+        {
+            var newRemark = tb.Text.Trim();
+            if (newRemark.Length == 0) continue;
+            relabeled += MfdDocumentService.SyncRemarkToPageLabels(doc, id,
+                new[] { oldBusRemarks[id], oldMapRemarks[id] }, newRemark);
+        }
+        if (relabeled > 0)
+        {
+            try { doc.Save(MfdDocumentService.PathFor(dir)); }
+            catch (Exception ex) { status("备注已保存，但 MFD 行标签同步失败：" + ex.Message); return; }
+        }
+        status("已保存控件备注（hud-bus-remarks.json）" + (relabeled > 0 ? $"；同步 {relabeled} 个 MFD 行标签" : ""));
     }
 
     private bool AddBusControlRow(Window owner, HudPageDocument doc, string pageId, Action<string> status)
