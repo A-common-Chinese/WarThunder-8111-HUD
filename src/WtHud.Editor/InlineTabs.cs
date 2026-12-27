@@ -16,6 +16,8 @@ public sealed partial class EditorWindow
     private ObservableCollection<ColorRow> _colorRows = new();
     private bool _themeLoading;
     private bool _inlineTextTargetMode;
+    private bool _themeUiHooked;
+    private bool _syncingThemeEdits;
 
     private void InitInlineTabs()
     {
@@ -77,6 +79,7 @@ public sealed partial class EditorWindow
         ThemeCombo.ItemsSource = _set.Theme.Themes.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList();
         ThemeCombo.SelectedItem = _set.ActiveThemeId is { } active && _set.Theme.Themes.ContainsKey(active) ? active : "default";
         LoadThemeColors();
+        EnsureThemeUiHooked();
     }
 
     private void OnTextAdd(object sender, RoutedEventArgs e) => _textRows.Add(new TextRow());
@@ -143,7 +146,91 @@ public sealed partial class EditorWindow
 
     private void OnColorDelete(object sender, RoutedEventArgs e)
     {
-        if (ColorGrid.SelectedItem is ColorRow row) _colorRows.Remove(row);
+        if (ColorGrid.SelectedItem is ColorRow row)
+        {
+            _colorRows.Remove(row);
+            SyncThemeGridToSet();
+        }
+    }
+
+    /// <summary>
+    /// Wire the 全局主题 controls once. Previously the DataGrid only updated the in-memory
+    /// _colorRows list and nothing else until "保存主题" was clicked: "刷新预览" and even
+    /// "保存至本机设置" ignored those edits, which made colour changes appear to do nothing.
+    /// Now every edit applies the pending grid/font values to _set.Theme and marks the project
+    /// dirty, so the debounced preview (and 刷新预览 / 保存至本机设置) sees the change.
+    /// </summary>
+    private void EnsureThemeUiHooked()
+    {
+        if (_themeUiHooked || ColorGrid is null) return;
+        _themeUiHooked = true;
+        ColorGrid.CellEditEnding += (_, e) =>
+        {
+            if (_themeLoading || e.EditAction != DataGridEditAction.Commit) return;
+            Dispatcher.BeginInvoke(new Action(SyncThemeGridToSet));
+        };
+        foreach (var box in new[] { ThemeFontBox, ThemeSizeBox, ThemeWeightBox })
+        {
+            if (box is null) continue;
+            box.TextChanged += (_, _) => { if (!_themeLoading) SyncThemeGridToSet(); };
+        }
+        if (ThemeItalicCheck is not null)
+        {
+            ThemeItalicCheck.Checked += (_, _) => { if (!_themeLoading) SyncThemeGridToSet(); };
+            ThemeItalicCheck.Unchecked += (_, _) => { if (!_themeLoading) SyncThemeGridToSet(); };
+        }
+    }
+
+    /// <summary>Commit an in-progress DataGrid cell/row edit, then sync theme controls to _set.Theme.</summary>
+    private void CommitPendingThemeUi()
+    {
+        if (ColorGrid is not null && ColorGrid.CurrentCell.Column is not null)
+        {
+            try
+            {
+                ColorGrid.CommitEdit(DataGridEditingUnit.Cell, true);
+                ColorGrid.CommitEdit(DataGridEditingUnit.Row, true);
+            }
+            catch { /* not editing / no current cell */ }
+        }
+        SyncThemeGridToSet();
+    }
+
+    private void SyncThemeGridToSet()
+    {
+        if (_themeLoading || _syncingThemeEdits) return;
+        if (ThemeCombo?.SelectedItem is not string id || !_set.Theme.Themes.TryGetValue(id, out var tokens)) return;
+        _syncingThemeEdits = true;
+        try
+        {
+            var colors = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var row in _colorRows)
+            {
+                var token = (row.Token ?? "").Trim();
+                if (token.Length > 0) colors[token] = row.Value ?? "";
+            }
+            var family = string.IsNullOrWhiteSpace(ThemeFontBox?.Text) ? tokens.FontFamily : ThemeFontBox!.Text.Trim();
+            var weight = string.IsNullOrWhiteSpace(ThemeWeightBox?.Text) ? tokens.FontWeight : ThemeWeightBox!.Text.Trim();
+            var size = double.TryParse(ThemeSizeBox?.Text, out var parsedSize) && parsedSize > 0 ? parsedSize : tokens.FontSize;
+            var italic = ThemeItalicCheck?.IsChecked == true;
+            var changed = !colors.OrderBy(p => p.Key, StringComparer.Ordinal)
+                                  .SequenceEqual(tokens.Colors.OrderBy(p => p.Key, StringComparer.Ordinal))
+                || !string.Equals(family, tokens.FontFamily, StringComparison.Ordinal)
+                || !string.Equals(weight, tokens.FontWeight, StringComparison.Ordinal)
+                || Math.Abs(size - tokens.FontSize) > 1e-9
+                || italic != tokens.Italic;
+            if (!changed) return;
+            tokens.Colors = colors;
+            tokens.FontFamily = family;
+            tokens.FontSize = size;
+            tokens.FontWeight = weight;
+            tokens.Italic = italic;
+            MarkDirty();
+        }
+        finally
+        {
+            _syncingThemeEdits = false;
+        }
     }
 
     private void OnThemeSave(object sender, RoutedEventArgs e)

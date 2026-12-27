@@ -1,3 +1,11 @@
+### 1.0.0 修复重打包（2026-12-27 晚，仍为 1.0.0）
+
+- **HUD 单元 →「编辑选中…」对已有布局模块生效**：此前对话框的「应用」只改编辑器内存草稿 `_engineUnitsDraft`，预览与保存读取布局/模块，已有模块的偏移/缩放/主色改了不生效；`安装为自定义功能` 又只装新增单元。现在已有模块改为写回 `hud-layout.hudlayout` / `hud-modules.hudmodules`（经 `HudLegacyModuleAdapter.ApplyBaseUnitEdits` 写回 offset/scale/enabled/style.color，自动 `MarkDirty` 并进入预览，保存后落盘）；简化对话框只显示可写回的字段并提示其余属性在左侧「模块/元素」编辑；已有模块的子元素点击编辑会提示去左侧树，不再白改。新增 2 条 selftest 断言验证写回链路（1083 → 1085 PASS）。
+- **区块/区域缩放/偏移不再误导**：1.0 渲染器 `HudProjectRenderer` 只应用模块 placement，不使用 `Layout.Groups/Regions` 的锚点/缩放/偏移；`EditorWindow` 在 1.0 工程选中区块/区域时改为显示说明（不再给无效输入框），经典旧布局模式保留原控件；帮助与手册 10.4/10.5/常见返工点同步修正。
+- **全局主题编辑即时生效**：`InlineTabs` 的 `ColorGrid` / 字体 / 字号 / 字重 / 斜体改动现在自动写回 `_set.Theme` 并 `MarkDirty`，无需先点「保存主题」；`刷新预览`（含 700ms 自动刷新）与 `保存至本机设置` 会先 `CommitPendingThemeUi()` 收口，避免改完颜色/字体被丢掉（仍可点「保存主题」单独保存）。
+- **手册同步**：Word 源稿 10.4/10.5/常见返工点更新；重新生成 45 页胶片风格 PDF（`9031CDBD…`）。`使用手册.pdf`、Word、`docs/manual/out`、桌面与 `wt-hud-test` 副本已同步。
+- **重新打包 1.0.0**（不升版本；同 tag/同 Release，替换资产）：setup/portable/terrain-kit/tools 重新构建，安装器内 `WtHud.Editor.exe`/`WtHud.exe`/手册已核对；`update-manifest.json` 重新签名；`SHA256.txt` 重算；`WtHud.exe selftest` 1085 PASS / 0 FAIL。
+
 ## 1.0.0（正式版 · 2026-12-27）
 
 > 首个 1.0.0 正式版；发版准备完成，**尚未上传 / 未打 tag / 未 push**。详见 `RELEASE_NOTES_v1.0.0.md` 与 `RELEASE_CHECKLIST.md`。

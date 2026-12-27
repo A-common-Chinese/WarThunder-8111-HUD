@@ -25,6 +25,22 @@ public sealed partial class EditorWindow
             return;
         }
 
+        // Units adapted from the current layout's modules are the base units. Editing them must
+        // write back to _set.Layout.Modules (see ApplyBaseUnitEdits); only newly added units are
+        // installed into hud-units.json by "安装为自定义功能".
+        if (string.Equals(unit.Source, "legacy.element", StringComparison.Ordinal))
+        {
+            MessageBox.Show(owner,
+                "这是已有布局模块里的子元素（" + unit.Id + "）。\n\n请在左侧结构树选到对应的「模块」并展开到「元素」编辑；"
+                + "「HUD 单元 → 编辑选中…」只支持已有模块整体（偏移 / 缩放 / 主色）和新增的自定义单元。",
+                "编辑 HudUnit", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        var isBaseUnit = _engineUnitsBaseIds.Contains(unit.Id);
+        var baseModuleId = unit.Data.TryGetValue("moduleId", out var moduleIdValue)
+            ? moduleIdValue.AsText()
+            : unit.Id;
+
         var window = new Window
         {
             Owner = owner,
@@ -41,6 +57,18 @@ public sealed partial class EditorWindow
             Foreground = EditorUi.Accent,
             Margin = new Thickness(0, 0, 0, 10),
         });
+        if (isBaseUnit)
+        {
+            panel.Children.Add(new TextBlock
+            {
+                Text = "布局内已有单元（" + baseModuleId + "）：这里只写回「偏移 / 缩放 / 主色 / 启用」。应用后会立即标记为已修改并刷新预览，"
+                     + "再点「保存至本机设置」生效。\n其它属性（图元、分部件颜色、文字、动画，以及区块/区域）请在左侧结构树选到对应的具体「模块」或「元素」编辑。",
+                Foreground = EditorUi.Muted,
+                FontSize = 12,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 10),
+            });
+        }
 
         var role = new ComboBox
         {
@@ -74,7 +102,14 @@ public sealed partial class EditorWindow
         var animationId = Field(0);
         animationId.Text = unit.AnimationId;
         var colorText = Field(0);
-        colorText.Text = FormatColor(unit.Color);
+        // Adapted base units keep their module main colour in Data["style.color"]; fall back to
+        // it so the dialog shows the existing colour instead of an empty box (an untouched save
+        // must not clear an existing colour).
+        var initialColorText = FormatColor(unit.Color);
+        if (string.IsNullOrWhiteSpace(initialColorText)
+            && unit.Data.TryGetValue("style.color", out var styleColorValue))
+            initialColorText = styleColorValue.AsText();
+        colorText.Text = initialColorText;
         var text = new TextBox
         {
             Text = unit.Text,
@@ -216,88 +251,100 @@ public sealed partial class EditorWindow
             SyncDataRows(selected);
         };
 
-        panel.Children.Add(Label("角色"));
-        panel.Children.Add(role);
-        panel.Children.Add(Label("图元"));
-        panel.Children.Add(primitive);
-        panel.Children.Add(Label("锚点"));
-        panel.Children.Add(anchor);
+        if (!isBaseUnit)
+        {
+            panel.Children.Add(Label("角色"));
+            panel.Children.Add(role);
+            panel.Children.Add(Label("图元"));
+            panel.Children.Add(primitive);
+            panel.Children.Add(Label("锚点"));
+            panel.Children.Add(anchor);
+        }
         panel.Children.Add(Label("水平偏移（度）"));
         panel.Children.Add(offsetX);
         panel.Children.Add(Label("垂直偏移（度）"));
         panel.Children.Add(offsetY);
         panel.Children.Add(Label("缩放"));
         panel.Children.Add(scale);
-        panel.Children.Add(Label("文字"));
-        panel.Children.Add(text);
-        panel.Children.Add(Label("StyleId（可空）"));
-        panel.Children.Add(styleId);
-        panel.Children.Add(Label("AnimationId（可空）"));
-        panel.Children.Add(animationId);
+        if (!isBaseUnit)
+        {
+            panel.Children.Add(Label("文字"));
+            panel.Children.Add(text);
+            panel.Children.Add(Label("StyleId（可空）"));
+            panel.Children.Add(styleId);
+            panel.Children.Add(Label("AnimationId（可空）"));
+            panel.Children.Add(animationId);
+        }
         panel.Children.Add(Label("主色 / 整体颜色（#RRGGBB 或 #AARRGGBB；留空 = 主题色）"));
         panel.Children.Add(mainColorRow);
-        panel.Children.Add(partHeading);
-        panel.Children.Add(partHost);
-        if (compDef is { Params.Count: > 0 })
+        if (!isBaseUnit)
         {
-            panel.Children.Add(Label("组合参数（实例覆盖；留空 = 定义默认值；只在当前实例生效）"));
-            var defaults = HudCompositeStore.DefaultParams(compDef);
-            foreach (var param in compDef.Params)
+            panel.Children.Add(partHeading);
+            panel.Children.Add(partHost);
+            if (compDef is { Params.Count: > 0 })
             {
-                var pLabel = new TextBlock
+                panel.Children.Add(Label("组合参数（实例覆盖；留空 = 定义默认值；只在当前实例生效）"));
+                var defaults = HudCompositeStore.DefaultParams(compDef);
+                foreach (var param in compDef.Params)
                 {
-                    Text = $"{param.Label} ({param.Key})  默认：{param.Default}",
-                    Foreground = EditorUi.Muted, FontSize = 12, Margin = new Thickness(0, 0, 0, 2),
-                    TextTrimming = TextTrimming.CharacterEllipsis,
-                    ToolTip = string.IsNullOrWhiteSpace(param.Description) ? "data 引用：{{" + param.Key + "}}" : param.Description,
-                };
-                var box = Field(0);
-                box.Text = compEffective is not null && compEffective.TryGetValue(param.Key, out var cur)
-                    ? cur : (defaults.TryGetValue(param.Key, out var dflt) ? dflt : param.Default);
-                box.ToolTip = "留空或等于默认值 = 不覆盖；修改后只作用于当前实例。";
-                panel.Children.Add(pLabel);
-                panel.Children.Add(box);
-                compParamFields.Add((param, box));
+                    var pLabel = new TextBlock
+                    {
+                        Text = $"{param.Label} ({param.Key})  默认：{param.Default}",
+                        Foreground = EditorUi.Muted, FontSize = 12, Margin = new Thickness(0, 0, 0, 2),
+                        TextTrimming = TextTrimming.CharacterEllipsis,
+                        ToolTip = string.IsNullOrWhiteSpace(param.Description) ? "data 引用：{{" + param.Key + "}}" : param.Description,
+                    };
+                    var box = Field(0);
+                    box.Text = compEffective is not null && compEffective.TryGetValue(param.Key, out var cur)
+                        ? cur : (defaults.TryGetValue(param.Key, out var dflt) ? dflt : param.Default);
+                    box.ToolTip = "留空或等于默认值 = 不覆盖；修改后只作用于当前实例。";
+                    panel.Children.Add(pLabel);
+                    panel.Children.Add(box);
+                    compParamFields.Add((param, box));
+                }
             }
         }
         panel.Children.Add(visible);
 
-        panel.Children.Add(Label("其它 Data（分部件颜色自动从上面字段写入）"));
-        var dataGrid = new DataGrid
+        if (!isBaseUnit)
         {
-            ItemsSource = dataRows,
-            AutoGenerateColumns = false,
-            CanUserAddRows = false,
-            Height = 120,
-            Background = EditorUi.Input,
-            Foreground = EditorUi.Text,
-            RowBackground = EditorUi.Input,
-            AlternatingRowBackground = EditorUi.Panel,
-            BorderBrush = EditorUi.Border,
-            GridLinesVisibility = DataGridGridLinesVisibility.Horizontal,
-            Margin = new Thickness(0, 0, 0, 6),
-        };
-        dataGrid.Columns.Add(new DataGridTextColumn
-        {
-            Header = "Key",
-            Binding = new System.Windows.Data.Binding(nameof(UnitDataRow.Key)) { UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged },
-            Width = new DataGridLength(1, DataGridLengthUnitType.Star),
-        });
-        dataGrid.Columns.Add(new DataGridTextColumn
-        {
-            Header = "Value",
-            Binding = new System.Windows.Data.Binding(nameof(UnitDataRow.Value)) { UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged },
-            Width = new DataGridLength(1, DataGridLengthUnitType.Star),
-        });
-        panel.Children.Add(dataGrid);
-        var dataButtons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
-        var addData = new Button { Content = "添加字段", Padding = new Thickness(8, 3, 8, 3), Background = EditorUi.Panel, Foreground = EditorUi.Text, BorderBrush = EditorUi.Border };
-        addData.Click += (_, _) => dataRows.Add(new UnitDataRow());
-        var removeData = new Button { Content = "删除字段", Padding = new Thickness(8, 3, 8, 3), Background = EditorUi.Panel, Foreground = EditorUi.Text, BorderBrush = EditorUi.Border, Margin = new Thickness(6, 0, 0, 0) };
-        removeData.Click += (_, _) => { if (dataGrid.SelectedItem is UnitDataRow row) dataRows.Remove(row); };
-        dataButtons.Children.Add(addData);
-        dataButtons.Children.Add(removeData);
-        panel.Children.Add(dataButtons);
+            panel.Children.Add(Label("其它 Data（分部件颜色自动从上面字段写入）"));
+            var dataGrid = new DataGrid
+            {
+                ItemsSource = dataRows,
+                AutoGenerateColumns = false,
+                CanUserAddRows = false,
+                Height = 120,
+                Background = EditorUi.Input,
+                Foreground = EditorUi.Text,
+                RowBackground = EditorUi.Input,
+                AlternatingRowBackground = EditorUi.Panel,
+                BorderBrush = EditorUi.Border,
+                GridLinesVisibility = DataGridGridLinesVisibility.Horizontal,
+                Margin = new Thickness(0, 0, 0, 6),
+            };
+            dataGrid.Columns.Add(new DataGridTextColumn
+            {
+                Header = "Key",
+                Binding = new System.Windows.Data.Binding(nameof(UnitDataRow.Key)) { UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged },
+                Width = new DataGridLength(1, DataGridLengthUnitType.Star),
+            });
+            dataGrid.Columns.Add(new DataGridTextColumn
+            {
+                Header = "Value",
+                Binding = new System.Windows.Data.Binding(nameof(UnitDataRow.Value)) { UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged },
+                Width = new DataGridLength(1, DataGridLengthUnitType.Star),
+            });
+            panel.Children.Add(dataGrid);
+            var dataButtons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
+            var addData = new Button { Content = "添加字段", Padding = new Thickness(8, 3, 8, 3), Background = EditorUi.Panel, Foreground = EditorUi.Text, BorderBrush = EditorUi.Border };
+            addData.Click += (_, _) => dataRows.Add(new UnitDataRow());
+            var removeData = new Button { Content = "删除字段", Padding = new Thickness(8, 3, 8, 3), Background = EditorUi.Panel, Foreground = EditorUi.Text, BorderBrush = EditorUi.Border, Margin = new Thickness(6, 0, 0, 0) };
+            removeData.Click += (_, _) => { if (dataGrid.SelectedItem is UnitDataRow row) dataRows.Remove(row); };
+            dataButtons.Children.Add(addData);
+            dataButtons.Children.Add(removeData);
+            panel.Children.Add(dataButtons);
+        }
 
         var save = new Button
         {
@@ -390,6 +437,22 @@ public sealed partial class EditorWindow
             {
                 // Generated composites rebuild their children from the new effective params.
                 HudCompositeStore.ApplyDefinition(compDef, unit, catalog: HudCompositeStore.All(WtHud.AppPaths.DataDirectory));
+            }
+            if (isBaseUnit)
+            {
+                // Base units are adapted from the current layout modules: write the edit back to
+                // the layout module so preview and save actually see it (and the project can be
+                // reloaded/exported with the new values). MarkDirty records undo, marks the
+                // project dirty and schedules an unsaved preview refresh.
+                if (_set.Layout.Modules.TryGetValue(baseModuleId, out var baseModule))
+                {
+                    HudLegacyModuleAdapter.ApplyBaseUnitEdits(baseModule,
+                        unit.Placement.OffsetXDeg, unit.Placement.OffsetYDeg, unit.Placement.Scale,
+                        unit.Visible, colorValue);
+                    _set.EffectiveLayout = _set.BuildEffectiveLayout(null);
+                    MarkDirty();
+                    StatusText.Text = "已写回布局/模块：" + baseModuleId + "（偏移 / 缩放 / 主色 / 启用）";
+                }
             }
             if (tree.SelectedItem is TreeViewItem node)
             {

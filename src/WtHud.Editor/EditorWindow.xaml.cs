@@ -1194,10 +1194,25 @@ public sealed partial class EditorWindow : System.Windows.Window
             case HudGroupDef group:
                 InspectorTitle.Text = "区块 · " + GroupName(FindGroupId(group));
                 UpdateSelectionBreadcrumb(group);
-                AnchorField(group.Anchor, v => { group.Anchor = v; MarkDirty(); });
-                NumberField("缩放", group.Scale, v => { group.Scale = v; MarkDirty(); });
-                OffsetFields(group.Offset, v => { group.Offset = v; MarkDirty(); });
-                AimFields(group.Aim, v => { group.Aim = v; MarkDirty(); });
+                if (_set.ProjectMode)
+                {
+                    InspectorBody.Children.Add(new TextBlock
+                    {
+                        Text = "1.0 工程按「模块」定位：区块 / 区域只用于组织结构与拖拽归属，锚点、缩放、偏移不参与渲染。\n\n"
+                             + "要移动或缩放画面内容：展开本节点，选到具体的「模块」（或元素 / 槽位）再调偏移、缩放。\n"
+                             + "要改颜色：到顶部「全局主题」标签，改完会自动进入预览；再点「保存主题」/「保存至本机设置」。",
+                        Foreground = (Brush)FindResource("TextMutedBrush"),
+                        TextWrapping = TextWrapping.Wrap,
+                        LineHeight = 20,
+                    });
+                }
+                else
+                {
+                    AnchorField(group.Anchor, v => { group.Anchor = v; MarkDirty(); });
+                    NumberField("缩放", group.Scale, v => { group.Scale = v; MarkDirty(); });
+                    OffsetFields(group.Offset, v => { group.Offset = v; MarkDirty(); });
+                    AimFields(group.Aim, v => { group.Aim = v; MarkDirty(); });
+                }
                 var gid = FindGroupId(group);
                 if (!IsBuiltInGroup(gid))
                 {
@@ -1217,11 +1232,25 @@ public sealed partial class EditorWindow : System.Windows.Window
             case HudRegionDef region:
                 InspectorTitle.Text = "区域";
                 UpdateSelectionBreadcrumb(region);
-                AnchorField(region.Anchor, v => { region.Anchor = v; MarkDirty(); });
-                NumberField("缩放", region.Scale, v => { region.Scale = v; MarkDirty(); });
-                OffsetFields(region.Offset, v => { region.Offset = v; MarkDirty(); });
-                VisibilityField(region.Visibility, v => { region.Visibility = v; MarkDirty(); });
-                AimFields(region.Aim, v => { region.Aim = v; MarkDirty(); });
+                if (_set.ProjectMode)
+                {
+                    InspectorBody.Children.Add(new TextBlock
+                    {
+                        Text = "1.0 工程按「模块」定位：区域的锚点、缩放、偏移不参与渲染。\n\n"
+                             + "请展开本节点，选到具体的「模块」（或元素 / 槽位）调整位置与缩放；区域仍可用于拖拽归属与删改。",
+                        Foreground = (Brush)FindResource("TextMutedBrush"),
+                        TextWrapping = TextWrapping.Wrap,
+                        LineHeight = 20,
+                    });
+                }
+                else
+                {
+                    AnchorField(region.Anchor, v => { region.Anchor = v; MarkDirty(); });
+                    NumberField("缩放", region.Scale, v => { region.Scale = v; MarkDirty(); });
+                    OffsetFields(region.Offset, v => { region.Offset = v; MarkDirty(); });
+                    VisibilityField(region.Visibility, v => { region.Visibility = v; MarkDirty(); });
+                    AimFields(region.Aim, v => { region.Aim = v; MarkDirty(); });
+                }
                 var regionIds = FindRegionIds(region);
                 if (regionIds is { } rids && !IsBuiltInGroup(rids.Group))
                 {
@@ -1320,6 +1349,9 @@ public sealed partial class EditorWindow : System.Windows.Window
 
     private void OnSaveLocal(object sender, RoutedEventArgs e)
     {
+        // 全局主题的 DataGrid / 字体框即使还没点「保存主题」，也要随「保存至本机设置」一起落盘，
+        // 否则会悄悄丢掉刚改的颜色/字体。
+        CommitPendingThemeUi();
         var error = _set.SaveAll();
         if (error is not null)
         {

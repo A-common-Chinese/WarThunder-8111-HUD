@@ -109,6 +109,7 @@ public sealed partial class EditorWindow
         _previewTimer.Tick += (_, _) =>
         {
             _previewTimer.Stop();
+            CommitPendingThemeUi();
             if (WorkspaceTabs.SelectedIndex == 0)
             {
                 _previewNeedsRefresh = false;
@@ -176,7 +177,11 @@ public sealed partial class EditorWindow
         if (!_restoringProject) SaveProjectState();
     }
 
-    private void OnRefreshPreview(object sender, RoutedEventArgs e) => RefreshPreview(useUnsaved: _dirty);
+    private void OnRefreshPreview(object sender, RoutedEventArgs e)
+    {
+        CommitPendingThemeUi();
+        RefreshPreview(useUnsaved: _dirty);
+    }
 
     private void OnTreeSearchChanged(object sender, TextChangedEventArgs e)
     {

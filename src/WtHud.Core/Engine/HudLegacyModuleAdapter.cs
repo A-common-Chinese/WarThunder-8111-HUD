@@ -126,6 +126,24 @@ public static class HudLegacyModuleAdapter
             .Select(Adapt)
             .ToList();
 
+    /// <summary>
+    /// Write the editable subset of an adapted base unit back to its legacy layout module.
+    /// "HUD 单元 → 编辑选中…" edits a HudUnit; for units that already exist in the layout only
+    /// offset / scale / enabled / main colour have a direct legacy-module equivalent. The 1.0
+    /// renderer derives placement.Offset/Scale and the module style colour from these fields,
+    /// so applying them here makes a base-unit edit visible to preview/save instead of
+    /// silently landing in an editor-only draft.
+    /// </summary>
+    public static void ApplyBaseUnitEdits(HudModuleDef module, double offsetX, double offsetY,
+        double scale, bool enabled, string? color)
+    {
+        module.Offset = new HudOffset(offsetX, offsetY);
+        module.Scale = scale;
+        module.Enabled = enabled;
+        module.Style ??= new HudStyleOverride();
+        module.Style.Color = string.IsNullOrWhiteSpace(color) ? null : color.Trim();
+    }
+
     private static HudUnitRole RoleOf(HudModuleKind kind) => kind switch
     {
         HudModuleKind.StatusAlert => HudUnitRole.Status,

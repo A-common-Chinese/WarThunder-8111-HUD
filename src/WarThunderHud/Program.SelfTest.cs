@@ -8597,6 +8597,30 @@ public static partial class Program
             try { Directory.Delete(viewTmp, recursive: true); } catch { }
         }
 
+        // ---- editor fix: "HUD 单元 → 编辑选中…" on an existing layout unit ----
+        // The base-unit edit must reach the layout module so preview/save/export see it.
+        {
+            var module = new HudModuleDef
+            {
+                Id = "selftest.baseUnit", Kind = HudModuleKind.Custom, Group = "bottom.center",
+                Offset = new HudOffset(1, 2), Scale = 0.9, Enabled = true,
+                Style = new HudStyleOverride { FontSize = 12, Color = "#112233" },
+            };
+            HudLegacyModuleAdapter.ApplyBaseUnitEdits(module, -4.5, 6.25, 1.35, false, "#AABBCC");
+            var legacy = new HudLayoutFile { Modules = new() { ["selftest.baseUnit"] = module } };
+            var project = HudLegacyProjectConverter.Convert(legacy, null, null, null);
+            var placement = project.Layout.Placements.Single(p => p.Id == "selftest.baseUnit");
+            var unit = project.Modules.Modules["selftest.baseUnit"].Units.Single();
+            bool editOk = placement.Offset.X == -4.5 && placement.Offset.Y == 6.25
+                && Math.Abs(placement.Scale - 1.35) < 1e-9 && placement.Enabled == false
+                && module.Style!.Color == "#AABBCC" && module.Style.FontSize == 12
+                && unit.Data.TryGetValue("color", out var color) && color == "#AABBCC";
+            Check("editor base unit edit: offset/scale/color/enabled write back to layout module and project", editOk);
+            HudLegacyModuleAdapter.ApplyBaseUnitEdits(module, -4.5, 6.25, 1.35, true, "  ");
+            Check("editor base unit edit: clearing colour keeps other module style fields",
+                module.Style!.Color is null && module.Style.FontSize == 12 && module.Enabled);
+        }
+
         RunOverspeedWarningSelfTests();
         RunTerrainImpactSelfTests();
         Console.WriteLine("selftest done");
