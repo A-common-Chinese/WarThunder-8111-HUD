@@ -19,12 +19,14 @@ internal static class UpdateTray
     private static string _currentVersion = "0.0.0";
     private static HudConfig? _cfg;
     private static Action? _toggleHud;
+    private static Action? _openSettings;
     private static Action? _exitHud;
 
-    public static void SetActions(Action toggleHud, Action exitHud)
+    public static void SetActions(Action toggleHud, Action exitHud, Action? openSettings = null)
     {
         _toggleHud = toggleHud;
         _exitHud = exitHud;
+        _openSettings = openSettings;
     }
 
     public static void Start(HudConfig cfg)
@@ -45,6 +47,7 @@ internal static class UpdateTray
             };
             var menu = new ContextMenuStrip();
             menu.Items.Add("显示 / 隐藏 HUD", null, (_, _) => _toggleHud?.Invoke());
+            menu.Items.Add("打开设置面板", null, (_, _) => _openSettings?.Invoke());
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("检查更新", null, (_, _) => _ = CheckAsync(true));
             menu.Items.Add("打开发布页", null, (_, _) => OpenReleases());

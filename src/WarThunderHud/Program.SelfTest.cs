@@ -12,9 +12,12 @@ using System.Net.Sockets;
 using System.Text;
 using WtHud.Telemetry;
 using WtHud.Hud;
+using WtHud.UI.Mfd;
 using WtHud.Graphics;
 using WtHud.Customization;
 using WtHud.Overlay;
+using WtHud.Engine;
+using WtHud.Bus;
 
 namespace WtHud;
 
@@ -73,6 +76,42 @@ public static partial class Program
             });
         }
         Check("estimated pitch respects forced sign", estAtt.PitchDeg < -1);
+        // EST bank fusion: Wx drives short-term roll; a steady heading + Ny~1 level gate must
+        // recover even from a >90 deg drift (the old |bank|<88 gate trapped post-loop errors).
+        var hFusion = new WtHud.Telemetry.AttitudeFusion();
+        WtHud.Telemetry.AttitudeSolution hAtt = default;
+        for (int i = 0; i < 30; i++)
+            hAtt = hFusion.Update(new WtHud.Telemetry.TelemetrySnapshot
+            {
+                Valid = true, InFlight = true, VehicleType = "est_fusion_heading",
+                HasHeading = true, HeadingDeg = 90, TasKmh = 900, VyMs = 0, NyG = 1.0, RollRateDegS = 100,
+                ElapsedSeconds = i * 0.04,
+            });
+        bool hRollBuilt = Math.Abs(hAtt.BankDeg) > 90;
+        for (int i = 30; i < 280; i++)
+            hAtt = hFusion.Update(new WtHud.Telemetry.TelemetrySnapshot
+            {
+                Valid = true, InFlight = true, VehicleType = "est_fusion_heading",
+                HasHeading = true, HeadingDeg = 90, TasKmh = 900, VyMs = 0, NyG = 1.0, RollRateDegS = 0,
+                ElapsedSeconds = i * 0.04,
+            });
+        Check("EST heading fusion: Wx integrates bank and level gate recovers from >90 drift",
+            hRollBuilt && Math.Abs(hAtt.BankDeg) < 2.0 && hAtt.Source == AttitudeSource.Estimated);
+
+        var tFusion = new WtHud.Telemetry.AttitudeFusion();
+        WtHud.Telemetry.AttitudeSolution tAtt = default;
+        for (int i = 0; i < 250; i++)
+        {
+            double ht = i * 0.04;
+            tAtt = tFusion.Update(new WtHud.Telemetry.TelemetrySnapshot
+            {
+                Valid = true, InFlight = true, VehicleType = "est_fusion_turn",
+                HasHeading = true, HeadingDeg = 90 + 3.0 * ht, TasKmh = 900, VyMs = 0, AoaDeg = 2.0, NyG = 1.55,
+                RollRateDegS = 0, ElapsedSeconds = ht,
+            });
+        }
+        Check("EST heading fusion: steady 3 deg/s turn converges to ~53 deg bank",
+            Math.Abs(tAtt.BankDeg - 53.2) < 4.0 && tAtt.Source == AttitudeSource.Estimated);
         Check("pitch sign vote decides before reset", pitchFusion.SignDecided);
         pitchFusion.ResetPitchSignDetection();
         Check("pitch sign reset starts a new vote", !pitchFusion.SignDecided);
@@ -549,9 +588,34 @@ public static partial class Program
             && WtHud.UI.L10n.Get(WtHud.UI.LangScope.Screen, "capture.clearHint").Length > 0
             && WtHud.UI.L10n.Get(WtHud.UI.LangScope.Screen, "capture.none").Length > 0);
 
+        // ---- 1.0.0: toggle/hold confirm labels, mouse capture, RequestDefault, modifier-only reject ----
+        var capHold = new WtHud.UI.Mfd.Pages.KeyCapturePage(() => "aim", null!, "hold", "MOUSE2");
+        Check("key capture: hold slot label + mouse capture",
+            capHold.ConfirmLabelKey == "capture.saveHold"
+            && capHold.CaptureMouse(System.Windows.Forms.MouseButtons.Left, System.Windows.Forms.Keys.None)
+            && capHold.Result == "MOUSE1"
+            && capHold.CaptureMouse(System.Windows.Forms.MouseButtons.Right, System.Windows.Forms.Keys.Control)
+            && capHold.Result == "CTRL+MOUSE2"
+            && capHold.CaptureMouse(System.Windows.Forms.MouseButtons.XButton1, System.Windows.Forms.Keys.None)
+            && capHold.Result == "MOUSE4");
+        capHold.RequestDefault();
+        Check("key capture: RequestDefault fills default pending confirm",
+            capHold.Buffer == "MOUSE2" && !capHold.ClearRequested && capHold.Result == "MOUSE2");
+        var capTogglePad = new WtHud.UI.Mfd.Pages.KeyCapturePage(() => "x", null!, "toggle", "Z");
+        Check("key capture: toggle slot label", capTogglePad.ConfirmLabelKey == "capture.saveToggle");
+        var capEmptyDef = new WtHud.UI.Mfd.Pages.KeyCapturePage(() => "x", null!, "hold", "");
+        capEmptyDef.RequestDefault();
+        Check("key capture: empty default behaves as clear",
+            capEmptyDef.Buffer == "" && capEmptyDef.ClearRequested);
+        var capMods = new WtHud.UI.Mfd.Pages.KeyCapturePage(() => "x", null!);
+        capMods.KeyDown(System.Windows.Forms.Keys.ControlKey);
+        Check("key capture: modifier-only is not a valid result", capMods.Result is null);
+        capMods.KeyDown(System.Windows.Forms.Keys.N);
+        Check("key capture: modifier + key still records", capMods.Result == "CTRL+N");
+
         // ---- 面板分页：键漏了不会报错，屏幕上会直接印出键名（曾经出现过 val.roleWing）----
         var modules = WtHud.UI.Mfd.MfdPages.Build();
-        Check("menu has 11 modules after moving customization under layout", modules.Count == 11);
+        Check("menu has 12 modules after adding the engine page", modules.Count == 12);
         bool menuTitlesOk = true, rowLabelsOk = true;
         foreach (var pg in modules)
         {
@@ -1238,6 +1302,68 @@ public static partial class Program
         Check("unknown key falls back",
             WtHud.Input.KeyBinding.Parse("NOPE", 0x70, "F1").VirtualKey == 0x70);
 
+        // ---- 1.0.0 keybinding overhaul: explicit empty, mouse buttons, fallback modifiers ----
+        var kbCleared = WtHud.Input.KeyBinding.Parse("", 0x79, "F10");
+        Check("keybinding: explicit empty is unbound, not fallback",
+            kbCleared.VirtualKey == 0 && kbCleared.Text == "" && kbCleared.IsEmpty && !kbCleared.IsDown());
+        var kbNullDefault = WtHud.Input.KeyBinding.Parse(null, 0x79, "F10");
+        Check("keybinding: null still uses default", kbNullDefault.VirtualKey == 0x79 && kbNullDefault.Text == "F10");
+        var kbNullCombo = WtHud.Input.KeyBinding.Parse(null, 0x26, "CTRL+ALT+UP");
+        Check("keybinding: null fallback keeps modifiers",
+            kbNullCombo.VirtualKey == 0x26 && kbNullCombo.Ctrl && kbNullCombo.Alt && !kbNullCombo.Shift);
+        Check("keybinding: mouse VKs MOUSE1..5",
+            WtHud.Input.KeyBinding.Parse("MOUSE1", 0, "").VirtualKey == 0x01
+            && WtHud.Input.KeyBinding.Parse("MOUSE2", 0, "").VirtualKey == 0x02
+            && WtHud.Input.KeyBinding.Parse("MOUSE3", 0, "").VirtualKey == 0x04
+            && WtHud.Input.KeyBinding.Parse("MOUSE4", 0, "").VirtualKey == 0x05
+            && WtHud.Input.KeyBinding.Parse("MOUSE5", 0, "").VirtualKey == 0x06);
+        var kbMouse = WtHud.Input.KeyBinding.Parse("CTRL+MOUSE4", 0, "");
+        Check("keybinding: mouse modifiers + aliases + IsMouse",
+            kbMouse.VirtualKey == 0x05 && kbMouse.Ctrl && kbMouse.IsMouse
+            && WtHud.Input.KeyBinding.Parse("XBUTTON1", 0, "").VirtualKey == 0x05
+            && WtHud.Input.KeyBinding.Parse("LMB", 0, "").VirtualKey == 0x01
+            && WtHud.Input.KeyBinding.Parse("RMB", 0, "").SameAs(WtHud.Input.KeyBinding.Parse("MOUSE2", 0, ""))
+            && !WtHud.Input.KeyBinding.Parse("A", 0, "").IsMouse);
+        Check("keybinding: numpad/back/prior aliases",
+            WtHud.Input.KeyBinding.NameToVk("NUM0") == 0x60
+            && WtHud.Input.KeyBinding.NameToVk("NUMPAD9") == 0x69
+            && WtHud.Input.KeyBinding.NameToVk("BACK") == 0x08
+            && WtHud.Input.KeyBinding.NameToVk("PRIOR") == 0x21
+            && WtHud.Input.KeyBinding.NameToVk("EQUALS") == 0xBB);
+        var kbCfgModes = new HudConfig();
+        var kbSlots = WtHud.Input.KeyConflicts.Slots(kbCfgModes);
+        Check("keyconflicts: toggle/hold slot metadata defaults",
+            kbSlots.Count >= 33
+            && WtHud.Input.KeyConflicts.ModeOfField("ZoomKey") == "toggle"
+            && WtHud.Input.KeyConflicts.ModeOfField("AimHoldKey") == "hold"
+            && WtHud.Input.KeyConflicts.ModeOfField("MapKey") == "hold"
+            && WtHud.Input.KeyConflicts.ModeOfField("MapToggleKey") == "toggle"
+            && WtHud.Input.KeyConflicts.ModeOfField("ShowKey") == "toggle"
+            && WtHud.Input.KeyConflicts.ModeOfField("HoldHideKey") == "hold"
+            && WtHud.Input.KeyConflicts.ModeOfLabelKey("row.keyAimHold") == "hold"
+            && WtHud.Input.KeyConflicts.FieldOfLabelKey("row.turnKey") == "FormationTurnAssistKey"
+            && WtHud.Input.KeyConflicts.DefaultOfField("AimHoldKey") == "MOUSE2"
+            && WtHud.Input.KeyConflicts.DefaultOfField("MapToggleKey") == ""
+            && WtHud.Input.KeyConflicts.DefaultOfField("LayoutUpKey") == "CTRL+ALT+UP"
+            && WtHud.Input.KeyConflicts.DefaultOfField("FovNarrowKey") == "CTRL+ALT+PGUP");
+        Check("keyconflicts: default aim-hold MOUSE2 conflicts with another action",
+            WtHud.Input.KeyConflicts.FindConflict(kbCfgModes, "ZoomKey", "MOUSE2") is { Field: "AimHoldKey" }
+            && WtHud.Input.KeyConflicts.FindConflict(kbCfgModes, "MapToggleKey", "M") is { Field: "MapKey" }
+            && WtHud.Input.KeyConflicts.FindConflict(kbCfgModes, "ScoreboardHoldKey", "TAB") is { Field: "ScoreboardKey" }
+            && WtHud.Input.KeyConflicts.FindConflict(kbCfgModes, "ViewKey", "") is null);
+        var kbAliasCfg = new HudConfig { ManLoopKey = "MOUSE4" };
+        Check("keyconflicts: mouse aliases compare by VK",
+            WtHud.Input.KeyConflicts.FindConflict(kbAliasCfg, "ViewKey", "XBUTTON1") is { Field: "ManLoopKey" });
+        Check("keyconflicts: default config has no duplicate bindings",
+            WtHud.Input.KeyConflicts.All(new HudConfig()).Count == 0);
+        var kbBuiltLabels = WtHud.UI.Mfd.MfdPages.Build()
+            .SelectMany(p => p.Items)
+            .Where(i => i.Kind == WtHud.UI.Mfd.ItemKind.KeyBinding)
+            .Select(i => i.LabelKey).ToList();
+        Check("keyconflicts: every built KeyBinding row has metadata",
+            kbBuiltLabels.Count >= 30
+            && kbBuiltLabels.All(l => WtHud.Input.KeyConflicts.FieldOfLabelKey(l) is not null));
+
         // ---- 面板那一行文本 ↔ 配置里的列表（F1 数据链模块里直接改地址） ----
         string peerText = HudConfig.PeersToText(new[] { "172.16.5.23:48017", "10.0.0.5" });
         Check("peers to text", peerText == "172.16.5.23:48017, 10.0.0.5");
@@ -1375,6 +1501,27 @@ public static partial class Program
             ApiHealthZh(ApiHealth.HalfReady).Contains("重启"));
 
         // ---- 回包：手填目标 + 来包来源合并（三人编队里长机只填一个地址也不会漏人） ----
+        var noCompassSnap = new TelemetrySnapshot
+        {
+            Valid = true, InFlight = true, VehicleType = "saab_jas39e", IasKmh = 919, AltM = 746,
+            HeadingDeg = 0, HasHeading = false, FuelKg = 1020, Fuel0Kg = 6072, AoaDeg = 0.9,
+        };
+        var fallbackSnap = ApplyHeadingFallback(noCompassSnap, 123.4);
+        Check("heading fallback: missing compass uses map course over ground",
+            fallbackSnap.HasHeading && Math.Abs(fallbackSnap.HeadingDeg - 123.4) < 0.001
+            && fallbackSnap.VehicleType == "saab_jas39e" && Math.Abs(fallbackSnap.IasKmh - 919) < 0.001
+            && Math.Abs(fallbackSnap.FuelKg - 1020) < 0.001 && Math.Abs(fallbackSnap.AoaDeg - 0.9) < 0.001);
+        Check("heading fallback: no course leaves heading unavailable (no fake 0)",
+            ReferenceEquals(ApplyHeadingFallback(noCompassSnap, null), noCompassSnap)
+            && !ApplyHeadingFallback(noCompassSnap, null).HasHeading);
+        var compassSnap = new TelemetrySnapshot
+        {
+            Valid = true, InFlight = true, HeadingDeg = 200, HasHeading = true,
+        };
+        Check("heading fallback: real compass always wins over course",
+            ReferenceEquals(ApplyHeadingFallback(compassSnap, 50), compassSnap)
+            && Math.Abs(ApplyHeadingFallback(compassSnap, 50).HeadingDeg - 200) < 0.001);
+
         var rtA = new System.Net.IPEndPoint(System.Net.IPAddress.Parse("26.1.1.1"), 48017);
         var rtB = new System.Net.IPEndPoint(System.Net.IPAddress.Parse("26.1.1.2"), 48017);
         var rtC = new System.Net.IPEndPoint(System.Net.IPAddress.Parse("26.1.1.3"), 48017);
@@ -1951,6 +2098,29 @@ public static partial class Program
                 PitchDeg = 1, BankDeg = 2,
                 Source = AttitudeSource.Estimated, Confidence = 0.9,
             });
+            // 1.0.0 schema 3: native radio only + map coordinates/fingerprint (context on change).
+            var mapSnap1 = new TelemetrySnapshot
+            {
+                Valid = true, InFlight = true, VehicleType = "selftest",
+                ElapsedSeconds = 1.7, TimestampUtc = DateTime.UtcNow, IasKmh = 500, AltM = 1000,
+                RadioAltM = 321.4, TerrainAglM = 999, EffectiveAglM = 999, AglSource = "terrain",
+            };
+            rec.Add(mapSnap1, new AttitudeSolution
+            {
+                PitchDeg = 1, BankDeg = 2, Source = AttitudeSource.Estimated, Confidence = 0.9,
+            }, WtHud.Telemetry.FlightRecorder.NativeRadioAltM(mapSnap1), 0.123456, 0.654321,
+                "air_test", "info=abc", "af:xyz");
+            var mapSnap2 = new TelemetrySnapshot
+            {
+                Valid = true, InFlight = true, VehicleType = "selftest",
+                ElapsedSeconds = 1.8, TimestampUtc = DateTime.UtcNow, IasKmh = 500, AltM = 1000,
+                RadioAltM = null, TerrainAglM = 888, EffectiveAglM = 888, AglSource = "terrain",
+            };
+            rec.Add(mapSnap2, new AttitudeSolution
+            {
+                PitchDeg = 1, BankDeg = 2, Source = AttitudeSource.Estimated, Confidence = 0.9,
+            }, WtHud.Telemetry.FlightRecorder.NativeRadioAltM(mapSnap2), 0.2, 0.3,
+                "air_test", "info=abc", "af:xyz");
             rec.Event("death");
             // 击落事件：kind=kill + target（被击落目标名）
             rec.Event("kill", null, null, "=FdX= Target");
@@ -1989,7 +2159,7 @@ public static partial class Program
 
             // ★ 0.5.10 舵面 / 配平：写盘格式与「缺字段就省略」的行为。
             var sampleLines = lines.Where(l => l.Contains("\"type\":\"sample\"")).ToArray();
-            Check("recorder meta announces schema 2", lines[0].Contains("\"schema\":2"));
+            Check("recorder meta announces schema 3", lines[0].Contains("\"schema\":3"));
             Check("recorder writes surface + trimmer fields",
                 sampleLines.Length >= 1
                 && sampleLines[0].Contains("\"aileron_pct\":-12")
@@ -2008,6 +2178,30 @@ public static partial class Program
                 && !sampleLines[1].Contains("\"stick_ailerons\"")
                 && !sampleLines[1].Contains("\"stick_elevator\"")
                 && !sampleLines[1].Contains("\"pedals\""));
+            var mapSampleLines = sampleLines.Skip(2).Take(2).ToArray();
+            Check("recorder schema 3: ralt_m is native radio only, map coords + fingerprint written",
+                mapSampleLines.Length == 2
+                && mapSampleLines[0].Contains("\"ralt_m\":321.4")
+                && mapSampleLines[0].Contains("\"map_x\":0.12346")
+                && mapSampleLines[0].Contains("\"map_y\":0.65432")
+                && mapSampleLines[0].Contains("\"map_id\":\"air_test\"")
+                && mapSampleLines[0].Contains("\"map_info\":\"info=abc\"")
+                && mapSampleLines[0].Contains("\"map_af\":\"af:xyz\""));
+            Check("recorder schema 3: missing native radio stays absent (terrain not written by HUD)",
+                mapSampleLines.Length == 2
+                && !mapSampleLines[1].Contains("\"ralt_m\"")
+                && mapSampleLines[1].Contains("\"map_x\":0.2")
+                && mapSampleLines[1].Contains("\"map_y\":0.3"));
+            Check("recorder schema 3: unchanged fingerprint is not repeated every sample",
+                mapSampleLines.Length == 2
+                && !mapSampleLines[1].Contains("\"map_info\"")
+                && !mapSampleLines[1].Contains("\"map_af\"")
+                && !mapSampleLines[1].Contains("\"map_id\""));
+            Check("recorder: NativeRadioAltM ignores terrain/effective/hold values",
+                WtHud.Telemetry.FlightRecorder.NativeRadioAltM(new TelemetrySnapshot { RadioAltM = 500 }) == 500
+                && WtHud.Telemetry.FlightRecorder.NativeRadioAltM(
+                    new TelemetrySnapshot { RadioAltM = null, TerrainAglM = 80, EffectiveAglM = 80, AglSource = "terrain" }) is null
+                && WtHud.Telemetry.FlightRecorder.NativeRadioAltM(new TelemetrySnapshot { RadioAltM = -5 }) is null);
         }
         finally
         {
@@ -3155,6 +3349,79 @@ public static partial class Program
         Check("blk import: pod/tps sharing one key is reported as combo mode",
             comboSum.Contains("组合键"));
 
+        // ---- 1.0.0 .blk import: mouseButton -> MOUSE1-5 (+ modifiers), ID_HIDE_HUD -> ShowKey,
+        //      new-slot conflict detection (AimHoldKey=MOUSE2 default), wheel-only reporting ----
+        Check("blk mouseButton names: 0/1/2/5/6 -> MOUSE1..5, wheel 3/4 unsupported",
+            WtHud.Input.WtControlsFile.MouseButtonName(0) == "MOUSE1"
+            && WtHud.Input.WtControlsFile.MouseButtonName(1) == "MOUSE2"
+            && WtHud.Input.WtControlsFile.MouseButtonName(2) == "MOUSE3"
+            && WtHud.Input.WtControlsFile.MouseButtonName(5) == "MOUSE4"
+            && WtHud.Input.WtControlsFile.MouseButtonName(6) == "MOUSE5"
+            && WtHud.Input.WtControlsFile.MouseButtonName(3) is null
+            && WtHud.Input.WtControlsFile.MouseButtonName(4) is null);
+        const string blkNew = """
+        ID_HIDE_HUD { keyboardKey:i=199; }
+        ID_AIR_BRAKE { mouseButton:i=5; }
+        ID_AIR_BRAKE_HELICOPTER { keyboardKey:i=36; }
+        ID_MPSTATSCREEN { keyboardKey:i=29; keyboardKey:i=49; }
+        ID_CAMERA_SEEKER { mouseButton:i=3; }
+        ID_CAMERA_OPTICS { keyboardKey:i=29; mouseButton:i=2; }
+        ID_CAMERA_TPS { mouseButton:i=6; }
+        ID_CAMERA_SHELL_FPV { keyboardKey:i=56; mouseButton:i=0; }
+        ID_CAMERA_SHELL_FPV_HELICOPTER { keyboardKey:i=45; }
+        """;
+        var newCfg = new HudConfig();
+        var newMap = WtHud.Input.WtControlsFile.ParseDetailed(blkNew);
+        var newSum = WtHud.Input.WtControlsImport.Apply(newCfg, newMap, WtHud.UI.Lang.Zh);
+        Check("blk import 1.0: HUD-only ID_HIDE_HUD must NOT be imported into ShowKey",
+            newCfg.ShowKey == "F10" && !newSum.Contains("显示 HUD"));
+        Check("blk import 1.0: mouse buttons import with modifiers into the right fields",
+            newCfg.AirbrakeKey == "MOUSE4" && newCfg.AirbrakeKeyHeli == "J"
+            && newCfg.PodViewKey == "CTRL+MOUSE3" && newCfg.TpsViewKey == "MOUSE5"
+            && newCfg.ManLoopKey == "ALT+MOUSE1" && newCfg.ManLoopKeyHeli == "X"
+            && newCfg.ScoreboardKey == "CTRL+N" && newCfg.SeekerViewKey == "");
+        Check("blk import 1.0: wheel-only action is reported, others still imported",
+            newSum.Contains("仅鼠标滚轮/手柄") && newSum.Contains("导引头视角")
+            && newSum.Contains("减速板·主键=MOUSE4"));
+        var mouseConflictCfg = new HudConfig();
+        var mouseConflictSum = WtHud.Input.WtControlsImport.Apply(mouseConflictCfg,
+            WtHud.Input.WtControlsFile.ParseDetailed("ID_AIR_BRAKE { mouseButton:i=1; }"), WtHud.UI.Lang.Zh);
+        Check("blk import 1.0: mouse binding conflicting with AimHoldKey is skipped with a note",
+            mouseConflictCfg.AirbrakeKey == "H" && mouseConflictSum.Contains("键位冲突")
+            && mouseConflictSum.Contains("MOUSE2"));
+
+        // PCv5.blk 的真实键盘值（减速板/计分板/导引头/吊舱/第三人称/人在回路；ID_HIDE_HUD 不导入）。
+        // HoldHideKey 默认 U 与 PCv5 的 ManLoopKeyHeli=U 同键；这里清空它来单独核对全部映射，
+        // 默认配置下的同键会被冲突检测拦下（见下一条）。
+        const string blkPcv5 = """
+        ID_HIDE_HUD { keyboardKey:i=199; }
+        ID_AIR_BRAKE { keyboardKey:i=48; }
+        ID_AIR_BRAKE_HELICOPTER { keyboardKey:i=48; }
+        ID_MPSTATSCREEN { keyboardKey:i=29; keyboardKey:i=49; }
+        ID_CAMERA_SEEKER { keyboardKey:i=29; keyboardKey:i=16; }
+        ID_CAMERA_OPTICS { keyboardKey:i=29; keyboardKey:i=47; }
+        ID_CAMERA_TPS { keyboardKey:i=29; keyboardKey:i=47; }
+        ID_CAMERA_SHELL_FPV { keyboardKey:i=29; keyboardKey:i=18; }
+        ID_CAMERA_SHELL_FPV_HELICOPTER { keyboardKey:i=22; }
+        """;
+        var pcv5Cfg = new HudConfig { HoldHideKey = "" };
+        var pcv5Sum = WtHud.Input.WtControlsImport.Apply(pcv5Cfg,
+            WtHud.Input.WtControlsFile.ParseDetailed(blkPcv5), WtHud.UI.Lang.Zh);
+        Check("blk import PCv5: game actions only; ShowKey/HOME stays untouched and ManLoopHeli/U imports",
+            pcv5Cfg.ShowKey == "F10" && !pcv5Sum.Contains("显示 HUD")
+            && pcv5Cfg.AirbrakeKey == "B" && pcv5Cfg.AirbrakeKeyHeli == "B"
+            && pcv5Cfg.ScoreboardKey == "CTRL+N" && pcv5Cfg.SeekerViewKey == "CTRL+Q"
+            && pcv5Cfg.PodViewKey == "CTRL+V" && pcv5Cfg.TpsViewKey == "CTRL+V"
+            && pcv5Cfg.ManLoopKey == "CTRL+E" && pcv5Cfg.ManLoopKeyHeli == "U"
+            && pcv5Sum.Contains("主键与直升机键相同") && pcv5Sum.Contains("组合键"));
+        var pcv5DefaultCfg = new HudConfig();
+        var pcv5DefaultSum = WtHud.Input.WtControlsImport.Apply(pcv5DefaultCfg,
+            WtHud.Input.WtControlsFile.ParseDetailed(blkPcv5), WtHud.UI.Lang.Zh);
+        Check("blk import PCv5: default config keeps HoldHideKey=U and reports ManLoopKeyHeli conflict",
+            pcv5DefaultCfg.ShowKey == "F10" && pcv5DefaultCfg.HoldHideKey == "U"
+            && pcv5DefaultCfg.ManLoopKeyHeli == "" && pcv5DefaultSum.Contains("冲突未导入")
+            && pcv5DefaultCfg.ManLoopKey == "CTRL+E");
+
         // 新配置项 JSON 往返（名称必须稳定，老配置缺键 = 默认值）
         var podJsonCfg = new HudConfig
         {
@@ -3218,6 +3485,33 @@ public static partial class Program
         Check("custom expr: unknown field rejected at compile", badFieldThrew);
         Check("custom expr: compile cache returns same instance",
             ReferenceEquals(HudExpression.CompileCached("ias"), HudExpression.CompileCached("ias")));
+        // FFR-31MR/D: no native attitude (f_15ex / top jets) — pitch ladder/horizon must follow the
+        // fused Estimated attitude, not the snapshot's null pitch/bank (which froze the ladder at 0).
+        var projEstSnap = new TelemetrySnapshot
+        {
+            Valid = true, InFlight = true, VehicleType = "f_15ex", PitchDeg = null, BankDeg = null,
+        };
+        var projEstAtt = new AttitudeSolution
+        {
+            PitchDeg = 7.25, BankDeg = -24.5, Source = AttitudeSource.Estimated, Confidence = 1,
+        };
+        var projEstCtx = HudProjectRenderer.WithAttitudeVariables(new HudEvalContext
+        {
+            Snapshot = projEstSnap,
+            Variables = new Dictionary<string, WtHud.Customization.HudValue>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["customVar"] = WtHud.Customization.HudValue.FromNumber(3),
+            },
+        }, projEstSnap, projEstAtt);
+        double Est(string src) => HudExpression.Compile(src, new[] { "customVar" }).Evaluate(projEstCtx).AsNumber();
+        Check("project expr: estimated pitch/bank override missing native attitude",
+            Math.Abs(Est("pitch") - 7.25) < 1e-9
+            && Math.Abs(Est("pitchDeg") - 7.25) < 1e-9
+            && Math.Abs(Est("bank") + 24.5) < 1e-9
+            && Math.Abs(Est("bankDeg") + 24.5) < 1e-9
+            && Math.Abs(Est("-bank") - 24.5) < 1e-9);
+        Check("project expr: attitude injection keeps existing variables",
+            Math.Abs(Est("customVar") - 3) < 1e-9);
         Check("custom kind: tapes numeric, attitude animated",
             HudModuleKind.ScaleTape.CategoryOf() == HudModuleCategory.Numeric
             && HudModuleKind.AttitudeReference.CategoryOf() == HudModuleCategory.Animated);
@@ -3641,10 +3935,5141 @@ public static partial class Program
         Check("update: prerelease versions are ignored",
             !WtHud.Update.UpdateVersion.IsNewer("0.7.1-beta", "0.7.0")
             && !WtHud.Update.UpdateVersion.IsNewer("0.7.1-rc.1", "0.7.0"));
+        Check("update: same-version stable supersedes local pre-release",
+            WtHud.Update.UpdateVersion.IsNewer("1.0.0", "1.0.0-rc.1")
+            && !WtHud.Update.UpdateVersion.IsNewer("1.0.0-rc.2", "1.0.0-rc.1")
+            && !WtHud.Update.UpdateVersion.IsNewer("1.0.0", "1.0.0"));
         Check("update: invalid manifest signature is rejected",
             !WtHud.Update.UpdateVerifier.VerifyManifest(new byte[] { 1, 2, 3 }, new byte[64]));
 
+        // ---- control layer: device id / numeric MFD id / bus migration / hierarchy / merge ----
+        var busTemp = Path.Combine(Path.GetTempPath(), "wthud-bus-selftest-" + Guid.NewGuid().ToString("N")[..8]);
+        var prevDeviceEnv = Environment.GetEnvironmentVariable(WtHud.Bus.DeviceId.EnvOverride);
+        try
+        {
+            Directory.CreateDirectory(busTemp);
+            Environment.SetEnvironmentVariable(WtHud.Bus.DeviceId.EnvOverride, Path.Combine(busTemp, "device.id"));
+            var dev1 = WtHud.Bus.DeviceId.GetOrCreate();
+            var dev2 = WtHud.Bus.DeviceId.GetOrCreate();
+            Check("device id: issued 8 digits and reused from fixed file",
+                dev1.Length == 8 && dev1.All(char.IsAsciiDigit) && dev1 != "00000000" && dev1 == dev2
+                && File.Exists(Path.Combine(busTemp, "device.id")));
+            File.WriteAllText(Path.Combine(busTemp, "device.id"), "bad");
+            var dev3 = WtHud.Bus.DeviceId.GetOrCreate();
+            Check("device id: invalid file is reissued", dev3.Length == 8 && dev3 != "00000000");
+
+            var segA = WtHud.Bus.MfdId.NewSegment(dev3, Array.Empty<string>());
+            var segB = WtHud.Bus.MfdId.NewSegment(dev3, new[] { segA });
+            Check("mfd id: segment is 12 random digits + dot + 8 digit device",
+                segA.Length == 21 && segA[12] == '.' && segA[13..] == dev3
+                && segA[..12].All(char.IsAsciiDigit) && segA != segB);
+            var rootId = WtHud.Bus.MfdId.NewRoot(dev3, new[] { segA, segB });
+            var child1 = WtHud.Bus.MfdId.Append(WtHud.Bus.MfdId.OfficialRoot, dev3, new[] { rootId });
+            var child2 = WtHud.Bus.MfdId.Append(child1, dev3, new[] { rootId });
+            Check("mfd id: official root, append path, modified detection",
+                WtHud.Bus.MfdId.IsOfficialRoot("000000000000.00000000")
+                && WtHud.Bus.MfdId.IsValid("000000000000.00000000", out _)
+                && WtHud.Bus.MfdId.IsValid(child2, out _)
+                && WtHud.Bus.MfdId.Segments(child2).Length == 3
+                && !WtHud.Bus.MfdId.IsModified("000000000000.00000000")
+                && WtHud.Bus.MfdId.IsModified(child1)
+                && WtHud.Bus.MfdId.Relate("000000000000.00000000", child1) == WtHud.Bus.MfdIdRelation.IncomingAncestor
+                && WtHud.Bus.MfdId.Relate(child1, child1) == WtHud.Bus.MfdIdRelation.Equal
+                && WtHud.Bus.MfdId.Relate(child2, child1) == WtHud.Bus.MfdIdRelation.Replace);
+            Check("mfd id: rejects malformed / reserved all-zero random", // reserved random part must not be generated
+                !WtHud.Bus.MfdId.IsValid("000000000000.00000000-000000000000." + dev3, out _)
+                && !WtHud.Bus.MfdId.IsValid("123", out _));
+
+            // legacy config + features -> new bus (with backup), old files not rewritten
+            var legacy = new HudConfig { ShowFpm = false, ShowPitchLadder = true, SpeedUnit = 1 };
+            File.WriteAllText(Path.Combine(busTemp, "hud-config.json"),
+                System.Text.Json.JsonSerializer.Serialize(legacy, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+            File.WriteAllText(Path.Combine(busTemp, "hud-features.json"),
+                "{\"schemaVersion\":1,\"features\":{\"fpm\":false}}");
+            var migratedBus = WtHud.Bus.HudControlBus.LoadOrCreate(busTemp);
+            Check("bus: migrates old config + features and backs them up",
+                File.Exists(Path.Combine(busTemp, "hud-bus.json"))
+                && Directory.EnumerateDirectories(busTemp, "backup-migrate-*").Any()
+                && migratedBus.Controls.ContainsKey("show_fpm") && migratedBus.Controls.ContainsKey("show_pitch_ladder")
+                && migratedBus.Controls.ContainsKey("speed_unit") && migratedBus.Controls.ContainsKey("fpm")
+                && !WtHud.Bus.HudControlBus.GetLocalBool(migratedBus, "show_fpm")
+                && WtHud.Bus.HudControlBus.GetLocalBool(migratedBus, "show_pitch_ladder")
+                && !migratedBus.Controls["fpm"].Value!.GetValue<bool>());
+            Check("bus: legacy config projection round-trips",
+                !WtHud.Bus.HudControlBus.BuildConfig(migratedBus).ShowFpm
+                && WtHud.Bus.HudControlBus.BuildConfig(migratedBus).ShowPitchLadder
+                && WtHud.Bus.HudControlBus.BuildConfig(migratedBus).SpeedUnit == 1);
+
+            // 1.0.0 keybinding migration: old aimOnRightMouse=false -> AimHoldKey="" (unbound);
+            // old default/true -> MOUSE2; a later deliberate clear must survive reload.
+            string aimTemp = Path.Combine(Path.GetTempPath(), "wthud-selftest-aim-" + Guid.NewGuid().ToString("N")[..8]);
+            try
+            {
+                Directory.CreateDirectory(aimTemp);
+                // Simulate a pre-1.0.0 config: no aimHoldKey field, only the legacy bool.
+                var legacyAim = System.Text.Json.Nodes.JsonNode.Parse(
+                    System.Text.Json.JsonSerializer.Serialize(new HudConfig { AimOnRightMouse = false }))!.AsObject();
+                legacyAim.Remove("aimHoldKey");
+                File.WriteAllText(Path.Combine(aimTemp, "hud-config.json"), legacyAim.ToJsonString());
+                var aimMigBus = WtHud.Bus.HudControlBus.LoadOrCreate(aimTemp);
+                var aimMigCfg = WtHud.Bus.HudControlBus.BuildConfig(aimMigBus);
+                Check("key migration: aimOnRightMouse=false -> AimHoldKey unbound",
+                    aimMigCfg.AimHoldKey == "" && aimMigBus.Controls.ContainsKey("aim_hold_key"));
+                aimMigCfg.AimHoldKey = "MOUSE4";
+                WtHud.Bus.HudControlBus.SyncFromConfig(aimMigBus, aimMigCfg);
+                WtHud.Bus.HudControlBus.Save(aimMigBus, aimTemp);
+                Check("key migration: rebind AimHoldKey round-trips through bus",
+                    WtHud.Bus.HudControlBus.BuildConfig(WtHud.Bus.HudControlBus.LoadOrCreate(aimTemp)).AimHoldKey == "MOUSE4");
+                string aimTemp2 = Path.Combine(Path.GetTempPath(), "wthud-selftest-aim2-" + Guid.NewGuid().ToString("N")[..8]);
+                try
+                {
+                    Directory.CreateDirectory(aimTemp2);
+                    var legacyAim2 = System.Text.Json.Nodes.JsonNode.Parse(
+                        System.Text.Json.JsonSerializer.Serialize(new HudConfig { AimOnRightMouse = true }))!.AsObject();
+                    legacyAim2.Remove("aimHoldKey");
+                    File.WriteAllText(Path.Combine(aimTemp2, "hud-config.json"), legacyAim2.ToJsonString());
+                    var aimMigBus2 = WtHud.Bus.HudControlBus.LoadOrCreate(aimTemp2);
+                    Check("key migration: aimOnRightMouse=true -> MOUSE2",
+                        WtHud.Bus.HudControlBus.BuildConfig(aimMigBus2).AimHoldKey == "MOUSE2");
+                    var aimMigCfg2 = WtHud.Bus.HudControlBus.BuildConfig(aimMigBus2);
+                    aimMigCfg2.AimHoldKey = "";
+                    WtHud.Bus.HudControlBus.SyncFromConfig(aimMigBus2, aimMigCfg2);
+                    WtHud.Bus.HudControlBus.Save(aimMigBus2, aimTemp2);
+                    Check("key migration: explicit clear survives reload",
+                        WtHud.Bus.HudControlBus.BuildConfig(WtHud.Bus.HudControlBus.LoadOrCreate(aimTemp2)).AimHoldKey == "");
+                }
+                finally { try { Directory.Delete(aimTemp2, recursive: true); } catch { } }
+            }
+            finally { try { Directory.Delete(aimTemp, recursive: true); } catch { } }
+            migratedBus.Controls["hud_master"] = new WtHud.Bus.HudControlDef { Id = "hud_master", Type = "toggle", Value = true, Default = true, Source = "control" };
+            migratedBus.Controls["show_fpm"].Parent = "hud_master";
+            migratedBus.Controls["show_pitch_ladder"].Parent = "hud_master";
+            WtHud.Bus.HudControlBus.SetBool(migratedBus, "hud_master", false);
+            Check("bus: parent off gates child; child local state retained",
+                !WtHud.Bus.HudControlBus.EffectiveBool(migratedBus, "show_fpm")
+                && !WtHud.Bus.HudControlBus.EffectiveBool(migratedBus, "show_pitch_ladder")
+                && WtHud.Bus.HudControlBus.GetLocalBool(migratedBus, "show_pitch_ladder"));
+            WtHud.Bus.HudControlBus.SetBool(migratedBus, "hud_master", true);
+            var layoutBus = new WtHud.Bus.HudLayoutBusConfig();
+            layoutBus.Bindings.Add(new WtHud.Bus.HudLayoutBusBinding { Control = "show_fpm", Target = "module:sci.fpm" });
+            layoutBus.Bindings.Add(new WtHud.Bus.HudLayoutBusBinding { Control = "show_pitch_ladder", Target = "module:sci.fpm" });
+            var busErrors = WtHud.Bus.HudControlBus.Validate(migratedBus, layoutBus);
+            Check("bus: sibling controls binding same target are rejected",
+                busErrors.Any(e => e.Contains("target conflict")));
+            layoutBus.Bindings.Clear();
+            layoutBus.Bindings.Add(new WtHud.Bus.HudLayoutBusBinding { Control = "hud_master", Target = "layout" });
+            layoutBus.Bindings.Add(new WtHud.Bus.HudLayoutBusBinding { Control = "show_fpm", Target = "module:sci.fpm" });
+            Check("bus: ancestor chain targeting same subtree is valid",
+                WtHud.Bus.HudControlBus.Validate(migratedBus, layoutBus).Count == 0);
+            var remarked = WtHud.Bus.HudControlBus.LoadRemarks(busTemp);
+            Check("bus: remarks map has defaults and file",
+                remarked["show_fpm"] == "FPM 显示" && File.Exists(WtHud.Bus.HudControlBus.RemarksPathFor(busTemp)));
+
+            // ---- variable remarks: edits must survive reload / restart, and follow into MFD labels ----
+            var remarkTemp = Path.Combine(busTemp, "remarks-check");
+            Directory.CreateDirectory(remarkTemp);
+            var rbus = WtHud.Bus.HudControlBus.LoadOrCreate(remarkTemp);
+            HudControlBus.SaveRemarks(new Dictionary<string, string>(HudControlBus.LoadRemarks(remarkTemp, persist: false), StringComparer.Ordinal)
+            {
+                ["show_nav"] = "导航信息（自定义备注）",
+                ["show_fpm"] = "FPM（自定义）",
+            }, remarkTemp);
+            rbus.Controls["show_nav"].Remark = "导航信息（自定义备注）";
+            rbus.Controls["show_fpm"].Remark = "FPM（自定义）";
+            HudControlBus.Save(rbus, remarkTemp);
+            var reloadedRemarkBus = HudControlBus.LoadOrCreate(remarkTemp);
+            Check("bus remarks: edited official/config remarks survive reload",
+                reloadedRemarkBus.Controls["show_nav"].Remark == "导航信息（自定义备注）"
+                && reloadedRemarkBus.Controls["show_fpm"].Remark == "FPM（自定义）"
+                && HudControlBus.RemarkFor("show_nav", remarkTemp) == "导航信息（自定义备注）"
+                && reloadedRemarkBus.Controls["show_alert_overspeed"].Remark == "超速告警");
+            var directRemarkMap = HudControlBus.LoadRemarks(remarkTemp, persist: false);
+            directRemarkMap["show_alert_stall"] = "失速（文件直改）";
+            HudControlBus.SaveRemarks(directRemarkMap, remarkTemp);
+            var directRemarkBus = HudControlBus.LoadOrCreate(remarkTemp);
+            Check("bus remarks: direct hud-bus-remarks.json edit is honoured by the next load",
+                directRemarkBus.Controls["show_alert_stall"].Remark == "失速（文件直改）"
+                && HudControlBus.RemarkFor("show_alert_stall", remarkTemp) == "失速（文件直改）");
+            var stateRemarkDir = Path.Combine(busTemp, "state-remarks-check");
+            Directory.CreateDirectory(stateRemarkDir);
+            HudControlBus.SetVariableRemark("formation_maintain", "编队已保持（自定义说明）", stateRemarkDir);
+            var stateRemarkMap = HudControlBus.LoadRemarks(stateRemarkDir, persist: false);
+            var stateRemarkBus = HudControlBus.LoadOrCreate(stateRemarkDir);
+            Check("state remarks: read-only state output custom note persists in remarks map without creating a control",
+                stateRemarkMap.TryGetValue("formation_maintain", out var stateRemarkText)
+                && stateRemarkText == "编队已保持（自定义说明）"
+                && !stateRemarkBus.Controls.ContainsKey("formation_maintain")
+                && HudControlBus.RemarkFor("formation_maintain", stateRemarkDir) == "编队已保持（自定义说明）");
+            HudControlBus.SetVariableRemark("formation_maintain", "", stateRemarkDir);
+            Check("state remarks: clearing the custom note removes the entry and leaves other state notes alone",
+                !HudControlBus.LoadRemarks(stateRemarkDir, persist: false).ContainsKey("formation_maintain")
+                && !HudControlBus.LoadOrCreate(stateRemarkDir).Controls.ContainsKey("formation_maintain"));
+            var remarkDoc = WtHud.UI.Mfd.MfdDocumentService.OfficialDocument();
+            var navRemarkItem = remarkDoc.FindPage("mfdp.display.nav")!.Items.First(i => i.ControlId == "show_nav");
+            var oldNavLabel = navRemarkItem.LabelText;
+            var remarkRows = WtHud.UI.Mfd.MfdDocumentService.SyncRemarkToPageLabels(remarkDoc, "show_nav",
+                new[] { oldNavLabel }, "导航信息（自定义备注）");
+            var edgeRemarkItem = remarkDoc.FindPage("mfdp.display.nav")!.Items.First(i => i.ControlId == "show_edge");
+            edgeRemarkItem.LabelText = "我的边界开关";
+            var customRemarkRows = WtHud.UI.Mfd.MfdDocumentService.SyncRemarkToPageLabels(remarkDoc, "show_edge",
+                new[] { "边界告警" }, "新边界备注");
+            var wRemarkItem = remarkDoc.Pages.SelectMany(p => p.Items).First(i => i.ControlId == "show_w");
+            var wOldLabel = wRemarkItem.LabelText;
+            var wRemarkRows = WtHud.UI.Mfd.MfdDocumentService.SyncRemarkToPageLabels(remarkDoc, "show_w",
+                new string?[] { null }, "机头基准 W");
+            Check("mfd remarks: remark edit follows old default label but not a custom label",
+                remarkRows >= 1 && navRemarkItem.LabelText == "导航信息（自定义备注）"
+                && customRemarkRows == 0 && edgeRemarkItem.LabelText == "我的边界开关"
+                && wOldLabel is not null && wRemarkRows >= 1 && wRemarkItem.LabelText == "机头基准 W");
+
+            // MFD single document: id policy, archive, merge / conflict / replace / restore
+            var ctlMfdDir = Path.Combine(busTemp, "mfd");
+            Directory.CreateDirectory(ctlMfdDir);
+            var official = WtHud.UI.Mfd.MfdDocumentService.OfficialDocument();
+            official.SaveRaw(WtHud.UI.Mfd.MfdDocumentService.PathFor(ctlMfdDir));
+            Check("mfd doc: official baseline uses 12-zero root",
+                official.Id == "000000000000.00000000"
+                && WtHud.UI.Mfd.MfdDocumentService.OfficialDocument().Id == "000000000000.00000000");
+            var docA = WtHud.UI.Mfd.MfdDocumentService.OfficialDocument();
+            var cp = docA.AddPage("FFR Test");
+            cp.Items.Add(new HudPageItemRecord
+            {
+                Id = cp.Id + ".row.ffr_fuel_show.0", LabelKey = "row.ffr_fuel_show", LabelText = "燃油环表",
+                Kind = "Toggle", ControlId = "ffr_fuel_show", BindingKey = "ffr_fuel_show",
+            });
+            docA.Controls.Add(new HudMfdControlRecord
+            {
+                Id = "ffr_fuel_show", Type = "toggle", Default = System.Text.Json.Nodes.JsonValue.Create(true),
+                Parent = "hud_master", Scope = "project", Remark = "燃油环表",
+            });
+            // pure addition: id stays official root
+            WtHud.UI.Mfd.MfdDocumentService.SaveDocument(ctlMfdDir, docA);
+            var savedA = HudPageDocument.Load(WtHud.UI.Mfd.MfdDocumentService.PathFor(ctlMfdDir))!;
+            Check("mfd save: pure additions keep official-root id",
+                savedA.Id == "000000000000.00000000" && WtHud.Bus.HudControlBus.LoadOrCreate(ctlMfdDir).Controls.ContainsKey("ffr_fuel_show"));
+            // label-only change: id stays
+            savedA.FindPage(cp.Id)!.Items[0].LabelText = "燃油表";
+            WtHud.UI.Mfd.MfdDocumentService.SaveDocument(ctlMfdDir, savedA);
+            var savedLabel = HudPageDocument.Load(WtHud.UI.Mfd.MfdDocumentService.PathFor(ctlMfdDir))!;
+            Check("mfd save: label-only change keeps id", savedLabel.Id == "000000000000.00000000");
+            // non-incremental control-key change -> append id and archive previous
+            savedLabel.Controls[0].Default = System.Text.Json.Nodes.JsonValue.Create(false);
+            WtHud.UI.Mfd.MfdDocumentService.SaveDocument(ctlMfdDir, savedLabel);
+            var mod = HudPageDocument.Load(WtHud.UI.Mfd.MfdDocumentService.PathFor(ctlMfdDir))!;
+            Check("mfd save: control-key change appends numeric id and archives old doc",
+                WtHud.Bus.MfdId.IsModified(mod.Id) && mod.Id.StartsWith("000000000000.00000000-")
+                && WtHud.UI.Mfd.MfdDocumentService.ListBackups(ctlMfdDir).Count >= 1);
+            // second non-incremental -> 3 segments
+            mod.Controls[0].Default = System.Text.Json.Nodes.JsonValue.Create(true);
+            WtHud.UI.Mfd.MfdDocumentService.SaveDocument(ctlMfdDir, mod);
+            var mod2 = HudPageDocument.Load(WtHud.UI.Mfd.MfdDocumentService.PathFor(ctlMfdDir))!;
+            Check("mfd save: second control change extends id path", WtHud.Bus.MfdId.Segments(mod2.Id).Length == 3);
+            // restore official archives current
+            var restored = WtHud.UI.Mfd.MfdDocumentService.RestoreOfficial(ctlMfdDir);
+            Check("mfd restore: official pages restored and current archived",
+                restored.Ok && HudPageDocument.Load(WtHud.UI.Mfd.MfdDocumentService.PathFor(ctlMfdDir))!.Id == "000000000000.00000000"
+                && WtHud.UI.Mfd.MfdDocumentService.ListBackups(ctlMfdDir).Count >= 3);
+            // two universal docs same official id merge; control conflict requires choice
+            var u1 = WtHud.UI.Mfd.MfdDocumentService.OfficialDocument();
+            var p1 = u1.AddPage("Addon A");
+            p1.Items.Add(new HudPageItemRecord { Id = p1.Id + ".a.0", LabelKey = "row.a", LabelText = "A 开关", Kind = "Toggle", ControlId = "addon_a", BindingKey = "addon_a" });
+            u1.Controls.Add(new HudMfdControlRecord { Id = "addon_a", Type = "toggle", Default = System.Text.Json.Nodes.JsonValue.Create(true), Remark = "A 开关" });
+            var r1 = WtHud.UI.Mfd.MfdDocumentService.Import(ctlMfdDir, u1);
+            var u2 = WtHud.UI.Mfd.MfdDocumentService.OfficialDocument();
+            var p2 = u2.AddPage("Addon B");
+            p2.Items.Add(new HudPageItemRecord { Id = p2.Id + ".b.0", LabelKey = "row.b", LabelText = "B 开关", Kind = "Toggle", ControlId = "addon_b", BindingKey = "addon_b" });
+            u2.Controls.Add(new HudMfdControlRecord { Id = "addon_b", Type = "toggle", Default = System.Text.Json.Nodes.JsonValue.Create(true), Remark = "B 开关" });
+            var r2 = WtHud.UI.Mfd.MfdDocumentService.Import(ctlMfdDir, u2);
+            var merged = HudPageDocument.Load(WtHud.UI.Mfd.MfdDocumentService.PathFor(ctlMfdDir))!;
+            Check("mfd merge: two universal addons merge with same id",
+                r1.Ok && r2.Ok && merged.FindPage(p1.Id) is not null && merged.FindPage(p2.Id) is not null
+                && merged.Id == "000000000000.00000000");
+            var u3 = WtHud.UI.Mfd.MfdDocumentService.OfficialDocument();
+            var p3 = u3.AddPage("Addon C");
+            p3.Items.Add(new HudPageItemRecord { Id = p3.Id + ".a.0", LabelKey = "row.a", LabelText = "A 开关", Kind = "Toggle", ControlId = "addon_a", BindingKey = "addon_a" });
+            u3.Controls.Add(new HudMfdControlRecord { Id = "addon_a", Type = "toggle", Default = System.Text.Json.Nodes.JsonValue.Create(false), Remark = "A 开关" });
+            var plan = WtHud.UI.Mfd.MfdDocumentService.Analyze(merged, u3);
+            Check("mfd merge: same control id with different definition is listed as conflict",
+                plan.CanMerge && plan.Conflicts.Any(c => c.Kind == "control" && c.Id == "addon_a"));
+            var need = WtHud.UI.Mfd.MfdDocumentService.Import(ctlMfdDir, u3);
+            Check("mfd merge: conflicts require explicit choice", need.NeedsChoices && !need.Ok);
+            var r3 = WtHud.UI.Mfd.MfdDocumentService.Import(ctlMfdDir, u3, new Dictionary<string, bool> { ["control:addon_a"] = false });
+            var merged3 = HudPageDocument.Load(WtHud.UI.Mfd.MfdDocumentService.PathFor(ctlMfdDir))!;
+            var keptCtrl = merged3.Controls.FirstOrDefault(c => c.Id == "addon_a");
+            Check("mfd merge: keep-current choice keeps one switch definition and id",
+                r3.Ok && keptCtrl is not null && keptCtrl.Default!.GetValue<bool>() && merged3.Id == "000000000000.00000000");
+            // replace: importing a longer/diverged id replaces current
+            var scratch = WtHud.UI.Mfd.MfdDocumentService.NewScratch(ctlMfdDir);
+            var scratch2 = HudPageDocument.Load(WtHud.UI.Mfd.MfdDocumentService.PathFor(ctlMfdDir))!;
+            var officialRef = WtHud.UI.Mfd.MfdDocumentService.OfficialDocument();
+            Check("mfd new: scratch doc gets a new random root and classic full-MFD placeholder pages/rows",
+                !WtHud.Bus.MfdId.IsOfficialRoot(scratch2.Id) && WtHud.Bus.MfdId.Segments(scratch2.Id).Length == 1
+                && WtHud.Bus.MfdId.IsValid(scratch2.Id, out _)
+                && scratch2.Pages.Count == officialRef.Pages.Count
+                && scratch2.Pages.Sum(p => p.Items.Count) == officialRef.Pages.Sum(p => p.Items.Count)
+                && scratch2.Pages.Sum(p => p.Items.Count) > 200);
+            var incomingNew = HudPageDocument.FromJson(scratch.ToJson())!;
+            incomingNew.Id = WtHud.Bus.MfdId.Append(incomingNew.Id, dev3, new[] { incomingNew.Id });
+            var rep = WtHud.UI.Mfd.MfdDocumentService.Import(ctlMfdDir, incomingNew);
+            Check("mfd import: longer incoming id replaces current",
+                rep.Ok && rep.Replaced && HudPageDocument.Load(WtHud.UI.Mfd.MfdDocumentService.PathFor(ctlMfdDir))!.Id == incomingNew.Id);
+
+            // custom page row bound to a bus control: parent gates it, set updates hud-bus.json
+            var pageDir = Path.Combine(busTemp, "mfdpage");
+            Directory.CreateDirectory(pageDir);
+            var pageBus = new WtHud.Bus.HudBusFile();
+            pageBus.Controls["hud_master"] = new WtHud.Bus.HudControlDef { Id = "hud_master", Type = "toggle", Value = true, Default = true, Source = "control" };
+            pageBus.Controls["addon_toggle"] = new WtHud.Bus.HudControlDef
+            {
+                Id = "addon_toggle", Type = "toggle", Value = true, Default = true, Parent = "hud_master", Source = "mfd",
+            };
+            WtHud.Bus.HudControlBus.Save(pageBus, pageDir);
+            var pageDoc = new HudPageDocument { Id = WtHud.Bus.MfdId.OfficialRoot };
+            pageDoc.Controls.Add(new HudMfdControlRecord { Id = "addon_toggle", Type = "toggle", Default = System.Text.Json.Nodes.JsonValue.Create(true), Parent = "hud_master" });
+            var customPg = pageDoc.AddPage("Bus Test");
+            customPg.Items.Add(new HudPageItemRecord { Id = customPg.Id + ".bus.addon_toggle.0", LabelKey = "row.addon_toggle", LabelText = "总线开关", Kind = "Toggle", ControlId = "addon_toggle" });
+            pageDoc.SaveRaw(WtHud.UI.Mfd.MfdDocumentService.PathFor(pageDir));
+            var effective = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(pageDir);
+            var builtPg = effective.FirstOrDefault(p => p.Key == customPg.Id);
+            var builtRow = builtPg?.Items.FirstOrDefault(i => i.LabelKey == "row.addon_toggle");
+            Check("mfd bus row: custom page resolves a bus-bound toggle",
+                builtRow?.GetBool is not null && builtRow.SetBool is not null && builtRow.GetBool(new HudConfig()));
+            builtRow!.SetBool!(new HudConfig(), false);
+            Check("mfd bus row: toggling writes hud-bus.json value",
+                !WtHud.Bus.HudControlBus.GetLocalBool(WtHud.Bus.HudControlBus.LoadOrCreate(pageDir), "addon_toggle"));
+            WtHud.Bus.HudControlBus.SetBool(pageBus, "addon_toggle", true);
+            WtHud.Bus.HudControlBus.Save(pageBus, pageDir);
+            var builtRow2 = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(pageDir).First(p => p.Key == customPg.Id)
+                .Items.First(i => i.LabelKey == "row.addon_toggle");
+            WtHud.Bus.HudControlBus.SetBool(pageBus, "hud_master", false);
+            WtHud.Bus.HudControlBus.Save(pageBus, pageDir);
+            Check("mfd bus row: disabled when parent switch is off, child local retained",
+                builtRow2.EnabledWhen is not null && !builtRow2.EnabledWhen(new HudConfig())
+                && WtHud.Bus.HudControlBus.GetLocalBool(pageBus, "addon_toggle"));
+
+            // shared official control layout: one canonical set + semantic roles + official MFD page
+            var officialLayout = WtHud.Bus.OfficialControlLayout.Current;
+            Check("official controls: show_hud is master and all shared elements exist",
+                officialLayout.Find("show_hud")?.Parent is null
+                && officialLayout.Find("show_fpm")?.Parent == "show_hud"
+                && officialLayout.Find("show_horizon")?.Parent == "show_pitch_ladder"
+                && officialLayout.Find("show_g")?.Parent == "show_data_block"
+                && officialLayout.Controls.Count == 29
+                && officialLayout.Roles["master"] == "show_hud"
+                && officialLayout.Roles["fpm"] == "show_fpm"
+                && officialLayout.Roles["fuel"] == "show_fuel"
+                && officialLayout.Roles["alert_overspeed"] == "show_alert_overspeed");
+            var officialBus = new WtHud.Bus.HudBusFile();
+            WtHud.Bus.HudControlBus.ApplyOfficialLayout(officialBus);
+            Check("official controls: bus defaults seeded, show_hud master defaults on",
+                WtHud.Bus.HudControlBus.EffectiveBool(officialBus, "show_hud")
+                && WtHud.Bus.HudControlBus.EffectiveBool(officialBus, "show_fpm")
+                && officialBus.Controls["show_fpm"].Parent == "show_hud"
+                && officialBus.Controls["show_hud"].Source == "official");
+            var roleOkBus = new WtHud.Bus.HudLayoutBusConfig();
+            roleOkBus.Bindings.Add(new WtHud.Bus.HudLayoutBusBinding { Role = "fpm", Target = "module:x" });
+            roleOkBus.Bindings.Add(new WtHud.Bus.HudLayoutBusBinding { Role = "fuel", Target = "module:fuel" });
+            Check("official roles: valid role bindings validate", WtHud.Bus.HudControlBus.Validate(officialBus, roleOkBus).Count == 0);
+            var roleBad = new WtHud.Bus.HudLayoutBusConfig();
+            roleBad.Bindings.Add(new WtHud.Bus.HudLayoutBusBinding { Role = "no_such_role", Target = "module:x" });
+            Check("official roles: unknown role rejected", WtHud.Bus.HudControlBus.Validate(officialBus, roleBad).Any(e => e.Contains("unknown role")));
+
+            // 1.0 expression validation must accept the control-bus variables that
+            // HudProjectRenderer injects at runtime (official FFR-31MR/D uses 7 of them).
+            var ffrStyleDir = new[]
+            {
+                Path.Combine(Environment.CurrentDirectory, "configs", "styles", "FFR-31MR-D"),
+                Path.Combine(AppContext.BaseDirectory, "configs", "styles", "FFR-31MR-D"),
+            }.FirstOrDefault(d => File.Exists(Path.Combine(d, "hud-modules.hudmodules")));
+            var officialFfr = ffrStyleDir is null ? null : HudProjectStore.Load(ffrStyleDir, persistConverted: false);
+            var officialFfrErrors = officialFfr is null ? new List<string> { "FFR style dir not found" } : HudProjectStore.Validate(officialFfr);
+            var expectedFfrErrors = officialFfr is null ? 1 : HudProjectStore.Validate(officialFfr).Count;
+            var ffrSpeedExprMissing = officialFfr is null || !officialFfr.Modules.Modules.TryGetValue("sci.speed", out var ffrSpeedMod)
+                || !ffrSpeedMod.Units.Any(u => u.Data.Values.Any(v => v.Contains("show_alert_overspeed")));
+            Check("project validator: official FFR bus-gated expressions validate without unknown fields",
+                officialFfrErrors.Count == 0 && expectedFfrErrors == 0 && !ffrSpeedExprMissing);
+
+            var controlVarsBus = new WtHud.Bus.HudBusFile();
+            WtHud.Bus.HudControlBus.ApplyOfficialLayout(controlVarsBus);
+            var controlVarsBase = HudRuntimeVariables.Create(HudClockVariables.Create(), new HudRuntimeState());
+            var controlVars = WtHud.Bus.HudControlBus.AsVariables(controlVarsBus, controlVarsBase);
+            Check("FFR alerts: all 7 bus-gated switches are injected as true runtime variables",
+                new[] { "show_alert_overspeed", "show_alert_sinkrate", "show_alert_aoa", "show_alert_stall", "show_alert_bingo", "show_nav", "show_edge" }
+                    .All(id => controlVars.TryGetValue(id, out var cv) && cv.AsBool())
+                && HudRuntimeVariables.Contains("show_fpm") && HudRuntimeVariables.Contains("show_horizon"));
+            WtHud.Bus.HudControlBus.SetBool(controlVarsBus, "show_alert_overspeed", false);
+            WtHud.Bus.HudControlBus.SetBool(controlVarsBus, "show_nav", false);
+            var controlVarsOff = WtHud.Bus.HudControlBus.AsVariables(controlVarsBus, controlVarsBase);
+            Check("FFR alerts: bus switch off propagates to the expression variable (alert_* raw bool unchanged)",
+                !controlVarsOff["show_alert_overspeed"].AsBool() && !controlVarsOff["show_nav"].AsBool()
+                && controlVarsOff["show_edge"].AsBool() && controlVarsOff["show_alert_sinkrate"].AsBool()
+                && controlVarsBase.ContainsKey("alert_overspeed") && !controlVarsBase["alert_overspeed"].AsBool());
+
+            // State-machine variable layer: registry -> reserved runtime names -> expression evaluation.
+            var stateIds = HudStateMachines.OutputIds.ToList();
+            Check("state machines: registry outputs are reserved runtime names and do not shadow telemetry",
+                HudStateMachines.All.Count == 6 && stateIds.Count == 32
+                && stateIds.Distinct(StringComparer.OrdinalIgnoreCase).Count() == stateIds.Count
+                && stateIds.All(id => HudRuntimeVariables.Contains(id))
+                && stateIds.All(id => !HudFields.Names.Contains(id, StringComparer.OrdinalIgnoreCase))
+                && stateIds.All(id => !HudClockVariables.Contains(id))
+                && stateIds.All(id => !WtHud.Bus.HudControlBus.IsValidControlId(id))
+                && WtHud.Bus.HudControlBus.IsValidControlId("show_alert_overspeed"));
+            var stateDefaults = HudStateMachines.AsVariables(new HudRuntimeState());
+            Check("state machines: defaults — view_third/turn_assist_off on, phases/hide off",
+                stateDefaults["view_third"].AsBool() && stateDefaults["turn_assist_off"].AsBool()
+                && !stateDefaults["formation_converge"].AsBool() && !stateDefaults["formation_maintain"].AsBool()
+                && !stateDefaults["formation_disabled"].AsBool() && !stateDefaults["hud_hidden"].AsBool()
+                && stateDefaults["view_nose"].AsBool() == false && !stateDefaults.ContainsKey("aim_blend"));
+            var stateOn = HudStateMachines.AsVariables(new HudRuntimeState
+            {
+                FormationMaintain = true, TurnAssistArming = true, HudHidden = true, HudHiddenMap = true,
+                ViewCockpit = true, ViewThird = false, TurnAssistOff = false,
+            });
+            Check("state machines: phase/hide/view outputs follow snapshot and stay mutually exclusive",
+                stateOn["formation_maintain"].AsBool() && !stateOn["formation_converge"].AsBool()
+                && stateOn["turn_assist_arming"].AsBool() && !stateOn["turn_assist_off"].AsBool()
+                && stateOn["hud_hidden"].AsBool() && stateOn["hud_hidden_map"].AsBool() && !stateOn["hud_hidden_manual"].AsBool()
+                && stateOn["view_cockpit"].AsBool() && !stateOn["view_third"].AsBool());
+            var stateDoc = HudUnitDocument.FromJson("""
+            {"schemaVersion":1,"id":"state.test","units":[{"id":"state.test.cue","primitive":"Cross",
+             "placement":{"anchor":"Center","offsetXDeg":0,"offsetYDeg":0},
+             "visibleExpression":"show_nav && (formation_maintain || turn_assist_active)",
+             "colorExpression":"hud_hidden_map ? '#FFFF3B3B' : '#F8D6FCF4'","data":{"sizeDeg":"3"}}]}
+            """);
+            var stateAllowed = new HashSet<string>(HudRuntimeVariables.Names, StringComparer.OrdinalIgnoreCase);
+            Check("state machines: units can reference phase/hide/view outputs in expressions",
+                stateDoc is not null && stateDoc.Validate(stateAllowed).Count == 0);
+            var savedFormationStage = formationStage;
+            formationStage = FormationStage.Maintain;
+            var builtWingState = BuildRuntimeState(new HudOptions { FormationAssist = true });
+            formationStage = savedFormationStage;
+            var builtWingVars = HudRuntimeVariables.Create(null, builtWingState);
+            Check("state wiring: BuildRuntimeState maps wing formation Maintain + off/third defaults into variables",
+                builtWingState.FormationMaintain && !builtWingState.FormationConverge && !builtWingState.FormationDisabled
+                && builtWingState.TurnAssistOff && builtWingState.ViewThird
+                && builtWingVars["formation_maintain"].AsBool() && builtWingVars["turn_assist_off"].AsBool()
+                && builtWingVars["view_third"].AsBool() && !builtWingVars["hud_hidden"].AsBool());
+            var officialDoc = WtHud.UI.Mfd.MfdDocumentService.OfficialDocument();
+            var sharedRows = officialDoc.Pages.SelectMany(p => p.Items).Where(i => !string.IsNullOrWhiteSpace(i.ControlId)).ToList();
+            Check("official mfd: six top-level pages in order quick/display/values/functions/records/keys",
+                officialDoc.Pages.Where(p => string.IsNullOrEmpty(p.ParentTitleKey)).Select(p => p.Id).SequenceEqual(WtHud.UI.Mfd.MfdOfficialLayout.TopIds)
+                && officialDoc.Pages.Where(p => string.IsNullOrEmpty(p.ParentTitleKey)).Select(p => p.MenuText).SequenceEqual(new[] { "快捷", "显示", "数值", "功能", "记录", "键位" }));
+            Check("official mfd: every shared control lives in the display subpages with ControlId rows",
+                sharedRows.Count == officialLayout.Controls.Count
+                && officialLayout.Controls.All(c => sharedRows.Any(i => i.ControlId == c.Id && i.Kind == "Toggle"))
+                && officialDoc.FindPage("page.elements") is null
+                && officialDoc.FindPage("mfdp.display.switches")!.Items.Any(i => i.ControlId == "show_hud")
+                && officialDoc.FindPage("mfdp.display.pod")!.Items.Any(i => i.LabelKey == "row.podViewEnabled")
+                && officialDoc.FindPage("mfdp.values.classic") is null
+                && officialDoc.FindPage("mfdp.functions.engine") is null && officialDoc.FindPage("mfdp.functions.custom") is null
+                && officialDoc.Pages.SelectMany(p => p.Items).All(i => i.ControlId is not ("show_formation" or "show_custom")));
+            Check("official mfd: ensure is idempotent on new tree", !WtHud.UI.Mfd.MfdOfficialControls.EnsureOfficialControlsPage(officialDoc)
+                && officialDoc.FindPage("page.elements") is null);
+            var unusedBefore = WtHud.Bus.HudControlBus.EffectiveBool(officialBus, "show_fpm");
+            WtHud.Bus.HudControlBus.SetBool(officialBus, "show_splash", false);
+            Check("official controls: toggling an unused switch does not affect other elements",
+                WtHud.Bus.HudControlBus.EffectiveBool(officialBus, "show_fpm") == unusedBefore
+                && WtHud.Bus.HudControlBus.EffectiveBool(officialBus, "show_hud"));
+            Check("official mfd: display entries are second-level submenus; shared switches live inside",
+                officialDoc.FindPage("page.display")!.Items.Count == 13
+                && officialDoc.FindPage("page.display")!.Items.All(i => i.Kind == "Submenu" && !string.IsNullOrWhiteSpace(i.SubPageId))
+                && officialDoc.FindPage("mfdp.display.switches")!.Items.Any(i => i.ControlId == "show_hud")
+                && officialDoc.FindPage("mfdp.display.attitude")!.Items.Any(i => i.ControlId == "show_fpm")
+                && officialDoc.FindPage("mfdp.display.attitude")!.Items.Any(i => i.ControlId == "show_pitch_ladder")
+                && officialDoc.FindPage("mfdp.display.nav")!.Items.Any(i => i.ControlId == "show_splash")
+                && officialDoc.FindPage("mfdp.display.units")!.Items.Any(i => i.LabelKey == "row.speedUnit")
+                && officialDoc.FindPage("mfdp.display.params")!.Items.Any(i => i.LabelKey == "row.fov")
+                && officialDoc.FindPage("mfdp.display.params")!.Items.All(i => i.LabelKey != "row.endurance")
+                && officialDoc.FindPage("mfdp.values.endurance")!.Items.Any(i => i.LabelKey == "row.endurance")
+                && officialDoc.FindPage("mfdp.display.calibration")!.Items.Any(i => i.LabelKey == "row.rollCoupleMode")
+                && officialDoc.FindPage("mfdp.keys.state")!.Items.Any(i => i.LabelKey == "row.keyAimHold")
+                && officialDoc.FindPage("mfdp.keys.state")!.Items.Any(i => i.LabelKey == "row.keyBodyFixedHold")
+                && officialDoc.FindPage("mfdp.keys.attitude")!.Items.Any(i => i.LabelKey == "row.keyLayoutUp")
+                && officialDoc.FindPage("mfdp.display.heading")!.Items.Any(i => i.LabelKey == "row.tapeRadar")
+                && officialDoc.FindPage("mfdp.display.nav")!.Items.Any(i => i.LabelKey == "row.mapFlip")
+                && officialDoc.FindPage("mfdp.records.settings")!.Items.Any(i => i.LabelKey == "row.recEnabled")
+                && officialDoc.FindPage("mfdp.functions.datalink")!.Items.Any(i => i.LabelKey == "row.dataLinkLeadId")
+                && officialDoc.FindPage("mfdp.values.units") is null
+                && officialDoc.FindPage("mfdp.values.display") is null
+                && officialDoc.FindPage("mfdp.values.attitude") is null
+                && officialDoc.FindPage("mfdp.values.formation") is null
+                && officialDoc.FindPage("mfdp.values.wing") is null
+                && officialDoc.FindPage("mfdp.values.lead") is null
+                && officialDoc.FindPage("mfdp.display.formation") is null
+                && officialDoc.FindPage("mfdp.functions.other") is null
+                && officialDoc.Pages.Where(p => !string.IsNullOrEmpty(p.ParentTitleKey)).All(p => p.ParentTitleKey is not null && officialDoc.FindPage(p.ParentTitleKey) is not null));
+            var formMainPage = officialDoc.FindPage("mfdp.functions.formation")!;
+            var formShapePage = officialDoc.FindPage("mfdp.functions.formation.shape");
+            var formWingPage = officialDoc.FindPage("mfdp.functions.formation.wing");
+            var formLeadPage = officialDoc.FindPage("mfdp.functions.formation.lead");
+            var formTurnPage = officialDoc.FindPage("mfdp.functions.formation.lead.turn");
+            Check("official mfd formation: all formation tuning lives under 功能→编队辅助 (nested like old page)",
+                formMainPage.Items.Any(i => i.LabelKey == "row.role")
+                && formMainPage.Items.Any(i => i.LabelKey == "row.formation")
+                && formMainPage.Items.Any(i => i.LabelKey == "row.formationOnly")
+                && formMainPage.Items.Any(i => i.Kind == "Submenu" && i.SubPageId == "mfdp.functions.formation.shape")
+                && formMainPage.Items.Any(i => i.Kind == "Submenu" && i.SubPageId == "mfdp.functions.formation.wing")
+                && formMainPage.Items.Any(i => i.Kind == "Submenu" && i.SubPageId == "mfdp.functions.formation.lead")
+                && formShapePage is not null && formShapePage.Items.Any(i => i.LabelKey == "row.fWingOffset")
+                && formWingPage is not null && formWingPage.Items.Any(i => i.LabelKey == "row.leadIcon")
+                && formWingPage.Items.Any(i => i.LabelKey == "row.fCallsign")
+                && formWingPage.Items.Any(i => i.LabelKey == "row.fLeadFeed")
+                && formLeadPage is not null && formLeadPage.Items.Any(i => i.LabelKey == "row.formationOmni")
+                && formLeadPage.Items.Any(i => i.Kind == "Submenu" && i.SubPageId == "mfdp.functions.formation.lead.turn")
+                && formTurnPage is not null && formTurnPage.Items.Any(i => i.LabelKey == "row.turnKey")
+                && formTurnPage.Items.Any(i => i.LabelKey == "row.turnBcast")
+                && formTurnPage.Items.Any(i => i.LabelKey == "row.turnG")
+                && officialDoc.FindPage("mfdp.display.switches")!.Items.All(i => i.LabelKey != "row.formationOnly")
+                && officialDoc.FindPage("mfdp.values.alerts") is not null
+                && officialDoc.FindPage("page.values")!.Items.Count == 2);
+            var oldIa = new HudPageDocument { Id = "000000000000.00000000" };
+            oldIa.Pages.Add(new HudPageRecord { Id = "page.quick", TitleKey = "page.quick", TitleText = "快捷", MenuKey = "page.quick" });
+            oldIa.Pages.Add(new HudPageRecord
+            {
+                Id = "page.values", TitleKey = "page.values", TitleText = "数值", MenuKey = "page.values",
+                Items = { new HudPageItemRecord { Id = "page.values.menu", LabelKey = "menu.mfdp.values.units", Kind = "Submenu", SubPageId = "mfdp.values.units" } },
+            });
+            oldIa.Pages.Add(new HudPageRecord
+            {
+                Id = "page.functions", TitleKey = "page.functions", TitleText = "功能", MenuKey = "page.functions",
+                Items = { new HudPageItemRecord { Id = "page.functions.menu", LabelKey = "menu.mfdp.functions.other", Kind = "Submenu", SubPageId = "mfdp.functions.other" } },
+            });
+            oldIa.Pages.Add(new HudPageRecord
+            {
+                Id = "mfdp.values.units", TitleKey = "mfdp.values.units", TitleText = "单位制", ParentTitleKey = "page.values",
+                Items =
+                {
+                    new HudPageItemRecord
+                    {
+                        Id = "mfdp.values.units.row.speedUnit", LabelKey = "row.speedUnit", LabelText = "我的速度单位",
+                        Kind = "Enum", ControlId = "speed_unit", BindingKey = "row.speedUnit", Choices = new[] { "unit.kmh", "unit.kt" },
+                    },
+                },
+            });
+            oldIa.Pages.Add(new HudPageRecord { Id = "mfdp.functions.other", TitleKey = "mfdp.functions.other", TitleText = "其他功能", ParentTitleKey = "page.functions" });
+            oldIa.Pages.Add(new HudPageRecord
+            {
+                Id = "custom.mine", TitleKey = "custom.mine", TitleText = "我的页面", MenuText = "我的页面", MenuKey = "custom.mine",
+                Items = { new HudPageItemRecord { Id = "custom.mine.row", LabelKey = "row.custom", LabelText = "我的行", Kind = "ReadOnly" } },
+            });
+            var iaMigrated = WtHud.UI.Mfd.MfdOfficialLayout.UpgradeNewTree(oldIa);
+            var iaUnitRow = oldIa.FindPage("mfdp.display.units")?.Items.FirstOrDefault(i => i.LabelKey == "row.speedUnit");
+            Check("official mfd IA migration: old six-page doc moves rows, keeps overrides and custom pages",
+                iaMigrated
+                && iaUnitRow is not null && iaUnitRow.LabelText == "我的速度单位" && iaUnitRow.ControlId == "speed_unit"
+                && oldIa.FindPage("mfdp.values.units") is null && oldIa.FindPage("mfdp.functions.other") is null
+                && oldIa.FindPage("mfdp.functions.formation.shape") is not null
+                && oldIa.FindPage("custom.mine")?.Items.Any(i => i.LabelKey == "row.custom") == true
+                && !WtHud.UI.Mfd.MfdOfficialLayout.UpgradeNewTree(oldIa));
+            // MFD SAVE copies the working HudConfig and calls Save(): a stale legacy field must not
+            // overwrite a shared bus control that was toggled through a bus-bound MFD row.
+            var syncBus = new WtHud.Bus.HudBusFile();
+            WtHud.Bus.HudControlBus.ApplyOfficialLayout(syncBus);
+            var staleCfg = new HudConfig { ShowFpm = true, ShowPitchLadder = true, HudVisible = true };
+            WtHud.Bus.HudControlBus.SetBool(syncBus, "show_fpm", false);
+            WtHud.Bus.HudControlBus.SetBool(syncBus, "show_hud", false);
+            WtHud.Bus.HudControlBus.SyncFromConfig(syncBus, staleCfg);
+            var rebuiltCfg = WtHud.Bus.HudControlBus.BuildConfig(syncBus);
+            Check("official controls: bus-authoritative on config save (stale _work cannot clobber)",
+                !WtHud.Bus.HudControlBus.EffectiveBool(syncBus, "show_fpm")
+                && !WtHud.Bus.HudControlBus.GetLocalBool(syncBus, "show_fpm")
+                && !WtHud.Bus.HudControlBus.EffectiveBool(syncBus, "show_hud")
+                && !rebuiltCfg.ShowFpm && !rebuiltCfg.HudVisible);
+
+            // New six-page MFD tree: second-level entries, quick page (hud-quick.json), view gating.
+            var treeDir = Path.Combine(busTemp, "mfdnew");
+            Directory.CreateDirectory(treeDir);
+            HudProjectStore.Save(new HudProject
+            {
+                Layout = new HudProjectLayoutFile { ViewId = WtHud.UI.Mfd.MfdViewContext.Classic },
+            }, treeDir);
+            WtHud.UI.Mfd.MfdDocumentService.OfficialDocument().SaveRaw(WtHud.UI.Mfd.MfdDocumentService.PathFor(treeDir));
+            WtHud.UI.Mfd.MfdQuickOptions.Save(treeDir, new WtHud.UI.Mfd.MfdQuickFile
+            {
+                Items =
+                {
+                    new WtHud.UI.Mfd.MfdQuickEntry { Key = "row.show_hud" },
+                    new WtHud.UI.Mfd.MfdQuickEntry { Key = "row.fov" },
+                    new WtHud.UI.Mfd.MfdQuickEntry { Key = "row.tapeRadar" },
+                    new WtHud.UI.Mfd.MfdQuickEntry { Key = "row.diagState" },
+                },
+            });
+            var treeEff = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(treeDir);
+            Check("mfd tree: quick is first page and follows hud-quick.json order",
+                treeEff.Count == WtHud.UI.Mfd.MfdOfficialLayout.TopLevelCount
+                && treeEff[0].Key == "page.quick"
+                && treeEff[0].Items.Select(i => i.LabelKey).SequenceEqual(new[] { "row.show_hud", "row.fov", "row.tapeRadar", "row.diagState" }));
+            var treeDisplay = treeEff.First(p => p.Key == "page.display");
+            var treeSwitches = treeDisplay.Items.First(i => i.LabelKey == "menu.mfdp.display.switches").SubPage!.Invoke();
+            var quickHud = treeEff[0].Items[0];
+            quickHud.SetBool!(new HudConfig(), false);
+            Check("mfd tree: second-level display entry resolves switches and quick toggle shares bus state",
+                treeSwitches.Items.Count == 8 && treeSwitches.Items[0].LabelKey == "row.show_hud"
+                && !WtHud.Bus.HudControlBus.EffectiveBool(WtHud.Bus.HudControlBus.LoadOrCreate(treeDir), "show_hud")
+                && !treeSwitches.Items[0].GetBool!(new HudConfig()));
+            var quickClassic = treeEff[0].Items[2];
+            var quickRead = treeEff[0].Items[3];
+            Check("mfd tree: quick supports number/readonly and classic calibration is enabled on classic view",
+                quickClassic.LabelKey == "row.tapeRadar" && quickClassic.IsEnabled(new HudConfig())
+                && quickRead.LabelKey == "row.diagState" && quickRead.Kind == WtHud.UI.Mfd.ItemKind.ReadOnly && quickRead.GetText is not null);
+            HudProjectStore.Save(new HudProject
+            {
+                Layout = new HudProjectLayoutFile { ViewId = WtHud.UI.Mfd.MfdViewContext.Ffr },
+            }, treeDir);
+            var treeFfr = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(treeDir);
+            var quickClassicOff = treeFfr[0].Items.First(i => i.LabelKey == "row.tapeRadar");
+            var fovFfr = treeFfr[0].Items.First(i => i.LabelKey == "row.fov");
+            Check("mfd tree: view-specific row is greyed out on another layout, shared row stays enabled",
+                !quickClassicOff.IsEnabled(new HudConfig())
+                && quickClassicOff.DisabledText?.Invoke(new HudConfig()) == "当前布局未使用"
+                && fovFfr.IsEnabled(new HudConfig()));
+            var secondLevelCount = 0;
+            var emptySecondLevel = new List<string>();
+            foreach (var top in treeFfr)
+                foreach (var entry in top.Items.Where(i => i.Kind == WtHud.UI.Mfd.ItemKind.Submenu))
+                {
+                    secondLevelCount++;
+                    var sub = entry.SubPage?.Invoke();
+                    var special = sub is not null && (sub.TitleKey == "page.snapshots" || sub.TitleKey == "page.flightlog");
+                    if (sub is null || (sub.Items.Count == 0 && !special)) emptySecondLevel.Add(entry.LabelKey);
+                }
+            Check("mfd tree: every second-level entry resolves to rows (动态快照/记录页除外)",
+                secondLevelCount >= 29 && emptySecondLevel.Count == 0);
+            var nestedForm = treeFfr.First(p => p.Key == "page.functions").Items
+                .First(i => i.LabelKey == "menu.mfdp.functions.formation").SubPage!.Invoke();
+            var nestedFormWing = nestedForm.Items.First(i => i.LabelKey == "menu.mfdp.functions.formation.wing").SubPage!.Invoke();
+            var nestedFormTurn = nestedForm.Items.First(i => i.LabelKey == "menu.mfdp.functions.formation.lead").SubPage!.Invoke()
+                .Items.First(i => i.LabelKey == "menu.mfdp.functions.formation.lead.turn").SubPage!.Invoke();
+            Check("mfd tree: nested formation pages resolve (wing rows, turn key, key page no longer duplicates turn key)",
+                nestedFormWing.Items.Any(i => i.LabelKey == "row.leadIcon")
+                && nestedFormTurn.Items.Any(i => i.LabelKey == "row.turnKey")
+                && treeFfr.First(p => p.Key == "page.keys").Items
+                    .First(i => i.LabelKey == "menu.mfdp.keys.attitude").SubPage!.Invoke()
+                    .Items.All(i => i.LabelKey != "row.turnKey"));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(WtHud.Bus.DeviceId.EnvOverride, prevDeviceEnv);
+            try { Directory.Delete(busTemp, recursive: true); } catch { }
+        }
+
+        var engineTape = new List<HudPrim>();
+        HudDraw.Tape(engineTape, new HudTapeSpec
+        {
+            Value = 1500,
+            Min = 0,
+            Max = 3000,
+            TickStep = 100,
+            HalfTickCount = 4,
+            Orientation = HudTapeOrientation.Horizontal,
+            CenterX = 500,
+            CenterY = 300,
+            HalfLengthPx = 80,
+        });
+        Check("engine: horizontal tape emits ticks and labels",
+            engineTape.Count >= 2 && engineTape.Any(p => p.Kind == HudPrimKind.Text));
+
+        var engineUnits = new List<HudUnit>();
+        var registry = new HudFeatureRegistry().Register(new SelfTestHudFeature());
+        registry.CollectAll(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true, IasKmh = 500 },
+            Config = new HudConfig(),
+        }, engineUnits);
+        Check("engine: feature registry collects semantic units",
+            engineUnits.Count == 1 && engineUnits[0].Role == HudUnitRole.Readout);
+
+        var formationFeature = new FormationUnitFeature
+        {
+            Contacts = new[]
+            {
+                new FriendlyContact(-8.0, 820, "wing"),
+                new FriendlyContact(14.0, 2400, "wing"),
+            },
+        };
+        var formationUnits = new List<HudUnit>();
+        formationFeature.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = new HudConfig(),
+        }, formationUnits);
+        Check("engine: formation feature emits marker and guidance units",
+            formationUnits.Count == 3
+            && formationUnits.Count(u => u.Role == HudUnitRole.Marker) == 2
+            && formationUnits.Any(u => u.Role == HudUnitRole.Guidance)
+            && formationUnits[0].Children.Count == 1
+            && formationUnits[0].Primitive == HudUnitPrimitive.Marker);
+
+        var placed = new List<HudPrim>();
+        new HudPresentationLayer().Present(engineUnits, new HudPresentationContext
+        {
+            WidthPx = 1000,
+            HeightPx = 600,
+            PxPerDeg = 10,
+        }, placed);
+        Check("engine: presentation layer turns units into prims",
+            placed.Count == 1 && placed[0].Kind == HudPrimKind.Text);
+
+        var tapeUnit = new HudUnit
+        {
+            Id = "tape.test",
+            Source = "selftest.tape",
+            Role = HudUnitRole.Readout,
+            Primitive = HudUnitPrimitive.Tape,
+            Placement = new HudUnitPlacement { Anchor = HudAnchor.MiddleLeft, HeightDeg = 12 },
+            Data = new Dictionary<string, HudValue>
+            {
+                ["value"] = HudValue.FromNumber(450),
+                ["min"] = HudValue.FromNumber(0),
+                ["max"] = HudValue.FromNumber(1000),
+                ["tickStep"] = HudValue.FromNumber(50),
+            },
+        };
+        var tapePrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { tapeUnit }, new HudPresentationContext
+        {
+            WidthPx = 1280,
+            HeightPx = 720,
+            PxPerDeg = 16,
+        }, tapePrims);
+        Check("engine: presentation layer renders tape units",
+            tapePrims.Count > 2 && tapePrims.Any(p => p.Kind == HudPrimKind.Text));
+        Check("engine: tape golden geometry",
+            HudPrimSnapshot.Compute(tapePrims)
+            == "9d9e19fb6794b55251fc4186398aebff15808d0641a48212c5a03b0fcf853793");
+
+        // 3D plane arrow: cursor-dart on a tilted HUD-fixed plane, direction expression + tail label.
+        HudUnit MakePlaneArrow(double tiltX, bool inward, double rollMultiplier = 1.0) => new()
+        {
+            Id = "arrow.test", Source = "selftest.arrow", Role = HudUnitRole.Guidance,
+            Primitive = HudUnitPrimitive.PlaneArrow,
+            Placement = new HudUnitPlacement { Anchor = HudAnchor.Center, Scale = 1.0 },
+            Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["distanceDeg"] = HudValue.FromText("6"),
+                ["directionExpression"] = HudValue.FromText("dir"),
+                ["tiltXDeg"] = HudValue.FromText(tiltX.ToString(CultureInfo.InvariantCulture)),
+                ["tiltYDeg"] = HudValue.FromText("0"), ["tiltZDeg"] = HudValue.FromText("0"),
+                ["tiltRollMultiplier"] = HudValue.FromText(rollMultiplier.ToString(CultureInfo.InvariantCulture)),
+                ["lengthDeg"] = HudValue.FromText("3"), ["widthDeg"] = HudValue.FromText("1"),
+                ["notch"] = HudValue.FromText("0.28"), ["inward"] = HudValue.FromBool(inward),
+                ["labelExpression"] = HudValue.FromText("disttext"),
+                ["labelFontScale"] = HudValue.FromText("0.8"), ["labelGapDeg"] = HudValue.FromText("0.1"),
+                ["labelBackDeg"] = HudValue.FromText("0.3"), ["lineWidth"] = HudValue.FromText("2"),
+            },
+        };
+        List<HudPrim> RenderArrow(double tiltX, bool inward, double direction = 90, double rollMultiplier = 1.0)
+        {
+            var eval = new HudEvalContext
+            {
+                Snapshot = new TelemetrySnapshot { Valid = true },
+                Variables = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["dir"] = HudValue.FromNumber(direction), ["disttext"] = HudValue.FromText("9km"),
+                },
+            };
+            var prims = new List<HudPrim>();
+            new HudPresentationLayer().Present(new[] { MakePlaneArrow(tiltX, inward, rollMultiplier) }, new HudPresentationContext
+            {
+                WidthPx = 1280, HeightPx = 720, PxPerDeg = 16, FontSize = 16, Eval = eval,
+            }, prims);
+            return prims;
+        }
+        var arrowFlat = RenderArrow(0, false);
+        var arrowTilt = RenderArrow(60, false);
+        var arrowIn = RenderArrow(0, true);
+        HudPrim? Dart(List<HudPrim> list) => list.FirstOrDefault(p => p.Kind == HudPrimKind.Polyline && p.Closed && p.Points.Count == 4);
+        var flatDart = Dart(arrowFlat); var tiltDart = Dart(arrowTilt); var inDart = Dart(arrowIn);
+        Check("engine: 3D plane arrow renders cursor dart + tail label, points along direction",
+            flatDart is not null && flatDart.Points[0].Y < flatDart.Points[1].Y
+            && arrowFlat.Any(p => p.Kind == HudPrimKind.Text && p.Text == "9km")
+            && Math.Abs(flatDart.Points[1].X - 640) < 20);
+        Check("engine: 3D plane arrow tilt foreshortens; inward flips tip vs base",
+            flatDart is not null && tiltDart is not null && inDart is not null
+            && Math.Abs(tiltDart.Points[0].Y - tiltDart.Points[1].Y) < Math.Abs(flatDart.Points[0].Y - flatDart.Points[1].Y) * 0.75
+            && inDart.Points[0].Y > inDart.Points[1].Y);
+        double ScreenArea(HudPrim? p)
+        {
+            if (p is null) return 0;
+            double sum = 0;
+            for (var i = 0; i < p.Points.Count; i++)
+            {
+                var a = p.Points[i]; var b = p.Points[(i + 1) % p.Points.Count];
+                sum += a.X * b.Y - b.X * a.Y;
+            }
+            return Math.Abs(sum) * 0.5;
+        }
+        var sideNoRoll = Dart(RenderArrow(85, false, 0, 0));
+        var sideRoll = Dart(RenderArrow(85, false, 0, 1.2));
+        Check("engine: tilt-angle multiplier rolls sideways dart about heading axis, restoring screen area at 85° tilt",
+            sideNoRoll is not null && sideRoll is not null
+            && ScreenArea(sideRoll) > ScreenArea(sideNoRoll) * 2.0);
+        var blinkUnit = MakePlaneArrow(0, false, 0);
+        blinkUnit.Data["directionExpression"] = HudValue.FromText("dir");
+        blinkUnit.Data["animationMode"] = HudValue.FromText("blink");
+        blinkUnit.Data["animationSpeed"] = HudValue.FromText("5");
+        blinkUnit.Data["animationMin"] = HudValue.FromText("0");
+        blinkUnit.Data["animationMax"] = HudValue.FromText("1");
+        blinkUnit.Data["animationGate"] = HudValue.FromText("gate");
+        List<HudPrim> RenderBlink(double time, bool gate)
+        {
+            var eval = new HudEvalContext
+            {
+                Snapshot = new TelemetrySnapshot { Valid = true },
+                Variables = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["dir"] = HudValue.FromNumber(0), ["disttext"] = HudValue.FromText("9km"),
+                    ["gate"] = HudValue.FromBool(gate),
+                },
+            };
+            var prims = new List<HudPrim>();
+            new HudPresentationLayer().Present(new[] { blinkUnit }, new HudPresentationContext
+            {
+                WidthPx = 1280, HeightPx = 720, PxPerDeg = 16, FontSize = 16, Eval = eval,
+                AnimationTimeSeconds = time,
+            }, prims);
+            return prims;
+        }
+        Check("animation gate: high-frequency blink only while gate true; steady when gate false",
+            Dart(RenderBlink(0.1, true)) is not null && Dart(RenderBlink(0.3, true)) is null
+            && Dart(RenderBlink(0.3, false)) is not null);
+
+        var lowRadarUnits = new List<HudUnit>();
+        new EngineTapeFeature
+        {
+            ShowSpeed = false,
+            AltitudeM = 8,
+            AltitudeIsRadar = true,
+            DangerColor = new HudColor(255, 0, 0),
+        }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true, AltM = 1200 },
+            Config = new HudConfig(),
+        }, lowRadarUnits);
+        Check("engine: low radar altitude uses danger color",
+            lowRadarUnits.Count == 1
+            && lowRadarUnits[0].Color is { R: 255, G: 0, B: 0 });
+        var radarPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(lowRadarUnits, new HudPresentationContext
+        {
+            WidthPx = 1280,
+            HeightPx = 720,
+            PxPerDeg = 16,
+            Color = new HudColor(80, 255, 120),
+        }, radarPrims);
+        Check("engine: radar altitude tape adds RA label",
+            radarPrims.Any(p => p.Text == "RA"));
+
+        var visLayout = WtHud.Customization.HudDefaults.CreateLayout();
+        visLayout.Modules["edgeReturn"].Visibility = new WtHud.Customization.HudVisibilitySpec
+        {
+            Expression = "false", Default = true,
+        };
+        var visSet = new WtHud.Customization.HudCustomizationSet
+        {
+            Layout = visLayout,
+            Text = WtHud.Customization.HudDefaults.CreateText(),
+            Theme = WtHud.Customization.HudDefaults.CreateTheme(),
+            BaseDirectory = "",
+            EffectiveLayout = visLayout,
+        };
+        var visPrims = new List<HudPrim>
+        {
+            new() { ModuleId = "edgeReturn", Kind = HudPrimKind.Text, Text = "RETURN" },
+            new() { ModuleId = "navFriendly", Kind = HudPrimKind.Text, Text = "AF" },
+        };
+        var visiblePrims = WtHud.Customization.HudCustomizationRenderer.FilterVisible(
+            visPrims, visSet, new WtHud.Customization.HudEvalContext { Snapshot = new TelemetrySnapshot { Valid = true } });
+        Check("engine: FilterVisible hides modules disabled by layout visibility",
+            visiblePrims.Count == 1 && visiblePrims[0].ModuleId == "navFriendly");
+
+        var legacyFormationUnits = new List<HudUnit>();
+        new LegacyFormationFeature
+        {
+            Contacts = new[]
+            {
+                new FriendlyContact(12, 420, "Fighter"),
+                new FriendlyContact(-38, 1800, "Fighter"),
+                new FriendlyContact(150, 5200, "Bomber"),
+            },
+        }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = new HudConfig(),
+            WidthPx = 1280,
+            HeightPx = 720,
+            PxPerDeg = 16,
+        }, legacyFormationUnits);
+        Check("engine: legacy formation markers emit arrows and ranges",
+            legacyFormationUnits.Count == 6
+            && legacyFormationUnits.Count(u => u.Primitive == HudUnitPrimitive.Polyline) == 3
+            && legacyFormationUnits.Any(u => u.Text == "420")
+            && legacyFormationUnits.Any(u => u.Text == "1.8km")
+            && legacyFormationUnits.Any(u => u.Text == "5.2km"));
+
+        var leadGuideUnits = new List<HudUnit>();
+        new LegacyFormationGuidanceFeature
+        {
+            LeadStatusMain = "FORMATION",
+            LeadStatusSub = "SET MACH 0.70",
+            LeadSpeedBar = (1044, 1099, 55),
+            TurnAssist = new TurnAssistCue(0, 35, 54, 12, 0.7, TurnAssistAction.BankMore, false),
+        }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = new HudConfig(),
+            PxPerDeg = 16,
+        }, leadGuideUnits);
+        Check("engine: lead guidance emits status, speed bars and turn assist",
+            leadGuideUnits.Any(u => u.Text == "FORMATION")
+            && leadGuideUnits.Any(u => u.Text == "SET MACH 0.70")
+            && leadGuideUnits.Any(u => u.Text == "BANK MORE")
+            && leadGuideUnits.Any(u => u.Text != null && u.Text.StartsWith("\u2192 ", StringComparison.Ordinal))
+            && leadGuideUnits.Count(u => u.Primitive == HudUnitPrimitive.Line) >= 12);
+
+        var guideUnits = new List<HudUnit>();
+        new LegacyFormationGuidanceFeature
+        {
+            Guide = new FormationLead(12, 820, 400, FormationAction.Decelerate, -90, CurrentKmh: 640),
+            AoaDeg = 5.2,
+        }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = new HudConfig(),
+            PxPerDeg = 16,
+        }, guideUnits);
+        Check("engine: wingman guidance emits turn/range/action",
+            guideUnits.Any(u => u.Text != null && u.Text.StartsWith("TURN R 12", StringComparison.Ordinal))
+            && guideUnits.Any(u => u.Text != null && u.Text.StartsWith("\u2192 "))
+            && guideUnits.Any(u => u.Text == "SLOW DOWN")
+            && guideUnits.Any(u => u.Primitive == HudUnitPrimitive.Circle));
+
+        var legacyTapeUnits = new List<HudUnit>();
+        new EngineLegacyTapeFeature
+        {
+            IasKmh = 912, Mach = 0.87, AltitudeM = 3520, VyMs = 12.4, AccelMs2 = 0,
+        }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = new HudConfig(),
+            PxPerDeg = 16,
+        }, legacyTapeUnits);
+        Check("engine: legacy tape mirrors speed/alt readouts and ticks",
+            legacyTapeUnits.Any(u => u.Id == "engine.speed.value.text" && u.Text == "912")
+            && legacyTapeUnits.Any(u => u.Id == "engine.alt.value.text" && u.Text == "3520")
+            && legacyTapeUnits.Any(u => u.Id == "engine.speed.label.800")
+            && legacyTapeUnits.Any(u => u.Id == "engine.speed.acc" && u.Text == "ACC +0.0")
+            && legacyTapeUnits.Any(u => u.Id == "engine.alt.vs" && u.Text == "V/S +12.4")
+            && legacyTapeUnits.Any(u => u.Id == "engine.speed.unit" && u.Text == "KM/H"));
+
+        var trendTapeUnits = new List<HudUnit>();
+        new EngineTapeFeature
+        {
+            SpeedTrendMs2 = 4,
+            VerticalSpeedMs = 12,
+        }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true, IasKmh = 450, AltM = 1200 },
+            Config = new HudConfig(),
+        }, trendTapeUnits);
+        Check("engine: tapes carry trend values",
+            Math.Abs(trendTapeUnits[0].Data["trendValue"].AsNumber() - 4) < 0.01
+            && Math.Abs(trendTapeUnits[1].Data["trendValue"].AsNumber() - 12) < 0.01);
+        var trendPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(trendTapeUnits, new HudPresentationContext
+        {
+            WidthPx = 1280,
+            HeightPx = 720,
+            PxPerDeg = 16,
+        }, trendPrims);
+        Check("engine: tape trend renders prims",
+            trendPrims.Count(p => p.Kind == HudPrimKind.Line) >= 2);
+
+        var imperialTapeUnits = new List<HudUnit>();
+        new EngineTapeFeature
+        {
+            DisplaySpeedUnit = SpeedUnit.Knots,
+            DisplayLengthUnit = LengthUnit.Imperial,
+        }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true, IasKmh = 450, AltM = 1200 },
+            Config = new HudConfig(),
+        }, imperialTapeUnits);
+        Check("engine: tape units follow knots/feet display units",
+            Math.Abs(imperialTapeUnits.First(u => u.Id == "engine.speedTape").Data["value"].AsNumber() - 242.98) < 0.2
+            && Math.Abs(imperialTapeUnits.First(u => u.Id == "engine.altTape").Data["value"].AsNumber() - 3937.0) < 2.0);
+
+        var radarTapeUnits = new List<HudUnit>();
+        new EngineTapeFeature { ShowSpeed = false, AltitudeM = 80, AltitudeIsRadar = true }
+            .Collect(new HudFeatureContext
+            {
+                Snapshot = new TelemetrySnapshot { Valid = true, AltM = 1200 },
+                Config = new HudConfig(),
+            }, radarTapeUnits);
+        Check("engine: altitude tape uses radar altitude",
+            radarTapeUnits.Count == 1
+            && Math.Abs(radarTapeUnits[0].Data["value"].AsNumber() - 80) < 0.01
+            && radarTapeUnits[0].Data["altIsRadar"].AsBool());
+
+        var tasTapeUnits = new List<HudUnit>();
+        new EngineTapeFeature { UseTas = true, ShowAltitude = false }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true, IasKmh = 450, TasKmh = 500 },
+            Config = new HudConfig(),
+        }, tasTapeUnits);
+        Check("engine: formation-only tape uses TAS",
+            tasTapeUnits.Count == 1 && Math.Abs(tasTapeUnits[0].Data["value"].AsNumber() - 500) < 0.01);
+
+        var builtinTapeUnits = new List<HudUnit>();
+        new EngineTapeFeature().Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true, IasKmh = 450, AltM = 1200 },
+            Config = new HudConfig(),
+        }, builtinTapeUnits);
+        Check("engine: built-in speed/altitude tapes become units",
+            builtinTapeUnits.Count == 2
+            && builtinTapeUnits.All(u => u.Primitive == HudUnitPrimitive.Tape)
+            && builtinTapeUnits.Any(u => u.Id == "engine.speedTape")
+            && builtinTapeUnits.Any(u => u.Id == "engine.altTape")
+            && builtinTapeUnits[0].Data["showValueBox"].AsBool()
+            && builtinTapeUnits[0].Data["valueText"].AsText() == "450");
+
+        var guidedUnits = new List<HudUnit>();
+        new FormationUnitFeature
+        {
+            Contacts = new[] { new FriendlyContact(-8, 820, "wing") },
+            GuidanceText = "TURN R",
+            ReadoutMain = "FORMATION",
+            ReadoutSub = "ADD POWER",
+        }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = new HudConfig(),
+        }, guidedUnits);
+        Check("engine: formation guidance/readout units",
+            guidedUnits.Any(u => u.Id == "formation.readout.main")
+            && guidedUnits.Any(u => u.Id == "formation.readout.sub")
+            && guidedUnits.Any(u => u.Text == "TURN R"));
+
+        var edgeUnits = new List<HudUnit>();
+        new FormationUnitFeature { Contacts = new[] { new FriendlyContact(80, 1200, "wing") } }
+            .Collect(new HudFeatureContext
+            {
+                Snapshot = new TelemetrySnapshot { Valid = true },
+                Config = new HudConfig(),
+            }, edgeUnits);
+        Check("engine: off-tape formation marker pins to heading edge",
+            edgeUnits[0].Data["onTape"].AsBool() == false
+            && Math.Abs(edgeUnits[0].Placement.OffsetXDeg - 6.0) < 0.01);
+
+        var markerPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(formationUnits, new HudPresentationContext
+        {
+            WidthPx = 1280,
+            HeightPx = 720,
+            PxPerDeg = 16,
+            Color = new HudColor(120, 200, 255),
+        }, markerPrims);
+        Check("engine: formation markers render as marker polylines",
+            markerPrims.Any(p => p.Kind == HudPrimKind.Polyline)
+            && markerPrims.Any(p => p.Kind == HudPrimKind.Text));
+        Check("engine: formation golden geometry",
+            HudPrimSnapshot.Compute(markerPrims)
+            == "50a9becca24f0145b4610b6e617e883cc4fc73b853fa9b6b4b36bf5eb15066b9");
+
+        var boundUnit = new HudUnit
+        {
+            Id = "expr.placement",
+            Source = "selftest.expr",
+            Primitive = HudUnitPrimitive.Text,
+            Text = "BOUND",
+            Data = new Dictionary<string, HudValue>
+            {
+                ["offsetXExpression"] = HudValue.FromText("ias / 100"),
+            },
+        };
+        var boundPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { boundUnit }, new HudPresentationContext
+        {
+            WidthPx = 1000,
+            HeightPx = 600,
+            PxPerDeg = 10,
+            Eval = new HudEvalContext
+            {
+                Snapshot = new TelemetrySnapshot { Valid = true, IasKmh = 500 },
+            },
+        }, boundPrims);
+        Check("engine: unit placement expression moves unit",
+            boundPrims.Count == 1 && Math.Abs(boundPrims[0].Points[0].X - 550) < 0.01);
+
+        var hiddenExprUnit = new HudUnit
+        {
+            Id = "expr.hidden",
+            Source = "selftest.expr",
+            Primitive = HudUnitPrimitive.Text,
+            Text = "HIDDEN",
+            Data = new Dictionary<string, HudValue>
+            {
+                ["visibleExpression"] = HudValue.FromText("ias > 1000"),
+            },
+        };
+        var hiddenExprPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { hiddenExprUnit }, new HudPresentationContext
+        {
+            WidthPx = 1000,
+            HeightPx = 600,
+            PxPerDeg = 10,
+            Eval = new HudEvalContext
+            {
+                Snapshot = new TelemetrySnapshot { Valid = true, IasKmh = 500 },
+            },
+        }, hiddenExprPrims);
+        Check("engine: unit visibility expression hides unit", hiddenExprPrims.Count == 0);
+
+        var colorUnit = new HudUnit
+        {
+            Id = "expr.color",
+            Source = "selftest.expr",
+            Primitive = HudUnitPrimitive.Text,
+            Text = "COLOR",
+            Data = new Dictionary<string, HudValue>
+            {
+                ["colorExpression"] = HudValue.FromText("\"#FF0000\""),
+            },
+        };
+        var colorPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { colorUnit }, new HudPresentationContext
+        {
+            WidthPx = 1000,
+            HeightPx = 600,
+            PxPerDeg = 10,
+            Eval = new HudEvalContext { Snapshot = new TelemetrySnapshot { Valid = true } },
+        }, colorPrims);
+        Check("engine: unit color expression overrides color",
+            colorPrims.Count == 1 && colorPrims[0].Color.R == 255 && colorPrims[0].Color.G == 0);
+
+        var gaugePrimsDirect = new List<HudPrim>();
+        HudDraw.Gauge(gaugePrimsDirect, new HudGaugeSpec
+        {
+            Value = 7,
+            Min = 0,
+            Max = 12,
+            CenterX = 200,
+            CenterY = 200,
+            RadiusPx = 40,
+        });
+        Check("engine: gauge draws arc and value",
+            gaugePrimsDirect.Any(p => p.Kind == HudPrimKind.Arc)
+            && gaugePrimsDirect.Any(p => p.Kind == HudPrimKind.Text));
+        Check("engine: gauge golden geometry",
+            HudPrimSnapshot.Compute(gaugePrimsDirect)
+            == "65a674af4316919ea7efff4284a17be1309cc4662ef50391d2998a856fc909f7");
+
+        var animatedUnit = new HudUnit
+        {
+            Id = "anim.blink", Source = "selftest.anim", Primitive = HudUnitPrimitive.Text,
+            Text = "BLINK", AnimationId = "blink-slow",
+        };
+        var animatedPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { animatedUnit }, new HudPresentationContext
+        {
+            WidthPx = 1000, HeightPx = 600, PxPerDeg = 10, AnimationTimeSeconds = 1.25,
+        }, animatedPrims);
+        Check("engine: blink animation fades unit prims",
+            animatedPrims.Count == 1 && animatedPrims[0].Color.A == 38);
+        var slideUnit = new HudUnit
+        {
+            Id = "anim.slide", Source = "selftest.anim", Primitive = HudUnitPrimitive.Text,
+            Text = "SLIDE", AnimationId = "slide-in",
+        };
+        var slideStart = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { slideUnit }, new HudPresentationContext
+        {
+            WidthPx = 1000, HeightPx = 600, PxPerDeg = 10, AnimationTimeSeconds = 0.0,
+        }, slideStart);
+        var slideMid = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { slideUnit }, new HudPresentationContext
+        {
+            WidthPx = 1000, HeightPx = 600, PxPerDeg = 10, AnimationTimeSeconds = 0.35,
+        }, slideMid);
+        Check("engine: keyframe animation hides at start and restores at keyframe",
+            slideStart.Count == 0 && slideMid.Count == 1);
+
+        var groupUnit = new HudUnit
+        {
+            Id = "group.test", Source = "selftest.group", Primitive = HudUnitPrimitive.Group,
+            Children =
+            {
+                new HudUnit { Id = "group.child1", Source = "selftest.group", Primitive = HudUnitPrimitive.Text, Text = "A" },
+                new HudUnit { Id = "group.child2", Source = "selftest.group", Primitive = HudUnitPrimitive.Text, Text = "B" },
+            },
+        };
+        var groupPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { groupUnit }, new HudPresentationContext
+        {
+            WidthPx = 1000,
+            HeightPx = 600,
+            PxPerDeg = 10,
+        }, groupPrims);
+        Check("engine: group presents children once", groupPrims.Count == 2);
+        groupUnit.AnimationId = "pulse-soft";
+        var groupAnimatedPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { groupUnit }, new HudPresentationContext
+        {
+            WidthPx = 1000, HeightPx = 600, PxPerDeg = 10, AnimationTimeSeconds = 0.25,
+        }, groupAnimatedPrims);
+        Check("engine: animated group presents children once", groupAnimatedPrims.Count == 2);
+
+        var statusUnits = new List<HudUnit>();
+        new EngineStatusFeature
+        {
+            GearDownSteady = true, FlapsDeployed = true, FlapsSteadyText = "50",
+            AirbrakeDeployed = true, AirbrakeSteadyText = "BRAKE",
+            BingoFuelAlert = true, AoaWarnAlert = true, ForceTransitVisible = true,
+            ConfigDebug = true, ConfigDebugLines = new[] { "LINE A", "LINE B" },
+            NoticeText = "NOTICE", NoticeUntilTicks = long.MaxValue, NoticeWarn = true,
+            NowTicks = 1000,
+        }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = new HudConfig(),
+            PxPerDeg = 16,
+        }, statusUnits);
+        Check("engine: status feature emits boxes, notice and config lines",
+            statusUnits.Count >= 16
+            && statusUnits.Any(u => u.Text == "GEAR DOWN")
+            && statusUnits.Any(u => u.Text == "NOTICE")
+            && statusUnits.Any(u => u.Text == "LINE A")
+            && statusUnits.Count(u => u.Primitive == HudUnitPrimitive.Box) >= 7);
+
+        var attitudeUnits = new List<HudUnit>();
+        new EngineAttitudeFeature { PitchDeg = 8, BankDeg = 24, AttAlpha = 1 }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = new HudConfig(),
+            PxPerDeg = 16,
+        }, attitudeUnits);
+        var attitudePrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(attitudeUnits, new HudPresentationContext
+        {
+            WidthPx = 1280, HeightPx = 720, PxPerDeg = 16, LineWidth = 1.0, FontSize = 11.52,
+        }, attitudePrims);
+        var hiddenAttitude = new List<HudUnit>();
+        new EngineAttitudeFeature { AttAlpha = 0 }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = new HudConfig(),
+        }, hiddenAttitude);
+        Check("engine: attitude feature emits ladder/horizon and honors alpha",
+            attitudeUnits.Count > 20
+            && attitudePrims.Any(p => p.Kind == HudPrimKind.Line)
+            && attitudePrims.Any(p => p.Kind == HudPrimKind.Text)
+            && attitudePrims.Any(p => Math.Abs(p.Width - 1.7) < 0.01)
+            && attitudePrims.Any(p => Math.Abs(p.Width - 2.0) < 0.01)
+            && hiddenAttitude.Count == 0);
+
+        var bankUnits = new List<HudUnit>();
+        new EngineBankScaleFeature { BankDeg = 0, AttAlpha = 1 }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = new HudConfig(),
+        }, bankUnits);
+        var bankPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(bankUnits, new HudPresentationContext
+        {
+            WidthPx = 1280, HeightPx = 720, PxPerDeg = 16, LineWidth = 1.0, FontSize = 8.8,
+        }, bankPrims);
+        Check("engine: bank scale emits ticks, labels and pointer",
+            bankUnits.Count >= 18
+            && bankPrims.Any(p => p.Kind == HudPrimKind.Polyline)
+            && bankPrims.Count(p => p.Kind == HudPrimKind.Text) >= 6);
+
+        var fpmUnits = new List<HudUnit>();
+        new EngineFpmFeature { AoaDeg = 5.2, AosDeg = 1.1, TrimDeg = 0 }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = new HudConfig(),
+        }, fpmUnits);
+        var fpmPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(fpmUnits, new HudPresentationContext
+        {
+            WidthPx = 1280, HeightPx = 720, PxPerDeg = 16, LineWidth = 1.0,
+        }, fpmPrims);
+        Check("engine: fpm feature emits circle and lines",
+            fpmUnits.Count == 4
+            && fpmPrims.Count == 4
+            && fpmPrims.Any(p => p.Kind == HudPrimKind.Circle)
+            && fpmPrims.Count(p => p.Kind == HudPrimKind.Line) == 3);
+
+        var wrapPrims = new List<HudPrim>();
+        HudDraw.Tape(wrapPrims, new HudTapeSpec
+        {
+            Value = 355, Min = 0, Max = 360, Wrap = 360,
+            TickStep = 5, HalfTickCount = 3, MajorEvery = 1,
+            Orientation = HudTapeOrientation.Horizontal,
+            CenterX = 200, CenterY = 100, HalfLengthPx = 100,
+        });
+        Check("engine: heading tape wraps labels at 360",
+            wrapPrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "0")
+            && wrapPrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "5"));
+        var headingUnits = new List<HudUnit>();
+        new EngineHeadingFeature { HeadingDeg = 355 }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true, HeadingDeg = 355 },
+            Config = new HudConfig(),
+        }, headingUnits);
+        var headingPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(headingUnits, new HudPresentationContext
+        {
+            WidthPx = 1280, HeightPx = 720, PxPerDeg = 16, LineWidth = 1.0, FontSize = 11.52,
+        }, headingPrims);
+        Check("engine: heading feature emits tape, ticks, mark and value",
+            headingUnits.Count >= 6
+            && headingUnits.Any(u => u.Id == "engine.heading.axis")
+            && headingUnits.Any(u => u.Id == "engine.heading.currentMark")
+            && headingUnits.Any(u => u.Id == "engine.heading.value" && u.Text == "355")
+            && headingPrims.Any(p => p.Text == "355" && Math.Abs(p.FontSize - 11.52) < 0.01)
+            && headingPrims.Any(p => p.Text == "00" && Math.Abs(p.FontSize - 8.8) < 0.01));
+
+        var gaugeUnit = new HudUnit
+        {
+            Id = "gauge.test",
+            Source = "selftest.gauge",
+            Primitive = HudUnitPrimitive.Gauge,
+            Placement = new HudUnitPlacement { WidthDeg = 8, HeightDeg = 8 },
+            Data = new Dictionary<string, HudValue>
+            {
+                ["value"] = HudValue.FromNumber(5),
+                ["min"] = HudValue.FromNumber(0),
+                ["max"] = HudValue.FromNumber(10),
+            },
+        };
+        var gaugePrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { gaugeUnit }, new HudPresentationContext
+        {
+            WidthPx = 1000,
+            HeightPx = 600,
+            PxPerDeg = 10,
+        }, gaugePrims);
+        Check("engine: presentation renders gauge units",
+            gaugePrims.Any(p => p.Kind == HudPrimKind.Arc));
+
+        var exprUnit = new HudUnit
+        {
+            Id = "expr.test",
+            Source = "selftest.expr",
+            Primitive = HudUnitPrimitive.Text,
+            Data = new Dictionary<string, HudValue>
+            {
+                ["textExpression"] = HudValue.FromText("ias"),
+            },
+        };
+        var exprPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { exprUnit }, new HudPresentationContext
+        {
+            WidthPx = 1280,
+            HeightPx = 720,
+            PxPerDeg = 10,
+            Eval = new HudEvalContext
+            {
+                Snapshot = new TelemetrySnapshot { Valid = true, IasKmh = 500 },
+            },
+        }, exprPrims);
+        Check("engine: unit text expression resolves live data",
+            exprPrims.Count == 1 && exprPrims[0].Text == "500");
+
+        var aimUnit = new HudUnit
+        {
+            Id = "aim.test",
+            Source = "selftest.aim",
+            Primitive = HudUnitPrimitive.Text,
+            Text = "AIM",
+            Placement = new HudUnitPlacement
+            {
+                Anchor = HudAnchor.Center,
+                AimOffsetXDeg = 4,
+            },
+        };
+        var normalAim = new List<HudPrim>();
+        var aimContext = new HudPresentationContext
+        {
+            WidthPx = 1280,
+            HeightPx = 720,
+            PxPerDeg = 10,
+            AimMode = true,
+        };
+        new HudPresentationLayer().Present(new[] { aimUnit }, aimContext, normalAim);
+        Check("engine: aim offset moves unit",
+            normalAim.Count == 1
+            && Math.Abs(normalAim[0].Points[0].X - (640 + 40)) < 0.01);
+        Check("engine: aim golden geometry",
+            HudPrimSnapshot.Compute(normalAim)
+            == "30359f2a2f6dc7791a6031e3d7d391ab8cf903c64ff4edbaca2ddf4bdbea5907");
+
+        var hiddenAimUnit = new HudUnit
+        {
+            Id = "aim.hidden",
+            Source = "selftest.aim",
+            Primitive = HudUnitPrimitive.Text,
+            Text = "HIDDEN",
+            Placement = new HudUnitPlacement { VisibleInAim = false },
+        };
+        var hiddenAim = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { hiddenAimUnit }, aimContext, hiddenAim);
+        Check("engine: aim visibility hides unit", hiddenAim.Count == 0);
+
+        var navUnits = new List<HudUnit>();
+        new EngineNavigationFeature
+        {
+            FriendlyText = "AF 12 km",
+            EdgeWarning = true,
+            EdgeArrow = "↑",
+            ForceTransitVisible = true,
+            NowTicks = 1000,
+        }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = new HudConfig(),
+        }, navUnits);
+        Check("engine: navigation feature emits friendly/edge units",
+            navUnits.Any(u => u.Text == "AF 12 km")
+            && navUnits.Any(u => u.Primitive == HudUnitPrimitive.Box)
+            && navUnits.Any(u => u.Text != null && u.Text.Contains("↑", StringComparison.Ordinal)));
+
+        // Unified calibration variables consumed by both engine features and custom units (FFR/target).
+        var fvarsSnap = new TelemetrySnapshot
+        {
+            Valid = true, InFlight = true, IasKmh = 370.4, TasKmh = 740.8, AltM = 1000, RadioAltM = 100,
+            AoaDeg = 5.2, AosDeg = 1.1,
+        };
+        var fvarsAtt = new AttitudeSolution { PitchDeg = 8, BankDeg = 20, Source = AttitudeSource.Estimated, Confidence = 1 };
+        var fvarsOpt = new HudOptions
+        {
+            SpeedUnit = SpeedUnit.Knots, LengthUnit = LengthUnit.Imperial, FpmTrimDeg = 1.5, FpmAosSign = -1,
+        };
+        var fvarsCal = new HudCalibration { RollCoupling = 0.5 };
+        var fvarsCfg = new HudConfig { PitchSign = -1, FpmAosSign = -1, LadderOffsetYDeg = 2, TapeRadarAltitude = true };
+        var fvars = HudProjectRenderer.WithFlightVariables(new HudEvalContext { Snapshot = fvarsSnap },
+            fvarsSnap, fvarsAtt, fvarsOpt, fvarsCal, fvarsCfg).Variables;
+        double FV(string k) => fvars.TryGetValue(k, out var v) ? v.AsNumber() : double.NaN;
+        Check("calibration: shared flight vars roll coupling / FPM trim / units / radar alt / ladder offset",
+            Math.Abs(FV("roll_coupling") - 0.5) < 1e-9
+            && Math.Abs(FV("bank_coupled") - 10.0) < 1e-9
+            && Math.Abs(FV("fpm_trim") - 1.5) < 1e-9 && Math.Abs(FV("fpm_aos_sign") + 1.0) < 1e-9
+            && Math.Abs(FV("ladder_offset_ydg") - 2.0) < 1e-9
+            && Math.Abs(FV("speed_value") - 200.0) < 1e-6
+            && Math.Abs(FV("alt_value") - 1000.0 * 3.280839895) < 1e-6
+            && Math.Abs(FV("alt_tape_value") - 100.0 * 3.280839895) < 1e-6
+            && Math.Abs(FV("radio_alt_value") - 100.0 * 3.280839895) < 1e-6);
+        var signFusion = new WtHud.Telemetry.AttitudeFusion { ForcedPitchSign = -1 };
+        var fusedNeg = signFusion.Update(new TelemetrySnapshot
+        {
+            Valid = true, InFlight = true, PitchDeg = 12, BankDeg = 5, ElapsedSeconds = 1,
+        });
+        Check("calibration: pitch sign inversion feeds the shared fused attitude (all layouts)",
+            fusedNeg.PitchDeg < -11.0 && Math.Abs(fusedNeg.BankDeg - 5) < 1e-6);
+        var formOpt = new HudOptions
+        {
+            FormationAssist = true, FormationOnly = true, TargetHeadingDeg = 287,
+            SpeedUnit = SpeedUnit.Kmh, LengthUnit = LengthUnit.Metric, ZoomBlend = 1.0,
+            Guide = new WtHud.Hud.FormationLead(12, 820, 400, WtHud.Hud.FormationAction.Decelerate, -90,
+                CurrentKmh: 640),
+            TurnAssist = new WtHud.Hud.TurnAssistCue(1, 24, 54, 7.2, 3.0, WtHud.Hud.TurnAssistAction.Hold, false),
+            LeadStatusMain = "LEAD 275",
+        };
+        formOpt.LeadWingRows.AddRange(new[] { ("W1", "820m", false), ("W2", "1.2km", true) });
+        var fvarsForm = HudProjectRenderer.WithFlightVariables(new HudEvalContext { Snapshot = fvarsSnap },
+            fvarsSnap, fvarsAtt, formOpt, new HudCalibration(), new HudConfig()).Variables;
+        bool FB(string k) => fvarsForm.TryGetValue(k, out var v) && v.AsBool();
+        string FS(string k) => fvarsForm.TryGetValue(k, out var v) && v.Kind == HudValueKind.Text ? v.AsText() : "";
+        double FV2(string k) => fvarsForm.TryGetValue(k, out var v) ? v.AsNumber() : double.NaN;
+        Check("formation/aim: shared state exposes target cues, lead/wing rows and aim blend",
+            FB("formation_active") && FB("formation_only") && FB("formation_has_guide")
+            && FB("formation_target_heading_ok") && Math.Abs(FV2("formation_target_heading") - 287) < 1e-9
+            && FB("formation_target_bank_ok") && Math.Abs(FV2("formation_target_bank_deg") - 54) < 1e-9
+            && FB("formation_target_speed_ok") && Math.Abs(FV2("formation_speed_target") - 550) < 1e-9
+            && FS("formation_lead_status") == "LEAD 275" && FS("formation_wing_status").Contains("W1 820m")
+            && Math.Abs(FV2("aim_blend") - 1.0) < 1e-9
+            && Math.Abs(FV2("layout_offset_ydg") - fvarsCal.LayoutOffsetYDeg) < 1e-9);
+        var afOpt = new HudOptions
+        {
+            LengthUnit = LengthUnit.Metric,
+            AirfieldFriendlyDistM = 4200, AirfieldFriendlyRelDeg = 0,
+            AirfieldEnemyDistM = 850, AirfieldEnemyRelDeg = 90,
+            EnemyAirfieldAlert = true, EdgeWarning = true, EdgeRelativeDeg = 90,
+        };
+        var afVars = HudProjectRenderer.WithFlightVariables(new HudEvalContext { Snapshot = fvarsSnap },
+            fvarsSnap, fvarsAtt, afOpt, new HudCalibration(), new HudConfig()).Variables;
+        string AFT(string k) => afVars.TryGetValue(k, out var v) ? v.AsText() : "";
+        double AFN(string k) => afVars.TryGetValue(k, out var v) ? v.AsNumber() : double.NaN;
+        bool AFB(string k) => afVars.TryGetValue(k, out var v) && v.AsBool();
+        afOpt.AirfieldFriendlyRelDeg = null;
+        var afNoHeading = HudProjectRenderer.WithFlightVariables(new HudEvalContext { Snapshot = fvarsSnap },
+            fvarsSnap, fvarsAtt, afOpt, new HudCalibration(), new HudConfig()).Variables;
+        Check("airfield: direction (up=forward), integer distance label and no-heading hide",
+            AFB("airfield_friendly_ok") && AFB("airfield_enemy_ok")
+            && Math.Abs(AFN("airfield_friendly_dir") - 90) < 1e-9
+            && Math.Abs(AFN("airfield_enemy_dir") - 0) < 1e-9
+            && AFT("airfield_friendly_dist_text") == "4km"
+            && AFT("airfield_enemy_dist_text") == "850m"
+            && AFB("airfield_enemy_alert") && AFB("edge_ok") && Math.Abs(AFN("edge_dir") - 0) < 1e-9
+            && afNoHeading.TryGetValue("airfield_friendly_ok", out var nhOk) && !nhOk.AsBool());
+
+        var alertUnits = new List<HudUnit>();
+        new EngineAlertFeature
+        {
+            Overspeed = true,
+            StallLevel = 2,
+            ForceTransitVisible = true,
+            NowTicks = 1000,
+        }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = new HudConfig(),
+            PxPerDeg = 16,
+        }, alertUnits);
+        Check("engine: alert feature emits speed warning boxes",
+            alertUnits.Count == 8
+            && alertUnits.Count(u => u.Primitive == HudUnitPrimitive.Box) == 4
+            && alertUnits.Count(u => u.Primitive == HudUnitPrimitive.Text) == 4);
+
+        var dataBlockUnits = new List<HudUnit>();
+        new EngineDataBlockFeature().Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true, NyG = 4.2, AoaDeg = 7.5, FuelKg = 1200, AltM = 3500 },
+            Config = new HudConfig(),
+        }, dataBlockUnits);
+        Check("engine: data block becomes readout units",
+            dataBlockUnits.Count == 8
+            && dataBlockUnits.Any(u => u.Id == "engine.dataBlock.g.label")
+            && dataBlockUnits.Any(u => u.Id == "engine.dataBlock.g.value")
+            && dataBlockUnits[0].Placement.Anchor == HudAnchor.Center);
+
+        var staticUnits = new List<HudUnit>();
+        new StaticHudUnitFeature { Units = formationUnits }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = new HudConfig(),
+        }, staticUnits);
+        Check("engine: static user feature emits document units",
+            staticUnits.Count == formationUnits.Count);
+
+        var invalidDocument = HudUnitDocument.FromUnits(new[]
+        {
+            new HudUnit { Id = "dup", Source = "selftest.invalid", Primitive = HudUnitPrimitive.Text },
+            new HudUnit
+            {
+                Id = "dup",
+                Source = "selftest.invalid",
+                Primitive = HudUnitPrimitive.Text,
+                Data = { ["textExpression"] = HudValue.FromText("ias +") },
+            },
+        });
+        Check("engine: invalid unit document reports errors", invalidDocument.Validate().Count >= 2);
+
+        var legacyOpenDir = Path.Combine(Path.GetTempPath(), "wthud-editor-legacy-open-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(legacyOpenDir);
+        try
+        {
+            File.WriteAllText(Path.Combine(legacyOpenDir, "hud-layout.json"),
+                System.Text.Json.JsonSerializer.Serialize(HudDefaults.CreateLayout(), HudCustomizationLoader.JsonOptions));
+            File.WriteAllText(Path.Combine(legacyOpenDir, "hud-theme.json"),
+                System.Text.Json.JsonSerializer.Serialize(HudDefaults.CreateTheme(), HudCustomizationLoader.JsonOptions));
+            File.WriteAllText(Path.Combine(legacyOpenDir, "hud-text.json"),
+                System.Text.Json.JsonSerializer.Serialize(HudDefaults.CreateText(), HudCustomizationLoader.JsonOptions));
+            var openedSet = HudProjectBridge.LoadEditorSet(legacyOpenDir);
+            var openKeptLegacy = File.Exists(Path.Combine(legacyOpenDir, "hud-layout.json"))
+                && !File.Exists(Path.Combine(legacyOpenDir, "hud-layout.hudlayout"));
+            HudProjectStore.Save(HudProjectBridge.ProjectFromSet(openedSet), legacyOpenDir);
+            var saveMigrated = File.Exists(Path.Combine(legacyOpenDir, "hud-layout.hudlayout"))
+                && !File.Exists(Path.Combine(legacyOpenDir, "hud-layout.json"))
+                && File.Exists(Path.Combine(legacyOpenDir, "legacy-v1", "hud-layout.json"));
+            Check("engine project: editor open keeps legacy files; save migrates with backup",
+                openKeptLegacy && saveMigrated);
+        }
+        finally
+        {
+            Directory.Delete(legacyOpenDir, true);
+        }
+
+        var pageDocument = WtHud.UI.Mfd.MfdPageDocumentAdapter.Export(WtHud.UI.Mfd.MfdPages.Build());
+        Check("engine: mfd page document exports cleanly",
+            pageDocument.Pages.Count >= 20
+            && pageDocument.Validate().Count == 0
+            && pageDocument.Pages.Any(p => p.Id == "engine")
+            && pageDocument.Pages.Any(p => !string.IsNullOrEmpty(p.ParentTitleKey))
+            && pageDocument.Pages.Any(p => !string.IsNullOrEmpty(p.BuilderKey)));
+        var overlayDir = Path.Combine(Path.GetTempPath(), "wthud-mfd-overlay-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(overlayDir);
+        try
+        {
+            var overlayDocument = WtHud.UI.Mfd.MfdDocumentService.OfficialDocument();
+            var firstPage = overlayDocument.FindPage("mfdp.display.switches")!;
+            var originalItemCount = firstPage.Items.Count;
+            firstPage.Items[0].LabelText = "OVERLAY";
+            firstPage.Items.RemoveAt(firstPage.Items.Count - 1);
+            overlayDocument.Save(Path.Combine(overlayDir, "mfd-pages.json"));
+            var effective = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(overlayDir);
+            var effSwitches = effective.First(p => p.Key == "page.display").Items
+                .First(i => i.LabelKey == "menu.mfdp.display.switches").SubPage!.Invoke();
+            Check("engine: mfd page overlay applies labels and order",
+                effective.Count == WtHud.UI.Mfd.MfdOfficialLayout.TopLevelCount
+                && effSwitches.Items[0].Label == "OVERLAY"
+                && effSwitches.Items.Count == originalItemCount - 1);
+        }
+        finally
+        {
+            Directory.Delete(overlayDir, true);
+        }
+        Check("engine: mfd page overlay falls back without file",
+            WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))).Count
+            == WtHud.UI.Mfd.MfdOfficialLayout.TopLevelCount);
+
+        var editDoc = WtHud.UI.Mfd.MfdPageDocumentAdapter.Export(WtHud.UI.Mfd.MfdPages.Build());
+        var editPage = editDoc.Pages[0];
+        var firstId = editPage.Items[0].Id;
+        var secondId = editPage.Items[1].Id;
+        var pageMoved = editDoc.MoveItem(editPage.Id, secondId, -1);
+        var pageDuplicated = editDoc.DuplicateItem(editPage.Id, firstId);
+        var pageRemoved = editDoc.RemoveItem(editPage.Id, secondId);
+        Check("engine: mfd page document edits preserve validation",
+            pageMoved && pageDuplicated is not null && pageRemoved
+            && editPage.Items[0].Id.StartsWith(firstId, StringComparison.Ordinal)
+            && editDoc.Validate().Count == 0);
+
+        var duplicateDir = Path.Combine(Path.GetTempPath(), "wthud-mfd-dup-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(duplicateDir);
+        try
+        {
+            var duplicateDocument = WtHud.UI.Mfd.MfdDocumentService.OfficialDocument();
+            var duplicatePage = duplicateDocument.FindPage("mfdp.display.switches")!;
+            var sourceId = duplicatePage.Items[0].Id;
+            var copy = duplicateDocument.DuplicateItem(duplicatePage.Id, sourceId);
+            copy!.LabelText = "COPY-ROW";
+            duplicateDocument.Save(Path.Combine(duplicateDir, "mfd-pages.json"));
+            var duplicateEffective = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(duplicateDir);
+            var dupSub = duplicateEffective.First(p => p.Key == "page.display").Items
+                .First(i => i.LabelKey == "menu.mfdp.display.switches").SubPage!.Invoke();
+            Check("engine: mfd duplicate row resolves binding key",
+                dupSub.Items.Any(i => i.Label == "COPY-ROW")
+                && dupSub.Items.Count == duplicatePage.Items.Count);
+        }
+        finally
+        {
+            Directory.Delete(duplicateDir, true);
+        }
+
+        var catalogDir = Path.Combine(Path.GetTempPath(), "wthud-mfd-catalog-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(catalogDir);
+        try
+        {
+            var catalogDocument = WtHud.UI.Mfd.MfdDocumentService.OfficialDocument();
+            var targetPage = catalogDocument.FindPage("mfdp.display.switches")!;
+            var sourceRow = catalogDocument.Pages
+                .SelectMany(p => p.Items)
+                .First(i => (i.BindingKey is not null || i.ActionId is not null)
+                            && i.LabelKey == "row.fov");
+            var added = catalogDocument.AddItemFrom(targetPage.Id, sourceRow.Id);
+            added!.LabelText = "ADDED-ROW";
+            catalogDocument.Save(Path.Combine(catalogDir, "mfd-pages.json"));
+            var catalogEffective = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(catalogDir);
+            var addedSub = catalogEffective.First(p => p.Key == "page.display").Items
+                .First(i => i.LabelKey == "menu.mfdp.display.switches").SubPage!.Invoke();
+            Check("engine: mfd added row reuses binding from another page",
+                added is not null
+                && catalogDocument.Validate().Count == 0
+                && addedSub.Items.Any(i => i.Label == "ADDED-ROW"));
+        }
+        finally
+        {
+            Directory.Delete(catalogDir, true);
+        }
+
+        var customPageDir = Path.Combine(Path.GetTempPath(), "wthud-mfd-custompage-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(customPageDir);
+        try
+        {
+            var customDocument = WtHud.UI.Mfd.MfdPageDocumentAdapter.Export(WtHud.UI.Mfd.MfdPages.Build());
+            var newPage = customDocument.AddPage("CUSTOM PAGE");
+            var source = customDocument.Pages[0].Items.First(i => i.BindingKey is not null);
+            var newRow = customDocument.AddItemFrom(newPage.Id, source.Id);
+            newRow!.LabelText = "CUSTOM ROW";
+            customDocument.Save(Path.Combine(customPageDir, "mfd-pages.json"));
+            var customEffective = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(customPageDir);
+            var rendered = customEffective.FirstOrDefault(p => p.Key == newPage.Id);
+            Check("engine: mfd custom page renders from document",
+                rendered is not null
+                && rendered.TitleText == "CUSTOM PAGE"
+                && rendered.Items.Any(i => i.Label == "CUSTOM ROW")
+                && customDocument.Validate().Count == 0);
+            var removedPage = customDocument.RemovePage(newPage.Id);
+            Check("engine: mfd custom page can be removed", removedPage && customDocument.FindPage(newPage.Id) is null);
+        }
+        finally
+        {
+            Directory.Delete(customPageDir, true);
+        }
+
+        var bindingCatalog = WtHud.UI.Mfd.MfdBindingCatalogAdapter.Export(WtHud.UI.Mfd.MfdPages.Build());
+        var catalogRoundTrip = HudBindingCatalog.FromJson(bindingCatalog.ToJson());
+        Check("engine: mfd binding catalog exports and validates",
+            bindingCatalog.Entries.Count > 100
+            && bindingCatalog.Validate().Count == 0
+            && catalogRoundTrip is not null
+            && catalogRoundTrip.Entries.Count == bindingCatalog.Entries.Count
+            && bindingCatalog.Entries.Any(e => e.Kind == "Toggle" && e.BindingKey is not null));
+
+        Check("engine: mfd page validates against binding catalog",
+            pageDocument.Validate(bindingCatalog.KnownKeys).Count == 0);
+        var invalidPage = new HudPageDocument
+        {
+            Pages =
+            {
+                new HudPageRecord
+                {
+                    Id = "bad.page",
+                    TitleKey = "page.bad",
+                    MenuKey = "page.bad",
+                    MenuHintKey = "page.bad",
+                    Items =
+                    {
+                        new HudPageItemRecord { Id = "i1", LabelKey = "row.bad1", Kind = "Toggle" },
+                        new HudPageItemRecord { Id = "i2", LabelKey = "row.bad2", Kind = "Number", Step = 0 },
+                        new HudPageItemRecord { Id = "i3", LabelKey = "row.bad3", Kind = "Enum" },
+                        new HudPageItemRecord { Id = "i4", LabelKey = "row.bad4", Kind = "Action" },
+                        new HudPageItemRecord { Id = "i5", LabelKey = "row.bad5", Kind = "UnknownKind" },
+                    },
+                },
+            },
+        };
+        var invalidPageErrors = invalidPage.Validate();
+        Check("engine: mfd page validates kind parameters",
+            invalidPageErrors.Any(e => e.Contains("Toggle requires bindingKey", StringComparison.Ordinal))
+            && invalidPageErrors.Any(e => e.Contains("Number step", StringComparison.Ordinal))
+            && invalidPageErrors.Any(e => e.Contains("Enum requires choices", StringComparison.Ordinal))
+            && invalidPageErrors.Any(e => e.Contains("Action requires actionId", StringComparison.Ordinal))
+            && invalidPageErrors.Any(e => e.Contains("unknown kind", StringComparison.Ordinal)));
+        var unknownBindingPage = new HudPageDocument
+        {
+            Pages =
+            {
+                new HudPageRecord
+                {
+                    Id = "p", TitleKey = "t", MenuKey = "m", MenuHintKey = "h",
+                    Items =
+                    {
+                        new HudPageItemRecord
+                        {
+                            Id = "i", LabelKey = "row.x", Kind = "Toggle", BindingKey = "missing.binding",
+                        },
+                    },
+                },
+            },
+        };
+        Check("engine: mfd page validates binding references",
+            unknownBindingPage.Validate(new[] { "known.binding" })
+                .Any(e => e.Contains("unknown bindingKey", StringComparison.Ordinal)));
+
+        var catalogDoc = new HudPageDocument();
+        var catalogPage = catalogDoc.AddPage("CATALOG TARGET");
+        var toggleEntry = bindingCatalog.Entries.First(e => e.Kind == "Toggle" && e.BindingKey is not null);
+        var catalogAdded = catalogDoc.AddItemFromCatalog(catalogPage.Id, toggleEntry);
+        var invalidEntry = new HudBindingEntry
+        {
+            Key = "bad.toggle", PageId = "p", LabelKey = "row.bad", Kind = "Toggle", BindingKey = null,
+        };
+        Check("engine: add row from catalog enforces kind constraints",
+            catalogAdded is not null
+            && catalogDoc.Validate().Count == 0
+            && catalogDoc.AddItemFromCatalog(catalogPage.Id, invalidEntry) is null);
+
+        var stampDir = Path.Combine(Path.GetTempPath(), "wthud-mfd-stamp-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(stampDir);
+        try
+        {
+            var stampBefore = WtHud.UI.Mfd.MfdPageRenderer.GetStamp(stampDir);
+            var stampDoc = WtHud.UI.Mfd.MfdPageDocumentAdapter.Export(WtHud.UI.Mfd.MfdPages.Build());
+            stampDoc.Save(Path.Combine(stampDir, "mfd-pages.json"));
+            var stampAfter = WtHud.UI.Mfd.MfdPageRenderer.GetStamp(stampDir);
+            Thread.Sleep(20);
+            stampDoc.Pages[0].Items[0].LabelText = "CHANGED";
+            stampDoc.Save(Path.Combine(stampDir, "mfd-pages.json"));
+            var stampChanged = WtHud.UI.Mfd.MfdPageRenderer.GetStamp(stampDir);
+            Check("engine: mfd page document stamp detects changes",
+                stampBefore.All(c => c == '|') && stampAfter != stampBefore && stampChanged != stampAfter);
+        }
+        finally
+        {
+            Directory.Delete(stampDir, true);
+        }
+
+        var userDir = Path.Combine(Path.GetTempPath(), "wthud-mfd-userbind-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(userDir);
+        try
+        {
+            var userStore = new HudVariableStore();
+            userStore.SetValue("myFlag", HudValue.FromBool(false));
+            userStore.SetValue("count", HudValue.FromNumber(0));
+            userStore.Save(userDir);
+            var userDoc = new HudPageDocument();
+            var userPage = userDoc.AddPage("USER PAGE");
+            userPage.Items.Add(new HudPageItemRecord
+            {
+                Id = "user.toggle", LabelKey = "row.userToggle", LabelText = "User Toggle",
+                Kind = "Toggle", BindingKey = "user.flag",
+            });
+            userPage.Items.Add(new HudPageItemRecord
+            {
+                Id = "user.action", LabelKey = "row.userAction", LabelText = "Add One",
+                Kind = "Action", ActionId = "user.inc",
+            });
+            userDoc.Bindings.Add(new HudUserBindingRecord
+            {
+                Key = "user.flag", Variable = "myFlag", Kind = "Toggle",
+            });
+            userDoc.Actions.Add(new HudUserActionRecord
+            {
+                Key = "user.inc", Variable = "count", Kind = "Increment", Value = "1",
+            });
+            userDoc.Save(Path.Combine(userDir, "mfd-pages.json"));
+            var userEffective = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(userDir);
+            var renderedUserPage = userEffective.First(p => p.Key == userPage.Id);
+            var toggleItem = renderedUserPage.Items[0];
+            var actionItem = renderedUserPage.Items[1];
+            var before = toggleItem.GetBool!(new HudConfig());
+            toggleItem.SetBool!(new HudConfig(), true);
+            actionItem.Run!(new HudConfig());
+            var afterStore = HudVariableStore.Load(userDir);
+            Check("engine: mfd user binding/action writes variables",
+                userDoc.Validate().Count == 0
+                && !before
+                && afterStore.GetValue("myFlag").AsBool()
+                && Math.Abs(afterStore.GetValue("count").AsNumber() - 1) < 1e-9);
+        }
+        finally
+        {
+            Directory.Delete(userDir, true);
+        }
+
+        var exprDir = Path.Combine(Path.GetTempPath(), "wthud-mfd-exprbind-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(exprDir);
+        try
+        {
+            var exprStore = new HudVariableStore();
+            exprStore.SetValue("myFlag", HudValue.FromBool(false));
+            exprStore.SetValue("count", HudValue.FromNumber(5));
+            exprStore.Save(exprDir);
+            var exprDoc = new HudPageDocument();
+            var target = exprDoc.AddPage("TARGET");
+            var exprPage = exprDoc.AddPage("EXPR PAGE");
+            exprPage.Items.Add(new HudPageItemRecord
+            {
+                Id = "expr.inv", LabelKey = "row.inv", LabelText = "Invert", Kind = "Toggle",
+                BindingKey = "user.inv",
+            });
+            exprPage.Items.Add(new HudPageItemRecord
+            {
+                Id = "expr.read", LabelKey = "row.read", LabelText = "Read", Kind = "ReadOnly",
+                BindingKey = "user.read",
+            });
+            exprPage.Items.Add(new HudPageItemRecord
+            {
+                Id = "expr.set", LabelKey = "row.set", LabelText = "Set", Kind = "Action",
+                ActionId = "user.set",
+            });
+            exprPage.Items.Add(new HudPageItemRecord
+            {
+                Id = "expr.open", LabelKey = "row.open", LabelText = "Open", Kind = "Action",
+                ActionId = "user.open",
+            });
+            exprDoc.Bindings.Add(new HudUserBindingRecord
+            {
+                Key = "user.inv", Variable = "myFlag", Kind = "Toggle", Invert = true,
+                Condition = "count >= 3",
+            });
+            exprDoc.Bindings.Add(new HudUserBindingRecord
+            {
+                Key = "user.read", Kind = "ReadOnly", Expression = "count * 2",
+            });
+            exprDoc.Actions.Add(new HudUserActionRecord
+            {
+                Key = "user.set", Variable = "count", Kind = "Set", ValueExpression = "count + 2",
+            });
+            exprDoc.Actions.Add(new HudUserActionRecord
+            {
+                Key = "user.open", Kind = "OpenPage", Value = target.Id,
+            });
+            exprDoc.Actions.Add(new HudUserActionRecord
+            {
+                Key = "user.gated", Variable = "count", Kind = "Increment", Value = "100",
+                Condition = "count > 100",
+            });
+            exprDoc.Save(Path.Combine(exprDir, "mfd-pages.json"));
+            var exprEffective = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(exprDir);
+            var exprPageEff = exprEffective.First(p => p.Key == exprPage.Id);
+            var invItem = exprPageEff.Items[0];
+            var readItem = exprPageEff.Items[1];
+            var setItem = exprPageEff.Items[2];
+            var openItem = exprPageEff.Items[3];
+            Check("engine: binding expression supports invert/condition/readonly",
+                exprDoc.Validate().Count == 0
+                && invItem.GetBool!(new HudConfig())
+                && invItem.IsEnabled(new HudConfig())
+                && readItem.GetText!(new HudConfig()) == "10");
+            setItem.Run!(new HudConfig());
+            var afterSet = HudVariableStore.Load(exprDir).GetValue("count").AsNumber();
+            var opened = openItem.SubPage?.Invoke();
+            Check("engine: action expression and open-page work",
+                Math.Abs(afterSet - 7) < 1e-9 && opened is not null && opened.Key == target.Id);
+            var badActionDoc = new HudPageDocument();
+            badActionDoc.Actions.Add(new HudUserActionRecord
+            {
+                Key = "cmd.bad", Kind = "Command", Value = "evil.exec",
+            });
+            Check("engine: command action whitelist rejects unknown command",
+                badActionDoc.Validate().Any(e => e.Contains("unsupported command", StringComparison.Ordinal)));
+        }
+        finally
+        {
+            Directory.Delete(exprDir, true);
+        }
+
+        var pageRegistry = WtHud.UI.Mfd.MfdPageRegistry.Build(WtHud.UI.Mfd.MfdPages.Build());
+        var unresolved = pageDocument.Pages
+            .SelectMany(page => page.Items)
+            .Where(item => item.BindingKey is not null || item.ActionId is not null)
+            .Count(item => !pageRegistry.TryGetItem(item.Id, out _));
+        Check("engine: mfd page ids resolve through registry",
+            unresolved == 0
+            && pageRegistry.SubPageCount >= 14
+            && pageRegistry.ItemCount >= pageDocument.Pages.Sum(p => p.Items.Count));
+
+        var effectiveFull = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(
+            Path.Combine(Path.GetTempPath(), "wthud-mfd-full-" + Guid.NewGuid().ToString("N")));
+        var funcPage = effectiveFull.FirstOrDefault(p => p.Key == "page.functions");
+        var docInboxPage = funcPage?.Items.FirstOrDefault(i => i.LabelKey == "menu.mfdp.functions.dlinbox")?.SubPage?.Invoke();
+        var cfgPage = funcPage?.Items.FirstOrDefault(i => i.LabelKey == "menu.mfdp.functions.dlcfg")?.SubPage?.Invoke();
+        Check("engine: mfd runtime pages come from the full document including dynamic subpages",
+            effectiveFull.Count == WtHud.UI.Mfd.MfdOfficialLayout.TopLevelCount
+            && cfgPage is not null && cfgPage.Items.Any(i => i.LabelKey == "row.cfgBroadcast")
+            && docInboxPage is not null && docInboxPage.Items.Count > 0
+            && WtHud.UI.Mfd.MfdDocumentService.OfficialDocument().Pages.Any(p => p.BuilderKey == "datalink.conn.row.cfgMenu.6.sub.row.cfgInbox.1.sub"));
+        var partialDir = Path.Combine(Path.GetTempPath(), "wthud-mfd-partial-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(partialDir);
+        try
+        {
+            var partialDoc = WtHud.UI.Mfd.MfdPageDocumentAdapter.Export(WtHud.UI.Mfd.MfdPages.Build());
+            partialDoc.Pages.RemoveAll(p => !string.IsNullOrEmpty(p.ParentTitleKey) || !string.IsNullOrEmpty(p.BuilderKey));
+            partialDoc.Save(Path.Combine(partialDir, "mfd-pages.json"));
+            var partialEffective = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(partialDir);
+            var migratedDoc = HudPageDocument.Load(Path.Combine(partialDir, "mfd-pages.json"));
+            var migratedInbox = partialEffective.FirstOrDefault(p => p.Key == "page.functions")?.Items
+                .FirstOrDefault(i => i.LabelKey == "menu.mfdp.functions.dlinbox")?.SubPage?.Invoke();
+            Check("engine: old partial mfd document migrates to full document with subpages",
+                migratedDoc is not null && migratedDoc.Pages.Count >= 20
+                && WtHud.UI.Mfd.MfdOfficialLayout.IsNewLayout(migratedDoc)
+                && migratedDoc.Pages.Any(p => p.BuilderKey == "datalink.conn.row.cfgMenu.6.sub.row.cfgInbox.1.sub")
+                && partialEffective.Count == WtHud.UI.Mfd.MfdOfficialLayout.TopLevelCount
+                && migratedInbox is not null);
+        }
+        finally
+        {
+            Directory.Delete(partialDir, true);
+        }
+        var pageRoundTrip = HudPageDocument.FromJson(pageDocument.ToJson());
+        Check("engine: mfd page document round-trip",
+            pageRoundTrip is { SchemaVersion: 1 }
+            && pageRoundTrip.Pages.Count == pageDocument.Pages.Count
+            && pageRoundTrip.Pages[0].Items.Count == pageDocument.Pages[0].Items.Count);
+
+        var variableStore = new HudVariableStore();
+        variableStore.SetValue("myGain", HudValue.FromNumber(2.5));
+        variableStore.SetValue("showExtra", HudValue.FromBool(true));
+        var variableRoundTrip = HudVariableStore.FromJson(variableStore.ToJson());
+        Check("engine: user variable store round-trip",
+            variableRoundTrip is not null
+            && Math.Abs(variableRoundTrip.GetValue("myGain").AsNumber() - 2.5) < 1e-9
+            && variableRoundTrip.GetValue("showExtra").AsBool()
+            && variableStore.Validate().Count == 0);
+        // Remarks are personal/local only: data variable notes live in hud-bus-remarks.json and
+        // must never leak into hud-variables.json or the portable project extras.
+        var dataRemarkDir = Path.Combine(busTemp, "data-remark-local-check");
+        Directory.CreateDirectory(dataRemarkDir);
+        var localVarStore = new HudVariableStore();
+        localVarStore.SetValue("terrain_map", HudValue.FromText("auto"));
+        localVarStore.Save(dataRemarkDir);
+        var varJsonBefore = File.ReadAllText(Path.Combine(dataRemarkDir, HudVariableStore.FileName));
+        var remarkExtrasBefore = HudProjectStore.CollectExtraFiles(dataRemarkDir);
+        HudControlBus.SetVariableRemark("terrain_map", "地形图备注（个人）", dataRemarkDir);
+        var varJsonAfter = File.ReadAllText(Path.Combine(dataRemarkDir, HudVariableStore.FileName));
+        var remarkExtrasAfter = HudProjectStore.CollectExtraFiles(dataRemarkDir);
+        Check("data variable remarks: local-only — never in hud-variables.json or package extras",
+            varJsonBefore == varJsonAfter && !varJsonAfter.Contains("个人")
+            && !remarkExtrasBefore.ContainsKey(HudControlBus.RemarksFileName)
+            && !remarkExtrasAfter.ContainsKey(HudControlBus.RemarksFileName)
+            && HudControlBus.LoadRemarks(dataRemarkDir, persist: false).TryGetValue("terrain_map", out var localRemarkText)
+            && localRemarkText == "地形图备注（个人）"
+            && HudControlBus.RemarkFor("terrain_map", dataRemarkDir) == "地形图备注（个人）");
+        var variableEval = new HudEvalContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Variables = variableStore.Merge(WtHud.Customization.HudClockVariables.Create()),
+        };
+        var variableUnit = new HudUnit
+        {
+            Id = "expr.variable",
+            Source = "selftest.variable",
+            Primitive = HudUnitPrimitive.Text,
+            Text = "--",
+            Data = { ["textExpression"] = HudValue.FromText("myGain * 2") },
+        };
+        var variablePrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { variableUnit }, new HudPresentationContext
+        {
+            WidthPx = 1000,
+            HeightPx = 600,
+            PxPerDeg = 10,
+            Eval = variableEval,
+        }, variablePrims);
+        Check("engine: unit expression reads user variable",
+            variablePrims.Count == 1 && variablePrims[0].Text == "5");
+        var coloredUnit = new HudUnit
+        {
+            Id = "color.unit", Source = "selftest.color", Primitive = HudUnitPrimitive.Text,
+            Text = "C", Visible = true, Color = new HudColor(255, 0, 0),
+            StyleId = "style.test", AnimationId = "anim.test",
+        };
+        var coloredDoc = HudUnitDocument.FromUnits(new[] { coloredUnit });
+        var coloredDocRound = HudUnitDocument.FromJson(coloredDoc.ToJson());
+        Check("engine: unit color/style/animation round-trip",
+            coloredDocRound is not null
+            && coloredDocRound.Units[0].Color == "#FF0000"
+            && coloredDocRound.Units[0].StyleId == "style.test"
+            && coloredDocRound.Units[0].AnimationId == "anim.test"
+            && coloredDocRound.ToUnits()[0].Color is { R: 255, G: 0, B: 0 });
+        var badColorDoc = HudUnitDocument.FromUnits(new[]
+        {
+            new HudUnit
+            {
+                Id = "bad.color", Source = "selftest.color", Primitive = HudUnitPrimitive.Text,
+                Color = new HudColor(1, 2, 3),
+            },
+        });
+        badColorDoc.Units[0].Color = "#XYZ";
+        Check("engine: invalid unit color is rejected",
+            badColorDoc.Validate().Any(e => e.Contains("invalid color", StringComparison.Ordinal)));
+        var forbiddenFields = new[] { "enemy", "enemyPos", "target", "targetLock", "contact", "friendly", "hostile" };
+        Check("boundary: enemy position/target fields are not expression fields",
+            forbiddenFields.All(f => !WtHud.Customization.HudFields.Names.Contains(f, StringComparer.OrdinalIgnoreCase))
+            && forbiddenFields.All(f => !WtHud.Customization.HudClockVariables.Contains(f)));
+
+        var variableDocument = HudUnitDocument.FromUnits(new[]
+        {
+            new HudUnit
+            {
+                Id = "var.doc", Source = "selftest.var", Primitive = HudUnitPrimitive.Text,
+                Data = { ["textExpression"] = HudValue.FromText("myGain * 2") },
+            },
+        });
+        Check("engine: unit document validates user variables",
+            variableDocument.Validate().Count > 0
+            && variableDocument.Validate(new[] { "myGain" }).Count == 0);
+
+        var badVariableStore = new HudVariableStore();
+        badVariableStore.SetValue("ias", HudValue.FromNumber(1));
+        badVariableStore.SetValue("bad name", HudValue.FromText("x"));
+        Check("engine: variable validation rejects shadow/invalid names",
+            badVariableStore.Validate().Any(e => e.Contains("shadows", StringComparison.Ordinal))
+            && badVariableStore.Validate().Any(e => e.Contains("invalid variable name", StringComparison.Ordinal)));
+
+        var packageDir = Path.Combine(Path.GetTempPath(), "wthud-custom-packages-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(packageDir);
+        try
+        {
+            HudUnitDocument.FromUnits(new[]
+            {
+                new HudUnit { Id = "pkg.legacy", Source = "pkg", Primitive = HudUnitPrimitive.Text, Text = "LEGACY" },
+            }).Save(Path.Combine(packageDir, "hud-units.json"));
+            HudUnitDocument.FromUnits(new[]
+            {
+                new HudUnit { Id = "pkg.a", Source = "pkg", Primitive = HudUnitPrimitive.Text, Text = "A" },
+            }).Save(Path.Combine(packageDir, "a.json"));
+            HudUnitDocument.FromUnits(new[]
+            {
+                new HudUnit { Id = "pkg.b", Source = "pkg", Primitive = HudUnitPrimitive.Text, Text = "B" },
+            }).Save(Path.Combine(packageDir, "b.json"));
+            var packageFeatures = new HudFeatureFile();
+            packageFeatures.Set("custom", true);
+            packageFeatures.CustomFeatures.Add(new HudCustomFeatureRecord
+            {
+                Id = "a", Name = "A", File = "a.json", Enabled = true,
+            });
+            packageFeatures.CustomFeatures.Add(new HudCustomFeatureRecord
+            {
+                Id = "b", Name = "B", File = "b.json", Enabled = true,
+            });
+            packageFeatures.CustomFeatures.Add(new HudCustomFeatureRecord
+            {
+                Id = "escape", Name = "Escape", File = "../outside.json", Enabled = true,
+            });
+            packageFeatures.CustomFeatures.Add(new HudCustomFeatureRecord
+            {
+                Id = "disabled", Name = "Disabled", File = "missing.json", Enabled = false,
+            });
+            var packages = HudCustomFeatureLoader.Load(packageFeatures, packageDir, out var packageErrors);
+            var packageUnits = HudCustomFeatureLoader.Units(packages);
+            Check("engine: multiple custom feature packages load",
+                packages.Count == 3
+                && packageUnits.Count == 3
+                && packageUnits.Any(u => u.Text == "LEGACY")
+                && packageUnits.Any(u => u.Text == "A")
+                && packageUnits.Any(u => u.Text == "B")
+                && packageErrors.Any(e => e.Contains("escapes", StringComparison.OrdinalIgnoreCase)));
+        }
+        finally
+        {
+            Directory.Delete(packageDir, true);
+        }
+
+        // Project identity survives the editor-model bridge; target text overrides are literal.
+        var nameDir = Path.Combine(Path.GetTempPath(), "wthud-name-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(nameDir);
+        try
+        {
+            var namedSet = new HudCustomizationSet
+            {
+                Layout = HudDefaults.CreateLayout(),
+                Text = HudDefaults.CreateText(),
+                Theme = HudDefaults.CreateTheme(),
+                Color = new HudColorFile { Themes = HudDefaults.CreateTheme().Themes },
+                BaseDirectory = nameDir,
+                ProjectMode = true,
+                UiScale = 0.65,
+                LayoutName = "我的HUD",
+                LayoutDescription = "bridge identity",
+            };
+            var namedProject = HudProjectBridge.ProjectFromSet(namedSet);
+            var namedBack = HudProjectBridge.ToLegacySet(namedProject, nameDir);
+            Check("engine: layout name/description survive bridge roundtrip",
+                namedProject.Layout.Name == "我的HUD"
+                && namedProject.Layout.Description == "bridge identity"
+                && namedBack.LayoutName == "我的HUD"
+                && namedBack.LayoutDescription == "bridge identity"
+                && namedBack.UiScale == 0.65);
+        }
+        finally
+        {
+            Directory.Delete(nameDir, true);
+        }
+
+        // A portable package carries engine extras (MFD, variables, units, features) with its three parts.
+        var bundleDir = Path.Combine(Path.GetTempPath(), "wthud-bundle-" + Guid.NewGuid().ToString("N"));
+        var bundleOut = Path.Combine(Path.GetTempPath(), "wthud-bundle-out-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(bundleDir);
+        Directory.CreateDirectory(bundleOut);
+        try
+        {
+            var bundleSet = new HudCustomizationSet
+            {
+                Layout = HudDefaults.CreateLayout(),
+                Text = HudDefaults.CreateText(),
+                Theme = HudDefaults.CreateTheme(),
+                Color = new HudColorFile { Themes = HudDefaults.CreateTheme().Themes },
+                BaseDirectory = bundleDir,
+                ProjectMode = true,
+            };
+            var bundleProject = HudProjectBridge.ProjectFromSet(bundleSet);
+            bundleProject.Name = "bundle";
+            bundleProject.Description = "bundle desc";
+            var bundleFeatures = new HudFeatureFile();
+            bundleFeatures.Set("custom", true);
+            bundleFeatures.CustomFeatures.Add(new HudCustomFeatureRecord { Id = "my", Name = "My", File = "my-feature.json", Enabled = true });
+            File.WriteAllText(Path.Combine(bundleDir, "hud-features.json"), bundleFeatures.ToJson());
+            File.WriteAllText(Path.Combine(bundleDir, "my-feature.json"), "{\"units\":[]}");
+            var variableDoc = new HudVariableStore();
+            variableDoc.SetValue("myGain", HudValue.FromNumber(2));
+            variableDoc.Save(bundleDir);
+            File.WriteAllText(Path.Combine(bundleDir, "mfd-pages.json"), "{\"schemaVersion\":1,\"pages\":[]}");
+            File.WriteAllText(Path.Combine(bundleDir, "mfd-catalog.json"), "{\"bindings\":[]}");
+            bundleProject.ExtraFiles = HudProjectStore.CollectExtraFiles(bundleDir);
+            var bundlePackagePath = Path.Combine(bundleOut, "bundle.wthudpkg");
+            HudProjectStore.SavePackage(bundleProject, bundlePackagePath);
+            var loadedBundle = HudProjectStore.LoadPackage(bundlePackagePath);
+            var writtenExtras = HudProjectStore.WriteExtraFiles(bundleOut, loadedBundle.ExtraFiles);
+            Check("engine: package carries MFD/variables/units/features extras",
+                loadedBundle.Name == "bundle"
+                && loadedBundle.Description == "bundle desc"
+                && loadedBundle.ExtraFiles.ContainsKey("hud-features.json")
+                && loadedBundle.ExtraFiles.ContainsKey("hud-variables.json")
+                && loadedBundle.ExtraFiles.ContainsKey("my-feature.json")
+                && loadedBundle.ExtraFiles.ContainsKey("mfd-pages.json")
+                && loadedBundle.ExtraFiles.ContainsKey("mfd-catalog.json")
+                && writtenExtras.Count == loadedBundle.ExtraFiles.Count
+                && File.Exists(Path.Combine(bundleOut, "my-feature.json")));
+        }
+        finally
+        {
+            try { Directory.Delete(bundleDir, true); } catch { }
+            try { Directory.Delete(bundleOut, true); } catch { }
+        }
+
+        // Target unit text overrides: literal override wins over textExpression; no override keeps old behavior.
+        var textUnit = new HudUnit
+        {
+            Id = "unit.label",
+            Source = "unit",
+            Role = HudUnitRole.Readout,
+            Primitive = HudUnitPrimitive.Text,
+            Text = "FALLBACK",
+        };
+        textUnit.Data["textExpression"] = HudValue.FromText("\"IAS\"");
+        var textContext = new HudPresentationContext
+        {
+            Eval = new HudEvalContext { Snapshot = new TelemetrySnapshot() },
+            TextOverrides = new Dictionary<string, string>(StringComparer.Ordinal) { ["unit.label"] = "SPD" },
+        };
+        var overridePrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { textUnit }, textContext, overridePrims);
+        var originalPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { textUnit }, new HudPresentationContext
+        {
+            Eval = new HudEvalContext { Snapshot = new TelemetrySnapshot() },
+        }, originalPrims);
+        Check("engine: literal unit text override wins over textExpression",
+            overridePrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "SPD")
+            && originalPrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "IAS"));
+
+        // Migrated old-layout engine features must animate with the aim blend (not only legacy geometry).
+        var aimCal = new HudCalibration { VerticalFovDeg = 45 };
+        var aimSnap = new TelemetrySnapshot { Valid = true, IasKmh = 900, AltM = 3000, HeadingDeg = 120 };
+        var aimCfg = new HudConfig();
+        var aimOff = new HudOptions { ZoomBlend = 0 };
+        var aimOn = new HudOptions { ZoomBlend = 1 };
+        static double AxisY(List<HudPrim> prims, string slot) =>
+            prims.First(p => p.SlotId == slot).Points[0].Y;
+        static double AxisX(List<HudPrim> prims, string slot) =>
+            prims.First(p => p.SlotId == slot).Points[0].X;
+        var headOff = BuildEngineHeadingPrims(aimOff, aimSnap, aimCal, aimCfg, 1280, 720, 16);
+        var headOn = BuildEngineHeadingPrims(aimOn, aimSnap, aimCal, aimCfg, 1280, 720, 16);
+        var tapeOff = BuildEngineTapePrims(aimOff, aimSnap, aimCal, aimCfg, 1280, 720, 16);
+        var tapeOn = BuildEngineTapePrims(aimOn, aimSnap, aimCal, aimCfg, 1280, 720, 16);
+        var dataOff = BuildEngineDataBlockPrims(aimOff, aimSnap, aimCal, aimCfg, 1280, 720, 16);
+        var dataOn = BuildEngineDataBlockPrims(aimOn, aimSnap, aimCal, aimCfg, 1280, 720, 16);
+        Check("engine: old-layout aim animation moves heading, tapes and data block",
+            Math.Abs((AxisY(headOff, "engine.heading.axis") - AxisY(headOn, "engine.heading.axis")) - 112.0) < 2.0
+            && AxisX(tapeOff, "engine.speed.axis") - AxisX(tapeOn, "engine.speed.axis") > 100.0
+            && AxisY(dataOn, "engine.dataBlock.g.label") - AxisY(dataOff, "engine.dataBlock.g.label") > 25.0);
+
+        // Curved primitives: Arc (free arc + glow) and ArcTape (arc + ticks + labels + glow/caret).
+        var arcCtx = new HudPresentationContext { WidthPx = 1280, HeightPx = 720, PxPerDeg = 16, LineWidth = 1.0, FontSize = 14 };
+        var arcUnit = new HudUnit
+        {
+            Id = "selftest.arc", Source = "selftest.arc", Primitive = HudUnitPrimitive.Arc,
+            Color = new HudColor(174, 248, 241, 216),
+            Placement = new HudUnitPlacement { Anchor = HudAnchor.Center, OffsetXDeg = 10, OffsetYDeg = -5 },
+            Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["radiusDeg"] = HudValue.FromNumber(10), ["startAngle"] = HudValue.FromNumber(-90),
+                ["sweepAngle"] = HudValue.FromNumber(120), ["lineWidth"] = HudValue.FromNumber(2),
+                ["glow"] = HudValue.FromBool(true), ["glowWidth"] = HudValue.FromNumber(4), ["glowAlpha"] = HudValue.FromNumber(0.18),
+            },
+        };
+        var arcPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { arcUnit }, arcCtx, arcPrims);
+        var arcMain = arcPrims.FirstOrDefault(p => p.Kind == HudPrimKind.Arc && p.Color.A == 216);
+        Check("curves: Arc primitive emits radius/angles and glow halo",
+            arcMain is not null && Math.Abs(arcMain.Radius - 160) < 0.01 && Math.Abs(arcMain.StartDeg + 90) < 0.01
+            && Math.Abs(arcMain.SweepDeg - 120) < 0.01
+            && arcPrims.Any(p => p.Kind == HudPrimKind.Arc && p.Width > arcMain.Width && p.Color.A < 216));
+
+        var arcTapeUnit = new HudUnit
+        {
+            Id = "selftest.arctape", Source = "selftest.arctape", Primitive = HudUnitPrimitive.ArcTape,
+            Color = new HudColor(174, 248, 241, 216),
+            Placement = new HudUnitPlacement { Anchor = HudAnchor.Center, OffsetYDeg = 28 },
+            Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["radiusDeg"] = HudValue.FromNumber(46), ["centerAngleDeg"] = HudValue.FromNumber(-90),
+                ["sweepAngleDeg"] = HudValue.FromNumber(56), ["anglePerUnitDeg"] = HudValue.FromNumber(3.5),
+                ["anglePower"] = HudValue.FromNumber(0.72), ["value"] = HudValue.FromNumber(21),
+                ["wrap"] = HudValue.FromNumber(36), ["tickStep"] = HudValue.FromNumber(0.25),
+                ["labelStep"] = HudValue.FromNumber(3), ["majorTickStep"] = HudValue.FromNumber(3),
+                ["tickLenDeg"] = HudValue.FromNumber(0.55), ["majorTickLenDeg"] = HudValue.FromNumber(1.1),
+                ["tickDirection"] = HudValue.FromNumber(-1), ["labelDirection"] = HudValue.FromNumber(1),
+                ["labelGapDeg"] = HudValue.FromNumber(0.9), ["fontScale"] = HudValue.FromNumber(1.15),
+                ["lineWidth"] = HudValue.FromNumber(2.4), ["tickLineWidth"] = HudValue.FromNumber(1.5),
+                ["showArc"] = HudValue.FromBool(false), ["showValue"] = HudValue.FromBool(false),
+                ["showCenterMarker"] = HudValue.FromBool(true), ["centerMarkerDirection"] = HudValue.FromNumber(-1),
+                ["centerMarkerGapDeg"] = HudValue.FromNumber(0.3), ["fadeEnds"] = HudValue.FromNumber(0.65),
+                ["glow"] = HudValue.FromBool(true), ["glowWidth"] = HudValue.FromNumber(4.2), ["glowAlpha"] = HudValue.FromNumber(0.18),
+            },
+        };
+        var arcTapePrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { arcTapeUnit }, arcCtx, arcTapePrims);
+        var labelTexts = arcTapePrims.Where(p => p.Kind == HudPrimKind.Text).Select(p => p.Text).ToHashSet();
+        Check("curves: ArcTape emits ticks, labels 15..27, inward caret and no spine",
+            new[] { "15", "18", "21", "24", "27" }.All(labelTexts.Contains)
+            && arcTapePrims.Count(p => p.Kind == HudPrimKind.Line) >= 20
+            && arcTapePrims.Any(p => p.Kind == HudPrimKind.Polyline && !p.Closed)
+            && !arcTapePrims.Any(p => p.Kind == HudPrimKind.Arc && p.Color.A == 216)
+            && arcTapePrims.Where(p => p.Kind == HudPrimKind.Line).Any(p => p.Width > 2.4));
+
+        var speedUnit = new HudUnit
+        {
+            Id = "selftest.speedarc", Source = "selftest.speedarc", Primitive = HudUnitPrimitive.ArcTape,
+            Color = new HudColor(174, 248, 241, 216),
+            Placement = new HudUnitPlacement { Anchor = HudAnchor.Center, OffsetXDeg = 23, OffsetYDeg = 0.4 },
+            Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["radiusDeg"] = HudValue.FromNumber(45.6), ["centerAngleDeg"] = HudValue.FromNumber(180),
+                ["sweepAngleDeg"] = HudValue.FromNumber(40), ["anglePerUnitDeg"] = HudValue.FromNumber(0.8),
+                ["value"] = HudValue.FromNumber(912), ["tickStep"] = HudValue.FromNumber(1),
+                ["labelStep"] = HudValue.FromNumber(10), ["majorTickStep"] = HudValue.FromNumber(10),
+                ["tickDirection"] = HudValue.FromNumber(-1), ["labelDirection"] = HudValue.FromNumber(1),
+                ["valueDirection"] = HudValue.FromNumber(1), ["valueGapDeg"] = HudValue.FromNumber(3.2),
+                ["showValue"] = HudValue.FromBool(true), ["valueBox"] = HudValue.FromBool(true),
+                ["lineWidth"] = HudValue.FromNumber(2.4), ["tickLineWidth"] = HudValue.FromNumber(1.5),
+            },
+        };
+        var speedPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { speedUnit }, arcCtx, speedPrims);
+        Check("curves: ArcTape value box and inward ticks on side arc",
+            speedPrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "912")
+            && speedPrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "900")
+            && speedPrims.Any(p => p.Kind == HudPrimKind.Polyline && p.Closed)
+            && speedPrims.Where(p => p.Kind == HudPrimKind.Line).All(p => Math.Abs(p.Width - 1.5) < 0.01));
+
+        // Upright pseudo-3D ring tape: angle convention, signed visible range, depth→X deflection
+        // and the editor template↔project round-trip.
+        var ringSpecBase = new HudRingTapeSpec
+        {
+            CenterX = 640, CenterY = 360, RadiusPx = 160, DeflectionPx = 40,
+            VisibleStartDeg = 0, VisibleEndDeg = 360, CurrentAngleDeg = 30,
+            Value = 0, Wrap = 360, TickStep = 10, LabelStep = 30, MajorTickStep = 30,
+            Glow = false, TickLineWidth = 1.2, LineWidth = 1.6, FontSize = 14, ValueFontSize = 18,
+        };
+        var ringMain = new List<HudPrim>();
+        HudDraw.RingTape(ringMain, ringSpecBase);
+        var ringSpine = ringMain.Where(p => p.SlotId.EndsWith(".spine", StringComparison.Ordinal)).ToList();
+        static (double MinX, double MaxX, double MinY, double MaxY) Bounds(IEnumerable<HudPrim> prims)
+        {
+            var pts = prims.SelectMany(p => p.Points).ToList();
+            return (pts.Min(p => p.X), pts.Max(p => p.X), pts.Min(p => p.Y), pts.Max(p => p.Y));
+        }
+        var ringBounds = Bounds(ringSpine);
+        var ringValueBox = ringMain.FirstOrDefault(p => p.Kind == HudPrimKind.Polyline && p.SlotId.EndsWith(".valuebox", StringComparison.Ordinal));
+        var ringValueText = ringMain.FirstOrDefault(p => p.Kind == HudPrimKind.Text && p.SlotId.EndsWith(".value", StringComparison.Ordinal));
+        Check("ringTape: full ring projects deflection span and current value at 30°",
+            ringSpine.Count > 20
+            && Math.Abs((ringBounds.MaxX - ringBounds.MinX) - 40) < 0.6
+            && Math.Abs(ringBounds.MinY - 200) < 1.0 && Math.Abs(ringBounds.MaxY - 520) < 1.0
+            && ringValueBox is not null && ringValueText?.Text == "0"
+            && ringValueBox.Points.Average(p => p.X) > 640 + 10
+            && ringValueBox.Points.Average(p => p.Y) < 360 - 40);
+
+        var ringFlat = new List<HudPrim>();
+        HudDraw.RingTape(ringFlat, new HudRingTapeSpec
+        {
+            CenterX = 640, CenterY = 360, RadiusPx = 100, DeflectionPx = 0,
+            CurrentAngleDeg = 30, Value = 0, Wrap = 360, Glow = false, ShowValue = false,
+        });
+        var flatBounds = Bounds(ringFlat.Where(p => p.SlotId.EndsWith(".spine", StringComparison.Ordinal)));
+        Check("ringTape: deflection 0 is upright edge-on (vertical line)",
+            Math.Abs(flatBounds.MaxX - flatBounds.MinX) < 0.01 && Math.Abs(flatBounds.MaxX - 640) < 0.01
+            && flatBounds.MaxY - flatBounds.MinY > 199);
+
+        var ringBackHalf = new List<HudPrim>();
+        HudDraw.RingTape(ringBackHalf, new HudRingTapeSpec
+        {
+            CenterX = 640, CenterY = 360, RadiusPx = 160, DeflectionPx = 40,
+            VisibleStartDeg = 270, VisibleEndDeg = 90, Glow = false, ShowValue = false,
+        });
+        var backSpine = ringBackHalf.Where(p => p.SlotId.EndsWith(".spine", StringComparison.Ordinal)).ToList();
+        var backBounds = Bounds(backSpine);
+        var ringLongBack = new List<HudPrim>();
+        HudDraw.RingTape(ringLongBack, new HudRingTapeSpec
+        {
+            CenterX = 640, CenterY = 360, RadiusPx = 160, DeflectionPx = 40,
+            VisibleStartDeg = 300, VisibleEndDeg = 60, Glow = false, ShowValue = false,
+        });
+        var longBackBounds = Bounds(ringLongBack.Where(p => p.SlotId.EndsWith(".spine", StringComparison.Ordinal)));
+        Check("ringTape: start > end draws the long/back arc (270→90; 300→60)",
+            backBounds.MinX < 640 - 15 && backBounds.MaxX < 640 + 0.1
+            && backBounds.MinY < 205 && backBounds.MaxY > 515
+            && Math.Abs((longBackBounds.MaxX - 640) - 10) < 0.8
+            && longBackBounds.MinX < 640 - 15
+            && longBackBounds.MinY < 205 && longBackBounds.MaxY > 515);
+
+        var ringLabels = ringMain.Where(p => p.SlotId.EndsWith(".label", StringComparison.Ordinal)).Select(p => p.Text).ToHashSet();
+        Check("ringTape: labels around ring, current label hidden, value text present",
+            ringLabels.Contains("90") && ringLabels.Contains("270") && !ringLabels.Contains("0")
+            && ringMain.Any(p => p.SlotId.EndsWith(".value", StringComparison.Ordinal) && p.Text == "0"));
+
+        var ringTicks = ringMain.Where(p => p.SlotId.EndsWith(".tick", StringComparison.Ordinal)).ToList();
+        var radialTicks = new List<HudPrim>();
+        HudDraw.RingTape(radialTicks, new HudRingTapeSpec
+        {
+            CenterX = 640, CenterY = 360, RadiusPx = 160, DeflectionPx = 64,
+            TickHorizontal = false, ValueAngleDeg = 180, Glow = false,
+        });
+        Check("ringTape: preset ticks are horizontal (not rotated with the ring); radial remains optional",
+            ringTicks.Count > 20
+            && ringTicks.All(p => p.Points.Count == 2 && Math.Abs(p.Points[0].Y - p.Points[1].Y) < 0.01
+                                 && Math.Abs(p.Points[1].X - p.Points[0].X) > 2)
+            && radialTicks.Where(p => p.SlotId.EndsWith(".tick", StringComparison.Ordinal))
+                .Any(p => Math.Abs(p.Points[0].Y - p.Points[1].Y) > 2));
+
+        var leftBoxSpec = new HudRingTapeSpec
+        {
+            CenterX = 640, CenterY = 360, RadiusPx = 160, DeflectionPx = 64,
+            CurrentAngleDeg = 30, ValueAngleDeg = 180, Value = 123,
+            Glow = false, ShowSpine = false, ShowTicks = false, ShowLabels = false,
+            ValueFontSize = 18,
+        };
+        var leftBoxPrims = new List<HudPrim>();
+        HudDraw.RingTape(leftBoxPrims, leftBoxSpec);
+        var leftValueBox = leftBoxPrims.FirstOrDefault(p => p.SlotId.EndsWith(".valuebox", StringComparison.Ordinal));
+        var leftValueText = leftBoxPrims.FirstOrDefault(p => p.Kind == HudPrimKind.Text && p.SlotId.EndsWith(".value", StringComparison.Ordinal));
+        Check("ringTape: fixed value box at 180° sits at far-left of ring, full size/alpha",
+            leftValueBox is not null && leftValueText is not null && leftValueText.Text == "123"
+            && leftValueBox.Points.Average(p => p.X) < 640 - 32 - 10
+            && Math.Abs((leftValueBox.Points.Min(p => p.Y) + leftValueBox.Points.Max(p => p.Y)) * 0.5 - 360) < 1.0
+            && Math.Abs(leftValueText.FontSize - 18) < 0.01
+            && leftValueText.Color.A == leftBoxSpec.Color.A);
+        var shiftedPrims = new List<HudPrim>();
+        HudDraw.RingTape(shiftedPrims, new HudRingTapeSpec
+        {
+            CenterX = 640, CenterY = 360, RadiusPx = 160, DeflectionPx = 64,
+            CurrentAngleDeg = 30, ValueAngleDeg = 180, Value = 123,
+            ValueOffsetXPx = -10, ValueOffsetYPx = 15,
+            Glow = false, ShowSpine = false, ShowTicks = false, ShowLabels = false,
+        });
+        var shiftedText = shiftedPrims.First(p => p.Kind == HudPrimKind.Text);
+        Check("ringTape: value box position is editable via angle + X/Y pixel offsets",
+            leftValueText is not null && Math.Abs((shiftedText.Points[0].X - leftValueText.Points[0].X) + 10) < 0.01
+            && Math.Abs((shiftedText.Points[0].Y - leftValueText.Points[0].Y) - 15) < 0.01);
+
+        HudUnit RollRingUnit(string rotation) => new()
+        {
+            Id = "selftest.rollring", Source = "selftest.rollring", Primitive = HudUnitPrimitive.RingTape,
+            Color = new HudColor(240, 240, 240, 255),
+            Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["radiusDeg"] = HudValue.FromNumber(10), ["deflectionPx"] = HudValue.FromNumber(40),
+                ["visibleStartDeg"] = HudValue.FromNumber(0), ["visibleEndDeg"] = HudValue.FromNumber(360),
+                ["currentAngleDeg"] = HudValue.FromNumber(30), ["valueAngleDeg"] = HudValue.FromNumber(180),
+                ["value"] = HudValue.FromNumber(123), ["rotationExpression"] = HudValue.FromText(rotation),
+                ["showSpine"] = HudValue.FromBool(false), ["showTicks"] = HudValue.FromBool(false),
+                ["showLabels"] = HudValue.FromBool(false), ["showValue"] = HudValue.FromBool(true),
+                ["glow"] = HudValue.FromBool(false), ["perspective"] = HudValue.FromNumber(0), ["farFade"] = HudValue.FromNumber(0),
+            },
+        };
+        var rollRingCtx = new HudPresentationContext
+        {
+            WidthPx = 1280, HeightPx = 720, PxPerDeg = 16, FontSize = 16,
+            Eval = new HudEvalContext { Snapshot = new TelemetrySnapshot { Valid = true, BankDeg = 20 } },
+        };
+        var flatRingPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { RollRingUnit("0") }, rollRingCtx, flatRingPrims);
+        var rolledRingPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { RollRingUnit("-bank") }, rollRingCtx, rolledRingPrims);
+        var flatValue = flatRingPrims.First(p => p.Kind == HudPrimKind.Text);
+        var rolledValue = rolledRingPrims.First(p => p.Kind == HudPrimKind.Text);
+        var rollRad = -20.0 * Math.PI / 180.0;
+        var rdx = flatValue.Points[0].X - 640;
+        var rdy = flatValue.Points[0].Y - 360;
+        var expectX = 640 + rdx * Math.Cos(rollRad) - rdy * Math.Sin(rollRad);
+        var expectY = 360 + rdx * Math.Sin(rollRad) + rdy * Math.Cos(rollRad);
+        Check("ringTape: rotationExpression rolls ladder around centre (bank → -bank)",
+            Math.Abs(rolledValue.Points[0].X - expectX) < 0.05
+            && Math.Abs(rolledValue.Points[0].Y - expectY) < 0.05
+            && Math.Abs(rolledValue.FontSize - flatValue.FontSize) < 0.01);
+
+        // A non-wrapping tape (speed/alt style) must only draw the single visible
+        // angle window; values 360°/anglePerUnit away must NOT alias into the arc.
+        var speedRingPrims = new List<HudPrim>();
+        HudDraw.RingTape(speedRingPrims, new HudRingTapeSpec
+        {
+            CenterX = 1008, CenterY = 366, RadiusPx = 45.6 * 16, DeflectionPx = 45.6 * 32,
+            VisibleStartDeg = 160, VisibleEndDeg = 200, CurrentAngleDeg = 180,
+            AnglePerUnitDeg = -0.8, Value = 912, Wrap = 0, Min = 0, Max = 2000,
+            TickStep = 1, LabelStep = 10, MajorTickStep = 10,
+            TickLenPx = 0.9 * 16, MajorTickLenPx = 1.25 * 16,
+            TickHorizontal = false, TickDirection = -1, LabelDirection = 1,
+            LabelGapPx = 0.7 * 16, LabelAlign = HudAlign.Right,
+            ShowSpine = false, ShowValue = false, HideCurrentLabel = false, Glow = false,
+            Perspective = 0, FarFade = 0, FontSize = 20,
+        });
+        var speedRingLabels = speedRingPrims.Where(p => p.Kind == HudPrimKind.Text).Select(p => p.Text).ToList();
+        Check("ringTape: non-wrapping tape does not alias values every 360°/anglePerUnit",
+            speedRingLabels.Count >= 4 && speedRingLabels.Count <= 6
+            && speedRingLabels.Contains("910") && speedRingLabels.Contains("930")
+            && !speedRingLabels.Contains("1080") && !speedRingLabels.Contains("10")
+            && speedRingPrims.Count(p => p.Kind == HudPrimKind.Line) < 90);
+
+        List<HudPrim> OrientationTicks(string orientation, double angle = 0)
+        {
+            var list = new List<HudPrim>();
+            HudDraw.RingTape(list, new HudRingTapeSpec
+            {
+                CenterX = 640, CenterY = 360, RadiusPx = 100, DeflectionPx = 40,
+                CurrentAngleDeg = 0, Value = 0, TickStep = 90, LabelStep = 90, MajorTickStep = 90,
+                TickHorizontal = false, TickOrientation = orientation, TickAngleDeg = angle,
+                TickDirection = -1, LabelDirection = 1, TickLenPx = 12, MajorTickLenPx = 12,
+                ShowSpine = false, ShowLabels = false, ShowValue = false, Glow = false,
+                Perspective = 0, FarFade = 0,
+            });
+            return list.Where(p => p.SlotId.EndsWith(".tick", StringComparison.Ordinal)).ToList();
+        }
+        var ticksHorizontal = OrientationTicks("horizontal");
+        var ticksRadial = OrientationTicks("radial");
+        var ticksTangent = OrientationTicks("tangent");
+        var ticksAngle = OrientationTicks("angle", 30);
+        static (double Dx, double Dy) TickDelta(HudPrim p) => (p.Points[1].X - p.Points[0].X, p.Points[1].Y - p.Points[0].Y);
+        Check("ringTape: tickOrientation controls horizontal / radial / tangent / fixed-angle ticks",
+            ticksHorizontal.Count == 4 && ticksHorizontal.All(p => Math.Abs(TickDelta(p).Dy) < 0.01)
+            && ticksRadial.Any(p => Math.Abs(TickDelta(p).Dx) < 0.01 && Math.Abs(TickDelta(p).Dy) > 2)
+            && ticksTangent.Any(p => Math.Abs(TickDelta(p).Dy) < 0.01 && Math.Abs(TickDelta(p).Dx) > 2)
+            && ticksAngle.Count == 4 && ticksAngle.All(p =>
+            {
+                var d = TickDelta(p);
+                return Math.Abs(d.Dy / d.Dx - Math.Tan(30 * Math.PI / 180)) < 0.01;
+            }));
+
+        // Dense horizontal ticks on a tall narrow ring: minor ticks too close to a
+        // same-side neighbour at the top/bottom apex are thinned automatically.
+        var denseRingPrims = new List<HudPrim>();
+        HudDraw.RingTape(denseRingPrims, new HudRingTapeSpec
+        {
+            CenterX = 337, CenterY = 348, RadiusPx = 192, DeflectionPx = 64,
+            VisibleStartDeg = 45, VisibleEndDeg = 315, CurrentAngleDeg = 180,
+            AnglePerUnitDeg = -6, Value = 912, Min = 0, Max = 2000, Wrap = 0,
+            TickStep = 1, LabelStep = 10, MajorTickStep = 10,
+            TickLenPx = 0.9 * 16, MajorTickLenPx = 1.25 * 16,
+            TickHorizontal = true, TickOrientation = "horizontal", TickDirection = 1,
+            LabelDirection = 1, LabelGapPx = 0.7 * 16, FontSize = 20,
+            TickLineWidth = 1.6, ShowSpine = false, ShowValue = false,
+            HideCurrentLabel = false, Glow = false, Perspective = 0, FarFade = 0,
+        });
+        var denseTickLines = denseRingPrims
+            .Where(p => p.SlotId.EndsWith(".tick", StringComparison.Ordinal)).ToList();
+        var sameSideTooClose = false;
+        for (var ia = 0; ia < denseTickLines.Count; ia++)
+        for (var ib = ia + 1; ib < denseTickLines.Count; ib++)
+        {
+            var pa = denseTickLines[ia];
+            var pb = denseTickLines[ib];
+            var da = TickDelta(pa);
+            var db = TickDelta(pb);
+            if (da.Dx * db.Dx > 0 && Math.Abs(pa.Points[0].Y - pb.Points[0].Y) < 2.9)
+                sameSideTooClose = true;
+        }
+        Check("ringTape: dense horizontal ticks are thinned at the ring apex (no same-side overlap)",
+            denseTickLines.Count >= 30 && denseTickLines.Count < 45 && !sameSideTooClose
+            && denseTickLines.Any(p => Math.Abs(p.Points[0].Y - 155.5) < 2)
+            && denseTickLines.Any(p => Math.Abs(p.Points[0].Y - 540) < 2));
+
+        // Resolution independence: RingTape pixel values (deflectionPx, tick widths, glow) are
+        // authored on the 1280x720 design canvas and must scale with PxPerDeg/ReferencePxPerDeg.
+        // Before the fix deflectionPx stayed absolute (64px) while radiusDeg scaled, so at
+        // 2560x1440 / the live overlay the rings became tall, narrow combs.
+        HudUnit ScaledRingUnit(bool glow = false)
+        {
+            var data = new Dictionary<string, HudValue>
+            {
+                ["radiusDeg"] = HudValue.FromNumber(12), ["deflectionPx"] = HudValue.FromNumber(64),
+                ["visibleStartDeg"] = HudValue.FromNumber(0), ["visibleEndDeg"] = HudValue.FromNumber(360),
+                ["currentAngleDeg"] = HudValue.FromNumber(0), ["value"] = HudValue.FromNumber(0),
+                ["tickStep"] = HudValue.FromNumber(90), ["labelStep"] = HudValue.FromNumber(90),
+                ["majorTickStep"] = HudValue.FromNumber(90), ["tickLenDeg"] = HudValue.FromNumber(0.9),
+                ["majorTickLenDeg"] = HudValue.FromNumber(1.25), ["tickHorizontal"] = HudValue.FromBool(false),
+                ["tickOrientation"] = HudValue.FromText("radial"), ["tickDirection"] = HudValue.FromNumber(1),
+                ["labelDirection"] = HudValue.FromNumber(1), ["showSpine"] = HudValue.FromBool(true),
+                ["showTicks"] = HudValue.FromBool(true), ["showLabels"] = HudValue.FromBool(false),
+                ["showValue"] = HudValue.FromBool(false), ["hideCurrentLabel"] = HudValue.FromBool(false),
+                ["glow"] = HudValue.FromBool(false), ["lineWidth"] = HudValue.FromNumber(2.2),
+                ["tickLineWidth"] = HudValue.FromNumber(1.6),
+            };
+            if (glow)
+            {
+                data["glow"] = HudValue.FromBool(true);
+                data["glowWidth"] = HudValue.FromNumber(2.0);
+                data["glowAlpha"] = HudValue.FromNumber(0.2);
+                data["glowLayers"] = HudValue.FromNumber(1);
+            }
+            return new HudUnit
+            {
+                Id = "ring.scale.test", Source = "selftest.ring", Role = HudUnitRole.Readout,
+                Primitive = HudUnitPrimitive.RingTape,
+                Placement = new HudUnitPlacement { Anchor = HudAnchor.Center },
+                Data = data,
+            };
+        }
+        HudPresentationContext ScaleCtx(double w, double h, double px) => new()
+        {
+            WidthPx = w, HeightPx = h, PxPerDeg = px, ReferencePxPerDeg = 16,
+            FontSize = 16 * px / 16, LineWidth = 2.2, Color = new HudColor(255, 255, 255),
+        };
+        var previewScalePrims = new List<HudPrim>();
+        var hiScalePrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { ScaledRingUnit() }, ScaleCtx(1280, 720, 16), previewScalePrims);
+        new HudPresentationLayer().Present(new[] { ScaledRingUnit() }, ScaleCtx(2560, 1440, 32), hiScalePrims);
+        static (double MinX, double MaxX, double MinY, double MaxY) PrimBounds(List<HudPrim> ps)
+        {
+            var xs = ps.SelectMany(p => p.Points).Select(q => q.X).ToList();
+            var ys = ps.SelectMany(p => p.Points).Select(q => q.Y).ToList();
+            return (xs.Min(), xs.Max(), ys.Min(), ys.Max());
+        }
+        var pBounds = PrimBounds(previewScalePrims);
+        var hBounds = PrimBounds(hiScalePrims);
+        var previewTick = previewScalePrims.First(p => p.SlotId.EndsWith(".tick", StringComparison.Ordinal));
+        var hiTick = hiScalePrims.First(p => p.SlotId.EndsWith(".tick", StringComparison.Ordinal));
+        double PreviewLen() => Math.Sqrt(Math.Pow(previewTick.Points[1].X - previewTick.Points[0].X, 2) + Math.Pow(previewTick.Points[1].Y - previewTick.Points[0].Y, 2));
+        double HiLen() => Math.Sqrt(Math.Pow(hiTick.Points[1].X - hiTick.Points[0].X, 2) + Math.Pow(hiTick.Points[1].Y - hiTick.Points[0].Y, 2));
+        Check("ringTape: pixel geometry scales with resolution (1280×720 design canvas → 2560×1440)",
+            Math.Abs((hBounds.MaxX - hBounds.MinX) / (pBounds.MaxX - pBounds.MinX) - 2) < 0.02
+            && Math.Abs((hBounds.MaxY - hBounds.MinY) / (pBounds.MaxY - pBounds.MinY) - 2) < 0.02
+            && Math.Abs(hiTick.Width / previewTick.Width - 2) < 0.02
+            && Math.Abs(HiLen() / PreviewLen() - 2) < 0.02
+            && Math.Abs((hBounds.MinX + hBounds.MaxX) / 2 - 2 * (pBounds.MinX + pBounds.MaxX) / 2) < 0.1
+            && Math.Abs((hBounds.MinY + hBounds.MaxY) / 2 - 2 * (pBounds.MinY + pBounds.MaxY) / 2) < 0.1);
+
+        // glowWidth is a multiplier, not a pixel size: scaling it again with designScale made
+        // the halo 2×/3× too wide at high resolution (blocky edges in the live overlay).
+        var glowPreviewPrims = new List<HudPrim>();
+        var glowHiPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { ScaledRingUnit(true) }, ScaleCtx(1280, 720, 16), glowPreviewPrims);
+        new HudPresentationLayer().Present(new[] { ScaledRingUnit(true) }, ScaleCtx(2560, 1440, 32), glowHiPrims);
+        double GlowRatio(List<HudPrim> ps)
+        {
+            var ticks = ps.Where(p => p.SlotId.EndsWith(".tick", StringComparison.Ordinal)).ToList();
+            var coreMax = ticks.Where(p => p.Color.A >= 200).Max(p => p.Width);
+            var glowMax = ticks.Where(p => p.Color.A < 200).Max(p => p.Width);
+            return glowMax / coreMax;
+        }
+        Check("ringTape: glowWidth stays a line-width multiplier at every resolution (no double scaling)",
+            Math.Abs(GlowRatio(glowPreviewPrims) - 2.0) < 0.05
+            && Math.Abs(GlowRatio(glowHiPrims) - 2.0) < 0.05);
+
+        var leftLabelPrims = new List<HudPrim>();
+        HudDraw.RingTape(leftLabelPrims, new HudRingTapeSpec
+        {
+            CenterX = 640, CenterY = 360, RadiusPx = 160, DeflectionPx = 64,
+            CurrentAngleDeg = 30, ValueAngleDeg = 180, Value = 0, Glow = false,
+            TickStep = 10, LabelStep = 30, MajorTickStep = 30, ShowValue = true,
+        });
+        Check("ringTape: labels under the fixed value box are hidden",
+            !leftLabelPrims.Any(p => p.SlotId.EndsWith(".label", StringComparison.Ordinal) && p.Text == "150")
+            && !leftLabelPrims.Any(p => p.SlotId.EndsWith(".label", StringComparison.Ordinal) && p.Text == "0"));
+
+        // Pitch ladder composite: two mirrored RingTape halves, radial inward rungs,
+        // emphasis clusters around ±20, labels on both sides at equal heights.
+        HudRingTapeSpec LadderHalf(bool leftHalf) => new()
+        {
+            CenterX = 640, CenterY = 360, RadiusPx = 384, DeflectionPx = 360,
+            VisibleStartDeg = leftHalf ? 155 : -25,
+            VisibleEndDeg = leftHalf ? 205 : 25,
+            CurrentAngleDeg = leftHalf ? 180 : 0,
+            AnglePerUnitDeg = leftHalf ? -1 : 1,
+            Value = 0, Wrap = 0, Min = -90, Max = 90,
+            TickStep = 5, LabelStep = 10, MajorTickStep = 10,
+            EmphasisTickStep = 20, EmphasisCount = 4, EmphasisGapDeg = 2.2,
+            TickLenPx = 1.7 * 16, MajorTickLenPx = 2.8 * 16, EmphasisTickLenPx = 4.6 * 16,
+            TickHorizontal = false, TickDirection = -1, LabelDirection = 1,
+            TickLineWidth = 1.2, MajorTickLineWidth = 1.5, EmphasisTickLineWidth = 2.0,
+            ShowSpine = false, ShowValue = false, HideCurrentLabel = false, Glow = false,
+            Perspective = 0, FarFade = 0, FontSize = 16, LabelFormat = "0",
+        };
+        var rightLadder = new List<HudPrim>();
+        var leftLadder = new List<HudPrim>();
+        HudDraw.RingTape(rightLadder, LadderHalf(false));
+        HudDraw.RingTape(leftLadder, LadderHalf(true));
+        var right20 = rightLadder.FirstOrDefault(p => p.SlotId.EndsWith(".label", StringComparison.Ordinal) && p.Text == "20");
+        var left20 = leftLadder.FirstOrDefault(p => p.SlotId.EndsWith(".label", StringComparison.Ordinal) && p.Text == "20");
+        var rightM20 = rightLadder.FirstOrDefault(p => p.SlotId.EndsWith(".label", StringComparison.Ordinal) && p.Text == "-20");
+        var leftM20 = leftLadder.FirstOrDefault(p => p.SlotId.EndsWith(".label", StringComparison.Ordinal) && p.Text == "-20");
+        Check("ringLadder: mirrored halves put same pitch at same height on both sides",
+            right20 is not null && left20 is not null && rightM20 is not null && leftM20 is not null
+            && Math.Abs(right20.Points[0].Y - left20.Points[0].Y) < 0.05
+            && Math.Abs(rightM20.Points[0].Y - leftM20.Points[0].Y) < 0.05
+            && right20.Points[0].X > 640 + 100 && left20.Points[0].X < 640 - 100
+            && right20.Points[0].Y < 360 && rightM20.Points[0].Y > 360);
+        var rightEmphasis = rightLadder.Where(p => p.SlotId.EndsWith(".emphasis", StringComparison.Ordinal)).ToList();
+        var leftEmphasis = leftLadder.Where(p => p.SlotId.EndsWith(".emphasis", StringComparison.Ordinal)).ToList();
+        var rightLabels = rightLadder.Where(p => p.SlotId.EndsWith(".label", StringComparison.Ordinal)).Select(p => p.Text).ToHashSet();
+        Check("ringLadder: ±20 emphasis groups have 4 radial rungs per side; labels 20..-20 visible",
+            rightEmphasis.Count == 8 && leftEmphasis.Count == 8
+            && new[] { "20", "10", "0", "-10", "-20" }.All(rightLabels.Contains)
+            && new[] { "20", "10", "0", "-10", "-20" }.All(leftLadder.Where(p => p.SlotId.EndsWith(".label", StringComparison.Ordinal)).Select(p => p.Text).Contains)
+            && rightEmphasis.Any(p => p.Width >= 1.9)
+            && rightLadder.Where(p => p.SlotId.EndsWith(".tick", StringComparison.Ordinal)).All(p =>
+                Math.Abs(p.Points[0].Y - p.Points[1].Y) > 0.01 || Math.Abs(p.Points[0].X - p.Points[1].X) > 0.01));
+
+        var ringTemplate = HudCustomModuleTemplates.Create("selftest.ring", "verticalRing");
+        var ringPreset = HudCustomModuleTemplates.All.FirstOrDefault(t => t.Id == "verticalRing");
+        Check("ringTape: editor preset '纵向立体圆环' exists with ringTape part",
+            ringPreset?.Name == "纵向立体圆环"
+            && ringTemplate.Elements.TryGetValue("ring", out var ringPart)
+            && ringPart.Slots["shape"].Text?.Literal == "ringTape"
+            && ringPart.Slots["value"].Text?.Expression == ""
+            && ringPart.Parameters.GetValueOrDefault("currentAngleDeg") == 30
+            && ringPart.Parameters.GetValueOrDefault("valueAngleDeg") == 180
+            && ringPart.Parameters.GetValueOrDefault("tickHorizontal") == 1
+            && ringPart.Parameters.GetValueOrDefault("tickDirection") == 1
+            && Math.Abs(ringPart.Parameters.GetValueOrDefault("deflectionPx")) > 0.01);
+        var ringLayout = WtHud.Customization.HudDefaults.CreateLayout();
+        ringLayout.Modules["selftest.ring"] = ringTemplate;
+        var ringErrors = WtHud.Customization.HudLayoutValidator.Validate(ringLayout);
+        Check("ringTape: legacy layout validation accepts ringTape shape",
+            ringErrors.All(e => !e.Contains("未知图元") && !e.Contains("selftest.ring")));
+        var ringWarnings = new List<string>();
+        var ringProject = WtHud.Engine.HudLegacyProjectConverter.Convert(ringLayout, null, null, null, ringWarnings);
+        var ringUnit = ringProject.Modules.Modules.GetValueOrDefault("selftest.ring")?.Units.FirstOrDefault();
+        Check("ringTape: legacy template converts to 1.0 RingTape unit + placeholder expression",
+            ringUnit is { Primitive: HudUnitPrimitive.RingTape }
+            && ringUnit.Data.TryGetValue("valueExpression", out var ringExpr) && ringExpr == ""
+            && ringUnit.Data.GetValueOrDefault("visibleStartDeg") == "0"
+            && ringUnit.Data.GetValueOrDefault("visibleEndDeg") == "360"
+            && ringUnit.Data.GetValueOrDefault("currentAngleDeg") == "30"
+            && ringUnit.Data.GetValueOrDefault("valueAngleDeg") == "180"
+            && ringUnit.Data.GetValueOrDefault("valueOffsetX") == "0"
+            && ringUnit.Data.GetValueOrDefault("tickHorizontal") == "true"
+            && ringUnit.Data.GetValueOrDefault("tickDirection") == "1"
+            && ringUnit.Data.GetValueOrDefault("deflectionPx") == "64"
+            && !ringWarnings.Any(w => w.Contains("selftest.ring")));
+        var ringBack = WtHud.Engine.HudProjectBridge.ToLegacySet(ringProject, Path.Combine(Path.GetTempPath(), "wthud-ring-selftest"));
+        var ringBackModule = ringBack.Layout.Modules.GetValueOrDefault("selftest.ring");
+        Check("ringTape: project→editor bridge restores ringTape shape and parameters",
+            ringBackModule is not null
+            && ringBackModule.Elements.TryGetValue("ring", out var ringBackPart)
+            && ringBackPart.Slots["shape"].Text?.Literal == "ringTape"
+            && ringBackPart.Parameters.GetValueOrDefault("currentAngleDeg") == 30
+            && ringBackPart.Parameters.GetValueOrDefault("visibleEndDeg") == 360
+            && ringBackPart.Parameters.GetValueOrDefault("valueAngleDeg") == 180
+            && ringBackPart.Parameters.GetValueOrDefault("tickHorizontal") == 1
+            && ringBackPart.Parameters.GetValueOrDefault("deflectionPx") == 64);
+        var ringProject2 = WtHud.Engine.HudProjectBridge.ProjectFromSet(ringBack);
+        var ringUnit2 = ringProject2.Modules.Modules.GetValueOrDefault("selftest.ring")?.Units.FirstOrDefault();
+        Check("ringTape: editor save round-trip keeps RingTape unit and data",
+            ringUnit2 is { Primitive: HudUnitPrimitive.RingTape }
+            && ringUnit2.Data.GetValueOrDefault("currentAngleDeg") == "30"
+            && ringUnit2.Data.GetValueOrDefault("visibleEndDeg") == "360"
+            && ringUnit2.Data.GetValueOrDefault("valueAngleDeg") == "180"
+            && ringUnit2.Data.GetValueOrDefault("tickHorizontal") == "true"
+            && ringUnit2.Data.GetValueOrDefault("deflectionPx") == "64");
+
+        // 3D plane arrow preset: cursor-dart primitive available as editor template and convertible both ways.
+        var arrowTemplate = HudCustomModuleTemplates.Create("selftest.planeArrow", "planeArrow");
+        var arrowPreset = HudCustomModuleTemplates.All.FirstOrDefault(t => t.Id == "planeArrow");
+        var arrowLayout = WtHud.Customization.HudDefaults.CreateLayout();
+        arrowLayout.Modules["selftest.planeArrow"] = arrowTemplate;
+        var arrowErrors = WtHud.Customization.HudLayoutValidator.Validate(arrowLayout);
+        var arrowWarnings = new List<string>();
+        var arrowProject = WtHud.Engine.HudLegacyProjectConverter.Convert(arrowLayout, null, null, null, arrowWarnings);
+        var arrowUnit = arrowProject.Modules.Modules.GetValueOrDefault("selftest.planeArrow")?.Units.FirstOrDefault();
+        Check("planeArrow: editor preset '3D 平面箭头（光标形）' exists and converts to 1.0 PlaneArrow unit",
+            arrowPreset?.Name == "3D 平面箭头（光标形）"
+            && arrowTemplate.Elements.TryGetValue("arrow", out var arrowPart)
+            && arrowPart.Slots["shape"].Text?.Literal == "planeArrow"
+            && arrowPart.Parameters.GetValueOrDefault("tiltXDeg") == 35
+            && arrowPart.Parameters.GetValueOrDefault("distanceDeg") == 4
+            && arrowPart.Parameters.GetValueOrDefault("lengthDeg") == 3.2
+            && arrowPart.Parameters.GetValueOrDefault("widthDeg") == 1.05
+            && arrowPart.Parameters.GetValueOrDefault("notch") == 0.28
+            && arrowPart.Parameters.GetValueOrDefault("tiltRollMultiplier") == 1.0
+            && arrowErrors.All(e => !e.Contains("未知图元") && !e.Contains("selftest.planeArrow"))
+            && arrowUnit is { Primitive: HudUnitPrimitive.PlaneArrow }
+            && arrowUnit.Data.GetValueOrDefault("directionExpression") == "0"
+            && arrowUnit.Data.GetValueOrDefault("tiltXDeg") == "35"
+            && arrowUnit.Data.GetValueOrDefault("distanceDeg") == "4"
+            && arrowUnit.Data.GetValueOrDefault("inward") == "false"
+            && arrowUnit.Data.GetValueOrDefault("glow") == "true"
+            && arrowUnit.Data.GetValueOrDefault("tiltRollMultiplier") == "1"
+            && !arrowWarnings.Any(w => w.Contains("selftest.planeArrow")));
+        var arrowBack = WtHud.Engine.HudProjectBridge.ToLegacySet(arrowProject, Path.Combine(Path.GetTempPath(), "wthud-arrow-selftest"));
+        var arrowBackPart = arrowBack.Layout.Modules.GetValueOrDefault("selftest.planeArrow")?.Elements.GetValueOrDefault("arrow");
+        var arrowRound = WtHud.Engine.HudProjectBridge.ProjectFromSet(arrowBack)
+            .Modules.Modules.GetValueOrDefault("selftest.planeArrow")?.Units.FirstOrDefault();
+        Check("planeArrow: project→editor bridge round-trip keeps shape, tilt, distance and label config",
+            arrowBackPart is not null && arrowBackPart.Slots["shape"].Text?.Literal == "planeArrow"
+            && arrowBackPart.Parameters.GetValueOrDefault("tiltXDeg") == 35
+            && arrowBackPart.Parameters.GetValueOrDefault("distanceDeg") == 4
+            && arrowBackPart.Parameters.GetValueOrDefault("labelBackDeg") == 0.35
+            && arrowBackPart.Parameters.GetValueOrDefault("tiltRollMultiplier") == 1.0
+            && arrowRound is { Primitive: HudUnitPrimitive.PlaneArrow }
+            && arrowRound.Data.GetValueOrDefault("distanceDeg") == "4"
+            && arrowRound.Data.GetValueOrDefault("labelBackDeg") == "0.35");
+
+        var ladderTemplate = HudCustomModuleTemplates.Create("selftest.ladder", "verticalRingLadder");
+        var ladderPreset = HudCustomModuleTemplates.All.FirstOrDefault(t => t.Id == "verticalRingLadder");
+        Check("ringLadder: composite preset exists with mirrored left/right RingTape halves",
+            ladderPreset?.Name == "纵向圆环俯仰梯"
+            && ladderTemplate.Elements.Count == 2
+            && ladderTemplate.Elements.TryGetValue("left", out var ladderLeft) && ladderLeft.Slots["shape"].Text?.Literal == "ringTape"
+            && ladderTemplate.Elements.TryGetValue("right", out var ladderRight) && ladderRight.Slots["shape"].Text?.Literal == "ringTape"
+            && ladderLeft.Slots["value"].Text?.Expression == "pitch"
+            && ladderRight.Slots["value"].Text?.Expression == "pitch"
+            && ladderLeft.Parameters.GetValueOrDefault("currentAngleDeg") == 180
+            && ladderLeft.Parameters.GetValueOrDefault("anglePerUnitDeg") == -1
+            && ladderRight.Parameters.GetValueOrDefault("currentAngleDeg") == 0
+            && ladderRight.Parameters.GetValueOrDefault("anglePerUnitDeg") == 1
+            && ladderRight.Parameters.GetValueOrDefault("visibleStartDeg") == -25
+            && ladderRight.Parameters.GetValueOrDefault("visibleEndDeg") == 25
+            && ladderLeft.Parameters.GetValueOrDefault("visibleStartDeg") == 155
+            && ladderLeft.Parameters.GetValueOrDefault("visibleEndDeg") == 205
+            && ladderLeft.Parameters.GetValueOrDefault("tickHorizontal") == 0
+            && ladderLeft.Parameters.GetValueOrDefault("tickDirection") == -1
+            && ladderLeft.Parameters.GetValueOrDefault("showValue") == 0
+            && ladderLeft.Parameters.GetValueOrDefault("showSpine") == 0
+            && ladderLeft.Parameters.GetValueOrDefault("emphasisTickStep") == 20
+            && ladderLeft.Parameters.GetValueOrDefault("emphasisCount") == 4);
+        var ladderLayout = WtHud.Customization.HudDefaults.CreateLayout();
+        ladderLayout.Modules["selftest.ladder"] = ladderTemplate;
+        var ladderErrors = WtHud.Customization.HudLayoutValidator.Validate(ladderLayout);
+        Check("ringLadder: legacy layout validation accepts composite ladder",
+            ladderErrors.All(e => !e.Contains("未知图元") && !e.Contains("selftest.ladder")));
+        var ladderWarnings = new List<string>();
+        var ladderProject = WtHud.Engine.HudLegacyProjectConverter.Convert(ladderLayout, null, null, null, ladderWarnings);
+        var ladderUnits = ladderProject.Modules.Modules.GetValueOrDefault("selftest.ladder")?.Units ?? new List<HudUnitRecord>();
+        var ladderUnitLeft = ladderUnits.FirstOrDefault(u => u.Id.EndsWith(".left", StringComparison.Ordinal));
+        var ladderUnitRight = ladderUnits.FirstOrDefault(u => u.Id.EndsWith(".right", StringComparison.Ordinal));
+        Check("ringLadder: converts to two RingTape units sharing pitch, mirrored mapping preserved",
+            ladderUnits.Count == 2 && ladderUnitLeft is { Primitive: HudUnitPrimitive.RingTape }
+            && ladderUnitRight is { Primitive: HudUnitPrimitive.RingTape }
+            && ladderUnitLeft.Data.GetValueOrDefault("valueExpression") == "pitch"
+            && ladderUnitRight.Data.GetValueOrDefault("valueExpression") == "pitch"
+            && ladderUnitLeft.Data.GetValueOrDefault("currentAngleDeg") == "180"
+            && ladderUnitRight.Data.GetValueOrDefault("currentAngleDeg") == "0"
+            && ladderUnitLeft.Data.GetValueOrDefault("anglePerUnitDeg") == "-1"
+            && ladderUnitRight.Data.GetValueOrDefault("anglePerUnitDeg") == "1"
+            && ladderUnitLeft.Data.GetValueOrDefault("tickHorizontal") == "false"
+            && ladderUnitLeft.Data.GetValueOrDefault("emphasisCount") == "4"
+            && ladderUnitLeft.Data.GetValueOrDefault("emphasisTickStep") == "20"
+            && !ladderWarnings.Any(w => w.Contains("selftest.ladder")));
+        var ladderBack = WtHud.Engine.HudProjectBridge.ToLegacySet(ladderProject, Path.Combine(Path.GetTempPath(), "wthud-ladder-selftest"));
+        var ladderBackModule = ladderBack.Layout.Modules.GetValueOrDefault("selftest.ladder");
+        var ladderBackParts = ladderBackModule?.Elements.Values
+            .Where(e => e.Slots.TryGetValue("shape", out var sh) && sh.Text?.Literal == "ringTape").ToList() ?? new List<HudElementDef>();
+        Check("ringLadder: project→editor bridge restores both halves with emphasis/tick lengths",
+            ladderBackParts.Count == 2
+            && ladderBackParts.Any(p => p.Parameters.GetValueOrDefault("currentAngleDeg") == 180 && p.Parameters.GetValueOrDefault("anglePerUnitDeg") == -1)
+            && ladderBackParts.Any(p => p.Parameters.GetValueOrDefault("currentAngleDeg") == 0 && p.Parameters.GetValueOrDefault("anglePerUnitDeg") == 1)
+            && ladderBackParts.All(p => p.Parameters.GetValueOrDefault("emphasisTickLenDeg") == 4.6
+                && p.Parameters.GetValueOrDefault("majorTickLineWidth") == 1.5));
+        var ladderProject2 = WtHud.Engine.HudProjectBridge.ProjectFromSet(ladderBack);
+        var ladderUnits2 = ladderProject2.Modules.Modules.GetValueOrDefault("selftest.ladder")?.Units ?? new List<HudUnitRecord>();
+        Check("ringLadder: editor save round-trip keeps two mirrored RingTape units",
+            ladderUnits2.Count == 2
+            && ladderUnits2.Any(u => u.Data.GetValueOrDefault("anglePerUnitDeg") == "-1" && u.Data.GetValueOrDefault("emphasisTickLenDeg") == "4.6")
+            && ladderUnits2.Any(u => u.Data.GetValueOrDefault("anglePerUnitDeg") == "1" && u.Data.GetValueOrDefault("majorTickLineWidth") == "1.5"));
+
+        // Tape tick lengths: explicit tickLenDeg / majorTickLenDeg now drive the drawn ticks
+        // (previously the Tape primitive ignored them and always used ratio 4/8 × lineWidth).
+        var tapeSpec = new HudTapeSpec
+        {
+            Value = 0, TickStep = 10, HalfTickCount = 2, MajorEvery = 2, HalfLengthPx = 100,
+            CenterX = 640, CenterY = 360, TickLenPx = 20, MajorTickLenPx = 30, LineWidth = 2,
+            ShowValueBox = false, ShowTrend = false, FontSize = 12,
+        };
+        var tapeLenPrims = new List<HudPrim>();
+        HudDraw.Tape(tapeLenPrims, tapeSpec);
+        var horizontalTicks = tapeLenPrims.Where(p => p.Kind == HudPrimKind.Line && p.SlotId == "").ToList();
+        var spans = horizontalTicks.Where(p => Math.Abs(p.Points[0].Y - p.Points[1].Y) < 0.01 && Math.Abs(p.Points[0].X - p.Points[1].X) > 1)
+            .Select(p => Math.Abs(p.Points[1].X - p.Points[0].X)).ToList();
+        Check("tape: explicit tickLenDeg / majorTickLenDeg change minor and major tick lengths",
+            spans.Count >= 4 && spans.Count(s => Math.Abs(s - 40) < 0.01) >= 2 && spans.Count(s => Math.Abs(s - 60) < 0.01) >= 2);
+
+        // Filled surfaces: Filled reaches the renderer for Circle / Box / closed Polyline.
+        var fillCtx = new HudPresentationContext { WidthPx = 1280, HeightPx = 720, PxPerDeg = 16, LineWidth = 1.4, FontSize = 14 };
+        HudUnit FillUnit(HudUnitPrimitive primitive, Dictionary<string, HudValue> data) => new()
+        {
+            Id = "selftest.fill." + primitive, Source = "selftest.fill", Primitive = primitive,
+            Color = new HudColor(240, 180, 60, 160),
+            Data = new Dictionary<string, HudValue>(data, StringComparer.OrdinalIgnoreCase),
+        };
+        var fillCirclePrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[]
+        {
+            FillUnit(HudUnitPrimitive.Circle, new() { ["radiusDeg"] = HudValue.FromNumber(3), ["filled"] = HudValue.FromBool(true) }),
+        }, fillCtx, fillCirclePrims);
+        var fillBoxPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[]
+        {
+            FillUnit(HudUnitPrimitive.Box, new() { ["halfWidthDeg"] = HudValue.FromNumber(5), ["halfHeightDeg"] = HudValue.FromNumber(2), ["filled"] = HudValue.FromBool(true) }),
+        }, fillCtx, fillBoxPrims);
+        var fillPolyPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[]
+        {
+            FillUnit(HudUnitPrimitive.Polyline, new()
+            {
+                ["points"] = HudValue.FromText("0,0; 4,0; 2,3"), ["closed"] = HudValue.FromBool(true), ["filled"] = HudValue.FromBool(true),
+            }),
+        }, fillCtx, fillPolyPrims);
+        var openPolyPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[]
+        {
+            FillUnit(HudUnitPrimitive.Polyline, new()
+            {
+                ["points"] = HudValue.FromText("0,0; 4,0; 2,3"), ["closed"] = HudValue.FromBool(false), ["filled"] = HudValue.FromBool(true),
+            }),
+        }, fillCtx, openPolyPrims);
+        Check("fill: Circle/Box/closed Polyline expose Filled=true; open path is not filled",
+            fillCirclePrims.Any(p => p.Kind == HudPrimKind.Circle && p.Filled)
+            && fillBoxPrims.Any(p => p.Kind == HudPrimKind.Polyline && p.Filled && p.Closed)
+            && fillPolyPrims.Any(p => p.Kind == HudPrimKind.Polyline && p.Filled && p.Closed)
+            && openPolyPrims.Any(p => p.Kind == HudPrimKind.Polyline && !p.Filled && !p.Closed)
+            && !fillCirclePrims.Any(p => p.Filled && p.Width > 0 && p.Kind != HudPrimKind.Circle));
+
+        // Threshold primitives: hollow Bar fill/zones/thresholds, ArcBand progress, Cross arms.
+        HudUnit ThresholdUnit(HudUnitPrimitive primitive, HudColor color, Dictionary<string, HudValue> data,
+            HudUnitPlacement? placement = null) => new()
+        {
+            Id = "selftest.threshold." + primitive, Source = "selftest.threshold", Primitive = primitive,
+            Color = color,
+            Placement = placement ?? new HudUnitPlacement { Anchor = HudAnchor.Center },
+            Data = new Dictionary<string, HudValue>(data, StringComparer.OrdinalIgnoreCase),
+        };
+        var barPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[]
+        {
+            ThresholdUnit(HudUnitPrimitive.Bar, new HudColor(240, 180, 60), new()
+            {
+                ["orientation"] = HudValue.FromText("vertical"),
+                ["lengthDeg"] = HudValue.FromNumber(20), ["thicknessDeg"] = HudValue.FromNumber(2),
+                ["value"] = HudValue.FromNumber(25), ["min"] = HudValue.FromNumber(0), ["max"] = HudValue.FromNumber(100),
+                ["thresholds"] = HudValue.FromText("50:#ff0000:HALF;100::MAX"),
+                ["zones"] = HudValue.FromText("0:25:#00ff00:0.2;75:100:#ff0000:0.3"),
+                ["ticks"] = HudValue.FromText("0;25;50;75;100"),
+                ["showValue"] = HudValue.FromBool(true), ["valueFormat"] = HudValue.FromText("0"),
+                ["unit"] = HudValue.FromText("%"), ["valueAt"] = HudValue.FromText("marker"),
+            }),
+        }, fillCtx, barPrims);
+        var barFilled = barPrims.Where(p => p.Kind == HudPrimKind.Polyline && p.Filled && p.Closed).ToList();
+        var barOutline = barPrims.Where(p => p.Kind == HudPrimKind.Polyline && !p.Filled && p.Closed).ToList();
+        var barFill = barFilled.FirstOrDefault(p => p.Color.A == 255);
+        bool barVerticalOk = barFill is not null
+            && Math.Abs(barFill.Points.Min(q => q.X) - 624) < 0.01 && Math.Abs(barFill.Points.Max(q => q.X) - 656) < 0.01
+            && Math.Abs(barFill.Points.Min(q => q.Y) - 440) < 0.01 && Math.Abs(barFill.Points.Max(q => q.Y) - 520) < 0.01
+            && barFilled.Any(p => p.Color.A < 255 && p.Color.G > 200 && Math.Abs(p.Points.Min(q => q.Y) - 440) < 0.01)
+            && barFilled.Any(p => p.Color.A < 255 && p.Color.R > 200 && Math.Abs(p.Points.Min(q => q.Y) - 200) < 0.01)
+            && barOutline.Count == 1 && barOutline[0].Color.A == 255
+            && barPrims.Any(p => p.Kind == HudPrimKind.Line && p.Color.R > 200 && p.Color.G < 40
+                && Math.Abs(p.Points[0].Y - 360) < 0.01)
+            && barPrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "HALF" && p.Color.R > 200)
+            && barPrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "25%" && p.Align == HudAlign.Left)
+            && barPrims.Any(p => p.Kind == HudPrimKind.Line && p.Width > 1.8 && Math.Abs(p.Points[0].Y - 440) < 0.01);
+        Check("bar: vertical hollow track fills 25% from bottom, keeps zones/thresholds/ticks/readout", barVerticalOk);
+
+        var barHData = new Dictionary<string, HudValue>
+        {
+            ["orientation"] = HudValue.FromText("horizontal"),
+            ["lengthDeg"] = HudValue.FromNumber(20), ["thicknessDeg"] = HudValue.FromNumber(1),
+            ["value"] = HudValue.FromNumber(30), ["min"] = HudValue.FromNumber(0), ["max"] = HudValue.FromNumber(100),
+            ["fillFrom"] = HudValue.FromText("end"), ["showTrack"] = HudValue.FromBool(false),
+            ["showValueMarker"] = HudValue.FromBool(false), ["showValue"] = HudValue.FromBool(false),
+        };
+        var barHPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[]
+        {
+            ThresholdUnit(HudUnitPrimitive.Bar, new HudColor(120, 220, 150), barHData),
+        }, fillCtx, barHPrims);
+        var barHFill = barHPrims.FirstOrDefault(p => p.Kind == HudPrimKind.Polyline && p.Filled);
+        Check("bar: horizontal fillFrom=end fills from the right and stays hollow when showTrack=false",
+            barHPrims.Count == 1 && barHFill is not null
+            && Math.Abs(barHFill.Points.Min(q => q.X) - 704) < 0.01 && Math.Abs(barHFill.Points.Max(q => q.X) - 800) < 0.01
+            && Math.Abs(barHFill.Points.Min(q => q.Y) - 352) < 0.01 && Math.Abs(barHFill.Points.Max(q => q.Y) - 368) < 0.01);
+
+        var bandPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[]
+        {
+            ThresholdUnit(HudUnitPrimitive.ArcBand, new HudColor(250, 204, 21), new()
+            {
+                ["radiusDeg"] = HudValue.FromNumber(10), ["thicknessDeg"] = HudValue.FromNumber(2),
+                ["startAngle"] = HudValue.FromNumber(0), ["sweepAngle"] = HudValue.FromNumber(180),
+                ["value"] = HudValue.FromNumber(50), ["min"] = HudValue.FromNumber(0), ["max"] = HudValue.FromNumber(100),
+                ["thresholds"] = HudValue.FromText("50:#00ff00:MID"), ["ticks"] = HudValue.FromText("0;100"),
+                ["showValue"] = HudValue.FromBool(true), ["valueFormat"] = HudValue.FromText("0"),
+                ["unit"] = HudValue.FromText("%"),
+            }),
+        }, fillCtx, bandPrims);
+        var bandTrack = bandPrims.FirstOrDefault(p => p.Kind == HudPrimKind.Arc && Math.Abs(p.SweepDeg - 180) < 0.01);
+        var bandFill = bandPrims.FirstOrDefault(p => p.Kind == HudPrimKind.Arc && Math.Abs(p.SweepDeg - 90) < 0.01);
+        Check("arcBand: track/fill bands are thick Arc prims and radial threshold/value readout exist",
+            bandTrack is not null && bandFill is not null
+            && Math.Abs(bandTrack.Width - 32) < 0.01 && Math.Abs(bandFill.Width - 32) < 0.01
+            && bandTrack.Color.A < 255 && bandFill.Color.R == 250 && bandFill.Color.B == 21
+            && bandPrims.Any(p => p.Kind == HudPrimKind.Line && p.Color.G > 200 && p.Color.R < 40
+                && Math.Abs(p.Points[0].X - 640) < 0.01 && Math.Abs(p.Points[0].Y - 502.08) < 0.05)
+            && bandPrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "50%" && p.Align == HudAlign.Center)
+            && bandPrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "MID"));
+
+        var crossPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[]
+        {
+            ThresholdUnit(HudUnitPrimitive.Cross, new HudColor(248, 113, 113), new()
+            {
+                ["sizeDeg"] = HudValue.FromNumber(2), ["style"] = HudValue.FromText("x"),
+                ["gapDeg"] = HudValue.FromNumber(0.5), ["lineWidth"] = HudValue.FromNumber(2),
+                ["showRing"] = HudValue.FromBool(true), ["ringRadiusDeg"] = HudValue.FromNumber(3),
+            }),
+        }, fillCtx, crossPrims);
+        var crossLines = crossPrims.Where(p => p.Kind == HudPrimKind.Line).ToList();
+        var crossRing = crossPrims.FirstOrDefault(p => p.Kind == HudPrimKind.Circle);
+        Check("cross: X = four gapped arms + ring; plus style = axis-aligned arms",
+            crossLines.Count == 4 && crossRing is not null && !crossRing.Filled
+            && Math.Abs(crossRing.Radius - 48) < 0.01
+            && crossLines.All(p => Math.Abs(p.Points[0].X - 640) > 1 || Math.Abs(p.Points[0].Y - 360) > 1)
+            && crossLines.Any(p => Math.Abs(p.Points[1].X - 672) < 0.01 && Math.Abs(p.Points[1].Y - 392) < 0.01));
+
+        // Per-part colours (editor "分部件颜色"): complex primitives accept independent keys,
+        // all falling back to the unit's main colour when omitted.
+        HudUnit ColorUnit(HudUnitPrimitive prim, Dictionary<string, HudValue> data) => new()
+        {
+            Id = "selftest.color." + prim, Source = "selftest.color", Primitive = prim,
+            Color = new HudColor(16, 32, 48),
+            Placement = new HudUnitPlacement { Anchor = HudAnchor.Center },
+            Data = new Dictionary<string, HudValue>(data, StringComparer.OrdinalIgnoreCase),
+        };
+        bool IsRgb(HudColor c, byte r, byte g, byte b) => c.R == r && c.G == g && c.B == b && c.A == 255;
+        bool IsRgbAnyAlpha(HudColor c, byte r, byte g, byte b) => c.R == r && c.G == g && c.B == b;
+        var gColorPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[]
+        {
+            ColorUnit(HudUnitPrimitive.Gauge, new()
+            {
+                ["value"] = HudValue.FromNumber(50), ["min"] = HudValue.FromNumber(0), ["max"] = HudValue.FromNumber(100),
+                ["ticks"] = HudValue.FromNumber(10), ["radiusDeg"] = HudValue.FromNumber(5),
+                ["arcColor"] = HudValue.FromText("#ff0000"), ["tickColor"] = HudValue.FromText("#00ff00"),
+                ["needleColor"] = HudValue.FromText("#0000ff"), ["valueColor"] = HudValue.FromText("#ffff00"),
+            }),
+        }, fillCtx, gColorPrims);
+        Check("colors: Gauge arc/ticks/needle/value accept independent colours",
+            gColorPrims.Any(p => p.Kind == HudPrimKind.Arc && IsRgb(p.Color, 255, 0, 0))
+            && gColorPrims.Any(p => p.Kind == HudPrimKind.Line && IsRgb(p.Color, 0, 255, 0))
+            && gColorPrims.Any(p => p.Kind == HudPrimKind.Line && IsRgb(p.Color, 0, 0, 255))
+            && gColorPrims.Any(p => p.Kind == HudPrimKind.Text && IsRgb(p.Color, 255, 255, 0)));
+
+        var tapeColorPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[]
+        {
+            ColorUnit(HudUnitPrimitive.Tape, new()
+            {
+                ["value"] = HudValue.FromNumber(50), ["min"] = HudValue.FromNumber(0), ["max"] = HudValue.FromNumber(100),
+                ["tickStep"] = HudValue.FromNumber(10), ["labelStep"] = HudValue.FromNumber(20),
+                ["halfLengthPx"] = HudValue.FromNumber(80), ["halfTickCount"] = HudValue.FromNumber(4),
+                ["majorEvery"] = HudValue.FromNumber(2), ["showValueBox"] = HudValue.FromBool(true),
+                ["valueText"] = HudValue.FromText("50"), ["showTrend"] = HudValue.FromBool(true),
+                ["trendValue"] = HudValue.FromNumber(5), ["trendPxPerUnit"] = HudValue.FromNumber(2),
+                ["showPointer"] = HudValue.FromBool(true),
+                ["axisColor"] = HudValue.FromText("#ff0000"), ["tickColor"] = HudValue.FromText("#00ff00"),
+                ["labelColor"] = HudValue.FromText("#0000ff"), ["valueBoxColor"] = HudValue.FromText("#00ffff"),
+                ["valueColor"] = HudValue.FromText("#ffff00"), ["trendColor"] = HudValue.FromText("#ff00ff"),
+                ["pointerColor"] = HudValue.FromText("#ffffff"),
+            }),
+        }, fillCtx, tapeColorPrims);
+        Check("colors: Tape axis/tick/label/valueBox/value/trend/pointer accept independent colours",
+            tapeColorPrims.Any(p => p.Kind == HudPrimKind.Line && IsRgb(p.Color, 255, 0, 0))
+            && tapeColorPrims.Any(p => p.Kind == HudPrimKind.Line && IsRgb(p.Color, 0, 255, 0))
+            && tapeColorPrims.Any(p => p.Kind == HudPrimKind.Text && IsRgb(p.Color, 0, 0, 255))
+            && tapeColorPrims.Any(p => p.Kind == HudPrimKind.Polyline && !p.Filled && IsRgb(p.Color, 0, 255, 255))
+            && tapeColorPrims.Any(p => p.Kind == HudPrimKind.Text && IsRgb(p.Color, 255, 255, 0))
+            && tapeColorPrims.Any(p => p.Kind == HudPrimKind.Line && IsRgb(p.Color, 255, 0, 255))
+            && tapeColorPrims.Any(p => p.Kind == HudPrimKind.Polyline && p.Filled && IsRgb(p.Color, 255, 255, 255)));
+
+        var arcTapeColorPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[]
+        {
+            ColorUnit(HudUnitPrimitive.ArcTape, new()
+            {
+                ["radiusDeg"] = HudValue.FromNumber(10), ["centerAngleDeg"] = HudValue.FromNumber(-90),
+                ["sweepAngleDeg"] = HudValue.FromNumber(120), ["anglePerUnitDeg"] = HudValue.FromNumber(4),
+                ["value"] = HudValue.FromNumber(50), ["min"] = HudValue.FromNumber(0), ["max"] = HudValue.FromNumber(100),
+                ["tickStep"] = HudValue.FromNumber(10), ["labelStep"] = HudValue.FromNumber(20),
+                ["majorTickStep"] = HudValue.FromNumber(20), ["showCenterMarker"] = HudValue.FromBool(true),
+                ["arcColor"] = HudValue.FromText("#ff0000"), ["tickColor"] = HudValue.FromText("#00ff00"),
+                ["majorTickColor"] = HudValue.FromText("#00ffff"), ["labelColor"] = HudValue.FromText("#0000ff"),
+                ["valueColor"] = HudValue.FromText("#ffff00"), ["valueBoxColor"] = HudValue.FromText("#ff00ff"),
+                ["centerMarkerColor"] = HudValue.FromText("#ffffff"),
+            }),
+        }, fillCtx, arcTapeColorPrims);
+        Check("colors: ArcTape arc/tick/major/label/value/valueBox/caret accept independent colours",
+            arcTapeColorPrims.Any(p => p.Kind == HudPrimKind.Arc && IsRgb(p.Color, 255, 0, 0))
+            && arcTapeColorPrims.Any(p => p.Kind == HudPrimKind.Line && IsRgb(p.Color, 0, 255, 0))
+            && arcTapeColorPrims.Any(p => p.Kind == HudPrimKind.Line && IsRgb(p.Color, 0, 255, 255))
+            && arcTapeColorPrims.Any(p => p.Kind == HudPrimKind.Text && IsRgb(p.Color, 0, 0, 255))
+            && arcTapeColorPrims.Any(p => p.Kind == HudPrimKind.Text && IsRgb(p.Color, 255, 255, 0))
+            && arcTapeColorPrims.Any(p => p.Kind == HudPrimKind.Polyline && !p.Filled && IsRgb(p.Color, 255, 0, 255))
+            && arcTapeColorPrims.Any(p => p.Kind == HudPrimKind.Polyline && !p.Filled && IsRgb(p.Color, 255, 255, 255)));
+
+        var ringColorPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[]
+        {
+            ColorUnit(HudUnitPrimitive.RingTape, new()
+            {
+                ["radiusDeg"] = HudValue.FromNumber(10), ["deflectionPx"] = HudValue.FromNumber(64),
+                ["visibleStartDeg"] = HudValue.FromNumber(0), ["visibleEndDeg"] = HudValue.FromNumber(360),
+                ["currentAngleDeg"] = HudValue.FromNumber(30), ["value"] = HudValue.FromNumber(50),
+                ["min"] = HudValue.FromNumber(0), ["max"] = HudValue.FromNumber(360),
+                ["tickStep"] = HudValue.FromNumber(15), ["labelStep"] = HudValue.FromNumber(45),
+                ["majorTickStep"] = HudValue.FromNumber(45), ["emphasisTickStep"] = HudValue.FromNumber(90),
+                ["emphasisCount"] = HudValue.FromNumber(1), ["showValue"] = HudValue.FromBool(true),
+                ["spineColor"] = HudValue.FromText("#ff0000"), ["tickColor"] = HudValue.FromText("#00ff00"),
+                ["majorTickColor"] = HudValue.FromText("#00ffff"), ["emphasisTickColor"] = HudValue.FromText("#ffa500"),
+                ["labelColor"] = HudValue.FromText("#0000ff"), ["markerColor"] = HudValue.FromText("#ffffff"),
+                ["valueColor"] = HudValue.FromText("#ffff00"), ["valueBoxColor"] = HudValue.FromText("#ff00ff"),
+            }),
+        }, fillCtx, ringColorPrims);
+        Check("colors: RingTape spine/tick/major/emphasis/label/marker/value/valueBox accept independent colours",
+            ringColorPrims.Any(p => p.SlotId.EndsWith(".spine") && IsRgbAnyAlpha(p.Color, 255, 0, 0))
+            && ringColorPrims.Any(p => p.SlotId.EndsWith(".tick") && IsRgbAnyAlpha(p.Color, 0, 255, 0))
+            && ringColorPrims.Any(p => p.SlotId.EndsWith(".tick") && IsRgbAnyAlpha(p.Color, 0, 255, 255))
+            && ringColorPrims.Any(p => p.SlotId.EndsWith(".emphasis") && IsRgbAnyAlpha(p.Color, 255, 165, 0))
+            && ringColorPrims.Any(p => p.SlotId.EndsWith(".label") && IsRgbAnyAlpha(p.Color, 0, 0, 255))
+            && ringColorPrims.Any(p => p.SlotId.EndsWith(".marker") && IsRgbAnyAlpha(p.Color, 255, 255, 255))
+            && ringColorPrims.Any(p => p.SlotId.EndsWith(".value") && IsRgbAnyAlpha(p.Color, 255, 255, 0))
+            && ringColorPrims.Any(p => p.SlotId.EndsWith(".valuebox") && IsRgbAnyAlpha(p.Color, 255, 0, 255)));
+
+        var arrowColorPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[]
+        {
+            ColorUnit(HudUnitPrimitive.PlaneArrow, new()
+            {
+                ["distanceDeg"] = HudValue.FromNumber(0), ["lengthDeg"] = HudValue.FromNumber(3),
+                ["widthDeg"] = HudValue.FromNumber(1), ["arrowColor"] = HudValue.FromText("#ff0000"),
+                ["labelColor"] = HudValue.FromText("#00ff00"), ["labelText"] = HudValue.FromText("LBL"),
+            }),
+        }, fillCtx, arrowColorPrims);
+        var ringedCrossPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[]
+        {
+            ColorUnit(HudUnitPrimitive.Cross, new()
+            {
+                ["sizeDeg"] = HudValue.FromNumber(2), ["showRing"] = HudValue.FromBool(true),
+                ["ringColor"] = HudValue.FromText("#00ff00"),
+            }),
+        }, fillCtx, ringedCrossPrims);
+        Check("colors: PlaneArrow arrow/label and Cross arms/ring accept independent colours",
+            arrowColorPrims.Any(p => p.Kind == HudPrimKind.Polyline && IsRgb(p.Color, 255, 0, 0))
+            && arrowColorPrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "LBL" && IsRgb(p.Color, 0, 255, 0))
+            && ringedCrossPrims.Any(p => p.Kind == HudPrimKind.Line && IsRgb(p.Color, 16, 32, 48))
+            && ringedCrossPrims.Any(p => p.Kind == HudPrimKind.Circle && IsRgb(p.Color, 0, 255, 0))
+            && HudColorParts.For(HudUnitPrimitive.Tape).Count == 7
+            && HudColorParts.For(HudUnitPrimitive.RingTape).Count == 8
+            && HudColorParts.For(HudUnitPrimitive.Bar).Count == 7);
+
+        var shapeLayout = WtHud.Customization.HudDefaults.CreateLayout();
+        shapeLayout.Modules["test.poly"] = WtHud.Customization.HudCustomModuleTemplates.Create("test.poly", "polyline");
+        shapeLayout.Modules["test.tape"] = WtHud.Customization.HudCustomModuleTemplates.Create("test.tape", "tape");
+        var shapeErrors = WtHud.Customization.HudLayoutValidator.Validate(shapeLayout);
+        Check("custom shapes: polyline and tape accepted",
+            shapeErrors.All(e => !e.Contains("未知图元")));
+
+        // Roll scale: the linear roll dial slides with bank while the index stays fixed.
+        var rollLayout = WtHud.Customization.HudDefaults.CreateLayout();
+        var rollModule = rollLayout.Modules["bankScale"];
+        rollModule.Enabled = true;
+        rollModule.Offset = new WtHud.Customization.HudOffset(0, -14.9);
+        rollModule.Parameters["linear"] = 1;
+        rollModule.Parameters["rotateWithBank"] = 1;
+        rollModule.Parameters["tickSpanDeg"] = 15;
+        rollModule.Parameters["tickEveryDeg"] = 5;
+        rollModule.Parameters["labelEveryDeg"] = 15;
+        rollModule.Parameters["showPointer"] = 0;
+        rollModule.Parameters["showReadout"] = 0;
+        // W is part of the roll indicator: its polyline rotation is driven by the bank expression.
+        var wModule = WtHud.Customization.HudCustomModuleTemplates.Create("test.w", "polyline");
+        wModule.Space = "screen";
+        wModule.Anchor = WtHud.Customization.HudAnchor.Center;
+        wModule.Offset = new WtHud.Customization.HudOffset(0, -11.0);
+        wModule.Slots["rotation"] = new WtHud.Customization.HudSlotDef
+        {
+            Type = WtHud.Customization.HudSlotType.Text,
+            Text = new WtHud.Customization.HudTextSpec { Expression = "bank" },
+        };
+        rollLayout.Modules["test.w"] = wModule;
+        var rollSet = new WtHud.Customization.HudCustomizationSet
+        {
+            Layout = rollLayout,
+            Text = WtHud.Customization.HudDefaults.CreateText(),
+            Theme = WtHud.Customization.HudDefaults.CreateTheme(),
+            BaseDirectory = Environment.CurrentDirectory,
+            EffectiveLayout = rollLayout,
+        };
+        var rollSnap = new TelemetrySnapshot
+        {
+            Valid = true, InFlight = true, HeadingDeg = 230, IasKmh = 1050, TasKmh = 1360,
+            Mach = 1.1, AltM = 5250, NyG = 1.1, AoaDeg = 0,
+        };
+        var rollGeo = new HudGeometry(new HudOptions(), new HudCalibration { VerticalFovDeg = 45 })
+        {
+            Customization = rollSet,
+            CustomContext = new WtHud.Customization.HudEvalContext { Snapshot = rollSnap },
+        };
+        List<HudPrim> RollPrims(double bank)
+        {
+            var snap = new TelemetrySnapshot
+            {
+                Valid = true, InFlight = true, HeadingDeg = 230, IasKmh = 1050, TasKmh = 1360,
+                Mach = 1.1, AltM = 5250, NyG = 1.1, AoaDeg = 0, PitchDeg = 8, BankDeg = bank,
+            };
+            rollGeo.CustomContext = new WtHud.Customization.HudEvalContext { Snapshot = snap };
+            return rollGeo.Build(snap,
+                new AttitudeSolution { PitchDeg = 8, BankDeg = bank, Source = AttitudeSource.Estimated, Confidence = 1 },
+                1280, 720);
+        }
+        static List<double> RollLabelX(List<HudPrim> prims) => prims
+            .Where(p => p.ModuleId == "bankScale" && p.Kind == HudPrimKind.Text && p.Text == "15")
+            .Select(p => p.Points[0].X).ToList();
+        var rollAt0 = RollLabelX(RollPrims(0));
+        var rollAt15 = RollLabelX(RollPrims(15));
+        var wAt0 = RollPrims(0).First(p => p.ModuleId == "test.w" && p.Kind == HudPrimKind.Polyline);
+        var wAt15 = RollPrims(15).First(p => p.ModuleId == "test.w" && p.Kind == HudPrimKind.Polyline);
+        Check("roll dial: W polyline rotation follows bank expression",
+            Math.Abs(wAt0.Points[0].X - wAt15.Points[0].X) + Math.Abs(wAt0.Points[0].Y - wAt15.Points[0].Y) > 10);
+        Check("roll dial: W polyline stays open (no closing diagonal)", !wAt0.Closed && !wAt15.Closed);
+        Check("roll dial: bank 15 aligns the 15 mark with the center index",
+            rollAt15.Any(x => Math.Abs(x - 640) < 2)
+            && rollAt0.Any(x => Math.Abs(x - 400) < 2)
+            && rollAt0.Any(x => Math.Abs(x - 880) < 2)
+            && rollAt0.All(x => Math.Abs(x - 640) > 100));
+
+        // Historical recording (schema 2 per-sample) parses into telemetry + attitude for replay.
+        var replayTmp = Path.Combine(Path.GetTempPath(), "wthud-replay-" + Guid.NewGuid().ToString("N") + ".jsonl");
+        try
+        {
+            File.WriteAllLines(replayTmp, new[]
+            {
+                "{\"type\":\"meta\",\"schema\":2,\"vehicle\":\"j_11b\"}",
+                "{\"type\":\"sample\",\"t\":10.5,\"valid\":true,\"inflight\":true,\"vehicle\":\"j_11b\",\"ias_kmh\":973,\"tas_kmh\":1050,\"mach\":0.87,\"alt_m\":1572,\"vy_ms\":0.5,\"aoa_deg\":-0.3,\"aos_deg\":-0.7,\"ny_g\":0.98,\"roll_rate_dps\":-3,\"hdg_deg\":201.8,\"has_hdg\":true,\"pitch_deg\":-0.17,\"bank_deg\":-0.13,\"att_src\":\"Game\",\"att_conf\":1,\"fuel_kg\":6582,\"fuel0_kg\":9400}",
+            });
+            var replayFrames = ReplaySource.ReadFrames(replayTmp).ToList();
+            Check("replay parser: sample schema yields telemetry + attitude",
+                replayFrames.Count == 1 && replayFrames[0].Snap.Valid && replayFrames[0].Snap.InFlight
+                && Math.Abs(replayFrames[0].Snap.IasKmh - 973) < 0.01
+                && Math.Abs(replayFrames[0].Snap.AltM - 1572) < 0.01
+                && Math.Abs(replayFrames[0].Att.BankDeg + 0.13) < 0.01
+                && replayFrames[0].Att.Source == AttitudeSource.Game);
+        }
+        finally
+        {
+            if (File.Exists(replayTmp)) File.Delete(replayTmp);
+        }
+
+        // 2-digit heading labels at 349.5 deg must show 34 / 35 / 36, never a wrapped "00".
+        var headLayout = WtHud.Customization.HudDefaults.CreateLayout();
+        var headModule = headLayout.Modules["heading"];
+        headModule.Enabled = true;
+        headModule.Parameters["labelEveryDeg"] = 10;
+        headModule.Parameters["tickEveryDeg"] = 5;
+        headModule.Parameters["showValue"] = 0;
+        headModule.Parameters["showCurrentMark"] = 0;
+        headModule.Parameters["spanDeg"] = 14;
+        headModule.Parameters["pixelsPer10Deg"] = 10;
+        var headSet = new WtHud.Customization.HudCustomizationSet
+        {
+            Layout = headLayout,
+            Text = WtHud.Customization.HudDefaults.CreateText(),
+            Theme = WtHud.Customization.HudDefaults.CreateTheme(),
+            BaseDirectory = Environment.CurrentDirectory,
+            EffectiveLayout = headLayout,
+        };
+        var headSnap = new TelemetrySnapshot { Valid = true, InFlight = true, HeadingDeg = 349.5, AltM = 5000, IasKmh = 900 };
+        var headGeo = new HudGeometry(new HudOptions(), new HudCalibration { VerticalFovDeg = 45 })
+        {
+            Customization = headSet,
+            CustomContext = new WtHud.Customization.HudEvalContext { Snapshot = headSnap },
+        };
+        var headPrims = headGeo.Build(headSnap,
+            new AttitudeSolution { PitchDeg = 8, BankDeg = 0, Source = AttitudeSource.Estimated, Confidence = 1 }, 1280, 720);
+        var headLabels = headPrims.Where(p => p.ModuleId == "heading" && p.Kind == HudPrimKind.Text)
+            .Select(p => p.Text).ToList();
+        Check("heading 349.5 shows 34/35/36 (no 00 wrap)",
+            headLabels.Contains("34") && headLabels.Contains("35") && headLabels.Contains("36")
+            && !headLabels.Contains("00"));
+
+        // New 1.0 project format: old package auto-converts into layout/modules/color, and a
+        // layout reference to a missing module only warns + skips (never fails validation).
+        var projectDir = Path.Combine(Path.GetTempPath(), "wthud-project-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(projectDir);
+        var oldProjectLayout = new HudLayoutFile
+        {
+            Modules =
+            {
+                ["heading"] = new HudModuleDef
+                {
+                    Id = "heading", Kind = HudModuleKind.ScaleTape, Group = "top.center",
+                    Offset = new HudOffset(0, -3.3), Order = 100,
+                    Parameters = new Dictionary<string, double> { ["labelEveryDeg"] = 10, ["tickEveryDeg"] = 5 },
+                },
+                ["demo.text"] = new HudModuleDef
+                {
+                    Id = "demo.text", Kind = HudModuleKind.Custom, Group = "middle.center", Space = "screen",
+                    Anchor = HudAnchor.TopLeft, Order = 301,
+                    Parameters = new Dictionary<string, double> { ["fontSize"] = 20, ["xDeg"] = 1, ["yDeg"] = 2 },
+                    Slots =
+                    {
+                        ["shape"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Literal = "text" } },
+                        ["value"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Expression = "\"G\" + fmt(ny,1)" } },
+                    },
+                    Visibility = new HudVisibilitySpec { Default = false, Expression = "inflight" },
+                },
+                ["demo.w"] = new HudModuleDef
+                {
+                    Id = "demo.w", Kind = HudModuleKind.Custom, Group = "middle.center", Space = "screen",
+                    Anchor = HudAnchor.Center, Order = 302,
+                    Parameters = new Dictionary<string, double> { ["xDeg"] = -0.3, ["yDeg"] = -13.5, ["lineWidth"] = 2.6 },
+                    Slots =
+                    {
+                        ["shape"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Literal = "polyline" } },
+                        ["points"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Literal = "-5.2,0; 0,2.4; 5.2,0" } },
+                        ["rotation"] = new HudSlotDef { Type = HudSlotType.Text, Text = new HudTextSpec { Expression = "bank" } },
+                    },
+                },
+            },
+        };
+        File.WriteAllText(Path.Combine(projectDir, HudProjectFiles.LegacyLayoutFileName),
+            System.Text.Json.JsonSerializer.Serialize(oldProjectLayout, HudProjectFiles.JsonOptions));
+        File.WriteAllText(Path.Combine(projectDir, "hud-theme.json"),
+            System.Text.Json.JsonSerializer.Serialize(new HudThemeFile
+            {
+                Themes = { ["default"] = new HudThemeTokens { FontFamily = "Consolas", FontSize = 16 } },
+            }, HudProjectFiles.JsonOptions));
+        File.WriteAllText(Path.Combine(projectDir, "hud-text.json"),
+            System.Text.Json.JsonSerializer.Serialize(new HudTextFile { Texts = { ["demo.label"] = "TEXT" } }, HudProjectFiles.JsonOptions));
+        var convertedProject = HudProjectStore.Load(projectDir, persistConverted: true);
+        bool convertedFiles = File.Exists(Path.Combine(projectDir, HudProjectFiles.ModulesFileName))
+            && File.Exists(Path.Combine(projectDir, HudProjectFiles.ColorFileName))
+            && File.Exists(Path.Combine(projectDir, HudProjectFiles.LegacyBackupDirectory, "hud-layout.json"));
+        Check("engine project: legacy package converts into layout/modules/color",
+            convertedProject.ConvertedFromLegacy
+            && HudProjectStore.IsNewPackage(projectDir)
+            && convertedProject.Layout.Kind == HudProjectFiles.LayoutKind
+            && convertedProject.Layout.SchemaVersion == 2
+            && convertedProject.Modules.Modules["heading"].Kind == HudModuleKinds.Feature
+            && Math.Abs(convertedProject.Modules.Modules["heading"].Parameters["labelEveryDeg"] - 10) < 1e-9
+            && convertedProject.Modules.Modules["demo.text"].Units.Count == 1
+            && convertedProject.Modules.Modules["demo.text"].Units[0].Data["textExpression"].Contains("fmt(ny,1)")
+            && convertedProject.Modules.Modules["demo.text"].Units[0].Data["visibleExpression"] == "inflight"
+            && convertedProject.Modules.Modules["demo.w"].Units[0].Primitive == HudUnitPrimitive.Polyline
+            && convertedProject.Modules.Modules["demo.w"].Units[0].Data["rotationExpression"] == "bank"
+            && convertedFiles
+            && File.ReadAllText(Path.Combine(projectDir, HudProjectFiles.LayoutFileName)).Contains("\"wthud\"")
+            && File.ReadAllText(Path.Combine(projectDir, HudProjectFiles.ModulesFileName)).Contains("\"format\": \"modules\"")
+            && File.ReadAllText(Path.Combine(projectDir, HudProjectFiles.ColorFileName)).Contains("\"format\": \"color\"")
+            && !File.ReadAllText(Path.Combine(projectDir, HudProjectFiles.ColorFileName)).Contains("demo.label")
+            && convertedProject.Modules.Texts.TryGetValue("demo.label", out var movedText) && movedText == "TEXT"
+            && convertedProject.Modules.SchemaVersion == HudModulesFile.CurrentSchemaVersion
+            && HudProjectStore.Validate(convertedProject).Count == 0);
+        // Remove one referenced module; loading must warn + skip, never error.
+        var modulesPath = Path.Combine(projectDir, HudProjectFiles.ModulesFileName);
+        HudModulesFile modulesDoc;
+        using (var shellDoc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(modulesPath)))
+        {
+            var payload = shellDoc.RootElement.TryGetProperty("wthud", out var shell)
+                ? shell.GetProperty("data") : shellDoc.RootElement;
+            modulesDoc = System.Text.Json.JsonSerializer.Deserialize<HudModulesFile>(payload.GetRawText(), HudProjectFiles.JsonOptions)!;
+        }
+        modulesDoc.Modules.Remove("heading");
+        File.WriteAllText(modulesPath, System.Text.Json.JsonSerializer.Serialize(modulesDoc, HudProjectFiles.JsonOptions));
+        var partialProject = HudProjectStore.Load(projectDir, persistConverted: false);
+        Check("engine project: missing module warns and is ignored (no error)",
+            partialProject.MissingModules.Contains("heading")
+            && partialProject.Warnings.Any(w => w.Contains("不存在") && w.Contains("heading"))
+            && partialProject.ResolvePlacements().All(p => p.Module != "heading")
+            && partialProject.Layout.Placements.Any(p => p.Module == "heading")
+            && HudProjectStore.Validate(partialProject).Count == 0);
+
+        // Editor bridge: new project -> legacy editor model -> new project; saves use the three
+        // files and old packages auto-convert on load.
+        var bridgeDir = Path.Combine(Path.GetTempPath(), "wthud-bridge-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(bridgeDir);
+        File.WriteAllText(Path.Combine(bridgeDir, HudProjectFiles.LegacyLayoutFileName),
+            System.Text.Json.JsonSerializer.Serialize(oldProjectLayout, HudProjectFiles.JsonOptions));
+        File.WriteAllText(Path.Combine(bridgeDir, "hud-theme.json"),
+            System.Text.Json.JsonSerializer.Serialize(new HudThemeFile
+            {
+                Themes = { ["default"] = new HudThemeTokens { FontFamily = "Consolas", FontSize = 16 } },
+            }, HudProjectFiles.JsonOptions));
+        File.WriteAllText(Path.Combine(bridgeDir, "hud-text.json"),
+            System.Text.Json.JsonSerializer.Serialize(new HudTextFile { Texts = { ["demo.label"] = "TEXT" } }, HudProjectFiles.JsonOptions));
+        var bridgeSet = HudProjectBridge.LoadEditorSet(bridgeDir);
+        bridgeSet.Layout.Modules["heading"].Parameters["labelEveryDeg"] = 12;
+        bridgeSet.UiScale = 0.65;
+        bridgeSet.Layout.Modules["demo.w"].Aim = new HudAimOverride { Offset = new HudOffset(1, 2), Scale = 1.2 };
+        var bridgeSaveError = bridgeSet.SaveAll();
+        var bridgeReloaded = HudProjectStore.Load(bridgeDir, persistConverted: false);
+        var reloadedAim = bridgeReloaded.Layout.Placements.First(p => p.Id == "demo.w").Aim;
+        Check("engine project: editor bridge round-trips through legacy model",
+            bridgeSaveError is null
+            && bridgeSet.ProjectMode
+            && bridgeSet.Layout.Modules.ContainsKey("demo.w")
+            && Math.Abs(bridgeReloaded.Modules.Modules["heading"].Parameters["labelEveryDeg"] - 12) < 1e-9
+            && bridgeReloaded.Modules.Modules["demo.w"].Units[0].Data["rotationExpression"] == "bank"
+            && File.Exists(Path.Combine(bridgeDir, HudProjectFiles.LayoutFileName))
+            && File.Exists(Path.Combine(bridgeDir, HudProjectFiles.ModulesFileName))
+            && File.Exists(Path.Combine(bridgeDir, HudProjectFiles.ColorFileName))
+            && !File.Exists(Path.Combine(bridgeDir, "hud-theme.json"))
+            && !File.Exists(Path.Combine(bridgeDir, "hud-text.json"))
+            && !File.Exists(Path.Combine(bridgeDir, HudProjectFiles.LegacyLayoutFileName))
+            && HudProjectStore.Validate(bridgeReloaded).Count == 0);
+
+        // Single-file package: one .wthudpkg keeps layout + modules (with texts) + color.
+        var packagePath = Path.Combine(bridgeDir, "demo" + HudProjectFiles.PackageExtension);
+        HudProjectStore.SavePackage(HudProjectBridge.ProjectFromSet(bridgeSet), packagePath);
+        var packageProject = HudProjectStore.LoadPackage(packagePath);
+        Check("engine project: single-file .wthudpkg package round-trips",
+            File.ReadAllText(packagePath).Contains("\"format\": \"package\"")
+            && packageProject.Layout.Placements.Count == bridgeReloaded.Layout.Placements.Count
+            && packageProject.Modules.Modules.ContainsKey("demo.w")
+            && packageProject.Modules.Texts.TryGetValue("demo.label", out var packageText) && packageText == "TEXT"
+            && HudProjectStore.Validate(packageProject).Count == 0
+            && HudProjectStore.DetectFileKind(packagePath) == "package"
+            && HudProjectStore.DetectFileKind(Path.Combine(bridgeDir, HudProjectFiles.LayoutFileName)) == "layout"
+            && HudProjectStore.DetectFileKind(Path.Combine(bridgeDir, HudProjectFiles.ModulesFileName)) == "modules"
+            && HudProjectStore.DetectFileKind(Path.Combine(bridgeDir, HudProjectFiles.ColorFileName)) == "color"
+            && HudProjectBridge.ToLegacySet(new HudProject { Modules = bridgeReloaded.Modules }, bridgeDir)
+                .Layout.Modules.ContainsKey("demo.w"));
+        var customNamePath = Path.Combine(bridgeDir, "布局1.hudlayout");
+        HudProjectStore.SaveLayoutFile(customNamePath, bridgeReloaded.Layout);
+        Check("engine project: custom base name + dedicated suffix identifies layout",
+            HudProjectStore.DetectFileKind(customNamePath) == "layout"
+            && HudProjectStore.LoadLayoutFile(customNamePath)?.Placements.Count == bridgeReloaded.Layout.Placements.Count);
+
+        // Target pitch ladder pivots on the fixed nose datum: the nose-ref bars must not be
+        // dragged by rung bbox changes, and rung spacing must stay linear with pitch.
+        List<HudUnit> LadderUnits(double pitch, double bank)
+        {
+            var list = new List<HudUnit>();
+            new EngineAttitudeFeature
+            {
+                PitchDeg = pitch, BankDeg = bank, AttAlpha = 1.0, RollCoupling = 0.0,
+                CenterOffsetXDeg = 0, CenterOffsetYDeg = 4.8,
+                BaseCenterYDeg = 1.235 - 4.8,
+                TargetStyle = true, GeometryScale = 3.6, TargetLineWidth = 3.6,
+                ShowHorizon = false, ShowNoseRef = true, MaxRungDeg = 30, RungClipDeg = 6.5,
+                LadderStepDeg = 5, PresentationFontSize = 16,
+                Color = new HudColor(60, 255, 110, 255),
+            }.Collect(new HudFeatureContext { Snapshot = new TelemetrySnapshot { Valid = true }, Config = new HudConfig(), PxPerDeg = 16 }, list);
+            return list;
+        }
+        double UnitY(List<HudUnit> units, string id) => units.First(u => u.Id == id).Placement.OffsetYDeg;
+        var ladder2 = LadderUnits(2, 0);
+        var ladder8 = LadderUnits(8, 0);
+        var ladder10 = LadderUnits(10, 0);
+        var ladderBank = LadderUnits(8, 15);
+        var noseY = UnitY(ladder8, "engine.attitude.noseRef.l");
+        var rung5At2 = UnitY(ladder2, "engine.attitude.ladder.5.0");
+        var rung5At8 = UnitY(ladder8, "engine.attitude.ladder.5.0");
+        Check("engine: target pitch ladder pivots on fixed nose datum (no bbox jump)",
+            Math.Abs(UnitY(ladder2, "engine.attitude.noseRef.l") - noseY) < 1e-9
+            && Math.Abs(UnitY(ladder10, "engine.attitude.noseRef.l") - noseY) < 1e-9
+            && Math.Abs(UnitY(ladderBank, "engine.attitude.noseRef.l") - noseY) < 1e-9
+            && Math.Abs((rung5At8 - rung5At2) - 6.0 * 3.6) < 1e-6
+            && Math.Abs(UnitY(ladder8, "engine.attitude.ladder.10.0") - (noseY - 2.0 * 3.6)) < 1e-6);
+
+        // A-10 deceleron airbrake follows the key, shows steady "AIR BRAKE", never transit/blink.
+        var a10Options = new HudOptions
+        {
+            DeceleronAirbrake = true,
+            AirbrakeSteadyText = "AIR BRAKE",
+            AirbrakeDeployed = true,
+            AirbrakeTransitActive = false,
+        };
+        var a10State = BuildRuntimeState(a10Options);
+        Check("A-10 deceleron: key state -> steady AIR BRAKE, no transit",
+            a10State.AirbrakeOut && !a10State.AirbrakeTransit
+            && a10State.AirbrakeSteadyText == "AIR BRAKE" && a10State.AirbrakeTransitText == "");
+        var abTransit = BuildRuntimeState(new HudOptions
+        {
+            AirbrakeTransitActive = true,
+            AirbrakeTransitText = "AIR BRAKE OUT",
+            AirbrakeSteadyText = "AIRBRAKE",
+        });
+        Check("airbrake transit: direction text and transit flag reach runtime variables",
+            abTransit.AirbrakeTransit && !abTransit.AirbrakeOut
+            && abTransit.AirbrakeTransitText == "AIR BRAKE OUT");
+
+        // Runtime variables bridge alert/nav state into custom-module expressions.
+        var runtimeState = new WtHud.Customization.HudRuntimeState
+        {
+            Overspeed = true,
+            GearDown = true,
+            NavFriendly = "AF 4.2km",
+            NoticeWarn = true,
+            Notice = "TEST",
+            AirbrakeSteadyText = "AIR BRAKE",
+            AirbrakeTransitText = "AIR BRAKE OUT",
+        };
+        var runtimeVars = WtHud.Customization.HudRuntimeVariables.Create(
+            WtHud.Customization.HudClockVariables.Create(), runtimeState);
+        var runtimeCtx = new WtHud.Customization.HudEvalContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Variables = runtimeVars,
+        };
+        bool RuntimeVisible(string expr) => WtHud.Customization.HudVisibilityResolver.Resolve(
+            new WtHud.Customization.HudVisibilitySpec { Expression = expr }, runtimeCtx);
+        Check("runtime variables: alert/nav flags drive custom visibility",
+            RuntimeVisible("alert_overspeed && gear_down && len(nav_friendly) > 0")
+            && !RuntimeVisible("alert_stall")
+            && WtHud.Customization.HudTextResolver.Resolve(
+                new WtHud.Customization.HudTextSpec { Expression = "nav_friendly" }, runtimeCtx) == "AF 4.2km"
+            && WtHud.Customization.HudTextResolver.Resolve(
+                new WtHud.Customization.HudTextSpec { Expression = "airbrake_text" }, runtimeCtx) == "AIR BRAKE"
+            && WtHud.Customization.HudTextResolver.Resolve(
+                new WtHud.Customization.HudTextSpec { Expression = "airbrake_transit_text" }, runtimeCtx) == "AIR BRAKE OUT");
+
+        List<HudUnit> LadderClipUnits(double pitch, bool aim = false)
+        {
+            var list = new List<HudUnit>();
+            var originY = aim ? 9.8 : 4.8;
+            new EngineAttitudeFeature
+            {
+                PitchDeg = pitch, BankDeg = 0, AttAlpha = 1.0, RollCoupling = 0.0,
+                CenterOffsetXDeg = 0, CenterOffsetYDeg = originY,
+                BaseCenterYDeg = 1.235 - 4.8,
+                TargetStyle = true, GeometryScale = 3.6, TargetLineWidth = 3.6,
+                ShowHorizon = false, ShowNoseRef = true, MaxRungDeg = 90, RungClipDeg = 6.5,
+                LadderStepDeg = 5, PresentationFontSize = 16,
+                NoseRefInnerDeg = 3.5, NoseRefOuterDeg = 5.1,
+                ClipTopYDeg = -15.87, ClipBottomYDeg = 18.37,
+                Color = new HudColor(60, 255, 110, 255),
+            }.Collect(new HudFeatureContext
+            {
+                Snapshot = new TelemetrySnapshot { Valid = true }, Config = new HudConfig(), PxPerDeg = 16,
+            }, list);
+            return list;
+        }
+        var clip0 = LadderClipUnits(0);
+        var clip8 = LadderClipUnits(8);
+        var clip88 = LadderClipUnits(88);
+        var clipAim0 = LadderClipUnits(0, aim: true);
+        var ladderLineUnits = clip8.Where(u => u.Primitive == HudUnitPrimitive.Line
+            && u.Id.StartsWith("engine.attitude.ladder.", StringComparison.Ordinal)).ToList();
+        Check("engine: target ladder clips to the red band and covers up to 90 degrees",
+            !clip0.Any(u => u.Id.StartsWith("engine.attitude.ladder.", StringComparison.Ordinal))
+            && clip8.Any(u => u.Id == "engine.attitude.ladder.10.0")
+            && clip8.Any(u => u.Id == "engine.attitude.ladder.5.0")
+            && clip88.Any(u => u.Id == "engine.attitude.ladder.90.0")
+            && clip88.Any(u => u.Id == "engine.attitude.ladder.85.0")
+            && ladderLineUnits.Count > 0
+            && ladderLineUnits.All(u => u.Placement.OffsetYDeg >= -15.87 - 1e-6
+                && u.Placement.OffsetYDeg <= 18.37 + 1e-6
+                && u.Placement.OffsetYDeg + u.Data["dyDeg"].AsNumber() >= -15.87 - 1e-6
+                && u.Placement.OffsetYDeg + u.Data["dyDeg"].AsNumber() <= 18.37 + 1e-6)
+            && clipAim0.Any(u => u.Id == "engine.attitude.ladder.5.0"));
+
+        var fuelState = new WtHud.Customization.HudRuntimeState
+        {
+            FuelTimeSeconds = 1439,
+            FuelTimeText = "23:59",
+        };
+        var fuelVars = WtHud.Customization.HudRuntimeVariables.Create(
+            WtHud.Customization.HudClockVariables.Create(), fuelState);
+        var fuelCtx = new WtHud.Customization.HudEvalContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true, FuelKg = 6300, Fuel0Kg = 9400, AoaDeg = 5.2, IasKmh = 934 },
+            Variables = fuelVars,
+        };
+        Check("runtime variables: fuel clock exposes fuel time, fraction, AoA and IAS",
+            Math.Abs(fuelCtx.Variables["fuel_time"].AsNumber() - 1439) < 1e-9
+            && fuelCtx.Variables["fuel_time_text"].AsText() == "23:59"
+            && WtHud.Customization.HudTextResolver.Resolve(
+                new WtHud.Customization.HudTextSpec { Expression = "fuel_time_text" }, fuelCtx) == "23:59"
+            && WtHud.Customization.HudTextResolver.Resolve(
+                new WtHud.Customization.HudTextSpec { Expression = "if(fuel0 > 0, fuel / fuel0 * 100, 0)" }, fuelCtx)
+                .StartsWith("67", StringComparison.Ordinal));
+
+        var featureDefaults = new HudFeatureFile();
+        var mfdEnginePage = WtHud.UI.Mfd.MfdPages.Build().First(p => p.Key == "engine");
+        Check("engine: shared feature switches match feature file and MFD quick subset",
+            HudFeatureSwitches.All.Count == 12
+            && HudFeatureSwitches.All.All(s => featureDefaults.Features.ContainsKey(s.Id))
+            && HudFeatureSwitches.Quick.Count() == 6
+            && mfdEnginePage.Items.Count == 8);
+
+        var featureFile = new HudFeatureFile();
+        featureFile.Set("tapes", true);
+        featureFile.Set("formation", false);
+        var parsedFeatures = HudFeatureFile.FromJson(featureFile.ToJson());
+        Check("engine: feature file round-trip",
+            parsedFeatures.IsEnabled("tapes")
+            && !parsedFeatures.IsEnabled("formation")
+            && parsedFeatures.IsEnabled("legacyEngine")
+            && parsedFeatures.SchemaVersion == 1);
+
+        var metadataDocument = HudUnitDocument.FromUnits(formationUnits);
+        metadataDocument.Name = "test package";
+        metadataDocument.Author = "selftest";
+        metadataDocument.Version = "2.0";
+        var metadataRoundTrip = HudUnitDocument.FromJson(metadataDocument.ToJson());
+        Check("engine: unit document metadata round-trip",
+            metadataRoundTrip is { Name: "test package", Author: "selftest", Version: "2.0" });
+
+        var unitDocument = HudUnitDocument.FromUnits(formationUnits);
+        var roundTrip = HudUnitDocument.FromJson(unitDocument.ToJson());
+        Check("engine: unit document JSON round-trip",
+            roundTrip is { SchemaVersion: 1 }
+            && roundTrip.Units.Count == formationUnits.Count
+            && roundTrip.Units[0].Id == formationUnits[0].Id
+            && roundTrip.Units[0].Children.Count == formationUnits[0].Children.Count);
+
+        var adaptedLayout = HudLegacyModuleAdapter.AdaptAll(HudDefaults.CreateLayout());
+        var adaptedSpeed = adaptedLayout.FirstOrDefault(u => u.Id == "speedTape");
+        var adaptedAlt = adaptedLayout.FirstOrDefault(u => u.Id == "altTape");
+        Check("engine: legacy adapter maps known screen placements and slot data",
+            adaptedSpeed is not null && adaptedSpeed.Placement.Anchor == HudAnchor.MiddleLeft
+            && adaptedAlt is not null && adaptedAlt.Placement.Anchor == HudAnchor.MiddleRight
+            && adaptedSpeed.Data.ContainsKey("slot.value.expression")
+            && adaptedSpeed.Text.Length > 0);
+
+        var legacyUnits = HudLegacyModuleAdapter.AdaptAll(HudDefaults.CreateLayout());
+        Check("engine: legacy layout modules adapt to units",
+            legacyUnits.Count > 0
+            && legacyUnits.Any(u => u.Id == "speedTape" && u.Primitive == HudUnitPrimitive.Tape)
+            && legacyUnits.Any(u => u.Id == "pitchLadder" && u.Primitive == HudUnitPrimitive.Group));
+
+        // ---- 1.0 telemetry field exposure: /state + /indicators, source suffix, catalog ----
+        var fieldSnap = TelemetryParser.Parse("""
+        {"valid":true,"M":0.87,"IAS, km/h":912,"throttle 1, %":95,"throttle 2, %":97,
+         "RPM 1":12000,"RPM 2":12100,"thrust 1, kgs":100,"thrust 2, kgs":150,
+         "gear, %":100,"flaps, %":20,"airbrake, %":0,"aileron, %":-3,
+         "Mfuel, kg":5000,"Mfuel0, kg":9000,"water temp 1, C":90}
+        """, """
+        {"valid":true,"army":"tank","type":"j_16","compass":270,"mach":0.86,
+         "gears":1.0,"gears1":0.0,"flaps":0.2,"flaps1":0.2,"airbrake_indicator":0.25,
+         "throttle":0.95,"throttle1":0.96,"throttle2":0.97,
+         "g_meter":1.1,"g_meter_max":6.5,"g_meter_min":-1.2,"blister3":1,
+         "ammo_counter1":50,"ammo_counter2":-1,"wing_sweep_lever":"40",
+         "speed":250,"rpm":12000,"rpm1":12100,"altitude_hour":3520,"vario":12.4,
+         "fuel":5000,"crew_total":3,"stabilizer":1}
+        """, TimeSpan.Zero, DateTime.UtcNow);
+        bool F(string name, out HudValue val) => HudFields.TryGet(name, fieldSnap, out val);
+        Check("fields: /state and /indicators share a base name with .state / .indicators suffix",
+            F("mach.state", out var fsMachState) && Math.Abs(fsMachState.AsNumber() - 0.87) < 1e-9
+            && F("mach.indicators", out var fsMachInd) && Math.Abs(fsMachInd.AsNumber() - 0.86) < 1e-9);
+        Check("fields: indicator ratios normalised to % (gear/flaps/airbrake/throttle)",
+            F("gear.indicators", out var fsGear) && Math.Abs(fsGear.AsNumber() - 100) < 1e-9
+            && F("flaps.indicators", out var fsFlaps) && Math.Abs(fsFlaps.AsNumber() - 20) < 1e-9
+            && F("airbrake.indicators", out var fsBrake) && Math.Abs(fsBrake.AsNumber() - 25) < 1e-9
+            && F("throttle1.indicators", out var fsThrInd) && Math.Abs(fsThrInd.AsNumber() - 96) < 1e-9
+            && F("throttle1.state", out var fsThrState) && Math.Abs(fsThrState.AsNumber() - 95) < 1e-9);
+        Check("fields: engine families & aggregates from /state",
+            F("throttleMax", out var fsThrMax) && Math.Abs(fsThrMax.AsNumber() - 97) < 1e-9
+            && F("rpmMax", out var fsRpmMax) && Math.Abs(fsRpmMax.AsNumber() - 12100) < 1e-9
+            && F("thrustTotal", out var fsThrust) && Math.Abs(fsThrust.AsNumber() - 250) < 1e-9
+            && F("engineCount", out var fsEng) && Math.Abs(fsEng.AsNumber() - 2) < 1e-9
+            && F("waterTemp1.state", out var fsWater) && Math.Abs(fsWater.AsNumber() - 90) < 1e-9);
+        Check("fields: G meter, lamps, ammo, wing sweep, surface deflection",
+            F("gMeterMax.indicators", out var fsGmax) && Math.Abs(fsGmax.AsNumber() - 6.5) < 1e-9
+            && F("blister3.indicators", out var fsBlist) && Math.Abs(fsBlist.AsNumber() - 1) < 1e-9
+            && F("ammo1.indicators", out var fsAmmo1) && Math.Abs(fsAmmo1.AsNumber() - 50) < 1e-9
+            && F("ammo2.indicators", out var fsAmmo2) && fsAmmo2.Kind == HudValueKind.Missing
+            && F("wingSweep.indicators", out var fsSweep) && Math.Abs(fsSweep.AsNumber() - 40) < 1e-9
+            && F("aileron.state", out var fsAil) && Math.Abs(fsAil.AsNumber() + 3) < 1e-9);
+        Check("fields: army and ground-only fields are filtered from the workbench catalog",
+            !HudFields.Names.Contains("army") && !HudFields.Names.Contains("crew_total")
+            && !HudFields.Names.Contains("stabilizer") && !HudFieldCatalog.ByName.ContainsKey("army")
+            && HudFieldCatalog.ByName.Values.All(f => !f.Raw.Contains("crew_") && !f.Raw.Contains("stabilizer")));
+        Check("fields: catalog and expression map are in sync",
+            HudFields.Names.Count >= 200
+            && HudFields.Names.All(n => HudFieldCatalog.ByName.ContainsKey(n))
+            && HudFieldCatalog.Fields.All(f => HudFields.Contains(f.Name))
+            && HudFieldCatalog.Fields.Select(f => f.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count()
+                == HudFieldCatalog.Fields.Count);
+        var dottedCtx = new HudEvalContext { Snapshot = fieldSnap };
+        double dottedVal = HudExpression.Compile("mach.state * 100 + mach.indicators * 100").Evaluate(dottedCtx).AsNumber();
+        Check("fields: dotted identifiers compile and evaluate", Math.Abs(dottedVal - 173) < 1e-6);
+        var badDottedThrew = false;
+        try { HudExpression.Compile("mach.nope + 1"); }
+        catch (HudExpressionException) { badDottedThrew = true; }
+        Check("fields: unknown dotted suffix is rejected", badDottedThrew);
+        Check("fields: legacy names stay compatible",
+            F("mach", out var fsLegacyMach) && Math.Abs(fsLegacyMach.AsNumber() - 0.87) < 1e-9
+            && F("gear", out var fsLegacyGear) && Math.Abs(fsLegacyGear.AsNumber() - 100) < 1e-9
+            && F("ias", out var fsLegacyIas) && Math.Abs(fsLegacyIas.AsNumber() - 912) < 1e-9);
+
+        // ---- map_obj point_of_interest -> poiX / poiY / poiValid ----
+        var poiMapJson = """
+        [{"type":"aircraft","color":"#faC81E","icon":"Player","x":0.390121,"y":0.59871,"dx":0.952,"dy":-0.306},
+         {"type":"point_of_interest","color":"#fa0C00","color[]":[250,12,0],"blink":0,"icon":"point_of_interest","icon_bg":"none","x":0.540877,"y":0.5965},
+         {"type":"bombing_point","color":"#fa0C00","icon":"bombing_point","x":0.427345,"y":0.506830}]
+        """;
+        Check("map: point_of_interest parsed from map_obj array",
+            PoiMarkers.TryParseMapObj(poiMapJson, out var poiParsed)
+            && Math.Abs(poiParsed.X - 0.540877) < 1e-9 && Math.Abs(poiParsed.Y - 0.5965) < 1e-9);
+        Check("map: red bombing_point / enemy-like objects are not treated as POI",
+            !PoiMarkers.TryParseMapObj("""[{"type":"bombing_point","color":"#fa0C00","icon":"bombing_point","x":0.4,"y":0.5}]""", out _)
+            && !PoiMarkers.TryParseMapObj("""[{"type":"aircraft","color":"#fa0C00","icon":"Fighter","x":0.4,"y":0.5}]""", out _)
+            && !PoiMarkers.TryParseMapObj("", out _));
+        var poiSnap = fieldSnap.WithPoi(0.540877, 0.5965);
+        Check("fields: POI coordinates exposed as poiX / poiY / poiValid",
+            HudFields.TryGet("poiX", poiSnap, out var fsPoiX) && Math.Abs(fsPoiX.AsNumber() - 0.540877) < 1e-9
+            && HudFields.TryGet("poiY", poiSnap, out var fsPoiY) && Math.Abs(fsPoiY.AsNumber() - 0.5965) < 1e-9
+            && HudFields.TryGet("poiValid", poiSnap, out var fsPoiOk) && fsPoiOk.AsBool()
+            && HudFieldCatalog.ByName.TryGetValue("poiX", out var poiInfo)
+            && poiInfo.Raw == "/map_obj.json point_of_interest.x" && poiInfo.Group == "map");
+        Check("fields: POI coordinates are Missing/false without point_of_interest",
+            F("poiX", out var fsNoPoiX) && fsNoPoiX.Kind == HudValueKind.Missing
+            && F("poiY", out var fsNoPoiY) && fsNoPoiY.Kind == HudValueKind.Missing
+            && F("poiValid", out var fsNoPoiOk) && !fsNoPoiOk.AsBool());
+
+        // ---- optional offline-map module feed -> terrainElevation / terrainAgl / agl / aglSource ----
+        var terrainSnap = fieldSnap.WithTerrain(1606.7, 3153.3, "air_afghan");
+        var aglCtx = new HudEvalContext { Snapshot = terrainSnap };
+        Check("fields: terrainElevation / terrainAgl / agl / aglSource from module feed",
+            HudFields.TryGet("terrainElevation", terrainSnap, out var fsTerr) && Math.Abs(fsTerr.AsNumber() - 1606.7) < 1e-9
+            && HudFields.TryGet("terrainAgl", terrainSnap, out var fsTagl) && Math.Abs(fsTagl.AsNumber() - 3153.3) < 1e-9
+            && HudFields.TryGet("agl", terrainSnap, out var fsAgl) && Math.Abs(fsAgl.AsNumber() - 3153.3) < 1e-9
+            && HudFields.TryGet("aglSource", terrainSnap, out var fsAglSrc) && fsAglSrc.AsText() == "terrain"
+            && Math.Abs(HudExpression.Compile("agl").Evaluate(aglCtx).AsNumber() - 3153.3) < 1e-9);
+        Check("fields: real radio altitude wins over terrain AGL; no terrain -> agl Missing",
+            HudFields.TryGet("agl", fieldSnap, out var fsNoAgl) && fsNoAgl.Kind == HudValueKind.Missing
+            && HudFields.TryGet("aglSource", fieldSnap, out var fsNoSrc) && fsNoSrc.Kind == HudValueKind.Missing
+            && HudFields.TryGet("terrainAgl", fieldSnap, out var fsNoTerr) && fsNoTerr.Kind == HudValueKind.Missing
+            && new TelemetrySnapshot { Valid = true, RadioAltM = 1000, TerrainElevationM = 1600, TerrainAglM = 2000 }
+                is var mixed && HudFields.TryGet("agl", mixed, out var fsMixAgl) && Math.Abs(fsMixAgl.AsNumber() - 1000) < 1e-9
+                && HudFields.TryGet("aglSource", mixed, out var fsMixSrc) && fsMixSrc.AsText() == "radio");
+        var aglCfg = new HudConfig();
+        Check("terrain AGL is used only as effective-AGL fallback (radio priority kept)",
+            WtHud.Program.EffectiveRadioAltM(terrainSnap, aglCfg) is double effTerrain && Math.Abs(effTerrain - 3153.3) < 0.01
+            && WtHud.Program.EffectiveRadioAltM(new TelemetrySnapshot { Valid = true, RadioAltM = 1000, TerrainAglM = 2000 }, aglCfg)
+                is double effRadio && Math.Abs(effRadio - 1000) < 0.01
+            && WtHud.Program.EffectiveRadioAltM(fieldSnap, aglCfg) is null);
+        var feedParsed = AglFeedReader.ParseSample("""
+        {"schema":1,"valid":true,"updatedUtc":"2026-12-22T12:00:17.0182777Z","mapId":"air_afghan",
+         "aircraft":"f_16c_block_52_aesa","x":0.466594,"y":0.753252,"heightM":1540,
+         "terrainElevationM":1537.9,"terrainAglM":2.1,"radioAltM":null,"source":"terrain",
+         "infoSig":"map_min=-1;grid_size=10","afSig":"af:1,2,3,4;bp:5,6"}
+        """);
+        Check("offline-map feed: camelCase sample parsed; invalid feed rejected",
+            feedParsed is { Valid: true } fp && fp.MapId == "air_afghan" && fp.Aircraft == "f_16c_block_52_aesa"
+            && fp.TerrainElevationM is double fe && Math.Abs(fe - 1537.9) < 1e-9
+            && fp.TerrainAglM is double fa && Math.Abs(fa - 2.1) < 1e-9
+            && fp.X is double fx && Math.Abs(fx - 0.466594) < 1e-9
+            && fp.Y is double fy && Math.Abs(fy - 0.753252) < 1e-9
+            && fp.InfoSignature == "map_min=-1;grid_size=10"
+            && fp.AirfieldSignature == "af:1,2,3,4;bp:5,6"
+            && AglFeedReader.ParseSample("""{"valid":false,"updatedUtc":"2026-12-22T12:00:17Z"}""") is { Valid: false });
+
+        // ---- single effective AGL data flow: radio → 400 ms hold → terrain, consumed by alerts/fields ----
+        var aglFlow = new EffectiveAglResolver();
+        var a0 = aglFlow.Resolve(1000, 800, "mig_23ml", 1000, true);
+        var a1 = aglFlow.Resolve(null, 800, "mig_23ml", 1399, true);   // 399 ms after last radio: still held
+        var a2 = aglFlow.Resolve(null, 800, "mig_23ml", 1401, true);   // 401 ms: terrain takes over
+        var a3 = aglFlow.Resolve(null, 800, "mig_23ml", 1500, true);
+        var a4 = aglFlow.Resolve(950, 800, "mig_23ml", 1600, true);    // radio back
+        var a5 = aglFlow.Resolve(null, 800, "f_16c_block_52_aesa", 1650, true); // vehicle switch: no hold leak
+        var a6 = aglFlow.Resolve(null, 800, "f_16c_block_52_aesa", 1700, false); // invalid frame resets
+        var a7 = aglFlow.Resolve(null, 800, "f_16c_block_52_aesa", 1750, true);
+        bool SameAgl((double? ValueM, string? Source) r, double v, string s)
+            => r.ValueM is double rv && Math.Abs(rv - v) < 0.01 && r.Source == s;
+        Check("effective AGL resolver: radio priority, 400 ms hold, terrain fallback, vehicle reset",
+            SameAgl(a0, 1000, "radio") && SameAgl(a1, 1000, "radio") && SameAgl(a2, 800, "terrain")
+            && SameAgl(a3, 800, "terrain") && SameAgl(a4, 950, "radio") && SameAgl(a5, 800, "terrain")
+            && a6.ValueM is null && a6.Source is null && SameAgl(a7, 800, "terrain"));
+        // Invalid terrain samples: negative AGL (wrong map) must never become radar height / PULL UP.
+        var feedNegative = AglFeedReader.ParseSample("""
+        {"schema":1,"valid":true,"updatedUtc":"2026-12-25T05:10:00Z","mapId":"air_afghan",
+         "aircraft":"j_35","x":0.44,"y":0.14,"heightM":617,"terrainElevationM":2651,
+         "terrainAglM":-2034,"radioAltM":null,"source":"terrain"}
+        """);
+        var aglNeg = new EffectiveAglResolver();
+        var neg1 = aglNeg.Resolve(-200, 800, "j_35", 2000, true);       // negative radio ignored -> terrain
+        var neg2 = aglNeg.Resolve(-200, -2045, "j_35", 2100, true);     // both negative -> Missing
+        Check("negative terrain AGL rejected: feed invalid, resolver falls back/Missing, no PULL UP",
+            feedNegative is { Valid: false }
+            && SameAgl(neg1, 800, "terrain") && neg2.ValueM is null && neg2.Source is null
+            && !WtHud.Program.PullUpShouldAlert(new TelemetrySnapshot { Valid = true, InFlight = true, EffectiveAglM = -2034, VyMs = -10 }, 5.0)
+            && WtHud.Program.EffectiveRadioAltM(new TelemetrySnapshot { Valid = true, RadioAltM = -5, TerrainAglM = -2045 }, aglCfg) is null);
+        var effSnap = new TelemetrySnapshot
+        {
+            Valid = true, InFlight = true, RadioAltM = null, TerrainElevationM = 1600, TerrainAglM = 800,
+            EffectiveAglM = 1000, AglSource = "radio",
+        };
+        Check("fields: single effective AGL variable feeds agl/aglSource/EffectiveRadioAltM",
+            HudFields.TryGet("agl", effSnap, out var fsEffAgl) && Math.Abs(fsEffAgl.AsNumber() - 1000) < 1e-9
+            && HudFields.TryGet("aglSource", effSnap, out var fsEffSrc) && fsEffSrc.AsText() == "radio"
+            && WtHud.Program.EffectiveRadioAltM(effSnap, aglCfg) is double effVal && Math.Abs(effVal - 1000) < 0.01);
+        var terrainAglSnap = new TelemetrySnapshot { Valid = true, InFlight = true, EffectiveAglM = 80, AglSource = "terrain", VyMs = -20 };
+        var radioAglSnap = new TelemetrySnapshot { Valid = true, InFlight = true, EffectiveAglM = 80, AglSource = "radio", VyMs = -20 };
+        Check("alerts: PULL UP reads effective AGL with same thresholds; SINK RATE is high-sink only",
+            WtHud.Program.PullUpShouldAlert(terrainAglSnap, 5.0) && WtHud.Program.PullUpShouldAlert(radioAglSnap, 5.0)
+            && !WtHud.Program.PullUpShouldAlert(new TelemetrySnapshot { Valid = true, InFlight = true, EffectiveAglM = 1200, VyMs = -20 }, 5.0)
+            && !WtHud.Program.PullUpShouldAlert(new TelemetrySnapshot { Valid = true, InFlight = true, EffectiveAglM = 80, VyMs = -5 }, 5.0)
+            && !WtHud.Program.PullUpShouldAlert(new TelemetrySnapshot { Valid = true, InFlight = true, VyMs = -50 }, 5.0)
+            && WtHud.Program.SinkRateShouldAlert(new TelemetrySnapshot { Valid = true, InFlight = true, AltM = 5000, VyMs = -50 }, 40)
+            && !WtHud.Program.SinkRateShouldAlert(new TelemetrySnapshot { Valid = true, InFlight = true, AltM = 100, VyMs = -30 }, 40)
+            && !WtHud.Program.SinkRateShouldAlert(new TelemetrySnapshot { Valid = true, InFlight = false, AltM = 100, VyMs = -50 }, 40));
+
+        // ---- layout1 classic parity: PULL UP font = old 0.72*px base (theme×DPI), and aim animation ----
+        var l1Ctx = new HudFeatureContext { Snapshot = new TelemetrySnapshot { Valid = true }, Config = new HudConfig(), PxPerDeg = 48 };
+        var l1StatusUnits = new List<HudUnit>();
+        new EngineStatusFeature { PullUpAlert = true, SinkRateAlert = true, ForceTransitVisible = true }
+            .Collect(l1Ctx, l1StatusUnits);
+        bool FontScaleIs(List<HudUnit> us, string id, double expected) =>
+            us.FirstOrDefault(u => u.Id == id) is { } u && u.Data.TryGetValue("fontScale", out var fv)
+            && Math.Abs(fv.AsNumber() - expected) < 1e-6;
+        Check("layout1: PULL UP / SINK RATE font uses old classic 0.72 base, not theme×1.0",
+            FontScaleIs(l1StatusUnits, "engine.status.pullup.text", 0.72)
+            && FontScaleIs(l1StatusUnits, "engine.status.sinkrate.text", 0.72));
+
+        var l1TapeStatic = new List<HudUnit>();
+        new EngineLegacyTapeFeature { ShowSpeed = true, ShowAltitude = true, Blend = 0 }
+            .Collect(new HudFeatureContext { Snapshot = new TelemetrySnapshot { Valid = true }, Config = new HudConfig(), PxPerDeg = 16 }, l1TapeStatic);
+        var l1TapeAim = new List<HudUnit>();
+        new EngineLegacyTapeFeature
+        {
+            ShowSpeed = true, ShowAltitude = true, Blend = 1,
+            AimSpeedOffsetDeg = 19.0, AimAltOffsetDeg = 19.0,
+        }.Collect(new HudFeatureContext { Snapshot = new TelemetrySnapshot { Valid = true }, Config = new HudConfig(), PxPerDeg = 16 }, l1TapeAim);
+        double L1AxisX(List<HudUnit> us, string id) => us.First(u => u.Id == id).Placement.OffsetXDeg;
+        Check("layout1: aim blend moves speed/alt tapes outward 12° → 19°",
+            Math.Abs(L1AxisX(l1TapeStatic, "engine.speed.axis") + 12.0) < 0.01
+            && Math.Abs(L1AxisX(l1TapeAim, "engine.speed.axis") + 19.0) < 0.01
+            && Math.Abs(L1AxisX(l1TapeStatic, "engine.alt.axis") - 12.0) < 0.01
+            && Math.Abs(L1AxisX(l1TapeAim, "engine.alt.axis") - 19.0) < 0.01);
+
+        var l1BankStatic = new List<HudUnit>();
+        new EngineBankScaleFeature { AttAlpha = 1, Blend = 0 }
+            .Collect(new HudFeatureContext { Snapshot = new TelemetrySnapshot { Valid = true }, Config = new HudConfig(), PxPerDeg = 16 }, l1BankStatic);
+        var l1BankAim = new List<HudUnit>();
+        new EngineBankScaleFeature { AttAlpha = 1, Blend = 1, AimRadiusDeg = 17.2, AimCenterUpDeg = 0.5 }
+            .Collect(new HudFeatureContext { Snapshot = new TelemetrySnapshot { Valid = true }, Config = new HudConfig(), PxPerDeg = 16 }, l1BankAim);
+        var bankTick0 = l1BankStatic.First(u => u.Id == "engine.bankScale.tick.90"); // a = 0 → top tick
+        var bankTick1 = l1BankAim.First(u => u.Id == "engine.bankScale.tick.90");
+        Check("layout1: aim blend grows bank scale 8.6° → 17.2° and lifts it 0.5°",
+            Math.Abs(bankTick0.Placement.OffsetYDeg + 8.6) < 0.01
+            && Math.Abs(bankTick1.Placement.OffsetYDeg + 17.2 + 0.5) < 0.01);
+
+        // layout1 aim drop: ladder rungs, horizon bars and the two nose-ref bars (the short
+        // "two horizontal bars") must all move down by aimDropDeg together; previously the
+        // nose-ref bars were left fixed while the ladder dropped 5°.
+        List<HudUnit> L1Attitude(bool showLadder, bool showHorizon, bool showNoseRef, double aimDrop)
+        {
+            var us = new List<HudUnit>();
+            new EngineAttitudeFeature
+            {
+                PitchDeg = 8, BankDeg = 24, RollCoupling = 1, AttAlpha = 1,
+                ShowLadder = showLadder, ShowHorizon = showHorizon, ShowNoseRef = showNoseRef,
+                LadderAimOffsetYDeg = aimDrop,
+            }.Collect(new HudFeatureContext
+            {
+                Snapshot = new TelemetrySnapshot { Valid = true }, Config = new HudConfig(), PxPerDeg = 16,
+            }, us);
+            return us;
+        }
+        double L1Y(List<HudUnit> us, string id) => us.First(u => u.Id == id).Placement.OffsetYDeg;
+        var l1AttStatic = L1Attitude(true, false, true, 0);
+        var l1AttAim = L1Attitude(true, false, true, 5.0);
+        bool noseRefMoves = Math.Abs(L1Y(l1AttAim, "engine.attitude.noseRef.0.0.0")
+                                     - L1Y(l1AttStatic, "engine.attitude.noseRef.0.0.0") - 5.0) < 0.01
+                            && Math.Abs(L1Y(l1AttAim, "engine.attitude.noseRef.0.1.0")
+                                     - L1Y(l1AttStatic, "engine.attitude.noseRef.0.1.0") - 5.0) < 0.01;
+        bool ladderMoves = Math.Abs(L1Y(l1AttAim, "engine.attitude.ladder.5.0.0")
+                                    - L1Y(l1AttStatic, "engine.attitude.ladder.5.0.0") - 5.0) < 0.01;
+        var l1HorStatic = L1Attitude(false, true, false, 0);
+        var l1HorAim = L1Attitude(false, true, false, 5.0);
+        bool horizonMoves = Math.Abs(L1Y(l1HorAim, "engine.attitude.horizon.0.0.0")
+                                     - L1Y(l1HorStatic, "engine.attitude.horizon.0.0.0") - 5.0) < 0.01;
+        Check("layout1 aim: nose-ref two bars drop with ladder rungs and horizon (5°)",
+            noseRefMoves && ladderMoves && horizonMoves);
+
+        // ---- new-game custom view switches: third/cockpit/nose toggles are like podViewEnabled ----
+        Check("view switches: defaults keep old cycle and allow skipping cockpit/nose/third",
+            new HudConfig() is { ViewThirdEnabled: true, ViewCockpitEnabled: true, ViewNoseEnabled: true, HideInThird: false }
+            && PodViewState.Next(third, false, true, 1, true, false, true) == nose
+            && PodViewState.Next(nose, false, true, 1, true, false, true) == third
+            && PodViewState.Next(cockpit, false, true, 1, true, true, false) == third
+            && PodViewState.Next(nose, false, true, 1, false, true, true) == cockpit
+            && PodViewState.Next(seeker, true, true, 1, false, true, true) == pod1
+            && PodViewState.Next(pod1, true, true, 1, false, false, true) == nose
+            && PodViewState.Next(nose, true, false, 1, false, false, true) == pod1);
+        Check("view switches: normalize leaves a disabled view for the next allowed one",
+            PodViewState.Normalize(cockpit, false, true, 1, true, false, true) == nose
+            && PodViewState.Normalize(third, false, true, 1, false, true, true) == cockpit
+            && PodViewState.Normalize(seeker, false, true, 1, false, true, true) == cockpit
+            && PodViewState.Normalize(nose, false, true, 1, true, true, false) == third
+            && PodViewState.Normalize(seeker, false, true, 1, false, false, false) == third
+            && PodViewState.Next(third, false, false, 1, false, false, false) == third);
+        Check("view switches: disabling a classic view falls back to another HUD view, not pod/seeker",
+            PodViewState.Normalize(third, true, true, 2, false, true, false) == cockpit
+            && PodViewState.Normalize(nose, true, true, 2, true, true, false) == third
+            && PodViewState.Normalize(cockpit, true, true, 2, true, false, false) == third
+            && PodViewState.Normalize(third, true, false, 2, false, true, false) == cockpit);
+        Check("view switches: direct third key inert when third is disabled",
+            PodViewState.JumpThird(cockpit, false) == cockpit && PodViewState.JumpThird(third, false) == third
+            && PodViewState.JumpThird(cockpit, true) == third
+            && PodViewState.ApplyPodTps(cockpit, true, false, false, true, false) == cockpit);
+        Check("view hide: hideInThird hides only third-person; cockpit/nose/pod unchanged",
+            PodViewState.HidesHud(third, false, false) == false
+            && PodViewState.HidesHud(third, false, false, true) == true
+            && PodViewState.HidesHud(cockpit, true, false, true) == true
+            && PodViewState.HidesHud(cockpit, false, false, true) == false
+            && PodViewState.HidesHud(nose, false, true, false) == true
+            && PodViewState.HidesHud(seeker, false, false, false) == true);
+        Check("roll coupling auto is view-based: cockpit/nose on, third/pod off; on/off unchanged",
+            Math.Abs(WtHud.Program.RollCouplingFor(new HudConfig { RollCouplingMode = "auto" }, cockpit) - 1.0) < 1e-9
+            && Math.Abs(WtHud.Program.RollCouplingFor(new HudConfig { RollCouplingMode = "auto" }, nose) - 1.0) < 1e-9
+            && Math.Abs(WtHud.Program.RollCouplingFor(new HudConfig { RollCouplingMode = "auto" }, third)) < 1e-9
+            && Math.Abs(WtHud.Program.RollCouplingFor(new HudConfig { RollCouplingMode = "auto" }, pod1)) < 1e-9
+            && Math.Abs(WtHud.Program.RollCouplingFor(new HudConfig { RollCouplingMode = "auto" }, seeker)) < 1e-9
+            && Math.Abs(WtHud.Program.RollCouplingFor(new HudConfig { RollCouplingMode = "on" }, third) - 1.0) < 1e-9
+            && Math.Abs(WtHud.Program.RollCouplingFor(new HudConfig { RollCouplingMode = "off" }, cockpit)) < 1e-9
+            && Math.Abs(WtHud.Program.RollCouplingFor(new HudConfig { RollCouplingMode = "manual", RollCoupling = 0.35 }, cockpit) - 0.35) < 1e-9);
+
+        Check("perf: hudFps defaults to 30 and caps idle loop; aim transition keeps >=60 Hz",
+            new HudConfig().HudFps == 30
+            && Math.Abs(WtHud.Program.HudFrameBudget(new HudConfig(), false) - 1.0 / 30.0) < 1e-9
+            && Math.Abs(WtHud.Program.HudFrameBudget(new HudConfig { HudFps = 20 }, false) - 1.0 / 20.0) < 1e-9
+            && Math.Abs(WtHud.Program.HudFrameBudget(new HudConfig { HudFps = 20 }, true) - 1.0 / 60.0) < 1e-9
+            && Math.Abs(WtHud.Program.HudFrameBudget(new HudConfig { HudFps = 60 }, true) - 1.0 / 60.0) < 1e-9
+            && Math.Abs(WtHud.Program.HudFrameBudget(new HudConfig { HudFps = 5 }, false) - 1.0 / 10.0) < 1e-9);
+
+        // ---- layout1 POI direction indicator: relative bearing from map coords + vertical line ----
+        Check("poi bearing: north/east/south/west and heading-relative (0 = nose on POI)",
+            WtHud.Program.PoiRelativeBearingDeg(0.5, 0.5, 0.5, 0.4, 0) is double pbn && Math.Abs(pbn) < 0.01
+            && WtHud.Program.PoiRelativeBearingDeg(0.5, 0.5, 0.6, 0.5, 0) is double pbe && Math.Abs(pbe - 90) < 0.01
+            && WtHud.Program.PoiRelativeBearingDeg(0.5, 0.5, 0.5, 0.6, 0) is double pbs && Math.Abs(Math.Abs(pbs) - 180) < 0.01
+            && WtHud.Program.PoiRelativeBearingDeg(0.5, 0.5, 0.4, 0.5, 0) is double pbw && Math.Abs(pbw + 90) < 0.01
+            && WtHud.Program.PoiRelativeBearingDeg(0.5, 0.5, 0.6, 0.5, 90) is double pba && Math.Abs(pba) < 0.01
+            && WtHud.Program.PoiRelativeBearingDeg(0.5, 0.5, 0.5, 0.4, 30) is double pbr && Math.Abs(pbr + 30) < 0.01
+            && WtHud.Program.PoiRelativeBearingDeg(0.5, 0.5, 0.5, 0.5, 0) is null
+            && WtHud.Program.PoiRelativeBearingDeg(0.5, 0.5, 0.6, 0.5, 0, 20000, 10000) is double pbas
+            && Math.Abs(pbas - Math.Atan2(0.1 * 20000, 0) * 180 / Math.PI) < 0.01);
+        var poiLineCtx = new HudFeatureContext { Snapshot = new TelemetrySnapshot { Valid = true }, Config = new HudConfig(), PxPerDeg = 16 };
+        var poiZero = new List<HudUnit>();
+        new EnginePoiIndicatorFeature { RelativeBearingDeg = 0 }.Collect(poiLineCtx, poiZero);
+        var poiRight = new List<HudUnit>();
+        new EnginePoiIndicatorFeature { RelativeBearingDeg = 12 }.Collect(poiLineCtx, poiRight);
+        var poiClamped = new List<HudUnit>();
+        new EnginePoiIndicatorFeature { RelativeBearingDeg = 50 }.Collect(poiLineCtx, poiClamped);
+        var poiNone = new List<HudUnit>();
+        new EnginePoiIndicatorFeature { RelativeBearingDeg = null }.Collect(poiLineCtx, poiNone);
+        var poiLine0 = poiZero.First(u => u.Id == "engine.poiIndicator.line");
+        Check("layout1 POI indicator: vertical line at bearing; 0 = centre, off-range clamps + arrow, no POI = hidden",
+            Math.Abs(poiLine0.Placement.OffsetXDeg) < 0.01
+            && Math.Abs(poiLine0.Placement.OffsetYDeg) < 0.01
+            && poiLine0.Data.TryGetValue("dyDeg", out var poiDy) && Math.Abs(poiDy.AsNumber() - 11.0) < 0.01
+            && poiRight.First(u => u.Id == "engine.poiIndicator.line").Placement.OffsetXDeg is double prx && Math.Abs(prx - 12.0) < 0.01
+            && !poiRight.Any(u => u.Id == "engine.poiIndicator.arrow")
+            && poiClamped.First(u => u.Id == "engine.poiIndicator.line").Placement.OffsetXDeg is double pcx && Math.Abs(pcx - 35.0) < 0.01
+            && poiClamped.Any(u => u.Id == "engine.poiIndicator.arrow")
+            && poiNone.Count == 0);
+
+        // ---- layout1 edge RETURN: centred text must align with its centred box (was left-aligned) ----
+        var navEdgeUnits = new List<HudUnit>();
+        new EngineNavigationFeature { EdgeWarning = true, ForceTransitVisible = true, EdgeArrow = "↗" }
+            .Collect(new HudFeatureContext { Snapshot = new TelemetrySnapshot { Valid = true }, Config = new HudConfig(), PxPerDeg = 16 }, navEdgeUnits);
+        var edgeText = navEdgeUnits.First(u => u.Id == "engine.nav.edge.text");
+        var edgeBox = navEdgeUnits.First(u => u.Id == "engine.nav.edge.box");
+        Check("layout1 edge RETURN: text align=center and shares the centred box position",
+            edgeText.Data.TryGetValue("align", out var edgeAlign) && edgeAlign.AsText() == "center"
+            && Math.Abs(edgeText.Placement.OffsetXDeg - edgeBox.Placement.OffsetXDeg) < 1e-9
+            && Math.Abs(edgeText.Placement.OffsetYDeg - edgeBox.Placement.OffsetYDeg) < 1e-9);
+
+        // ---- layout1 enemy airfield readout: must actually be emitted by the engine nav feature ----
+        var navEnemyCtx = new HudFeatureContext { Snapshot = new TelemetrySnapshot { Valid = true }, Config = new HudConfig(), PxPerDeg = 16 };
+        var navEnemyUnits = new List<HudUnit>();
+        new EngineNavigationFeature { FriendlyText = "AF ↘ 4.0km", EnemyText = "AF! ↗ 8.0km", Unit1Text = "U1", NowTicks = 0 }
+            .Collect(navEnemyCtx, navEnemyUnits);
+        var nf = navEnemyUnits.First(u => u.Id == "engine.nav.friendly");
+        var ne = navEnemyUnits.FirstOrDefault(u => u.Id == "engine.nav.enemy.text");
+        var nu = navEnemyUnits.FirstOrDefault(u => u.Text == "U1");
+        Check("layout1 enemy airfield: amber left-aligned text below friendly; nav units keep their row",
+            ne is not null && ne.Text == "AF! ↗ 8.0km" && ne.Source == "navEnemy"
+            && ne.Data.TryGetValue("align", out var neAlign) && neAlign.AsText() == "left"
+            && Math.Abs(ne.Placement.OffsetXDeg - nf.Placement.OffsetXDeg) < 1e-9
+            && Math.Abs(ne.Placement.OffsetYDeg - nf.Placement.OffsetYDeg - 1.55) < 1e-9
+            && nu is not null && Math.Abs(nu.Placement.OffsetYDeg - ne.Placement.OffsetYDeg - 1.55) < 1e-9);
+        var navAlert = new List<HudUnit>();
+        new EngineNavigationFeature { EnemyText = "AF! ↗ 8.0km", EnemyAirfieldAlert = true, NowTicks = 0 }
+            .Collect(navEnemyCtx, navAlert);
+        var navAlertText = navAlert.FirstOrDefault(u => u.Id == "engine.nav.enemy.text");
+        var navAlertBox = navAlert.FirstOrDefault(u => u.Id == "engine.nav.enemy.box");
+        var navAlertOff = new List<HudUnit>();
+        new EngineNavigationFeature { EnemyText = "AF! ↗ 8.0km", EnemyAirfieldAlert = true, NowTicks = 300 }
+            .Collect(navEnemyCtx, navAlertOff);
+        Check("layout1 enemy airfield alert: blinking boxed text, centred in box; hidden phase emits no enemy unit",
+            navAlertText is not null && navAlertBox is not null
+            && navAlertText.Data.TryGetValue("align", out var naAlign) && naAlign.AsText() == "center"
+            && Math.Abs(navAlertText.Placement.OffsetXDeg - navAlertBox.Placement.OffsetXDeg) < 1e-9
+            && Math.Abs(navAlertText.Placement.OffsetYDeg - navAlertBox.Placement.OffsetYDeg) < 1e-9
+            && !navAlertOff.Any(u => u.Id == "engine.nav.enemy.text" || u.Id == "engine.nav.enemy.box"));
+
+        // ---- optional incremental MFD: merge bindings/actions, then exercise the map-selection action ----
+        string mfdTmp = Path.Combine(Path.GetTempPath(), "wthud-selftest-mfd-" + Guid.NewGuid().ToString("N")[..8]);
+        try
+        {
+            Directory.CreateDirectory(mfdTmp);
+            var incomingMfd = new HudPageDocument
+            {
+                Id = WtHud.UI.Mfd.MfdDocumentService.OfficialDocument().Id,
+            };
+            incomingMfd.Pages.Add(new HudPageRecord
+            {
+                Id = "terrain.menu", TitleKey = "page.terrain", MenuKey = "page.terrain",
+                MenuHintKey = "menu.hint.custompage", TitleText = "地形地图", MenuText = "地形地图",
+                Items =
+                {
+                    new HudPageItemRecord
+                    {
+                        Id = "terrain.menu.select", LabelKey = "row.terrain.select", LabelText = "选择地图",
+                        Kind = "Submenu", SubPageId = "terrain.select",
+                    },
+                    new HudPageItemRecord
+                    {
+                        Id = "terrain.menu.current", LabelKey = "row.terrain.current", LabelText = "当前选择",
+                        Kind = "ReadOnly", BindingKey = "terrain.current",
+                    },
+                    new HudPageItemRecord
+                    {
+                        Id = "terrain.menu.hotkey", LabelKey = "row.terrain.hotkey", LabelText = "离线地图快捷键",
+                        Kind = "KeyBinding", BindingKey = "terrain.hotkey",
+                    },
+                },
+            });
+            incomingMfd.Pages.Add(new HudPageRecord
+            {
+                Id = "terrain.select", TitleKey = "page.terrain.select", MenuKey = "page.terrain.select",
+                MenuHintKey = "menu.hint.custompage", TitleText = "选择地图", ParentTitleKey = "地形地图",
+                Items =
+                {
+                    new HudPageItemRecord
+                    {
+                        Id = "terrain.select.falklands", LabelKey = "row.terrain.map.air_falklands",
+                        LabelText = "air_falklands", Kind = "Action", ActionId = "terrain.set.air_falklands",
+                    },
+                },
+            });
+            incomingMfd.Bindings.Add(new HudUserBindingRecord
+            {
+                Key = "terrain.current", Variable = "terrain_map", Kind = "ReadOnly", Expression = "terrain_map",
+            });
+            incomingMfd.Bindings.Add(new HudUserBindingRecord
+            {
+                Key = "terrain.hotkey", Variable = "offline_map_hotkey", Kind = "KeyBinding", Value = "Ctrl+Alt+M",
+            });
+            incomingMfd.Actions.Add(new HudUserActionRecord
+            {
+                Key = "terrain.set.air_falklands", Variable = "terrain_map", Kind = "Set", Value = "air_falklands",
+            });
+            var importRes = WtHud.UI.Mfd.MfdDocumentService.Import(mfdTmp, incomingMfd);
+            var mergedDoc = HudPageDocument.Load(Path.Combine(mfdTmp, "mfd-pages.json"));
+            var vs = new HudVariableStore();
+            vs.SetValue("terrain_map", HudValue.FromText("auto"));
+            vs.Save(mfdTmp);
+            var eff = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(mfdTmp);
+            var menuPage = eff.FirstOrDefault(p => p.Key == "terrain.menu");
+            var selPage = menuPage?.Items.FirstOrDefault(mi => mi.LabelText == "选择地图")?.SubPage?.Invoke();
+            var falkItem = selPage?.Items.FirstOrDefault(mi => mi.LabelText == "air_falklands");
+            falkItem?.Run?.Invoke(new HudConfig());
+            var afterVar = HudVariableStore.Load(mfdTmp).GetValue("terrain_map").AsText();
+            var eff2 = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(mfdTmp);
+            var curItem = eff2.FirstOrDefault(p => p.Key == "terrain.menu")?.Items.FirstOrDefault(mi => mi.LabelText == "当前选择");
+            Check("incremental MFD: bindings/actions survive merge; action sets terrain_map and read-only row reflects it",
+                importRes.Ok && mergedDoc is not null
+                && mergedDoc.Bindings.Any(b => b.Key == "terrain.current")
+                && mergedDoc.Actions.Any(a => a.Key == "terrain.set.air_falklands")
+                && mergedDoc.Pages.Any(p => p.Id == "terrain.select")
+                && afterVar == "air_falklands"
+                && curItem?.GetText?.Invoke(new HudConfig()) == "air_falklands");
+            var hotKeyItem = menuPage?.Items.FirstOrDefault(mi => mi.LabelKey == "row.terrain.hotkey");
+            Check("incremental MFD: KeyBinding row validates, merges and shows the default hotkey",
+                incomingMfd.Validate().Count == 0
+                && importRes.Ok && mergedDoc is not null
+                && mergedDoc.Bindings.Any(b => b.Key == "terrain.hotkey" && b.Kind == "KeyBinding")
+                && hotKeyItem is { Kind: ItemKind.KeyBinding }
+                && hotKeyItem.KeyDefault == "Ctrl+Alt+M"
+                && hotKeyItem.GetText?.Invoke(new HudConfig()) == "Ctrl+Alt+M");
+            hotKeyItem?.SetText2?.Invoke(new HudConfig(), "MOUSE4");
+            var hotAfter = HudVariableStore.Load(mfdTmp).GetValue("offline_map_hotkey").AsText();
+            var effHot = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(mfdTmp)
+                .FirstOrDefault(p => p.Key == "terrain.menu")?.Items.FirstOrDefault(mi => mi.LabelKey == "row.terrain.hotkey");
+            hotKeyItem?.SetText2?.Invoke(new HudConfig(), "");
+            var hotCleared = HudVariableStore.Load(mfdTmp).GetValue("offline_map_hotkey").AsText();
+            var effHotCleared = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(mfdTmp)
+                .FirstOrDefault(p => p.Key == "terrain.menu")?.Items.FirstOrDefault(mi => mi.LabelKey == "row.terrain.hotkey");
+            Check("incremental MFD: KeyBinding row writes/clears offline_map_hotkey variable",
+                hotAfter == "MOUSE4" && effHot?.GetText?.Invoke(new HudConfig()) == "MOUSE4"
+                && hotCleared == "" && effHotCleared?.GetText?.Invoke(new HudConfig()) == "");
+        }
+        finally
+        {
+            try { Directory.Delete(mfdTmp, recursive: true); } catch { }
+        }
+
+        // ---- composite primitives: definition, expanded group, whole-instance transform, packaging ----
+        var officialComposites = HudCompositeStore.OfficialDefinitions();
+        var officialErrors = HudCompositeStore.Validate(new HudCompositeFile { Composites = officialComposites.ToList() }, allowOfficial: true);
+        Check("composites: official definitions validate and carry user-editable parts",
+            officialErrors.Count == 0 && officialComposites.Count >= 2
+            && officialComposites.All(d => d.IsOfficial && (d.Parts.Count >= 2 || d.Generator.Length > 0))
+            && officialComposites.Any(d => d.Id == "official.warning-x")
+            && officialComposites.Any(d => d.Id == "official.value-tag")
+            && officialComposites.Any(d => d.Id == "official.tick-ruler" && d.Generator == HudCompositeGenerators.TickRuler));
+        var badComposite = new HudCompositeFile
+        {
+            Composites =
+            {
+                new HudCompositeDef
+                {
+                    Id = "user.bad", Namespace = "user", Name = "bad",
+                    Parts = { new HudCompositePart { Id = "inner", Primitive = HudUnitPrimitive.Group } },
+                },
+            },
+        };
+        Check("composites: validation rejects nested Group parts",
+            HudCompositeStore.Validate(badComposite, allowOfficial: false).Any(e => e.Contains("嵌套")));
+
+        var compositeTmp = Path.Combine(Path.GetTempPath(), "wthud-composites-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(compositeTmp);
+        try
+        {
+            var userDef = new HudCompositeDef
+            {
+                Id = "user.selftest", Namespace = "user", Name = "Selftest", Version = "1.2", Author = "test",
+                Parts =
+                {
+                    new HudCompositePart
+                    {
+                        Id = "line", Primitive = HudUnitPrimitive.Line, OffsetXDeg = 0, OffsetYDeg = 2,
+                        Color = "#FF0000", Data = { ["dxDeg"] = "0", ["dyDeg"] = "1" },
+                    },
+                    new HudCompositePart
+                    {
+                        Id = "label", Primitive = HudUnitPrimitive.Text, Text = "HI",
+                        OffsetXDeg = 1, OffsetYDeg = 0, Color = "#00FF00",
+                        Data = { ["fontScale"] = "1.0" },
+                    },
+                },
+            };
+            HudCompositeStore.Save(compositeTmp, new HudCompositeFile { Composites = { userDef } });
+            File.WriteAllText(Path.Combine(compositeTmp, "hud-units.json"),
+                "{\"schemaVersion\":1,\"units\":[{\"id\":\"u\",\"primitive\":\"Group\",\"data\":{\"compositeId\":\"user.selftest\"}}]}");
+            var reloadedComposites = HudCompositeStore.Load(compositeTmp);
+            Check("composites: hud-composites.json round-trips and joins project extras/packages",
+                reloadedComposites.Composites.Count == 1
+                && reloadedComposites.Composites[0].Parts.Count == 2
+                && reloadedComposites.Composites[0].Parts[0].Data["dxDeg"] == "0"
+                && HudProjectStore.ExtraFileNames.Contains(HudCompositeStore.FileName)
+                && HudProjectStore.CollectExtraFiles(compositeTmp).ContainsKey(HudCompositeStore.FileName));
+
+            var instance = HudCompositeStore.CreateInstance(userDef, "comp.test",
+                new HudUnitPlacement { Anchor = HudAnchor.Center, OffsetXDeg = 2, OffsetYDeg = 1, Scale = 2.0 }, "selftest");
+            Check("composites: create instance expands children with local anchors + composite metadata",
+                HudCompositeStore.IsComposite(instance)
+                && HudCompositeStore.GetCompositeId(instance) == "user.selftest"
+                && instance.Children.Count == 2
+                && instance.Children.All(c => c.Placement.Anchor == HudAnchor.Center)
+                && instance.Children[0].Id == "comp.test.line"
+                && instance.Children[1].Color is { R: 0, G: 255, B: 0 });
+
+            var compPrims = new List<HudPrim>();
+            new HudPresentationLayer().Present(new[] { instance }, fillCtx, compPrims);
+            var compLine = compPrims.FirstOrDefault(p => p.Kind == HudPrimKind.Line);
+            var compText = compPrims.FirstOrDefault(p => p.Kind == HudPrimKind.Text && p.Text == "HI");
+            Check("composites: whole-instance offset + scale transform every part (origin 672,376; scale 2)",
+                compLine is not null && compText is not null
+                && Math.Abs(compLine.Points[0].X - 672) < 0.01 && Math.Abs(compLine.Points[0].Y - 440) < 0.01
+                && Math.Abs(compLine.Points[1].X - 672) < 0.01 && Math.Abs(compLine.Points[1].Y - 456) < 0.01
+                && compLine.Color.R == 255 && compLine.Color.G == 0
+                && Math.Abs(compText.Points[0].X - 704) < 0.01 && Math.Abs(compText.Points[0].Y - 376) < 0.01
+                && compText.Color.G == 255 && compText.Color.R == 0);
+
+            var hiddenComposite = HudCompositeStore.CreateInstance(userDef, "comp.hidden",
+                new HudUnitPlacement { Anchor = HudAnchor.Center }, "selftest");
+            hiddenComposite.Visible = false;
+            var hiddenCompPrims = new List<HudPrim>();
+            new HudPresentationLayer().Present(new[] { hiddenComposite }, fillCtx, hiddenCompPrims);
+            Check("composites: hiding the instance hides all expanded parts", hiddenCompPrims.Count == 0);
+
+            var plainGroup = new HudUnit
+            {
+                Id = "grp", Source = "selftest", Primitive = HudUnitPrimitive.Group,
+                Placement = new HudUnitPlacement { Anchor = HudAnchor.Center, OffsetXDeg = 3, OffsetYDeg = -2 },
+                Children =
+                {
+                    new HudUnit
+                    {
+                        Id = "grp.a", Source = "selftest", Primitive = HudUnitPrimitive.Line,
+                        Placement = new HudUnitPlacement { Anchor = HudAnchor.Center, OffsetXDeg = 1, OffsetYDeg = 2 },
+                        Data = { ["dxDeg"] = HudValue.FromNumber(0), ["dyDeg"] = HudValue.FromNumber(1) },
+                    },
+                    new HudUnit
+                    {
+                        Id = "grp.b", Source = "selftest", Primitive = HudUnitPrimitive.Text, Text = "B",
+                        Placement = new HudUnitPlacement { Anchor = HudAnchor.Center, OffsetXDeg = -1, OffsetYDeg = 0 },
+                    },
+                },
+            };
+            var captured = HudCompositeStore.CaptureDefinition(plainGroup, "user.captured", "Captured", "1.0", "", "");
+            var roundTripGroup = HudCompositeStore.CreateInstance(captured, "comp.captured", plainGroup.Placement, "selftest");
+            var capturedPrims = new List<HudPrim>();
+            new HudPresentationLayer().Present(new[] { roundTripGroup }, fillCtx, capturedPrims);
+            Check("composites: capture from a plain Group uses local offsets and round-trips to the same screen positions",
+                captured.Parts.Count == 2
+                && Math.Abs(captured.Parts[0].OffsetXDeg - (-2)) < 0.001 && Math.Abs(captured.Parts[0].OffsetYDeg - 4) < 0.001
+                && Math.Abs(captured.Parts[1].OffsetXDeg - (-4)) < 0.001 && Math.Abs(captured.Parts[1].OffsetYDeg - 2) < 0.001
+                && capturedPrims.Any(p => p.Kind == HudPrimKind.Line
+                    && Math.Abs(p.Points[0].X - 656) < 0.01 && Math.Abs(p.Points[0].Y - 392) < 0.01)
+                && capturedPrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "B"
+                    && Math.Abs(p.Points[0].X - 624) < 0.01 && Math.Abs(p.Points[0].Y - 360) < 0.01));
+
+            var compDoc = HudUnitDocument.FromUnits(new[] { instance });
+            var compDocErrors = compDoc.Validate();
+            Check("composites: expanded instance is a valid HudUnit document with unique part ids",
+                compDocErrors.Count == 0 && compDoc.Units[0].Children.Count == 2
+                && HudCompositeStore.IsComposite(compDoc.ToUnits()[0]));
+        }
+        finally
+        {
+            try { Directory.Delete(compositeTmp, recursive: true); } catch { }
+        }
+
+        // ---- composite params + instance-level overrides ----
+        var paramDef = new HudCompositeDef
+        {
+            Id = "user.paramtest", Namespace = "user", Name = "ParamTest", Version = "1.0",
+            Params =
+            {
+                new HudCompositeParam { Key = "label", Label = "标签", Default = "DEF" },
+                new HudCompositeParam { Key = "tint", Label = "颜色", Type = "color", Default = "#00ff00" },
+                new HudCompositeParam { Key = "expr", Label = "字段", Type = "expression", Default = "ias" },
+            },
+            Parts =
+            {
+                new HudCompositePart
+                {
+                    Id = "txt", Primitive = HudUnitPrimitive.Text, Text = "{{label}}", OffsetXDeg = 0, OffsetYDeg = 0,
+                    Data = { ["fontScale"] = "1.0", ["color"] = "{{tint}}" },
+                },
+                new HudCompositePart
+                {
+                    Id = "expr", Primitive = HudUnitPrimitive.Text, Text = "X", OffsetXDeg = 0, OffsetYDeg = 2,
+                    Data = { ["textExpression"] = "{{expr}}" },
+                },
+            },
+        };
+        Check("composites: params validate and undefined {{refs}} are rejected",
+            HudCompositeStore.Validate(new HudCompositeFile { Composites = { paramDef } }, allowOfficial: false).Count == 0
+            && HudCompositeStore.Validate(new HudCompositeFile
+            {
+                Composites =
+                {
+                    new HudCompositeDef
+                    {
+                        Id = "user.badparam", Namespace = "user", Name = "bad",
+                        Parts = { new HudCompositePart { Id = "t", Primitive = HudUnitPrimitive.Text, Text = "{{nope}}" } },
+                    },
+                },
+            }, allowOfficial: false).Any(e => e.Contains("未定义参数")));
+
+        var pCustom = HudCompositeStore.CreateInstance(paramDef, "comp.param.custom",
+            new HudUnitPlacement { Anchor = HudAnchor.Center, OffsetXDeg = 1, OffsetYDeg = 0 }, "selftest",
+            new Dictionary<string, string> { ["label"] = "CUSTOM", ["tint"] = "#ff8800" });
+        var pDefault = HudCompositeStore.CreateInstance(paramDef, "comp.param.default",
+            new HudUnitPlacement { Anchor = HudAnchor.Center }, "selftest");
+        var pPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { pCustom }, fillCtx, pPrims);
+        var pText = pPrims.FirstOrDefault(p => p.Kind == HudPrimKind.Text && p.Text == "CUSTOM");
+        Check("composites: params substitute into part text and data color at runtime",
+            pCustom.Children[0].Text == "{{label}}" && pCustom.Children[0].Data["color"].AsText() == "{{tint}}"
+            && pCustom.Data[HudCompositeStore.ParamsKey].AsText().Contains("CUSTOM")
+            && pCustom.Data[HudCompositeStore.ParamOverridesKey].AsText().Contains("CUSTOM")
+            && pText is not null && pText.Color.R == 255 && pText.Color.G == 136 && pText.Color.B == 0
+            && Math.Abs(pText.Points[0].X - 656) < 0.01
+            && HudUnitDocument.FromUnits(new[] { pCustom }).Validate().Count == 0);
+        var pDefaultPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { pDefault }, fillCtx, pDefaultPrims);
+        Check("composites: non-overridden params use definition defaults",
+            pDefaultPrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "DEF" && p.Color.G == 255 && p.Color.R == 0)
+            && pDefault.Data[HudCompositeStore.ParamOverridesKey].AsText() == "{}");
+
+        // Change default for 'label'; instances that overrode it keep CUSTOM; others get NEW.
+        var paramDef2 = new HudCompositeDef
+        {
+            Id = paramDef.Id, Namespace = "user", Name = paramDef.Name, Version = "1.1",
+            Params = { new HudCompositeParam { Key = "label", Default = "NEW" }, new HudCompositeParam { Key = "tint", Type = "color", Default = "#00ff00" }, new HudCompositeParam { Key = "expr", Default = "ias" } },
+            Parts = paramDef.Parts,
+        };
+        HudCompositeStore.ApplyDefinition(paramDef2, pCustom);
+        HudCompositeStore.ApplyDefinition(paramDef2, pDefault);
+        var p2Prims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { pCustom, pDefault }, fillCtx, p2Prims);
+        Check("composites: explicit instance params survive definition default changes",
+            pCustom.Data[HudCompositeStore.ParamsKey].AsText().Contains("CUSTOM")
+            && pDefault.Data[HudCompositeStore.ParamsKey].AsText().Contains("NEW")
+            && p2Prims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "CUSTOM")
+            && p2Prims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "NEW"));
+
+        // Per-part edit on pDefault → captured as overrides → survives definition refresh of another instance.
+        var pDefaultText = pDefault.Children.First(c => c.Id.EndsWith(".txt", StringComparison.Ordinal));
+        pDefaultText.Text = "EDITED";
+        pDefaultText.Data["color"] = HudValue.FromText("#112233");
+        pDefaultText.Placement = new HudUnitPlacement
+        {
+            Anchor = HudAnchor.Center, OffsetXDeg = pDefaultText.Placement.OffsetXDeg + 1.5,
+            OffsetYDeg = pDefaultText.Placement.OffsetYDeg, Scale = pDefaultText.Placement.Scale,
+        };
+        var capturedOverrides = HudCompositeStore.CaptureOverrides(paramDef2, pDefault);
+        Check("composites: instance part edits are captured as overrides (text/color/offset)",
+            capturedOverrides is not null && capturedOverrides.Contains("EDITED") && capturedOverrides.Contains("#112233")
+            && capturedOverrides.Contains("offsetXDeg"));
+        HudCompositeStore.ApplyDefinition(paramDef2, pDefault);
+        HudCompositeStore.ApplyOverrides(pDefault, capturedOverrides);
+        var compOverridePrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { pDefault }, fillCtx, compOverridePrims);
+        Check("composites: overrides re-apply after definition refresh",
+            pDefault.Children.First(c => c.Id.EndsWith(".txt", StringComparison.Ordinal)).Text == "EDITED"
+            && compOverridePrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "EDITED" && p.Color.R == 17 && p.Color.G == 34 && p.Color.B == 51
+                && Math.Abs(p.Points[0].X - (640 + 1.5 * 16)) < 0.01));
+
+        // ---- nested composites + dependency-closure packaging ----
+        var leafDef = new HudCompositeDef
+        {
+            Id = "user.leaf", Namespace = "user", Name = "Leaf", Version = "1.0",
+            Params = { new HudCompositeParam { Key = "label", Default = "LEAF" } },
+            Parts =
+            {
+                new HudCompositePart
+                {
+                    Id = "txt", Primitive = HudUnitPrimitive.Text, Text = "{{label}}",
+                    OffsetXDeg = 0, OffsetYDeg = 0, Data = { ["fontScale"] = "1.0" },
+                },
+            },
+        };
+        var parentDef = new HudCompositeDef
+        {
+            Id = "user.parent", Namespace = "user", Name = "Parent", Version = "1.0",
+            Params = { new HudCompositeParam { Key = "prefix", Default = "P" } },
+            Parts =
+            {
+                new HudCompositePart
+                {
+                    Id = "inner", Primitive = HudUnitPrimitive.Group, CompositeId = "user.leaf",
+                    ParamOverrides = new Dictionary<string, string> { ["label"] = "INSIDE" },
+                    OffsetXDeg = 2, OffsetYDeg = 1, Scale = 1,
+                },
+                new HudCompositePart
+                {
+                    Id = "outer", Primitive = HudUnitPrimitive.Text, Text = "{{prefix}}",
+                    OffsetXDeg = 0, OffsetYDeg = -2, Data = { ["fontScale"] = "1.0" },
+                },
+            },
+        };
+        var unusedDef = new HudCompositeDef
+        {
+            Id = "user.unused", Namespace = "user", Name = "Unused",
+            Parts = { new HudCompositePart { Id = "t", Primitive = HudUnitPrimitive.Text, Text = "U" } },
+        };
+        var nestedCatalog = new List<HudCompositeDef> { leafDef, parentDef };
+        Check("composites: nested definitions validate; missing refs and cycles are rejected",
+            HudCompositeStore.Validate(new HudCompositeFile { Composites = { leafDef, parentDef } }, allowOfficial: false, catalog: nestedCatalog).Count == 0
+            && HudCompositeStore.Validate(new HudCompositeFile
+            {
+                Composites =
+                {
+                    new HudCompositeDef
+                    {
+                        Id = "user.missingref", Namespace = "user", Name = "m",
+                        Parts = { new HudCompositePart { Id = "n", Primitive = HudUnitPrimitive.Group, CompositeId = "user.nope" } },
+                    },
+                },
+            }, allowOfficial: false).Any(e => e.Contains("不存在的组合"))
+            && HudCompositeStore.Validate(new HudCompositeFile
+            {
+                Composites =
+                {
+                    new HudCompositeDef
+                    {
+                        Id = "user.cycleA", Namespace = "user", Name = "a",
+                        Parts = { new HudCompositePart { Id = "n", Primitive = HudUnitPrimitive.Group, CompositeId = "user.cycleB" } },
+                    },
+                    new HudCompositeDef
+                    {
+                        Id = "user.cycleB", Namespace = "user", Name = "b",
+                        Parts = { new HudCompositePart { Id = "n", Primitive = HudUnitPrimitive.Group, CompositeId = "user.cycleA" } },
+                    },
+                },
+            }, allowOfficial: false).Any(e => e.Contains("循环引用")));
+
+        var nestedInstance = HudCompositeStore.CreateInstance(parentDef, "comp.parent",
+            new HudUnitPlacement { Anchor = HudAnchor.Center, OffsetXDeg = 3, OffsetYDeg = 0 }, "selftest", null, nestedCatalog);
+        var nestedPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { nestedInstance }, fillCtx, nestedPrims);
+        Check("composites: nested composite expands recursively with param overrides + whole transform",
+            nestedInstance.Children.Count == 2
+            && nestedInstance.Children[0] is { Primitive: HudUnitPrimitive.Group } nestedChild
+            && HudCompositeStore.GetCompositeId(nestedChild) == "user.leaf"
+            && nestedChild.Children.Count == 1
+            && nestedPrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "P"
+                && Math.Abs(p.Points[0].X - 688) < 0.01 && Math.Abs(p.Points[0].Y - 328) < 0.01)
+            && nestedPrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "INSIDE"
+                && Math.Abs(p.Points[0].X - 720) < 0.01 && Math.Abs(p.Points[0].Y - 376) < 0.01));
+
+        var closureFile = new HudCompositeFile { Composites = { leafDef, parentDef, unusedDef } };
+        var closureJson = HudCompositeStore.BuildClosureJson(closureFile,
+            new[] { "{\"x\":{\"compositeId\":\"user.parent\"}}" });
+        var closureParsed = closureJson is null ? null : HudCompositeFile.FromJson(closureJson);
+        var closureTmp = Path.Combine(Path.GetTempPath(), "wthud-composite-closure-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(closureTmp);
+        try
+        {
+            HudCompositeStore.Save(closureTmp, closureFile);
+            File.WriteAllText(Path.Combine(closureTmp, "hud-units.json"),
+                "{\"schemaVersion\":1,\"units\":[{\"id\":\"u\",\"primitive\":\"Group\",\"data\":{\"compositeId\":\"user.parent\"}}]}");
+            var collected = HudProjectStore.CollectExtraFiles(closureTmp);
+            var packaged = collected.TryGetValue(HudCompositeStore.FileName, out var packedRaw)
+                ? HudCompositeFile.FromJson(packedRaw) : null;
+            Check("composites: packaging closure carries referenced + nested user defs, drops unused/official",
+                closureParsed is not null && closureParsed.Composites.Select(d => d.Id).OrderBy(x => x).SequenceEqual(new[] { "user.leaf", "user.parent" })
+                && packaged is not null && packaged.Composites.Select(d => d.Id).OrderBy(x => x).SequenceEqual(new[] { "user.leaf", "user.parent" })
+                && !packaged.Composites.Any(d => d.IsOfficial || d.Id == "user.unused")
+                && HudCompositeStore.BuildClosureJson(closureFile, new[] { "{\"nothing\":true}" }) is null);
+        }
+        finally
+        {
+            try { Directory.Delete(closureTmp, recursive: true); } catch { }
+        }
+
+        // ---- composite import merge: analyze conflicts, keep/local/incoming/rename + rewrite refs ----
+        HudCompositeDef MergeDef(string id, string version, string text) => new()
+        {
+            Id = id, Namespace = "user", Name = "M-" + id, Version = version,
+            Parts = { new HudCompositePart { Id = "t", Primitive = HudUnitPrimitive.Text, Text = text } },
+        };
+        var mergeLocalA = MergeDef("user.mergeA", "1.0", "LOCAL");
+        var mergeLocalB = MergeDef("user.mergeB", "1.0", "B");
+        var mergeIncA = MergeDef("user.mergeA", "2.0", "INCOMING");
+        var mergeIncC = MergeDef("user.mergeC", "1.0", "C");
+        var localMergeFile = new HudCompositeFile { Composites = { mergeLocalA, mergeLocalB } };
+        var incMergeFile = new HudCompositeFile { Composites = { mergeIncA, mergeIncC } };
+        var mergeConflicts = HudCompositeMerge.Analyze(localMergeFile, incMergeFile);
+        var renamedMerge = HudCompositeMerge.Build(localMergeFile, incMergeFile,
+            new Dictionary<string, CompositeResolution> { ["user.mergeA"] = CompositeResolution.RenameIncoming },
+            _ => "user.renamedA");
+        var useIncomingMerge = HudCompositeMerge.Build(localMergeFile, incMergeFile,
+            new Dictionary<string, CompositeResolution> { ["user.mergeA"] = CompositeResolution.UseIncoming });
+        var keepLocalMerge = HudCompositeMerge.Build(localMergeFile, incMergeFile,
+            new Dictionary<string, CompositeResolution> { ["user.mergeA"] = CompositeResolution.KeepLocal });
+        Check("composite merge: conflict detection + keep-local / use-incoming / rename-incoming",
+            mergeConflicts.Count == 1 && mergeConflicts[0].Id == "user.mergeA"
+            && mergeConflicts[0].LocalVersion == "1.0" && mergeConflicts[0].IncomingVersion == "2.0"
+            && renamedMerge.RenameMap["user.mergeA"] == "user.renamedA"
+            && renamedMerge.Merged.Composites.Select(d => d.Id).OrderBy(x => x).SequenceEqual(
+                new[] { "user.mergeA", "user.mergeB", "user.mergeC", "user.renamedA" })
+            && renamedMerge.Merged.Composites.First(d => d.Id == "user.mergeA").Parts[0].Text == "LOCAL"
+            && renamedMerge.Merged.Composites.First(d => d.Id == "user.renamedA").Parts[0].Text == "INCOMING"
+            && useIncomingMerge.Merged.Composites.First(d => d.Id == "user.mergeA").Parts[0].Text == "INCOMING"
+            && !useIncomingMerge.RenameMap.ContainsKey("user.mergeA")
+            && keepLocalMerge.Merged.Composites.First(d => d.Id == "user.mergeA").Parts[0].Text == "LOCAL"
+            && !keepLocalMerge.Merged.Composites.Any(d => d.Id == "user.renamedA")
+            && HudCompositeMerge.RewriteText("{\"data\":{\"compositeId\":\"user.mergeA\"}}", renamedMerge.RenameMap)
+                == "{\"data\":{\"compositeId\":\"user.renamedA\"}}");
+
+        var localMergeP = new HudCompositeDef
+        {
+            Id = "user.mergeP", Namespace = "user", Name = "P", Version = "1.0",
+            Parts = { new HudCompositePart { Id = "t", Primitive = HudUnitPrimitive.Text, Text = "LOCAL-P" } },
+        };
+        var incMergeP = new HudCompositeDef
+        {
+            Id = "user.mergeP", Namespace = "user", Name = "P", Version = "2.0",
+            Parts =
+            {
+                new HudCompositePart { Id = "n", Primitive = HudUnitPrimitive.Group, CompositeId = "user.mergeA" },
+            },
+        };
+        var nestedMerge = HudCompositeMerge.Build(
+            new HudCompositeFile { Composites = { mergeLocalA, localMergeP } },
+            new HudCompositeFile { Composites = { mergeIncA, incMergeP } },
+            new Dictionary<string, CompositeResolution>
+            {
+                ["user.mergeA"] = CompositeResolution.RenameIncoming,
+                ["user.mergeP"] = CompositeResolution.RenameIncoming,
+            },
+            oldId => oldId + ".imp");
+        Check("composite merge: renaming rewrites nested compositeId refs inside incoming defs",
+            nestedMerge.RenameMap["user.mergeA"] == "user.mergeA.imp"
+            && nestedMerge.RenameMap["user.mergeP"] == "user.mergeP.imp"
+            && nestedMerge.Merged.Composites.First(d => d.Id == "user.mergeP.imp").Parts[0].CompositeId == "user.mergeA.imp");
+
+        // ---- composite generator: official.tick-ruler expands computed parts from params ----
+        var genDef = officialComposites.First(d => d.Id == "official.tick-ruler");
+        var genCatalog = officialComposites.ToList();
+        var genRuler = HudCompositeStore.CreateInstance(genDef, "comp.ruler", new HudUnitPlacement { Anchor = HudAnchor.Center }, "selftest", null, genCatalog);
+        var genPrims = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { genRuler }, fillCtx, genPrims);
+        Check("generator: tick-ruler computes axis/ticks/labels from params and renders them",
+            genRuler.Children.Count >= 20
+            && genRuler.Children.Any(c => c.Id == "comp.ruler.axis" && c.Data["dxDeg"].AsText() == "8")
+            && genRuler.Children.Any(c => c.Primitive == HudUnitPrimitive.Text && c.Text == "0")
+            && genRuler.Children.Any(c => c.Primitive == HudUnitPrimitive.Text && c.Text == "8")
+            && genPrims.Any(p => p.Kind == HudPrimKind.Text && p.Text == "0" && p.Color.R == 0xC8 && p.Color.G == 0xE6)
+            && genPrims.Count(p => p.Kind == HudPrimKind.Line) >= 30);
+        var genVertical = HudCompositeStore.CreateInstance(genDef, "comp.ruler.v", new HudUnitPlacement { Anchor = HudAnchor.Center },
+            "selftest", new Dictionary<string, string>
+            {
+                ["lengthDeg"] = "4", ["start"] = "10", ["majorStep"] = "2", ["minorPerMajor"] = "2",
+                ["labelEvery"] = "1", ["orientation"] = "v",
+            }, genCatalog);
+        var genVPrimes = new List<HudPrim>();
+        new HudPresentationLayer().Present(new[] { genVertical }, fillCtx, genVPrimes);
+        Check("generator: instance param overrides regenerate geometry (vertical 4deg, start 10, step 2)",
+            genVertical.Children.Count == 9
+            && genVPrimes.Any(p => p.Kind == HudPrimKind.Line
+                && Math.Abs(p.Points[0].X - 640) < 0.01 && Math.Abs(p.Points[0].Y - 328) < 0.01
+                && Math.Abs(p.Points[1].X - 640) < 0.01 && Math.Abs(p.Points[1].Y - 392) < 0.01)
+            && genVPrimes.Any(p => p.Kind == HudPrimKind.Text && p.Text == "10")
+            && genVPrimes.Any(p => p.Kind == HudPrimKind.Text && p.Text == "14"));
+        var genCopy = HudCompositeStore.CloneDefinition(genDef, "user.ruler.copy", "我的刻度尺");
+        HudCompositeStore.MaterializeGenerator(genCopy);
+        Check("generator: copy-as-user materializes editable static parts (no generator)",
+            genCopy.Generator == "" && genCopy.Parts.Count >= 20
+            && HudCompositeStore.Validate(new HudCompositeFile { Composites = { genCopy } }, allowOfficial: false).Count == 0);
+
+        // ---- dynamic-widget generator wrappers (Bar/Tape/Gauge/ArcTape/RingTape/ArcBand/Cross) ----
+        var dynamicIds = new[] { "official.bar", "official.arc-band", "official.tape", "official.gauge", "official.arc-tape", "official.ring-tape", "official.cross-mark" };
+        var barDef = officialComposites.FirstOrDefault(d => d.Id == "official.bar");
+        var barInst = barDef is null ? null : HudCompositeStore.CreateInstance(barDef, "comp.bar",
+            new HudUnitPlacement { Anchor = HudAnchor.Center }, "selftest",
+            new Dictionary<string, string>
+            {
+                ["valueExpression"] = "ias*2", ["lengthDeg"] = "10", ["thresholds"] = "50:#FF0000", ["caption"] = "IAS",
+            }, genCatalog);
+        var barResolved = barInst is null ? null : HudCompositeStore.ResolveChild(barInst.Children[0], HudCompositeStore.ReadEffectiveParams(barInst));
+        Check("generator: dynamic widgets are exposed as parameterised official composites (Bar/Tape/Gauge/ArcTape/RingTape/ArcBand/Cross)",
+            dynamicIds.All(id => officialComposites.Any(d => d.Id == id && d.Generator.Length > 0 && d.Params.Count > 0))
+            && barInst is { Children.Count: 2 }
+            && barInst.Children[0].Primitive == HudUnitPrimitive.Bar
+            && barInst.Children[0].Data["lengthDeg"].AsText() == "{{lengthDeg}}"
+            && barInst.Children[1].Primitive == HudUnitPrimitive.Text && barInst.Children[1].Text == "{{caption}}"
+            && barResolved is not null && barResolved.Data["valueExpression"].AsText() == "ias*2"
+            && barResolved.Data["lengthDeg"].AsText() == "10"
+            && barResolved.Data["thresholds"].AsText() == "50:#FF0000"
+            && barInst.Children.Count > 0
+            && HudCompositeStore.Validate(new HudCompositeFile { Composites = officialComposites.ToList() }, allowOfficial: true).Count == 0);
+
+        // ---- legacy custom module -> composite migration: element-local offsets/scale ----
+        var legacyGroup = new HudUnit
+        {
+            Id = "legacy.mod", Source = "legacy.Custom", Role = HudUnitRole.Decoration, Primitive = HudUnitPrimitive.Group,
+            Placement = new HudUnitPlacement { Anchor = HudAnchor.MiddleRight, OffsetXDeg = 12, OffsetYDeg = 0 },
+            Data = { ["kind"] = HudValue.FromText("Custom"), ["moduleId"] = HudValue.FromText("legacy.mod") },
+            Children =
+            {
+                new HudUnit
+                {
+                    Id = "legacy.mod.a", Source = "legacy.element", Primitive = HudUnitPrimitive.Line,
+                    Placement = new HudUnitPlacement { Anchor = HudAnchor.MiddleRight, OffsetXDeg = 12, OffsetYDeg = 0 },
+                    Data =
+                    {
+                        ["element.offsetX"] = HudValue.FromNumber(2), ["element.offsetY"] = HudValue.FromNumber(-1),
+                        ["element.scale"] = HudValue.FromNumber(1.5),
+                    },
+                },
+                new HudUnit
+                {
+                    Id = "legacy.mod.b", Source = "legacy.element", Primitive = HudUnitPrimitive.Text, Text = "B",
+                    Placement = new HudUnitPlacement { Anchor = HudAnchor.MiddleRight, OffsetXDeg = 12, OffsetYDeg = 0 },
+                    Data = { ["element.offsetX"] = HudValue.FromNumber(-1), ["element.offsetY"] = HudValue.FromNumber(3) },
+                },
+            },
+        };
+        var legacyDef = HudCompositeStore.CaptureDefinition(legacyGroup, "user.legacy.mod", "Legacy Mod", "1.0", "", "",
+            HudCompositeStore.NamespaceUser, genCatalog);
+        Check("composite migration: legacy element offsets/scale become local part offsets",
+            legacyDef.Parts.Count == 2
+            && Math.Abs(legacyDef.Parts[0].OffsetXDeg - 2) < 0.001 && Math.Abs(legacyDef.Parts[0].OffsetYDeg - (-1)) < 0.001
+            && Math.Abs(legacyDef.Parts[0].Scale - 1.5) < 0.001
+            && Math.Abs(legacyDef.Parts[1].OffsetXDeg - (-1)) < 0.001 && Math.Abs(legacyDef.Parts[1].OffsetYDeg - 3) < 0.001
+            && HudCompositeStore.Validate(new HudCompositeFile { Composites = { legacyDef } }, allowOfficial: false, catalog: genCatalog).Count == 0);
+
+        // ---- extras merge: units by id, variables by key, features by key (incoming wins, local-only kept) ----
+        var extrasTmp = Path.Combine(Path.GetTempPath(), "wthud-extras-merge-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(extrasTmp);
+        try
+        {
+            File.WriteAllText(Path.Combine(extrasTmp, "hud-units.json"), "{\"schemaVersion\":1,\"units\":[{\"id\":\"u1\",\"v\":\"a\"},{\"id\":\"u2\",\"v\":\"old\"}]}");
+            File.WriteAllText(Path.Combine(extrasTmp, "hud-variables.json"), "{\"schemaVersion\":1,\"variables\":{\"a\":{\"value\":\"old\"},\"b\":{\"value\":\"B\"}}}");
+            File.WriteAllText(Path.Combine(extrasTmp, "hud-features.json"), "{\"schemaVersion\":1,\"features\":{\"f1\":true,\"f2\":true}}");
+            var incomingExtras = new Dictionary<string, string>
+            {
+                ["hud-units.json"] = "{\"schemaVersion\":1,\"units\":[{\"id\":\"u2\",\"v\":\"new\"},{\"id\":\"u3\",\"v\":\"c\"}]}",
+                ["hud-variables.json"] = "{\"schemaVersion\":1,\"variables\":{\"a\":{\"value\":\"new\"},\"c\":{\"value\":\"C\"}}}",
+                ["hud-features.json"] = "{\"schemaVersion\":1,\"features\":{\"f2\":false,\"f3\":true}}",
+            };
+            HudProjectStore.WriteExtraFiles(extrasTmp, incomingExtras, mergeCollections: true);
+            var mu = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(extrasTmp, "hud-units.json")))!;
+            var mv = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(extrasTmp, "hud-variables.json")))!;
+            var mf = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(extrasTmp, "hud-features.json")))!;
+            var unitArr = mu["units"]!.AsArray();
+            var varMap = mv["variables"]!.AsObject();
+            var featMap = mf["features"]!.AsObject();
+            Check("extras merge: units by id + variables/features by key keep local-only and let incoming win",
+                unitArr.Count == 3
+                && unitArr.Any(n => n!["id"]!.GetValue<string>() == "u1")
+                && unitArr.Any(n => n!["id"]!.GetValue<string>() == "u2" && n!["v"]!.GetValue<string>() == "new")
+                && unitArr.Any(n => n!["id"]!.GetValue<string>() == "u3")
+                && varMap["a"]!["value"]!.GetValue<string>() == "new"
+                && varMap["b"]!["value"]!.GetValue<string>() == "B"
+                && varMap["c"]!["value"]!.GetValue<string>() == "C"
+                && featMap["f1"]!.GetValue<bool>() && !featMap["f2"]!.GetValue<bool>() && featMap["f3"]!.GetValue<bool>());
+        }
+        finally
+        {
+            try { Directory.Delete(extrasTmp, recursive: true); } catch { }
+        }
+
+        // ---- optional offline-map companion auto-start detection ----
+        var autoTmp = Path.Combine(Path.GetTempPath(), "wthud-autostart-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(autoTmp, "maps", "empty"));
+            Directory.CreateDirectory(Path.Combine(autoTmp, "maps", "metaonly"));
+            File.WriteAllText(Path.Combine(autoTmp, "maps", "metaonly", "metadata.json"),
+                "{\"output\":{\"data_file\":\"metaonly.data\"}}");
+            bool noMaps = !WtHud.OfflineMapLauncher.HasCachedTerrain(autoTmp);
+            Directory.CreateDirectory(Path.Combine(autoTmp, "maps", "air_test"));
+            File.WriteAllText(Path.Combine(autoTmp, "maps", "air_test", "metadata.json"),
+                "{\"output\":{\"data_file\":\"air_test.data\"}}");
+            bool metaNoRaster = !WtHud.OfflineMapLauncher.HasCachedTerrain(autoTmp);
+            File.WriteAllBytes(Path.Combine(autoTmp, "maps", "air_test", "air_test.data"), new byte[4]);
+            bool withMap = WtHud.OfflineMapLauncher.HasCachedTerrain(autoTmp);
+            var fakeApp = Path.Combine(autoTmp, "app");
+            Directory.CreateDirectory(fakeApp);
+            File.WriteAllBytes(Path.Combine(fakeApp, "WtHud.OfflineMap.exe"), new byte[1]);
+            bool exeFound = WtHud.OfflineMapLauncher.FindExe(fakeApp) is not null;
+            Check("offline-map auto-start: only complete cached maps trigger it; companion exe lookup works",
+                noMaps && metaNoRaster && withMap && exeFound);
+        }
+        finally
+        {
+            try { Directory.Delete(autoTmp, recursive: true); } catch { }
+        }
+
+        // ---- view switches hidden in old documents: MFD rows + hud-bus controls migration ----
+        var viewTmp = Path.Combine(Path.GetTempPath(), "wthud-viewmig-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(viewTmp);
+        try
+        {
+            var viewDoc = WtHud.UI.Mfd.MfdDocumentService.OfficialDocument();
+            var addedRows = new HashSet<string>(StringComparer.Ordinal)
+            {
+                "row.hideThird", "row.hudFps", "row.viewThirdEnabled", "row.viewCockpitEnabled", "row.viewNoseEnabled",
+            };
+            foreach (var pg in viewDoc.Pages)
+                pg.Items.RemoveAll(i => i.Kind != "Submenu" && i.LabelKey is { } k && addedRows.Contains(k));
+            if (viewDoc.FindPage("mfdp.display.pod") is { } oldPod)
+            {
+                oldPod.TitleText = "吊舱 / 导引头";
+                oldPod.MenuText = "吊舱 / 导引头";
+            }
+            viewDoc.Save(Path.Combine(viewTmp, "mfd-pages.json"));
+            WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(viewTmp);
+            var migratedViewDoc = HudPageDocument.Load(Path.Combine(viewTmp, "mfd-pages.json"));
+            bool viewRowsMigrated = migratedViewDoc.FindPage("mfdp.display.pod") is { } pod
+                && pod.TitleText == "吊舱 / 导引头 / 视角"
+                && new[] { "row.viewThirdEnabled", "row.viewCockpitEnabled", "row.viewNoseEnabled" }
+                    .All(k => pod.Items.Any(i => i.LabelKey == k))
+                && migratedViewDoc.FindPage("mfdp.display.switches") is { } sw
+                && sw.Items.Any(i => i.LabelKey == "row.hideThird")
+                && migratedViewDoc.FindPage("mfdp.display.params") is { } dp
+                && dp.Items.Any(i => i.LabelKey == "row.hudFps");
+
+            var viewBus = new WtHud.Bus.HudBusFile();
+            bool viewBusChanged = WtHud.Bus.HudControlBus.SyncFromConfig(viewBus, new HudConfig
+            {
+                ViewThirdEnabled = false, ViewCockpitEnabled = false, ViewNoseEnabled = false,
+                HideInThird = true, HudFps = 45,
+            });
+            string VBus(string id) => viewBus.Controls.TryGetValue(id, out var c) ? c.Value?.ToJsonString() ?? "null" : "<absent>";
+            bool viewControlsMigrated = viewBusChanged
+                && VBus("view_third_enabled") == "false" && VBus("view_cockpit_enabled") == "false"
+                && VBus("view_nose_enabled") == "false" && VBus("hide_in_third") == "true" && VBus("hud_fps") == "45";
+            Check("view switches: old MFD docs get new rows and old hud-bus gets new controls",
+                viewRowsMigrated && viewControlsMigrated);
+        }
+        finally
+        {
+            try { Directory.Delete(viewTmp, recursive: true); } catch { }
+        }
+
+        RunOverspeedWarningSelfTests();
+        RunTerrainImpactSelfTests();
         Console.WriteLine("selftest done");
         return Environment.ExitCode;
     }
+
+    /// <summary>
+    /// VNE/MNE predictive overspeed warning + aircraft-limits table + iasAccel workbench field.
+    /// Kept in SelfTest.cs so the old ScopeTest assertions above stay untouched.
+    /// </summary>
+    private static void RunOverspeedWarningSelfTests()
+    {
+        static bool Near(double a, double b, double eps = 1e-6) => Math.Abs(a - b) < eps;
+
+        // ---- aircraft-limits.json (embedded VNE/MNE defaults from the WTSpeeder FM snapshot) ----
+        AircraftLimitDb.Reload();
+        Check("vne-db: embedded limits table has >1200 normalized keys", AircraftLimitDb.Count > 1200);
+        Check("vne-db: f_16a_block_10 VNE=1555 MNE=2.2",
+            AircraftLimitDb.TryGet("f_16a_block_10", out var limF16)
+            && Near(limF16.VneIasKmh, 1555) && Near(limF16.VneMach, 2.2));
+        Check("vne-db: a_10a alias resolves to a_10a_early (874 / 0.8)",
+            AircraftLimitDb.TryGet("a_10a", out var limA10)
+            && Near(limA10.VneIasKmh, 874) && Near(limA10.VneMach, 0.8));
+        Check("vne-db: hyphen/underscore spelling is normalized",
+            AircraftLimitDb.TryGet("fa-18e-block-2", out var limHornet)
+            && Near(limHornet.VneIasKmh, 1497) && Near(limHornet.VneMach, 2.1));
+        Check("vne-db: source commit is recorded", AircraftLimitDb.UpstreamCommit.StartsWith("c135d6f7"));
+
+        // ---- EffectiveSettings: VNE/MNE resolution order + defaults ----
+        var limCfg = new HudConfig();
+        limCfg.PerVehicleOverrides.Clear();
+        var emptyProfile = new AirframeProfile();
+        Check("vne-settings: default lookahead t = 5 s", Near(EffectiveSettings.OverspeedLookaheadS(limCfg, "f_16a_block_10"), 5.0));
+        Check("vne-settings: default IAS margin = 15 km/h", Near(EffectiveSettings.OverspeedMarginKmh(limCfg, "f_16a_block_10"), 15.0));
+        Check("vne-settings: default Mach margin = 0.02", Near(EffectiveSettings.OverspeedMarginMach(limCfg, "f_16a_block_10"), 0.02));
+        Check("vne-settings: table VNE 1555 / MNE 2.2",
+            Near(EffectiveSettings.VneIasKmh(limCfg, "f_16a_block_10", emptyProfile), 1555)
+            && Near(EffectiveSettings.VneMach(limCfg, "f_16a_block_10", emptyProfile), 2.2));
+        Check("vne-settings: cockpit VNE (m/s) wins over table",
+            Near(EffectiveSettings.VneIasKmh(limCfg, "f_16a_block_10", emptyProfile, 400), 1440));
+        Check("vne-settings: cockpit VNE does not overwrite MNE",
+            Near(EffectiveSettings.VneMach(limCfg, "f_16a_block_10", emptyProfile), 2.2));
+        var manualProfile = new AirframeProfile { VneIas = 1500, VneMach = 2.5 };
+        Check("vne-settings: manual airframe vneIas/vneMach override table",
+            Near(EffectiveSettings.VneIasKmh(limCfg, "f_16a_block_10", manualProfile), 1500)
+            && Near(EffectiveSettings.VneMach(limCfg, "f_16a_block_10", manualProfile), 2.5));
+        Check("vne-settings: cockpit VNE is highest priority over manual airframe vneIas",
+            Near(EffectiveSettings.VneIasKmh(limCfg, "f_16a_block_10", manualProfile, 400), 1440));
+        Check("vne-settings: cockpit VNE leaves manual airframe vneMach untouched",
+            Near(EffectiveSettings.VneMach(limCfg, "f_16a_block_10", manualProfile), 2.5));
+        Check("vne-settings: cockpit-only VNE never synthesizes MNE",
+            Near(EffectiveSettings.VneIasKmh(limCfg, "zzz_none", emptyProfile, 400), 1440)
+            && EffectiveSettings.VneMach(limCfg, "zzz_none", emptyProfile) == 0);
+        Check("vne-settings: manual MNE does not invent a VNE",
+            EffectiveSettings.VneIasKmh(limCfg, "zzz_none", new AirframeProfile { VneMach = 2.5 }) == 0
+            && Near(EffectiveSettings.VneMach(limCfg, "zzz_none", new AirframeProfile { VneMach = 2.5 }), 2.5));
+        limCfg.PerVehicleOverrides["f_16a_block_10"] = new Dictionary<string, double>
+        {
+            ["row.overspeedLookahead"] = 3.0,
+            ["row.overspeedMarginIas"] = 10,
+            ["row.overspeedMarginMach"] = 0.01,
+        };
+        Check("vne-settings: per-airframe t/Δ overrides",
+            Near(EffectiveSettings.OverspeedLookaheadS(limCfg, "f_16a_block_10"), 3.0)
+            && Near(EffectiveSettings.OverspeedMarginKmh(limCfg, "f_16a_block_10"), 10)
+            && Near(EffectiveSettings.OverspeedMarginMach(limCfg, "f_16a_block_10"), 0.01));
+        Check("vne-settings: unknown vehicle has no VNE/MNE",
+            EffectiveSettings.VneIasKmh(limCfg, "zzz_none", emptyProfile) == 0
+            && EffectiveSettings.VneMach(limCfg, "zzz_none", emptyProfile) == 0);
+
+        // ---- pure trigger math ----
+        OverspeedInput In(double ias, double mach, double aIas, double aMach,
+            double vne = 1555, double mne = 2.2, double fixedIas = 1400, double fixedMach = 1.8,
+            double t = 5, double marginIas = 15, double marginMach = 0.02) =>
+            new(ias, mach, aIas, aMach, vne, mne, fixedIas, fixedMach, t, marginIas, marginMach);
+
+        var dDyn = OverspeedWarning.Evaluate(In(1345, 0, 40, 0));
+        Check("vne-math: dynamic IAS threshold 1340 fires before fixed 1400",
+            dDyn.RawAlert && dDyn.IasDynamic && !dDyn.IasFixed
+            && Near(dDyn.IasDynamicThreshold, 1340) && Near(dDyn.IasFixedThreshold, 1400)
+            && Near(dDyn.IasEffectiveThreshold, 1340) && dDyn.Rules == "ias-dyn");
+
+        var dFixed = OverspeedWarning.Evaluate(In(1410, 0, 5, 0));
+        Check("vne-math: low accel -> fixed IAS 1400 fires first (dyn 1515)",
+            dFixed.RawAlert && dFixed.IasFixed && !dFixed.IasDynamic
+            && Near(dFixed.IasDynamicThreshold, 1515) && Near(dFixed.IasEffectiveThreshold, 1400)
+            && dFixed.Rules == "ias-fixed");
+
+        Check("vne-math: just below both thresholds is safe",
+            !OverspeedWarning.Evaluate(In(1339, 0, 40, 0)).RawAlert);
+        var dNeg = OverspeedWarning.Evaluate(In(1545, 0, -50, 0));
+        Check("vne-math: negative acceleration clamps to 0 (dyn = VNE - Δ = 1540, not >VNE)",
+            Near(dNeg.IasDynamicThreshold, 1540) && dNeg.RawAlert);
+        var dCap = OverspeedWarning.Evaluate(In(1245, 0, 500, 0));
+        Check("vne-math: acceleration is capped at 60 km/h/s (dyn 1240)",
+            Near(dCap.IasDynamicThreshold, 1240) && dCap.IasDynamic);
+
+        var dClamp = OverspeedWarning.Evaluate(In(860, 0, 0, 0, vne: 874, mne: 0.8, fixedIas: 1400, fixedMach: 1.8));
+        Check("vne-math: fixed fallback above VNE is clamped to VNE (874), dyn 859 wins",
+            Near(dClamp.IasFixedThreshold, 874) && Near(dClamp.IasDynamicThreshold, 859)
+            && dClamp.IasDynamic && !dClamp.IasFixed && Near(dClamp.IasEffectiveThreshold, 859));
+
+        var dMachDyn = OverspeedWarning.Evaluate(In(0, 1.94, 0, 0.05, fixedMach: 2.0));
+        Check("vne-math: Mach dynamic 1.93 fires before fixed 2.0",
+            dMachDyn.RawAlert && dMachDyn.MachDynamic && !dMachDyn.MachFixed
+            && Near(dMachDyn.MachDynamicThreshold, 1.93) && Near(dMachDyn.MachEffectiveThreshold, 1.93)
+            && dMachDyn.Rules == "mach-dyn");
+        var dMachFix = OverspeedWarning.Evaluate(In(0, 1.81, 0, 0.05, fixedMach: 1.8));
+        Check("vne-math: low accel -> fixed Mach 1.8 fires first (dyn 1.93)",
+            dMachFix.RawAlert && dMachFix.MachFixed && !dMachFix.MachDynamic
+            && Near(dMachFix.MachEffectiveThreshold, 1.8));
+
+        var dNoLimits = OverspeedWarning.Evaluate(In(1500, 2.0, 0, 0, vne: 0, mne: 0, fixedIas: 0, fixedMach: 0));
+        Check("vne-math: no VNE/MNE/fixed data -> no alert, both axes unavailable",
+            !dNoLimits.RawAlert && !dNoLimits.HasIas && !dNoLimits.HasMach);
+        var dVneOnly = OverspeedWarning.Evaluate(In(500, 0.9, 0, 0, vne: 1440, mne: 0, fixedIas: 1400, fixedMach: 0));
+        Check("vne-math: VNE alone never enables the Mach dynamic path (no reverse-derived MNE)",
+            dVneOnly.HasIas && !dVneOnly.HasMach && !dVneOnly.MachDynamic && !dVneOnly.MachFixed
+            && !dVneOnly.RawAlert);
+        var dFixedOnly = OverspeedWarning.Evaluate(In(1400, 1.81, 0, 0, vne: 0, mne: 0, fixedIas: 1400, fixedMach: 1.8));
+        Check("vne-math: missing VNE/MNE falls back to absolute fixed thresholds only",
+            dFixedOnly.RawAlert && dFixedOnly.IasFixed && dFixedOnly.MachFixed
+            && !dFixedOnly.IasDynamic && !dFixedOnly.MachDynamic
+            && dFixedOnly.Rules == "ias-fixed+mach-fixed");
+        Check("vne-math: t=0 still keeps VNE-Δ and fixed floor",
+            OverspeedWarning.Evaluate(In(1541, 0, 40, 0, t: 0)).IasDynamic
+            && Near(OverspeedWarning.Evaluate(In(1541, 0, 40, 0, t: 0)).IasDynamicThreshold, 1540));
+
+        // ---- state machine: on-delay, release hysteresis, off-delay, vehicle reset ----
+        var mon = new OverspeedMonitor();
+        var hot = In(1345, 0, 40, 0);
+        Check("overspeed-monitor: short spike below on-delay does not alert", !mon.Update(hot, 0.05, "f_16a_block_10"));
+        Check("overspeed-monitor: sustained 0.12 s lights alert", mon.Update(hot, 0.08, "f_16a_block_10"));
+        var edge = hot with { IasKmh = 1335 }; // below alert 1340 but above release 1330
+        Check("overspeed-monitor: hysteresis holds alert at 1335", mon.Update(edge, 0.5, "f_16a_block_10"));
+        Check("overspeed-monitor: clears after 0.30 s below release threshold", !mon.Update(hot with { IasKmh = 1300 }, 0.31, "f_16a_block_10"));
+        mon.Update(hot, 0.2, "f_16a_block_10");
+        Check("overspeed-monitor: vehicle change resets alert", !mon.Update(hot, 0.1, "other_plane"));
+        Check("overspeed-monitor: new vehicle can alert after on-delay", mon.Update(hot, 0.05, "other_plane"));
+        mon.Reset();
+        Check("overspeed-monitor: Reset clears state", !mon.Alert);
+
+        // ---- iasAccel exposed to workbench ----
+        Check("iasAccel: catalog entry exists", HudFieldCatalog.ByName.ContainsKey("iasAccel")
+            && HudFieldCatalog.ByName["iasAccel"].Unit == "m/s²");
+        Check("iasAccel: HudFields maps TelemetrySnapshot.IasAccelMs2",
+            HudFields.TryGet("iasAccel", new TelemetrySnapshot { IasAccelMs2 = 2.5 }, out var iv)
+            && iv.Kind == HudValueKind.Number && Near(iv.Number, 2.5));
+        Check("iasAccel: expression evaluates from snapshot",
+            Near(HudExpression.CompileCached("iasAccel * 3.6")
+                .Evaluate(new HudEvalContext { Snapshot = new TelemetrySnapshot { IasAccelMs2 = 2.5 } }).AsNumber(), 9.0));
+    }
+
+    /// <summary>
+    /// Terrain-impact prediction feed / decision / monitor / official incremental Cross overlay.
+    /// </summary>
+    private static void RunTerrainImpactSelfTests()
+    {
+        static bool Near(double a, double b, double eps = 1e-6) => Math.Abs(a - b) < eps;
+        static TerrainImpactProfile Profile(double[] agl, double dt = 0.25) => new()
+        {
+            Valid = true, DtS = dt, HorizonS = (agl.Length - 1) * dt, AglM = agl,
+        };
+        static double[] Curve(Func<double, double> f, int n = 81, double dt = 0.25)
+        {
+            var a = new double[n];
+            for (int i = 0; i < n; i++) a[i] = f(i * dt);
+            return a;
+        }
+
+        // ---- feed parsing: optional "impact" object ----
+        var feedImpact = AglFeedReader.ParseSample("""
+        {"schema":1,"valid":true,"updatedUtc":"2026-12-26T02:00:00Z","mapId":"air_afghan",
+         "aircraft":"f_16c_block_52_aesa","x":0.5,"y":0.5,"heightM":600,
+         "terrainElevationM":300,"terrainAglM":300,"radioAltM":null,"source":"terrain",
+         "impact":{"valid":true,"method":"straight-vector","dtS":0.25,"horizonS":20,"trackDeg":275,
+                   "groundSpeedMs":250,"tasKmh":720,"aglM":[300,290,280,270,260,250,240,230,220,210]}}
+        """);
+        Check("impact-feed: impact profile parsed with AGL curve",
+            feedImpact is { Valid: true, Impact: { Valid: true } } fif && fif.Impact!.AglM.Length == 10
+            && Near(fif.Impact.AglM[0], 300) && Near(fif.Impact.DtS, 0.25)
+            && fif.Impact.TrackDeg is double td && Near(td, 275)
+            && fif.Impact.TasKmh is double ftk && Near(ftk, 720));
+        var feedImpactBad = AglFeedReader.ParseSample("""
+        {"valid":true,"updatedUtc":"2026-12-26T02:00:00Z","mapId":"air_afghan","terrainAglM":300,
+         "impact":{"valid":false,"error":"no heading"}}
+        """);
+        Check("impact-feed: invalid prediction is carried as invalid, never an alert",
+            feedImpactBad is { Impact: { Valid: false } } && feedImpactBad.Impact!.Error == "no heading");
+        var feedOld = AglFeedReader.ParseSample("""
+        {"valid":true,"updatedUtc":"2026-12-26T02:00:00Z","mapId":"air_afghan","terrainAglM":300}
+        """);
+        Check("impact-feed: old feed without impact still parses (Impact null)", feedOld is { Valid: true, Impact: null });
+
+        // ---- settings from hud-variables.json (defaults / overrides / clamps / switch) ----
+        string tmp = Path.Combine(Path.GetTempPath(), "wthud-impact-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(tmp);
+            TerrainImpactSettings.ResetCache();
+            var dflt = TerrainImpactSettings.Load(tmp);
+            Check("impact-settings: defaults on / lead 5 / clearance 50",
+                dflt.Enabled && Near(dflt.LeadS, 5) && Near(dflt.ClearanceM, 50));
+            File.WriteAllText(Path.Combine(tmp, "hud-variables.json"),
+                """{"schemaVersion":1,"variables":{"terrain_impact_enabled":{"type":"bool","value":"false"},"terrain_impact_lead_s":{"type":"number","value":"12"},"terrain_impact_clearance_m":{"type":"number","value":"35"}}}""");
+            TerrainImpactSettings.ResetCache();
+            var custom = TerrainImpactSettings.Load(tmp);
+            Check("impact-settings: MFD variables override defaults",
+                !custom.Enabled && Near(custom.LeadS, 12) && Near(custom.ClearanceM, 35));
+            File.WriteAllText(Path.Combine(tmp, "hud-variables.json"),
+                """{"schemaVersion":1,"variables":{"terrain_impact_lead_s":{"type":"number","value":"99"},"terrain_impact_clearance_m":{"type":"number","value":"999"}}}""");
+            TerrainImpactSettings.ResetCache();
+            var clamped = TerrainImpactSettings.Load(tmp);
+            Check("impact-settings: n clamped to 20 s, clearance to 300 m",
+                clamped.Enabled && Near(clamped.LeadS, 20) && Near(clamped.ClearanceM, 300));
+            File.WriteAllText(Path.Combine(tmp, "hud-variables.json"),
+                """{"schemaVersion":1,"variables":{"terrain_impact_lead_s":{"type":"number","value":"2"}}}""");
+            TerrainImpactSettings.ResetCache();
+            var lowN = TerrainImpactSettings.Load(tmp);
+            Check("impact-settings: n=2 allowed (range 2–20; no forced floor)", Near(lowN.LeadS, 2.0));
+        }
+        finally
+        {
+            try { Directory.Delete(tmp, recursive: true); } catch { }
+            TerrainImpactSettings.ResetCache();
+        }
+
+        // ---- pure decision ----
+        var s8 = new TerrainImpactSettings(true, 8, 50);
+        var flatDown = Profile(Curve(t => 100 - 10 * t));          // AGL reaches 50 at t=5 s
+        var flat6 = Profile(Curve(t => 100 - (50.0 / 6.0) * t));    // AGL 100→50 at t=6 s
+        var d5 = TerrainImpactWarning.Evaluate(flatDown, s8);
+        Check("impact-math: AGL 100→50 across 5 s => TTI 5.0, alert with lead 8",
+            d5.Valid && d5.RawAlert && Near(d5.TtiS, 5.0) && Near(d5.ThresholdM, 50) && Near(d5.CurrentAglM, 100));
+        var dLead45 = TerrainImpactWarning.Evaluate(flatDown, new TerrainImpactSettings(true, 4.5, 50));
+        Check("impact-math: TTI 5 > lead 4.5 => no alert (no 5 s floor; TTI still reported for hysteresis)",
+            dLead45.Valid && !dLead45.RawAlert && Near(dLead45.TtiS, 5.0) && Near(dLead45.LeadS, 4.5));
+        var flatLow = Profile(Curve(_ => 20, 33));
+        Check("impact-math: already below clearance on flat terrain => no permanent alert",
+            !TerrainImpactWarning.Evaluate(flatLow, s8).RawAlert);
+        var lowDown = Profile(Curve(t => 20 - 10 * t, 33));        // low-level descent, hits 0 at t=2 s
+        var dLow = TerrainImpactWarning.Evaluate(lowDown, s8);
+        Check("impact-math: already low + descending => physical-contact TTI 2.0 s",
+            dLow.Valid && dLow.RawAlert && Near(dLow.TtiS, 2.0) && Near(dLow.ThresholdM, 0));
+        var lowClimb = Profile(Curve(t => 20 + 5 * t, 33));
+        Check("impact-math: already low but climbing away => no alert",
+            !TerrainImpactWarning.Evaluate(lowClimb, s8).RawAlert);
+        Check("impact-math: high flat terrain => no alert",
+            !TerrainImpactWarning.Evaluate(Profile(Curve(_ => 300, 33)), s8).RawAlert);
+        // Speed-dependent effective lead with the new default n=5: TTI 5.5 s is clear at 450 km/h
+        // (lead 5 s) but alerts at 900 km/h (lead 5 + 1.05 = 6.05 s).
+        var s5 = new TerrainImpactSettings(true, 5, 50);
+        var slowTti = Profile(Curve(t => 100 - (50.0 / 5.5) * t)); slowTti.TasKmh = 450;
+        var fastTti = Profile(Curve(t => 100 - (50.0 / 5.5) * t)); fastTti.TasKmh = 900;
+        var dSlow10 = TerrainImpactWarning.Evaluate(slowTti, s5);
+        var dFast10 = TerrainImpactWarning.Evaluate(fastTti, s5);
+        Check("impact-speed: default n=5: TAS 900 raises effective lead 5→6.05 s, so TTI 5.5 s alerts (450 km/h stays clear)",
+            dSlow10.Valid && !dSlow10.RawAlert && Near(dSlow10.LeadS, 5.0) && Near(dSlow10.SpeedBonusS, 0.0)
+            && dFast10.Valid && dFast10.RawAlert && Near(dFast10.TtiS, 5.5)
+            && Near(dFast10.LeadS, 6.05) && Near(dFast10.BaseLeadS, 5.0)
+            && Near(dFast10.SpeedKmh, 900.0) && Near(dFast10.SpeedBonusS, 1.05)
+            && Near(TerrainImpactWarning.BlinkSpeed(5.5, 6.05), 3.2 + 8.8 * 0.55 / 4.05, 1e-6));
+        var fallbackSpeed = Profile(Curve(_ => 300, 33)); fallbackSpeed.GroundSpeedMs = 250; fallbackSpeed.TasKmh = null;
+        var dFallback = TerrainImpactWarning.Evaluate(fallbackSpeed, s8);
+        Check("impact-speed: gentler bonus 0.35 s / 100 km/h above 600 (900→+1.05, 1200→+2.1, 1500→+3.15); ground-speed fallback",
+            Near(TerrainImpactWarning.SpeedBonusFor(600), 0) && Near(TerrainImpactWarning.SpeedBonusFor(450), 0)
+            && Near(TerrainImpactWarning.SpeedBonusFor(900), 1.05) && Near(TerrainImpactWarning.SpeedBonusFor(1200), 2.1)
+            && Near(TerrainImpactWarning.SpeedBonusFor(1500), 3.15)
+            && Near(dFallback.SpeedKmh, 900.0) && Near(dFallback.SpeedBonusS, 1.05));
+        Check("impact-math: disabled switch / null / invalid profile => no alert",
+            !TerrainImpactWarning.Evaluate(flatDown, new TerrainImpactSettings(false, 8, 50)).RawAlert
+            && !TerrainImpactWarning.Evaluate(null, s8).RawAlert
+            && !TerrainImpactWarning.Evaluate(new TerrainImpactProfile { Valid = false }, s8).RawAlert);
+
+        // ---- monitor: 0.15 s on-delay, +1 s release hysteresis, 0.35 s off-delay, immediate off ----
+        var mon = new TerrainImpactMonitor();
+        Check("impact-monitor: 0.10 s below on-delay does not alert", !mon.Update(flatDown, s8, 0.10));
+        Check("impact-monitor: sustained 0.15 s alerts", mon.Update(flatDown, s8, 0.10));
+        var sLead4 = new TerrainImpactSettings(true, 4, 50);
+        Check("impact-monitor: +1 s hysteresis keeps alert at TTI 5 with lead 4", mon.Update(flatDown, sLead4, 0.5));
+        Check("impact-monitor: TTI 6 with lead 4 stays for 0.30 s off-delay", mon.Update(flat6, sLead4, 0.30));
+        Check("impact-monitor: clears after 0.35 s beyond hysteresis", !mon.Update(flat6, sLead4, 0.10));
+        mon.Update(flatDown, s8, 0.5);
+        Check("impact-monitor: switch off clears immediately", !mon.Update(flatDown, new TerrainImpactSettings(false, 8, 50), 0.1));
+
+        // ---- runtime variable separate from PULL UP ----
+        var rtImpact = HudRuntimeVariables.Create(HudClockVariables.Create(), new HudRuntimeState { TerrainImpact = true });
+        var rtPull = HudRuntimeVariables.Create(HudClockVariables.Create(), new HudRuntimeState { PullUp = true });
+        Check("runtime: alert_terrain_impact is a separate runtime bool from alert_pullup",
+            HudRuntimeVariables.Contains("alert_terrain_impact")
+            && rtImpact["alert_terrain_impact"].AsBool() && !rtImpact["alert_pullup"].AsBool()
+            && rtPull["alert_pullup"].AsBool() && !rtPull["alert_terrain_impact"].AsBool());
+
+        // ---- official incremental Cross overlay: X, big, ringless, centered, blinking, gated ----
+        string? overlayPath = new[]
+        {
+            Path.Combine(AppContext.BaseDirectory, "configs", "incremental", "terrain-impact", "hud-units.json"),
+            Path.Combine(Environment.CurrentDirectory, "configs", "incremental", "terrain-impact", "hud-units.json"),
+        }.FirstOrDefault(File.Exists);
+        HudUnitDocument? overlayDoc = overlayPath is not null ? HudUnitDocument.Load(overlayPath) : null;
+        if (overlayDoc is null)
+        {
+            overlayDoc = HudUnitDocument.FromJson("""
+            {"schemaVersion":1,"id":"official.terrain-impact","units":[{"id":"official.terrain-impact.cross",
+             "source":"official.terrain-impact","role":"Alert","primitive":"Cross","placement":{"anchor":"Center","offsetYDeg":-4.0,"aimOffsetYDeg":0.0,"visibleInAim":true},
+             "animationId":"warning-flash","visible":true,"color":"#70FF88",
+             "data":{"sizeDeg":"10.5","style":"x","gapDeg":"1.2","lineWidth":"5.5","showRing":"false","visibleExpression":"alert_terrain_impact",
+                     "animationSpeedExpression":"terrain_impact_blink_speed","animationSteadyExpression":"terrain_impact_steady"}}]}
+            """);
+        }
+        var extra = new HashSet<string>(HudRuntimeVariables.Names, StringComparer.OrdinalIgnoreCase);
+        var overlayErrors = overlayDoc!.Validate(extra);
+        var unitRec = overlayDoc.Units.FirstOrDefault(u => u.Id == "official.terrain-impact.cross");
+        Check("overlay: official unit validates (Cross, x, ring off, big, warning-flash, runtime-gated)",
+            overlayErrors.Count == 0 && unitRec is not null
+            && overlayDoc.Validate().Count == 0
+            && unitRec.Primitive == HudUnitPrimitive.Cross && unitRec.AnimationId == "warning-flash"
+            && unitRec.Data.TryGetValue("showRing", out var ring) && ring == "false"
+            && unitRec.Data.TryGetValue("style", out var st) && st == "x"
+            && unitRec.Data.TryGetValue("sizeDeg", out var sd) && double.TryParse(sd, NumberStyles.Any, CultureInfo.InvariantCulture, out var sizeV) && sizeV >= 9.0
+            && unitRec.Data.TryGetValue("visibleExpression", out var ve) && ve == "alert_terrain_impact"
+            && unitRec.Data.TryGetValue("animationSpeedExpression", out var ase) && ase == "terrain_impact_blink_speed"
+            && unitRec.Data.TryGetValue("animationSteadyExpression", out var ast) && ast == "terrain_impact_steady");
+
+        List<HudPrim> PresentCross(bool impact, bool pullUp, double t, bool aim = false,
+            double tti = double.NaN, double blinkSpeed = 3.2, bool steady = false)
+        {
+            var prims = new List<HudPrim>();
+            new HudPresentationLayer().Present(overlayDoc!.Units.Select(u => u.ToUnit()), new HudPresentationContext
+            {
+                WidthPx = 1280, HeightPx = 720, PxPerDeg = 16,
+                AimMode = aim,
+                AnimationTimeSeconds = t,
+                Eval = new HudEvalContext
+                {
+                    Snapshot = new TelemetrySnapshot { Valid = true },
+                    Variables = HudRuntimeVariables.Create(HudClockVariables.Create(),
+                        new HudRuntimeState
+                        {
+                            TerrainImpact = impact, PullUp = pullUp,
+                            TerrainImpactTtiS = tti, TerrainImpactBlinkSpeed = blinkSpeed, TerrainImpactSteady = steady,
+                        }),
+                },
+            }, prims);
+            return prims;
+        }
+        var on = PresentCross(true, false, 0.1);    // warning-flash speed 3.2: t=0.1 -> on
+        var off = PresentCross(true, false, 0.4);   // t=0.4 -> off
+        var pullOnly = PresentCross(false, true, 0.1);
+        var idle = PresentCross(false, false, 0.1);
+        double minX = on.Count > 0 ? on.Min(p => p.Points.Min(pt => pt.X)) : 0;
+        double maxX = on.Count > 0 ? on.Max(p => p.Points.Max(pt => pt.X)) : 0;
+        double minY = on.Count > 0 ? on.Min(p => p.Points.Min(pt => pt.Y)) : 0;
+        double maxY = on.Count > 0 ? on.Max(p => p.Points.Max(pt => pt.Y)) : 0;
+        double cx = (minX + maxX) * 0.5, cy = (minY + maxY) * 0.5;
+        Check("overlay: Cross = 4 X arms, NO ring/circle, big & centered; blinking & gated by alert_terrain_impact",
+            on.Count == 4 && on.All(p => p.Kind == HudPrimKind.Line && p.Color.A > 200)
+            && off.Count == 0 && pullOnly.Count == 0 && idle.Count == 0
+            && (maxX - minX) > 280 && (maxY - minY) > 280
+            && Near(cx, 640.0, 0.05) && Near(cy, 296.0, 0.05));
+        // User screenshot (2730x1536): game mouse-aim reticle centre ≈ (1358, 631.5) → 1280x720
+        // equivalent y≈296.0.  offsetYDeg=-4.0 → 360-64=296.0.  aimOffsetYDeg=0 keeps that height
+        // when zoomed (game reticle stays at the cursor's screen position; noseRef moves instead).
+        var aimCross = PresentCross(true, false, 0.1, aim: true);
+        double aimMinY = aimCross.Count > 0 ? aimCross.Min(p => p.Points.Min(pt => pt.Y)) : 0;
+        double aimMaxY = aimCross.Count > 0 ? aimCross.Max(p => p.Points.Max(pt => pt.Y)) : 0;
+        double aimCy = (aimMinY + aimMaxY) * 0.5;
+        Check("overlay: Cross centre at game-reticle height (y≈296, est & aim)",
+            aimCross.Count == 4 && Near(aimCy, 296.0, 0.05));
+
+        // ---- dynamic blink: faster as TTI approaches; solid when TTI <= 2 s ----
+        Check("impact-blink: steady only within 2 s; speed ramps 3.2@lead → 12@2s",
+            TerrainImpactWarning.ShouldSteady(1.5) && TerrainImpactWarning.ShouldSteady(2.0)
+            && !TerrainImpactWarning.ShouldSteady(2.01) && !TerrainImpactWarning.ShouldSteady(double.NaN)
+            && Near(TerrainImpactWarning.BlinkSpeed(8.0, 8.0), 3.2, 1e-9)
+            && Near(TerrainImpactWarning.BlinkSpeed(5.0, 8.0), 7.6, 1e-9)
+            && Near(TerrainImpactWarning.BlinkSpeed(3.0, 8.0), 3.2 + 8.8 * 5.0 / 6.0, 1e-9)
+            && Near(TerrainImpactWarning.BlinkSpeed(2.0, 8.0), 12.0, 1e-9)
+            && Near(TerrainImpactWarning.BlinkSpeed(1.0, 8.0), 12.0, 1e-9)
+            && Near(TerrainImpactWarning.BlinkSpeed(9.5, 8.0), 3.2, 1e-9));
+        // At t=0.15 s: Speed 3.2 → phase 0.48 (ON); Speed 7.6 (TTI 5 s, lead 8) → phase 1.14 (OFF).
+        var slowOn = PresentCross(true, false, 0.15, tti: 8.0, blinkSpeed: 3.2, steady: false);
+        var fastOff = PresentCross(true, false, 0.15, tti: 5.0, blinkSpeed: 7.6, steady: false);
+        Check("impact-blink: Cross blinks faster as TTI decreases (HudAnimate speed expression)",
+            slowOn.Count == 4 && fastOff.Count == 0);
+        var st1 = PresentCross(true, false, 0.15, tti: 1.5, blinkSpeed: 12.0, steady: true);
+        var st2 = PresentCross(true, false, 0.40, tti: 1.5, blinkSpeed: 12.0, steady: true);
+        var st3 = PresentCross(true, false, 0.55, tti: 1.5, blinkSpeed: 12.0, steady: true);
+        var offIfNotSteady = PresentCross(true, false, 0.15, tti: 1.5, blinkSpeed: 12.0, steady: false);
+        Check("impact-blink: very close (TTI≤2 s) Cross stays solid at all phases",
+            st1.Count == 4 && st2.Count == 4 && st3.Count == 4 && offIfNotSteady.Count == 0);
+        var rtBlink = HudRuntimeVariables.Create(HudClockVariables.Create(), new HudRuntimeState
+        {
+            TerrainImpact = true, TerrainImpactTtiS = 3.0, TerrainImpactBlinkSpeed = 10.533333, TerrainImpactSteady = false,
+        });
+        var rtOff = HudRuntimeVariables.Create(HudClockVariables.Create(), new HudRuntimeState { TerrainImpact = false });
+        Check("runtime: terrain_impact_tti / _blink_speed / _steady exposed; -1/3.2/false when not alerting",
+            Near(rtBlink["terrain_impact_tti"].AsNumber(), 3.0)
+            && Near(rtBlink["terrain_impact_blink_speed"].AsNumber(), 10.533333, 1e-5)
+            && !rtBlink["terrain_impact_steady"].AsBool()
+            && Near(rtOff["terrain_impact_tti"].AsNumber(), -1.0)
+            && Near(rtOff["terrain_impact_blink_speed"].AsNumber(), 3.2)
+            && !rtOff["terrain_impact_steady"].AsBool()
+            && HudRuntimeVariables.Contains("terrain_impact_tti")
+            && HudRuntimeVariables.Contains("terrain_impact_blink_speed")
+            && HudRuntimeVariables.Contains("terrain_impact_steady"));
+        var rtMidOpt = new HudOptions { TerrainImpactAlert = true, TerrainImpactTtiS = 5.0, TerrainImpactLeadS = 8.0 };
+        var rtMid = HudRuntimeVariables.Create(HudClockVariables.Create(), BuildRuntimeState(rtMidOpt));
+        var rtNearOpt = new HudOptions { TerrainImpactAlert = true, TerrainImpactTtiS = 1.5, TerrainImpactLeadS = 8.0 };
+        var rtNear = HudRuntimeVariables.Create(HudClockVariables.Create(), BuildRuntimeState(rtNearOpt));
+        Check("runtime wiring: BuildRuntimeState TTI 5→speed 7.6 blink; TTI 1.5→speed 12.0 steady",
+            Near(rtMid["terrain_impact_tti"].AsNumber(), 5.0)
+            && Near(rtMid["terrain_impact_blink_speed"].AsNumber(), 7.6)
+            && !rtMid["terrain_impact_steady"].AsBool()
+            && Near(rtNear["terrain_impact_tti"].AsNumber(), 1.5)
+            && Near(rtNear["terrain_impact_blink_speed"].AsNumber(), 12.0)
+            && rtNear["terrain_impact_steady"].AsBool());
+
+        // ---- official incremental overlay merge: extras-only, by ID, local-first variables, idempotent ----
+        string mergeTmp = Path.Combine(Path.GetTempPath(), "wthud-overlay-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            string src = Path.Combine(mergeTmp, "src");
+            string data = Path.Combine(mergeTmp, "data");
+            Directory.CreateDirectory(src);
+            Directory.CreateDirectory(data);
+            File.WriteAllText(Path.Combine(src, "hud-units.json"), overlayDoc!.ToJson());
+            File.WriteAllText(Path.Combine(src, "hud-variables.json"),
+                """{"schemaVersion":1,"variables":{"terrain_impact_enabled":{"type":"bool","value":"true"},"terrain_impact_lead_s":{"type":"number","value":"8"},"terrain_impact_clearance_m":{"type":"number","value":"50"}}}""");
+            File.WriteAllText(Path.Combine(src, "hud-features.json"), """{"schemaVersion":1,"features":{"custom":true}}""");
+            File.WriteAllText(Path.Combine(data, "hud-units.json"),
+                """{"schemaVersion":1,"id":"user.custom","units":[{"id":"user.keep","source":"user","role":"Marker","primitive":"Cross","placement":{"anchor":"Center"},"visible":true,"data":{"sizeDeg":"1","style":"x"}}]}""");
+            File.WriteAllText(Path.Combine(data, "hud-variables.json"),
+                """{"schemaVersion":1,"variables":{"terrain_impact_lead_s":{"type":"number","value":"12"},"user_keep":{"type":"text","value":"keep"}}}""");
+            File.WriteAllText(Path.Combine(data, "hud-layout.hudlayout"), "{ \"sentinel\": \"layout untouched\" }");
+            string layoutBefore = File.ReadAllText(Path.Combine(data, "hud-layout.hudlayout"));
+            int orc1 = OverlayImport(new[] { "overlayimport", src, data });
+            int orc2 = OverlayImport(new[] { "overlayimport", src, data });
+            var ou = HudUnitDocument.Load(Path.Combine(data, "hud-units.json"));
+            var ov = HudVariableStore.Load(data);
+            var ob = WtHud.Bus.HudControlBus.LoadOrCreate(data);
+            bool customOn = ob.Controls.TryGetValue("custom", out var cc) && cc.Value?.GetValue<bool>() == true;
+            Check("overlay merge: units by id (local kept, official added once), vars local-first, custom on, layout untouched",
+                orc1 == 0 && orc2 == 0 && ou is not null
+                && ou.Units.Select(u => u.Id).OrderBy(x => x).SequenceEqual(new[] { "official.terrain-impact.cross", "user.keep" })
+                && ov.GetValue("terrain_impact_lead_s").AsNumber() == 12
+                && ov.GetValue("user_keep").AsText() == "keep"
+                && ov.GetValue("terrain_impact_clearance_m").AsNumber() == 50
+                && customOn
+                && File.ReadAllText(Path.Combine(data, "hud-layout.hudlayout")) == layoutBefore
+                && Directory.GetDirectories(data, "backup-overlay-*").Length >= 1);
+        }
+        finally
+        {
+            try { Directory.Delete(mergeTmp, recursive: true); } catch { }
+        }
+    }
+
+    private sealed class SelfTestHudFeature : IHudFeature
+    {
+        public string Id => "selftest.feature";
+
+        public void Collect(HudFeatureContext context, ICollection<HudUnit> output)
+        {
+            output.Add(new HudUnit
+            {
+                Id = "selftest.readout",
+                Source = Id,
+                Role = HudUnitRole.Readout,
+                Primitive = HudUnitPrimitive.Text,
+                Text = "OK",
+            });
+        }
+    }
+
 }

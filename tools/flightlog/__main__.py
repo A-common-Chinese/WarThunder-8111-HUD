@@ -161,7 +161,7 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="KMH",
         help=(
             "手动指定限速（Vne IAS, km/h）用于「限速预警」批注；"
-            "默认自动读 FlightLog.exe 同目录的 hud-config.json / airframes.json"
+            "默认自动读 aircraft-limits.json（FM 拉取表）与 airframes.json 的 vneIas"
         ),
     )
     parser.add_argument(
@@ -170,8 +170,19 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         metavar="DIR",
         help=(
-            "hud-config.json / airframes.json 所在目录；默认用 FlightLog.exe 同目录"
-            "（开发时可用它指向 WtHud 发布目录）"
+            "aircraft-limits.json / airframes.json / hud-config.json 所在目录；默认用 FlightLog.exe 同目录"
+            "（开发时可用它指向 WtHud 发布目录）。离线地形也会从 <DIR>\\terrain 自动探测"
+        ),
+    )
+    parser.add_argument(
+        "--terrain-dir",
+        dest="terrain_dir",
+        default=None,
+        metavar="DIR",
+        help=(
+            "离线地形根目录（含 maps\\<id>\\<id>.data + metadata.json 与 map-signatures.json）；"
+            "默认自动探测 WTHUD_TERRAIN_DIR / WTHUD_DATA_DIR\\terrain / FlightLog.exe 旁的 data\\terrain。"
+            "仅当日志带地图指纹且识别成功时，用它补齐缺少原生无线电高度的 ralt"
         ),
     )
     parser.add_argument(
@@ -284,7 +295,9 @@ def _mfd_model(target: str, args):
         raise LogError(
             "--player / --list 只对回放（.wrpl / .acmi）有效；JSONL 日志里没有玩家信息"
         )
-    return analyze(target, gap_split_s=args.gap)
+    return analyze(target, gap_split_s=args.gap,
+                   terrain_dir=getattr(args, "terrain_dir", None),
+                   hud_dir=getattr(args, "hud_dir", None))
 
 
 def _mfd_main(args) -> int:
@@ -506,7 +519,7 @@ def _replay_main(args) -> int:
 
 
 def _speed_limits(args):
-    """读限速表（``--vne-kmh`` 优先，否则 hud-config.json / airframes.json）。"""
+    """读限速表（``--vne-kmh`` 优先，否则 aircraft-limits.json / airframes.vneIas）。"""
     if getattr(args, "vne_kmh", None) is not None:
         limits = manual_speed_limits(args.vne_kmh)
     else:
@@ -654,7 +667,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         return _replay_main(args)
 
     try:
-        model = analyze(args.log, gap_split_s=args.gap)
+        model = analyze(args.log, gap_split_s=args.gap,
+                        terrain_dir=getattr(args, "terrain_dir", None),
+                        hud_dir=getattr(args, "hud_dir", None))
     except LogError as exc:
         print("错误: %s" % exc, file=sys.stderr)
         return 2

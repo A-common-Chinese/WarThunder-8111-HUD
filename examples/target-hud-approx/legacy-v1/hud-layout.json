@@ -1,0 +1,2519 @@
+{
+  "schemaVersion": 1,
+  "groups": {
+    "top": {
+      "anchor": "TopCenter",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1,
+      "scaleMode": "Uniform",
+      "visibility": null,
+      "style": null,
+      "regions": {
+        "left": {
+          "anchor": "Center",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "scaleMode": "Uniform",
+          "visibility": null,
+          "style": null
+        },
+        "center": {
+          "anchor": "Center",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "scaleMode": "Uniform",
+          "visibility": null,
+          "style": null
+        },
+        "right": {
+          "anchor": "Center",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "scaleMode": "Uniform",
+          "visibility": null,
+          "style": null
+        }
+      }
+    },
+    "middle": {
+      "anchor": "Center",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1,
+      "scaleMode": "Uniform",
+      "visibility": null,
+      "style": null,
+      "regions": {
+        "left": {
+          "anchor": "Center",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "scaleMode": "Uniform",
+          "visibility": null,
+          "style": null
+        },
+        "center": {
+          "anchor": "Center",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "scaleMode": "Uniform",
+          "visibility": null,
+          "style": null
+        },
+        "right": {
+          "anchor": "Center",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "scaleMode": "Uniform",
+          "visibility": null,
+          "style": null
+        }
+      }
+    },
+    "bottom": {
+      "anchor": "BottomCenter",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1,
+      "scaleMode": "Uniform",
+      "visibility": null,
+      "style": null,
+      "regions": {
+        "left": {
+          "anchor": "Center",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "scaleMode": "Uniform",
+          "visibility": null,
+          "style": null
+        },
+        "center": {
+          "anchor": "Center",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "scaleMode": "Uniform",
+          "visibility": null,
+          "style": null
+        },
+        "right": {
+          "anchor": "Center",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "scaleMode": "Uniform",
+          "visibility": null,
+          "style": null
+        }
+      }
+    }
+  },
+  "modules": {
+    "bankScale": {
+      "id": "bankScale",
+      "kind": "AttitudeReference",
+      "group": "top.center",
+      "offset": {
+        "x": 0,
+        "y": -14.9
+      },
+      "scale": 1.0,
+      "visibility": null,
+      "style": null,
+      "slots": {
+        "source": {
+          "type": "Number",
+          "expression": "bank",
+          "text": null,
+          "visibility": null,
+          "style": null
+        },
+        "gain": {
+          "type": "Number",
+          "expression": "1",
+          "text": null,
+          "visibility": null,
+          "style": null
+        },
+        "offset": {
+          "type": "Number",
+          "expression": "0",
+          "text": null,
+          "visibility": null,
+          "style": null
+        },
+        "smoothTau": {
+          "type": "Number",
+          "expression": "0.08",
+          "text": null,
+          "visibility": null,
+          "style": null
+        }
+      },
+      "elements": {},
+      "enabled": true,
+      "parameters": {
+        "radiusDeg": 56.0,
+        "aimRadiusDeg": 56.0,
+        "tickSpanDeg": 15.0,
+        "tickEveryDeg": 5.0,
+        "labelEveryDeg": 15.0,
+        "tickLenScale": 1.2,
+        "labelGapDeg": 1.5,
+        "labelFontScale": 2.4,
+        "showPointer": 0,
+        "showReadout": 0,
+        "rotateWithBank": 0,
+        "linear": 1,
+        "horizontalScale": 1.0
+      }
+    },
+    "heading": {
+      "id": "heading",
+      "kind": "ScaleTape",
+      "group": "top.center",
+      "offset": {
+        "x": 0,
+        "y": -3.3
+      },
+      "scale": 1.0,
+      "visibility": null,
+      "style": null,
+      "slots": {
+        "value": {
+          "type": "Number",
+          "expression": "heading",
+          "text": null,
+          "visibility": null,
+          "style": null
+        },
+        "min": {
+          "type": "Number",
+          "expression": "0",
+          "text": null,
+          "visibility": null,
+          "style": null
+        },
+        "max": {
+          "type": "Number",
+          "expression": "360",
+          "text": null,
+          "visibility": null,
+          "style": null
+        },
+        "tick": {
+          "type": "Number",
+          "expression": "5",
+          "text": null,
+          "visibility": null,
+          "style": null
+        },
+        "currentMark": {
+          "type": "Color",
+          "expression": null,
+          "text": null,
+          "visibility": null,
+          "style": null
+        },
+        "targetMark": {
+          "type": "Color",
+          "expression": null,
+          "text": null,
+          "visibility": null,
+          "style": null
+        }
+      },
+      "elements": {},
+      "enabled": true,
+      "parameters": {
+        "labelEveryDeg": 10,
+        "tickEveryDeg": 5,
+        "showValue": 0,
+        "valueTens": 0,
+        "showCurrentMark": 0,
+        "spanDeg": 14,
+        "pixelsPer10Deg": 10,
+        "labelFontScale": 3.6
+      }
+    },
+    "speedTape": {
+      "id": "speedTape",
+      "kind": "ScaleTape",
+      "group": "middle.left",
+      "offset": {
+        "x": -11.5,
+        "y": 1.5
+      },
+      "scale": 1.8,
+      "visibility": null,
+      "style": null,
+      "slots": {
+        "value": {
+          "type": "Number",
+          "expression": "ias",
+          "text": null,
+          "visibility": null,
+          "style": null
+        },
+        "min": {
+          "type": "Number",
+          "expression": "0",
+          "text": null,
+          "visibility": null,
+          "style": null
+        },
+        "max": {
+          "type": "Number",
+          "expression": "1500",
+          "text": null,
+          "visibility": null,
+          "style": null
+        },
+        "tick": {
+          "type": "Number",
+          "expression": "20",
+          "text": null,
+          "visibility": null,
+          "style": null
+        }
+      },
+      "elements": {
+        "accel": {
+          "id": "accel",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "visibility": null,
+          "text": null,
+          "style": null,
+          "slots": {
+            "value": {
+              "type": "Number",
+              "expression": "0",
+              "text": null,
+              "visibility": null,
+              "style": null
+            }
+          }
+        }
+      },
+      "enabled": false
+    },
+    "pitchLadder": {
+      "id": "pitchLadder",
+      "kind": "AttitudeReference",
+      "group": "middle.center",
+      "offset": {
+        "x": 0,
+        "y": 4.8
+      },
+      "scale": 3.6,
+      "visibility": null,
+      "style": null,
+      "slots": {
+        "source": {
+          "type": "Number",
+          "expression": "pitch",
+          "text": null,
+          "visibility": null,
+          "style": null
+        },
+        "gain": {
+          "type": "Number",
+          "expression": "1",
+          "text": null,
+          "visibility": null,
+          "style": null
+        },
+        "offset": {
+          "type": "Number",
+          "expression": "0",
+          "text": null,
+          "visibility": null,
+          "style": null
+        },
+        "smoothTau": {
+          "type": "Number",
+          "expression": "0.08",
+          "text": null,
+          "visibility": null,
+          "style": null
+        }
+      },
+      "elements": {},
+      "parameters": {
+        "bracketScale": 0.38,
+        "gapScale": 0.32,
+        "labelGapScale": 0.65,
+        "hookScale": 0.65,
+        "labelFontScale": 1.1,
+        "maxRungDeg": 30,
+        "rungClipDeg": 6.5
+      }
+    },
+    "horizon": {
+      "id": "horizon",
+      "kind": "AttitudeReference",
+      "group": "middle.center",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1,
+      "visibility": null,
+      "style": null,
+      "slots": {
+        "source": {
+          "type": "Number",
+          "expression": "pitch",
+          "text": null,
+          "visibility": null,
+          "style": null
+        },
+        "gain": {
+          "type": "Number",
+          "expression": "1",
+          "text": null,
+          "visibility": null,
+          "style": null
+        },
+        "offset": {
+          "type": "Number",
+          "expression": "0",
+          "text": null,
+          "visibility": null,
+          "style": null
+        },
+        "smoothTau": {
+          "type": "Number",
+          "expression": "0.08",
+          "text": null,
+          "visibility": null,
+          "style": null
+        }
+      },
+      "elements": {},
+      "enabled": false
+    },
+    "fpm": {
+      "id": "fpm",
+      "kind": "AttitudeReference",
+      "group": "middle.center",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1.0,
+      "visibility": null,
+      "style": null,
+      "slots": {
+        "source": {
+          "type": "Number",
+          "expression": "pitch",
+          "text": null,
+          "visibility": null,
+          "style": null
+        },
+        "gain": {
+          "type": "Number",
+          "expression": "1",
+          "text": null,
+          "visibility": null,
+          "style": null
+        },
+        "offset": {
+          "type": "Number",
+          "expression": "0",
+          "text": null,
+          "visibility": null,
+          "style": null
+        },
+        "smoothTau": {
+          "type": "Number",
+          "expression": "0.08",
+          "text": null,
+          "visibility": null,
+          "style": null
+        }
+      },
+      "elements": {},
+      "enabled": true
+    },
+    "noseRef": {
+      "id": "noseRef",
+      "kind": "AttitudeReference",
+      "group": "middle.center",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1,
+      "visibility": null,
+      "style": null,
+      "slots": {
+        "source": {
+          "type": "Number",
+          "expression": "pitch",
+          "text": null,
+          "visibility": null,
+          "style": null
+        },
+        "gain": {
+          "type": "Number",
+          "expression": "1",
+          "text": null,
+          "visibility": null,
+          "style": null
+        },
+        "offset": {
+          "type": "Number",
+          "expression": "0",
+          "text": null,
+          "visibility": null,
+          "style": null
+        },
+        "smoothTau": {
+          "type": "Number",
+          "expression": "0.08",
+          "text": null,
+          "visibility": null,
+          "style": null
+        }
+      },
+      "elements": {},
+      "enabled": false
+    },
+    "speedAlerts": {
+      "id": "speedAlerts",
+      "kind": "StatusAlert",
+      "group": "middle.center",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1,
+      "visibility": null,
+      "style": null,
+      "slots": {
+        "condition": {
+          "type": "Number",
+          "expression": "ias > 0",
+          "text": null,
+          "visibility": null,
+          "style": null
+        },
+        "text": {
+          "type": "Text",
+          "expression": null,
+          "text": {
+            "literal": "STALL",
+            "expression": null,
+            "l10nKey": null,
+            "fit": "None"
+          },
+          "visibility": null,
+          "style": null
+        }
+      },
+      "elements": {},
+      "enabled": false
+    },
+    "altTape": {
+      "id": "altTape",
+      "kind": "ScaleTape",
+      "group": "middle.right",
+      "offset": {
+        "x": 12.5,
+        "y": 1.5
+      },
+      "scale": 1.8,
+      "visibility": null,
+      "style": null,
+      "slots": {
+        "value": {
+          "type": "Number",
+          "expression": "alt",
+          "text": null,
+          "visibility": null,
+          "style": null
+        },
+        "min": {
+          "type": "Number",
+          "expression": "0",
+          "text": null,
+          "visibility": null,
+          "style": null
+        },
+        "max": {
+          "type": "Number",
+          "expression": "20000",
+          "text": null,
+          "visibility": null,
+          "style": null
+        },
+        "tick": {
+          "type": "Number",
+          "expression": "100",
+          "text": null,
+          "visibility": null,
+          "style": null
+        }
+      },
+      "elements": {
+        "climbRate": {
+          "id": "climbRate",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "visibility": null,
+          "text": null,
+          "style": null,
+          "slots": {
+            "value": {
+              "type": "Number",
+              "expression": "vy",
+              "text": null,
+              "visibility": null,
+              "style": null
+            }
+          }
+        }
+      },
+      "enabled": false
+    },
+    "dataBlock": {
+      "id": "dataBlock",
+      "kind": "DataTable",
+      "group": "bottom.left",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1,
+      "visibility": null,
+      "style": null,
+      "slots": {},
+      "elements": {
+        "g": {
+          "id": "g",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "visibility": null,
+          "text": {
+            "literal": "G",
+            "expression": null,
+            "l10nKey": null,
+            "fit": "None"
+          },
+          "style": null,
+          "slots": {
+            "value": {
+              "type": "Number",
+              "expression": "ny",
+              "text": null,
+              "visibility": null,
+              "style": null
+            }
+          }
+        },
+        "aoa": {
+          "id": "aoa",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "visibility": null,
+          "text": {
+            "literal": "AOA",
+            "expression": null,
+            "l10nKey": null,
+            "fit": "None"
+          },
+          "style": null,
+          "slots": {
+            "value": {
+              "type": "Number",
+              "expression": "aoa",
+              "text": null,
+              "visibility": null,
+              "style": null
+            }
+          }
+        },
+        "fuel": {
+          "id": "fuel",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "visibility": null,
+          "text": {
+            "literal": "FUEL",
+            "expression": null,
+            "l10nKey": null,
+            "fit": "None"
+          },
+          "style": null,
+          "slots": {
+            "value": {
+              "type": "Number",
+              "expression": "fuel",
+              "text": null,
+              "visibility": null,
+              "style": null
+            }
+          }
+        },
+        "alt": {
+          "id": "alt",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "visibility": null,
+          "text": {
+            "literal": "ALT",
+            "expression": null,
+            "l10nKey": null,
+            "fit": "None"
+          },
+          "style": null,
+          "slots": {
+            "value": {
+              "type": "Number",
+              "expression": "alt",
+              "text": null,
+              "visibility": null,
+              "style": null
+            }
+          }
+        }
+      },
+      "enabled": false
+    },
+    "bottomAlerts": {
+      "id": "bottomAlerts",
+      "kind": "StatusAlert",
+      "group": "bottom.center",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1,
+      "visibility": null,
+      "style": null,
+      "slots": {
+        "condition": {
+          "type": "Number",
+          "expression": "false",
+          "text": null,
+          "visibility": null,
+          "style": null
+        }
+      },
+      "elements": {},
+      "enabled": false
+    },
+    "edgeReturn": {
+      "id": "edgeReturn",
+      "kind": "TextNotice",
+      "group": "bottom.center",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1,
+      "visibility": {
+        "default": true,
+        "expression": "false",
+        "mode": "SkipDraw"
+      },
+      "style": null,
+      "slots": {
+        "value": {
+          "type": "Text",
+          "expression": null,
+          "text": null,
+          "visibility": null,
+          "style": null
+        }
+      },
+      "elements": {},
+      "enabled": false
+    },
+    "navFriendly": {
+      "id": "navFriendly",
+      "kind": "NavReadout",
+      "group": "bottom.right",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1,
+      "visibility": null,
+      "style": null,
+      "slots": {
+        "value": {
+          "type": "Text",
+          "expression": null,
+          "text": null,
+          "visibility": null,
+          "style": null
+        }
+      },
+      "elements": {},
+      "enabled": false
+    },
+    "navEnemy": {
+      "id": "navEnemy",
+      "kind": "NavReadout",
+      "group": "bottom.right",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1,
+      "visibility": null,
+      "style": null,
+      "slots": {
+        "value": {
+          "type": "Text",
+          "expression": null,
+          "text": null,
+          "visibility": null,
+          "style": null
+        }
+      },
+      "elements": {},
+      "enabled": false
+    },
+    "navUnits": {
+      "id": "navUnits",
+      "kind": "NavReadout",
+      "group": "bottom.right",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1,
+      "visibility": null,
+      "style": null,
+      "slots": {
+        "value": {
+          "type": "Text",
+          "expression": null,
+          "text": null,
+          "visibility": null,
+          "style": null
+        }
+      },
+      "elements": {},
+      "enabled": false
+    },
+    "target.dataTL": {
+      "id": "target.dataTL",
+      "kind": "Custom",
+      "group": "middle.center",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1.0,
+      "space": "screen",
+      "anchor": "TopLeft",
+      "enabled": true,
+      "order": 301,
+      "parameters": {
+        "xDeg": 9.2,
+        "yDeg": 4.4,
+        "fontSize": 20,
+        "widthDeg": 6,
+        "heightDeg": 2,
+        "radiusDeg": 2,
+        "lineWidth": 2
+      },
+      "slots": {
+        "shape": {
+          "type": "Text",
+          "text": {
+            "literal": "text"
+          }
+        },
+        "value": {
+          "type": "Text",
+          "text": {
+            "literal": ""
+          }
+        }
+      },
+      "elements": {
+        "g": {
+          "id": "g",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1.0,
+          "parameters": {
+            "fontSize": 25,
+            "lineWidth": 2
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "text"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {
+                "expression": "\"G\"+fmt(ny,1)"
+              }
+            }
+          }
+        },
+        "m": {
+          "id": "m",
+          "offset": {
+            "x": 0,
+            "y": 0.9
+          },
+          "scale": 1.0,
+          "parameters": {
+            "fontSize": 25,
+            "lineWidth": 2
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "text"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {
+                "expression": "\"M\"+fmt(mach,2)"
+              }
+            }
+          }
+        },
+        "ts": {
+          "id": "ts",
+          "offset": {
+            "x": 0,
+            "y": 1.8
+          },
+          "scale": 1.0,
+          "parameters": {
+            "fontSize": 25,
+            "lineWidth": 2
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "text"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {
+                "expression": "\"TS\"+fmt(tas,0)"
+              }
+            }
+          }
+        }
+      }
+    },
+    "target.dataTR": {
+      "id": "target.dataTR",
+      "kind": "Custom",
+      "group": "middle.center",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1.0,
+      "space": "screen",
+      "anchor": "TopRight",
+      "enabled": true,
+      "order": 302,
+      "parameters": {
+        "xDeg": -12.7,
+        "yDeg": 6.8,
+        "fontSize": 20,
+        "widthDeg": 6,
+        "heightDeg": 2,
+        "radiusDeg": 2,
+        "lineWidth": 2
+      },
+      "slots": {
+        "shape": {
+          "type": "Text",
+          "text": {
+            "literal": "text"
+          }
+        },
+        "value": {
+          "type": "Text",
+          "text": {
+            "literal": ""
+          }
+        }
+      },
+      "elements": {
+        "h": {
+          "id": "h",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1.0,
+          "parameters": {
+            "fontSize": 25,
+            "lineWidth": 2
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "text"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {
+                "expression": "\"H\"+fmt(alt,0)"
+              }
+            }
+          }
+        },
+        "v": {
+          "id": "v",
+          "offset": {
+            "x": 0,
+            "y": 0.9
+          },
+          "scale": 1.0,
+          "parameters": {
+            "fontSize": 25,
+            "lineWidth": 2
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "text"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {
+                "expression": "if(radioAlt, fmt(radioAlt,1), \"--\")"
+              }
+            }
+          }
+        }
+      }
+    },
+    "target.w": {
+      "id": "target.w",
+      "kind": "Custom",
+      "group": "middle.center",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1.0,
+      "space": "screen",
+      "anchor": "Center",
+      "enabled": true,
+      "order": 303,
+      "parameters": {
+        "xDeg": -0.3,
+        "yDeg": -13.5,
+        "fontSize": 18,
+        "widthDeg": 6,
+        "heightDeg": 2,
+        "radiusDeg": 2,
+        "lineWidth": 2.6,
+        "rotationDeg": 0,
+        "dashDeg": 0,
+        "gapDeg": 0,
+        "closed": 0
+      },
+      "slots": {
+        "shape": {
+          "type": "Text",
+          "text": {
+            "literal": "polyline"
+          }
+        },
+        "value": {
+          "type": "Text",
+          "text": {
+            "literal": ""
+          }
+        },
+        "points": {
+          "type": "Text",
+          "text": {
+            "literal": "-5.2,0; -2.6,2.4; 0,0.25; 2.6,2.4; 5.2,0"
+          }
+        },
+        "rotation": {
+          "type": "Text",
+          "text": {
+            "expression": "bank"
+          }
+        }
+      },
+      "elements": {}
+    },
+    "target.is": {
+      "id": "target.is",
+      "kind": "Custom",
+      "group": "middle.center",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1.0,
+      "space": "screen",
+      "anchor": "BottomLeft",
+      "enabled": true,
+      "order": 306,
+      "parameters": {
+        "xDeg": 12.9,
+        "yDeg": -6.6,
+        "fontSize": 26,
+        "widthDeg": 6,
+        "heightDeg": 2,
+        "radiusDeg": 2,
+        "lineWidth": 2
+      },
+      "slots": {
+        "shape": {
+          "type": "Text",
+          "text": {
+            "literal": "text"
+          }
+        },
+        "value": {
+          "type": "Text",
+          "text": {
+            "literal": "IS"
+          }
+        }
+      },
+      "elements": {}
+    },
+    "target.b": {
+      "id": "target.b",
+      "kind": "Custom",
+      "group": "middle.center",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1.0,
+      "space": "screen",
+      "anchor": "BottomRight",
+      "enabled": true,
+      "order": 307,
+      "parameters": {
+        "xDeg": -12.4,
+        "yDeg": -6.6,
+        "fontSize": 26,
+        "widthDeg": 6,
+        "heightDeg": 2,
+        "radiusDeg": 2,
+        "lineWidth": 2
+      },
+      "slots": {
+        "shape": {
+          "type": "Text",
+          "text": {
+            "literal": "text"
+          }
+        },
+        "value": {
+          "type": "Text",
+          "text": {
+            "literal": "B"
+          }
+        }
+      },
+      "elements": {}
+    },
+    "target.speedTape": {
+      "id": "target.speedTape",
+      "kind": "Custom",
+      "group": "middle.center",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1.0,
+      "space": "screen",
+      "anchor": "MiddleLeft",
+      "enabled": true,
+      "order": 321,
+      "parameters": {
+        "xDeg": 12.6,
+        "yDeg": 0.0,
+        "fontSize": 18,
+        "widthDeg": 6,
+        "heightDeg": 26,
+        "radiusDeg": 2,
+        "lineWidth": 2,
+        "rotationDeg": 0,
+        "dashDeg": 0,
+        "gapDeg": 0
+      },
+      "slots": {
+        "shape": {
+          "type": "Text",
+          "text": {
+            "literal": "text"
+          }
+        },
+        "value": {
+          "type": "Text",
+          "text": {
+            "literal": ""
+          }
+        }
+      },
+      "elements": {
+        "tape": {
+          "id": "tape",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1.0,
+          "parameters": {
+            "tickStep": 1,
+            "labelStep": 5,
+            "pixelsPerUnit": 30,
+            "heightDeg": 26,
+            "tickLenDeg": 0.9,
+            "labelGapDeg": 0.5,
+            "tickDir": -1,
+            "min": 0,
+            "max": 1000,
+            "showCurrent": 0,
+            "showUnit": 0,
+            "showSecondary": 0,
+            "rotationDeg": 0,
+            "dashDeg": 0,
+            "gapDeg": 0,
+            "lineWidth": 2,
+            "fontSize": 26,
+            "widthDeg": 6
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "tape"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {
+                "expression": "ias/10"
+              }
+            },
+            "labelFormat": {
+              "type": "Text",
+              "text": {
+                "literal": "0"
+              }
+            },
+            "unit": {
+              "type": "Text",
+              "text": {
+                "literal": ""
+              }
+            },
+            "secondary": {
+              "type": "Text",
+              "text": {
+                "literal": ""
+              }
+            }
+          }
+        }
+      }
+    },
+    "target.altTape": {
+      "id": "target.altTape",
+      "kind": "Custom",
+      "group": "middle.center",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1.0,
+      "space": "screen",
+      "anchor": "MiddleRight",
+      "enabled": true,
+      "order": 321,
+      "parameters": {
+        "xDeg": -7.3,
+        "yDeg": -2.9,
+        "fontSize": 18,
+        "widthDeg": 6,
+        "heightDeg": 26,
+        "radiusDeg": 2,
+        "lineWidth": 2,
+        "rotationDeg": 0,
+        "dashDeg": 0,
+        "gapDeg": 0
+      },
+      "slots": {
+        "shape": {
+          "type": "Text",
+          "text": {
+            "literal": "text"
+          }
+        },
+        "value": {
+          "type": "Text",
+          "text": {
+            "literal": ""
+          }
+        }
+      },
+      "elements": {
+        "tape": {
+          "id": "tape",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1.0,
+          "parameters": {
+            "tickStep": 0.1,
+            "labelStep": 0.5,
+            "pixelsPerUnit": 500,
+            "heightDeg": 26,
+            "tickLenDeg": 0.9,
+            "labelGapDeg": 0.5,
+            "tickDir": 1,
+            "min": 0,
+            "max": 1000,
+            "showCurrent": 0,
+            "showUnit": 0,
+            "showSecondary": 0,
+            "rotationDeg": 0,
+            "dashDeg": 0,
+            "gapDeg": 0,
+            "lineWidth": 2,
+            "fontSize": 26,
+            "widthDeg": 6
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "tape"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {
+                "expression": "alt/1000"
+              }
+            },
+            "labelFormat": {
+              "type": "Text",
+              "text": {
+                "literal": "00.0"
+              }
+            },
+            "unit": {
+              "type": "Text",
+              "text": {
+                "literal": ""
+              }
+            },
+            "secondary": {
+              "type": "Text",
+              "text": {
+                "literal": ""
+              }
+            }
+          }
+        }
+      }
+    },
+    "target.accel": {
+      "id": "target.accel",
+      "kind": "Custom",
+      "group": "middle.center",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1.0,
+      "space": "screen",
+      "anchor": "MiddleLeft",
+      "enabled": true,
+      "order": 304,
+      "parameters": {
+        "xDeg": 16.2,
+        "yDeg": 0.0,
+        "fontSize": 18,
+        "widthDeg": 6,
+        "heightDeg": 2,
+        "radiusDeg": 2,
+        "lineWidth": 2
+      },
+      "slots": {
+        "shape": {
+          "type": "Text",
+          "text": {
+            "literal": "text"
+          }
+        },
+        "value": {
+          "type": "Text",
+          "text": {
+            "literal": ""
+          }
+        }
+      },
+      "elements": {
+        "accel": {
+          "id": "accel",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1.0,
+          "parameters": {
+            "fontSize": 22,
+            "lineWidth": 2
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "text"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {
+                "expression": "if(ny - 1 >= 0, \"+0\", \"-0\") + fmt(abs(ny - 1), 0)"
+              }
+            }
+          }
+        },
+        "line": {
+          "id": "line",
+          "offset": {
+            "x": 0,
+            "y": 0.6
+          },
+          "scale": 1.0,
+          "parameters": {
+            "fontSize": 22,
+            "lineWidth": 2,
+            "widthDeg": 2.2
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "line"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {}
+            }
+          }
+        },
+        "a": {
+          "id": "a",
+          "offset": {
+            "x": 0,
+            "y": 1.15
+          },
+          "scale": 1.0,
+          "parameters": {
+            "fontSize": 22,
+            "lineWidth": 2
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "text"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {
+                "literal": "A"
+              }
+            }
+          }
+        }
+      }
+    },
+    "target.vy": {
+      "id": "target.vy",
+      "kind": "Custom",
+      "group": "middle.center",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1.0,
+      "space": "screen",
+      "anchor": "MiddleRight",
+      "enabled": true,
+      "order": 305,
+      "parameters": {
+        "xDeg": -16.5,
+        "yDeg": 0.6,
+        "fontSize": 18,
+        "widthDeg": 6,
+        "heightDeg": 2,
+        "radiusDeg": 2,
+        "lineWidth": 2
+      },
+      "slots": {
+        "shape": {
+          "type": "Text",
+          "text": {
+            "literal": "text"
+          }
+        },
+        "value": {
+          "type": "Text",
+          "text": {
+            "literal": ""
+          }
+        }
+      },
+      "elements": {
+        "v": {
+          "id": "v",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1.0,
+          "parameters": {
+            "fontSize": 22,
+            "lineWidth": 2
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "text"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {
+                "expression": "if(vy >= 0, \"+\", \"\") + fmt(abs(vy), 0)"
+              }
+            }
+          }
+        },
+        "line": {
+          "id": "line",
+          "offset": {
+            "x": 0,
+            "y": 0.6
+          },
+          "scale": 1.0,
+          "parameters": {
+            "fontSize": 22,
+            "lineWidth": 2,
+            "widthDeg": 2.2
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "line"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {}
+            }
+          }
+        },
+        "h": {
+          "id": "h",
+          "offset": {
+            "x": 0,
+            "y": 1.15
+          },
+          "scale": 1.0,
+          "parameters": {
+            "fontSize": 22,
+            "lineWidth": 2
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "text"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {
+                "literal": "H"
+              }
+            }
+          }
+        }
+      }
+    },
+    "target.alerts": {
+      "id": "target.alerts",
+      "kind": "Custom",
+      "group": "middle.center",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1.0,
+      "space": "screen",
+      "anchor": "BottomCenter",
+      "enabled": true,
+      "order": 410,
+      "parameters": {
+        "xDeg": 0.0,
+        "yDeg": -5.4,
+        "fontSize": 20,
+        "widthDeg": 6,
+        "heightDeg": 2,
+        "radiusDeg": 2,
+        "lineWidth": 2,
+        "rotationDeg": 0,
+        "dashDeg": 0,
+        "gapDeg": 0,
+        "closed": 0
+      },
+      "slots": {
+        "shape": {
+          "type": "Text",
+          "text": {
+            "literal": "text"
+          }
+        },
+        "value": {
+          "type": "Text",
+          "text": {
+            "literal": ""
+          }
+        }
+      },
+      "elements": {
+        "w_stall": {
+          "id": "w_stall",
+          "offset": {
+            "x": -6.1,
+            "y": 0.0
+          },
+          "scale": 1.0,
+          "parameters": {
+            "fontSize": 20,
+            "lineWidth": 2,
+            "widthDeg": 6,
+            "heightDeg": 2
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "text"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {
+                "literal": "STALL"
+              }
+            }
+          },
+          "style": {
+            "fontWeight": "Bold",
+            "color": "danger"
+          },
+          "visibility": {
+            "default": false,
+            "expression": "alert_stall"
+          },
+          "animation": {
+            "mode": "blink",
+            "speed": 1.8,
+            "min": 0.15,
+            "max": 1.0
+          }
+        },
+        "w_overspeed": {
+          "id": "w_overspeed",
+          "offset": {
+            "x": -2.65,
+            "y": 0.0
+          },
+          "scale": 1.0,
+          "parameters": {
+            "fontSize": 20,
+            "lineWidth": 2,
+            "widthDeg": 6,
+            "heightDeg": 2
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "text"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {
+                "literal": "REDUCE SPEED"
+              }
+            }
+          },
+          "style": {
+            "fontWeight": "Bold",
+            "color": "danger"
+          },
+          "visibility": {
+            "default": false,
+            "expression": "alert_overspeed"
+          },
+          "animation": {
+            "mode": "blink",
+            "speed": 1.8,
+            "min": 0.15,
+            "max": 1.0
+          }
+        },
+        "w_pullup": {
+          "id": "w_pullup",
+          "offset": {
+            "x": 0.95,
+            "y": 0.0
+          },
+          "scale": 1.0,
+          "parameters": {
+            "fontSize": 20,
+            "lineWidth": 2,
+            "widthDeg": 6,
+            "heightDeg": 2
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "text"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {
+                "literal": "PULL UP"
+              }
+            }
+          },
+          "style": {
+            "fontWeight": "Bold",
+            "color": "danger"
+          },
+          "visibility": {
+            "default": false,
+            "expression": "alert_pullup"
+          },
+          "animation": {
+            "mode": "blink",
+            "speed": 1.8,
+            "min": 0.15,
+            "max": 1.0
+          }
+        },
+        "w_sinkrate": {
+          "id": "w_sinkrate",
+          "offset": {
+            "x": 4.2,
+            "y": 0.0
+          },
+          "scale": 1.0,
+          "parameters": {
+            "fontSize": 20,
+            "lineWidth": 2,
+            "widthDeg": 6,
+            "heightDeg": 2
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "text"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {
+                "literal": "SINK RATE"
+              }
+            }
+          },
+          "style": {
+            "fontWeight": "Bold",
+            "color": "danger"
+          },
+          "visibility": {
+            "default": false,
+            "expression": "alert_sinkrate"
+          },
+          "animation": {
+            "mode": "blink",
+            "speed": 1.8,
+            "min": 0.15,
+            "max": 1.0
+          }
+        },
+        "w_aoa": {
+          "id": "w_aoa",
+          "offset": {
+            "x": 6.9,
+            "y": 0.0
+          },
+          "scale": 1.0,
+          "parameters": {
+            "fontSize": 20,
+            "lineWidth": 2,
+            "widthDeg": 6,
+            "heightDeg": 2
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "text"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {
+                "literal": "AOA"
+              }
+            }
+          },
+          "style": {
+            "fontWeight": "Bold",
+            "color": "danger"
+          },
+          "visibility": {
+            "default": false,
+            "expression": "alert_aoa"
+          },
+          "animation": {
+            "mode": "blink",
+            "speed": 1.8,
+            "min": 0.15,
+            "max": 1.0
+          }
+        },
+        "s_gear": {
+          "id": "s_gear",
+          "offset": {
+            "x": -5.3,
+            "y": 1.1
+          },
+          "scale": 1.0,
+          "parameters": {
+            "fontSize": 20,
+            "lineWidth": 2,
+            "widthDeg": 6,
+            "heightDeg": 2
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "text"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {
+                "literal": "GEAR"
+              }
+            }
+          },
+          "style": {
+            "fontWeight": "Bold",
+            "color": "hud"
+          },
+          "visibility": {
+            "default": false,
+            "expression": "gear_down"
+          }
+        },
+        "s_gear_t": {
+          "id": "s_gear_t",
+          "offset": {
+            "x": -5.3,
+            "y": 1.1
+          },
+          "scale": 1.0,
+          "parameters": {
+            "fontSize": 20,
+            "lineWidth": 2,
+            "widthDeg": 6,
+            "heightDeg": 2
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "text"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {
+                "literal": "GEAR..."
+              }
+            }
+          },
+          "style": {
+            "fontWeight": "Bold",
+            "color": "warn"
+          },
+          "visibility": {
+            "default": false,
+            "expression": "gear_transit"
+          },
+          "animation": {
+            "mode": "blink",
+            "speed": 1.8,
+            "min": 0.15,
+            "max": 1.0
+          }
+        },
+        "s_flaps": {
+          "id": "s_flaps",
+          "offset": {
+            "x": -2.35,
+            "y": 1.1
+          },
+          "scale": 1.0,
+          "parameters": {
+            "fontSize": 20,
+            "lineWidth": 2,
+            "widthDeg": 6,
+            "heightDeg": 2
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "text"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {
+                "literal": "FLAPS"
+              }
+            }
+          },
+          "style": {
+            "fontWeight": "Bold",
+            "color": "warn"
+          },
+          "visibility": {
+            "default": false,
+            "expression": "flaps_down"
+          }
+        },
+        "s_flaps_t": {
+          "id": "s_flaps_t",
+          "offset": {
+            "x": -2.35,
+            "y": 1.1
+          },
+          "scale": 1.0,
+          "parameters": {
+            "fontSize": 20,
+            "lineWidth": 2,
+            "widthDeg": 6,
+            "heightDeg": 2
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "text"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {
+                "literal": "FLAPS..."
+              }
+            }
+          },
+          "style": {
+            "fontWeight": "Bold",
+            "color": "warn"
+          },
+          "visibility": {
+            "default": false,
+            "expression": "flaps_transit"
+          },
+          "animation": {
+            "mode": "blink",
+            "speed": 1.8,
+            "min": 0.15,
+            "max": 1.0
+          }
+        },
+        "s_brake": {
+          "id": "s_brake",
+          "offset": {
+            "x": 0.78,
+            "y": 1.1
+          },
+          "scale": 1.0,
+          "parameters": {
+            "fontSize": 20,
+            "lineWidth": 2,
+            "widthDeg": 6,
+            "heightDeg": 2
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "text"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {
+                "expression": "if(len(airbrake_text) > 0, airbrake_text, \"BRAKE\")"
+              }
+            }
+          },
+          "style": {
+            "fontWeight": "Bold",
+            "color": "warn"
+          },
+          "visibility": {
+            "default": false,
+            "expression": "airbrake_out"
+          }
+        },
+        "s_brake_t": {
+          "id": "s_brake_t",
+          "offset": {
+            "x": 0.78,
+            "y": 1.1
+          },
+          "scale": 1.0,
+          "parameters": {
+            "fontSize": 20,
+            "lineWidth": 2,
+            "widthDeg": 6,
+            "heightDeg": 2
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "text"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {
+                "expression": "if(len(airbrake_transit_text) > 0, airbrake_transit_text, \"BRAKE...\")"
+              }
+            }
+          },
+          "style": {
+            "fontWeight": "Bold",
+            "color": "warn"
+          },
+          "visibility": {
+            "default": false,
+            "expression": "airbrake_transit"
+          },
+          "animation": {
+            "mode": "blink",
+            "speed": 1.8,
+            "min": 0.15,
+            "max": 1.0
+          }
+        },
+        "s_bingo": {
+          "id": "s_bingo",
+          "offset": {
+            "x": 3.75,
+            "y": 1.1
+          },
+          "scale": 1.0,
+          "parameters": {
+            "fontSize": 20,
+            "lineWidth": 2,
+            "widthDeg": 6,
+            "heightDeg": 2
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "text"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {
+                "literal": "BINGO"
+              }
+            }
+          },
+          "style": {
+            "fontWeight": "Bold",
+            "color": "warn"
+          },
+          "visibility": {
+            "default": false,
+            "expression": "alert_bingo"
+          },
+          "animation": {
+            "mode": "blink",
+            "speed": 1.8,
+            "min": 0.15,
+            "max": 1.0
+          }
+        }
+      }
+    },
+    "target.notice": {
+      "id": "target.notice",
+      "kind": "Custom",
+      "group": "middle.center",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1.0,
+      "space": "screen",
+      "anchor": "BottomCenter",
+      "enabled": true,
+      "order": 415,
+      "parameters": {
+        "xDeg": 0.0,
+        "yDeg": -10.8,
+        "fontSize": 18,
+        "widthDeg": 6,
+        "heightDeg": 2,
+        "radiusDeg": 2,
+        "lineWidth": 2,
+        "rotationDeg": 0,
+        "dashDeg": 0,
+        "gapDeg": 0,
+        "closed": 0
+      },
+      "slots": {
+        "shape": {
+          "type": "Text",
+          "text": {
+            "literal": "text"
+          }
+        },
+        "value": {
+          "type": "Text",
+          "text": {
+            "literal": ""
+          }
+        }
+      },
+      "elements": {
+        "notice": {
+          "id": "notice",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0
+          },
+          "scale": 1.0,
+          "parameters": {
+            "fontSize": 18,
+            "lineWidth": 2,
+            "widthDeg": 6,
+            "heightDeg": 2
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "text"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {
+                "expression": "notice_text"
+              }
+            }
+          },
+          "style": {
+            "color": "hud"
+          },
+          "visibility": {
+            "default": false,
+            "expression": "len(notice_text) > 0 && alert_notice_warn < 0.5"
+          }
+        },
+        "notice_warn": {
+          "id": "notice_warn",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0
+          },
+          "scale": 1.0,
+          "parameters": {
+            "fontSize": 18,
+            "lineWidth": 2,
+            "widthDeg": 6,
+            "heightDeg": 2
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "text"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {
+                "expression": "notice_text"
+              }
+            }
+          },
+          "style": {
+            "fontWeight": "Bold",
+            "color": "warn"
+          },
+          "visibility": {
+            "default": false,
+            "expression": "len(notice_text) > 0 && alert_notice_warn > 0.5"
+          }
+        }
+      }
+    },
+    "target.nav": {
+      "id": "target.nav",
+      "kind": "Custom",
+      "group": "middle.center",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1.0,
+      "space": "screen",
+      "anchor": "BottomRight",
+      "enabled": true,
+      "order": 405,
+      "parameters": {
+        "xDeg": -17.0,
+        "yDeg": -12.0,
+        "fontSize": 16,
+        "widthDeg": 6,
+        "heightDeg": 2,
+        "radiusDeg": 2,
+        "lineWidth": 2,
+        "rotationDeg": 0,
+        "dashDeg": 0,
+        "gapDeg": 0,
+        "closed": 0
+      },
+      "slots": {
+        "shape": {
+          "type": "Text",
+          "text": {
+            "literal": "text"
+          }
+        },
+        "value": {
+          "type": "Text",
+          "text": {
+            "literal": ""
+          }
+        }
+      },
+      "elements": {
+        "friendly": {
+          "id": "friendly",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0
+          },
+          "scale": 1.0,
+          "parameters": {
+            "fontSize": 16,
+            "lineWidth": 2,
+            "widthDeg": 6,
+            "heightDeg": 2
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "text"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {
+                "expression": "nav_friendly"
+              }
+            }
+          },
+          "style": {
+            "fontWeight": "Bold",
+            "color": "hud"
+          },
+          "visibility": {
+            "default": false,
+            "expression": "len(nav_friendly) > 0"
+          }
+        },
+        "enemy": {
+          "id": "enemy",
+          "offset": {
+            "x": 0.0,
+            "y": 1.0
+          },
+          "scale": 1.0,
+          "parameters": {
+            "fontSize": 16,
+            "lineWidth": 2,
+            "widthDeg": 6,
+            "heightDeg": 2
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "text"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {
+                "expression": "nav_enemy"
+              }
+            }
+          },
+          "style": {
+            "fontWeight": "Bold",
+            "color": "warn"
+          },
+          "visibility": {
+            "default": false,
+            "expression": "len(nav_enemy) > 0"
+          }
+        },
+        "units": {
+          "id": "units",
+          "offset": {
+            "x": 0.0,
+            "y": 2.0
+          },
+          "scale": 1.0,
+          "parameters": {
+            "fontSize": 15,
+            "lineWidth": 2,
+            "widthDeg": 6,
+            "heightDeg": 2
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "text"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {
+                "expression": "nav_units"
+              }
+            }
+          },
+          "style": {
+            "color": "hud"
+          },
+          "visibility": {
+            "default": false,
+            "expression": "len(nav_units) > 0"
+          }
+        }
+      }
+    },
+    "target.edge": {
+      "id": "target.edge",
+      "kind": "Custom",
+      "group": "middle.center",
+      "offset": {
+        "x": 0,
+        "y": 0
+      },
+      "scale": 1.0,
+      "space": "screen",
+      "anchor": "Center",
+      "enabled": true,
+      "order": 408,
+      "parameters": {
+        "xDeg": 0.0,
+        "yDeg": 6.8,
+        "fontSize": 20,
+        "widthDeg": 6,
+        "heightDeg": 2,
+        "radiusDeg": 2,
+        "lineWidth": 2,
+        "rotationDeg": 0,
+        "dashDeg": 0,
+        "gapDeg": 0,
+        "closed": 0
+      },
+      "slots": {
+        "shape": {
+          "type": "Text",
+          "text": {
+            "literal": "text"
+          }
+        },
+        "value": {
+          "type": "Text",
+          "text": {
+            "literal": ""
+          }
+        }
+      },
+      "elements": {
+        "arrow": {
+          "id": "arrow",
+          "offset": {
+            "x": 0.0,
+            "y": 0.0
+          },
+          "scale": 1.0,
+          "parameters": {
+            "fontSize": 20,
+            "lineWidth": 2,
+            "widthDeg": 6,
+            "heightDeg": 2
+          },
+          "slots": {
+            "shape": {
+              "type": "Text",
+              "text": {
+                "literal": "text"
+              }
+            },
+            "value": {
+              "type": "Text",
+              "text": {
+                "expression": "if(len(edge_arrow) > 0, edge_arrow + \"  EDGE\", \"EDGE\")"
+              }
+            }
+          },
+          "style": {
+            "fontWeight": "Bold",
+            "color": "danger"
+          },
+          "visibility": {
+            "default": false,
+            "expression": "alert_edge"
+          },
+          "animation": {
+            "mode": "blink",
+            "speed": 1.8,
+            "min": 0.15,
+            "max": 1.0
+          }
+        }
+      }
+    }
+  },
+  "profiles": [
+    {
+      "id": "default",
+      "match": [
+        "*"
+      ],
+      "theme": null,
+      "groups": {},
+      "modules": {}
+    }
+  ]
+}

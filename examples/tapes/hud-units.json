@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "id": "example.tapes",
+  "name": "Tapes example",
+  "author": "",
+  "version": "1.0",
+  "description": "Speed/altitude tape units; change placement, ticks, trend bars or value boxes.",
+  "units": [
+    {
+      "id": "engine.speedTape",
+      "source": "tapes",
+      "role": "Readout",
+      "primitive": "Tape",
+      "placement": {
+        "anchor": "Center",
+        "offsetXDeg": -12,
+        "offsetYDeg": 0,
+        "scale": 1,
+        "widthDeg": 0,
+        "heightDeg": 12.4,
+        "visibleInAim": true,
+        "aimOffsetXDeg": 0,
+        "aimOffsetYDeg": 0,
+        "aimScale": 1
+      },
+      "text": "",
+      "styleId": "",
+      "animationId": "",
+      "visible": true,
+      "color": null,
+      "data": {
+        "value": "450",
+        "min": "0",
+        "max": "1500",
+        "tickStep": "50",
+        "halfTickCount": "4",
+        "majorEvery": "2",
+        "orientation": "vertical",
+        "showValueBox": "true",
+        "valueText": "450",
+        "valueBoxSide": "1",
+        "trendValue": "2",
+        "trendPxPerUnit": "0.5",
+        "trendMaxPx": "80"
+      },
+      "children": []
+    },
+    {
+      "id": "engine.altTape",
+      "source": "tapes",
+      "role": "Readout",
+      "primitive": "Tape",
+      "placement": {
+        "anchor": "Center",
+        "offsetXDeg": 12,
+        "offsetYDeg": 0,
+        "scale": 1,
+        "widthDeg": 0,
+        "heightDeg": 12.4,
+        "visibleInAim": true,
+        "aimOffsetXDeg": 0,
+        "aimOffsetYDeg": 0,
+        "aimScale": 1
+      },
+      "text": "",
+      "styleId": "",
+      "animationId": "",
+      "visible": true,
+      "color": null,
+      "data": {
+        "value": "1200",
+        "altIsRadar": "false",
+        "min": "0",
+        "max": "20000",
+        "tickStep": "100",
+        "halfTickCount": "4",
+        "majorEvery": "2",
+        "orientation": "vertical",
+        "showValueBox": "true",
+        "valueText": "1200",
+        "valueBoxSide": "-1",
+        "trendValue": "8",
+        "trendPxPerUnit": "0.05",
+        "trendMaxPx": "80"
+      },
+      "children": []
+    }
+  ]
+}

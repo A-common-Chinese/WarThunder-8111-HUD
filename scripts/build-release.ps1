@@ -1,5 +1,5 @@
 ﻿param(
-    [string]$Version = "0.7.4",
+    [string]$Version = "1.0.0",
     [string]$Configuration = "Release",
     [switch]$SkipInstaller
 )
@@ -29,8 +29,25 @@ if ($LASTEXITCODE -ne 0) { throw "publish editor failed" }
 dotnet publish (Join-Path $root "src\WtHud.Updater\WtHud.Updater.csproj") `
     -c $Configuration -p:Version=$Version -r win-x64 --self-contained true -o $portable --nologo
 if ($LASTEXITCODE -ne 0) { throw "publish updater failed" }
+# MCP stdio server is self-contained in its own subfolder (it references the same
+# 1.0 engine/builders; keep it out of the root so it cannot shadow WtHud.exe).
+$mcpDir = Join-Path $portable "mcp"
+New-Item -ItemType Directory -Force $mcpDir | Out-Null
+dotnet publish (Join-Path $root "src\WtHud.Mcp\WtHud.Mcp.csproj") `
+    -c $Configuration -p:Version=$Version -r win-x64 --self-contained true -o $mcpDir --nologo
+if ($LASTEXITCODE -ne 0) { throw "publish MCP failed" }
 
-foreach ($f in @("使用说明.txt", "使用教程.md", "编队速查卡.md", "公式速查卡.md", "LICENSE", "NOTICE")) {
+# Optional offline-map companion: self-contained single-file exe so both the portable
+# package (no system .NET required) and the installer package can run it directly.
+$offlineOut = Join-Path $dist "installer\offline-map"
+if (Test-Path $offlineOut) { Remove-Item $offlineOut -Recurse -Force }
+dotnet publish (Join-Path $root "tools\offline-map\WtHud.OfflineMap.csproj") `
+    -c $Configuration -p:Version=$Version -r win-x64 --self-contained true `
+    -p:PublishSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o $offlineOut --nologo
+if ($LASTEXITCODE -ne 0) { throw "publish OfflineMap failed" }
+Copy-Item (Join-Path $offlineOut "WtHud.OfflineMap.exe") $portable -Force
+
+foreach ($f in @("使用说明.txt", "使用手册.pdf", "LICENSE", "NOTICE", "mfd-pages.json", "mfd-catalog.json")) {
     $src = Join-Path $root $f
     if (Test-Path $src) { Copy-Item $src $portable -Force }
 }
@@ -51,6 +68,8 @@ if (Test-Path $docs) {
     Copy-Item (Join-Path $docs "customization-0.6.md") (Join-Path $portable "docs") -Force
     Copy-Item (Join-Path $docs "expression-reference.md") (Join-Path $portable "docs") -Force
     Copy-Item (Join-Path $docs "expression-catalog.json") (Join-Path $portable "docs") -Force
+    Copy-Item (Join-Path $docs "mcp.md") (Join-Path $portable "docs") -Force
+    Copy-Item (Join-Path $docs "telemetry-fields.md") (Join-Path $portable "docs") -Force
 }
 
 New-Item -ItemType File -Path (Join-Path $portable "portable.flag") -Force | Out-Null
@@ -74,6 +93,15 @@ if (-not $SkipInstaller) {
     dotnet publish (Join-Path $root "src\WtHud.Updater\WtHud.Updater.csproj") `
         -c $Configuration -p:Version=$Version -r win-x64 --self-contained false -o $installerApp --nologo
     if ($LASTEXITCODE -ne 0) { throw "publish installer updater failed" }
+    Copy-Item (Join-Path $offlineOut "WtHud.OfflineMap.exe") $installerApp -Force
+    # MCP stdio server: framework-dependent here (the installer already guarantees the
+    # .NET 8 Desktop Runtime).  Installed to {app}\mcp so the documented
+    # "%WTHUD_HOME%\mcp\WtHud.Mcp.exe" path exists for the installed edition too.
+    $installerMcp = Join-Path $installerApp "mcp"
+    New-Item -ItemType Directory -Force $installerMcp | Out-Null
+    dotnet publish (Join-Path $root "src\WtHud.Mcp\WtHud.Mcp.csproj") `
+        -c $Configuration -p:Version=$Version -r win-x64 --self-contained false -o $installerMcp --nologo
+    if ($LASTEXITCODE -ne 0) { throw "publish installer MCP failed" }
 
     $iscc = $null
     foreach ($candidate in @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "C:\Program Files (x86)\Inno Setup 6\ISCC.exe", "C:\Program Files\Inno Setup 6\ISCC.exe")) {
@@ -81,6 +109,42 @@ if (-not $SkipInstaller) {
     }
 
     if ($iscc) {
+        # Installer bundles the official .NET 8 Desktop Runtime x64 installer so clean
+        # machines do not need to install .NET 8 manually.  Cached under installer\prereq
+        # (gitignored); pinned version + SHA-256; downloaded only when missing/changed.
+        $runtimeVersion = "8.0.34"
+        $runtimeFile = "windowsdesktop-runtime-$runtimeVersion-win-x64.exe"
+        $runtimeSha = "37AA8A02ACC1973DDD7E3DE993A02007CCEF26B48FA35B09D087FA8AB4602795"
+        $runtimeUrl = "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/$runtimeVersion/$runtimeFile"
+        $runtimeDir = Join-Path $root "installer\prereq"
+        $runtimePath = Join-Path $runtimeDir $runtimeFile
+        New-Item -ItemType Directory -Force $runtimeDir | Out-Null
+        $haveRuntime = (Test-Path $runtimePath) -and ((Get-FileHash $runtimePath -Algorithm SHA256).Hash -eq $runtimeSha)
+        if (-not $haveRuntime) {
+            Write-Host "downloading .NET $runtimeVersion Desktop Runtime x64 prereq ..."
+            if (Test-Path $runtimePath) { Remove-Item $runtimePath -Force }
+            Invoke-WebRequest -Uri $runtimeUrl -OutFile $runtimePath -UseBasicParsing
+            $gotSha = (Get-FileHash $runtimePath -Algorithm SHA256).Hash
+            if ($gotSha -ne $runtimeSha) {
+                Remove-Item $runtimePath -Force -ErrorAction SilentlyContinue
+                throw ".NET runtime installer SHA-256 mismatch: got $gotSha, expected $runtimeSha"
+            }
+        }
+        $runtimeSig = Get-AuthenticodeSignature $runtimePath
+        if ($runtimeSig.Status -ne "Valid") {
+            throw ".NET runtime installer signature is not valid: $($runtimeSig.Status)"
+        }
+        Write-Host ".NET runtime prereq: $runtimeFile ($([math]::Round((Get-Item $runtimePath).Length / 1MB, 1)) MB, signer $($runtimeSig.SignerCertificate.Subject))"
+
+        # Optional attachments bundled into the unified installer:
+        #   - tools: FlightLog + wrpl-acmi + compliance (installed to {app}\FlightLog)
+        #   - terrain kit: offline map parser/wizard (installed into {app}, run first-run.cmd)
+        Write-Host "== building optional attachments for unified installer =="
+        & (Join-Path $PSScriptRoot "build-tools.ps1") -Version $Version
+        if ($LASTEXITCODE -ne 0) { throw "tools build failed" }
+        & (Join-Path $PSScriptRoot "build-terrain-kit.ps1") -Version $Version
+        if ($LASTEXITCODE -ne 0) { throw "terrain-kit build failed" }
+
         & $iscc "/DMyVersion=$Version" (Join-Path $root "installer\wthud.iss")
         if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
     } else {

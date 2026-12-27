@@ -1,5 +1,5 @@
-param(
-    [string]$Version = "0.7.4",
+﻿param(
+    [string]$Version = "1.0.0",
     [switch]$SkipBuild
 )
 
@@ -14,8 +14,12 @@ $package = Join-Path $stage "WtHud-$Version-tools-win-x64"
 if (-not $SkipBuild) {
     Push-Location $tools
     try {
+        $flIcon = Join-Path $flightlog "assets\flightlog.ico"
+        $flAssets = Join-Path $flightlog "assets"
         python -m PyInstaller --noconfirm --onefile --noconsole --clean `
             --name FlightLog `
+            --icon $flIcon `
+            --add-data "$flAssets;flightlog\assets" `
             --distpath "flightlog\dist" `
             --workpath "flightlog\build_tmp" `
             --specpath "flightlog\build_tmp" `

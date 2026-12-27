@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "variables": {
+    "showExtra": { "type": "bool", "value": "true" },
+    "demoGain": { "type": "number", "value": "2.5" }
+  }
+}

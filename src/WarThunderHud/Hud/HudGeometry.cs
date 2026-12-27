@@ -2,6 +2,8 @@
 // Copyright (C) 2026 A-common-Chinese
 // This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3.0 or later.
 
+using System.Globalization;
+using WtHud.Customization;
 using WtHud.Telemetry;
 
 using WtHud.UI;
@@ -132,6 +134,9 @@ public sealed class HudOptions
     public HudColor Color { get; set; } = new(60, 255, 110);
     public HudColor WarnColor { get; set; } = new(255, 190, 60);
     public HudColor DangerColor { get; set; } = new(255, 60, 60);
+    /// <summary>Theme token "poi" when the active color theme defines it (FFR-31MR/D uses
+    /// accent); otherwise falls back to WarnColor (layout1/layout2 unchanged).</summary>
+    public HudColor PoiColor { get; set; } = new(255, 190, 60);
     public bool ShowPitchLadder { get; set; } = true;
     public bool ShowHorizon { get; set; } = true;
     public bool ShowBankScale { get; set; } = true;
@@ -169,6 +174,36 @@ public sealed class HudOptions
     /// 触发时才出现，不占视野，但省掉会出人命。
     /// </summary>
     public bool FormationOnly { get; set; }
+
+    /// <summary>0.8 engine experiment: draw formation assist through HudUnit/HudPresentationLayer.</summary>
+    public bool UseEngineFormation { get; set; }
+
+    /// <summary>0.8 engine experiment: draw speed/altitude tapes through HudDraw.Tape.</summary>
+    public bool UseEngineTapes { get; set; }
+
+    /// <summary>0.8 engine experiment: draw the data block through HudUnits.</summary>
+    public bool UseEngineData { get; set; }
+
+    /// <summary>0.8 engine experiment: draw core alerts through HudUnits.</summary>
+    public bool UseEngineAlerts { get; set; }
+
+    /// <summary>0.8 engine experiment: friendly/nav readouts through HudUnits.</summary>
+    public bool UseEngineNavigation { get; set; }
+
+    /// <summary>0.8 engine experiment: draw the heading tape through HudUnits.</summary>
+    public bool UseEngineHeading { get; set; }
+
+    /// <summary>0.8 engine experiment: draw FPM through HudUnits.</summary>
+    public bool UseEngineFpm { get; set; }
+
+    /// <summary>0.8 engine experiment: draw the bank scale through HudUnits.</summary>
+    public bool UseEngineBankScale { get; set; }
+
+    /// <summary>0.8 engine experiment: draw pitch ladder/horizon through HudUnits.</summary>
+    public bool UseEngineAttitude { get; set; }
+
+    /// <summary>0.8 engine experiment: draw bottom status/notice/config through HudUnits.</summary>
+    public bool UseEngineStatus { get; set; }
 
     /// <summary>
     /// 编队状态提示（空 = 不显示）：到位时显示「编队完成」，解除时显示「编队已解除」。
@@ -245,6 +280,12 @@ public sealed class HudOptions
     /// <para>nil = 不画（没有目标航向时，比如长机开了全向跟随）。</para>
     /// </summary>
     public double? TargetHeadingDeg { get; set; }
+
+    /// <summary>
+    /// POI 相对机头的水平方位角（度，+右 / -左，0 = 机头正对 POI）。由宿主从自机/POI 地图坐标
+    /// 与当前航向算出；null = 没有激活的 POI（或无自机位置/航向）。布局1的 POI 方向竖线读它。
+    /// </summary>
+    public double? PoiRelBearingDeg { get; set; }
 
     /// <summary>
     /// 与对方的气压高度差（m）。正 = **对方比我高**（我该爬升）。
@@ -353,6 +394,12 @@ public sealed class HudOptions
 
     /// <summary>True while the speed exceeds the active limit (drives the red readout and boxes).</summary>
     public bool OverspeedAlert { get; set; }
+    /// <summary>Terrain-impact prediction alert (layout1 Cross overlay; separate from PULL UP).</summary>
+    public bool TerrainImpactAlert { get; set; }
+    /// <summary>Predicted TTI (s) of the terrain-impact alert; NaN when not alerting.</summary>
+    public double TerrainImpactTtiS { get; set; } = double.NaN;
+    /// <summary>User lead time n (s) in effect for the terrain-impact blink ramp.</summary>
+    public double TerrainImpactLeadS { get; set; } = 8.0;
 
     /// <summary>Mach threshold for the manual overspeed warning.</summary>
     public double OverspeedMach { get; set; } = 1.8;
@@ -416,6 +463,8 @@ public sealed class HudOptions
 
     /// <summary>Arrow pointing back towards the map centre (relative to the nose).</summary>
     public string EdgeArrow { get; set; } = "";
+    /// <summary>Relative bearing (deg, clockwise from nose) to the map centre when EdgeWarning is active.</summary>
+    public double? EdgeRelativeDeg { get; set; }
 
     /// <summary>True when the nearest enemy airfield is inside the alert radius (blinking box).</summary>
     public bool EnemyAirfieldAlert { get; set; }
@@ -423,6 +472,11 @@ public sealed class HudOptions
     /// <summary>Navigation readouts for the nearest friendly / enemy airfield.</summary>
     public string NavFriendly { get; set; } = "";
     public string NavEnemy { get; set; } = "";
+    /// <summary>Nearest airfield data for direction-arrow layouts (null when unknown / no compass).</summary>
+    public double? AirfieldFriendlyDistM { get; set; }
+    public double? AirfieldFriendlyRelDeg { get; set; }
+    public double? AirfieldEnemyDistM { get; set; }
+    public double? AirfieldEnemyRelDeg { get; set; }
 
     /// <summary>Two nearest friendly ground units, e.g. "AA ↗ 83° 3.1km".</summary>
     public string NavUnit1 { get; set; } = "";
@@ -542,6 +596,8 @@ public sealed class HudGeometry
             if (element is not null && element.Parameters.TryGetValue(key, out var local)) return local;
             return module.Parameters.GetValueOrDefault(key, fallback);
         }
+        bool HasParam(string key) =>
+            (element is not null && element.Parameters.ContainsKey(key)) || module.Parameters.ContainsKey(key);
 
         double fontSize = Param("fontSize", 16);
         double width = Param("widthDeg", 10) * c.PxDeg;
@@ -647,28 +703,207 @@ public sealed class HudGeometry
             prims.Add(prim);
         }
 
+        string? SlotText(string key)
+        {
+            if (element?.Slots.TryGetValue(key, out var es) == true) return es.Text?.Literal;
+            return module.Slots.TryGetValue(key, out var ms) ? ms.Text?.Literal : null;
+        }
+        string? SlotResolved(string key)
+        {
+            HudTextSpec? spec = element?.Slots.TryGetValue(key, out var es) == true ? es.Text
+                : module.Slots.TryGetValue(key, out var ms) ? ms.Text : null;
+            if (spec is null) return null;
+            return CustomContext is null ? spec.Literal : HudTextResolver.Resolve(spec, CustomContext, spec.Literal ?? "");
+        }
+        double ResolveRotation()
+        {
+            WtHud.Customization.HudTextSpec? spec = element?.Slots.TryGetValue("rotation", out var es) == true
+                ? es.Text
+                : module.Slots.TryGetValue("rotation", out var ms) ? ms.Text : null;
+            if (spec is not null
+                && (!string.IsNullOrWhiteSpace(spec.Expression) || !string.IsNullOrWhiteSpace(spec.Literal)))
+                return EvalNumber(spec);
+            return Param("rotationDeg", 0);
+        }
+        var rotationDeg = ResolveRotation();
+        var rot = rotationDeg * Math.PI / 180.0;
+        var rcos = Math.Cos(rot);
+        var rsin = Math.Sin(rot);
+        (double X, double Y) Rot(double x, double y)
+        {
+            if (Math.Abs(rotationDeg) < 1e-9) return (x, y);
+            var dx = x - px;
+            var dy = y - py;
+            return (px + dx * rcos - dy * rsin, py + dx * rsin + dy * rcos);
+        }
+        var dashPx = Math.Max(0, Param("dashDeg", 0)) * c.PxDeg;
+        var gapPx = Math.Max(0, Param("gapDeg", 0)) * c.PxDeg;
+        void AddDashLine(double x1, double y1, double x2, double y2, double lw, string slot = "shape")
+        {
+            (x1, y1) = Rot(x1, y1);
+            (x2, y2) = Rot(x2, y2);
+            if (dashPx <= 0.01 || gapPx <= 0.01)
+            {
+                Add(new HudPrim { Kind = HudPrimKind.Line, Width = lw, Color = color, Points = { (x1, y1), (x2, y2) } }, slot);
+                return;
+            }
+            var dx = x2 - x1;
+            var dy = y2 - y1;
+            var length = Math.Sqrt(dx * dx + dy * dy);
+            if (length <= 0.001) return;
+            var ux = dx / length;
+            var uy = dy / length;
+            for (var at = 0.0; at < length; at += dashPx + gapPx)
+            {
+                var end = Math.Min(length, at + dashPx);
+                Add(new HudPrim
+                {
+                    Kind = HudPrimKind.Polyline, Width = lw, Color = color, Closed = false,
+                    Points = { (x1 + ux * at, y1 + uy * at), (x1 + ux * end, y1 + uy * end) },
+                }, slot);
+            }
+        }
+        void AddPolylinePoints(IReadOnlyList<(double X, double Y)> points, double lw, bool closed, string slot = "shape", bool filled = false)
+        {
+            if (points.Count < 2) return;
+            if (dashPx > 0.01 && gapPx > 0.01)
+            {
+                var count = closed ? points.Count : points.Count - 1;
+                for (var i = 0; i < count; i++)
+                {
+                    var a = points[i];
+                    var b = points[(i + 1) % points.Count];
+                    AddDashLine(a.X, a.Y, b.X, b.Y, lw, slot);
+                }
+                return;
+            }
+            var prim = new HudPrim { Kind = HudPrimKind.Polyline, Width = lw, Color = color, Closed = closed, Filled = filled && closed };
+            foreach (var (x, y) in points)
+            {
+                var (rx, ry) = Rot(x, y);
+                prim.Points.Add((rx, ry));
+            }
+            if (closed && prim.Points.Count > 0) prim.Points.Add(prim.Points[0]);
+            Add(prim, slot);
+        }
+        List<(double X, double Y)> ParsePointList(string? raw)
+        {
+            var result = new List<(double X, double Y)>();
+            if (string.IsNullOrWhiteSpace(raw)) return result;
+            foreach (var token in raw.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                var parts = token.Split(',', StringSplitOptions.TrimEntries);
+                if (parts.Length < 2) continue;
+                if (double.TryParse(parts[0], NumberStyles.Any, CultureInfo.InvariantCulture, out var x)
+                    && double.TryParse(parts[1], NumberStyles.Any, CultureInfo.InvariantCulture, out var y))
+                    result.Add((px + x * c.PxDeg, py + y * c.PxDeg));
+            }
+            return result;
+        }
+
         switch (shape)
         {
             case "line":
-                Add(new HudPrim { Kind = HudPrimKind.Line, Width = lineWidth, Color = color,
-                    Points = { (px - width / 2, py), (px + width / 2, py) } }, "shape");
+                AddDashLine(px - width / 2, py, px + width / 2, py, lineWidth);
                 break;
             case "circle":
                 Add(new HudPrim { Kind = HudPrimKind.Circle, Radius = radius, Width = lineWidth,
-                    Color = color, Points = { (px, py) } }, "shape");
+                    Filled = Param("filled", 0) > 0.5, Color = color, Points = { (px, py) } }, "shape");
                 break;
             case "cross":
-                Add(new HudPrim { Kind = HudPrimKind.Line, Width = lineWidth, Color = color,
-                    Points = { (px - width / 2, py), (px + width / 2, py) } }, "shape");
-                Add(new HudPrim { Kind = HudPrimKind.Line, Width = lineWidth, Color = color,
-                    Points = { (px, py - height / 2), (px, py + height / 2) } }, "shape");
+                AddDashLine(px - width / 2, py, px + width / 2, py, lineWidth);
+                AddDashLine(px, py - height / 2, px, py + height / 2, lineWidth);
                 break;
             case "box":
-                Add(new HudPrim { Kind = HudPrimKind.Polyline, Width = lineWidth, Color = color,
-                    Points = { (px - width / 2, py - height / 2), (px + width / 2, py - height / 2),
-                               (px + width / 2, py + height / 2), (px - width / 2, py + height / 2),
-                               (px - width / 2, py - height / 2) } }, "shape");
+                AddPolylinePoints(new[]
+                {
+                    (px - width / 2, py - height / 2), (px + width / 2, py - height / 2),
+                    (px + width / 2, py + height / 2), (px - width / 2, py + height / 2),
+                }, lineWidth, closed: true, filled: Param("filled", 0) > 0.5);
                 break;
+            case "polyline":
+            {
+                var pts = ParsePointList(SlotText("points"));
+                var closed = Param("closed", 0) > 0.5;
+                AddPolylinePoints(pts, lineWidth, closed, filled: closed && Param("filled", 0) > 0.5);
+                break;
+            }
+            case "tape":
+            {
+                var value = EvalNumber(textSpec);
+                var minValue = Param("min", -1e9);
+                var maxValue = Param("max", 1e9);
+                var tickStep = Math.Max(0.0001, Param("tickStep", 1));
+                var labelStep = Math.Max(tickStep, Param("labelStep", 5));
+                var pxPerUnit = Math.Max(0.01, Param("pixelsPerUnit", 30));
+                var halfHeight = Math.Max(10, Param("heightDeg", 25) * c.PxDeg / 2);
+                var tickLen = Math.Max(0, Param("tickLenDeg", 0.9)) * c.PxDeg;
+                var majorTickLen = Param("majorTickLenDeg", 0);
+                var majorTickLenPx = majorTickLen > 0 ? majorTickLen * c.PxDeg : tickLen * 1.6;
+                var tickDir = Param("tickDir", -1) >= 0 ? 1 : -1;
+                var labelGapPx = Math.Max(0, Param("labelGapDeg", 0.35)) * c.PxDeg;
+                var labelFormat = SlotText("labelFormat") ?? "0.##";
+                var unit = SlotResolved("unit");
+                var secondary = SlotResolved("secondary");
+                var showCurrent = Param("showCurrent", 0) > 0.5;
+                var showUnit = Param("showUnit", 0) > 0.5;
+                var showSecondary = Param("showSecondary", 0) > 0.5;
+                var tapeFont = fontSize;
+                AddDashLine(px, py - halfHeight, px, py + halfHeight, lineWidth);
+                var first = Math.Ceiling((value - halfHeight / pxPerUnit) / tickStep) * tickStep;
+                for (var t = first; t <= value + halfHeight / pxPerUnit + 1e-9; t += tickStep)
+                {
+                    if (t < minValue - 1e-9 || t > maxValue + 1e-9) continue;
+                    var y = py + (value - t) * pxPerUnit;
+                    if (y < py - halfHeight - 0.5 || y > py + halfHeight + 0.5) continue;
+                    var labeled = Math.Abs(t / labelStep - Math.Round(t / labelStep)) < 0.01;
+                    var len = labeled ? majorTickLenPx : tickLen;
+                    AddDashLine(px, y, px + tickDir * len, y, lineWidth);
+                    if (!labeled) continue;
+                    var label = t.ToString(labelFormat, CultureInfo.InvariantCulture);
+                    Add(new HudPrim
+                    {
+                        Kind = HudPrimKind.Text, Text = label,
+                        Align = tickDir < 0 ? HudAlign.Right : HudAlign.Left,
+                        FontSize = tapeFont, Color = color,
+                        Points = { (px + tickDir * (len + labelGapPx), y) },
+                    }, "ticks");
+                }
+                if (showCurrent)
+                {
+                    var bw = 6.0 * c.PxDeg;
+                    var bh = 2.0 * c.PxDeg;
+                    AddPolylinePoints(new[]
+                    {
+                        (px - bw / 2, py - bh / 2), (px + bw / 2, py - bh / 2),
+                        (px + bw / 2, py + bh / 2), (px - bw / 2, py + bh / 2),
+                    }, lineWidth, closed: true);
+                    Add(new HudPrim
+                    {
+                        Kind = HudPrimKind.Text, Text = value.ToString(labelFormat, CultureInfo.InvariantCulture),
+                        Align = HudAlign.Center, FontSize = tapeFont, Color = color, Points = { (px, py) },
+                    }, "value");
+                }
+                if (showUnit && !string.IsNullOrWhiteSpace(unit))
+                {
+                    Add(new HudPrim
+                    {
+                        Kind = HudPrimKind.Text, Text = unit!, Align = HudAlign.Center,
+                        FontSize = tapeFont * 0.8, Color = Fade(color, 0.7),
+                        Points = { (px, py + halfHeight + 1.2 * c.PxDeg) },
+                    }, "unit");
+                }
+                if (showSecondary && !string.IsNullOrWhiteSpace(secondary))
+                {
+                    Add(new HudPrim
+                    {
+                        Kind = HudPrimKind.Text, Text = secondary!, Align = HudAlign.Center,
+                        FontSize = tapeFont * 0.8, Color = Fade(color, 0.7),
+                        Points = { (px + 3.0 * c.PxDeg, py + halfHeight * 0.5) },
+                    }, "secondary");
+                }
+                break;
+            }
             case "ring":
             {
                 var dialRadius = Math.Max(4, Param("radiusDeg", 3.2) * c.PxDeg);
@@ -712,6 +947,90 @@ public sealed class HudGeometry
                     }, "value");
                 break;
             }
+            case "ringTape":
+            {
+                // Upright pseudo-3D ring tape; shares the same projection as the 1.0 RingTape unit.
+                var design = c.PxDeg / 16.0;
+                var ringPrims = new List<HudPrim>();
+                WtHud.Engine.HudDraw.RingTape(ringPrims, new WtHud.Engine.HudRingTapeSpec
+                {
+                    Value = EvalNumber(textSpec),
+                    Min = Param("min", 0),
+                    Max = Param("max", 360),
+                    Wrap = Param("wrap", 360),
+                    CenterX = px,
+                    CenterY = py,
+                    RadiusPx = Math.Max(1, radius),
+                    DeflectionPx = Param("deflectionPx", 64) * design,
+                    VisibleStartDeg = Param("visibleStartDeg", 0),
+                    VisibleEndDeg = Param("visibleEndDeg", 360),
+                    CurrentAngleDeg = Param("currentAngleDeg", 30),
+                    ValueAngleDeg = HasParam("valueAngleDeg") ? Param("valueAngleDeg", 30) : double.NaN,
+                    ValueOffsetXPx = Param("valueOffsetX", 0) * design,
+                    ValueOffsetYPx = Param("valueOffsetY", 0) * design,
+                    AnglePerUnitDeg = Param("anglePerUnitDeg", 1.0),
+                    TickStep = Param("tickStep", 15),
+                    LabelStep = Param("labelStep", 45),
+                    MajorTickStep = Param("majorTickStep", Param("labelStep", 45)),
+                    TickLenPx = Param("tickLenDeg", 0.55) * c.PxDeg,
+                    MajorTickLenPx = Param("majorTickLenDeg", 0.95) * c.PxDeg,
+                    EmphasisTickLenPx = Param("emphasisTickLenDeg", 0) * c.PxDeg,
+                    MajorTickLineWidth = Param("majorTickLineWidth", 0) * design,
+                    EmphasisTickLineWidth = Param("emphasisTickLineWidth", 0) * design,
+                    EmphasisTickStep = Param("emphasisTickStep", 0),
+                    EmphasisCount = (int)Math.Round(Param("emphasisCount", 4)),
+                    EmphasisGapDeg = Param("emphasisGapDeg", 2.0),
+                    TickHorizontal = Param("tickHorizontal", 1) > 0.5,
+                    TickOrientation = SlotText("tickOrientation") ?? "",
+                    TickAngleDeg = Param("tickAngleDeg", 0),
+                    TickDirection = Param("tickDirection", 1) >= 0 ? 1 : -1,
+                    LabelDirection = Param("labelDirection", 1) >= 0 ? 1 : -1,
+                    ValueDirection = Param("valueDirection", 1) >= 0 ? 1 : -1,
+                    LabelGapPx = Param("labelGapDeg", 0.45) * c.PxDeg,
+                    LabelOffsetPx = Param("labelOffsetDeg", 0) * c.PxDeg,
+                    FontSize = fontSize * Param("fontScale", 0.95),
+                    LabelFormat = SlotText("labelFormat") ?? "0",
+                    LabelAlign = (SlotText("labelAlign") ?? "center").ToLowerInvariant() switch
+                    {
+                        "left" => HudAlign.Left,
+                        "right" => HudAlign.Right,
+                        _ => HudAlign.Center,
+                    },
+                    LineWidth = lineWidth * design,
+                    TickLineWidth = Param("tickLineWidth", lineWidth * 0.7) * design,
+                    Color = color,
+                    ModuleId = moduleId,
+                    SlotId = element is null ? "value" : partId + ".shape",
+                    ShowSpine = Param("showSpine", 1) > 0.5,
+                    ShowTicks = Param("showTicks", 1) > 0.5,
+                    ShowLabels = Param("showLabels", 1) > 0.5,
+                    ShowValue = Param("showValue", 1) > 0.5,
+                    ValueBox = Param("valueBox", 1) > 0.5,
+                    HideCurrentLabel = Param("hideCurrentLabel", 1) > 0.5,
+                    ValueGapPx = Param("valueGapDeg", 1.8) * c.PxDeg,
+                    ValueFontSize = fontSize * Param("valueFontScale", 1.15),
+                    ValueBoxLineWidth = Param("valueBoxLineWidth", lineWidth * 1.15) * design,
+                    Perspective = Param("perspective", 0.25),
+                    FarFade = Param("farFade", 0.45),
+                    Glow = Param("glow", 1) > 0.5,
+                    GlowWidth = Param("glowWidth", 4.2),
+                    GlowAlpha = Param("glowAlpha", 0.16),
+                    GlowLayers = (int)Math.Round(Param("glowLayers", 2)),
+                });
+                if (Math.Abs(rotationDeg) > 1e-9)
+                {
+                    foreach (var prim in ringPrims)
+                    {
+                        for (var pi = 0; pi < prim.Points.Count; pi++)
+                            prim.Points[pi] = Rot(prim.Points[pi].X, prim.Points[pi].Y);
+                    }
+                }
+                // Do not map these prims to the element's "shape" slot: HudCustomizationRenderer
+                // resolves every text prim in a slot to the slot's text (which would replace
+                // the numeric ring labels with the literal "ringTape").
+                foreach (var prim in ringPrims) Add(prim, "ring");
+                break;
+            }
             default:
                 Add(new HudPrim
                 {
@@ -730,7 +1049,7 @@ public sealed class HudGeometry
             try
             {
                 if (CustomContext is { } context)
-                    return WtHud.Customization.HudExpression.CompileCached(spec.Expression)
+                    return WtHud.Customization.HudExpression.CompileCached(spec.Expression, context.Variables?.Keys)
                         .Evaluate(context).AsNumber();
             }
             catch { }
@@ -792,49 +1111,49 @@ public sealed class HudGeometry
     {
         switch (moduleId)
         {
-            case "pitchLadder" when _opt.ShowPitchLadder && c.AttAlpha > 0.05:
+            case "pitchLadder" when _opt.ShowPitchLadder && c.AttAlpha > 0.05 && !_opt.UseEngineAttitude:
                 AddPitchLadder(prims, c.Ladder, c.Cx, c.CyLadder, c.PxDeg, c.Line, c.Font, c.AttAlpha, c.LadderStep);
                 break;
-            case "horizon" when _opt.ShowPitchLadder && _opt.ShowHorizon && c.AttAlpha > 0.05:
+            case "horizon" when _opt.ShowPitchLadder && _opt.ShowHorizon && c.AttAlpha > 0.05 && !_opt.UseEngineAttitude:
                 AddHorizon(prims, c.Horizon, c.Cx, c.CyLadder, c.PxDeg, c.Line, c.AttAlpha);
                 break;
-            case "bankScale" when _opt.ShowBankScale && c.AttAlpha > 0.05:
+            case "bankScale" when _opt.ShowBankScale && c.AttAlpha > 0.05 && !_opt.UseEngineBankScale:
                 AddBankScale(prims, c.Bank, c.Cx, c.Cy, c.PxDeg, c.Line, c.FontSmall, c.AttAlpha);
                 break;
-            case "heading" when _opt.ShowHeadingTape:
+            case "heading" when _opt.ShowHeadingTape && !_opt.UseEngineHeading:
                 AddHeadingTape(prims, c.Snapshot, c.Cx, c.Cy, c.PxDeg, c.Line, c.Font, c.FontSmall);
                 break;
-            case "speedTape" when _opt.ShowSpeedTape:
+            case "speedTape" when _opt.ShowSpeedTape && !_opt.UseEngineTapes:
                 AddSpeedTape(prims, c.Snapshot, c.Cx, c.Cy, c.PxDeg, c.Line, c.Font, c.FontSmall);
                 break;
-            case "altTape" when _opt.ShowAltTape:
+            case "altTape" when _opt.ShowAltTape && !_opt.UseEngineTapes:
                 AddAltTape(prims, c.Snapshot, c.Cx, c.Cy, c.PxDeg, c.Line, c.Font, c.FontSmall);
                 break;
-            case "fpm" when _opt.ShowFpm:
+            case "fpm" when _opt.ShowFpm && !_opt.UseEngineFpm:
                 AddFpm(prims, c.Snapshot, c.Cx, c.Cy, c.PxDeg, c.Line);
                 break;
-            case "dataBlock" when _opt.ShowDataBlock:
+            case "dataBlock" when _opt.ShowDataBlock && !_opt.UseEngineData:
                 AddDataBlock(prims, c.Snapshot, c.Cx, c.Cy, c.PxDeg, c.Font);
                 break;
-            case "navFriendly":
+            case "navFriendly" when !_opt.UseEngineNavigation:
                 AddNavFriendly(prims, c.Cx, c.Cy, c.PxDeg, c.Font, c.FontSmall);
                 break;
             case "navEnemy":
                 AddNavEnemy(prims, c.Cx, c.Cy, c.PxDeg, c.Font, c.FontSmall);
                 break;
-            case "navUnits":
+            case "navUnits" when !_opt.UseEngineNavigation:
                 AddNavUnits(prims, c.Cx, c.Cy, c.PxDeg, c.FontSmall);
                 break;
-            case "edgeReturn":
+            case "edgeReturn" when !_opt.UseEngineNavigation:
                 AddEdgeReturn(prims, c.Cx, c.Cy, c.PxDeg, c.Font);
                 break;
-            case "bottomAlerts":
+            case "bottomAlerts" when !_opt.UseEngineStatus:
                 AddGearFlaps(prims, c.Cx, c.Cy, c.PxDeg, c.Font);
                 AddConfigDebug(prims, c.Cx, c.Cy, c.PxDeg, c.FontSmall);
                 AddTerrainAlerts(prims, c.Cx, c.Cy, c.PxDeg, c.Font);
                 AddNotice(prims, c.Cx, c.Cy, c.PxDeg, c.Font);
                 break;
-            case "speedAlerts":
+            case "speedAlerts" when !_opt.UseEngineAlerts:
                 AddOverspeedAlert(prims, c.Cx, c.Cy, c.PxDeg, c.Font);
                 AddStallAlert(prims, c.Cx, c.Cy, c.PxDeg, c.Font);
                 break;
@@ -948,17 +1267,24 @@ public sealed class HudGeometry
 
         if (_opt.OnlyAlerts)
         {
-            TagLastText("bottomAlerts", "gearFlaps", () => AddGearFlaps(prims, cx, cy, pxDeg, font));
-            TagLastText("bottomAlerts", "terrain", () => AddTerrainAlerts(prims, cx, cy, pxDeg, font));
-            TagLastText("speedAlerts", "text", () => AddStallAlert(prims, cx, cy, pxDeg, font));
-            TagLastText("speedAlerts", "text", () => AddOverspeedAlert(prims, cx, cy, pxDeg, font));
-            TagLastText("bottomAlerts", "notice", () => AddNotice(prims, cx, cy, pxDeg, font));
+            if (!_opt.UseEngineStatus)
+            {
+                TagLastText("bottomAlerts", "gearFlaps", () => AddGearFlaps(prims, cx, cy, pxDeg, font));
+                TagLastText("bottomAlerts", "terrain", () => AddTerrainAlerts(prims, cx, cy, pxDeg, font));
+                TagLastText("bottomAlerts", "notice", () => AddNotice(prims, cx, cy, pxDeg, font));
+            }
+            if (!_opt.UseEngineAlerts)
+            {
+                TagLastText("speedAlerts", "text", () => AddStallAlert(prims, cx, cy, pxDeg, font));
+                TagLastText("speedAlerts", "text", () => AddOverspeedAlert(prims, cx, cy, pxDeg, font));
+            }
             return prims;
         }
 
         if (_opt.OnlyConfigBoxes)
         {
-            TagLastText("bottomAlerts", "gearFlaps", () => AddGearFlaps(prims, cx, cy, pxDeg, font));
+            if (!_opt.UseEngineStatus)
+                TagLastText("bottomAlerts", "gearFlaps", () => AddGearFlaps(prims, cx, cy, pxDeg, font));
             return prims;
         }
 
@@ -973,11 +1299,20 @@ public sealed class HudGeometry
             double fcy = cy + lay.FormationOffsetY * pxDeg;
             double ffont = font * lay.FormationScale;
             double ffontSmall = fontSmall * lay.FormationScale;
-            if (_opt.ShowHeadingTape) Tag("heading", () => AddHeadingTape(prims, s, cx, cy, pxDeg, line, font, fontSmall));
-            if (_opt.ShowFpm) Tag("fpm", () => AddFpm(prims, s, cx, cy, pxDeg, line));
-            Tag("bottomAlerts", () => AddFormationAssist(prims, s, cx, fcy, pxDeg, line, ffontSmall));
-            Tag("bottomAlerts", () => AddFormationGuidance(prims, s, cx, fcy, pxDeg, ffont, ffontSmall));
-            Tag("bottomAlerts", () => AddFormationReadout(prims, s, cx, fcy, pxDeg, line, ffont, ffontSmall));
+            if (_opt.ShowHeadingTape && !_opt.UseEngineHeading)
+                Tag("heading", () => AddHeadingTape(prims, s, cx, cy, pxDeg, line, font, fontSmall));
+            if (_opt.ShowFpm && !_opt.UseEngineFpm)
+                Tag("fpm", () => AddFpm(prims, s, cx, cy, pxDeg, line));
+            if (!_opt.UseEngineFormation)
+                Tag("bottomAlerts", () => AddFormationAssist(prims, s, cx, fcy, pxDeg, line, ffontSmall));
+            var engineWingman = _opt.UseEngineFormation
+                && (_opt.Guide is not null || _opt.LeadStatusMain.Length > 0);
+            if (engineWingman && _opt.Guide is { } wg) _opt.FormationTargetKmh = wg.CurrentKmh + wg.DeltaKmh;
+            if (!engineWingman)
+                Tag("bottomAlerts", () => AddFormationGuidance(prims, s, cx, fcy, pxDeg, ffont, ffontSmall));
+            // Formation-only readout: skip the old tapes when the engine tape path owns them.
+            if (!_opt.UseEngineTapes)
+                Tag("bottomAlerts", () => AddFormationReadout(prims, s, cx, fcy, pxDeg, line, ffont, ffontSmall));
             TagLastText("bottomAlerts", "terrain", () => AddTerrainAlerts(prims, cx, cy, pxDeg, font));
             TagLastText("speedAlerts", "text", () => AddOverspeedAlert(prims, cx, cy, pxDeg, font));
             TagLastText("speedAlerts", "text", () => AddStallAlert(prims, cx, cy, pxDeg, font));
@@ -1022,7 +1357,7 @@ public sealed class HudGeometry
                          .OrderBy(p => p.Value).Select(p => p.Key))
                 Tag(id, () => DrawModule(id, prims, drawContext));
         }
-        if (_opt.FormationAssist)
+        if (_opt.FormationAssist && !_opt.UseEngineFormation)
             Tag("bottomAlerts", () => AddFormationAssist(prims, s, cx, cy, pxDeg, line, fontSmall));
         if (_opt.ShowSourceLabel)
             Tag("sourceLabel", () => AddSourceLabel(prims, att, cx, cy, pxDeg, font));
@@ -1118,7 +1453,7 @@ public sealed class HudGeometry
         {
             if (!module.Slots.TryGetValue(slot, out var def)
                 || string.IsNullOrWhiteSpace(def.Expression)) return fallback;
-            try { return WtHud.Customization.HudExpression.CompileCached(def.Expression).Evaluate(ctx).AsNumber(); }
+            try { return WtHud.Customization.HudExpression.CompileCached(def.Expression, ctx.Variables?.Keys).Evaluate(ctx).AsNumber(); }
             catch (WtHud.Customization.HudExpressionException) { return fallback; }
         }
 
@@ -1152,17 +1487,25 @@ public sealed class HudGeometry
         double theta = -att.BankDeg * _cal.RollCoupling * Deg2Rad;
         double cos = Math.Cos(theta), sin = Math.Sin(theta);
         var col = Fade(_opt.Color, alpha);
-        double gap = LadderGapDeg * pxDeg;
-        double hook = LadderHookDeg * pxDeg;
-        double labelGap = LadderLabelGapDeg * pxDeg;
+        double bracketScale = Math.Max(0.05, ModuleParam("pitchLadder", "bracketScale", 1.0));
+        double gapScale = Math.Max(0.05, ModuleParam("pitchLadder", "gapScale", 1.0));
+        double labelGapScale = Math.Max(0.05, ModuleParam("pitchLadder", "labelGapScale", 1.0));
+        double hookScale = Math.Max(0.05, ModuleParam("pitchLadder", "hookScale", 1.0));
+        double labelFont = font * Math.Max(0.2, ModuleParam("pitchLadder", "labelFontScale", 1.0));
+        double maxRung = Math.Max(1, ModuleParam("pitchLadder", "maxRungDeg", 90));
+        double rungClip = Math.Max(1, ModuleParam("pitchLadder", "rungClipDeg", 7.0));
+        double gap = LadderGapDeg * pxDeg * gapScale;
+        double hook = LadderHookDeg * pxDeg * hookScale;
+        double labelGap = LadderLabelGapDeg * pxDeg * labelGapScale;
 
         for (double p = -90; p <= 90; p += stepDeg)
         {
             if (p == 0) continue;
+            if (Math.Abs(p) > maxRung + 0.001) continue;
             double dy = (att.PitchDeg - p) * pxDeg;
-            if (Math.Abs(dy) > 7.0 * pxDeg) continue;
+            if (Math.Abs(dy) > rungClip * pxDeg) continue;
 
-            double half = (Math.Abs(p) <= 10 ? LadderWideHalfDeg : LadderNarrowHalfDeg) * pxDeg;
+            double half = (Math.Abs(p) <= 10 ? LadderWideHalfDeg : LadderNarrowHalfDeg) * pxDeg * bracketScale;
             bool dashed = p < 0;
             AddRotatedSegment(prims, cx, cy, -half, dy, -gap, dy, cos, sin, line, col, dashed);
             AddRotatedSegment(prims, cx, cy, gap, dy, half, dy, cos, sin, line, col, dashed);
@@ -1173,8 +1516,8 @@ public sealed class HudGeometry
             AddRotatedSegment(prims, cx, cy, -half, dy, -half, dy + tickDir * hook, cos, sin, line, col, dashed);
 
             double lx = half + labelGap;
-            AddRotatedText(prims, cx, cy, lx, dy, p.ToString("0.#"), font, HudAlign.Left, cos, sin, Fade(_opt.Color, alpha * 0.95));
-            AddRotatedText(prims, cx, cy, -lx, dy, p.ToString("0.#"), font, HudAlign.Right, cos, sin, Fade(_opt.Color, alpha * 0.95));
+            AddRotatedText(prims, cx, cy, lx, dy, p.ToString("0.#"), labelFont, HudAlign.Left, cos, sin, Fade(_opt.Color, alpha * 0.95));
+            AddRotatedText(prims, cx, cy, -lx, dy, p.ToString("0.#"), labelFont, HudAlign.Right, cos, sin, Fade(_opt.Color, alpha * 0.95));
         }
 
         // 机头基准短线：固定在俯仰梯锚点高度、不随坡度旋转。梯子移动时，这两段线对准的刻度
@@ -1206,12 +1549,93 @@ public sealed class HudGeometry
         // screen instead of sitting near the boresight.
         double cy = cyIn - _bankCenterUpPx;
         double r = _bankRadiusDeg * pxDeg;
-        int bankSpan = (int)Math.Round(ModuleParam("bankScale", "tickSpanDeg", 60.0));
-        for (int a = -bankSpan; a <= bankSpan; a += 10)
+        double tickSpan = Math.Max(1, ModuleParam("bankScale", "tickSpanDeg", 60.0));
+        double tickEvery = Math.Max(1, ModuleParam("bankScale", "tickEveryDeg", 10.0));
+        double labelEvery = Math.Max(tickEvery, ModuleParam("bankScale", "labelEveryDeg", 30.0));
+        double tickLenScale = Math.Max(0.05, ModuleParam("bankScale", "tickLenScale", 1.0));
+        double labelGapDeg = Math.Max(0, ModuleParam("bankScale", "labelGapDeg", 1.2));
+        double labelFont = font * Math.Max(0.2, ModuleParam("bankScale", "labelFontScale", 1.0));
+        double showPointer = ModuleParam("bankScale", "showPointer", 1.0);
+        double showReadout = ModuleParam("bankScale", "showReadout", 1.0);
+        // Rotating roll scale: the ticks/labels turn with the aircraft while a fixed index
+        // (e.g. a W/waterline glyph at the top) marks the current bank.
+        double rotateWithBank = ModuleParam("bankScale", "rotateWithBank", 0.0);
+        double linear = ModuleParam("bankScale", "linear", 0.0);
+        double horizontalScale = Math.Max(0.05, ModuleParam("bankScale", "horizontalScale", 1.0));
+        double scaleRotation = rotateWithBank > 0.5 ? att.BankDeg : 0.0;
+        // When the scale rotates, keep the pointer fixed at the top as the index.
+        double pointerAngle = rotateWithBank > 0.5
+            ? 0.0
+            : Math.Clamp(att.BankDeg, -tickSpan, tickSpan);
+
+        if (linear > 0.5)
         {
-            double ang = (-90 + a) * Deg2Rad;
-            bool major = a == 0 || Math.Abs(a) == 30 || Math.Abs(a) == 60;
-            double len = (major ? 1.0 : 0.55) * pxDeg;
+            // Linear roll scale: a horizontal bar of ticks/labels that slides with bank.
+            // Useful with a fixed index glyph (e.g. a W/waterline) below it.
+            for (double a = -tickSpan; a <= tickSpan + 1e-9; a += tickEvery)
+            {
+                double x = cx + (a - scaleRotation) * pxDeg * horizontalScale;
+                bool labeled = Math.Abs(a % labelEvery) < 0.01;
+                bool major = a == 0 || labeled;
+                double len = (major ? 1.15 : 0.70) * pxDeg * tickLenScale;
+                prims.Add(new HudPrim
+                {
+                    Kind = HudPrimKind.Line,
+                    Width = line,
+                    Color = Fade(_opt.Color, alpha * (major ? 1.0 : 0.65)),
+                    Points = { (x, cy - len / 2), (x, cy + len / 2) },
+                });
+                if (labeled && Math.Abs(a) > 0.001)
+                {
+                    prims.Add(new HudPrim
+                    {
+                        Kind = HudPrimKind.Text,
+                        Text = Math.Abs(a).ToString("0"),
+                        Align = HudAlign.Center,
+                        FontSize = labelFont,
+                        Color = Fade(_opt.Color, alpha * 0.8),
+                        Points = { (x, cy) },
+                    });
+                }
+            }
+            if (showPointer > 0.5)
+            {
+                double tri = 0.8 * pxDeg;
+                prims.Add(new HudPrim
+                {
+                    Kind = HudPrimKind.Polyline,
+                    Width = line,
+                    Color = Fade(_opt.WarnColor, alpha),
+                    Points =
+                    {
+                        (cx, cy + tri * 1.6),
+                        (cx - tri, cy + tri * 0.4),
+                        (cx + tri, cy + tri * 0.4),
+                        (cx, cy + tri * 1.6),
+                    },
+                });
+                if (showReadout > 0.5)
+                {
+                    prims.Add(new HudPrim
+                    {
+                        Kind = HudPrimKind.Text,
+                        Text = Math.Round(Math.Abs(att.BankDeg)).ToString("0"),
+                        Align = HudAlign.Center,
+                        FontSize = font * 0.78,
+                        Color = Fade(_opt.WarnColor, alpha),
+                        Points = { (cx, cy + tri * 2.8) },
+                    });
+                }
+            }
+            return;
+        }
+
+        for (double a = -tickSpan; a <= tickSpan + 1e-9; a += tickEvery)
+        {
+            double ang = (-90 + a - scaleRotation) * Deg2Rad;
+            bool labeled = Math.Abs(a % labelEvery) < 0.01;
+            bool major = a == 0 || labeled;
+            double len = (major ? 1.0 : 0.55) * pxDeg * tickLenScale;
             prims.Add(new HudPrim
             {
                 Kind = HudPrimKind.Line,
@@ -1223,23 +1647,25 @@ public sealed class HudGeometry
                     (cx + Math.Cos(ang) * (r + len), cy + Math.Sin(ang) * (r + len)),
                 },
             });
-            if (major && a != 0)
+            if (labeled && Math.Abs(a) > 0.001)
             {
-                double tr = r + len + 1.2 * pxDeg;
+                double tr = r + len + labelGapDeg * pxDeg;
                 prims.Add(new HudPrim
                 {
                     Kind = HudPrimKind.Text,
-                    Text = Math.Abs(a).ToString(),
+                    Text = Math.Abs(a).ToString("0"),
                     Align = HudAlign.Center,
-                    FontSize = font,
+                    FontSize = labelFont,
                     Color = Fade(_opt.Color, alpha * 0.8),
                     Points = { (cx + Math.Cos(ang) * tr, cy + Math.Sin(ang) * tr) },
                 });
             }
         }
 
+        if (showPointer <= 0.5) return;
+
         // current bank pointer
-        double pa = (-90 + Math.Clamp(att.BankDeg, -60, 60)) * Deg2Rad;   // clamped bank pointer (as before)
+        double pa = (-90 + pointerAngle) * Deg2Rad;
         double tipR = r - 1.6 * pxDeg;
         double baseR = r - 3.9 * pxDeg;
         double hw = 0.9 * pxDeg;
@@ -1253,6 +1679,8 @@ public sealed class HudGeometry
             Color = Fade(_opt.WarnColor, alpha),
             Points = { (tx, ty), (bx + px, by + py), (bx - px, by - py), (tx, ty) },
         });
+
+        if (showReadout <= 0.5) return;
 
         // Bank pointer interior: full roll magnitude on top, upright/inverted sign underneath.
         // "+" = belly down (normal), "-" = belly up (inverted).
@@ -2309,17 +2737,24 @@ public sealed class HudGeometry
         double y = cy - (_headingOffsetDeg + lay.HeadingOffsetY) * pxDeg;
         double span = ModuleParam("heading", "spanDeg", HeadingHalfSpanDeg) * pxDeg;
         double pxPer10Deg = ModuleParam("heading", "pixelsPer10Deg", 2.4) * pxDeg;
+        double labelEvery = Math.Max(1, ModuleParam("heading", "labelEveryDeg", 30));
+        double tickEvery = Math.Max(1, ModuleParam("heading", "tickEveryDeg", 10));
+        double showValue = ModuleParam("heading", "showValue", 1);
+        double valueTens = ModuleParam("heading", "valueTens", 0);
+        double showCurrent = ModuleParam("heading", "showCurrentMark", 1);
+        double labelFont = fontSmall * Math.Max(0.2, ModuleParam("heading", "labelFontScale", 1));
         var col = _opt.Color;
 
         prims.Add(new HudPrim { Kind = HudPrimKind.Line, Width = line, Color = col, Points = { (cx - span, y), (cx + span, y) } });
 
         double hdg = s.HeadingDeg;
-        double first = Math.Ceiling((hdg - HeadingHalfSpanDeg * 10 / 2.4) / 10) * 10;
-        for (double d = first; d <= hdg + HeadingHalfSpanDeg * 10 / 2.4; d += 10)
+        double rangeDeg = span / Math.Max(0.001, pxPer10Deg / 10.0);
+        double first = Math.Ceiling((hdg - rangeDeg) / tickEvery) * tickEvery;
+        for (double d = first; d <= hdg + rangeDeg; d += tickEvery)
         {
             double x = cx + (d - hdg) * pxPer10Deg / 10.0;
             if (Math.Abs(x - cx) > span) continue;
-            bool major = Math.Abs(d % 30) < 0.01;
+            bool major = Math.Abs(d % labelEvery) < 0.01;
             prims.Add(new HudPrim
             {
                 Kind = HudPrimKind.Line, Width = line, Color = Fade(col, 0.8),
@@ -2328,32 +2763,44 @@ public sealed class HudGeometry
             if (major)
             {
                 int label = ((int)Math.Round(d) % 360 + 360) % 360;
+                // 2-digit heading labels (e.g. every 10 deg) wrap 360 to "36", not "00".
+                var labelText = (label / 10).ToString("00");
+                if (label == 0 && Math.Abs(d) > 0.5 && labelEvery < 29.9) labelText = "36";
                 prims.Add(new HudPrim
                 {
-                    Kind = HudPrimKind.Text, Text = (label / 10).ToString("00"),
-                    Align = HudAlign.Center, FontSize = fontSmall, Color = Fade(col, 0.8),
+                    Kind = HudPrimKind.Text, Text = labelText,
+                    Align = HudAlign.Center, FontSize = labelFont, Color = Fade(col, 0.8),
                     Points = { (x, y - 0.9 * pxDeg) },
                 });
             }
         }
 
-        prims.Add(new HudPrim
+        if (showCurrent > 0.5)
         {
-            Kind = HudPrimKind.Polyline, Width = line, Color = col, SlotId = "currentMark",
-            Points =
+            prims.Add(new HudPrim
             {
-                (cx - 0.7 * pxDeg, y + 1.6 * pxDeg),
-                (cx, y + 0.35 * pxDeg),
-                (cx + 0.7 * pxDeg, y + 1.6 * pxDeg),
-            },
-        });
-        prims.Add(new HudPrim
+                Kind = HudPrimKind.Polyline, Width = line, Color = col, SlotId = "currentMark",
+                Points =
+                {
+                    (cx - 0.7 * pxDeg, y + 1.6 * pxDeg),
+                    (cx, y + 0.35 * pxDeg),
+                    (cx + 0.7 * pxDeg, y + 1.6 * pxDeg),
+                },
+            });
+        }
+        if (showValue > 0.5)
         {
-            Kind = HudPrimKind.Text, Text = ((int)Math.Round(hdg) % 360).ToString("000"),
-            SlotId = "value",
-            Align = HudAlign.Center, FontSize = font, Color = col,
-            Points = { (cx, y + 2.3 * pxDeg) },
-        });
+            prims.Add(new HudPrim
+            {
+                Kind = HudPrimKind.Text,
+                Text = valueTens > 0.5
+                    ? (((int)Math.Round(hdg / 10) % 36 + 36) % 36).ToString("00")
+                    : ((int)Math.Round(hdg) % 360).ToString("000"),
+                SlotId = "value",
+                Align = HudAlign.Center, FontSize = font, Color = col,
+                Points = { (cx, y + 2.3 * pxDeg) },
+            });
+        }
 
         // ---- 目标航向：琥珀色三角（绿色三角 = 我现在朝哪，琥珀 = 系统希望我朝哪）----
         // 画在带上方、标签下方那一窄条：不压刻度数字，也不会和当前航向三角混在一起。
@@ -2851,27 +3298,6 @@ public sealed class HudGeometry
         _ = pxDeg;
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 

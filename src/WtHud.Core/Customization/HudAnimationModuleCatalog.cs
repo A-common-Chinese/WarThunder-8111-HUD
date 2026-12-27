@@ -34,11 +34,24 @@ public static class HudAnimationModuleCatalog
                 new("aimOffsetDeg", "瞄准高度", 19.5),
                 new("spanDeg", "半宽", 6.0),
                 new("pixelsPer10Deg", "每 10° 像素", 2.4),
+                new("labelEveryDeg", "数字间隔（度）", 30.0),
+                new("tickEveryDeg", "刻度间隔（度）", 10.0),
+                new("showValue", "显示中央数值（1/0）", 1.0),
+                new("valueTens", "中央数值取十位（1/0）", 0.0),
+                new("showCurrentMark", "显示当前航向三角（1/0）", 1.0),
+                new("labelFontScale", "标签字号倍率", 1.0),
             ],
             ["pitchLadder"] =
             [
                 new("rungStepDeg", "梯级间隔", 5.0),
                 new("aimDropDeg", "瞄准下压", 5.0),
+                new("bracketScale", "括号宽度倍率", 1.0),
+                new("gapScale", "中央间隙倍率", 1.0),
+                new("labelGapScale", "标签间距倍率", 1.0),
+                new("hookScale", "端钩长度倍率", 1.0),
+                new("labelFontScale", "标签字号倍率", 1.0),
+                new("maxRungDeg", "最高梯级（度）", 90.0),
+                new("rungClipDeg", "梯级纵向裁剪（度）", 7.0),
             ],
             ["bankScale"] =
             [
@@ -46,6 +59,16 @@ public static class HudAnimationModuleCatalog
                 new("aimRadiusDeg", "瞄准半径", 17.2),
                 new("tickSpanDeg", "刻度范围", 60.0),
                 new("aimCenterUpDeg", "瞄准上移", 0.5),
+                new("tickEveryDeg", "刻度间隔（度）", 10.0),
+                new("labelEveryDeg", "数字间隔（度）", 30.0),
+                new("tickLenScale", "刻度长度倍率", 1.0),
+                new("labelGapDeg", "标签间距（度）", 1.2),
+                new("labelFontScale", "标签字号倍率", 1.0),
+                new("showPointer", "显示当前滚转指针（1/0）", 1.0),
+                new("showReadout", "显示滚转读数（1/0）", 1.0),
+                new("rotateWithBank", "随滚转旋转刻度盘（1/0）", 0.0),
+                new("linear", "线性滚转刻度（1=线性 / 0=弧形）", 0.0),
+                new("horizontalScale", "线性刻度横向倍率", 1.0),
             ],
         };
 

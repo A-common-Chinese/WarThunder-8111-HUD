@@ -18,3 +18,11 @@ with this program.  If not, see <https://www.gnu.org/licenses/>.
 War Thunder is a trademark of Gaijin Entertainment. This project is not
 affiliated with, endorsed by, or sponsored by Gaijin Entertainment.
 
+
+
+---
+
+The Windows installer distribution bundles the official Microsoft .NET 8 Desktop Runtime
+installer (8.0.34, x64) from Microsoft Corporation, redistributed under the MIT License
+(https://github.com/dotnet/runtime/blob/main/LICENSE.TXT). The portable distribution includes
+the .NET 8 runtime files for Windows Desktop under the same license.

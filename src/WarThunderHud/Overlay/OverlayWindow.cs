@@ -90,20 +90,10 @@ public sealed class OverlayWindow : IDisposable
         if (_hwnd == IntPtr.Zero)
             throw new InvalidOperationException("CreateWindowEx failed: " + Marshal.GetLastWin32Error());
 
-        NativeMethods.RegisterHotKey(_hwnd, 1, NativeMethods.MOD_NOREPEAT, NativeMethods.VK_F10);
-        NativeMethods.RegisterHotKey(_hwnd, 2, NativeMethods.MOD_NOREPEAT, NativeMethods.VK_F9);
-        NativeMethods.RegisterHotKey(_hwnd, 3, NativeMethods.MOD_NOREPEAT, NativeMethods.VK_F11);
-        NativeMethods.RegisterHotKey(_hwnd, 4, NativeMethods.MOD_CONTROL | NativeMethods.MOD_ALT | NativeMethods.MOD_NOREPEAT, NativeMethods.VK_UP);
-        NativeMethods.RegisterHotKey(_hwnd, 5, NativeMethods.MOD_CONTROL | NativeMethods.MOD_ALT | NativeMethods.MOD_NOREPEAT, NativeMethods.VK_DOWN);
-        NativeMethods.RegisterHotKey(_hwnd, 6, NativeMethods.MOD_NOREPEAT, NativeMethods.VK_F7);
-        NativeMethods.RegisterHotKey(_hwnd, 7, NativeMethods.MOD_NOREPEAT, NativeMethods.VK_F8);
-        NativeMethods.RegisterHotKey(_hwnd, 8, NativeMethods.MOD_CONTROL | NativeMethods.MOD_ALT | NativeMethods.MOD_NOREPEAT, NativeMethods.VK_PRIOR);
-        NativeMethods.RegisterHotKey(_hwnd, 9, NativeMethods.MOD_CONTROL | NativeMethods.MOD_ALT | NativeMethods.MOD_NOREPEAT, NativeMethods.VK_NEXT);
-        NativeMethods.RegisterHotKey(_hwnd, 10, NativeMethods.MOD_NOREPEAT, NativeMethods.VK_F12);
-        NativeMethods.RegisterHotKey(_hwnd, 11, NativeMethods.MOD_CONTROL | NativeMethods.MOD_ALT | NativeMethods.MOD_NOREPEAT, NativeMethods.VK_R);
-        NativeMethods.RegisterHotKey(_hwnd, 12, NativeMethods.MOD_NOREPEAT, NativeMethods.VK_F1);
-        // reset key is polled from config instead of RegisterHotKey, so it no longer steals F5 from the game
-        NativeMethods.RegisterHotKey(_hwnd, 14, NativeMethods.MOD_CONTROL | NativeMethods.MOD_ALT | NativeMethods.MOD_NOREPEAT, NativeMethods.VK_H);
+        // All hotkey registration is centralized in ApplyHotkeys(cfg), which runs right after
+        // construction. Do not pre-register fixed/default keys here: the old Ctrl+Alt+Up/Down/
+        // PgUp/PgDn and Ctrl+Alt+R grabs leaked until ApplyHotkeys ran, and defaults duplicated
+        // the config-driven registration.
 
         NativeMethods.ShowWindow(_hwnd, NativeMethods.SW_SHOWNOACTIVATE);
         NativeMethods.SetWindowPos(_hwnd, (IntPtr)NativeMethods.HWND_TOPMOST, originX, originY, width, height,
@@ -131,8 +121,10 @@ public sealed class OverlayWindow : IDisposable
     public int CursorHoleHalfPx { get; private set; } = 70;
 
     /// <summary>
-    /// (Re)registers every configurable HUD hotkey from the config. Movement, FOV and roll
-    /// coupling stay fixed on their own combinations.
+    /// (Re)registers the configurable HUD hotkeys that are bound to keyboard keys.  Empty
+    /// bindings and mouse buttons are skipped: the input thread handles those passively
+    /// (the game keeps receiving the click).  Movement/FOV are ordinary polled bindings now;
+    /// the old fixed combos and Ctrl+Alt+R were removed.
     /// Returns the number of configurable hotkeys that failed to register (0 = all OK).
     /// Must be called on the thread that created the window: UnregisterHotKey/RegisterHotKey
     /// are thread-affine, otherwise every re-registration fails with "already in use".
@@ -140,11 +132,13 @@ public sealed class OverlayWindow : IDisposable
     public int ApplyHotkeys(HudConfig cfg)
     {
         int failed = 0;
-        for (int id = 1; id <= 14; id++) NativeMethods.UnregisterHotKey(_hwnd, id);
+        for (int id = 1; id <= 15; id++) NativeMethods.UnregisterHotKey(_hwnd, id);
 
         void Bind(int id, string text, uint fallbackVk, string fallbackName, uint forcedMods = 0)
         {
             var b = WtHud.Input.KeyBinding.Parse(text, fallbackVk, fallbackName);
+            if (b.VirtualKey == 0) return;          // 清空 = 不注册，也不报失败
+            if (b.IsMouse) return;                  // 鼠标绑定由输入线程被动轮询
             uint mods = forcedMods | NativeMethods.MOD_NOREPEAT;
             if (b.Ctrl) mods |= NativeMethods.MOD_CONTROL_KEY;
             if (b.Shift) mods |= NativeMethods.MOD_SHIFT_KEY;
@@ -163,15 +157,9 @@ public sealed class OverlayWindow : IDisposable
         Bind(7, cfg.BankFlipKey, 0x77, "F8");         // bank flip
         Bind(10, cfg.SaveKey, 0x7B, "CTRL+F12");      // save config (plain F12 is Steam screenshots)
         Bind(12, cfg.SettingsKey, 0x70, "F1");        // settings dialog
-        Bind(14, cfg.CursorHoleKey, 0x48, "H", NativeMethods.MOD_CONTROL_KEY | NativeMethods.MOD_ALT_KEY);
+        // 不再强制附加 Ctrl+Alt：键位允许完全自定义（默认值本身是 CTRL+ALT+H）。
+        Bind(14, cfg.CursorHoleKey, 0x48, "CTRL+ALT+H");
         Bind(15, cfg.FormationTurnAssistKey, 0x54, "CTRL+SHIFT+T");   // 长机转向辅助开关
-
-        // Fixed combinations: layout offset, FOV and roll coupling.
-        NativeMethods.RegisterHotKey(_hwnd, 4, NativeMethods.MOD_CONTROL_KEY | NativeMethods.MOD_ALT_KEY | NativeMethods.MOD_NOREPEAT, NativeMethods.VK_UP);
-        NativeMethods.RegisterHotKey(_hwnd, 5, NativeMethods.MOD_CONTROL_KEY | NativeMethods.MOD_ALT_KEY | NativeMethods.MOD_NOREPEAT, NativeMethods.VK_DOWN);
-        NativeMethods.RegisterHotKey(_hwnd, 8, NativeMethods.MOD_CONTROL_KEY | NativeMethods.MOD_ALT_KEY | NativeMethods.MOD_NOREPEAT, NativeMethods.VK_PRIOR);
-        NativeMethods.RegisterHotKey(_hwnd, 9, NativeMethods.MOD_CONTROL_KEY | NativeMethods.MOD_ALT_KEY | NativeMethods.MOD_NOREPEAT, NativeMethods.VK_NEXT);
-        NativeMethods.RegisterHotKey(_hwnd, 11, NativeMethods.MOD_CONTROL_KEY | NativeMethods.MOD_ALT_KEY | NativeMethods.MOD_NOREPEAT, NativeMethods.VK_R);
         return failed;
     }
 
@@ -507,8 +495,6 @@ public sealed class OverlayWindow : IDisposable
         }
     }
 }
-
-
 
 
 

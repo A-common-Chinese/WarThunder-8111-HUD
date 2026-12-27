@@ -15,6 +15,14 @@ public sealed class HudCustomizationSet
     public required HudThemeFile Theme { get; set; }
     public HudColorFile Color { get; set; } = new();
     public required string BaseDirectory { get; init; }
+    /// <summary>True when the editor loaded a 1.0 layout/modules/color project; saves go to the three new files.</summary>
+    public bool ProjectMode { get; set; }
+    public string? ProjectDirectory { get; set; }
+    /// <summary>1.0 project global HUD scale; 1.0 = design composition.</summary>
+    public double UiScale { get; set; } = 1.0;
+    /// <summary>Layout name/description carried by the editor model (project mode writes them to hud-layout).</summary>
+    public string LayoutName { get; set; } = "";
+    public string LayoutDescription { get; set; } = "";
     public List<string> Warnings { get; } = new();
 
     /// <summary>按当前机型匹配到的配置档 id；没有 profiles 时为 null。</summary>
@@ -52,6 +60,7 @@ public sealed class HudCustomizationSet
     /// <summary>保存三个独立 JSON；返回 null = 成功，否则是中文错误。</summary>
     public string? SaveAll()
     {
+        if (ProjectMode) return WtHud.Engine.HudProjectBridge.SaveFromSet(this);
         var error = SaveLayout();
         if (error is not null) return error;
         error = SaveColor();
@@ -63,6 +72,14 @@ public sealed class HudCustomizationSet
     {
         try
         {
+            if (ProjectMode)
+            {
+                var dir = string.IsNullOrWhiteSpace(ProjectDirectory) ? BaseDirectory : ProjectDirectory!;
+                var project = WtHud.Engine.HudProjectBridge.ProjectFromSet(this);
+                WtHud.Engine.HudProjectStore.SaveLayoutFile(
+                    Path.Combine(dir, WtHud.Engine.HudProjectFiles.LayoutFileName), project.Layout);
+                return null;
+            }
             var errors = HudLayoutValidator.Validate(Layout);
             if (errors.Count > 0) return "配置校验失败：\n" + string.Join("\n", errors);
             var clone = JsonSerializer.Deserialize<HudLayoutFile>(
@@ -83,6 +100,14 @@ public sealed class HudCustomizationSet
     {
         try
         {
+            if (ProjectMode)
+            {
+                var dir = string.IsNullOrWhiteSpace(ProjectDirectory) ? BaseDirectory : ProjectDirectory!;
+                var project = WtHud.Engine.HudProjectBridge.ProjectFromSet(this);
+                WtHud.Engine.HudProjectStore.SaveColorFile(
+                    Path.Combine(dir, WtHud.Engine.HudProjectFiles.ColorFileName), project.Color);
+                return null;
+            }
             Color.Themes = Theme.Themes;
             Color.Overrides = HudColorOverrides.Extract(Layout);
             WriteAtomic(ColorPath, JsonSerializer.Serialize(Color, HudCustomizationLoader.JsonOptions));
@@ -98,6 +123,14 @@ public sealed class HudCustomizationSet
     {
         try
         {
+            if (ProjectMode)
+            {
+                var dir = string.IsNullOrWhiteSpace(ProjectDirectory) ? BaseDirectory : ProjectDirectory!;
+                var project = WtHud.Engine.HudProjectBridge.ProjectFromSet(this);
+                WtHud.Engine.HudProjectStore.SaveModulesFile(
+                    Path.Combine(dir, WtHud.Engine.HudProjectFiles.ModulesFileName), project.Modules);
+                return null;
+            }
             WriteAtomic(TextPath, JsonSerializer.Serialize(Text, HudCustomizationLoader.JsonOptions));
             return null;
         }

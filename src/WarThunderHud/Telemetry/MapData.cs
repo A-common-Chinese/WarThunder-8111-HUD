@@ -45,6 +45,14 @@ public sealed class MapData : IDisposable
     /// <summary>Airfields on this map (friendly + enemy), static positions.</summary>
     public List<MapPoint> Airfields { get; private set; } = new();
 
+    /// <summary>
+    /// Current Point of Interest (POI / CCRP / GNSS aiming point) normalised map coordinates,
+    /// read from the whitelisted <c>type == "point_of_interest"</c> object.  Null when the map
+    /// has no POI (or the payload is empty).  8111 exposes only the currently-linked POI —
+    /// multiple aiming points are not listed separately — and no altitude is provided.
+    /// </summary>
+    public (double X, double Y)? PointOfInterest { get; private set; }
+
     /// <summary>Spotted ground units: position, icon class (SPAA/IFV/tank) and friend flag.</summary>
     public List<(double X, double Y, string Icon, bool Friendly)> GroundUnits { get; private set; } = new();
 
@@ -159,6 +167,7 @@ public sealed class MapData : IDisposable
             //   宁可让上层看到"没有位置"，也不要让它用错的位置 —— 前者只是没有圈，
             //   后者是圈指向错误的方向，更难发现。
             Self = null;
+            PointOfInterest = null;
             Friendlies.Clear();
             FriendlyTotal = 0;
             Airfields.Clear();
@@ -169,6 +178,7 @@ public sealed class MapData : IDisposable
         if (doc.RootElement.ValueKind != JsonValueKind.Array) return;
 
         (double, double)? self = null;
+        (double, double)? poi = null;
         int aircraftCount = 0;
         FriendlyTotal = 0;
         var units = new List<(double X, double Y, string Icon, bool Friendly)>();
@@ -217,6 +227,14 @@ public sealed class MapData : IDisposable
                 continue;
             }
 
+            // 当前 POI（火控/CCRP/GNSS 瞄准点）：只有 type 命中才认，颜色是红的但同敌机同色，
+            // 不能按颜色分类；多个瞄准点 8111 不单独列出，只给当前 POI。
+            if (type == PoiMarkers.ObjectType)
+            {
+                if (PoiMarkers.TryRead(e, out var marker)) poi = (marker.X, marker.Y);
+                continue;
+            }
+
             if (type != "airfield") continue;   // everything else (enemy units!) is ignored
 
             // Runways come as a segment sx,sy -> ex,ey: use the midpoint and its orientation.
@@ -240,11 +258,15 @@ public sealed class MapData : IDisposable
         // The API occasionally returns an empty body for a frame or two (scene load, map redraw).
         // Keep the previous airfield table briefly so the navigation readout does not flicker out.
         if (fields.Count == 0 && Airfields.Count > 0 && (DateTime.UtcNow - _lastGoodMap).TotalSeconds < 5.0)
+        {
+            PointOfInterest = poi;
             return;
+        }
 
         if (fields.Count > 0) _lastGoodMap = DateTime.UtcNow;
 
         Self = self;
+        PointOfInterest = poi;
         Friendlies = friendlies;
         GroundUnits = units;
         AircraftMarkers = aircraftCount;
@@ -337,7 +359,6 @@ public sealed class MapData : IDisposable
         _cts.Dispose();
     }
 }
-
 
 
 

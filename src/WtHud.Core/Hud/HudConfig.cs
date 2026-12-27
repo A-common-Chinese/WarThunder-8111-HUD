@@ -77,12 +77,21 @@ public sealed class HudConfig
 
     // ---- key bindings (passthrough polling, the game still gets every key) ----
     [JsonPropertyName("viewKey")] public string ViewKey { get; set; } = "V";
+    /// <summary>瞄准布局 · 开关键位：按一下锁存/取消（默认 Z）。</summary>
     [JsonPropertyName("zoomKey")] public string ZoomKey { get; set; } = "Z";
+    /// <summary>瞄准布局 · 长按键位：按住进入瞄准布局，松开恢复（默认鼠标右键）。</summary>
+    [JsonPropertyName("aimHoldKey")] public string AimHoldKey { get; set; } = "MOUSE2";
     [JsonPropertyName("updateCheckOnStartup")] public bool UpdateCheckOnStartup { get; set; } = true;
     [JsonPropertyName("updateChannel")] public string UpdateChannel { get; set; } = "stable";
     [JsonPropertyName("updateSkippedVersion")] public string? UpdateSkippedVersion { get; set; }
+    /// <summary>战术地图 · 开关键位（默认空：按一下锁定打开/再按关闭）。</summary>
+    [JsonPropertyName("mapToggleKey")] public string MapToggleKey { get; set; } = "";
+    /// <summary>战术地图 · 长按键位（默认 M：按住时隐藏 HUD / 显示地图）。</summary>
     [JsonPropertyName("mapKey")] public string MapKey { get; set; } = "M";
+    /// <summary>记分板 · 开关键位（默认 TAB：按一下切换）。</summary>
     [JsonPropertyName("scoreboardKey")] public string ScoreboardKey { get; set; } = "TAB";
+    /// <summary>记分板 · 长按键位（默认空：按住时隐藏 HUD）。</summary>
+    [JsonPropertyName("scoreboardHoldKey")] public string ScoreboardHoldKey { get; set; } = "";
 
     /// <summary>Settings dialog key.</summary>
     [JsonPropertyName("settingsKey")] public string SettingsKey { get; set; } = "F1";
@@ -92,6 +101,8 @@ public sealed class HudConfig
     [JsonPropertyName("bankFlipKey")] public string BankFlipKey { get; set; } = "F8";
     /// <summary>Body-fixed mode key.</summary>
     [JsonPropertyName("bodyFixedKey")] public string BodyFixedKey { get; set; } = "F9";
+    /// <summary>纯机体固连 · 长按键位（默认空：按住强制固连）。</summary>
+    [JsonPropertyName("bodyFixedHoldKey")] public string BodyFixedHoldKey { get; set; } = "";
     /// <summary>Show / hide HUD key.</summary>
     [JsonPropertyName("showKey")] public string ShowKey { get; set; } = "F10";
     /// <summary>Exit key (press twice within 0.7 s).</summary>
@@ -100,6 +111,15 @@ public sealed class HudConfig
     [JsonPropertyName("saveKey")] public string SaveKey { get; set; } = "CTRL+F12";   // plain F12 is taken by Steam screenshots
     /// <summary>Cursor-hole cycle key.</summary>
     [JsonPropertyName("cursorHoleKey")] public string CursorHoleKey { get; set; } = "CTRL+ALT+H";
+
+    /// <summary>HUD 整体上移 0.5°（原固定 Ctrl+Alt+↑）。</summary>
+    [JsonPropertyName("layoutUpKey")] public string LayoutUpKey { get; set; } = "CTRL+ALT+UP";
+    /// <summary>HUD 整体下移 0.5°（原固定 Ctrl+Alt+↓）。</summary>
+    [JsonPropertyName("layoutDownKey")] public string LayoutDownKey { get; set; } = "CTRL+ALT+DOWN";
+    /// <summary>视场角 −1° / 符号放大（原固定 Ctrl+Alt+PgUp）。</summary>
+    [JsonPropertyName("fovNarrowKey")] public string FovNarrowKey { get; set; } = "CTRL+ALT+PGUP";
+    /// <summary>视场角 +1° / 符号缩小（原固定 Ctrl+Alt+PgDn）。</summary>
+    [JsonPropertyName("fovWideKey")] public string FovWideKey { get; set; } = "CTRL+ALT+PGDN";
 
     /// <summary>Custom key: reset every internal hide state (view / map / scoreboard / hold, default F5).</summary>
     [JsonPropertyName("resetKey")] public string ResetKey { get; set; } = "F5";
@@ -167,6 +187,18 @@ public sealed class HudConfig
     /// <summary>导引头快速开关状态（默认开）。关闭后 V 序列里没有导引头，直键也不生效。</summary>
     [JsonPropertyName("seekerViewEnabled")] public bool SeekerViewEnabled { get; set; } = true;
 
+    // ---- 旧经典视角（第三人称 / 座舱 / 机头）开关（全局；新版本游戏可自定义 V 键切换哪些视角）----
+    // 默认全开 = 旧 V 序列 第三人称 → 座舱 → 机头；关掉某个后 WtHud 的 V 循环/直键/自动回退都跳过它。
+
+    /// <summary>启用第三人称视角（默认开）。关闭后 V 循环不包含第三人称。</summary>
+    [JsonPropertyName("viewThirdEnabled")] public bool ViewThirdEnabled { get; set; } = true;
+
+    /// <summary>启用座舱视角（默认开）。关闭后 V 循环不包含座舱。</summary>
+    [JsonPropertyName("viewCockpitEnabled")] public bool ViewCockpitEnabled { get; set; } = true;
+
+    /// <summary>启用机头视角（默认开）。关闭后 V 循环不包含机头。</summary>
+    [JsonPropertyName("viewNoseEnabled")] public bool ViewNoseEnabled { get; set; } = true;
+
     /// <summary>导引头视角直键（.blk: <c>ID_CAMERA_SEEKER</c>），默认不绑定。</summary>
     [JsonPropertyName("seekerViewKey")] public string SeekerViewKey { get; set; } = "";
 
@@ -214,7 +246,7 @@ public sealed class HudConfig
     [JsonPropertyName("friendlySpaaKm")] public double FriendlySpaaKm { get; set; } = 60;
 
     /// <summary>Endurance below this (seconds) blinks the BINGO fuel warning.</summary>
-    [JsonPropertyName("bingoFuelSeconds")] public double BingoFuelSeconds { get; set; } = 180;
+    [JsonPropertyName("bingoFuelSeconds")] public double BingoFuelSeconds { get; set; } = 60;
 
     /// <summary>Sign of the lateral flight-path offset: -1 mirrors the AoS-based marker.</summary>
     [JsonPropertyName("fpmAosSign")] public int FpmAosSign { get; set; } = -1;
@@ -563,7 +595,9 @@ public sealed class HudConfig
         return list;
     }
 
-    /// <summary>Hold the right mouse button to enter the aiming layout.</summary>
+    /// <summary>Legacy 0.x/early-1.0 bool: hold right mouse to enter the aiming layout.
+    /// Migrated once to <see cref="AimHoldKey"/> (true → MOUSE2, false → unbound); runtime now
+    /// reads AimHoldKey only. Kept so old configs/buses can be migrated without losing intent.</summary>
     [JsonPropertyName("aimOnRightMouse")] public bool AimOnRightMouse { get; set; } = true;
 
     /// <summary>
@@ -581,16 +615,31 @@ public sealed class HudConfig
     [JsonPropertyName("cursorHoleOffsetX")] public int CursorHoleOffsetX { get; set; }
     [JsonPropertyName("cursorHoleOffsetY")] public int CursorHoleOffsetY { get; set; }
 
-    [JsonPropertyName("cursorHoleHalfPx")] public int CursorHoleHalfPx { get; set; } = 16;   // 32 px hole: hides the game cursor, keeps the FPM ring visible
+    [JsonPropertyName("cursorHoleHalfPx")] public int CursorHoleHalfPx { get; set; } = 8;   // 16 px hole (rc.4+ default): hides the game cursor, keeps the FPM ring visible
 
-    /// <summary>Mach number above which the speed readout turns red (manual mode).</summary>
+    /// <summary>
+    /// 固定兜底 Mach 阈值（绝对 Mach；旧 airframes.json 的 <c>overspeedMach</c> 语义相同）。
+    /// 预测阈值（MNE - 加速度×t - Δ）由 MNE 推出；两者任一先到就告警。
+    /// </summary>
     [JsonPropertyName("overspeedMach")] public double OverspeedMach { get; set; } = 1.80;
 
-    /// <summary>IAS above which the speed readout turns red (km/h). No Vne in the API.</summary>
+    /// <summary>
+    /// 固定兜底 IAS 阈值（绝对 km/h；旧 airframes.json 的 <c>overspeedIas</c> 语义相同）。
+    /// 预测阈值（VNE - IAS 加速度×t - Δ）由 VNE 推出；两者任一先到就告警。
+    /// </summary>
     [JsonPropertyName("overspeedKmh")] public double OverspeedKmh { get; set; } = 1400;
 
+    /// <summary>预测告警提前量 t（秒，默认 5；0 表示不预测，只按 VNE-Δ 与固定兜底）。</summary>
+    [JsonPropertyName("overspeedLookaheadS")] public double OverspeedLookaheadS { get; set; } = 5.0;
+
+    /// <summary>IAS 安全余量 Δ（km/h，从 VNE 中减去，默认 15）。</summary>
+    [JsonPropertyName("overspeedMarginKmh")] public double OverspeedMarginKmh { get; set; } = 15.0;
+
+    /// <summary>Mach 安全余量 Δ（从 MNE 中减去，默认 0.02）。</summary>
+    [JsonPropertyName("overspeedMarginMach")] public double OverspeedMarginMach { get; set; } = 0.02;
+
     /// <summary>下降率告警阈值（m/s，正值；0 = 用内置默认 40）。机型可单独覆盖。</summary>
-    [JsonPropertyName("sinkRateMs")] public double SinkRateMs { get; set; } = 40;
+    [JsonPropertyName("sinkRateMs")] public double SinkRateMs { get; set; } = 200;
 
     /// <summary>PULL UP 提前量（秒；TTI 小于该值触发；默认 5，0 = 用内置默认）。机型可覆盖。</summary>
     [JsonPropertyName("pullUpTtiS")] public double PullUpTtiS { get; set; } = 5.0;
@@ -602,10 +651,13 @@ public sealed class HudConfig
     [JsonPropertyName("playerName")] public string PlayerName { get; set; } = "";
 
     /// <summary>Hide the HUD while the cockpit view is active.</summary>
-    [JsonPropertyName("hideInCockpit")] public bool HideInCockpit { get; set; } = false;
+    [JsonPropertyName("hideInCockpit")] public bool HideInCockpit { get; set; } = true;
 
     /// <summary>Hide the HUD in the nose / gunner view (V twice). Off by default.</summary>
     [JsonPropertyName("hideInNose")] public bool HideInNose { get; set; }
+
+    /// <summary>Hide the HUD while the third-person view is active. Off by default (old behaviour).</summary>
+    [JsonPropertyName("hideInThird")] public bool HideInThird { get; set; }
 
     /// <summary>Hide the HUD without quitting (same as F10).</summary>
     [JsonPropertyName("hudVisible")] public bool HudVisible { get; set; } = true;
@@ -619,6 +671,12 @@ public sealed class HudConfig
     /// <summary>Show raw gear/flaps/airbrake values and flags for diagnosis.</summary>
     /// <summary>开发调试：强制显示全部 HUD 元素（忽略显示开关/隐藏状态）。默认关。</summary>
     [JsonPropertyName("debugShowAll")] public bool DebugShowAll { get; set; }
+
+    /// <summary>
+    /// HUD 覆盖层刷新率上限（Hz，10–60，默认 30）。降低可减少每帧 HUD 重建/提交的 CPU 与合成开销；
+    /// 瞄准布局过渡动画仍会自动提速到至少 60 Hz。
+    /// </summary>
+    [JsonPropertyName("hudFps")] public int HudFps { get; set; } = 30;
 
     [JsonPropertyName("configDebug")] public bool ConfigDebug { get; set; }
 
@@ -636,6 +694,20 @@ public sealed class HudConfig
 
     public static HudConfig Load()
     {
+        // 1.0 control layer: hud-bus.json is authoritative. On first 1.0 load with old files,
+        // LoadOrCreate migrates hud-config.json / hud-features.json once (backing them up).
+        var dataDir = WtHud.AppPaths.DataDirectory;
+        var bus = WtHud.Bus.HudControlBus.LoadOrCreate(dataDir);
+        if (File.Exists(WtHud.Bus.HudControlBus.PathFor(dataDir)))
+        {
+            var fromBus = WtHud.Bus.HudControlBus.BuildConfig(bus);
+            if (fromBus.FormationModel < 3)
+            {
+                fromBus.MigrateFormation();
+                fromBus.Save();
+            }
+            return fromBus;
+        }
         var path = PathFor();
         if (!File.Exists(path))
         {
@@ -769,7 +841,33 @@ public sealed class HudConfig
         FormationUpM = FormationCustomUpM;
     }
 
-    public SaveResult Save() => SaveTo(PathFor());
+    /// <summary>
+    /// 1.0: writes hud-bus.json (authoritative); legacy hud-config.json is no longer written.
+    /// SaveTo(path) remains for migration/tests that need a raw legacy file.
+    /// </summary>
+    public SaveResult Save()
+    {
+        try
+        {
+            var dataDir = WtHud.AppPaths.DataDirectory;
+            var bus = WtHud.Bus.HudControlBus.LoadOrCreate(dataDir);
+            WtHud.Bus.HudControlBus.SyncFromConfig(bus, this);
+            WtHud.Bus.HudControlBus.Save(bus, dataDir);
+            return SaveResult.Success;
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return new SaveResult(false, SaveError.Access, ex.Message);
+        }
+        catch (IOException ex)
+        {
+            return new SaveResult(false, SaveError.Busy, ex.Message);
+        }
+        catch (Exception ex)
+        {
+            return new SaveResult(false, SaveError.Other, ex.Message);
+        }
+    }
 
     /// <summary>保存失败的原因，只够用来给用户一句短话 —— 完整异常在 <see cref="SaveResult.Detail"/>。</summary>
     public enum SaveError

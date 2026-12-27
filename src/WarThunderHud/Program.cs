@@ -8,8 +8,11 @@
 using System.Globalization;
 using WtHud.Telemetry;
 using WtHud.Hud;
+using WtHud.Customization;
+using WtHud.Engine;
 using WtHud.Graphics;
 using WtHud.Overlay;
+using WtHud.UI.Mfd;
 
 namespace WtHud;
 
@@ -27,6 +30,12 @@ public static partial class Program
     public static int Main(string[] args)
     {
         WtHud.AppPaths.EnsureInitialized();
+        // Assign the 8-digit device id at install / first portable run; later runs reuse the fixed file.
+        if (args.Length == 0 || args[0] is not ("selftest" or "help" or "mfdpreview" or "preview"))
+        {
+            try { WtHud.Bus.DeviceId.GetOrCreate(); } catch { }
+        }
+        InitializeMfdRuntimeHost();
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 
@@ -66,6 +75,44 @@ public static partial class Program
                 return ScopeTest();
             case "preview":
                 return Preview(args);
+            case "replay":
+                if (args.Length < 2)
+                {
+                    Console.WriteLine("usage: WtHud replay <record.jsonl> [speed]");
+                    return 2;
+                }
+                ReplaySource.Play(args[1], args.Length > 2 ? double.Parse(args[2], CultureInfo.InvariantCulture) : 1.0);
+                return 0;
+            case "replaypreview":
+                return ReplayPreview(args);
+            case "enginepreview":
+                return EnginePreview(args);
+            case "projectconvert":
+                return ProjectConvert(args);
+            case "projectvalidate":
+                return ProjectValidate(args);
+            case "projectpack":
+                return ProjectPack(args);
+            case "projectunpack":
+                return ProjectUnpack(args);
+            case "enginedump":
+                return EngineDump(args);
+            case "engineexport":
+                return EngineExport(args);
+            case "engineinstall":
+                return EngineInstall(args);
+            case "overlayimport":
+                return OverlayImport(args);
+            case "enginevalidate":
+                return EngineValidate(args);
+            case "mfdpageexport":
+                return MfdPageExport(args);
+            case "mfdimport":
+                return MfdImport(args);
+            case "mfdcatalog":
+                return MfdCatalog(args);
+            case "engineexamples":
+                return EngineExamplesCommand(args);
             case "dumpgeo":
                 return DumpGeometry(args);
             case "overlay":
@@ -77,7 +124,7 @@ public static partial class Program
             case "formationsim":
                 return FormationSim(args);
             default:
-                Console.WriteLine("usage: WtHud                       # start the HUD overlay (default)\n         WtHud overlay [seconds] [demo]\n         WtHud probe [seconds] | replay <file> [speed] | preview <out.png> [w] [h] [variant] | selftest | fusiontest | formationsim | dumpgeo | customdump [dir] [vehicle] | customedit");
+                Console.WriteLine("usage: WtHud                       # start the HUD overlay (default; auto-starts WtHud.OfflineMap.exe when cached terrain maps exist)\n         WtHud overlay [seconds] [demo] [--no-offlinemap] [--perf]\n         WtHud probe [seconds] | replay <file> [speed] | replaypreview <file> <outDir> [w] [h] [count] [t0] [t1] | preview <out.png> [w] [h] [variant] | selftest | fusiontest | formationsim | dumpgeo | customdump [dir] [vehicle] | customedit | projectconvert [dataDir] [outDir] | projectvalidate [dataDir] | projectpack <out.wthudpkg> [dataDir] | projectunpack <in.wthudpkg> [outDir] | enginepreview <out.png> [w] [h] [units.json] | engineexport <units.json> [formation|tapes] | engineinstall <units.json> [dataDir] | enginevalidate <units.json> | mfdpageexport [mfd-pages.json] | mfdcatalog [mfd-catalog.json] | engineexamples [dir] | enginedump [legacy|formation|tapes]");
                 return 2;
         }
     }
@@ -1097,6 +1144,50 @@ public static partial class Program
         double seconds = args.Length > 1 && double.TryParse(args[1], NumberStyles.Any, CultureInfo.InvariantCulture, out var parsedSeconds) ? parsedSeconds : 0;   // 0 = run until exit
         bool demo = args.Length > 2 && args[2].Equals("demo", StringComparison.OrdinalIgnoreCase);
         bool perf = args.Any(a => a.Equals("--perf", StringComparison.OrdinalIgnoreCase));
+        bool noOfflineMap = args.Any(a => a.Equals("--no-offlinemap", StringComparison.OrdinalIgnoreCase));
+        var engineFeatures = WtHud.Engine.HudFeatureFile.Load(WtHud.AppPaths.DataDirectory);
+        liveProject = WtHud.Engine.HudProjectStore.IsNewPackage(WtHud.AppPaths.DataDirectory)
+            ? WtHud.Engine.HudProjectStore.Load(WtHud.AppPaths.DataDirectory, persistConverted: false)
+            : null;
+        if (liveProject is not null)
+        {
+            foreach (var warning in liveProject.Warnings) Console.Error.WriteLine("project: " + warning);
+            Log.Info("1.0 项目布局已加载",
+                ("placements", liveProject.Layout.Placements.Count.ToString(CultureInfo.InvariantCulture)),
+                ("modules", liveProject.Modules.Modules.Count.ToString(CultureInfo.InvariantCulture)),
+                ("missing", liveProject.MissingModules.Count.ToString(CultureInfo.InvariantCulture)));
+        }
+        bool FeatureOrEnv(string envName, string featureId)
+        {
+            var env = Environment.GetEnvironmentVariable(envName);
+            if (env == "1") return true;
+            if (env == "0") return false;
+            return engineFeatures.IsEnabled(featureId);
+        }
+        bool engineLegacy = FeatureOrEnv("WTHUD_ENGINE_HUD", "legacyEngine");
+        bool engineFormation = engineLegacy || FeatureOrEnv("WTHUD_ENGINE_FORMATION", "formation");
+        bool engineTapes = engineLegacy || FeatureOrEnv("WTHUD_ENGINE_TAPES", "tapes");
+        bool engineData = engineLegacy || FeatureOrEnv("WTHUD_ENGINE_DATA", "dataBlock");
+        bool engineCustom = FeatureOrEnv("WTHUD_ENGINE_CUSTOM", "custom");
+        bool engineAlerts = engineLegacy || FeatureOrEnv("WTHUD_ENGINE_ALERTS", "alerts");
+        bool engineNavigation = engineLegacy || FeatureOrEnv("WTHUD_ENGINE_NAV", "navigation");
+        bool engineHeading = engineLegacy || FeatureOrEnv("WTHUD_ENGINE_HEADING", "heading");
+        bool engineFpm = engineLegacy || FeatureOrEnv("WTHUD_ENGINE_FPM", "fpm");
+        bool engineBankScale = engineLegacy || FeatureOrEnv("WTHUD_ENGINE_BANK", "bankScale");
+        bool engineAttitude = engineLegacy || FeatureOrEnv("WTHUD_ENGINE_ATTITUDE", "attitude");
+        bool engineStatus = engineLegacy || FeatureOrEnv("WTHUD_ENGINE_STATUS", "status");
+        var customPackagesEnabled = engineFeatures.CustomFeatures.Any(f => f.Enabled);
+        var loadCustom = engineCustom
+                         || (Environment.GetEnvironmentVariable("WTHUD_ENGINE_CUSTOM") != "0"
+                             && customPackagesEnabled);
+        var customDocuments = new List<HudUnitDocument>();
+        if (loadCustom)
+        {
+            customDocuments = WtHud.Engine.HudCustomFeatureLoader.Load(engineFeatures,
+                WtHud.AppPaths.DataDirectory, out var customLoadErrors);
+            foreach (var error in customLoadErrors)
+                Console.Error.WriteLine("custom feature: " + error);
+        }
 
     // 正常退出（关窗/结束进程）时把记录器缓冲落盘；被强杀仍可能丢最后几行。
     AppDomain.CurrentDomain.ProcessExit += (_, _) =>
@@ -1143,6 +1234,13 @@ public static partial class Program
 
         NativeMethods.SetProcessDpiAwarenessContext(NativeMethods.DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 
+        // 离线地形已下载/转换到 <data>\terrain\maps 时，启动本体就自动拉起地图工具来提供
+        // 地形 AGL / RA；没有缓存地图时什么也不做。已手动运行的实例会被复用；退出时只停
+        // 我们自己拉起的子进程（另有 --parent-pid 兜底，HUD 异常退出时子进程也会自停）。
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => OfflineMapLauncher.Stop();
+        if (noOfflineMap) Log.Info("offline-map auto-start disabled by --no-offlinemap");
+        else OfflineMapLauncher.TryAutoStart(WtHud.AppPaths.DataDirectory, demo);
+
         // 帮助文案的版本检查放在启动时做，而不是等用户按 HELP 才触发：
         // 否则老用户目录里那份旧 help-desc.json 会一直是旧的，出了问题看文件也会误判。
         try { WtHud.UI.Mfd.HelpDescriptions.EnsureLoaded(); } catch { }
@@ -1180,8 +1278,21 @@ public static partial class Program
         }
 
         // 0.6 自定义配置：独立 JSON 文件，首次运行生成默认值；加载失败只影响该文件。
-        CurrentCustomization = WtHud.Customization.HudCustomizationLoader.Load(
-            WtHud.AppPaths.DataDirectory, cfg, createIfMissing: true);
+        if (liveProject is not null)
+        {
+            // 1.0 project: do not touch the legacy split files; bridge the project into the
+            // editor/legacy model the rest of the overlay still reads.
+            CurrentCustomization = WtHud.Engine.HudProjectBridge.ToLegacySet(
+                liveProject, WtHud.AppPaths.DataDirectory);
+            CurrentCustomization.EffectiveLayout = CurrentCustomization.BuildEffectiveLayout(null);
+            Console.WriteLine($"project: {liveProject.Layout.Placements.Count} placements / " +
+                              $"{liveProject.Modules.Modules.Count} modules / {liveProject.MissingModules.Count} missing");
+        }
+        else
+        {
+            CurrentCustomization = WtHud.Customization.HudCustomizationLoader.Load(
+                WtHud.AppPaths.DataDirectory, cfg, createIfMissing: true);
+        }
         var custom = CurrentCustomization;
         foreach (var warning in custom.Warnings) Log.Warn("自定义配置：" + warning);
         Log.Info("自定义配置已加载",
@@ -1190,6 +1301,12 @@ public static partial class Program
             ("profiles", custom.Layout.Profiles.Count.ToString(CultureInfo.InvariantCulture)));
         using var mapData = new WtHud.Telemetry.MapData();
         mapData.Start();
+        // Optional offline-map module feed (terrain-derived AGL).  Absent when the module is not
+        // installed/running; the base HUD contains no terrain decoding or game-file reads.
+        using var aglFeed = new WtHud.Telemetry.AglFeedReader();
+        aglFeed.Start();
+        var aglResolver = new WtHud.Telemetry.EffectiveAglResolver();
+        Console.WriteLine($"[agl-feed] optional offline-map feed: {aglFeed.FeedPath}");
 
         telemetry = new TelemetryClient(0);
         fusion = new AttitudeFusion();
@@ -1238,6 +1355,7 @@ public static partial class Program
                 manLoopLatched = false;
                 hideState.ClearAll();
                 mapHeld = false;
+                mapLatched = false;
                 scoreboardLatched = false;
                 scoreboardHeld = false;
                 holdKeyStart = 0;
@@ -1277,7 +1395,7 @@ public static partial class Program
 
             // 飞行数据记录：拿到新快照就写样本（不再等渲染帧）。写在轮询线程上，
             // 渲染卡顿就不会再把采样间距拉长；对局判定仍靠 map 里有没有自己。
-            UpdateFlightRecording(cfg, s, mapData.Self is not null);
+            UpdateFlightRecording(cfg, s, mapData.Self is not null, mapData.Self, aglFeed.Current);
         };
         hudMsgWatcher.OwnKill += t =>
         {
@@ -1336,11 +1454,8 @@ public static partial class Program
         if (!string.IsNullOrEmpty(envPanel)) WtHud.UI.L10n.Panel = envPanel == "zh" ? WtHud.UI.Lang.Zh : WtHud.UI.Lang.En;
         var envScreen = Environment.GetEnvironmentVariable("WT_MFD_SCREEN");
         if (!string.IsNullOrEmpty(envScreen)) WtHud.UI.L10n.Screen = envScreen == "zh" ? WtHud.UI.Lang.Zh : WtHud.UI.Lang.En;
-        // 坡度耦合：auto = 座舱视角开、第三人称关；也可强制开/关
-        var coupling = cfg.RollCouplingMode == "auto"
-            ? 1.0   // 座舱为主的拟真玩法：自动即耦合（普通模式可用“关”）
-            : cfg.RollCouplingMode == "on" ? 1.0
-            : cfg.RollCouplingMode == "off" ? 0.0 : cfg.RollCoupling;
+        // 坡度耦合：auto = 按当前视角判定（座舱/机头 → 1，其它 → 0）；on/off 仍为全开/全关。
+        var coupling = RollCouplingFor(cfg, CurrentView);
         var cal = new HudCalibration { VerticalFovDeg = cfg.VerticalFovDeg, LayoutOffsetYDeg = cfg.LayoutOffsetYDeg, RollCoupling = coupling };
         void ApplyWindowGeometry()
         {
@@ -1413,7 +1528,9 @@ public static partial class Program
         WtHud.Customization.HudAimPreviewSignal.StartListening(v => _aimPreviewActive = v);
         UpdateTray.SetActions(
             () => { show = !show; Console.WriteLine($"tray -> HUD {(show ? "on" : "off")}"); },
-            () => { Console.WriteLine("tray -> exit"); overlay.RequestClose(); });
+            () => { Console.WriteLine("tray -> exit"); overlay.RequestClose(); },
+            // 清空「设置面板」键位（F1）后的兜底入口：托盘菜单仍可打开 F1 面板。
+            () => OpenMfdSettings(cfg, cal, v => show = v));
         UpdateTray.Start(cfg);
         int hotkeyFails = overlay.ApplyHotkeys(cfg);
         if (hotkeyFails > 0)
@@ -1435,10 +1552,17 @@ public static partial class Program
         EnsureElevationMatchesGame(gamePid);
         if (game?.MainWindowHandle is IntPtr gameHwnd && gameHwnd != IntPtr.Zero) NativeMethods.SetForegroundWindow(gameHwnd);
 
-        overlay.HotkeyPressed += id =>
+        // 全局动作统一入口：键盘绑定由 overlay 的 RegisterHotKey 触发；鼠标绑定/清空后的
+        // 回退由输入线程调用同一个函数，保证两条路径语义一致。
+        void HandleHotkey(int id)
         {
-            if (id == 1) { show = !show; Console.WriteLine($"F10 -> HUD {(show ? "on" : "off")}"); }
-            else if (id == 2) { opt.BodyFixedOnly = !opt.BodyFixedOnly; Console.WriteLine($"F9 -> body-fixed mode {(opt.BodyFixedOnly ? "on" : "off")}"); }
+            if (id == 1) { show = !show; Console.WriteLine($"show key -> HUD {(show ? "on" : "off")}"); }
+            else if (id == 2)
+            {
+                bodyFixedLatched = !bodyFixedLatched;
+                opt.BodyFixedOnly = bodyFixedLatched;
+                Console.WriteLine($"body-fixed toggle -> {(bodyFixedLatched ? "on" : "off")}");
+            }
             else if (id == 3)
             {
                 // Double-press to quit: one F11 is far too close to the F10 toggle.
@@ -1454,8 +1578,6 @@ public static partial class Program
                     Console.WriteLine("F11 pressed once (press again within 0.7 s to exit)");
                 }
             }
-            else if (id == 4) { cal.LayoutOffsetYDeg += 0.5; cfg.LayoutOffsetYDeg = cal.LayoutOffsetYDeg; Console.WriteLine($"Ctrl+Alt+Up   -> LayoutOffsetYDeg = {cal.LayoutOffsetYDeg:F1}"); }
-            else if (id == 5) { cal.LayoutOffsetYDeg -= 0.5; cfg.LayoutOffsetYDeg = cal.LayoutOffsetYDeg; Console.WriteLine($"Ctrl+Alt+Down -> LayoutOffsetYDeg = {cal.LayoutOffsetYDeg:F1}"); }
             else if (id == 6)
             {
                 // Fly level, press F7: the ladder then reads 0 against the real horizon.
@@ -1466,18 +1588,6 @@ public static partial class Program
             {
                 cfg.BankSign = -cfg.BankSign;
                 Console.WriteLine($"F8  -> bank sign = {cfg.BankSign}");
-            }
-            else if (id == 8)
-            {
-                cfg.VerticalFovDeg = Math.Max(15, cfg.VerticalFovDeg - 1);
-                cal.VerticalFovDeg = cfg.VerticalFovDeg;
-                Console.WriteLine($"Ctrl+Alt+PgUp   -> FOV = {cfg.VerticalFovDeg:F0} deg (symbols bigger)");
-            }
-            else if (id == 9)
-            {
-                cfg.VerticalFovDeg = Math.Min(120, cfg.VerticalFovDeg + 1);
-                cal.VerticalFovDeg = cfg.VerticalFovDeg;
-                Console.WriteLine($"Ctrl+Alt+PgDn   -> FOV = {cfg.VerticalFovDeg:F0} deg (symbols smaller)");
             }
             else if (id == 15)
             {
@@ -1495,8 +1605,6 @@ public static partial class Program
                 cfg.CursorHoleHalfPx = next;
                 Console.WriteLine($"cursor hole -> {next * 2}x{next * 2} px  (Ctrl+Alt+H cycles, F12 saves)");
                 Console.WriteLine($"  cursor now : {NativeMethods.DescribeCursor()}");
-                Thread.Sleep(220);
-                Console.WriteLine($"  cursor +220: {NativeMethods.DescribeCursor()}");
             }
             else if (id == 13)
             {
@@ -1504,6 +1612,7 @@ public static partial class Program
                 SetView(ViewState.Third);
                 ClearManLoopLatch();
                 mapHeld = false;
+                mapLatched = false;
                 scoreboardLatched = false;
                 scoreboardHeld = false;
                 holdKeyStart = 0;
@@ -1515,18 +1624,13 @@ public static partial class Program
             {
                 OpenMfdSettings(cfg, cal, v => show = v);
             }
-            else if (id == 11)
-            {
-                cfg.RollCoupling = Math.Abs(cfg.RollCoupling) < 0.5 ? 1.0 : 0.0;
-                cal.RollCoupling = cfg.RollCoupling;
-                Console.WriteLine($"Ctrl+Alt+R -> camera roll coupling = {cfg.RollCoupling:F1} (0=third person, 1=cockpit 1:1)");
-            }
             else if (id == 10)
             {
                 LogSave(cfg.Save(), "F12 save");
                 Console.WriteLine($"F12 -> saved hud-config.json (fov={cfg.VerticalFovDeg:F0} yoff={cfg.LayoutOffsetYDeg:F1} pzero={cfg.PitchZeroDeg:F1} bankSign={cfg.BankSign})");
             }
-        };
+        }
+        overlay.HotkeyPressed += HandleHotkey;
 
         // 游戏以无边框窗口跑、用户切到另一块屏之后，点游戏画面回不来（只能 Alt+Tab 或点任务栏
         // 图标）。那种合成状态下顶层覆盖层可能把这一下点击吃掉。正常情况覆盖层是穿透的、根本
@@ -1561,6 +1665,19 @@ public static partial class Program
             bool prevManLoop = false;
             bool prevManLoopHeli = false;
             bool prevEsc = false;
+            bool prevLayoutUp = false;
+            bool prevLayoutDown = false;
+            bool prevFovNarrow = false;
+            bool prevFovWide = false;
+            bool prevMapToggle = false;
+            var hotkeyPrev = new bool[16];
+            void PollMouseHotkey(int id, in WtHud.Input.KeyBinding b, bool gate)
+            {
+                if (b.VirtualKey == 0 || !b.IsMouse) { hotkeyPrev[id] = false; return; }
+                bool down = gate && b.IsDown();
+                if (down && !hotkeyPrev[id]) HandleHotkey(id);
+                hotkeyPrev[id] = down;
+            }
             RebindeKeys(cfg);   // parse from config at startup (and again after F1 saves)
             bool wasForeground = false;
             bool panelBelowHud = false;
@@ -1691,6 +1808,7 @@ public static partial class Program
                         SetView(ViewState.Third);
                         manLoopLatched = false;
                         mapHeld = false;
+                        mapLatched = false;
                         scoreboardLatched = false;
                         scoreboardHeld = false;
                         holdKeyStart = 0;
@@ -1744,21 +1862,65 @@ public static partial class Program
                 // 会被清掉 → HUD 在记分板打开后又自己冒出来，Tab/Esc 也一起失灵。
                 // Steam 覆盖层（steamOverlay）仍然抑制按键，它是可靠的窗口检测。
                 bool armed = foreground && !settingsOpen && !steamOverlay && show;
+                bool hotkeyGate = foreground && !settingsOpen && !steamOverlay;
 
-                // Aiming layout: Z/key toggles it, holding the right mouse button forces it on
-                // for as long as it is held (momentary), which matches how most players look
-                // through the sight.
+                // 原本 RegisterHotKey 的全局动作：绑定到鼠标时走被动轮询回退（键盘仍走注册热键；
+                // 空键位两者都不走）。F1 面板打开时抑制鼠标触发，避免点面板同时改 HUD 状态。
+                PollMouseHotkey(1, _showKeyBinding, hotkeyGate);
+                PollMouseHotkey(2, _bodyFixedKeyBinding, hotkeyGate);
+                PollMouseHotkey(3, _exitKeyBinding, hotkeyGate);
+                PollMouseHotkey(6, _pitchZeroKeyBinding, hotkeyGate);
+                PollMouseHotkey(7, _bankFlipKeyBinding, hotkeyGate);
+                PollMouseHotkey(10, _saveKeyBinding, hotkeyGate);
+                PollMouseHotkey(12, _settingsKeyBinding, hotkeyGate);
+                PollMouseHotkey(14, _cursorHoleKeyBinding, hotkeyGate);
+                PollMouseHotkey(15, _formationTurnKeyBinding, hotkeyGate);
+                // 纯机体固连：开关键位锁存 OR 长按键位按住；结果每轮写回 opt。
+                opt.BodyFixedOnly = bodyFixedLatched || HoldDown(_bodyFixedHoldKeyBinding, hotkeyGate);
+
+                // 原固定组合键改为可自定义：布局上下移、视场角步进（Ctrl+Alt+R 已删除）。
+                bool layoutUpEdge = PollEdge(_layoutUpKeyBinding, ref prevLayoutUp);
+                bool layoutDownEdge = PollEdge(_layoutDownKeyBinding, ref prevLayoutDown);
+                bool fovNarrowEdge = PollEdge(_fovNarrowKeyBinding, ref prevFovNarrow);
+                bool fovWideEdge = PollEdge(_fovWideKeyBinding, ref prevFovWide);
+                if (hotkeyGate)
+                {
+                    if (layoutUpEdge)
+                    {
+                        cal.LayoutOffsetYDeg += 0.5; cfg.LayoutOffsetYDeg = cal.LayoutOffsetYDeg;
+                        Console.WriteLine($"{_layoutUpKeyBinding.Text} -> LayoutOffsetYDeg = {cal.LayoutOffsetYDeg:F1}");
+                    }
+                    if (layoutDownEdge)
+                    {
+                        cal.LayoutOffsetYDeg -= 0.5; cfg.LayoutOffsetYDeg = cal.LayoutOffsetYDeg;
+                        Console.WriteLine($"{_layoutDownKeyBinding.Text} -> LayoutOffsetYDeg = {cal.LayoutOffsetYDeg:F1}");
+                    }
+                    if (fovNarrowEdge)
+                    {
+                        cfg.VerticalFovDeg = Math.Max(15, cfg.VerticalFovDeg - 1);
+                        cal.VerticalFovDeg = cfg.VerticalFovDeg;
+                        Console.WriteLine($"{_fovNarrowKeyBinding.Text} -> FOV = {cfg.VerticalFovDeg:F0} deg (symbols bigger)");
+                    }
+                    if (fovWideEdge)
+                    {
+                        cfg.VerticalFovDeg = Math.Min(120, cfg.VerticalFovDeg + 1);
+                        cal.VerticalFovDeg = cfg.VerticalFovDeg;
+                        Console.WriteLine($"{_fovWideKeyBinding.Text} -> FOV = {cfg.VerticalFovDeg:F0} deg (symbols smaller)");
+                    }
+                }
+
+                // Aiming layout: 开关键位锁存，长按键位（默认鼠标右键）按住期间强制进入。
                 // 切换只看「按下」边沿：以前 180 ms 冷却会把快速双击的第二下吞掉，Z/V 就反了。
                 bool zoomNow = _zoomKeyBinding.IsDown();
-                bool zoomEdge = ToggleEdge(zoomNow, _zoomKeyBinding.PressedSinceLastPoll(), ref prevZoom);
+                bool zoomEdge = ToggleEdge(zoomNow, _zoomKeyBinding.PressedSinceLastPollMatchingModifiers(), ref prevZoom);
                 if (zoomEdge && armed)
                 {
                     zoomLatched = !zoomLatched;
                     Console.WriteLine($"aim key -> layout {(zoomLatched ? "on" : "off")}");
                 }
 
-                bool rightHeld = cfg.AimOnRightMouse && WtHud.Input.KeyBinding.IsVirtualKeyDown(0x02);
-                opt.ZoomLayout = zoomLatched || (armed && rightHeld) || _aimPreviewActive;
+                bool aimHoldDown = armed && HoldDown(_aimHoldKeyBinding, true);
+                opt.ZoomLayout = zoomLatched || aimHoldDown || _aimPreviewActive;
 
                 // V：视角序列。0.5.11 起序列由 PodViewState 纯函数决定：
                 //   默认（旧行为）第三人称 → 座舱 → 机头 → 第三人称
@@ -1776,7 +1938,8 @@ public static partial class Program
                         Console.WriteLine("view key -> aiming layout reset");
                     }
                     ApplyView(PodViewState.Next(CurrentView, cfg.PodViewEnabled, cfg.SeekerViewEnabled,
-                                                cfg.PodViewCount), "V 视角循环");
+                                                cfg.PodViewCount, cfg.ViewThirdEnabled, cfg.ViewCockpitEnabled,
+                                                cfg.ViewNoseEnabled), "V 视角循环");
                 }
 
                 // 导引头 / 吊舱 / 第三人称直键（默认不绑定）：直键幂等 —— 反复按同一视角键不变化；
@@ -1792,7 +1955,8 @@ public static partial class Program
                     if (podEdge || tpsEdge)
                     {
                         bool sameKey = _podViewKeyBinding.SameAs(_tpsViewKeyBinding);
-                        ApplyView(PodViewState.ApplyPodTps(CurrentView, cfg.PodViewEnabled, sameKey, podEdge, tpsEdge),
+                        ApplyView(PodViewState.ApplyPodTps(CurrentView, cfg.PodViewEnabled, sameKey, podEdge, tpsEdge,
+                                                           cfg.ViewThirdEnabled),
                                   sameKey ? "吊舱/第三人称组合键" : (podEdge ? "吊舱直键" : "第三人称直键"));
                     }
                 }
@@ -1805,9 +1969,11 @@ public static partial class Program
                     LogSave(cfg.Save(), "seeker view toggle");
                     if (!cfg.SeekerViewEnabled && CurrentView.Kind == ViewKind.Seeker)
                     {
-                        SetView(ViewState.Third);
-                        Log.Info("导引头视角：关（当前在导引头，已回第三人称）");
-                        opt.ShowNotice("导引头视角：关（已回第三人称）", warn: true);
+                        var fallback = PodViewState.Normalize(ViewState.Third, cfg.PodViewEnabled, cfg.SeekerViewEnabled,
+                            cfg.PodViewCount, cfg.ViewThirdEnabled, cfg.ViewCockpitEnabled, cfg.ViewNoseEnabled);
+                        SetView(fallback);
+                        Log.Info("导引头视角：关（当前在导引头，已切到" + PodViewState.DescribeZh(fallback) + "）");
+                        opt.ShowNotice("导引头视角：关（已切到" + PodViewState.DescribeZh(fallback) + "）", warn: true);
                     }
                     else
                     {
@@ -1835,37 +2001,40 @@ public static partial class Program
                              ("key", manLoopEdge ? _manLoopKeyBinding.Text : _manLoopKeyHeliBinding.Text));
                 }
 
-                // Both the map and the scoreboard are hold-to-hide in this setup. The map key
-                // ignores modifier state: pressing M together with another key used to fall
-                // through and let the HUD pop back up.
-                // Single-key map binding ignores modifier state (pressing M with Shift held used
-                // to fall through and pop the HUD back up); a real combo binding stays strict.
-                bool mapHasMods = _mapKeyBinding.Ctrl || _mapKeyBinding.Shift || _mapKeyBinding.Alt;
-                mapHeld = armed && (mapHasMods ? _mapKeyBinding.IsDown() : _mapKeyBinding.IsKeyDownIgnoringModifiers());
+                // 战术地图：开关键位锁存 OR 长按键位按住（默认 M，按住时隐藏 HUD）。
+                // 长按键位沿旧行为：单键忽略修饰状态，真实组合键严格匹配。
+                mapHeld = armed && HoldDown(_mapKeyBinding, true);
+                bool mapToggleEdge = PollEdge(_mapToggleKeyBinding, ref prevMapToggle);
+                if (mapToggleEdge && armed)
+                {
+                    mapLatched = !mapLatched;
+                    Console.WriteLine($"map toggle -> latched {(mapLatched ? "on" : "off")}");
+                }
 
                 // 记分板是「按一次切换」：游戏里 Tab 切换记分板，HUD 跟着 latch 同步切换。
                 // 只认按下边沿（统一走 ToggleEdge），不做时间冷却：以前用 200 ms 冷却，快速双击的
                 // 第二下会被吞掉，游戏已经关掉记分板而 HUD 还停在隐藏状态（issue #2）。
                 bool scoreNow = _scoreKeyBinding.IsDown();
-                bool scoreEdge = ToggleEdge(scoreNow, _scoreKeyBinding.PressedSinceLastPoll(), ref prevScore);
+                bool scoreEdge = ToggleEdge(scoreNow, _scoreKeyBinding.PressedSinceLastPollMatchingModifiers(), ref prevScore);
                 if (scoreEdge && armed)
                 {
                     scoreboardLatched = !scoreboardLatched;
                     Console.WriteLine($"scoreboard key -> hidden {(scoreboardLatched ? "on" : "off")}");
                 }
-                scoreboardHeld = armed && scoreboardLatched;
-                hideState.Set(HideReason.Map, mapHeld);
+                // 记分板 · 长按键位：按住时隐藏 HUD；开关键位锁存与它取 OR。
+                scoreboardHeld = armed && (scoreboardLatched || HoldDown(_scoreboardHoldKeyBinding, true));
+                hideState.Set(HideReason.Map, armed && (mapLatched || mapHeld));
                 hideState.Set(HideReason.Scoreboard, scoreboardHeld);
 
                 // A-10 family: airbrake box follows the key (deceleron telemetry is unusable).
                 // 与 Z/V/TAB 用同一个切换边沿：按住不会自动重复，极短按也不会丢。
                 // 主键/直升机键两个都轮询；同键时同帧只 toggle 一次（否则会互相抵消）。
                 bool airbrakeNow = _airbrakeKeyBinding.IsDown();
-                bool airbrakeEdge = ToggleEdge(airbrakeNow, _airbrakeKeyBinding.PressedSinceLastPoll(),
+                bool airbrakeEdge = ToggleEdge(airbrakeNow, _airbrakeKeyBinding.PressedSinceLastPollMatchingModifiers(),
                                                ref prevAirbrake);
                 bool airbrakeHeliNow = _airbrakeKeyHeliBinding.IsDown();
                 bool airbrakeHeliEdge = ToggleEdge(airbrakeHeliNow,
-                    _airbrakeKeyHeliBinding.PressedSinceLastPoll(), ref prevAirbrakeHeli);
+                    _airbrakeKeyHeliBinding.PressedSinceLastPollMatchingModifiers(), ref prevAirbrakeHeli);
                 if (armed && (airbrakeEdge || airbrakeHeliEdge) && latest is { } abSnap
                     && abSnap.VehicleType.StartsWith("a_10", StringComparison.OrdinalIgnoreCase))
                 {
@@ -1876,16 +2045,17 @@ public static partial class Program
 
                 // AOA 指示器自检键（默认不绑定）：只置请求，条件（飞行中/非地面/单位=默认）
                 // 由轮询线程用新鲜快照校验，避免输入线程拿到的 latest 已经过时。
-                if (armed && _aoaIndexerCheckKeyBinding.PressedSinceLastPoll())
+                if (armed && _aoaIndexerCheckKeyBinding.PressedSinceLastPollMatchingModifiers())
                     RequestAoaIndexerCheck();
 
                 // Reset key (default F5, configurable): clear every hide state, the man-loop latch
                 // and the view (back to third person).
-                if (armed && _resetKeyBinding.PressedSinceLastPoll())
+                if (armed && _resetKeyBinding.PressedSinceLastPollMatchingModifiers())
                 {
                     SetView(ViewState.Third);
                     ClearManLoopLatch();
                     mapHeld = false;
+                    mapLatched = false;
                     scoreboardLatched = false;
                     scoreboardHeld = false;
                     holdKeyStart = 0;
@@ -1923,8 +2093,8 @@ public static partial class Program
                     {
                         // 记分板是锁存：清状态必须同时清锁存，否则 5 ms 后的下一轮轮询立刻又写回隐藏。
                         if (cleared.Contains(HideReason.Scoreboard)) scoreboardLatched = false;
-                        if (cleared.Contains(HideReason.Map)) mapHeld = false;
-                        scoreboardHeld = armed && scoreboardLatched;
+                        if (cleared.Contains(HideReason.Map)) { mapHeld = false; mapLatched = false; }
+                        scoreboardHeld = armed && (scoreboardLatched || HoldDown(_scoreboardHoldKeyBinding, true));
                         Console.WriteLine($"esc -> cleared hide states ({HudHideState.ActiveText(cleared)})");
                     }
                 }
@@ -1978,13 +2148,49 @@ public static partial class Program
             var att = rawAtt;
             double frac = cfg.Extrapolate ? ExtrapolationFraction(prevSnapshot, latest, DateTime.UtcNow) : 0;
             var snap = frac > 0.02 ? Extrapolate(prevSnapshot, rawSnap, frac) : rawSnap;
+            // 8111 may omit /indicators.compass (compass-less airframe, or an indicator payload
+            // that is still half-filled after a game restart). Fall back to the map course over
+            // ground, the same source UpdateNavigation already uses for compass-less types, so
+            // heading tapes/rings keep showing a usable direction instead of 0/stale data.
+            snap = ApplyHeadingFallback(snap, mapData.CourseDeg);
+            // Current /map_obj.json point_of_interest (POI / CCRP aiming point) -> poiX / poiY / poiValid.
+            // Attached after extrapolation/heading fallback so it always reflects the latest map poll.
+            if (mapData.PointOfInterest is { } poiNow) snap = snap.WithPoi(poiNow.X, poiNow.Y);
+            // Layout1 POI direction bar: POI bearing relative to the nose (+right / -left, 0 = aligned).
+            opt.PoiRelBearingDeg = mapData.Self is { } selfNow && mapData.PointOfInterest is { } poiDir
+                                   && snap.HasHeading
+                ? PoiRelativeBearingDeg(selfNow.X, selfNow.Y, poiDir.X, poiDir.Y, snap.HeadingDeg,
+                    mapData.MapSizeM.X, mapData.MapSizeM.Y)
+                : null;
+            var aglFeedNow = aglFeed.Current;
+            if (aglFeedNow is { Valid: true } && aglFeedNow.TerrainAglM is double terrainAglNow)
+                snap = snap.WithTerrain(aglFeedNow.TerrainElevationM, terrainAglNow, aglFeedNow.MapId);
+            // Single effective-AGL variable for all altitude consumers: fresh radio → 400 ms hold of
+            // the last radio value → optional offline-map terrain AGL → Missing.  The resolver is
+            // stateful so a momentary radio dropout does not step to terrain AGL / flicker alerts.
+            var effectiveAgl = aglResolver.Resolve(
+                RawRadioAltM(snap, cfg), snap.TerrainAglM, snap.VehicleType, Environment.TickCount64, snap.Valid);
+            snap = snap.WithAgl(effectiveAgl.ValueM, effectiveAgl.Source);
+            string aglSourceNow = effectiveAgl.Source ?? "none";
+            if (!aglFeedDiagLogged)
+            {
+                aglFeedDiagLogged = true;
+                lastAglSourceLogged = aglSourceNow;
+                Console.WriteLine($"[agl-flow] initial source={aglSourceNow} value={(effectiveAgl.ValueM is double av ? av.ToString("F0", CultureInfo.InvariantCulture) : "Missing")}" +
+                    (aglFeedNow is null ? "" : $" feed={aglFeedNow.MapId}"));
+            }
+            else if (!string.Equals(lastAglSourceLogged, aglSourceNow, StringComparison.Ordinal))
+            {
+                lastAglSourceLogged = aglSourceNow;
+                Console.WriteLine($"[agl-flow] source -> {aglSourceNow} value={(effectiveAgl.ValueM is double av2 ? av2.ToString("F0", CultureInfo.InvariantCulture) : "Missing")}");
+            }
 
             // 飞行数据记录：样本由轮询线程按「每个新快照」写（见 SnapshotReceived 回调），
             // 这里只做断流看护 —— 轮询线程不再回调（游戏退出/8111 停了）时由主循环负责写 end。
             if (flightRecorder != null && recLastPacketTicks != 0
                 && Environment.TickCount64 - recLastPacketTicks > 1000)
             {
-                UpdateFlightRecording(cfg, rawSnap, mapData.Self is not null);
+                UpdateFlightRecording(cfg, rawSnap, mapData.Self is not null, mapData.Self, aglFeed.Current);
             }
 
 
@@ -2004,7 +2210,8 @@ public static partial class Program
             // 总开关关或导引头关导致离开外部相机时，HUD 回第三人称并提示 —— 不能把用户留在黑屏相机里。
             var viewBefore = CurrentView;
             var viewAfter = PodViewState.Normalize(viewBefore, cfg.PodViewEnabled, cfg.SeekerViewEnabled,
-                                                   cfg.PodViewCount);
+                                                   cfg.PodViewCount, cfg.ViewThirdEnabled, cfg.ViewCockpitEnabled,
+                                                   cfg.ViewNoseEnabled);
             if (viewAfter != viewBefore)
             {
                 SetView(viewAfter);
@@ -2019,10 +2226,15 @@ public static partial class Program
                     Log.Info("导引头/吊舱视角已关闭，HUD 回第三人称");
                     opt.ShowNotice("导引头/吊舱视角已关闭：已回第三人称", warn: true);
                 }
+                else
+                {
+                    Log.Info($"视角 {PodViewState.DescribeZh(viewBefore)} 已禁用，自动切到 {PodViewState.DescribeZh(viewAfter)}");
+                    opt.ShowNotice($"视角已切到 {PodViewState.DescribeZh(viewAfter)}", warn: false);
+                }
             }
 
-            // 视角隐藏：导引头/吊舱外部相机总是隐藏；座舱/机头照旧看开关；第三人称显示。
-            bool hiddenByView = PodViewState.HidesHud(CurrentView, cfg.HideInCockpit, cfg.HideInNose);
+            // 视角隐藏：导引头/吊舱外部相机总是隐藏；座舱/机头/第三人称各看自己的隐藏开关。
+            bool hiddenByView = PodViewState.HidesHud(CurrentView, cfg.HideInCockpit, cfg.HideInNose, cfg.HideInThird);
             // 视角隐藏每帧由视角现算，单独写回状态机；地图/记分板/长按由 input-watcher 线程写入。
             // 聚合只看 hideState：多来源叠加时清掉一个不会误放行（issue #2）。
             hideState.Set(HideReason.View, hiddenByView);
@@ -2176,92 +2388,143 @@ public static partial class Program
                 aoaIdxSince = 0;
             }
 
-            var overIas = opt.OverspeedKmh > 0 && snap.IasKmh > opt.OverspeedKmh;
-            var overMach = opt.OverspeedMach > 0.05 && snap.Mach > opt.OverspeedMach;
-            opt.OverspeedAlert = overIas || overMach;   // 双路：IAS 或 Mach 任一超限
+            // ---- Longitudinal accelerations (TAS 3 s trend + IAS/Mach ~1.2 s alert windows) ----
+            double tNow = clock.Elapsed.TotalSeconds;
+            if (!string.Equals(accelVehicle, snap.VehicleType, StringComparison.OrdinalIgnoreCase))
+            {
+                accelVehicle = snap.VehicleType;
+                speedWindow.Clear();
+                iasSpeedWindow.Clear();
+                machSpeedWindow.Clear();
+                accelMs2 = 0;
+                iasAccelKmhS = 0;
+                machAccelPerS = 0;
+                overspeedLastT = 0;
+            }
+            double tasMsNow = snap.TasKmh / 3.6;
+            if (tasMsNow > 1)
+            {
+                speedWindow.Enqueue((tNow, tasMsNow));
+                while (speedWindow.Count > 2 && tNow - speedWindow.Peek().T > 3.0) speedWindow.Dequeue();
+                while (speedWindow.Count > 200) speedWindow.Dequeue();
+                if (speedWindow.Count >= 6)
+                {
+                    double rawAccel = LeastSquaresSlope(speedWindow);
+                    if (Math.Abs(rawAccel) < 60) accelMs2 = accelMs2 * 0.7 + rawAccel * 0.3;
+                }
+            }
+            accelLastTas = tasMsNow;
+            accelLastTime = tNow;
+            opt.AccelMs2 = accelMs2;
+
+            // IAS / Mach short-window accelerations used by the predictive overspeed trigger.
+            // Keep them separate from the TAS 3 s trend: VNE is an IAS limit and MNE is Mach.
+            if (snap.IasKmh > 1)
+            {
+                iasSpeedWindow.Enqueue((tNow, snap.IasKmh));
+                while (iasSpeedWindow.Count > 2 && tNow - iasSpeedWindow.Peek().T > 1.2) iasSpeedWindow.Dequeue();
+                while (iasSpeedWindow.Count > 200) iasSpeedWindow.Dequeue();
+                if (iasSpeedWindow.Count >= 6 && tNow - iasSpeedWindow.Peek().T >= 0.4)
+                {
+                    double raw = LeastSquaresSlope(iasSpeedWindow);
+                    if (double.IsFinite(raw) && Math.Abs(raw) < 200) iasAccelKmhS = iasAccelKmhS * 0.5 + raw * 0.5;
+                }
+            }
+            else
+            {
+                iasSpeedWindow.Clear();
+                iasAccelKmhS = 0;
+            }
+
+            if (snap.Mach > 0.02)
+            {
+                machSpeedWindow.Enqueue((tNow, snap.Mach));
+                while (machSpeedWindow.Count > 2 && tNow - machSpeedWindow.Peek().T > 1.2) machSpeedWindow.Dequeue();
+                while (machSpeedWindow.Count > 200) machSpeedWindow.Dequeue();
+                if (machSpeedWindow.Count >= 6 && tNow - machSpeedWindow.Peek().T >= 0.4)
+                {
+                    double raw = LeastSquaresSlope(machSpeedWindow);
+                    if (double.IsFinite(raw) && Math.Abs(raw) < 2.0) machAccelPerS = machAccelPerS * 0.5 + raw * 0.5;
+                }
+            }
+            else
+            {
+                machSpeedWindow.Clear();
+                machAccelPerS = 0;
+            }
+            iasAccelKmhS = Math.Clamp(iasAccelKmhS, -200, 200);
+            machAccelPerS = Math.Clamp(machAccelPerS, -2.0, 2.0);
+            // Workbench variable `iasAccel` (m/s²); the alert math below uses km/h/s.
+            snap.IasAccelMs2 = iasAccelKmhS / 3.6;
+
+            // ---- Overspeed: VNE/MNE limits + predictive threshold + absolute fixed fallback ----
+            var alertProfile = AirframeDb.Get(snap.VehicleType);
+            double vneKmh = WtHud.Hud.EffectiveSettings.VneIasKmh(cfg, snap.VehicleType, alertProfile, snap.VneMs);
+            double mne = WtHud.Hud.EffectiveSettings.VneMach(cfg, snap.VehicleType, alertProfile);
+            double fixedIasKmh = WtHud.Hud.EffectiveSettings.OverspeedKmh(cfg, snap.VehicleType, alertProfile);
+            double fixedMachValue = WtHud.Hud.EffectiveSettings.OverspeedMach(cfg, snap.VehicleType, alertProfile);
+            double overspeedT = WtHud.Hud.EffectiveSettings.OverspeedLookaheadS(cfg, snap.VehicleType);
+            double overspeedMarginIas = WtHud.Hud.EffectiveSettings.OverspeedMarginKmh(cfg, snap.VehicleType);
+            double overspeedMarginMach = WtHud.Hud.EffectiveSettings.OverspeedMarginMach(cfg, snap.VehicleType);
+
+            // Legacy mirror fields: now the absolute fixed-fallback thresholds (not VNE/MNE).
+            opt.OverspeedKmh = fixedIasKmh;
+            opt.OverspeedMach = fixedMachValue;
+
+            if (snap.VneMs is double vneMs && vneMs > 10 && vneLogged != snap.VehicleType)
+            {
+                vneLogged = snap.VehicleType;
+                Log.InfoFor(snap.VehicleType, "座舱 VNE 读数已用于限速",
+                    ("vneMs", Log.Num(vneMs, "F1")), ("vneKmh", Log.Num(vneMs * 3.6, "F0")));
+            }
+
+            double overspeedDt = overspeedLastT > 0 ? Math.Clamp(tNow - overspeedLastT, 0.0, 0.5) : 0.1;
+            overspeedLastT = tNow;
+            var overspeedInput = new WtHud.Hud.OverspeedInput(
+                snap.IasKmh, snap.Mach, iasAccelKmhS, machAccelPerS,
+                vneKmh, mne, fixedIasKmh, fixedMachValue,
+                overspeedT, overspeedMarginIas, overspeedMarginMach);
+            opt.OverspeedAlert = overspeedMonitor.Update(overspeedInput, overspeedDt, snap.VehicleType);
+            var overspeedDecision = overspeedMonitor.Last;
 
             if (opt.OverspeedAlert != overspeedLogged)
             {
                 overspeedLogged = opt.OverspeedAlert;
                 if (opt.OverspeedAlert)
                     Log.Info("超速告警",
+                        ("rules", overspeedDecision.Rules),
                         ("Mach", Log.Num(snap.Mach, "F2")),
                         ("IAS", Log.Num(snap.IasKmh, "F0")),
-                        ("thrMach", Log.Num(opt.OverspeedMach, "F2")),
-                        ("thrKmh", Log.Num(opt.OverspeedKmh, "F0")));
+                        ("VNE", Log.Num(vneKmh, "F0")),
+                        ("MNE", Log.Num(mne, "F2")),
+                        ("thrIas", Log.Num(overspeedDecision.IasEffectiveThreshold, "F0")),
+                        ("thrMach", Log.Num(overspeedDecision.MachEffectiveThreshold, "F2")),
+                        ("iasDyn", Log.Num(overspeedDecision.IasDynamicThreshold, "F0")),
+                        ("machDyn", Log.Num(overspeedDecision.MachDynamicThreshold, "F2")),
+                        ("fixedIas", Log.Num(fixedIasKmh, "F0")),
+                        ("fixedMach", Log.Num(fixedMachValue, "F2")),
+                        ("iasAccel", Log.Num(iasAccelKmhS, "F1")),
+                        ("machAccel", Log.Num(machAccelPerS, "F4")),
+                        ("t", Log.Num(overspeedT, "F1")),
+                        ("marginIas", Log.Num(overspeedMarginIas, "F0")),
+                        ("marginMach", Log.Num(overspeedMarginMach, "F3")));
                 else
-                    Log.Info("超速告警解除");
-            }
-
-            // Longitudinal acceleration: least-squares slope of TAS over a 3 s window. The raw
-            // per-sample derivative of an integer km/h counter is mostly quantisation noise,
-            // which made the trend bar jump around.
-            double tasMsNow = snap.TasKmh / 3.6;
-            double tNow = clock.Elapsed.TotalSeconds;
-            if (tasMsNow > 1)
-            {
-                speedWindow.Enqueue((tNow, tasMsNow));
-                while (speedWindow.Count > 2 && tNow - speedWindow.Peek().T > 3.0) speedWindow.Dequeue();
-                while (speedWindow.Count > 200) speedWindow.Dequeue();
-
-                if (speedWindow.Count >= 6)
-                {
-                    double sx = 0, sy = 0, sxy = 0, sxx = 0;
-                    int cnt = 0;
-                    foreach (var (tt, vv) in speedWindow)
-                    {
-                        sx += tt; sy += vv; sxy += tt * vv; sxx += tt * tt; cnt++;
-                    }
-                    double denom = cnt * sxx - sx * sx;
-                    if (Math.Abs(denom) > 1e-6)
-                    {
-                        double rawAccel = (cnt * sxy - sx * sy) / denom;
-                        if (Math.Abs(rawAccel) < 60) accelMs2 = accelMs2 * 0.7 + rawAccel * 0.3;
-                    }
-                }
-            }
-            accelLastTas = tasMsNow;
-            accelLastTime = tNow;
-            opt.AccelMs2 = accelMs2;
-            // Overspeed threshold: 机型显式覆盖 > 座舱 Vne > 机型档案 > 全局。
-            // 用户按机型改过阈值时必须以用户为准，否则面板里的值永远不会生效。
-            var alertProfile = AirframeDb.Get(snap.VehicleType);
-            bool iasOverride = WtHud.Hud.SettingsRouter.TryGetForVehicle(cfg, snap.VehicleType, "row.overspeedIas", out double iasOverrideKmh);
-            bool machOverride = WtHud.Hud.SettingsRouter.TryGetForVehicle(cfg, snap.VehicleType, "row.overspeedMach", out double machOverrideValue);
-            if (!iasOverride && !machOverride && snap.VneMs is double vneMs && vneMs > 10)
-            {
-                opt.OverspeedKmh = vneMs * 3.6;
-                if (vneLogged != snap.VehicleType)
-                {
-                    vneLogged = snap.VehicleType;
-                    Log.InfoFor(snap.VehicleType, "座舱 VNE 读数已用于限速",
-                        ("vneMs", Log.Num(vneMs, "F1")), ("vneKmh", Log.Num(vneMs * 3.6, "F0")));
-                }
-            }
-            else
-            {
-                // 双路同时判断（IAS 或 Mach 任一超限即告警），不再有「极速依据」开关
-                opt.OverspeedKmh = iasOverride
-                    ? iasOverrideKmh
-                    : WtHud.Hud.EffectiveSettings.OverspeedKmh(cfg, snap.VehicleType, alertProfile);
-                opt.OverspeedMach = machOverride
-                    ? machOverrideValue
-                    : WtHud.Hud.EffectiveSettings.OverspeedMach(cfg, snap.VehicleType, alertProfile);
+                    Log.Info("超速告警解除", ("rules", overspeedDecision.Rules));
             }
 
             opt.FpmAosSign = cfg.FpmAosSign != 0 ? Math.Sign(cfg.FpmAosSign) : -1;
             var aoaWarn = WtHud.Hud.EffectiveSettings.AoaWarnDeg(cfg, snap.VehicleType, alertProfile);
             opt.AoaWarnAlert = snap.InFlight && snap.AoaDeg > aoaWarn;
             opt.BingoFuelAlert = opt.EnduranceSeconds >= 0 && opt.EnduranceSeconds < cfg.BingoFuelSeconds;
-            // Radar altitude only when the aircraft actually reports one: the API exposes no
-            // terrain data, so an estimate was hopeless over hilly maps. Everything else shows
-            // barometric altitude, exactly like before.
+            // Effective AGL: the single resolved variable (real radio → 400 ms hold → offline-map
+            // terrain AGL) computed once per frame above.  No data -> unchanged behaviour.
             double? radioAltM = EffectiveRadioAltM(snap, cfg);
             bool hasRadioAlt = radioAltM.HasValue;
             if (hasRadioAlt && !radioAltLogged)
             {
                 radioAltLogged = true;
-                Console.WriteLine($"radio altimeter available on {snap.VehicleType}: {radioAltM:F0} m AGL (cockpit unit -> m)");
+                Console.WriteLine($"effective AGL available on {snap.VehicleType}: {radioAltM:F0} m " +
+                    $"({(snap.AglSource == "terrain" ? "offline-map terrain feed" : "radio altimeter")})");
             }
             bool showRadarAlt = cfg.TapeRadarAltitude && hasRadioAlt;
             opt.AltTapeIsRadar = showRadarAlt;
@@ -2321,25 +2584,25 @@ public static partial class Program
             hudMsgWatcher.Poll(cfg.PlayerName, snap.Valid && cfg.SplashEnabled);
             UpdateSplash(opt);
 
-            // Terrain warnings.
-            //   precise: only when the aircraft reports a radio altimeter
-            //   estimate: sustained high sink rate below 500 m (altitude above sea level)
+            // Altitude warnings read ONE variable: snap.EffectiveAglM (radio → 400 ms hold → terrain
+            // AGL).  A 0.4 s hold avoids source-step flicker when the real radio drops for a frame.
             long alertTicks = Environment.TickCount64;
 
-            // PULL UP: only with a real radio altimeter, and the trigger altitude grows with the
-            // sink rate - what matters is the time to impact, so a fast dive warns higher up.
-            double ralt = EffectiveRadioAltM(snap, cfg) ?? double.NaN;
-            bool hasRalt = !double.IsNaN(ralt);
+            // PULL UP: uses effective AGL with the SAME thresholds as before (terrain AGL is used
+            // with the same threshold when there is no real radio height).  The trigger altitude
+            // grows with the sink rate - what matters is the time to impact.
+            double ralt = snap.EffectiveAglM ?? double.NaN;
+            bool hasRalt = snap.EffectiveAglM.HasValue;
             double tti = hasRalt && snap.VyMs < -5 ? ralt / -snap.VyMs : double.MaxValue;
             double pullUpTti = WtHud.Hud.EffectiveSettings.PullUpTtiS(cfg, snap.VehicleType, alertProfile);
-            bool pullUpCond = snap.InFlight && hasRalt && ralt < 1500 && snap.VyMs < -10 && tti < pullUpTti;
+            bool pullUpCond = PullUpShouldAlert(snap, pullUpTti);
 
-            // SINK RATE: estimate-based fallback for every aircraft (sea-level altitude, no terrain).
+            // SINK RATE: high descent rate alone triggers it — no altitude gate any more.
             // 阈值：机型覆盖 > 机型档案 > 全局（0 = 用内置默认 40 m/s）
             var sinkThr = WtHud.Hud.EffectiveSettings.SinkRateMs(
                 cfg, snap.VehicleType, AirframeDb.Get(snap.VehicleType));
             if (sinkThr <= 0) sinkThr = 40;
-            bool sinkCond = snap.InFlight && snap.AltM < 500 && snap.VyMs < -sinkThr;
+            bool sinkCond = SinkRateShouldAlert(snap, sinkThr);
 
             if (pullUpCond) { if (pullUpSince == 0) pullUpSince = alertTicks; } else pullUpSince = 0;
             if (sinkCond) { if (sinkRateSince == 0) sinkRateSince = alertTicks; } else sinkRateSince = 0;
@@ -2347,19 +2610,96 @@ public static partial class Program
             bool pullUpNow = pullUpSince != 0 && alertTicks - pullUpSince > 250;
             bool sinkNow = sinkRateSince != 0 && alertTicks - sinkRateSince > 1000;
 
+            // TERRAIN IMPACT: independent from PULL UP. OfflineMap predicts AGL along the current
+            // flight vector; here we apply the MFD variables (switch, lead n, clearance Δ) and
+            // debounce. Layout1 (ViewId=classic) only for now; the official incremental HUD
+            // overlay's Cross unit reads alert_terrain_impact (never alert_pullup).
+            var impactSettings = WtHud.Hud.TerrainImpactSettings.Load(WtHud.AppPaths.DataDirectory);
+            // Layout1 = classic view: viewId "classic" in the official style; older converted
+            // layout1 projects have no viewId but carry the name "布局1" / "经典".
+            string layoutView = liveProject?.Layout.ViewId ?? "";
+            string layoutName = liveProject?.Layout.Name ?? "";
+            bool classicLayout = string.Equals(layoutView, "classic", StringComparison.OrdinalIgnoreCase)
+                                 || (string.IsNullOrWhiteSpace(layoutView)
+                                     && (layoutName.Contains("布局1") || layoutName.Contains("经典")));
+            double impactDt = terrainImpactLastMs > 0
+                ? Math.Clamp((alertTicks - terrainImpactLastMs) / 1000.0, 0.0, 0.5) : 0.1;
+            terrainImpactLastMs = alertTicks;
+            bool impactNow;
+            if (classicLayout && snap.InFlight)
+            {
+                var impactProfile = aglFeedNow is { Valid: true } impactFeed ? impactFeed.Impact : null;
+                impactNow = terrainImpactMonitor.Update(impactProfile, impactSettings, impactDt,
+                    aglFeedNow is { Valid: true } impactFeed2 ? impactFeed2.MapId : null);
+            }
+            else
+            {
+                terrainImpactMonitor.Reset();
+                impactNow = false;
+            }
+
             if (pullUpNow != opt.PullUpAlert)
                 Log.Info(pullUpNow ? "PULL UP 地形告警" : "PULL UP 告警解除",
-                    ("ralt", Log.Num(EffectiveRadioAltM(snap, cfg) ?? double.NaN, "F0")),
+                    ("agl", Log.Num(ralt, "F0")), ("src", snap.AglSource ?? "none"),
                     ("vy", Log.Num(snap.VyMs, "F0")), ("tti", Log.Num(tti, "F1")));
             if (sinkNow != opt.SinkRateAlert)
                 Log.Info(sinkNow ? "下沉率告警开启" : "下沉率告警关闭",
-                    ("sinkRate", Log.Num(sinkThr, "F0")), ("alt", Log.Num(snap.AltM, "F0")),
-                    ("vy", Log.Num(snap.VyMs, "F0")));
+                    ("sinkRate", Log.Num(sinkThr, "F0")), ("agl", Log.Num(ralt, "F0")),
+                    ("src", snap.AglSource ?? "none"), ("vy", Log.Num(snap.VyMs, "F0")));
+            if (impactNow != opt.TerrainImpactAlert)
+            {
+                var impactDecision = terrainImpactMonitor.Last;
+                Log.Info(impactNow ? "地形撞击告警" : "地形撞击告警解除",
+                    ("tti", Log.Num(double.IsFinite(impactDecision.TtiS) ? impactDecision.TtiS : -1, "F1")),
+                    ("lead", Log.Num(impactDecision.LeadS > 0 ? impactDecision.LeadS : impactSettings.LeadS, "F1")),
+                    ("baseLead", Log.Num(impactSettings.LeadS, "F1")),
+                    ("tas", Log.Num(impactDecision.SpeedKmh, "F0")),
+                    ("speedBonus", Log.Num(impactDecision.SpeedBonusS, "F1")),
+                    ("clearance", Log.Num(impactSettings.ClearanceM, "F0")),
+                    ("agl0", Log.Num(impactDecision.CurrentAglM, "F0")),
+                    ("map", aglFeedNow?.MapId ?? ""), ("rule", impactDecision.Reason));
+            }
 
+            opt.TerrainImpactAlert = impactNow;
+            var impactState = terrainImpactMonitor.Last;
+            double impactTtiS = impactNow && double.IsFinite(impactState.TtiS) ? impactState.TtiS : double.NaN;
+            opt.TerrainImpactTtiS = impactTtiS;
+            // Effective lead = user base n + TAS speed bonus (used by the blink ramp too).
+            double impactEffectiveLeadS = impactNow && impactState.LeadS > 0 ? impactState.LeadS : impactSettings.LeadS;
+            opt.TerrainImpactLeadS = impactEffectiveLeadS;
+            if (Environment.GetEnvironmentVariable("WTHUD_DEBUG_TERRAIN_IMPACT") == "1"
+                && alertTicks / 500 != terrainImpactDebugTicks)
+            {
+                terrainImpactDebugTicks = alertTicks / 500;
+                var dbgDec = terrainImpactMonitor.Last;
+                double dbgBlink = WtHud.Hud.TerrainImpactWarning.BlinkSpeed(impactTtiS, impactEffectiveLeadS);
+                bool dbgSteady = WtHud.Hud.TerrainImpactWarning.ShouldSteady(impactTtiS);
+                Console.Error.WriteLine($"[terrain-impact] classic={classicLayout} view='{layoutView}' name='{layoutName}' inflight={snap.InFlight} "
+                    + $"feedValid={aglFeedNow is { Valid: true }} map={aglFeedNow?.MapId ?? "-"} impact={(aglFeedNow?.Impact is { } ip ? (ip.Valid ? "valid" : "invalid:" + ip.Error) : "null")} "
+                    + $"enabled={impactSettings.Enabled} lead={dbgDec.LeadS:F2} baseLead={impactSettings.LeadS:F2} "
+                    + $"tas={dbgDec.SpeedKmh:F0} speedBonus={dbgDec.SpeedBonusS:F2} clearance={impactSettings.ClearanceM} "
+                    + $"tti={dbgDec.TtiS} agl0={dbgDec.CurrentAglM} raw={dbgDec.RawAlert} alert={impactNow} "
+                    + $"blinkSpeed={dbgBlink:F3} steady={dbgSteady}");
+            }
             opt.PullUpAlert = pullUpNow;
             opt.SinkRateAlert = !pullUpNow && sinkNow;
             opt.ShowPitchLadder = cfg.ShowPitchLadder;
             opt.ShowFpm = cfg.ShowFpm;
+            // 1.0 control bus: effective toggle values (parent AND child) drive the legacy opt
+            // flags too, so MFD bus pages and built-in display rows share one state.
+            try
+            {
+                var bus = WtHud.Bus.HudControlBus.LoadOrCreate(WtHud.AppPaths.DataDirectory);
+                if (liveProject is not null)
+                    WtHud.Bus.HudControlBus.ApplyLayoutBus(bus, liveProject.Layout.Bus);
+                if (bus.Controls.ContainsKey("show_fpm"))
+                    opt.ShowFpm = WtHud.Bus.HudControlBus.EffectiveBool(bus, "show_fpm");
+                if (bus.Controls.ContainsKey("show_pitch_ladder"))
+                    opt.ShowPitchLadder = WtHud.Bus.HudControlBus.EffectiveBool(bus, "show_pitch_ladder");
+                if (bus.Controls.ContainsKey("show_horizon"))
+                    opt.ShowHorizon = WtHud.Bus.HudControlBus.EffectiveBool(bus, "show_horizon");
+            }
+            catch { /* bus errors must never stop the overlay */ }
             opt.DebugShowAll = cfg.DebugShowAll;
             // 单位制：每帧同步，面板里一改立刻生效（不需要重启，和显示开关同一处理方式）。
             opt.SpeedUnit = cfg.SpeedUnits;
@@ -2538,12 +2878,9 @@ public static partial class Program
 
             // Only submit a frame when something actually changed: the API updates at 17-25 Hz
             // while we would otherwise recompose the full 4K surface at 100+ Hz.
-        // 每帧刷新坡度耦合：auto = 地图无其它飞机标记时视为全真（座舱）→ 开
-        var simLike = lastAircraftMarkers == 0;
-        cal.RollCoupling = cfg.RollCouplingMode == "auto"
-            ? (simLike ? 1.0 : 0.0)
-            : cfg.RollCouplingMode == "on" ? 1.0
-            : cfg.RollCouplingMode == "off" ? 0.0 : cfg.RollCoupling;
+        // 每帧刷新坡度耦合：auto = 按当前视角判定 —— 座舱/机头视角启用俯仰梯随坡度滚转，其它视角关。
+        // on / off 仍然是全开 / 全关（不再看地图标记/模式）。
+        cal.RollCoupling = RollCouplingFor(cfg, CurrentView);
 
             // 跟随游戏窗口：覆盖层铺满整屏，只调整 HUD 的中心偏移和角度比例
             if (nowTicks - lastFramePollTicks > 400)
@@ -2591,13 +2928,18 @@ public static partial class Program
             {
                 // Build the symbology only for frames we actually submit.
                 long b0 = perf ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
-                var customContext = CurrentCustomization is null
-                    ? null
-                    : new WtHud.Customization.HudEvalContext
+                var needsEval = CurrentCustomization is not null
+                               || (loadCustom && customDocuments.Count > 0);
+                var engineEval = needsEval
+                    ? new WtHud.Customization.HudEvalContext
                     {
                         Snapshot = snap,
-                        Variables = WtHud.Customization.HudClockVariables.Create(accelMs2),
-                    };
+                        Variables = WtHud.Engine.HudVariableStore.Load(WtHud.AppPaths.DataDirectory)
+                            .Merge(WtHud.Customization.HudRuntimeVariables.Create(
+                                WtHud.Customization.HudClockVariables.Create(accelMs2), BuildRuntimeState(opt))),
+                    }
+                    : null;
+                var customContext = CurrentCustomization is null ? null : engineEval;
                 if (cfg.DebugShowAll) ApplyDebugPlaceholders(opt, snap);
                 else if (opt.NoticeUntilTicks == long.MaxValue)
                 {
@@ -2614,8 +2956,25 @@ public static partial class Program
                     opt.WarnColor = WtHud.Customization.HudStyleResolver.ResolveColor("warn", theme);
                     opt.DangerColor = WtHud.Customization.HudStyleResolver.ResolveColor("danger", theme);
                 }
+                if (liveProject is not null)
+                {
+                    var projectTheme = liveProject.ResolveTheme();
+                    opt.Color = WtHud.Customization.HudStyleResolver.ResolveColor("hud", projectTheme);
+                    opt.WarnColor = WtHud.Customization.HudStyleResolver.ResolveColor("warn", projectTheme);
+                    opt.DangerColor = WtHud.Customization.HudStyleResolver.ResolveColor("danger", projectTheme);
+                }
                 geo.Customization = CurrentCustomization;
                 geo.CustomContext = customContext;
+                opt.UseEngineFormation = engineFormation;
+                opt.UseEngineTapes = engineTapes;
+                opt.UseEngineData = engineData;
+                opt.UseEngineAlerts = engineAlerts;
+                opt.UseEngineNavigation = engineNavigation;
+                opt.UseEngineHeading = engineHeading;
+                opt.UseEngineFpm = engineFpm;
+                opt.UseEngineBankScale = engineBankScale;
+                opt.UseEngineAttitude = engineAttitude;
+                opt.UseEngineStatus = engineStatus;
                 var prims = draw ? geo.Build(snap, shown, w, h) : empty;
                 if (draw && CurrentCustomization?.EffectiveLayout is not null && customContext is not null)
                 {
@@ -2623,6 +2982,93 @@ public static partial class Program
                         prims, CurrentCustomization, customContext, cal.EffectivePxPerDeg(h),
                         debugForceVisible: cfg.DebugShowAll, aimBlend: opt.ZoomBlend);
                 }
+                var engineFull = !opt.OnlyAlerts && !opt.OnlyConfigBoxes;
+                var engineNonFormation = !opt.FormationOnly;
+                if (draw && engineFull && engineFormation && opt.FormationAssist)
+                {
+                    prims.AddRange(BuildEngineFormationPrims(opt, snap, cal, cfg, engineEval,
+                        w, h, cal.EffectivePxPerDeg(h)));
+                }
+                if (draw && engineFull && engineTapes)
+                {
+                    prims.AddRange(BuildEngineTapePrims(opt, snap, cal, cfg, w, h, cal.EffectivePxPerDeg(h)));
+                }
+                if (draw && engineFull && engineNonFormation && engineData && opt.ShowDataBlock)
+                {
+                    prims.AddRange(BuildEngineDataBlockPrims(opt, snap, cal, cfg, w, h, cal.EffectivePxPerDeg(h)));
+                }
+                // Legacy / non-project path renders custom + overlay units here.  A 1.0 project
+                // (layout1/layout2/FFR) replaces `prims` below with HudProjectRenderer.Render,
+                // so its custom overlay units are appended right after that project render instead.
+                if (draw && engineFull && customDocuments.Count > 0 && liveProject is null)
+                {
+                    prims.AddRange(BuildEngineCustomPrims(customDocuments, opt, cfg, engineEval, w, h, cal.EffectivePxPerDeg(h)));
+                }
+                if (draw && engineAlerts && !opt.OnlyConfigBoxes)
+                {
+                    prims.AddRange(BuildEngineAlertPrims(opt, cal, cfg, w, h, cal.EffectivePxPerDeg(h)));
+                }
+                if (draw && engineFull && engineNavigation && engineNonFormation)
+                {
+                    prims.AddRange(BuildEngineNavigationPrims(opt, cal, cfg, w, h, cal.EffectivePxPerDeg(h)));
+                }
+                if (draw && engineFull && engineHeading)
+                {
+                    prims.AddRange(BuildEngineHeadingPrims(opt, snap, cal, cfg, w, h, cal.EffectivePxPerDeg(h)));
+                }
+                if (draw && engineFull && engineFpm)
+                {
+                    prims.AddRange(BuildEngineFpmPrims(opt, snap, cal, cfg, w, h, cal.EffectivePxPerDeg(h)));
+                }
+                if (draw && engineFull && engineNonFormation && engineBankScale)
+                {
+                    prims.AddRange(BuildEngineBankScalePrims(opt, shown, snap, cal, cfg, w, h,
+                        cal.EffectivePxPerDeg(h)));
+                }
+                if (draw && engineFull && engineNonFormation && engineAttitude)
+                {
+                    prims.AddRange(BuildEngineAttitudePrims(opt, shown, cal, cfg, w, h,
+                        cal.EffectivePxPerDeg(h)));
+                }
+                if (draw && engineStatus)
+                {
+                    prims.AddRange(BuildEngineStatusPrims(opt, cal, cfg, w, h, cal.EffectivePxPerDeg(h)));
+                }
+                if (draw && liveProject is not null)
+                {
+                    var projectContext = new WtHud.Customization.HudEvalContext
+                    {
+                        Snapshot = snap,
+                        Variables = WtHud.Engine.HudVariableStore.Load(WtHud.AppPaths.DataDirectory)
+                            .Merge(WtHud.Customization.HudRuntimeVariables.Create(
+                                WtHud.Customization.HudClockVariables.Create(accelMs2), BuildRuntimeState(opt))),
+                    };
+                    prims = HudProjectRenderer.Render(liveProject, opt, snap, shown, cal, cfg,
+                        projectContext, w, h);
+                    // Official extras-only overlay (e.g. terrain-impact Cross): a 1.0 project render
+                    // replaces the engine prims above, so add the custom units AFTER the project
+                    // render.  First version: layout1 only (classic viewId / 布局1 legacy name).
+                    if (classicLayout && customDocuments.Count > 0)
+                    {
+                        var overlayPrims = BuildEngineCustomPrims(customDocuments, opt, cfg, engineEval,
+                            w, h, cal.EffectivePxPerDeg(h));
+                        if (Environment.GetEnvironmentVariable("WTHUD_DEBUG_TERRAIN_IMPACT") == "1"
+                            && opt.TerrainImpactAlert)
+                            Console.Error.WriteLine($"[terrain-impact] overlay prims added after project render: {overlayPrims.Count} (alert=true)");
+                        prims.AddRange(overlayPrims);
+                    }
+                }
+                else if (draw && CurrentCustomization?.EffectiveLayout is not null && customContext is not null)
+                    prims = WtHud.Customization.HudCustomizationRenderer.FilterVisible(
+                        prims, CurrentCustomization, customContext, cfg.DebugShowAll);
+                // Official showHud master: hides every HUD element in all three layouts.
+                try
+                {
+                    if (!WtHud.Bus.HudControlBus.EffectiveBool(
+                            WtHud.Bus.HudControlBus.LoadOrCreate(WtHud.AppPaths.DataDirectory), "show_hud"))
+                        prims.Clear();
+                }
+                catch { }
                 long b1 = perf ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                 overlay.Present(prims);
                 if (perf)
@@ -2697,9 +3143,9 @@ public static partial class Program
                     Console.WriteLine($"      nav({gridDebug}) grid={opt.GridText} friendly='{opt.NavFriendly}' enemy='{opt.NavEnemy}' edge={opt.EdgeWarning}");
             }
 
-            // Only spin fast while the aiming layout is animating; otherwise a 30 Hz loop is
-            // plenty because the API itself only delivers 17-25 frames per second.
-            frameBudget = Math.Abs(zoomTarget - zoomBlend) > 0.005 ? 1.0 / 90.0 : 1.0 / 30.0;
+            // Only spin fast while the aiming layout is animating; otherwise respect the
+            // user's HUD refresh cap (hudFps, default 30; API delivers 17-25 fps).
+            frameBudget = HudFrameBudget(cfg, Math.Abs(zoomTarget - zoomBlend) > 0.005);
 
             // frame pacing: a 1 ms Thread.Sleep rounds up to the 15.6 ms timer tick and
             // pins the overlay to ~40 fps, so sleep only for coarse waits and spin the rest.
@@ -2725,6 +3171,7 @@ public static partial class Program
         }
         StopRecorderOutsideGate(recOnExit);   // Stop 的 Join 不在 recGate 里
         configLink?.Dispose();
+        OfflineMapLauncher.Stop();
         Console.WriteLine($"overlay closed after {frames} frames");
         return 0;
     }
@@ -2921,8 +3368,13 @@ public static partial class Program
 
         opt.GridText = "";
         opt.EdgeWarning = false;
+        opt.EdgeRelativeDeg = null;
         opt.NavFriendly = "";
         opt.NavEnemy = "";
+        opt.AirfieldFriendlyDistM = null;
+        opt.AirfieldFriendlyRelDeg = null;
+        opt.AirfieldEnemyDistM = null;
+        opt.AirfieldEnemyRelDeg = null;
 
         // 没有自机坐标（8111 半初始化 / 不在对局）：站位判定无从谈起。
         // ★ 必须主动清掉上一帧的状态：否则本机一边报着「到位」、报文里却没有坐标，
@@ -3456,6 +3908,7 @@ public static partial class Program
             double rel = bearingToCentre - navHeading;
             while (rel < 0) rel += 360;
             while (rel >= 360) rel -= 360;
+            opt.EdgeRelativeDeg = hasHeading ? rel : null;
             opt.EdgeArrow = hasHeading ? Arrows[(int)Math.Round(rel / 45.0) % 8] : "";
         }
 
@@ -3488,6 +3941,12 @@ public static partial class Program
         }
 
         string Arrow(double rel) => Arrows[(int)Math.Round(rel / 45.0) % 8];
+
+        // Continuous bearing/distance for 3D-plane-arrow airfield indicators (FFR).
+        opt.AirfieldFriendlyDistM = bestFriendly < double.MaxValue ? bestFriendly : null;
+        opt.AirfieldFriendlyRelDeg = bestFriendly < double.MaxValue && hasHeading ? relFriendly : null;
+        opt.AirfieldEnemyDistM = bestEnemy < double.MaxValue ? bestEnemy : null;
+        opt.AirfieldEnemyRelDeg = bestEnemy < double.MaxValue && hasHeading ? relEnemy : null;
 
         // Without a compass the "relative to nose" bearing is meaningless (heading reads 0), so
         // Without a compass the relative bearing is meaningless: distance only.
@@ -3654,10 +4113,11 @@ public static partial class Program
     /// 状态机整体在 <see cref="recGate"/> 里跑；唯一的例外是停录时的 <c>Stop()</c>（要 Join
     /// 写线程最多 3 s）—— 锁内只把 recorder 摘下来返回，锁外再停。</para>
     /// </summary>
-    private static void UpdateFlightRecording(HudConfig cfg, TelemetrySnapshot snap, bool inBattle)
+    private static void UpdateFlightRecording(HudConfig cfg, TelemetrySnapshot snap, bool inBattle,
+        (double X, double Y)? mapSelf = null, AglFeedSample? terrainFeed = null)
     {
         FlightRecorder? toStop;
-        lock (recGate) toStop = UpdateFlightRecordingLocked(cfg, snap, inBattle);
+        lock (recGate) toStop = UpdateFlightRecordingLocked(cfg, snap, inBattle, mapSelf, terrainFeed);
         // ★ Stop() 要 Join 写线程（最多 3 s），必须在 recGate 外面做：锁里等它的话，
         // 轮询线程和主循环的断流看护会一起堵在锁上，录制收尾反而拖慢整条 HUD。
         StopRecorderOutsideGate(toStop);
@@ -3681,7 +4141,8 @@ public static partial class Program
     /// 锁内的记录状态机。需要停录时只把 <see cref="flightRecorder"/> 摘下来并返回它，
     /// 由调用方在锁外 Stop()（<see cref="UpdateFlightRecording"/> 负责）。
     /// </summary>
-    private static FlightRecorder? UpdateFlightRecordingLocked(HudConfig cfg, TelemetrySnapshot snap, bool inBattle)
+    private static FlightRecorder? UpdateFlightRecordingLocked(HudConfig cfg, TelemetrySnapshot snap, bool inBattle,
+        (double X, double Y)? mapSelf = null, AglFeedSample? terrainFeed = null)
     {
         long nowTicks = Environment.TickCount64;
 
@@ -3823,9 +4284,9 @@ public static partial class Program
                         {
                             var heldAtt = recZeroHeldAtt;
                             recZeroHeldSnap = null;
-                            WriteRecordSample(cfg, heldSnap, heldAtt);
+                            WriteRecordSample(cfg, heldSnap, heldAtt, mapSelf, terrainFeed);
                         }
-                        WriteRecordSample(cfg, snap, lastAttitude);
+                        WriteRecordSample(cfg, snap, lastAttitude, mapSelf, terrainFeed);
                         break;
                 }
             }
@@ -3877,7 +4338,8 @@ public static partial class Program
     /// 跳过一段全 0 快照期间 recLastSampleElapsed 不前进，所以下一条真实样本间隔 &gt;1 s 时
     /// 照旧写 gap —— 那正是数据中断。
     /// </summary>
-    private static void WriteRecordSample(HudConfig cfg, TelemetrySnapshot snap, AttitudeSolution att)
+    private static void WriteRecordSample(HudConfig cfg, TelemetrySnapshot snap, AttitudeSolution att,
+        (double X, double Y)? mapSelf = null, AglFeedSample? terrainFeed = null)
     {
         if (flightRecorder is not { } rec) return;
         // ★ 间隔用单调时间（ElapsedSeconds）算：系统时钟跳变不会造成假 gap。
@@ -3888,7 +4350,16 @@ public static partial class Program
             Console.WriteLine(GapLogLine(gapS, snap.ElapsedSeconds));
         }
         recLastSampleElapsed = snap.ElapsedSeconds;
-        rec.Add(snap, att, EffectiveRadioAltM(snap, cfg));
+        // flightlog schema 3: ralt_m 只写原生无线电高度；原生缺失的样本由 FlightLog 按
+        // “离线地形已安装 + 日志指纹识别成功”用离线地形补 ralt（原生优先，B 方案）。
+        // 地图上下文只在离线地图 feed 有效时带指纹；坐标优先用 HUD 自己的 map_obj 自机位置。
+        bool feedValid = terrainFeed is { Valid: true };
+        double? mapX = mapSelf?.X ?? (feedValid ? terrainFeed!.X : null);
+        double? mapY = mapSelf?.Y ?? (feedValid ? terrainFeed!.Y : null);
+        rec.Add(snap, att, FlightRecorder.NativeRadioAltM(snap), mapX, mapY,
+            feedValid ? terrainFeed!.MapId : null,
+            feedValid ? terrainFeed!.InfoSignature : null,
+            feedValid ? terrainFeed!.AirfieldSignature : null);
     }
 
     /// <summary>
@@ -3928,11 +4399,38 @@ public static partial class Program
     }
 
     /// <summary>雷达高度原始值按设置换算成米：0 = 米，1 = 英尺（座舱单位随机型）。</summary>
-    internal static double? EffectiveRadioAltM(TelemetrySnapshot s, HudConfig c)
+    /// <summary>Real radio_altitude converted to metres using the radar-altitude unit setting.</summary>
+    private static double? RawRadioAltM(TelemetrySnapshot s, HudConfig c)
     {
         if (s.RadioAltM is not double raw) return null;
         int unit = Scoped.GetInt(c, "row.radarAltUnit", c.RadarAltitudeUnit);
         return unit == 1 ? raw * 0.3048 : raw;
+    }
+
+    /// <summary>PULL UP predicate: reads the single effective AGL variable; same thresholds for radio and terrain AGL.</summary>
+    internal static bool PullUpShouldAlert(TelemetrySnapshot s, double pullUpTtiS)
+    {
+        if (!s.InFlight || s.EffectiveAglM is not double agl || !double.IsFinite(agl) || agl < 0) return false;
+        if (agl >= 1500 || s.VyMs >= -10) return false;
+        double tti = s.VyMs < -5 ? agl / -s.VyMs : double.MaxValue;
+        return tti < pullUpTtiS;
+    }
+
+    /// <summary>SINK RATE predicate: high descent rate alone (no altitude gate).</summary>
+    internal static bool SinkRateShouldAlert(TelemetrySnapshot s, double sinkThr)
+        => s.InFlight && s.VyMs < -sinkThr;
+
+    /// <summary>
+    /// Effective AGL in metres.  Live frames already carry the single resolved variable
+    /// (<see cref="TelemetrySnapshot.EffectiveAglM"/>: radio → 400 ms hold → terrain).  For
+    /// synthetic snapshots (preview/selftest) fall back to immediate priority: radio → terrain.
+    /// </summary>
+    internal static double? EffectiveRadioAltM(TelemetrySnapshot s, HudConfig c)
+    {
+        if (s.EffectiveAglM is double effective && double.IsFinite(effective) && effective >= 0) return effective;
+        if (RawRadioAltM(s, c) is double radio && double.IsFinite(radio) && radio >= 0) return radio;
+        if (s.TerrainAglM is double terrain && double.IsFinite(terrain) && terrain >= 0) return terrain;
+        return null;
     }
 
     private static bool IsForegroundProcess(int pid)
@@ -4018,9 +4516,10 @@ public static partial class Program
                 k ^= (long)Math.Round(v / q);
                 k *= 1099511628211;
             }
-            Mix(draw ? 1 : 0, 1);
-            Mix(hiddenByView ? 1 : 0, 1);
-            Mix(o.BodyFixedOnly ? 1 : 0, 1);
+  Mix(draw ? 1 : 0, 1);
+  Mix(hiddenByView ? 1 : 0, 1);
+  Mix(o.BodyFixedOnly ? 1 : 0, 1);
+  Mix(CustomizationVersion, 1);
             Mix(o.ZoomBlend, 0.01);
             Mix(c.VerticalFovDeg, 0.01);
             Mix(c.LayoutOffsetYDeg, 0.01);
@@ -4051,6 +4550,7 @@ public static partial class Program
             Mix(o.EdgeWarning ? 1 : 0, 1);
             Mix(o.EnemyAirfieldAlert ? 1 : 0, 1);
             Mix(o.OverspeedAlert ? 1 : 0, 1);
+            Mix(o.TerrainImpactAlert ? 1 : 0, 1);
             Mix(o.StallWarnLevel, 1);
     
             Mix(o.OverspeedMach, 0.01);
@@ -4063,6 +4563,7 @@ public static partial class Program
             Mix(o.ConfigDebug ? 1 : 0, 1);
             bool blinking = o.PullUpAlert || o.AoaWarnAlert || o.BingoFuelAlert || o.SinkRateAlert
                             || o.EdgeWarning || o.OverspeedAlert || o.StallWarnLevel > 0
+                            || o.TerrainImpactAlert
                             || o.EnemyAirfieldAlert || o.GearTransitActive || o.FlapsTransitActive
                             || (o.AirbrakeTransitActive && !o.DeceleronAirbrake);
             Mix(blinking ? (Environment.TickCount64 / 32) % 20 : 0, 1);
@@ -4175,6 +4676,25 @@ public static partial class Program
 
     private static bool lastCursorShowing = true;
     private static WtHud.Input.KeyBinding _zoomKeyBinding = WtHud.Input.KeyBinding.Parse("Z", 0x5A, "Z");
+    private static WtHud.Input.KeyBinding _aimHoldKeyBinding = WtHud.Input.KeyBinding.Parse("MOUSE2", 0x02, "MOUSE2");
+    private static WtHud.Input.KeyBinding _mapToggleKeyBinding = new WtHud.Input.KeyBinding();
+    private static WtHud.Input.KeyBinding _scoreboardHoldKeyBinding = new WtHud.Input.KeyBinding();
+    private static WtHud.Input.KeyBinding _bodyFixedHoldKeyBinding = new WtHud.Input.KeyBinding();
+    private static WtHud.Input.KeyBinding _layoutUpKeyBinding = WtHud.Input.KeyBinding.Parse("CTRL+ALT+UP", 0x26, "CTRL+ALT+UP");
+    private static WtHud.Input.KeyBinding _layoutDownKeyBinding = WtHud.Input.KeyBinding.Parse("CTRL+ALT+DOWN", 0x28, "CTRL+ALT+DOWN");
+    private static WtHud.Input.KeyBinding _fovNarrowKeyBinding = WtHud.Input.KeyBinding.Parse("CTRL+ALT+PGUP", 0x21, "CTRL+ALT+PGUP");
+    private static WtHud.Input.KeyBinding _fovWideKeyBinding = WtHud.Input.KeyBinding.Parse("CTRL+ALT+PGDN", 0x22, "CTRL+ALT+PGDN");
+    // 原本走 RegisterHotKey 的全局动作：键盘绑定仍由 overlay 注册；绑定到鼠标（或清空）时
+    // 改由输入线程被动轮询，这样鼠标点击不会被吞、空键位也不会再报注册失败。
+    private static WtHud.Input.KeyBinding _showKeyBinding = WtHud.Input.KeyBinding.Parse("F10", 0x79, "F10");
+    private static WtHud.Input.KeyBinding _bodyFixedKeyBinding = WtHud.Input.KeyBinding.Parse("F9", 0x78, "F9");
+    private static WtHud.Input.KeyBinding _exitKeyBinding = WtHud.Input.KeyBinding.Parse("F11", 0x7A, "F11");
+    private static WtHud.Input.KeyBinding _pitchZeroKeyBinding = WtHud.Input.KeyBinding.Parse("F7", 0x76, "F7");
+    private static WtHud.Input.KeyBinding _bankFlipKeyBinding = WtHud.Input.KeyBinding.Parse("F8", 0x77, "F8");
+    private static WtHud.Input.KeyBinding _saveKeyBinding = WtHud.Input.KeyBinding.Parse("CTRL+F12", 0x7B, "CTRL+F12");
+    private static WtHud.Input.KeyBinding _settingsKeyBinding = WtHud.Input.KeyBinding.Parse("F1", 0x70, "F1");
+    private static WtHud.Input.KeyBinding _cursorHoleKeyBinding = WtHud.Input.KeyBinding.Parse("CTRL+ALT+H", 0x48, "CTRL+ALT+H");
+    private static WtHud.Input.KeyBinding _formationTurnKeyBinding = WtHud.Input.KeyBinding.Parse("CTRL+SHIFT+T", 0x54, "CTRL+SHIFT+T");
     private static WtHud.Input.KeyBinding _viewKeyBinding = WtHud.Input.KeyBinding.Parse("V", 0x56, "V");
     private static WtHud.Input.KeyBinding _mapKeyBinding = WtHud.Input.KeyBinding.Parse("M", 0x4D, "M");
     private static WtHud.Input.KeyBinding _scoreKeyBinding = WtHud.Input.KeyBinding.Parse("TAB", 0x09, "TAB");
@@ -4240,6 +4760,128 @@ public static partial class Program
     /// 该机型的有效失速迎角：标定（≥12° 才可信）&gt; 机型覆盖/档案 &gt; 全局。
     /// <para>索引器度数换算与失速判定共用这一处，避免出现两套「stallAoa」口径。</para>
     /// </summary>
+    /// <summary>Runtime alert/nav flags for custom-module expressions, from the live options.</summary>
+    private static string FormatFuelTime(double seconds)
+    {
+        if (!double.IsFinite(seconds) || seconds < 0) return "--:--";
+        var total = (int)Math.Round(seconds);
+        return (total / 60).ToString(CultureInfo.InvariantCulture) + ":" +
+               (total % 60).ToString("00", CultureInfo.InvariantCulture);
+    }
+
+    private static WtHud.Customization.HudRuntimeState BuildRuntimeState(HudOptions o)
+    {
+        bool impactAlert = o.TerrainImpactAlert;
+        double impactTti = impactAlert && double.IsFinite(o.TerrainImpactTtiS) ? o.TerrainImpactTtiS : double.NaN;
+        // Read-only state-machine snapshot for expressions (see HudStateMachines registry).
+        // Hide/view states are static per-process machines; hide reasons are also exposed
+        // individually. Formation phases only apply to the wingman formation flow while
+        // formation assist is enabled (lead mode has LeadStatusMain / TurnAssist; not a wing phase).
+        bool wingFormation = o.FormationAssist && o.TurnAssist is null && string.IsNullOrWhiteSpace(o.LeadStatusMain);
+        var hide = hideState;
+        var view = CurrentView;
+        return new()
+        {
+        Overspeed = o.OverspeedAlert,
+        TerrainImpact = impactAlert,
+        TerrainImpactTtiS = impactTti,
+        TerrainImpactBlinkSpeed = WtHud.Hud.TerrainImpactWarning.BlinkSpeed(impactTti, o.TerrainImpactLeadS),
+        TerrainImpactSteady = impactAlert && WtHud.Hud.TerrainImpactWarning.ShouldSteady(impactTti),
+        Stall = o.StallWarnLevel > 0,
+        StallLevel = o.StallWarnLevel,
+        PullUp = o.PullUpAlert,
+        SinkRate = o.SinkRateAlert,
+        Bingo = o.BingoFuelAlert,
+        AoaWarn = o.AoaWarnAlert,
+        GearDown = o.GearDownSteady || o.GearConfirmActive,
+        GearTransit = o.GearTransitActive,
+        FlapsDown = o.FlapsDeployed,
+        FlapsTransit = o.FlapsTransitActive,
+        AirbrakeOut = o.AirbrakeDeployed,
+        AirbrakeTransit = o.AirbrakeTransitActive,
+        EdgeWarning = o.EdgeWarning,
+        EdgeArrow = o.EdgeArrow ?? "",
+        NoticeWarn = o.NoticeWarn,
+        Notice = Environment.TickCount64 < o.NoticeUntilTicks ? (o.NoticeText ?? "") : "",
+        AirbrakeSteadyText = o.AirbrakeSteadyText ?? "",
+        AirbrakeTransitText = o.AirbrakeTransitText ?? "",
+        NavFriendly = o.NavFriendly ?? "",
+        NavEnemy = o.NavEnemy ?? "",
+        NavUnits = string.Join("  ", new[] { o.NavUnit1, o.NavUnit2 }.Where(x => !string.IsNullOrWhiteSpace(x))),
+        FuelTimeSeconds = o.EnduranceSeconds,
+        FuelTimeText = FormatFuelTime(o.EnduranceSeconds),
+        FormationConverge = wingFormation && formationStage == FormationStage.Converge,
+        FormationMaintain = wingFormation && formationStage == FormationStage.Maintain,
+        FormationDisabled = wingFormation && formationStage == FormationStage.Disabled,
+        TurnAssistOff = o.TurnAssist is null,
+        TurnAssistArming = o.TurnAssist?.Arming == true,
+        TurnAssistActive = o.TurnAssist is { Arming: false },
+        HudHidden = hide.IsHidden,
+        HudHiddenManual = hide.IsSet(HideReason.Manual),
+        HudHiddenView = hide.IsSet(HideReason.View),
+        HudHiddenManLoop = hide.IsSet(HideReason.ManLoop),
+        HudHiddenMap = hide.IsSet(HideReason.Map),
+        HudHiddenScoreboard = hide.IsSet(HideReason.Scoreboard),
+        ViewThird = view.Kind == ViewKind.Third,
+        ViewSeeker = view.Kind == ViewKind.Seeker,
+        ViewPod = view.Kind == ViewKind.Pod,
+        ViewCockpit = view.Kind == ViewKind.Cockpit,
+        ViewNose = view.Kind == ViewKind.Nose,
+        ShowFpm = o.ShowFpm,
+        ShowPitchLadder = o.ShowPitchLadder,
+        ShowHorizon = o.ShowHorizon,
+        };
+    }
+
+    /// <summary>
+    /// Approximation of the live alert evaluator for offline historical replay. Stall/overspeed/
+    /// AoA/gear/flaps/brake are evaluated from the recording; terrain/bingo need state the
+    /// recording does not carry (fuel flow/terrain), so they are approximated or left off.
+    /// </summary>
+    private static WtHud.Customization.HudRuntimeState BuildReplayRuntimeState(HudConfig cfg, TelemetrySnapshot s)
+    {
+        var profile = AirframeDb.Get(s.VehicleType);
+        double vneKmh = EffectiveSettings.VneIasKmh(cfg, s.VehicleType, profile, s.VneMs);
+        double mne = EffectiveSettings.VneMach(cfg, s.VehicleType, profile);
+        double fixedIasKmh = EffectiveSettings.OverspeedKmh(cfg, s.VehicleType, profile);
+        double fixedMach = EffectiveSettings.OverspeedMach(cfg, s.VehicleType, profile);
+        double aoaWarn = EffectiveSettings.AoaWarnDeg(cfg, s.VehicleType, profile);
+        var (stallAoa, _) = EffectiveStallAoa(cfg, s.VehicleType);
+        bool stall = s.InFlight && s.AoaDeg >= stallAoa && s.NyG < 2.5
+                     && (s.VyMs < -1.0 || s.AoaDeg >= stallAoa + 3);
+        bool hardStall = stall && (s.AoaDeg >= stallAoa + 4.0 || s.NyG < 1.2);
+        // Historical replay has no acceleration history: a = 0, so the predictive threshold
+        // degrades to VNE - Δ (and MNE - Δm) while the fixed fallbacks still apply.
+        bool overspeed = OverspeedWarning.Evaluate(new OverspeedInput(
+            s.IasKmh, s.Mach, s.IasAccelMs2 * 3.6, 0,
+            vneKmh, mne, fixedIasKmh, fixedMach,
+            EffectiveSettings.OverspeedLookaheadS(cfg, s.VehicleType),
+            EffectiveSettings.OverspeedMarginKmh(cfg, s.VehicleType),
+            EffectiveSettings.OverspeedMarginMach(cfg, s.VehicleType))).RawAlert;
+        // Fuel flow is not in the recording; use a conservative fuel-fraction proxy for BINGO.
+        bool bingo = s.Fuel0Kg > 0 && s.FuelKg / s.Fuel0Kg < 0.12;
+        return new WtHud.Customization.HudRuntimeState
+        {
+            Overspeed = overspeed,
+            Stall = stall,
+            StallLevel = stall ? (hardStall ? 2 : 1) : 0,
+            AoaWarn = s.InFlight && s.AoaDeg > aoaWarn,
+            Bingo = bingo,
+            FuelTimeSeconds = -1,
+            FuelTimeText = "--:--",
+            GearDown = s.GearPercent >= 99.5,
+            FlapsDown = s.FlapsPercent > 0.5,
+            // Old rule: settled brake = >5% and not moving; transit needs >1% change in 350 ms.
+            // A-10 decelerons report aileron-coupled percentages and follow the airbrake key in
+            // live overlay; recordings have no key state, so hide instead of showing false brake.
+            AirbrakeOut = !s.VehicleType.StartsWith("a_10", StringComparison.OrdinalIgnoreCase)
+                          && s.AirbrakePercent > 5.0,
+            AirbrakeSteadyText = s.VehicleType.StartsWith("a_10", StringComparison.OrdinalIgnoreCase)
+                ? "AIR BRAKE"
+                : WtHud.UI.L10n.Get(WtHud.UI.LangScope.Alerts, "brake.steady"),
+        };
+    }
+
     private static (double Threshold, bool Calibrated) EffectiveStallAoa(HudConfig cfg, string vehicle)
     {
         bool hasCal = cfg.StallAoaByVehicle.TryGetValue(vehicle, out double calibrated) && calibrated >= 12;
@@ -4388,6 +5030,48 @@ public static partial class Program
         viewPodIndex = Math.Max(1, view.PodIndex);
     }
 
+    /// <summary>
+    /// 坡度耦合：auto 现在按<b>当前视角</b>判定 —— 座舱/机头启用俯仰梯随坡度滚转（1），
+    /// 第三人称/导引头/吊舱不耦合（0）。on = 全开，off = 全关；其它值 = 手动系数（旧配置兼容）。
+    /// </summary>
+    internal static double RollCouplingFor(HudConfig cfg, ViewState view) => cfg.RollCouplingMode switch
+    {
+        "auto" => view.Kind is ViewKind.Cockpit or ViewKind.Nose ? 1.0 : 0.0,
+        "on" => 1.0,
+        "off" => 0.0,
+        _ => cfg.RollCoupling,
+    };
+
+    /// <summary>
+    /// HUD 循环帧间隔：普通状态按 hudFps（10–60，默认 30）；瞄准布局过渡动画至少 60 Hz，
+    /// 上限 90 Hz。降低 hudFps 可明显减少每帧 HUD 重建的 CPU 占用。
+    /// </summary>
+    internal static double HudFrameBudget(HudConfig cfg, bool aimAnimating)
+    {
+        int fps = Math.Clamp(cfg.HudFps, 10, 60);
+        return 1.0 / (aimAnimating ? Math.Min(90, Math.Max(60, fps)) : fps);
+    }
+
+    /// <summary>
+    /// POI 相对机头的水平方位角（度，+右 / -左，0 = 机头正对 POI）。
+    /// 地图归一化坐标：x 向东、y 向南；用地图宽高（m）还原比例后 atan2(east, north)，
+    /// 与 MapData.CourseDeg 同一套方位约定。无有效自机/POI/航向/距离时返回 null。
+    /// </summary>
+    internal static double? PoiRelativeBearingDeg(
+        double selfX, double selfY, double poiX, double poiY, double headingDeg,
+        double mapSpanX = 1.0, double mapSpanY = 1.0)
+    {
+        if (!double.IsFinite(selfX) || !double.IsFinite(selfY) || !double.IsFinite(poiX)
+            || !double.IsFinite(poiY) || !double.IsFinite(headingDeg)) return null;
+        double sx = mapSpanX > 0 && double.IsFinite(mapSpanX) ? mapSpanX : 1.0;
+        double sy = mapSpanY > 0 && double.IsFinite(mapSpanY) ? mapSpanY : 1.0;
+        double dx = (poiX - selfX) * sx;
+        double dy = (poiY - selfY) * sy;
+        if (Math.Abs(dx) + Math.Abs(dy) < 1e-6) return null;   // POI at own position: no direction
+        double bearing = Math.Atan2(dx, -dy) * 180.0 / Math.PI;
+        return (bearing - headingDeg + 540.0) % 360.0 - 180.0;
+    }
+
     /// <summary>应用视角变化；有变化才写日志（视角切换是游戏内事件 → INFO）。</summary>
     private static void ApplyView(ViewState next, string reason)
     {
@@ -4409,19 +5093,43 @@ public static partial class Program
     private static bool PollEdge(in WtHud.Input.KeyBinding binding, ref bool prev) =>
         ToggleEdge(binding.IsDown(), binding.PressedSinceLastPollMatchingModifiers(), ref prev);
 
+    /// <summary>按住判定（长按键位）：单键忽略多余修饰键状态，真实组合键严格匹配；空/未启用返回 false。</summary>
+    private static bool HoldDown(in WtHud.Input.KeyBinding binding, bool gate)
+    {
+        if (!gate || binding.VirtualKey == 0) return false;
+        bool hasMods = binding.Ctrl || binding.Shift || binding.Alt;
+        return hasMods ? binding.IsDown() : binding.IsKeyDownIgnoringModifiers();
+    }
+
     /// <summary>Re-parse every key binding from the config (called on startup and after F1 save).</summary>
     private static void RebindeKeys(HudConfig c)
     {
         _zoomKeyBinding = WtHud.Input.KeyBinding.Parse(c.ZoomKey, 0x5A, "Z");
+        _aimHoldKeyBinding = WtHud.Input.KeyBinding.Parse(c.AimHoldKey, 0x02, "MOUSE2");
+        _mapToggleKeyBinding = WtHud.Input.KeyBinding.Parse(c.MapToggleKey, 0, "");
+        _scoreboardHoldKeyBinding = WtHud.Input.KeyBinding.Parse(c.ScoreboardHoldKey, 0, "");
+        _bodyFixedHoldKeyBinding = WtHud.Input.KeyBinding.Parse(c.BodyFixedHoldKey, 0, "");
+        _layoutUpKeyBinding = WtHud.Input.KeyBinding.Parse(c.LayoutUpKey, 0x26, "CTRL+ALT+UP");
+        _layoutDownKeyBinding = WtHud.Input.KeyBinding.Parse(c.LayoutDownKey, 0x28, "CTRL+ALT+DOWN");
+        _fovNarrowKeyBinding = WtHud.Input.KeyBinding.Parse(c.FovNarrowKey, 0x21, "CTRL+ALT+PGUP");
+        _fovWideKeyBinding = WtHud.Input.KeyBinding.Parse(c.FovWideKey, 0x22, "CTRL+ALT+PGDN");
+        _showKeyBinding = WtHud.Input.KeyBinding.Parse(c.ShowKey, 0x79, "F10");
+        _bodyFixedKeyBinding = WtHud.Input.KeyBinding.Parse(c.BodyFixedKey, 0x78, "F9");
+        _exitKeyBinding = WtHud.Input.KeyBinding.Parse(c.ExitKey, 0x7A, "F11");
+        _pitchZeroKeyBinding = WtHud.Input.KeyBinding.Parse(c.PitchZeroKey, 0x76, "F7");
+        _bankFlipKeyBinding = WtHud.Input.KeyBinding.Parse(c.BankFlipKey, 0x77, "F8");
+        _saveKeyBinding = WtHud.Input.KeyBinding.Parse(c.SaveKey, 0x7B, "CTRL+F12");
+        _settingsKeyBinding = WtHud.Input.KeyBinding.Parse(c.SettingsKey, 0x70, "F1");
+        _cursorHoleKeyBinding = WtHud.Input.KeyBinding.Parse(c.CursorHoleKey, 0x48, "CTRL+ALT+H");
+        _formationTurnKeyBinding = WtHud.Input.KeyBinding.Parse(c.FormationTurnAssistKey, 0x54, "CTRL+SHIFT+T");
         _viewKeyBinding = WtHud.Input.KeyBinding.Parse(c.ViewKey, 0x56, "V");
         _mapKeyBinding = WtHud.Input.KeyBinding.Parse(c.MapKey, 0x4D, "M");
         _scoreKeyBinding = WtHud.Input.KeyBinding.Parse(c.ScoreboardKey, 0x09, "TAB");
         _holdHideKeyBinding = WtHud.Input.KeyBinding.Parse(c.HoldHideKey, 0x55, "U");
         _hideResetKeyBinding = WtHud.Input.KeyBinding.Parse(c.HideResetKey, 0x1B, "ESC");
         _resetKeyBinding = WtHud.Input.KeyBinding.Parse(c.ResetKey, 0x74, "F5");
-        // 空 = 不绑定：Parse(null, 0, "") 得到 VirtualKey 0，PressedSinceLastPoll 恒 false。
-        _aoaIndexerCheckKeyBinding = WtHud.Input.KeyBinding.Parse(
-            string.IsNullOrWhiteSpace(c.AoaIndexerCheckKey) ? null : c.AoaIndexerCheckKey, 0, "");
+        // 空串 = 不绑定（VirtualKey 0 → 永不触发），不再回退默认键。
+        _aoaIndexerCheckKeyBinding = WtHud.Input.KeyBinding.Parse(c.AoaIndexerCheckKey, 0, "");
         _airbrakeKeyBinding = WtHud.Input.KeyBinding.Parse(c.AirbrakeKey, 0x48, "H");
         _airbrakeKeyHeliBinding = ParseOptionalKey(c.AirbrakeKeyHeli);
         _seekerViewKeyBinding = ParseOptionalKey(c.SeekerViewKey);
@@ -4430,15 +5138,18 @@ public static partial class Program
         _seekerToggleKeyBinding = ParseOptionalKey(c.SeekerToggleKey);
         _manLoopKeyBinding = ParseOptionalKey(c.ManLoopKey);
         _manLoopKeyHeliBinding = ParseOptionalKey(c.ManLoopKeyHeli);
-        _formationKeyBinding = WtHud.Input.KeyBinding.Parse(
-            string.IsNullOrWhiteSpace(c.FormationKey) ? "CTRL+SHIFT+F" : c.FormationKey, 0x46, "CTRL+SHIFT+F");
-        Console.WriteLine($"keys: view={_viewKeyBinding.Text} zoom={_zoomKeyBinding.Text} map={_mapKeyBinding.Text} " +
-                          $"score={_scoreKeyBinding.Text} hold={_holdHideKeyBinding.Text} esc={_hideResetKeyBinding.Text}");
+        _formationKeyBinding = WtHud.Input.KeyBinding.Parse(c.FormationKey, 0x46, "CTRL+SHIFT+F");
+        Console.WriteLine($"keys: view={_viewKeyBinding.Text} zoom={_zoomKeyBinding.Text} aimHold={_aimHoldKeyBinding.Text} " +
+                          $"map={_mapKeyBinding.Text} mapToggle={_mapToggleKeyBinding.Text} " +
+                          $"score={_scoreKeyBinding.Text} scoreHold={_scoreboardHoldKeyBinding.Text} " +
+                          $"hold={_holdHideKeyBinding.Text} esc={_hideResetKeyBinding.Text}");
     }
 
     private static bool prevScore;
     private static bool scoreboardLatched;
     private static bool radioAltLogged;
+    private static bool aglFeedDiagLogged;
+    private static string lastAglSourceLogged = "none";
     private static string gridDebug = "";
     private static double fuelLogAt;
     private static bool overspeedLogged;
@@ -4468,6 +5179,9 @@ public static partial class Program
     private static string vneLogged = "";
     private static long pullUpSince;
     private static long sinkRateSince;
+    private static long terrainImpactLastMs;
+    private static long terrainImpactDebugTicks;
+    private static readonly WtHud.Hud.TerrainImpactMonitor terrainImpactMonitor = new();
     private static DateTime navDbgUtc = DateTime.MinValue;
     private static int lastAircraftMarkers = -1;
     private static long lastFramePollTicks;
@@ -4477,6 +5191,7 @@ public static partial class Program
     private static long cursorProbeTicks;
 
     private static bool zoomLatched;          // Z key toggle state (RMB adds momentary aiming)
+    private static bool bodyFixedLatched;     // 纯机体固连 · 开关键位锁存（长按键位按住时临时叠加）
     private static bool _aimPreviewActive;    // 编辑器「预览瞄准模式」临时强制
     private static long holdKeyStart;         // long-press hide timer
     private static bool holdKeyHidden;
@@ -4487,6 +5202,7 @@ public static partial class Program
     private static string lastVehicle = "";
     private static bool prevValid;
     private static volatile bool mapHeld;
+    private static volatile bool mapLatched;  // 战术地图 · 开关键位锁存（长按键位按住时临时叠加）
 
     /// <summary>
     /// 统一的 HUD 隐藏状态机（issue #2）：每个隐藏来源独立记 bool，任一为 true 即隐藏。
@@ -4514,6 +5230,29 @@ public static partial class Program
     private static double accelMs2;
     private static double accelLastTas;
     private static double accelLastTime;
+    // IAS/Mach short-window accelerations for the predictive overspeed trigger; `iasAccel`
+    // (m/s²) is exposed to the workbench through TelemetrySnapshot.IasAccelMs2.
+    private static readonly System.Collections.Generic.Queue<(double T, double V)> iasSpeedWindow = new();
+    private static readonly System.Collections.Generic.Queue<(double T, double V)> machSpeedWindow = new();
+    private static double iasAccelKmhS;
+    private static double machAccelPerS;
+    private static string accelVehicle = "";
+    private static double overspeedLastT;
+    private static readonly WtHud.Hud.OverspeedMonitor overspeedMonitor = new();
+
+    /// <summary>Least-squares slope of a (time, value) window; used for TAS/IAS/Mach acceleration.</summary>
+    private static double LeastSquaresSlope(System.Collections.Generic.Queue<(double T, double V)> window)
+    {
+        double sx = 0, sy = 0, sxy = 0, sxx = 0;
+        int cnt = 0;
+        foreach (var (tt, vv) in window)
+        {
+            sx += tt; sy += vv; sxy += tt * vv; sxx += tt * tt; cnt++;
+        }
+        double denom = cnt * sxx - sx * sx;
+        return Math.Abs(denom) > 1e-6 ? (cnt * sxy - sx * sy) / denom : 0;
+    }
+
     private static readonly System.Collections.Generic.Queue<(double T, double Fuel)> fuelWindow = new();
 
 
@@ -5524,21 +6263,6 @@ public static partial class Program
         => linkedHeading ?? ownHeading;
 
     /// <summary>8111 那半边服务到底给了什么。面板与日志共用这一个判断。</summary>
-    internal enum ApiHealth
-    {
-        /// <summary>还没采到第一帧。</summary>
-        Unknown,
-        /// <summary>该有的都有。</summary>
-        Ok,
-        /// <summary>不在对局里（机库、主菜单、地面停机）。</summary>
-        NotInBattle,
-        /// <summary>★ 8111 只起来一半：state 正常，indicators 与 map_obj 同时空。重启游戏才恢复。</summary>
-        HalfReady,
-        /// <summary>地图正常、仪表为空 —— 该机型本来就不提供航空电子数据（2.59 的部分新机）。</summary>
-        NoIndicatorsOnly,
-        /// <summary>仪表正常、地图为空 —— 看得到姿态但看不到友机。</summary>
-        NoMapOnly,
-    }
 
     /// <summary>
     /// 判断 8111 的健康度。抽成纯函数是为了能在 selftest 里把四种组合都断言一遍。
@@ -5555,6 +6279,14 @@ public static partial class Program
         if (!hasSelf) return ApiHealth.NoMapOnly;
         return ApiHealth.Ok;
     }
+
+    /// <summary>
+    /// Use map course-over-ground as display heading only when the aircraft/8111 gave no compass.
+    /// A real compass always wins; no course (hangar / half-ready with no self position) leaves
+    /// HasHeading=false so heading displays can hide or show a no-data state instead of a fake 0.
+    /// </summary>
+    internal static TelemetrySnapshot ApplyHeadingFallback(TelemetrySnapshot snap, double? courseDeg)
+        => !snap.HasHeading && courseDeg is double course ? snap.WithHeading(course) : snap;
 
     /// <summary>健康度的一句话说明。给日志用英文、给面板用中文。</summary>
     internal static string ApiHealthText(ApiHealth h) => h switch
@@ -5826,6 +6558,10 @@ public static partial class Program
         VyMs = s.VyMs, AoaDeg = s.AoaDeg, AosDeg = s.AosDeg, NyG = ny, RollRateDegS = s.RollRateDegS,
         HeadingDeg = s.HeadingDeg, FuelKg = s.FuelKg, Fuel0Kg = s.Fuel0Kg, PitchDeg = s.PitchDeg,
         BankDeg = s.BankDeg, TurnRateDegS = s.TurnRateDegS, Ammo = s.Ammo, Caps = s.Caps,
+        StateNumbers = s.StateNumbers, IndicatorNumbers = s.IndicatorNumbers, IndicatorTexts = s.IndicatorTexts,
+        PoiX = s.PoiX, PoiY = s.PoiY,
+        TerrainElevationM = s.TerrainElevationM, TerrainAglM = s.TerrainAglM, TerrainMapId = s.TerrainMapId,
+        EffectiveAglM = s.EffectiveAglM, AglSource = s.AglSource,
     };
 
     private static TelemetrySnapshot DemoSnapshot() => new()
@@ -5847,7 +6583,71 @@ public static partial class Program
         VyMs = s.VyMs, AoaDeg = s.AoaDeg, AosDeg = s.AosDeg, NyG = s.NyG, RollRateDegS = s.RollRateDegS,
         HeadingDeg = s.HeadingDeg, FuelKg = s.FuelKg, Fuel0Kg = s.Fuel0Kg, PitchDeg = s.PitchDeg,
         BankDeg = s.BankDeg, TurnRateDegS = s.TurnRateDegS, Ammo = s.Ammo, Caps = s.Caps,
+        StateNumbers = s.StateNumbers, IndicatorNumbers = s.IndicatorNumbers, IndicatorTexts = s.IndicatorTexts,
+        PoiX = s.PoiX, PoiY = s.PoiY,
+        TerrainElevationM = s.TerrainElevationM, TerrainAglM = s.TerrainAglM, TerrainMapId = s.TerrainMapId,
+        EffectiveAglM = s.EffectiveAglM, AglSource = s.AglSource,
     };
+
+    /// <summary>
+    /// Load a raw 8111 fixture pair (<c>telemetry-fixtures/{name}.state.json</c> +
+    /// <c>{name}.indicators.json</c>) through the real <see cref="TelemetryParser"/>.  Used by the
+    /// editor workbench data-sample selector so every field exposed to expressions can be previewed
+    /// (and missing fields really show up as Missing) without a running game.
+    /// </summary>
+    private static TelemetrySnapshot LoadPreviewFixture(string name, TelemetrySnapshot fallback)
+    {
+        try
+        {
+            // Look next to the active data first, then beside the runtime (portable root),
+            // so both the editor workbench and MCP draft previews can resolve fixtures.
+            var baseDir = AppContext.BaseDirectory;
+            var candidates = new[]
+            {
+                Path.Combine(WtHud.AppPaths.DataDirectory, "telemetry-fixtures"),
+                Path.Combine(baseDir, "telemetry-fixtures"),
+                Path.Combine(baseDir, "configs", "telemetry-fixtures"),
+                Path.Combine(WtHud.AppPaths.DataDirectory, "configs", "telemetry-fixtures"),
+            };
+            var dir = candidates.FirstOrDefault(d => File.Exists(Path.Combine(d, name + ".state.json"))
+                                                     || File.Exists(Path.Combine(d, name + ".indicators.json")))
+                      ?? candidates[0];
+            var statePath = Path.Combine(dir, name + ".state.json");
+            var indPath = Path.Combine(dir, name + ".indicators.json");
+            if (!File.Exists(statePath) && !File.Exists(indPath))
+            {
+                Console.Error.WriteLine("preview fixture not found: " + name + " in " + dir);
+                return fallback;
+            }
+            var stateJson = File.Exists(statePath) ? File.ReadAllText(statePath) : null;
+            var indJson = File.Exists(indPath) ? File.ReadAllText(indPath) : null;
+            var fixtureSnap = TelemetryParser.Parse(stateJson, indJson, TimeSpan.Zero, DateTime.UtcNow, 0);
+            // Optional /map_obj sample for the map-derived POI fields (full fixture only).
+            var poiPath = Path.Combine(dir, name + ".poi.json");
+            if (File.Exists(poiPath) && PoiMarkers.TryParseObject(File.ReadAllText(poiPath), out var fixturePoi))
+                fixtureSnap = fixtureSnap.WithPoi(fixturePoi.X, fixturePoi.Y);
+            // Optional terrain-AGL sample (full.terrain.json) for terrainElevation/terrainAgl/agl fields.
+            var terrainPath = Path.Combine(dir, name + ".terrain.json");
+            if (File.Exists(terrainPath))
+            {
+                using var tdoc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(terrainPath));
+                var tr = tdoc.RootElement;
+                double? te = tr.TryGetProperty("terrainElevationM", out var tev) && tev.TryGetDouble(out var ted) ? ted : null;
+                double? ta = tr.TryGetProperty("terrainAglM", out var tav) && tav.TryGetDouble(out var tad) ? tad : null;
+                string tm = tr.TryGetProperty("mapId", out var tmv) ? tmv.GetString() ?? "" : "";
+                if (te.HasValue || ta.HasValue) fixtureSnap = fixtureSnap.WithTerrain(te, ta, tm);
+            }
+            double? fxAgl = fixtureSnap.RadioAltM ?? fixtureSnap.TerrainAglM;
+            string? fxSrc = fixtureSnap.RadioAltM.HasValue ? "radio" : fixtureSnap.TerrainAglM.HasValue ? "terrain" : null;
+            fixtureSnap = fixtureSnap.WithAgl(fxAgl, fxSrc);
+            return fixtureSnap.Valid ? fixtureSnap : fallback;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine("preview fixture error: " + ex.Message);
+            return fallback;
+        }
+    }
 
     private static int UpdateCheckCli()
     {
@@ -5875,26 +6675,13 @@ public static partial class Program
         int h = args.Length > 3 ? int.Parse(args[3], CultureInfo.InvariantCulture) : 1080;
         string variant = args.Length > 4 ? args[4].ToLowerInvariant() : "est";
 
-        var snap = new TelemetrySnapshot
+        double EnvPreview(string name, double fallback)
         {
-            Valid = true,
-            InFlight = true,
-            VehicleType = "j_16",
-            IasKmh = 912,
-            TasKmh = 1044,
-            Mach = 0.87,
-            AltM = 3520,
-            VyMs = 12.4,
-            AoaDeg = 5.2,
-            AosDeg = 1.1,
-            NyG = 2.4,
-            RollRateDegS = 0,
-            HeadingDeg = 275,
-            FuelKg = 4100,
-            Fuel0Kg = 9400,
-            Caps = new Capabilities { IndicatorKeyCount = 29 },
-        };
-
+            var raw = Environment.GetEnvironmentVariable(name);
+            return !string.IsNullOrWhiteSpace(raw)
+                && double.TryParse(raw, NumberStyles.Any, CultureInfo.InvariantCulture, out var value)
+                && double.IsFinite(value) ? value : fallback;
+        }
         AttitudeSolution att = variant switch
         {
             "game" => new AttitudeSolution { PitchDeg = 8.0, BankDeg = 24.0, Source = AttitudeSource.Game, Confidence = 1 },
@@ -5918,8 +6705,67 @@ public static partial class Program
             };
         }
 
+        var snap = new TelemetrySnapshot
+        {
+            Valid = true,
+            InFlight = true,
+            VehicleType = "j_16",
+            // Preview normally has a compass; WT_PREVIEW_NO_HDG=1 tests the no-heading state
+            // (compass-less / half-ready 8111) where heading-dependent units must hide.
+            HasHeading = Environment.GetEnvironmentVariable("WT_PREVIEW_NO_HDG") != "1",
+            IasKmh = EnvPreview("WT_PREVIEW_IAS", 912),
+            TasKmh = EnvPreview("WT_PREVIEW_TAS", 1044),
+            Mach = EnvPreview("WT_PREVIEW_MACH", 0.87),
+            AltM = EnvPreview("WT_PREVIEW_ALT", 3520),
+            RadioAltM = Environment.GetEnvironmentVariable("WT_PREVIEW_RALT") is { Length: > 0 }
+                ? EnvPreview("WT_PREVIEW_RALT", 760.0) : null,
+            VyMs = EnvPreview("WT_PREVIEW_VY", 12.4),
+            AoaDeg = EnvPreview("WT_PREVIEW_AOA", 5.2),
+            AosDeg = 1.1,
+            NyG = EnvPreview("WT_PREVIEW_G", 2.4),
+            RollRateDegS = 0,
+            HeadingDeg = EnvPreview("WT_PREVIEW_HDG", 275),
+            PitchDeg = envAtt is { Length: > 0 } ? att.PitchDeg : null,
+            BankDeg = envAtt is { Length: > 0 } ? att.BankDeg : null,
+            FuelKg = EnvPreview("WT_PREVIEW_FUEL", 4100),
+            Fuel0Kg = EnvPreview("WT_PREVIEW_FUEL0", 9400),
+            Caps = new Capabilities { IndicatorKeyCount = 29 },
+        };
+
         var opt = new HudOptions();
+        // Layout1 POI direction bar preview sample (e.g. WT_PREVIEW_POI_BEARING=0 / 12 / -18); live uses map data.
+        if (Environment.GetEnvironmentVariable("WT_PREVIEW_POI_BEARING") is { Length: > 0 } poiBearingText
+            && double.TryParse(poiBearingText, NumberStyles.Float, CultureInfo.InvariantCulture, out var poiBearingPreview))
+            opt.PoiRelBearingDeg = poiBearingPreview;
+        // MFD HUD-display switches: preview should react to the same config the live HUD uses.
+        opt.ShowFpm = pcfg.ShowFpm;
+        opt.ShowPitchLadder = pcfg.ShowPitchLadder;
+        var previewEngineLegacy = Environment.GetEnvironmentVariable("WTHUD_ENGINE_HUD") == "1";
+        var previewEngineFormation = previewEngineLegacy || Environment.GetEnvironmentVariable("WTHUD_ENGINE_FORMATION") == "1";
+        var previewEngineTapes = previewEngineLegacy || Environment.GetEnvironmentVariable("WTHUD_ENGINE_TAPES") == "1";
+        var previewEngineData = previewEngineLegacy || Environment.GetEnvironmentVariable("WTHUD_ENGINE_DATA") == "1";
+        var previewEngineAlerts = previewEngineLegacy || Environment.GetEnvironmentVariable("WTHUD_ENGINE_ALERTS") == "1";
+        var previewEngineNav = previewEngineLegacy || Environment.GetEnvironmentVariable("WTHUD_ENGINE_NAV") == "1";
+        var previewEngineHeading = previewEngineLegacy || Environment.GetEnvironmentVariable("WTHUD_ENGINE_HEADING") == "1";
+        var previewEngineFpm = previewEngineLegacy || Environment.GetEnvironmentVariable("WTHUD_ENGINE_FPM") == "1";
+        var previewEngineBank = previewEngineLegacy || Environment.GetEnvironmentVariable("WTHUD_ENGINE_BANK") == "1";
+        var previewEngineAttitude = previewEngineLegacy || Environment.GetEnvironmentVariable("WTHUD_ENGINE_ATTITUDE") == "1";
+        var previewEngineStatus = previewEngineLegacy || Environment.GetEnvironmentVariable("WTHUD_ENGINE_STATUS") == "1";
+        opt.UseEngineFormation = previewEngineFormation;
+        opt.UseEngineTapes = previewEngineTapes;
+        opt.UseEngineData = previewEngineData;
+        opt.UseEngineAlerts = previewEngineAlerts;
+        opt.UseEngineNavigation = previewEngineNav;
+        opt.UseEngineHeading = previewEngineHeading;
+        opt.UseEngineFpm = previewEngineFpm;
+        opt.UseEngineBankScale = previewEngineBank;
+        opt.UseEngineAttitude = previewEngineAttitude;
+        opt.UseEngineStatus = previewEngineStatus;
         if (variant == "zoom") { opt.ZoomLayout = true; opt.ZoomBlend = 1.0; }
+        // 瞄准布局样张：目标 1.0 布局的 aim 覆盖（HudAimOverride 的偏移/缩放/隐藏）由
+        // HudProjectRenderer 里的 aimBlend 驱动，而 aimBlend 来自 opt.ZoomBlend；旧版自定义
+        // 布局则由 opt.ZoomLayout / aimBlend 共同驱动。两个都置满，确保两套渲染路径都进瞄准态。
+        if (variant == "aim") { opt.ZoomLayout = true; opt.ZoomBlend = 1.0; }
 
         // 单位样张：WT_PREVIEW_UNITS="kt,ft"。★ 必须在所有样张文本之前生效 ——
         // 导航行那句距离就是按 opt.LengthUnit 生成的，晚了会出现「带子是英尺、导航还是公里」。
@@ -6113,11 +6959,56 @@ public static partial class Program
                 Action: (TurnAssistAction)(int)Q(4, 0), Arming: Q(5, 0) > 0.5);
         }
         if (variant == "flaps") { opt.FlapsDeployed = true; opt.FlapsSteadyText = "50"; }
+        if (variant == "deceleron")
+        {
+            // A-10 family: deceleron follows the airbrake key, not the reported percentage.
+            opt.DeceleronAirbrake = true;
+            opt.AirbrakeSteadyText = "AIR BRAKE";
+            opt.AirbrakeDeployed = true;
+            opt.AirbrakeTransitActive = false;
+            opt.ForceTransitVisible = true;
+        }
+        if (variant == "airbrakesteady")
+        {
+            opt.AirbrakeSteadyText = WtHud.UI.L10n.Get(WtHud.UI.LangScope.Alerts, "brake.steady");
+            opt.AirbrakeDeployed = true;
+            opt.ForceTransitVisible = true;
+        }
+        if (variant == "airbrakeout")
+        {
+            opt.AirbrakeTransitActive = true;
+            opt.AirbrakeTransitText = "AIR BRAKE OUT";
+            opt.ForceTransitVisible = true;
+        }
+        if (variant == "airbrakein")
+        {
+            opt.AirbrakeTransitActive = true;
+            opt.AirbrakeTransitText = "AIR BRAKE IN";
+            opt.ForceTransitVisible = true;
+        }
+        if (double.TryParse(Environment.GetEnvironmentVariable("WT_PREVIEW_ENDURANCE"),
+                NumberStyles.Any, CultureInfo.InvariantCulture, out var envEndurance))
+            opt.EnduranceSeconds = envEndurance;
         opt.AltTapeM = snap.AltM;   // previews default to barometric altitude on the tape
         opt.GridText = "F6";
         opt.NavFriendly = "AF  " + (char)0x2193 + " " + Units.NavDistance(4200, opt.LengthUnit);
         opt.NavEnemy = "AF! " + (char)0x2197 + " " + Units.NavDistance(9800, opt.LengthUnit);
-        if (variant == "edge") { opt.EdgeWarning = true; opt.EdgeArrow = "↑"; opt.ForceTransitVisible = true; }
+        opt.AirfieldFriendlyDistM = 4200;
+        opt.AirfieldFriendlyRelDeg = 95;
+        opt.AirfieldEnemyDistM = 9800;
+        opt.AirfieldEnemyRelDeg = 260;
+        if (Environment.GetEnvironmentVariable("WT_PREVIEW_NAV") == "0")
+        {
+            opt.NavFriendly = "";
+            opt.NavEnemy = "";
+            opt.AirfieldFriendlyDistM = null;
+            opt.AirfieldFriendlyRelDeg = null;
+            opt.AirfieldEnemyDistM = null;
+            opt.AirfieldEnemyRelDeg = null;
+        }
+        if (Environment.GetEnvironmentVariable("WT_PREVIEW_ENEMY_ALERT") == "1" && opt.AirfieldEnemyDistM.HasValue)
+            opt.EnemyAirfieldAlert = true;
+        if (variant == "edge") { opt.EdgeWarning = true; opt.EdgeRelativeDeg = 180; opt.EdgeArrow = "↑"; opt.ForceTransitVisible = true; }
         if (variant == "pullup") { opt.PullUpAlert = true; opt.ForceTransitVisible = true; }
         if (variant == "pullupall") { opt.PullUpAlert = true; opt.SinkRateAlert = true; opt.OnlyAlerts = true; opt.ForceTransitVisible = true; }
         if (variant == "sink") { opt.SinkRateAlert = true; opt.ForceTransitVisible = true; }
@@ -6131,7 +7022,22 @@ public static partial class Program
         if (variant == "speed") { opt.OverspeedAlert = true; opt.OnlyAlerts = true; opt.ForceTransitVisible = true; }
         if (variant == "stall") { opt.StallWarnLevel = 2; opt.ForceTransitVisible = true; }
         if (variant == "stallaoa") { opt.StallWarnLevel = 2; opt.AoaWarnAlert = true; opt.OnlyAlerts = true; opt.ForceTransitVisible = true; }
-        if (variant == "bingo") { opt.BingoFuelAlert = true; opt.ForceTransitVisible = true; }
+        if (variant == "bingo") { opt.BingoFuelAlert = true; opt.ForceTransitVisible = true; opt.EnduranceSeconds = 110; }
+        if (variant == "warnings")
+        {
+            // 告警全开动态样张：失速/超速/PullUp/SinkRate/AOA/Bingo/Edge 一次全亮。
+            // 不设 OnlyAlerts，保留完整 HUD，便于检查告警行与其余布局的相对位置。
+            opt.StallWarnLevel = 2;
+            opt.OverspeedAlert = true;
+            opt.PullUpAlert = true;
+            opt.SinkRateAlert = true;
+            opt.AoaWarnAlert = true;
+            opt.BingoFuelAlert = true;
+            opt.EdgeWarning = true;
+            opt.EdgeRelativeDeg = 180;
+            opt.EdgeArrow = "↑";
+            opt.ForceTransitVisible = true;
+        }
         if (variant == "ra") { opt.AltTapeIsRadar = true; opt.AltTapeM = 35; }
         if (variant == "all")
         {
@@ -6141,6 +7047,7 @@ public static partial class Program
             opt.NavFriendly = "AF " + (char)0x2196 + " " + Units.NavDistance(4200, opt.LengthUnit);
             opt.NavEnemy = "AF! " + (char)0x2197 + " " + Units.NavDistance(9800, opt.LengthUnit);
             opt.EdgeWarning = true;
+            opt.EdgeRelativeDeg = 180;
             opt.EdgeArrow = (char)0x2190 + "";
             opt.PullUpAlert = true;
             opt.AoaWarnAlert = true;
@@ -6172,11 +7079,84 @@ public static partial class Program
             opt.OnlyConfigBoxes = true;
             opt.ForceTransitVisible = true;
         }
+        if (variant == "cfgtransit")
+        {
+            // FFR configuration indicator: all three parts moving (yellow + blinking labels).
+            opt.GearTransitActive = true;
+            opt.FlapsTransitActive = true;
+            opt.AirbrakeTransitActive = true;
+            opt.ForceTransitVisible = true;
+        }
         if (variant == "hg") snap = WithNy(snap, 13.0);
         if (variant == "mg") snap = WithNy(snap, 9.5);
         if (variant == "nw") snap = WithNy(snap, -2.5);
         if (variant == "nd") snap = WithNy(snap, -4.5);
+        // Workbench data-sample selector: raw /state + /indicators fixture parsed by the same
+        // TelemetryParser as live telemetry.  Unset/"default" keeps the classic preview snapshot.
+        var previewFixture = Environment.GetEnvironmentVariable("WT_PREVIEW_FIXTURE");
+        if (!string.IsNullOrWhiteSpace(previewFixture)
+            && !previewFixture.Equals("default", StringComparison.OrdinalIgnoreCase))
+            snap = LoadPreviewFixture(previewFixture.Trim(), snap);
 
+        var previewCal = new HudCalibration { VerticalFovDeg = 45 };
+        // Preview should exercise the same calibration/display settings as live.
+        opt.SpeedUnit = pcfg.SpeedUnits;
+        opt.LengthUnit = pcfg.LengthUnits;
+        opt.FpmTrimDeg = pcfg.FpmTrimDeg;
+        opt.FpmAosSign = pcfg.FpmAosSign;
+        opt.LadderOffsetYDeg = Math.Clamp(pcfg.LadderOffsetYDeg, -8.0, 8.0);
+        opt.FormationAssist = opt.FormationAssist || pcfg.FormationAssist;
+        opt.FormationOnly = opt.FormationOnly || EffectiveFormationOnly(pcfg);
+        if (Environment.GetEnvironmentVariable("WT_PREVIEW_FORMATION_FULL") == "1")
+            opt.FormationOnly = false;
+        if (pcfg.TapeRadarAltitude && snap.RadioAltM is double previewRadioAlt)
+        {
+            opt.AltTapeIsRadar = true;
+            opt.AltTapeM = previewRadioAlt;
+        }
+        previewCal.LayoutOffsetYDeg = pcfg.LayoutOffsetYDeg;
+        previewCal.RollCoupling = pcfg.RollCouplingMode == "auto" ? pcfg.RollCoupling
+            : pcfg.RollCouplingMode == "on" ? 1.0
+            : pcfg.RollCouplingMode == "off" ? 0.0 : pcfg.RollCoupling;
+        if (WtHud.Engine.HudProjectStore.IsNewPackage(WtHud.AppPaths.DataDirectory))
+        {
+            // New three-part project: render through the engine project renderer.
+            var project = WtHud.Engine.HudProjectStore.Load(WtHud.AppPaths.DataDirectory, persistConverted: false);
+            foreach (var warning in project.Warnings) Console.Error.WriteLine("project: " + warning);
+            var projectTheme = project.ResolveTheme();
+            opt.Color = WtHud.Customization.HudStyleResolver.ResolveColor("hud", projectTheme);
+            opt.WarnColor = WtHud.Customization.HudStyleResolver.ResolveColor("warn", projectTheme);
+            opt.DangerColor = WtHud.Customization.HudStyleResolver.ResolveColor("danger", projectTheme);
+            var projectContext = new WtHud.Customization.HudEvalContext
+            {
+                Snapshot = snap,
+                Variables = WtHud.Engine.HudVariableStore.Load(WtHud.AppPaths.DataDirectory)
+                    .Merge(WtHud.Customization.HudRuntimeVariables.Create(
+                        WtHud.Customization.HudClockVariables.Create(opt.AccelMs2), BuildRuntimeState(opt))),
+            };
+            var projectPrims = HudProjectRenderer.Render(
+                project, opt, snap, att, previewCal, pcfg, projectContext, w, h);
+            try
+            {
+                if (!WtHud.Bus.HudControlBus.EffectiveBool(
+                        WtHud.Bus.HudControlBus.LoadOrCreate(WtHud.AppPaths.DataDirectory), "show_hud"))
+                    projectPrims.Clear();
+            }
+            catch { }
+            if (Environment.GetEnvironmentVariable("WT_PREVIEW_DUMP") == "1")
+            {
+                foreach (var prim in projectPrims)
+                {
+                    string pts = string.Join(" ", prim.Points.Select(q => FormattableString.Invariant($"{q.X:F1},{q.Y:F1}")));
+                    Console.WriteLine(FormattableString.Invariant($"{prim.Kind,-8} mod={prim.ModuleId,-18} slot={prim.SlotId,-22} w={prim.Width:F1} fs={prim.FontSize:F1} t='{prim.Text}' pts=[{pts}]"));
+                }
+            }
+            using var projectCanvas = new HudCanvas(w, h);
+            projectCanvas.RenderFrame(18, 22, 26, 255, projectPrims);
+            PngWriter.Write(outPath, w, h, projectCanvas.ReadBackRgba());
+            Console.WriteLine($"wrote {outPath}  {w}x{h}  prims={projectPrims.Count}  attitude={att}  project={project.Layout.Placements.Count}/{project.Modules.Modules.Count}");
+            return 0;
+        }
         var previewCustom = WtHud.Customization.HudCustomizationLoader.Load(
             WtHud.AppPaths.DataDirectory, pcfg, createIfMissing: true);
         previewCustom.BuildEffectiveLayout(snap.VehicleType);
@@ -6184,11 +7164,12 @@ public static partial class Program
         opt.Color = WtHud.Customization.HudStyleResolver.ResolveColor("hud", previewTheme);
         opt.WarnColor = WtHud.Customization.HudStyleResolver.ResolveColor("warn", previewTheme);
         opt.DangerColor = WtHud.Customization.HudStyleResolver.ResolveColor("danger", previewTheme);
-        var previewCal = new HudCalibration { VerticalFovDeg = 45 };
         var previewContext = new WtHud.Customization.HudEvalContext
         {
             Snapshot = snap,
-            Variables = WtHud.Customization.HudClockVariables.Create(opt.AccelMs2),
+            Variables = WtHud.Engine.HudVariableStore.Load(WtHud.AppPaths.DataDirectory)
+                .Merge(WtHud.Customization.HudRuntimeVariables.Create(
+                    WtHud.Customization.HudClockVariables.Create(opt.AccelMs2), BuildRuntimeState(opt))),
         };
         var geo = new HudGeometry(opt, previewCal)
         {
@@ -6196,15 +7177,1008 @@ public static partial class Program
             CustomContext = previewContext,
         };
         var prims = geo.Build(snap, att, w, h);
+        var rawPrims = prims.ToList();
         prims = WtHud.Customization.HudCustomizationRenderer.Apply(
             prims, previewCustom, previewContext,
             previewCal.EffectivePxPerDeg(h), aimBlend: opt.ZoomBlend);
+        var previewEngineFull = !opt.OnlyAlerts && !opt.OnlyConfigBoxes;
+        var previewEngineNonFormation = !opt.FormationOnly;
+        if (previewEngineFull && previewEngineFormation && opt.FormationAssist)
+            prims.AddRange(BuildEngineFormationPrims(opt, snap, previewCal, pcfg, previewContext, w, h,
+                previewCal.EffectivePxPerDeg(h)));
+        if (previewEngineFull && previewEngineTapes)
+            prims.AddRange(BuildEngineTapePrims(opt, snap, previewCal, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
+        if (previewEngineFull && previewEngineNonFormation && previewEngineData && opt.ShowDataBlock)
+            prims.AddRange(BuildEngineDataBlockPrims(opt, snap, previewCal, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
+        if (!opt.OnlyConfigBoxes && previewEngineAlerts)
+            prims.AddRange(BuildEngineAlertPrims(opt, previewCal, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
+        if (previewEngineFull && previewEngineNav && previewEngineNonFormation)
+            prims.AddRange(BuildEngineNavigationPrims(opt, previewCal, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
+        if (previewEngineFull && previewEngineHeading)
+            prims.AddRange(BuildEngineHeadingPrims(opt, snap, previewCal, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
+        if (previewEngineFull && previewEngineFpm)
+            prims.AddRange(BuildEngineFpmPrims(opt, snap, previewCal, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
+        if (previewEngineFull && previewEngineNonFormation && previewEngineBank)
+            prims.AddRange(BuildEngineBankScalePrims(opt, att, snap, previewCal, pcfg, w, h,
+                previewCal.EffectivePxPerDeg(h)));
+        if (previewEngineFull && previewEngineNonFormation && previewEngineAttitude)
+            prims.AddRange(BuildEngineAttitudePrims(opt, att, previewCal, pcfg, w, h,
+                previewCal.EffectivePxPerDeg(h)));
+        if (previewEngineStatus)
+            prims.AddRange(BuildEngineStatusPrims(opt, previewCal, pcfg, w, h, previewCal.EffectivePxPerDeg(h)));
+
+        prims = WtHud.Customization.HudCustomizationRenderer.FilterVisible(
+            prims, previewCustom, previewContext);
+
+        var previewBoxesPath = args.Length > 5 ? args[5] : null;
+        if (!string.IsNullOrEmpty(previewBoxesPath))
+            WritePreviewBoxes(previewBoxesPath, previewCustom, previewContext,
+                rawPrims, prims, previewCal.EffectivePxPerDeg(h), w, h);
+
+        if (Environment.GetEnvironmentVariable("WT_PREVIEW_DUMP") == "1")
+        {
+            foreach (var p in prims.Where(p => p.ModuleId is "pitchLadder" or "horizon" or "attitude" or "heading" or "bottomAlerts" or "status" or "speedAlerts" or "alerts" or "navFriendly" or "navUnits" or "edgeReturn" or "navigation" or "altTape" or "tapes"))
+                Console.WriteLine($"PRIM|{p.ModuleId}|{p.Kind}|fs={p.FontSize:F3}|w={p.Width:F3}|al={p.Align}|t={p.Text}|" +
+                    string.Join(";", p.Points.Select(q => $"{q.X:F2},{q.Y:F2}")));
+        }
 
         using var canvas = new HudCanvas(w, h);
         canvas.RenderFrame(18, 22, 26, 255, prims);
         var rgba = canvas.ReadBackRgba();
+        if (Environment.GetEnvironmentVariable("WT_PREVIEW_DUMP") == "1")
+        {
+            foreach (var prim in prims)
+            {
+                string pts = string.Join(" ", prim.Points.Select(q => FormattableString.Invariant($"{q.X:F1},{q.Y:F1}")));
+                Console.WriteLine(FormattableString.Invariant($"{prim.Kind,-8} mod={prim.ModuleId,-18} slot={prim.SlotId,-22} w={prim.Width:F1} fs={prim.FontSize:F1} t='{prim.Text}' pts=[{pts}]"));
+            }
+        }
         PngWriter.Write(outPath, w, h, rgba);
         Console.WriteLine($"wrote {outPath}  {w}x{h}  prims={prims.Count}  attitude={att}");
+        return 0;
+    }
+
+    /// <summary>
+    /// Render historical recording frames through the current HUD layout/engine.
+    /// Outputs frame-000.png ... + frames.json into outDir; no live game required.
+    /// </summary>
+    private static int ReplayPreview(string[] args)
+    {
+        if (args.Length < 3)
+        {
+            Console.WriteLine("usage: WtHud replaypreview <record.jsonl> <outDir> [w] [h] [count] [t0] [t1]");
+            return 2;
+        }
+        string file = args[1];
+        string outDir = args[2];
+        int w = args.Length > 3 ? int.Parse(args[3], CultureInfo.InvariantCulture) : 1280;
+        int h = args.Length > 4 ? int.Parse(args[4], CultureInfo.InvariantCulture) : 720;
+        int count = args.Length > 5 ? Math.Clamp(int.Parse(args[5], CultureInfo.InvariantCulture), 1, 24) : 6;
+        List<ReplayFrame> all;
+        try
+        {
+            all = ReplaySource.ReadFrames(file).Where(f => f.Snap.Valid).ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Console.WriteLine($"cannot read recording {file}: {ex.Message}");
+            return 1;
+        }
+        if (all.Count == 0)
+        {
+            Console.WriteLine($"no usable frames in {file}");
+            return 1;
+        }
+        double t0 = args.Length > 6 ? double.Parse(args[6], CultureInfo.InvariantCulture) : all[0].T;
+        double t1 = args.Length > 7 ? double.Parse(args[7], CultureInfo.InvariantCulture) : all[^1].T;
+        if (t1 < t0) (t0, t1) = (t1, t0);
+        var pool = all.Where(f => f.T >= t0 && f.T <= t1).ToList();
+        if (pool.Count == 0) pool = all;
+
+        var selected = new List<ReplayFrame>();
+        for (int i = 0; i < count; i++)
+        {
+            double target = count == 1
+                ? (pool[0].T + pool[^1].T) / 2.0
+                : pool[0].T + (pool[^1].T - pool[0].T) * i / (count - 1.0);
+            selected.Add(pool.OrderBy(f => Math.Abs(f.T - target)).First());
+        }
+
+        var pcfg = HudConfig.Load();
+        WtHud.UI.L10n.LoadFromConfig(pcfg.Language);
+        var envAlerts = Environment.GetEnvironmentVariable("WT_MFD_ALERTS");
+        if (!string.IsNullOrEmpty(envAlerts))
+            WtHud.UI.L10n.Alerts = envAlerts == "zh" ? WtHud.UI.Lang.Zh : WtHud.UI.Lang.En;
+        var replayProjectMode = WtHud.Engine.HudProjectStore.IsNewPackage(WtHud.AppPaths.DataDirectory);
+        var replayProject = replayProjectMode
+            ? WtHud.Engine.HudProjectStore.Load(WtHud.AppPaths.DataDirectory, persistConverted: false)
+            : null;
+        if (replayProject is not null)
+            foreach (var warning in replayProject.Warnings) Console.Error.WriteLine("project: " + warning);
+        var custom = replayProjectMode
+            ? null
+            : WtHud.Customization.HudCustomizationLoader.Load(
+                WtHud.AppPaths.DataDirectory, pcfg, createIfMissing: true);
+        Directory.CreateDirectory(outDir);
+        var manifest = new List<Dictionary<string, object?>>();
+        var framesOut = new List<string>();
+        for (int i = 0; i < selected.Count; i++)
+        {
+            var frame = selected[i];
+            var snap = frame.Snap;
+            var att = frame.Att;
+            if (replayProject is null) custom!.BuildEffectiveLayout(snap.VehicleType);
+            var theme = replayProject is not null ? replayProject.ResolveTheme() : custom!.ResolveTheme();
+            var opt = new HudOptions
+            {
+                Color = WtHud.Customization.HudStyleResolver.ResolveColor("hud", theme),
+                WarnColor = WtHud.Customization.HudStyleResolver.ResolveColor("warn", theme),
+                DangerColor = WtHud.Customization.HudStyleResolver.ResolveColor("danger", theme),
+                FpmAosSign = pcfg.FpmAosSign != 0 ? Math.Sign(pcfg.FpmAosSign) : -1,
+                FpmTrimDeg = pcfg.FpmTrimDeg,
+            };
+            double coupling = pcfg.RollCouplingMode == "auto" ? 1.0
+                : pcfg.RollCouplingMode == "on" ? 1.0
+                : pcfg.RollCouplingMode == "off" ? 0.0
+                : pcfg.RollCoupling;
+            var cal = new HudCalibration { VerticalFovDeg = 45, RollCoupling = coupling };
+            var context = new WtHud.Customization.HudEvalContext
+            {
+                Snapshot = snap,
+                Variables = WtHud.Engine.HudVariableStore.Load(WtHud.AppPaths.DataDirectory)
+                    .Merge(WtHud.Customization.HudRuntimeVariables.Create(
+                        WtHud.Customization.HudClockVariables.Create(0), BuildReplayRuntimeState(pcfg, snap))),
+            };
+            List<HudPrim> prims;
+            if (replayProject is not null)
+            {
+                prims = HudProjectRenderer.Render(replayProject, opt, snap, att, cal, pcfg, context, w, h);
+            }
+            else
+            {
+                var geo = new HudGeometry(opt, cal)
+                {
+                    Customization = custom,
+                    CustomContext = context,
+                };
+                prims = geo.Build(snap, att, w, h);
+                prims = WtHud.Customization.HudCustomizationRenderer.Apply(
+                    prims, custom!, context, cal.EffectivePxPerDeg(h), aimBlend: 0);
+                prims = WtHud.Customization.HudCustomizationRenderer.FilterVisible(prims, custom!, context);
+            }
+            using var canvas = new HudCanvas(w, h);
+            canvas.RenderFrame(18, 22, 26, 255, prims);
+            var rgba = canvas.ReadBackRgba();
+            if (Environment.GetEnvironmentVariable("WT_PREVIEW_DUMP") == "1")
+                foreach (var prim in prims.Where(p => p.ModuleId is "pitchLadder" or "attitude"))
+                    Console.WriteLine($"PRIM|{prim.SlotId}|{prim.Kind}|fs={prim.FontSize:F1}|w={prim.Width:F2}|c={prim.Color.R},{prim.Color.G},{prim.Color.B},{prim.Color.A}|ff={prim.FontFamily}|fw={prim.FontWeight}|al={prim.Align}|t={prim.Text}|" + string.Join(";", prim.Points.Select(q => $"{q.X:F1},{q.Y:F1}")));
+            string name = $"frame-{i:000}.png";
+            PngWriter.Write(Path.Combine(outDir, name), w, h, rgba);
+            framesOut.Add(name);
+            manifest.Add(new Dictionary<string, object?>
+            {
+                ["file"] = name,
+                ["t"] = Math.Round(frame.T, 3),
+                ["vehicle"] = snap.VehicleType,
+                ["inflight"] = snap.InFlight,
+                ["iasKmh"] = Math.Round(snap.IasKmh, 1),
+                ["altM"] = Math.Round(snap.AltM, 1),
+                ["hdgDeg"] = Math.Round(snap.HeadingDeg, 1),
+                ["pitchDeg"] = Math.Round(att.PitchDeg, 2),
+                ["bankDeg"] = Math.Round(att.BankDeg, 2),
+                ["prims"] = prims.Count,
+            });
+            Console.WriteLine($"frame {i:000}  t={frame.T:F2}s  {snap.VehicleType}  IAS={snap.IasKmh:F0}  ALT={snap.AltM:F0}  HDG={snap.HeadingDeg:F0}  pitch={att.PitchDeg:F1}  bank={att.BankDeg:F1}  prims={prims.Count}");
+        }
+        File.WriteAllText(Path.Combine(outDir, "frames.json"),
+            System.Text.Json.JsonSerializer.Serialize(new
+            {
+                recording = Path.GetFileName(file),
+                width = w,
+                height = h,
+                frames = manifest,
+            }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+        Console.WriteLine($"wrote {framesOut.Count} frames + frames.json to {outDir}");
+        return 0;
+    }
+
+    private static List<HudPrim> BuildEngineAlertPrims(HudOptions opt, HudCalibration cal,
+        HudConfig cfg, int w, int h, double pxDeg)
+    {
+        var feature = new EngineAlertFeature
+        {
+            Overspeed = opt.OverspeedAlert,
+            StallLevel = opt.StallWarnLevel,
+            ForceTransitVisible = opt.ForceTransitVisible,
+            CenterOffsetXDeg = cal.CenterOffsetX / pxDeg,
+            CenterOffsetYDeg = cal.CenterOffsetY / pxDeg - cal.LayoutOffsetYDeg,
+            WarnColor = opt.WarnColor,
+            DangerColor = opt.DangerColor,
+        };
+        var units = new List<HudUnit>();
+        feature.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = cfg,
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+        }, units);
+        var prims = new List<HudPrim>();
+        new HudPresentationLayer().Present(units, new HudPresentationContext
+        {
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+            Color = opt.Color,
+            LineWidth = Math.Max(1.0, 0.05 * pxDeg),
+            FontSize = 0.72 * pxDeg,
+        }, prims);
+        return prims;
+    }
+
+    /// <summary>Smoothed aim transition (0..1) used by migrated old-layout engine features.</summary>
+    private static double AimBlendOf(HudOptions opt) =>
+        opt.ZoomBlend <= 0 ? 0 : opt.ZoomBlend >= 1 ? 1 : opt.ZoomBlend * opt.ZoomBlend * (3 - 2 * opt.ZoomBlend);
+
+    private static List<HudPrim> BuildEngineAttitudePrims(HudOptions opt, AttitudeSolution att,
+        HudCalibration cal, HudConfig cfg, int w, int h, double pxDeg)
+    {
+        var units = new List<HudUnit>();
+        new EngineAttitudeFeature
+        {
+            PitchDeg = att.PitchDeg,
+            BankDeg = att.BankDeg,
+            AttAlpha = att.Source == AttitudeSource.Unavailable ? 0 : Math.Clamp(att.Confidence, 0, 1),
+            RollCoupling = cal.RollCoupling,
+            CenterOffsetXDeg = cal.CenterOffsetX / pxDeg,
+            CenterOffsetYDeg = cal.CenterOffsetY / pxDeg - cal.LayoutOffsetYDeg + opt.LadderOffsetYDeg
+                               + 5.0 * AimBlendOf(opt),
+            ShowLadder = opt.ShowPitchLadder,
+            ShowHorizon = opt.ShowHorizon,
+            Color = opt.Color,
+        }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = cfg,
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+        }, units);
+        var prims = new List<HudPrim>();
+        new HudPresentationLayer().Present(units, new HudPresentationContext
+        {
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+            Color = opt.Color,
+            LineWidth = Math.Max(1.0, 0.05 * pxDeg),
+            FontSize = 0.72 * pxDeg,
+        }, prims);
+        return prims;
+    }
+
+    private static List<HudPrim> BuildEngineBankScalePrims(HudOptions opt, AttitudeSolution att,
+        TelemetrySnapshot snap, HudCalibration cal, HudConfig cfg, int w, int h, double pxDeg)
+    {
+        var units = new List<HudUnit>();
+        new EngineBankScaleFeature
+        {
+            BankDeg = snap.BankDeg ?? 0,
+            AttAlpha = att.Source == AttitudeSource.Unavailable ? 0 : Math.Clamp(att.Confidence, 0, 1),
+            CenterOffsetXDeg = cal.CenterOffsetX / pxDeg,
+            CenterOffsetYDeg = cal.CenterOffsetY / pxDeg - cal.LayoutOffsetYDeg + 0.5 * AimBlendOf(opt),
+            RadiusDeg = 8.6 + (17.2 - 8.6) * AimBlendOf(opt),
+            Color = opt.Color,
+            WarnColor = opt.WarnColor,
+        }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = cfg,
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+        }, units);
+        var prims = new List<HudPrim>();
+        new HudPresentationLayer().Present(units, new HudPresentationContext
+        {
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+            Color = opt.Color,
+            LineWidth = Math.Max(1.0, 0.05 * pxDeg),
+            FontSize = 0.55 * pxDeg,
+        }, prims);
+        return prims;
+    }
+
+    private static List<HudPrim> BuildEngineFpmPrims(HudOptions opt, TelemetrySnapshot snap,
+        HudCalibration cal, HudConfig cfg, int w, int h, double pxDeg)
+    {
+        var units = new List<HudUnit>();
+        new EngineFpmFeature
+        {
+            AoaDeg = snap.AoaDeg,
+            AosDeg = snap.AosDeg,
+            AosSign = opt.FpmAosSign,
+            TrimDeg = opt.FpmTrimDeg,
+            CenterOffsetXDeg = cal.CenterOffsetX / pxDeg,
+            CenterOffsetYDeg = cal.CenterOffsetY / pxDeg - cal.LayoutOffsetYDeg,
+            ShowFpm = opt.ShowFpm,
+        }.Collect(new HudFeatureContext
+        {
+            Snapshot = snap,
+            Config = cfg,
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+        }, units);
+        var prims = new List<HudPrim>();
+        new HudPresentationLayer().Present(units, new HudPresentationContext
+        {
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+            Color = opt.Color,
+            LineWidth = Math.Max(1, 0.05 * pxDeg),
+        }, prims);
+        return prims;
+    }
+
+    private static List<HudPrim> BuildEngineStatusPrims(HudOptions opt, HudCalibration cal,
+        HudConfig cfg, int w, int h, double pxDeg)
+    {
+        var blend = opt.ZoomBlend <= 0 ? 0 : opt.ZoomBlend >= 1 ? 1 : opt.ZoomBlend * opt.ZoomBlend * (3 - 2 * opt.ZoomBlend);
+        var units = new List<HudUnit>();
+        new EngineStatusFeature
+        {
+            GearTransitActive = opt.GearTransitActive,
+            GearTransitText = opt.GearTransitText,
+            GearConfirmActive = opt.GearConfirmActive,
+            GearConfirmText = opt.GearConfirmText,
+            GearDownSteady = opt.GearDownSteady,
+            FlapsTransitActive = opt.FlapsTransitActive,
+            FlapsTransitText = opt.FlapsTransitText,
+            FlapsDeployed = opt.FlapsDeployed,
+            FlapsSteadyText = opt.FlapsSteadyText,
+            AirbrakeTransitActive = opt.AirbrakeTransitActive,
+            AirbrakeTransitText = opt.AirbrakeTransitText,
+            AirbrakeDeployed = opt.AirbrakeDeployed,
+            AirbrakeSteadyText = opt.AirbrakeSteadyText,
+            DeceleronAirbrake = opt.DeceleronAirbrake,
+            BingoFuelAlert = opt.BingoFuelAlert,
+            AoaWarnAlert = opt.AoaWarnAlert,
+            PullUpAlert = opt.PullUpAlert,
+            SinkRateAlert = opt.SinkRateAlert,
+            ForceTransitVisible = opt.ForceTransitVisible,
+            NoticeText = opt.NoticeText,
+            NoticeUntilTicks = opt.NoticeUntilTicks,
+            NoticeWarn = opt.NoticeWarn,
+            ConfigDebug = opt.ConfigDebug,
+            ConfigDebugLines = opt.ConfigDebugLines,
+            TransitScale = opt.Layout.TransitScale,
+            TransitOffsetY = opt.Layout.TransitOffsetY,
+            Blend = blend,
+            CenterOffsetXDeg = cal.CenterOffsetX / pxDeg,
+            CenterOffsetYDeg = cal.CenterOffsetY / pxDeg - cal.LayoutOffsetYDeg,
+            Color = opt.Color,
+            WarnColor = opt.WarnColor,
+            DangerColor = opt.DangerColor,
+        }.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = cfg,
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+        }, units);
+        var prims = new List<HudPrim>();
+        new HudPresentationLayer().Present(units, new HudPresentationContext
+        {
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+            Color = opt.Color,
+            FontSize = 0.72 * pxDeg,
+        }, prims);
+        return prims;
+    }
+
+    private static List<HudPrim> BuildEngineHeadingPrims(HudOptions opt, TelemetrySnapshot snap,
+        HudCalibration cal, HudConfig cfg, int w, int h, double pxDeg)
+    {
+        var units = new List<HudUnit>();
+        new EngineHeadingFeature
+        {
+            HeadingDeg = snap.HeadingDeg,
+            TargetHeadingDeg = opt.TargetHeadingDeg,
+            CenterOffsetXDeg = cal.CenterOffsetX / pxDeg,
+            CenterOffsetYDeg = cal.CenterOffsetY / pxDeg - cal.LayoutOffsetYDeg
+                               - (12.5 + 7.0 * AimBlendOf(opt)) - opt.Layout.HeadingOffsetY,
+            HeadingScale = opt.Layout.HeadingScale,
+            Color = opt.Color,
+            WarnColor = opt.WarnColor,
+        }.Collect(new HudFeatureContext
+        {
+            Snapshot = snap,
+            Config = cfg,
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+        }, units);
+        var prims = new List<HudPrim>();
+        new HudPresentationLayer().Present(units, new HudPresentationContext
+        {
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+            Color = opt.Color,
+            LineWidth = Math.Max(1.0, 0.05 * pxDeg),
+            FontSize = 0.72 * pxDeg * opt.Layout.HeadingScale,
+        }, prims);
+        return prims;
+    }
+
+    private static List<HudPrim> BuildEngineNavigationPrims(HudOptions opt, HudCalibration cal,
+        HudConfig cfg, int w, int h, double pxDeg)
+    {
+        var blend = opt.ZoomBlend <= 0 ? 0 : opt.ZoomBlend >= 1 ? 1 : opt.ZoomBlend * opt.ZoomBlend * (3 - 2 * opt.ZoomBlend);
+        var feature = new EngineNavigationFeature
+        {
+            FriendlyText = opt.NavFriendly,
+            Unit1Text = opt.NavUnit1,
+            Unit2Text = opt.NavUnit2,
+            EnemyLinePresent = !string.IsNullOrEmpty(opt.NavEnemy),
+            EdgeWarning = opt.EdgeWarning,
+            EdgeArrow = opt.EdgeArrow,
+            ForceTransitVisible = opt.ForceTransitVisible,
+            CenterOffsetXDeg = cal.CenterOffsetX / pxDeg,
+            CenterOffsetYDeg = cal.CenterOffsetY / pxDeg - cal.LayoutOffsetYDeg,
+            NavScale = opt.Layout.NavScale,
+            NavOffsetY = opt.Layout.NavOffsetY,
+            Blend = blend,
+            Color = opt.Color,
+            DangerColor = opt.DangerColor,
+        };
+        var units = new List<HudUnit>();
+        feature.Collect(new HudFeatureContext
+        {
+            Snapshot = new TelemetrySnapshot { Valid = true },
+            Config = cfg,
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+        }, units);
+        var prims = new List<HudPrim>();
+        new HudPresentationLayer().Present(units, new HudPresentationContext
+        {
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+            Color = opt.Color,
+            FontSize = 0.72 * pxDeg,
+        }, prims);
+        return prims;
+    }
+
+    private static List<HudPrim> BuildEngineCustomPrims(IReadOnlyList<HudUnitDocument> documents,
+        HudOptions opt, HudConfig cfg, HudEvalContext? eval, int w, int h, double pxDeg)
+    {
+        var units = new List<HudUnit>();
+        new StaticHudUnitFeature { Units = WtHud.Engine.HudCustomFeatureLoader.Units(documents) }
+            .Collect(new HudFeatureContext
+            {
+                Snapshot = new TelemetrySnapshot { Valid = true },
+                Config = cfg,
+                WidthPx = w,
+                HeightPx = h,
+                PxPerDeg = pxDeg,
+            }, units);
+        var prims = new List<HudPrim>();
+        new HudPresentationLayer().Present(units, new HudPresentationContext
+        {
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+            Color = opt.Color,
+            LineWidth = Math.Max(1, 0.05 * pxDeg),
+            FontSize = Math.Max(8, 0.55 * pxDeg),
+            // Layout1 aim (zoom) moves noseRef bars +5 deg; overlay units carry aimOffsetYDeg
+            // (terrain-impact Cross: +5 deg) so they follow the bars into the aim composition.
+            AimMode = opt.ZoomBlend > 0.5,
+            Eval = eval,
+        }, prims);
+        return prims;
+    }
+
+    private static List<HudPrim> BuildEngineDataBlockPrims(HudOptions opt, TelemetrySnapshot snap,
+        HudCalibration cal, HudConfig cfg, int w, int h, double pxDeg)
+    {
+        var blend = opt.ZoomBlend <= 0 ? 0 : opt.ZoomBlend >= 1 ? 1 : opt.ZoomBlend * opt.ZoomBlend * (3 - 2 * opt.ZoomBlend);
+        var units = new List<HudUnit>();
+        new EngineDataBlockFeature
+        {
+            NyG = snap.NyG,
+            AoaDeg = snap.AoaDeg,
+            AltM = snap.AltM,
+            EnduranceSeconds = opt.EnduranceSeconds,
+            GridText = opt.GridText,
+            LengthUnit = opt.LengthUnit,
+            DataBlockScale = opt.Layout.DataBlockScale,
+            DataBlockOffsetY = opt.Layout.DataBlockOffsetY,
+            Blend = blend,
+            CenterOffsetXDeg = cal.CenterOffsetX / pxDeg,
+            CenterOffsetYDeg = cal.CenterOffsetY / pxDeg - cal.LayoutOffsetYDeg,
+            Color = opt.Color,
+            WarnColor = opt.WarnColor,
+            DangerColor = opt.DangerColor,
+        }.Collect(new HudFeatureContext
+        {
+            Snapshot = snap,
+            Config = cfg,
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+        }, units);
+        var prims = new List<HudPrim>();
+        new HudPresentationLayer().Present(units, new HudPresentationContext
+        {
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+            Color = opt.Color,
+            LineWidth = Math.Max(1.0, 0.05 * pxDeg),
+            FontSize = 0.72 * pxDeg,
+        }, prims);
+        return prims;
+    }
+
+    private static List<HudPrim> BuildEngineTapePrims(HudOptions opt, TelemetrySnapshot snap,
+        HudCalibration cal, HudConfig cfg, int w, int h, double pxDeg)
+    {
+        var feature = new EngineLegacyTapeFeature
+        {
+            ShowSpeed = opt.ShowSpeedTape,
+            ShowAltitude = opt.ShowAltTape,
+            UseTas = opt.FormationOnly,
+            FormationOnly = opt.FormationOnly,
+            Overspeed = opt.OverspeedAlert,
+            AmberAccelZero = opt.FormationOnly,
+            AccelScale = opt.FormationOnly ? 2.4 : 1.0,
+            TargetSpeedKmh = opt.FormationOnly && opt.Guide is { } guide
+                ? guide.CurrentKmh + guide.DeltaKmh
+                : opt.FormationTargetKmh,
+            IasKmh = snap.IasKmh,
+            TasKmh = snap.TasKmh,
+            Mach = snap.Mach,
+            AccelMs2 = opt.AccelMs2,
+            AltitudeM = opt.AltTapeM,
+            AltitudeIsRadar = opt.AltTapeIsRadar,
+            VyMs = snap.VyMs,
+            DisplaySpeedUnit = opt.SpeedUnit,
+            DisplayLengthUnit = opt.LengthUnit,
+            SpeedOffsetDeg = 12.0 + 7.0 * AimBlendOf(opt),
+            AltOffsetDeg = 12.0 + 7.0 * AimBlendOf(opt),
+            SpeedOffsetX = opt.Layout.SpeedOffsetX,
+            SpeedOffsetY = opt.Layout.SpeedOffsetY,
+            AltOffsetX = opt.Layout.AltOffsetX,
+            AltOffsetY = opt.Layout.AltOffsetY,
+            SpeedScale = opt.Layout.SpeedScale,
+            AltScale = opt.Layout.AltScale,
+            CenterOffsetXDeg = cal.CenterOffsetX / pxDeg,
+            CenterOffsetYDeg = cal.CenterOffsetY / pxDeg - cal.LayoutOffsetYDeg,
+            Color = opt.Color,
+            WarnColor = opt.WarnColor,
+            DangerColor = opt.DangerColor,
+        };
+        var units = new List<HudUnit>();
+        feature.Collect(new HudFeatureContext
+        {
+            Snapshot = snap,
+            Config = cfg,
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+        }, units);
+        var prims = new List<HudPrim>();
+        new HudPresentationLayer().Present(units, new HudPresentationContext
+        {
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+            Color = opt.Color,
+            LineWidth = Math.Max(1, 0.05 * pxDeg),
+            FontSize = 0.72 * pxDeg,
+        }, prims);
+        return prims;
+    }
+
+    private static List<HudPrim> BuildEngineFormationPrims(HudOptions opt, TelemetrySnapshot snap,
+        HudCalibration cal, HudConfig cfg, HudEvalContext? eval, int w, int h, double pxDeg)
+    {
+        var feature = new LegacyFormationFeature
+        {
+            Contacts = opt.Friendlies,
+            LengthUnit = opt.LengthUnit,
+            CenterOffsetXDeg = cal.CenterOffsetX / pxDeg,
+            CenterOffsetYDeg = cal.CenterOffsetY / pxDeg - cal.LayoutOffsetYDeg,
+            FormationOffsetY = opt.Layout.FormationOffsetY,
+            FormationScale = opt.Layout.FormationScale,
+            FriendlyColor = opt.FriendlyColor,
+        };
+        var units = new List<HudUnit>();
+        feature.Collect(new HudFeatureContext
+        {
+            Snapshot = snap,
+            Config = cfg,
+            Eval = eval,
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+            AimMode = opt.ZoomLayout,
+        }, units);
+        if (opt.Guide is not null || opt.LeadStatusMain.Length > 0)
+        {
+            new LegacyFormationGuidanceFeature
+            {
+                Guide = opt.Guide,
+                Vertical = opt.Vertical,
+                LeadStatusMain = opt.LeadStatusMain,
+                LeadStatusSub = opt.LeadStatusSub,
+                LeadStatusWarn = opt.LeadStatusWarn,
+                LeadWingRows = opt.LeadWingRows,
+                LeadSpeedBar = opt.LeadSpeedBar,
+                TurnAssist = opt.TurnAssist,
+                SpeedUnit = opt.SpeedUnit,
+                AoaDeg = snap.AoaDeg,
+                FpmTrimDeg = opt.FpmTrimDeg,
+                LeadTargetBankDeg = opt.LeadTargetBankDeg,
+                FormationNotice = opt.FormationNotice,
+                FormationHint = opt.FormationHint,
+                FormationLinkText = opt.FormationLinkText,
+                FormationLinkOk = opt.FormationLinkOk,
+                CenterOffsetXDeg = cal.CenterOffsetX / pxDeg,
+                CenterOffsetYDeg = cal.CenterOffsetY / pxDeg - cal.LayoutOffsetYDeg,
+                LengthUnit = opt.LengthUnit,
+                Color = opt.Color,
+                WarnColor = opt.WarnColor,
+                FriendlyColor = opt.FriendlyColor,
+            }.Collect(new HudFeatureContext
+            {
+                Snapshot = snap,
+                Config = cfg,
+                Eval = eval,
+                WidthPx = w,
+                HeightPx = h,
+                PxPerDeg = pxDeg,
+                AimMode = opt.ZoomLayout,
+            }, units);
+        }
+        var prims = new List<HudPrim>();
+        new HudPresentationLayer().Present(units, new HudPresentationContext
+        {
+            WidthPx = w,
+            HeightPx = h,
+            PxPerDeg = pxDeg,
+            Color = opt.FriendlyColor,
+            LineWidth = Math.Max(1, 0.05 * pxDeg),
+            FontSize = 0.72 * pxDeg,
+            AimMode = opt.ZoomLayout,
+        }, prims);
+        return prims;
+    }
+
+    /// <summary>Write a HudUnit document for preview/editor round-trip testing.</summary>
+    private static int EngineExport(string[] args)
+    {
+        var path = args.Length > 1 ? args[1] : "hud-units.json";
+        var mode = args.Length > 2 ? args[2].ToLowerInvariant() : "formation";
+        var cfg = HudConfig.Load();
+        var units = new List<HudUnit>();
+        if (mode == "tapes")
+        {
+            new EngineTapeFeature().Collect(new HudFeatureContext
+            {
+                Snapshot = new TelemetrySnapshot { Valid = true, IasKmh = 450, AltM = 1200 },
+                Config = cfg,
+            }, units);
+        }
+        else
+        {
+            new FormationUnitFeature
+            {
+                Contacts = new[]
+                {
+                    new FriendlyContact(-18, 820, "wing"),
+                    new FriendlyContact(14, 2400, "wing"),
+                },
+            }.Collect(new HudFeatureContext
+            {
+                Snapshot = new TelemetrySnapshot { Valid = true },
+                Config = cfg,
+            }, units);
+        }
+        var document = HudUnitDocument.FromUnits(units);
+        document.Save(path);
+        Console.WriteLine($"wrote {path}  units={document.Units.Count}");
+        return 0;
+    }
+
+    /// <summary>Generate editable engine example HUD documents.</summary>
+    private static int EngineExamplesCommand(string[] args)
+    {
+        var dir = args.Length > 1
+            ? args[1]
+            : Path.Combine(WtHud.AppPaths.DataDirectory, "examples");
+        var cfg = HudConfig.Load();
+        var custom = WtHud.Customization.HudCustomizationLoader.Load(WtHud.AppPaths.DataDirectory, cfg);
+        EngineExamples.Write(dir, cfg, custom);
+        var allErrors = 0;
+        foreach (var example in EngineExamples.Build(cfg, custom))
+        {
+            var errors = example.Document.Validate(new[] { "showExtra", "demoGain" });
+            foreach (var error in errors) Console.Error.WriteLine(example.Name + ": " + error);
+            allErrors += errors.Count;
+        }
+        Console.WriteLine($"wrote {dir}  examples={EngineExamples.Build(cfg, custom).Count}");
+        return allErrors == 0 ? 0 : 3;
+    }
+
+    /// <summary>Export reusable MFD bindings/actions to the global catalog.</summary>
+    private static int MfdCatalog(string[] args)
+    {
+        var path = args.Length > 1 ? args[1] : "mfd-catalog.json";
+        var catalog = WtHud.UI.Mfd.MfdBindingCatalogAdapter.Export(WtHud.UI.Mfd.MfdPages.Build());
+        catalog.Save(path);
+        var errors = catalog.Validate();
+        foreach (var error in errors) Console.Error.WriteLine("invalid: " + error);
+        Console.WriteLine($"wrote {path}  entries={catalog.Entries.Count}");
+        return errors.Count == 0 ? 0 : 3;
+    }
+
+    /// <summary>Export built-in MFD pages as a shared HudPageDocument.</summary>
+    private static int MfdPageExport(string[] args)
+    {
+        var path = args.Length > 1 ? args[1] : "mfd-pages.json";
+        var pages = WtHud.UI.Mfd.MfdPages.Build();
+        var document = WtHud.UI.Mfd.MfdPageDocumentAdapter.Export(pages);
+        var catalog = WtHud.UI.Mfd.MfdBindingCatalogAdapter.Export(pages);
+        document.Save(path);
+        var errors = document.Validate(catalog.KnownKeys,
+            HudVariableStore.Load(WtHud.AppPaths.DataDirectory).ToVariables().Keys.ToList());
+        foreach (var error in errors) Console.Error.WriteLine("invalid: " + error);
+        Console.WriteLine($"wrote {path}  pages={document.Pages.Count}  items={document.Pages.Sum(p => p.Items.Count)}");
+        return errors.Count == 0 ? 0 : 3;
+    }
+
+    /// <summary>
+    /// Merge an incremental MFD document (e.g. the TerrainKit "选择地图" menu) into the current
+    /// data\mfd-pages.json.  Additive by default: official pages are not touched; the current
+    /// document is archived to backup-mfd-* first by MfdDocumentService.Import.
+    /// Usage: WtHud.exe mfdimport &lt;mfd-terrain.json&gt; [dataDir]
+    /// </summary>
+    private static int MfdImport(string[] args)
+    {
+        if (args.Length < 2 || !File.Exists(args[1]))
+        {
+            Console.Error.WriteLine("usage: WtHud.exe mfdimport <incremental-mfd.json> [dataDir]");
+            return 2;
+        }
+        var dataDir = args.Length > 2 ? Path.GetFullPath(args[2]) : WtHud.AppPaths.DataDirectory;
+        var doc = HudPageDocument.Load(args[1]);
+        if (doc is null)
+        {
+            Console.Error.WriteLine("invalid MFD document: " + args[1]);
+            return 2;
+        }
+        var result = MfdDocumentService.Import(dataDir, doc);
+        if (result.Ok)
+        {
+            Console.WriteLine($"mfdimport ok: {result.Message}");
+            Console.WriteLine($"dataDir={dataDir} backup={result.BackupDir}");
+            return 0;
+        }
+        Console.Error.WriteLine("mfdimport failed: " + result.Message);
+        if (result.Plan is { Conflicts.Count: > 0 } plan)
+            foreach (var c in plan.Conflicts.Take(8))
+                Console.Error.WriteLine($"  conflict {c.Key}: current={c.Current} incoming={c.Incoming} ({c.Reason})");
+        return 3;
+    }
+
+    /// <summary>Validate a HudUnit document without installing it.</summary>
+    private static int EngineValidate(string[] args)
+    {
+        var source = args.Length > 1 ? args[1] : "";
+        if (string.IsNullOrWhiteSpace(source) || !File.Exists(source))
+        {
+            Console.Error.WriteLine("usage: WtHud.exe enginevalidate <hud-units.json>");
+            return 2;
+        }
+        var document = HudUnitDocument.Load(source);
+        if (document is null)
+        {
+            Console.Error.WriteLine("invalid HudUnit document: " + source);
+            return 2;
+        }
+        var errors = document.Validate(
+            HudVariableStore.Load(WtHud.AppPaths.DataDirectory).ToVariables().Keys.ToList());
+        foreach (var error in errors) Console.Error.WriteLine("invalid: " + error);
+        Console.WriteLine(errors.Count == 0
+            ? $"OK: {document.Units.Count} units"
+            : $"FAILED: {errors.Count} issue(s)");
+        return errors.Count == 0 ? 0 : 3;
+    }
+
+    /// <summary>Install a HudUnit document as the user custom feature.</summary>
+    private static int EngineInstall(string[] args)
+    {
+        var source = args.Length > 1 ? args[1] : "";
+        if (string.IsNullOrWhiteSpace(source) || !File.Exists(source))
+        {
+            Console.Error.WriteLine("usage: WtHud.exe engineinstall <hud-units.json> [dataDir]");
+            return 2;
+        }
+        var dataDir = args.Length > 2 ? args[2] : WtHud.AppPaths.DataDirectory;
+        var document = HudUnitDocument.Load(source);
+        if (document is null)
+        {
+            Console.Error.WriteLine("invalid HudUnit document: " + source);
+            return 2;
+        }
+        var validationErrors = document.Validate(
+            HudVariableStore.Load(dataDir).ToVariables().Keys.ToList());
+        if (validationErrors.Count > 0)
+        {
+            foreach (var error in validationErrors) Console.Error.WriteLine("invalid: " + error);
+            return 3;
+        }
+        var target = Path.Combine(dataDir, "hud-units.json");
+        document.Save(target);
+        var features = HudFeatureFile.Load(dataDir);
+        features.Set("custom", true);
+        features.CustomUnitFile = "hud-units.json";
+        features.Save(dataDir);
+        Console.WriteLine($"installed {document.Units.Count} units -> {target}");
+        return 0;
+    }
+
+    /// <summary>Print the semantic unit tree used by the future editor.</summary>
+    private static int EngineDump(string[] args)
+    {
+        var mode = args.Length > 1 ? args[1].ToLowerInvariant() : "legacy";
+        var cfg = HudConfig.Load();
+        IEnumerable<HudUnit> units;
+        switch (mode)
+        {
+            case "formation":
+                units = new[]
+                {
+                    new FormationUnitFeature
+                    {
+                        Contacts = new[]
+                        {
+                            new FriendlyContact(-18, 820, "wing"),
+                            new FriendlyContact(14, 2400, "wing"),
+                        },
+                    },
+                }.SelectMany(feature =>
+                {
+                    var list = new List<HudUnit>();
+                    feature.Collect(new HudFeatureContext
+                    {
+                        Snapshot = new TelemetrySnapshot { Valid = true },
+                        Config = cfg,
+                    }, list);
+                    return list;
+                });
+                break;
+            case "tapes":
+                var tapes = new List<HudUnit>();
+                new EngineTapeFeature().Collect(new HudFeatureContext
+                {
+                    Snapshot = new TelemetrySnapshot { Valid = true, IasKmh = 450, AltM = 1200 },
+                    Config = cfg,
+                }, tapes);
+                units = tapes;
+                break;
+            default:
+                var set = WtHud.Customization.HudCustomizationLoader.Load(
+                    WtHud.AppPaths.DataDirectory, cfg,
+                    args.Length > 2 ? args[2] : AirframeDb.CurrentVehicle, createIfMissing: true);
+                units = HudLegacyModuleAdapter.AdaptAll(set.Layout);
+                break;
+        }
+
+        var count = 0;
+        foreach (var unit in units)
+        {
+            PrintUnit(unit, 0, ref count);
+        }
+        Console.WriteLine($"units={count}");
+        return 0;
+    }
+
+    private static void PrintUnit(HudUnit unit, int depth, ref int count)
+    {
+        count++;
+        Console.WriteLine(new string(' ', depth * 2)
+            + $"{unit.Id}  role={unit.Role}  primitive={unit.Primitive}"
+            + $"  anchor={unit.Placement.Anchor}  source={unit.Source}");
+        foreach (var child in unit.Children) PrintUnit(child, depth + 1, ref count);
+    }
+
+    /// <summary>Render the first engine slice (formation units) to a PNG.</summary>
+    private static int EnginePreview(string[] args)
+    {
+        var outPath = args.Length > 1 ? args[1] : "engine-preview.png";
+        var w = args.Length > 2 && int.TryParse(args[2], out var pw) ? pw : 1280;
+        var h = args.Length > 3 && int.TryParse(args[3], out var ph) ? ph : 720;
+        var cfg = HudConfig.Load();
+        var sampleSnapshot = new TelemetrySnapshot
+        {
+            Valid = true, IasKmh = 450, TasKmh = 510, AltM = 1200, VyMs = 8.0,
+            HeadingDeg = 275, AoaDeg = 4.5, NyG = 1.2, FuelKg = 2200,
+        };
+        var units = new List<HudUnit>();
+        var documentPath = args.Length > 4 ? args[4] : "";
+        if (!string.IsNullOrWhiteSpace(documentPath))
+        {
+            var document = HudUnitDocument.Load(documentPath);
+            if (document is null)
+            {
+                Console.Error.WriteLine("unit document not found: " + documentPath);
+                return 2;
+            }
+            units.AddRange(document.ToUnits());
+        }
+        else
+        {
+            var feature = new FormationUnitFeature
+            {
+                Contacts = new[]
+                {
+                    new FriendlyContact(-18, 820, "wing"),
+                    new FriendlyContact(-4, 1650, "wing"),
+                    new FriendlyContact(12, 2400, "wing"),
+                },
+            };
+            feature.Collect(new HudFeatureContext
+            {
+                Snapshot = sampleSnapshot,
+                Config = cfg,
+                WidthPx = w,
+                HeightPx = h,
+                PxPerDeg = h / 45.0,
+            }, units);
+        }
+    // Preview hooks for the official terrain-impact overlay unit: force the runtime alert bool
+    // (visibleExpression) and optionally fix the blink phase so screenshots are deterministic.
+    bool previewImpact = Environment.GetEnvironmentVariable("WT_PREVIEW_TERRAIN_IMPACT") == "1";
+    double? previewAnimTime = null;
+    if (Environment.GetEnvironmentVariable("WT_PREVIEW_ANIM_TIME") is { Length: > 0 } animSpec
+        && double.TryParse(animSpec, NumberStyles.Any, CultureInfo.InvariantCulture, out var animVal))
+        previewAnimTime = animVal;
+    var previewRuntime = new WtHud.Customization.HudRuntimeState { TerrainImpact = previewImpact };
+    var prims = new List<HudPrim>();
+    new HudPresentationLayer().Present(units, new HudPresentationContext
+    {
+        WidthPx = w,
+        HeightPx = h,
+        PxPerDeg = h / 45.0,
+        Color = new HudColor(112, 255, 136),
+        AnimationTimeSeconds = previewAnimTime,
+        Eval = new WtHud.Customization.HudEvalContext
+        {
+            Snapshot = sampleSnapshot,
+            Variables = WtHud.Engine.HudVariableStore.Load(WtHud.AppPaths.DataDirectory)
+            .Merge(WtHud.Customization.HudRuntimeVariables.Create(
+                WtHud.Customization.HudClockVariables.Create(), previewRuntime)),
+        },
+    }, prims);
+        using var canvas = new HudCanvas(w, h);
+        canvas.RenderFrame(18, 22, 26, 255, prims);
+        PngWriter.Write(outPath, w, h, canvas.ReadBackRgba());
+        Console.WriteLine($"wrote {outPath}  {w}x{h}  units={units.Count}  prims={prims.Count}");
         return 0;
     }
 
@@ -6266,6 +8240,17 @@ public static partial class Program
             else if (view == "edit") { form.PreviewEdit(0, 7); }   // FOV 行（数值行）
             else if (view == "alerts") { form.PreviewOpen(2, 0); }
             else if (view == "display") { form.PreviewOpen(0, 0); }
+            else if (view == "terrain" || view == "terrainselect" || view == "terrainhotkey")
+            {
+                // Optional incremental MFD (TerrainKit): open the appended 地形地图 page, optionally into 选择地图.
+                var eff = WtHud.UI.Mfd.MfdPageRenderer.BuildEffective(WtHud.AppPaths.DataDirectory);
+                int ti = eff.FindIndex(p => string.Equals(p.Key, "terrain.menu", StringComparison.Ordinal));
+                if (ti >= 0)
+                {
+                    form.PreviewOpen(ti, view == "terrainhotkey" ? 6 : 0);
+                    if (view == "terrainselect") form.PreviewSub(0);
+                }
+            }
             else if (view == "panelset") { form.PreviewOpen(6, 0); }   // 面板设置页（含缩放档位）
             else if (view == "display2") { form.PreviewOpen(0, 0); form.PreviewItemPage(1); }
             else if (view == "menu2") { form.PreviewMenuPage(1); }
@@ -6324,8 +8309,11 @@ public static partial class Program
                 Console.WriteLine($"PAGE items p{p} after PAGE+ -> page{form.PreviewActivePageIndex} sel{form.PreviewActiveSelection}");
             }
             else if (view == "diag") { form.PreviewOpen(10, 0); }   // 模块顺序：… Snapshots(8) → FlightLog(9) → Diag(10)，此前写的 8/9 都会错位
-            else if (view == "keys") { form.PreviewOpen(3, 0); }
-            else if (view == "keys2") { form.PreviewOpen(3, 0); form.PreviewItemPage(1); }
+            else if (view is "keys" or "keysstate") { form.PreviewOpen(5, 0); form.PreviewSub(0); }
+            else if (view is "keys2" or "keysfunc") { form.PreviewOpen(5, 0); form.PreviewSub(1); }
+            else if (view == "keys5") { form.PreviewOpen(5, 0); form.PreviewSub(1); form.PreviewItemPage(1); }
+            else if (view is "keys3" or "keysatt") { form.PreviewOpen(5, 0); form.PreviewSub(2); }
+            else if (view is "keys4" or "keystools") { form.PreviewOpen(5, 0); form.PreviewSub(3); }
             // 0.5.11：按键页第 2/3 页（导引头/吊舱/第三人称/人在回路 6 行都在这里）
             else if (view is "keyspage2" or "keyspage3")
             {
@@ -6333,7 +8321,10 @@ public static partial class Program
                 form.PreviewItemPage(view == "keyspage2" ? 1 : 2);
             }
             else if (view == "editscoped") { form.PreviewEdit(2, 0); }   // 告警页首行（按机型）
-            else if (view == "capture") { form.PreviewCapture(3, 0); }
+            else if (view == "capture") { form.PreviewOpen(5, 0); form.PreviewSub(0); form.PreviewCapture(5, 0); }
+            else if (view == "captureclear") { form.PreviewOpen(5, 0); form.PreviewSub(0); form.PreviewCaptureClear(5, 0); }
+            else if (view == "captureaim") { form.PreviewOpen(5, 0); form.PreviewSub(0); form.PreviewCaptureText(5, 3, "MOUSE2"); }
+            else if (view == "capturekey") { form.PreviewOpen(5, 0); form.PreviewSub(0); form.PreviewCaptureText(5, 0, "MOUSE4"); }
             else if (view == "discard")
             {
                 form.PreviewDiscard();
@@ -6432,8 +8423,3 @@ public static partial class Program
         thread.Join();
         return 0;
     }}
-
-
-
-
-

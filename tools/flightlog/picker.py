@@ -301,6 +301,11 @@ def choose_players_tk(
     result: Dict[str, Optional[List[int]]] = {"value": None}
 
     root = tk.Tk()
+    try:
+        from flightlog.appicon import apply as _apply_app_icon
+        _apply_app_icon(root)
+    except Exception:
+        pass
     root.title(title)
     root.geometry("820x560")
     root.minsize(640, 380)

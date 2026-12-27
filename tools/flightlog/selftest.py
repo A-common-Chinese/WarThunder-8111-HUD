@@ -39,9 +39,9 @@
     屏幕 / 打印 / 复盘卡都在同一 Es 曲线上画**加粗红线段**（屏幕亮红、打印深红、
     卡蜡笔红）+ 端点圆点，不再画区间带 / 括号）、
     迎角/过载（最大过载）、姿态不批注、时间相近（<10 s）合并、每页 ≤2 条。
-16. 限速读取：与 FlightLog.exe 同目录的 hud-config.json / airframes.json
+16. 限速读取：airframes.json 手动 vneIas / aircraft-limits.json 拉取表
     （perVehicleOverrides → airframes → 全局 overspeedKmh），缺文件/坏 JSON 不报错，
-    ``--vne-kmh`` 手动覆盖。
+``--vne-kmh`` 手动覆盖。
 17. 击落事件（0.5.2）：kill 事件带 target、只有 utc 也能换算、KILL 竖线每页都有、
     legend / 复盘卡 / MFD 事件 JSON 的 target 与缺省占位。
 18. 数据中断（0.5.3）：曲线改用三次贝塞尔平滑（Catmull-Rom 切线 + 限幅，零过冲）、
@@ -2269,6 +2269,8 @@ def test_replay_cli(tmp: Path) -> None:
     # 报告现在始终内联 jsPDF/html2canvas（file:// 下真下载 PDF）：库源码里会出现
     # "<img" / "<link" 之类创建标签的字符串，判断"外链"要先剥掉 <script> 内容。
     replay_shell = re.sub(r"<script\b[^>]*>.*?</script>", "", html, flags=re.S)
+    # An inline data: favicon link is self-contained (no network); allow only that <link>.
+    replay_shell = re.sub(r'<link\b[^>]*\brel="icon"[^>]*>', "", replay_shell)
     check("data-pdf-vendor=\"jspdf\"" in html,
           "回放报告也内联 PDF vendor（file:// 下可直接下载 PDF）")
     check("<script src" not in replay_shell and "<link" not in replay_shell
@@ -4166,18 +4168,20 @@ def _all_event_dicts(model) -> list:
 
 
 def test_speed_limits(tmp: Path) -> None:
-    """限速读取：hud-config perVehicleOverrides → airframes → 全局 overspeedKmh。"""
-    print("\n[10] 限速读取（hud-config.json / airframes.json / --vne-kmh）")
+    """限速读取：airframes 手动 vneIas > aircraft-limits.json；旧 overspeedIas 只当固定兜底。"""
+    print("\n[10] 限速读取（airframes.vneIas / aircraft-limits.json / --vne-kmh）")
     hud = tmp / "hudcfg"
     hud.mkdir(exist_ok=True)
     (hud / "hud-config.json").write_text(
         json.dumps(
             {
                 "overspeedKmh": 1400,
+                "playerName": "Tester",
                 "perVehicleOverrides": {
                     "Test_Jet": {"row.overspeedIas": 1111},
                     "zero_jet": {"row.overspeedIas": 0},
-                    "second_jet": {"overspeedIas": 999},"f_15ex": {"row.overspeedIas": 1234},
+                    "second_jet": {"overspeedIas": 999},
+                    "f_15ex": {"row.overspeedIas": 999},
                 },
             }
         ),
@@ -4186,9 +4190,27 @@ def test_speed_limits(tmp: Path) -> None:
     (hud / "airframes.json").write_text(
         json.dumps(
             {
-                "test_jet": {"overspeedIas": 1200},
+                "test_jet": {"overspeedIas": 1200, "vneIas": 1500},
                 "air_jet": {"overspeedIas": 900},
-                "zero_jet": {"overspeedIas": 0},
+                "legacy_jet": {"overspeedIas": 900},
+                "zero_jet": {"overspeedIas": 1000, "vneIas": 0},
+                "f_15ex": {"vneIas": 0},
+            }
+        ),
+        encoding="utf-8",
+    )
+    (hud / "aircraft-limits.json").write_text(
+        json.dumps(
+            {
+                "aliases": {"tee_jet": "plain_jet"},
+                "limits": {
+                    "test_jet": {"vneIasKmh": 1555, "vneMach": 2.2},
+                    "air_jet": {"vneIasKmh": 1300},
+                    "plain_jet": {"vneIasKmh": 1555},
+                    "zero_jet": {"vneIasKmh": 874},
+                    "f_15ex": {"vneIasKmh": 1234},
+                    "hyphen-jet": {"vneIasKmh": 1460},
+                },
             }
         ),
         encoding="utf-8",
@@ -4196,26 +4218,40 @@ def test_speed_limits(tmp: Path) -> None:
     limits = load_speed_limits(str(hud))
     check(isinstance(limits, SpeedLimits), "load_speed_limits 返回 SpeedLimits")
     check(limits.hud_dir == str(hud), "读到配置目录")
-    check(limits.vne_for("TEST_JET")[0] == 1111.0, "机型大小写不敏感")
-    check("perVehicleOverrides" in limits.vne_for("test_jet")[1],
-          "perVehicleOverrides 优先于 airframes.json（来源正确）")
-    check(limits.vne_for("air_jet")[0] == 900.0, "airframes.json 的 per-aircraft 限速可用")
-    check("airframes.json" in limits.vne_for("air_jet")[1], "airframes 来源标注正确")
-    check(limits.vne_for("second_jet")[0] == 999.0, "兼容无 row. 前缀的 overspeedIas")
-    check(limits.vne_for("zero_jet")[0] == 1400.0, "0 视为没记录，回落到全局 overspeedKmh")
-    check(limits.vne_for("no_such_jet")[0] == 1400.0, "机型没记录时用全局限速（HUD 语义）")
-    check(limits.vne_for(None)[0] == 1400.0, "机型未知时用全局限速")
+    check(limits.player_name == "Tester", "仍然读取 hud-config.json 的玩家昵称")
+    check(limits.vne_for("TEST_JET")[0] == 1500.0,
+          "airframes.json 的 vneIas 手动覆盖优先于拉取表（1555→1500）")
+    check("airframes.json" in limits.vne_for("test_jet")[1] and "vneIas" in limits.vne_for("test_jet")[1],
+          "airframes 手动值来源标注正确")
+    check(limits.vne_for("air_jet")[0] == 1300.0, "没有手动 vneIas 时用 aircraft-limits.json 的 VNE")
+    check("aircraft-limits.json" in limits.vne_for("air_jet")[1], "拉取表来源标注正确")
+    check(limits.vne_for("plain_jet")[0] == 1555.0, "plain_jet 使用拉取表 1555")
+    check(limits.vne_for("tee_jet")[0] == 1555.0 and "alias" in limits.vne_for("tee_jet")[1],
+          "aircraft-limits.json aliases 生效（tee_jet → plain_jet）")
+    check(limits.vne_for("hyphen-jet")[0] == 1460.0, "机型名连字符/下划线归一后匹配")
+    check(limits.vne_for("legacy_jet") == (None, ""),
+          "旧 airframes.overspeedIas 不再当成 VNE（它是固定兜底阈值）")
+    check(limits.vne_for("second_jet") == (None, ""),
+          "旧 hud-config row.overspeedIas 不再当成 VNE")
+    check(limits.vne_for("zero_jet")[0] == 874.0,
+          "vneIas=0 回落到拉取表 874，而不是旧全局 overspeedKmh 1400")
+    check(limits.vne_for("f_15ex")[0] == 1234.0,
+          "hud-config 的旧 overspeedIas=999 不覆盖拉取表 1234")
+    check(limits.vne_for("no_such_jet") == (None, "") and limits.vne_for(None) == (None, ""),
+          "没记录的机型不用旧全局阈值冒充 VNE")
+    check(not limits.is_empty(), "读到拉取表后 is_empty=False")
 
     missing = load_speed_limits(str(tmp / "no-such-dir"))
     check(missing.is_empty() and missing.vne_for("x") == (None, ""),
-          "读不到 hud-config.json → 跳过限速批注（不报错）")
+          "读不到配置目录 → 跳过限速批注（不报错）")
 
     broken = tmp / "broken-hud"
     broken.mkdir(exist_ok=True)
     (broken / "hud-config.json").write_text("{not json", encoding="utf-8")
+    (broken / "aircraft-limits.json").write_text("{not json", encoding="utf-8")
     broken_limits = load_speed_limits(str(broken))
     check(broken_limits.is_empty(), "坏 JSON 不崩溃，限速表为空")
-    check(any("hud-config.json" in note for note in broken_limits.notes),
+    check(any("aircraft-limits.json" in note for note in broken_limits.notes),
           "坏 JSON 在 notes 里说明")
 
     manual = manual_speed_limits(1200)
@@ -4247,7 +4283,7 @@ def test_speed_limits(tmp: Path) -> None:
         code = cli_main([str(jsonl), "--out", str(out_hud), "--hud-dir", str(hud)])
     hud_html = out_hud.read_text(encoding="utf-8")
     check(code == 0 and "限速 f_15ex 1234 km/h" in hud_html,
-          "CLI --hud-dir 读到临时配置里的机型限速 1234")
+          "CLI --hud-dir 读到临时 aircraft-limits 里的机型 VNE 1234")
     check("1345 km/h" not in hud_html, "CLI --hud-dir 不混入真实发布目录的限速")
     help_text = io.StringIO()
     try:
@@ -4670,6 +4706,7 @@ def main() -> int:
         test_player_picker()
         test_replay_boundaries(tmp)
         test_replay_cli(tmp)
+        test_terrain_ralt(tmp)
 
     print("\n" + "=" * 72)
     if FAILURES:
@@ -4679,6 +4716,184 @@ def main() -> int:
         return 1
     print("自检通过：%d/%d 项全部通过" % (CHECKS, CHECKS))
     return 0
+
+
+# ---------------------------------------------------------------------------
+# 离线地形补齐 ralt（rc.5，B 方案：原生无线电优先，缺原生时才用离线地形）
+# ---------------------------------------------------------------------------
+
+def test_terrain_ralt(tmp: Path) -> None:
+    import struct
+    from flightlog import terrain as T
+
+    # Synthetic 4x4 int16 raster: value = 100 + row*10 + col, bilinear at (0.375,0.375) = 111 m.
+    troot = tmp / "terrain"
+    mdir = troot / "maps" / "air_test"
+    mdir.mkdir(parents=True, exist_ok=True)
+    values = [100 + r * 10 + c for r in range(4) for c in range(4)]
+    (mdir / "air_test.data").write_bytes(struct.pack("<%dh" % len(values), *values))
+    (mdir / "metadata.json").write_text(json.dumps({
+        "schema_version": 1, "id": "air_test",
+        "output": {"width": 4, "height": 4, "data_file": "air_test.data",
+                   "minimum_m": 100, "maximum_m": 133},
+    }), encoding="utf-8")
+    (troot / "map-signatures.json").write_text(json.dumps({
+        "version": 2,
+        "entries": [
+            {"mapId": "air_test", "info": "info=test", "airfield": "af:1,2,3,4;bp:5,6",
+             "runway": "af:1,2,3,4", "hits": 1},
+            {"mapId": "air_missing", "info": "info=missing", "airfield": "af:2,2,2,2;bp:0,0",
+             "runway": "af:2,2,2,2", "hits": 1},
+            {"mapId": "air_other", "info": "info=amb", "airfield": "af:9,9,9,9;bp:0,0",
+             "runway": "af:9,9,9,9", "hits": 1},
+        ],
+        "ambiguous": ["info=amb"],
+    }), encoding="utf-8")
+
+    raster = T.TerrainRaster.load(str(troot), "air_test")
+    check(abs(raster.sample(0.375, 0.375) - 111.0) < 1e-9,
+          "terrain raster: bilinear sample at (0.375,0.375) = 111 m")
+    check(abs(raster.sample(1.5, -1.0) - 103.0) < 1e-9,
+          "terrain raster: out-of-range x/y clamped (x=1 -> col3, y=0 -> row0 = 103)")
+    sigs = T.MapSignatures.load(str(troot / "map-signatures.json"))
+    check(sigs.lookup("info=test", "af:1,2,3,4;bp:5,6") == ("air_test", "airfield"),
+          "fingerprint lookup: exact airfield layout")
+    check(sigs.lookup("info=test", "af:1,2,3,4;bp=999,999".replace("bp=", "bp:")) == ("air_test", "runway"),
+          "fingerprint lookup: runway fallback when bombing points differ")
+    check(sigs.lookup("info=test", "af:7,7,7,7;bp:8,8") == (None, "layout-unknown"),
+          "fingerprint lookup: unknown layout never falls back to info-only")
+    check(sigs.lookup("info=amb", None) == (None, "ambiguous"),
+          "fingerprint lookup: ambiguous info rejected")
+    check(sigs.lookup("info=test", None) == ("air_test", "info"),
+          "fingerprint lookup: unambiguous info-only allowed")
+
+    def write_log(path: Path, rows) -> None:
+        lines = [json.dumps({"type": "meta", "schema": 3, "app": "selftest", "utc": "2026-12-26T00:00:00Z",
+                             "vehicle": "test_plane", "rate": "per-sample"})]
+        for row in rows:
+            sample = {"type": "sample", "valid": True, "inflight": True, "vehicle": "test_plane",
+                      "ias_kmh": 500, "tas_kmh": 520, "mach": 0.5, "alt_m": 1111}
+            sample.update(row)
+            lines.append(json.dumps(sample))
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    def fp(info=None, af=None):
+        out = {}
+        if info is not None:
+            out["map_info"] = info
+        if af is not None:
+            out["map_af"] = af
+        return out
+
+    xy = {"map_x": 0.375, "map_y": 0.375}
+    log1 = tmp / "terrain-ralt.jsonl"
+    write_log(log1, [
+        # native radio present -> must stay 900, even though terrain would give 1000
+        dict(t=0.0, ralt_m=900.0, map_id="air_test", **xy, **fp("info=test", "af:1,2,3,4;bp:5,6")),
+        # no native ralt, fingerprint carried forward -> terrain fills 1000.0
+        dict(t=1.0, **xy),
+        # same runway, different bombing points -> runway lookup still air_test -> 1000.0
+        dict(t=2.0, **xy, **fp("info=test", "af:1,2,3,4;bp:999,999")),
+        # unknown layout + known info -> must NOT guess -> stays None
+        dict(t=3.0, **xy, **fp("info=test", "af:7,7,7,7;bp:8,8")),
+    ])
+    model = P.analyze(str(log1), terrain_dir=str(troot))
+    fl = model.flights[0]
+    s = fl.samples
+    check(s[0]["ralt"] == 900.0 and s[0]["ralt_source"] == "radio",
+          "terrain ralt B: native radio altitude is kept even when terrain differs")
+    check(s[1]["ralt"] == 1000.0 and s[1]["ralt_source"] == "terrain"
+          and s[1].get("terrain_elevation") == 111.0,
+          "terrain ralt B: missing native ralt filled from offline terrain (raised to 1111-111)")
+    check(s[2]["ralt"] == 1000.0 and s[2]["ralt_source"] == "terrain",
+          "terrain ralt B: runway fingerprint fallback fills terrain ralt")
+    check(s[3]["ralt"] is None and s[3]["ralt_source"] is None,
+          "terrain ralt B: unknown airfield layout does not guess by info-only")
+    check(model.terrain.get("filled") == 2 and model.terrain.get("native_radio") == 1
+          and model.terrain.get("recognized") is True and model.terrain.get("map_id") == "air_test"
+          and model.terrain.get("fingerprint_present") is True,
+          "terrain ralt: report counts native vs filled")
+    check(model.summary.get("terrain_ralt", {}).get("filled") == 2
+          and model.summary["terrain_ralt"]["native_radio"] == 1
+          and model.summary["terrain_ralt"]["map_id"] == "air_test",
+          "terrain ralt: summary carries terrain_ralt metadata")
+    check(fl.series["ralt"] == [900.0, 1000.0, 1000.0, None]
+          and fl.stats["ralt"]["min"] == 900.0 and fl.stats["ralt"]["max"] == 1000.0,
+          "terrain ralt: series/stats use enriched ralt (native 900 + terrain 1000)")
+    check(any("离线地形 ralt" in w and "air_test" in w for w in model.warnings),
+          "terrain ralt: parse note explains terrain-filled samples")
+    mfd = MF.build_mfd_payload(model)
+    mfd_series = mfd["flights"][0]["series"]
+    check(mfd_series["ralt_m"] == [900.0, 1000.0, 1000.0, None],
+          "terrain ralt: MFD JSON ralt_m uses the same enriched values")
+
+    # info-only positive + ambiguous info; no airfield in these samples.
+    log2 = tmp / "terrain-ralt-info.jsonl"
+    write_log(log2, [
+        dict(t=0.0, **xy, **fp("info=test")),
+        dict(t=1.0, **xy, **fp("info=amb")),
+    ])
+    m2 = P.analyze(str(log2), terrain_dir=str(troot))
+    s2 = m2.flights[0].samples
+    check(s2[0]["ralt"] == 1000.0 and s2[0]["ralt_source"] == "terrain"
+          and m2.terrain.get("matched_by") in ("info", "ambiguous")
+          and m2.terrain.get("filled") == 1,
+          "terrain ralt: unambiguous info-only recognized, ambiguous info not filled")
+    check(s2[1]["ralt"] is None and s2[1]["ralt_source"] is None,
+          "terrain ralt: ambiguous info leaves ralt missing")
+
+    # terrain installed but the recognized map has no raster.
+    log3 = tmp / "terrain-ralt-missing-map.jsonl"
+    write_log(log3, [dict(t=0.0, **xy, **fp("info=missing"))])
+    m3 = P.analyze(str(log3), terrain_dir=str(troot))
+    check(m3.flights[0].samples[0]["ralt"] is None
+          and m3.terrain.get("filled") == 0
+          and str(m3.terrain.get("reason", "")).startswith("terrain-missing:air_missing"),
+          "terrain ralt: recognized map without installed raster leaves ralt missing")
+
+    # old log without fingerprint: untouched, identical summary shape (no terrain_ralt key).
+    log_old = tmp / "terrain-ralt-old.jsonl"
+    write_log(log_old, [dict(t=0.0, ralt_m=500.0), dict(t=1.0)])
+    m_old = P.analyze(str(log_old), terrain_dir=str(troot))
+    check(m_old.flights[0].samples[0]["ralt"] == 500.0
+          and m_old.flights[0].samples[1]["ralt"] is None
+          and m_old.terrain.get("fingerprint_present") is False
+          and "terrain_ralt" not in m_old.summary,
+          "terrain ralt: old log without fingerprint is untouched (no summary changes)")
+
+    # no terrain installed -> fingerprint present but ralt stays missing; native kept.
+    saved = {k: os.environ.pop(k, None) for k in ("WTHUD_TERRAIN_DIR", "WTHUD_DATA_DIR")}
+    try:
+        m_none = P.analyze(str(log1), terrain_dir=str(tmp / "no-such-terrain"))
+    finally:
+        for k, v in saved.items():
+            if v is not None:
+                os.environ[k] = v
+    check(m_none.flights[0].samples[0]["ralt"] == 900.0
+          and m_none.flights[0].samples[1]["ralt"] is None
+          and m_none.terrain.get("available") is False
+          and m_none.terrain.get("filled") == 0,
+          "terrain ralt: terrain not installed -> native kept, missing stays missing")
+
+    # hud-dir auto detection: <hud_dir>/terrain
+    m_hud = P.analyze(str(log1), hud_dir=str(tmp))
+    check(m_hud.terrain.get("available") is True and m_hud.terrain.get("filled") == 2,
+          "terrain ralt: auto-detected from --hud-dir/<hud_dir>/terrain")
+
+    # Fingerprint arrives a couple of samples after spawn (OfflineMap feed became valid late):
+    # the flight-level fingerprint still fills earlier missing-radio samples.
+    log4 = tmp / "terrain-ralt-late-fp.jsonl"
+    write_log(log4, [
+        dict(t=0.0, **xy),
+        dict(t=1.0, **xy),
+        dict(t=2.0, **xy, **fp("info=test", "af:1,2,3,4;bp:5,6")),
+        dict(t=3.0, **xy),
+    ])
+    m4 = P.analyze(str(log4), terrain_dir=str(troot))
+    s4 = m4.flights[0].samples
+    check(all(x.get("ralt") == 1000.0 and x.get("ralt_source") == "terrain" for x in s4)
+          and m4.terrain.get("filled") == 4,
+          "terrain ralt: late-arriving fingerprint backfills earlier missing-radio samples in the flight")
 
 
 if __name__ == "__main__":

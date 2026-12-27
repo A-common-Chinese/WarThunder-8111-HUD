@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "themes": {
+    "default": {
+      "fontFamily": "Consolas",
+      "fontSize": 16,
+      "fontWeight": "Normal",
+      "italic": false,
+      "colors": {
+        "hud": "#3CFF6E",
+        "ink": "#E6F4FF",
+        "accent": "#8FC6E8",
+        "muted": "#9CC8E6",
+        "warn": "#FFB347",
+        "danger": "#FF5A3C",
+        "info": "#8FC6E8",
+        "success": "#7CFFB2",
+        "white": "#E6F4FF",
+        "green": "#7CFFB2",
+        "red": "#FF5A3C",
+        "orange": "#FFB347",
+        "yellow": "#FFD878",
+        "cyan": "#8FC6E8"
+      }
+    }
+  },
+  "overrides": {
+    "bankScale.source": {
+      "fontFamily": null,
+      "fontSize": null,
+      "fontWeight": null,
+      "italic": null,
+      "color": null,
+      "opacity": null
+    },
+    "bankScale.gain": {
+      "fontFamily": null,
+      "fontSize": null,
+      "fontWeight": null,
+      "italic": null,
+      "color": null,
+      "opacity": null
+    },
+    "bankScale.offset": {
+      "fontFamily": null,
+      "fontSize": null,
+      "fontWeight": null,
+      "italic": null,
+      "color": null,
+      "opacity": null
+    },
+    "bankScale.smoothTau": {
+      "fontFamily": null,
+      "fontSize": null,
+      "fontWeight": null,
+      "italic": null,
+      "color": null,
+      "opacity": null
+    },
+    "heading.tick": {
+      "fontFamily": null,
+      "fontSize": null,
+      "fontWeight": null,
+      "italic": null,
+      "color": null,
+      "opacity": null
+    },
+    "heading.currentMark": {
+      "fontFamily": null,
+      "fontSize": null,
+      "fontWeight": null,
+      "italic": null,
+      "color": null,
+      "opacity": null
+    },
+    "heading.targetMark": {
+      "fontFamily": null,
+      "fontSize": null,
+      "fontWeight": null,
+      "italic": null,
+      "color": null,
+      "opacity": null
+    }
+  }
+}

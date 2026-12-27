@@ -38,9 +38,20 @@ public readonly struct AttitudeSolution
 ///
 /// SYNTHETIC (top-tier jets, no attitude in the API):
 ///   pitch = flight path angle + AoA            (both from /state)
-///   bank  = atan(V * dPsi/dt / g)              (coordinated turn, V from TAS)
+///   bank  = fusion of Wx roll-rate propagation (fast) with gated absolute references:
+///           1. level recovery: heading steady, no roll, Ny ~ 1 -> 0 deg (recovers from drift)
+///           2. coordinated turn: atan(V_h * dPsi/dt / g) from a least-squares heading slope
+///           3. steady-turn Ny anchor: acos(1/Ny) with the sign taken from the current state
+///           The references are slow corrections (tau = 1.2 s); Wx drives the short-term motion.
 ///
-/// Bank must NOT be derived from acos(1/Ny): that identity only holds for a steady
+/// Validated offline on a Su-30MKK AHRS GAME recording (native bank_deg as ground truth):
+/// overall RMSE/MAE 21.1/8.1 deg on a very aggressive test flight (loops + inverted + low-energy
+/// high AoA), 2.9/0.9 deg in level flight, vs old turn-rate EST 28.3/12.3 and old Wx+Ny 38.1/16.9.
+/// For aircraft without a raw compass the existing Wx integration + Ny anchor + gentle level
+/// decay is kept (F-35/J-35/Rafale path); heading aircraft use the fusion above, which removes the
+/// old unconditional decay and the |bank|<88 turn-reference gate that used to trap drift after loops.
+///
+/// Bank must NOT be derived from acos(1/Ny) alone: that identity only holds for a steady
 /// level turn. During a pull-up (measured Ny 7-10 in a loop) it reports 80+ degrees
 /// of bank while the aircraft is wings-level - observed as a wildly spinning ladder.
 ///
@@ -58,11 +69,24 @@ public sealed class AttitudeFusion
 
     private double _pitchSmooth;
     private double _bankSmooth;
-    private double _turnRateDegS;   // low-passed
+    private double _turnRateDegS;   // last least-squares heading rate (deg/s), diagnostics only
     private double _confidence = 1;
-    private double _bankIntegrated; // from Wx roll rate
     private double _bankSign = 1.0; // 最近一次滚转的方向，稳定压坡度后 Wx 归零时靠它定符号
     private double _lastTime = double.NaN;
+
+    // Fusion tuning (see class summary / offline fit report attitude-eval/fit-report-20261225.md).
+    private const double HeadingWindowSeconds = 1.6;
+    private const double HeadingMinSpanSeconds = 0.8;
+    private const double FusionTauSeconds = 1.2;
+    private const double LevelMaxTurnRateDegS = 0.6;
+    private const double LevelMaxRollRateDegS = 2.5;
+    private const double LevelMinNy = 0.75;
+    private const double LevelMaxNy = 1.25;
+    private const double FusionMaxAosDeg = 6.0;
+    private const double TurnFullWeightRollRateDegS = 2.0;
+    private const double TurnZeroWeightRollRateDegS = 8.0;
+    private const double TurnRefMaxDeg = 80.0;
+    private const double NyTurnToleranceDeg = 10.0;
 
     /// <summary>0 = auto-detect the native pitch sign, +1 / -1 = forced by the user.</summary>
     public int ForcedPitchSign { get; set; }
@@ -98,38 +122,12 @@ public sealed class AttitudeFusion
             _hdg.Clear();
             _confidence = 0;
             _bankSmooth *= 0.8;
+            _lastTime = double.NaN;
             return new AttitudeSolution { Source = AttitudeSource.Unavailable, Confidence = 0 };
         }
 
-        // ---- heading trend over ~1 s ----
-        _hdg.Enqueue((s.ElapsedSeconds, s.HeadingDeg));
-        while (_hdg.Count > 2 && s.ElapsedSeconds - _hdg.Peek().T > WindowSeconds) _hdg.Dequeue();
-        while (_hdg.Count > MaxSamples) _hdg.Dequeue();
-
-        double turnRate = 0;
-        if (_hdg.Count >= 2)
-        {
-            var arr = _hdg.ToArray();
-            double dt = arr[^1].T - arr[0].T;
-            if (dt > 0.15)
-            {
-                // unwrap the heading difference across the 0/360 seam
-                double d = arr[^1].Hdg - arr[0].Hdg;
-                if (d > 180) d -= 360;
-                else if (d < -180) d += 360;
-                turnRate = d / dt;      // deg/s
-            }
-        }
-        _turnRateDegS = _turnRateDegS * 0.85 + turnRate * 0.15;
-
         // ---- pitch ----
         double pitchSynth = s.FlightPathAngleDeg + s.AoaDeg;
-
-        // ---- bank from coordinated turn ----
-        double tasMs = Math.Max(1.0, s.TasKmh / 3.6);
-        double omega = _turnRateDegS * Math.PI / 180.0;
-        double bankSynth = Math.Atan2(tasMs * omega, 9.80665) * 180.0 / Math.PI;
-        bankSynth = Math.Clamp(bankSynth, -80, 80);
 
         // ---- native path ----
         // The game value is used directly, except for its sign: some aircraft (F/A-18E, MiG-19)
@@ -175,64 +173,157 @@ public sealed class AttitudeFusion
             };
         }
 
-        // ---- synthetic path ----
-        // Estimated pitch has no native value to vote against. Apply the manual
-        // per-airframe pitch sign here as well; +1 keeps the normal convention,
-        // -1 fixes aircraft whose synthetic ladder comes out inverted.
-        if (ForcedPitchSign != 0) pitchSynth *= ForcedPitchSign;
-        _pitchSmooth += (pitchSynth - _pitchSmooth) * _alpha;
+        // ---- synthetic (EST) path ----
+        // Vehicle change: do not carry the previous airframe's bank/roll sign/heading window.
+        if (!string.Equals(s.VehicleType, _lastVehicle, StringComparison.OrdinalIgnoreCase))
+        {
+            _lastVehicle = s.VehicleType;
+            _pitchSmooth = 0;
+            _bankSmooth = 0;
+            _bankSign = 1.0;
+            _turnRateDegS = 0;
+            _lastTime = double.NaN;
+            _hdg.Clear();
+            _pitchDot = 0;
+            _pitchVotes = 0;
+            SignDecided = false;
+            DetectedPitchSign = 1;
+        }
+        if (ForcedPitchSign != 0) DetectedPitchSign = ForcedPitchSign;
 
-        // Bank: integrate the roll rate for short-term fidelity (this is what makes roll
-        // manoeuvres look right), then slowly pull toward the coordinated-turn estimate
-        // whenever the aircraft is not rolling hard. Pure turn-rate bank lags badly.
-        // Roll-rate integration had no absolute reference and drifted without bound
-        // (measured -170 deg on a wings-level aircraft). The coordinated-turn estimate is
-        // bounded, so it drives the displayed bank; when the aircraft is not turning the
-        // value decays to level instead of accumulating error.
+        double pitchSigned = ForcedPitchSign != 0 ? pitchSynth * ForcedPitchSign : pitchSynth;
+        _pitchSmooth += (pitchSigned - _pitchSmooth) * _alpha;
+
         double stepDt = double.IsNaN(_lastTime) ? 0.04 : Math.Clamp(s.ElapsedSeconds - _lastTime, 0.0, 0.2);
         _lastTime = s.ElapsedSeconds;
 
-        if (!s.HasHeading)
+        double wx = s.RollRateDegS;
+        double ny = s.NyG;
+        double tasMs = Math.Max(1.0, s.TasKmh / 3.6);
+        double vy = s.VyMs;
+        if (Math.Abs(wx) > 15.0) _bankSign = Math.Sign(wx);
+
+        // Short-term propagation from the /state roll rate (Wx, deg/s).  This is what makes
+        // roll-in / roll-out immediate on every EST aircraft.
+        double bank = Wrap180(_bankSmooth + wx * stepDt);
+
+        if (s.HasHeading)
         {
-            // No compass at all (e.g. Rafale C): the turn-rate estimate is always zero, so the
-            // bank pointer would never move. Integrate the roll rate instead.
-            _bankIntegrated += s.RollRateDegS * stepDt;
-            Normalize(ref _bankIntegrated);
+            // Heading trend over ~1.6 s as a least-squares slope (deg/s).  First/last
+            // differentiation was too noisy at 25 Hz; the regression also gives the span.
+            _hdg.Enqueue((s.ElapsedSeconds, s.HeadingDeg));
+            while (_hdg.Count > 2 && s.ElapsedSeconds - _hdg.Peek().T > HeadingWindowSeconds) _hdg.Dequeue();
+            while (_hdg.Count > MaxSamples) _hdg.Dequeue();
 
-            // 稳定压住坡度后 Wx 归零，符号只能靠「最近一次滚转」记住
-            if (Math.Abs(s.RollRateDegS) > 15.0) _bankSign = Math.Sign(s.RollRateDegS);
+            double? omega = null;
+            if (_hdg.Count >= 2)
+            {
+                var arr = _hdg.ToArray();
+                double span = arr[^1].T - arr[0].T;
+                if (span >= HeadingMinSpanSeconds)
+                {
+                    int n = arr.Length;
+                    double mt = 0, mh = 0;
+                    var hs = new double[n];
+                    double unwrapped = 0, prev = arr[0].Hdg;
+                    for (int i = 0; i < n; i++)
+                    {
+                        if (i > 0) { unwrapped += Wrap180(arr[i].Hdg - prev); prev = arr[i].Hdg; }
+                        hs[i] = unwrapped;
+                        mt += arr[i].T - arr[0].T;
+                        mh += hs[i];
+                    }
+                    mt /= n; mh /= n;
+                    double cov = 0, var = 0;
+                    for (int i = 0; i < n; i++)
+                    {
+                        double dt = (arr[i].T - arr[0].T) - mt;
+                        cov += dt * (hs[i] - mh);
+                        var += dt * dt;
+                    }
+                    if (var > 1e-6) omega = cov / var;
+                }
+            }
+            _turnRateDegS = omega ?? 0;
 
-            // ★ 2026-11-12 实测修正：只靠积分 + 回平衰减，会把持续坡度吃掉。
-            // 阵风实飞两段稳盘（Ny 2.07 / 2.52，真值 55.2° / 66.0°）读数是 −7.1° / −1.4° ——
-            // 因为稳盘时 Wx≈0，正好触发下面那条 4 秒衰减。
-            // Ny 是现成的绝对参考：协调平飞转弯里 bank = acos(1/Ny)，只要高度不变就成立。
-            // 于是「压坡度瞬间」靠积分跟手，「保持坡度」靠 Ny 锚住，两者互补且不需要地图数据。
-            bool steadyTurn = Math.Abs(s.VyMs) < 3.0
-                              && s.NyG > 1.08 && s.NyG < 2.6     // 排除推杆/大 G 拉升
-                              && Math.Abs(s.RollRateDegS) < 5.0; // 只在不滚的时候锚
-            if (steadyTurn)
+            double wt = 0.0, phit = 0.0;
+            bool turnRef = false;
+
+            // (1) Level recovery: heading steady, no roll, Ny ~ 1.  Deliberately allowed
+            // regardless of the current bank estimate so a loop/post-stall drift can recover.
+            if (omega is double om0
+                && Math.Abs(om0) <= LevelMaxTurnRateDegS
+                && Math.Abs(wx) <= LevelMaxRollRateDegS
+                && Math.Abs(s.AosDeg) <= FusionMaxAosDeg
+                && ny >= LevelMinNy && ny <= LevelMaxNy)
             {
-                double target = Math.Acos(Math.Clamp(1.0 / s.NyG, -1.0, 1.0)) * 180.0 / Math.PI * _bankSign;
-                double k = 1.0 - Math.Exp(-stepDt / 2.0);        // τ=2 s：比原来的衰减快，又不会被噪声带着跳
-                _bankIntegrated += (target - _bankIntegrated) * k;
+                phit = 0.0;
+                wt = 1.0;
+                turnRef = true;
             }
-            else if (Math.Abs(s.RollRateDegS) < 2.0)
+            // (2) Dynamic coordinated-turn reference.  Uses heading-turn physics as a slow
+            // absolute reference, not as the sole bank source.  Weight fades out while rolling.
+            else if (omega is double om && Math.Abs(s.AosDeg) <= FusionMaxAosDeg)
             {
-                double decay = 40.0 * stepDt;             // deg per step back towards level (~4 s to settle)
-                _bankIntegrated += Math.Clamp(-_bankIntegrated, -decay, decay);
+                double absWx = Math.Abs(wx);
+                if (absWx <= TurnFullWeightRollRateDegS) wt = 1.0;
+                else if (absWx < TurnZeroWeightRollRateDegS)
+                    wt = (TurnZeroWeightRollRateDegS - absWx) / (TurnZeroWeightRollRateDegS - TurnFullWeightRollRateDegS);
+                if (wt > 0)
+                {
+                    double vh = Math.Sqrt(Math.Max(0.0, tasMs * tasMs - vy * vy));
+                    phit = Math.Atan2(vh * (om * Math.PI / 180.0), 9.80665) * 180.0 / Math.PI;
+                    phit = Math.Clamp(phit, -TurnRefMaxDeg, TurnRefMaxDeg);
+                    turnRef = true;
+                }
             }
-            _bankSmooth = _bankIntegrated;
+
+            // (3) Steady-turn Ny anchor: magnitude acos(1/Ny), sign from current state / last roll.
+            double wn = 0.0, phin = 0.0;
+            if (Math.Abs(vy) < 3.0 && ny > 1.08 && ny < 2.6 && Math.Abs(wx) < 5.0 && Math.Abs(bank) < 95.0)
+            {
+                double mag = Math.Acos(Math.Clamp(1.0 / ny, -1.0, 1.0)) * 180.0 / Math.PI;
+                double sign = bank >= 0 ? 1.0 : -1.0;
+                if (Math.Abs(bank) <= 3.0) sign = _bankSign;
+                phin = mag * sign;
+                wn = 1.0;
+                if (turnRef && Math.Abs(Wrap180(phin - phit)) > NyTurnToleranceDeg) wn = 0.0;
+            }
+
+            double wsum = wt + wn;
+            if (wsum > 0)
+            {
+                double et = wt > 0 ? Wrap180(phit - bank) : 0.0;
+                double en = wn > 0 ? Wrap180(phin - bank) : 0.0;
+                double err = (wt * et + wn * en) / wsum;
+                double alpha = 1.0 - Math.Exp(-stepDt / FusionTauSeconds);
+                bank = Wrap180(bank + alpha * err);
+            }
         }
         else
         {
-            double bankTarget = Math.Abs(bankSynth) > 6.0 ? bankSynth : 0.0;
-            double slew = 140.0 * stepDt;   // deg per step
-            _bankSmooth += Math.Clamp(bankTarget - _bankSmooth, -slew, slew);
-            _bankIntegrated = _bankSmooth;
+            // No raw compass (F-35/J-35, Rafale C, ...): keep the proven Wx integration +
+            // steady-turn Ny anchor + gentle level decay that these aircraft already used.
+            // There is no heading to distinguish a shallow banked turn from level flight.
+            _turnRateDegS = 0;
+            bool steady = Math.Abs(vy) < 3.0 && ny > 1.08 && ny < 2.6 && Math.Abs(wx) < 5.0;
+            if (steady)
+            {
+                double target = Math.Acos(Math.Clamp(1.0 / ny, -1.0, 1.0)) * 180.0 / Math.PI * _bankSign;
+                double k = 1.0 - Math.Exp(-stepDt / 2.0);
+                bank += (target - bank) * k;
+            }
+            else if (Math.Abs(wx) < 2.0)
+            {
+                double decay = 40.0 * stepDt;
+                bank += Math.Clamp(-bank, -decay, decay);
+            }
+            bank = Wrap180(bank);
         }
 
+        _bankSmooth = bank;
         // Confidence drops when the aircraft is manoeuvring hard or the data looks noisy.
-        double noise = Math.Abs(s.NyG - 1.0) > 4 ? 0.75 : 1.0;
+        double noise = Math.Abs(ny - 1.0) > 4 ? 0.75 : 1.0;
         _confidence = Math.Min(1.0, _confidence + 0.1) * 0.98 + 0.02 * noise;
 
         return new AttitudeSolution
@@ -264,10 +355,16 @@ public sealed class AttitudeFusion
         while (angle < -180) angle += 360;
     }
 
+    private static double Wrap180(double angle)
+    {
+        while (angle > 180) angle -= 360;
+        while (angle < -180) angle += 360;
+        return angle;
+    }
+
     /// <summary>Current low-passed turn rate, deg/s (exposed for testing/logging).</summary>
     public double TurnRateDegS => _turnRateDegS;
 }
-
 
 
 

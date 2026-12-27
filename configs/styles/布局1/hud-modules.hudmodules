@@ -1,0 +1,345 @@
+{
+  "wthud": {
+    "format": "modules",
+    "version": 2,
+    "data": {
+      "schemaVersion": 2,
+      "kind": "wthud-modules",
+      "modules": {
+        "altTape": {
+          "id": "altTape",
+          "name": "altTape",
+          "description": "",
+          "kind": "feature",
+          "feature": "altTape",
+          "parameters": {},
+          "units": []
+        },
+        "bankScale": {
+          "id": "bankScale",
+          "name": "bankScale",
+          "description": "",
+          "kind": "feature",
+          "feature": "bankScale",
+          "parameters": {
+            "showPointer": 1,
+            "showReadout": 1
+          },
+          "units": []
+        },
+        "bottomAlerts": {
+          "id": "bottomAlerts",
+          "name": "bottomAlerts",
+          "description": "",
+          "kind": "feature",
+          "feature": "bottomAlerts",
+          "parameters": {},
+          "units": []
+        },
+        "dataBlock": {
+          "id": "dataBlock",
+          "name": "dataBlock",
+          "description": "",
+          "kind": "feature",
+          "feature": "dataBlock",
+          "parameters": {},
+          "units": []
+        },
+        "edgeReturn": {
+          "id": "edgeReturn",
+          "name": "edgeReturn",
+          "description": "",
+          "kind": "feature",
+          "feature": "edgeReturn",
+          "parameters": {},
+          "visibility": {
+            "default": true,
+            "expression": "false",
+            "mode": "SkipDraw"
+          },
+          "units": []
+        },
+        "fpm": {
+          "id": "fpm",
+          "name": "fpm",
+          "description": "",
+          "kind": "feature",
+          "feature": "fpm",
+          "parameters": {},
+          "units": []
+        },
+        "heading": {
+          "id": "heading",
+          "name": "heading",
+          "description": "",
+          "kind": "feature",
+          "feature": "heading",
+          "parameters": {},
+          "units": []
+        },
+        "horizon": {
+          "id": "horizon",
+          "name": "horizon",
+          "description": "",
+          "kind": "feature",
+          "feature": "horizon",
+          "parameters": {},
+          "units": []
+        },
+        "navEnemy": {
+          "id": "navEnemy",
+          "name": "navEnemy",
+          "description": "",
+          "kind": "feature",
+          "feature": "navEnemy",
+          "parameters": {},
+          "units": []
+        },
+        "navFriendly": {
+          "id": "navFriendly",
+          "name": "navFriendly",
+          "description": "",
+          "kind": "feature",
+          "feature": "navFriendly",
+          "parameters": {},
+          "units": []
+        },
+        "navUnits": {
+          "id": "navUnits",
+          "name": "navUnits",
+          "description": "",
+          "kind": "feature",
+          "feature": "navUnits",
+          "parameters": {},
+          "units": []
+        },
+        "noseRef": {
+          "id": "noseRef",
+          "name": "noseRef",
+          "description": "",
+          "kind": "feature",
+          "feature": "noseRef",
+          "parameters": {},
+          "units": []
+        },
+        "pitchLadder": {
+          "id": "pitchLadder",
+          "name": "pitchLadder",
+          "description": "",
+          "kind": "feature",
+          "feature": "pitchLadder",
+          "parameters": {},
+          "units": []
+        },
+        "speedAlerts": {
+          "id": "speedAlerts",
+          "name": "speedAlerts",
+          "description": "",
+          "kind": "feature",
+          "feature": "speedAlerts",
+          "parameters": {},
+          "units": []
+        },
+        "speedTape": {
+          "id": "speedTape",
+          "name": "speedTape",
+          "description": "",
+          "kind": "feature",
+          "feature": "speedTape",
+          "parameters": {},
+          "units": []
+        },
+        "formation": {
+          "id": "formation",
+          "name": "formation",
+          "description": "",
+          "kind": "feature",
+          "feature": "formation",
+          "parameters": {},
+          "units": []
+        },
+        "classic.formation": {
+          "id": "classic.formation",
+          "name": "classic.formation",
+          "description": "",
+          "kind": "units",
+          "feature": "",
+          "parameters": {},
+          "units": [
+            {
+              "id": "classic.formation.targetHeading",
+              "source": "classic.formation",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 12,
+                "offsetYDeg": -13.8,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "\"HDG \" + fmt(formation_target_heading, 0) + \"°\"",
+                "visibleExpression": "formation_active && formation_target_heading_ok",
+                "fontScale": "1.0",
+                "align": "center"
+              },
+              "children": []
+            },
+            {
+              "id": "classic.formation.targetSpeed",
+              "source": "classic.formation",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": -18,
+                "offsetYDeg": -6.2,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "\"TGT \" + fmt(formation_speed_target, 0) + \" \" + speed_unit_label",
+                "visibleExpression": "formation_active && formation_target_speed_ok",
+                "fontScale": "1.0",
+                "align": "center"
+              },
+              "children": []
+            },
+            {
+              "id": "classic.formation.targetBank",
+              "source": "classic.formation",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 12,
+                "offsetYDeg": -10.4,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "if(formation_target_bank_deg >= 0, \"TGT BNK R \", \"TGT BNK L \") + fmt(abs(formation_target_bank_deg), 0) + \"°\"",
+                "visibleExpression": "formation_active && formation_target_bank_ok",
+                "fontScale": "1.0",
+                "align": "center"
+              },
+              "children": []
+            },
+            {
+              "id": "classic.formation.lead",
+              "source": "classic.formation",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 14,
+                "offsetYDeg": 8.2,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "formation_lead_status",
+                "visibleExpression": "formation_active && len(formation_lead_status) > 0",
+                "fontScale": "1.0",
+                "align": "center"
+              },
+              "children": []
+            },
+            {
+              "id": "classic.formation.wing",
+              "source": "classic.formation",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 14,
+                "offsetYDeg": 9.8,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "formation_wing_status",
+                "visibleExpression": "formation_active && len(formation_wing_status) > 0",
+                "fontScale": "1.0",
+                "align": "center"
+              },
+              "children": []
+            }
+          ]
+        },
+        "poiIndicator": {
+          "id": "poiIndicator",
+          "name": "POI 方向指示器",
+          "description": "激活 POI 时在 HUD 上画一条竖线；横向位置 = POI 相对机头的方位角（+右/-左），居中 = 机头对准 POI。超出范围贴边并显示箭头。",
+          "kind": "feature",
+          "feature": "poiIndicator",
+          "parameters": {
+            "halfHeightDeg": 5.5,
+            "maxOffsetDeg": 35.0,
+            "lineWidth": 1.3
+          },
+          "units": []
+        },
+        "splash": {
+          "id": "splash",
+          "name": "splash",
+          "description": "",
+          "kind": "feature",
+          "feature": "splash",
+          "parameters": {
+            "fontScale": 1
+          },
+          "units": []
+        }
+      },
+      "texts": {},
+      "textOverrides": {}
+    }
+  }
+}

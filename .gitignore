@@ -43,3 +43,6 @@ tools/out/
 *.sig
 updates/
 
+
+# bundled .NET Desktop Runtime installer (downloaded on demand by build-release.ps1)
+installer/prereq/*.exe

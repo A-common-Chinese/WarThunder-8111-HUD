@@ -1,0 +1,1404 @@
+{
+  "wthud": {
+    "format": "modules",
+    "version": 2,
+    "data": {
+      "schemaVersion": 2,
+      "kind": "wthud-modules",
+      "modules": {
+        "ph.heading": {
+          "id": "ph.heading",
+          "name": "占位符 · 航向",
+          "description": "功能占位符（经典布局1对应功能：heading）· 中性极简占位图形，可整体替换为自定义模块。",
+          "kind": "units",
+          "feature": "",
+          "parameters": {},
+          "units": [
+            {
+              "id": "ph.heading.value",
+              "source": "placeholder",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 0,
+                "offsetYDeg": -15.6,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "\"HDG \" + (hasHeading ? fmt(heading, 0) + \"°\" : \"---\")",
+                "fontScale": "1.15",
+                "align": "center",
+                "fontWeight": "SemiBold"
+              },
+              "children": []
+            },
+            {
+              "id": "ph.heading.bar",
+              "source": "placeholder",
+              "role": "Decoration",
+              "primitive": "Line",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": -8.5,
+                "offsetYDeg": -13.5,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "dxDeg": "17",
+                "dyDeg": "0",
+                "lineWidth": "1.2"
+              },
+              "children": [],
+              "color": "#FF8FA3B8"
+            },
+            {
+              "id": "ph.heading.tick",
+              "source": "placeholder",
+              "role": "Decoration",
+              "primitive": "Line",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 0,
+                "offsetYDeg": -13.9,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "dxDeg": "0",
+                "dyDeg": "1.0",
+                "lineWidth": "1.2"
+              },
+              "children": [],
+              "color": "#FF8FA3B8"
+            }
+          ]
+        },
+        "ph.bankScale": {
+          "id": "ph.bankScale",
+          "name": "占位符 · 滚转梯/坡度",
+          "description": "功能占位符（经典布局1对应功能：bankScale）· 中性极简占位图形，可整体替换为自定义模块。",
+          "kind": "units",
+          "feature": "",
+          "parameters": {},
+          "units": [
+            {
+              "id": "ph.bank.value",
+              "source": "placeholder",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 0,
+                "offsetYDeg": -11.4,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "\"BNK \" + fmt(bank, 0) + \"°\"",
+                "fontScale": "0.9",
+                "align": "center",
+                "fontWeight": "SemiBold"
+              },
+              "children": []
+            },
+            {
+              "id": "ph.bank.tick.l",
+              "source": "placeholder",
+              "role": "Decoration",
+              "primitive": "Line",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": -3.2,
+                "offsetYDeg": -10.2,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "dxDeg": "1.8",
+                "dyDeg": "0",
+                "lineWidth": "1.2"
+              },
+              "children": [],
+              "color": "#FF8FA3B8"
+            },
+            {
+              "id": "ph.bank.tick.r",
+              "source": "placeholder",
+              "role": "Decoration",
+              "primitive": "Line",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 1.4,
+                "offsetYDeg": -10.2,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "dxDeg": "1.8",
+                "dyDeg": "0",
+                "lineWidth": "1.2"
+              },
+              "children": [],
+              "color": "#FF8FA3B8"
+            }
+          ]
+        },
+        "ph.speedTape": {
+          "id": "ph.speedTape",
+          "name": "占位符 · 速度带",
+          "description": "功能占位符（经典布局1对应功能：speedTape）· 中性极简占位图形，可整体替换为自定义模块。",
+          "kind": "units",
+          "feature": "",
+          "parameters": {},
+          "units": [
+            {
+              "id": "ph.speed.value",
+              "source": "placeholder",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": -27,
+                "offsetYDeg": 0.0,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "\"IAS \" + fmt(speed_value, 0) + \"  \" + speed_unit_label",
+                "fontScale": "1.35",
+                "align": "right",
+                "fontWeight": "SemiBold"
+              },
+              "children": []
+            },
+            {
+              "id": "ph.speed.caption",
+              "source": "placeholder",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": -27,
+                "offsetYDeg": -2.4,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "\"SPEED\"",
+                "fontScale": "0.62",
+                "align": "right"
+              },
+              "children": [],
+              "color": "#FF8FA3B8"
+            },
+            {
+              "id": "ph.speed.bar",
+              "source": "placeholder",
+              "role": "Decoration",
+              "primitive": "Line",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": -25.5,
+                "offsetYDeg": -5.6,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "dxDeg": "0",
+                "dyDeg": "11.2",
+                "lineWidth": "1.4"
+              },
+              "children": [],
+              "color": "#FF8FA3B8"
+            }
+          ]
+        },
+        "ph.altTape": {
+          "id": "ph.altTape",
+          "name": "占位符 · 高度带",
+          "description": "功能占位符（经典布局1对应功能：altTape）· 中性极简占位图形，可整体替换为自定义模块。",
+          "kind": "units",
+          "feature": "",
+          "parameters": {},
+          "units": [
+            {
+              "id": "ph.alt.value",
+              "source": "placeholder",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 27,
+                "offsetYDeg": 0.0,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "\"ALT \" + fmt(alt_value, 0) + \"  \" + alt_unit_label",
+                "fontScale": "1.35",
+                "align": "left",
+                "fontWeight": "SemiBold"
+              },
+              "children": []
+            },
+            {
+              "id": "ph.alt.caption",
+              "source": "placeholder",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 27,
+                "offsetYDeg": -2.4,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "\"ALTITUDE\"",
+                "fontScale": "0.62",
+                "align": "left"
+              },
+              "children": [],
+              "color": "#FF8FA3B8"
+            },
+            {
+              "id": "ph.alt.bar",
+              "source": "placeholder",
+              "role": "Decoration",
+              "primitive": "Line",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 25.5,
+                "offsetYDeg": -5.6,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "dxDeg": "0",
+                "dyDeg": "11.2",
+                "lineWidth": "1.4"
+              },
+              "children": [],
+              "color": "#FF8FA3B8"
+            }
+          ]
+        },
+        "ph.speedAlerts": {
+          "id": "ph.speedAlerts",
+          "name": "占位符 · 速度告警",
+          "description": "功能占位符（经典布局1对应功能：speedAlerts）· 中性极简占位图形，可整体替换为自定义模块。",
+          "kind": "units",
+          "feature": "",
+          "parameters": {},
+          "units": [
+            {
+              "id": "ph.speedAlerts.text",
+              "source": "placeholder",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": -27,
+                "offsetYDeg": -7.2,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "alert_overspeed ? \"OVERSPEED\" : (alert_stall ? \"STALL\" : \"SPD ALERT\")",
+                "fontScale": "0.8",
+                "align": "right",
+                "fontWeight": "SemiBold",
+                "colorExpression": "(alert_overspeed || alert_stall) ? '#FFFF6B6B' : '#FF8FA3B8'"
+              },
+              "children": []
+            }
+          ]
+        },
+        "ph.pitchLadder": {
+          "id": "ph.pitchLadder",
+          "name": "占位符 · 俯仰梯",
+          "description": "功能占位符（经典布局1对应功能：pitchLadder）· 中性极简占位图形，可整体替换为自定义模块。",
+          "kind": "units",
+          "feature": "",
+          "parameters": {},
+          "units": [
+            {
+              "id": "ph.pitch.value",
+              "source": "placeholder",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 0,
+                "offsetYDeg": -7.2,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "\"PITCH \" + fmt(pitch, 1) + \"°\"",
+                "fontScale": "0.9",
+                "align": "center",
+                "fontWeight": "SemiBold"
+              },
+              "children": []
+            },
+            {
+              "id": "ph.pitch.tick.lu",
+              "source": "placeholder",
+              "role": "Decoration",
+              "primitive": "Line",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": -8.5,
+                "offsetYDeg": -3.2,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "dxDeg": "4",
+                "dyDeg": "0",
+                "lineWidth": "1.3"
+              },
+              "children": [],
+              "color": "#FF8FA3B8"
+            },
+            {
+              "id": "ph.pitch.tick.ll",
+              "source": "placeholder",
+              "role": "Decoration",
+              "primitive": "Line",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": -8.5,
+                "offsetYDeg": 3.2,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "dxDeg": "4",
+                "dyDeg": "0",
+                "lineWidth": "1.3"
+              },
+              "children": [],
+              "color": "#FF8FA3B8"
+            },
+            {
+              "id": "ph.pitch.tick.ru",
+              "source": "placeholder",
+              "role": "Decoration",
+              "primitive": "Line",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 4.5,
+                "offsetYDeg": -3.2,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "dxDeg": "4",
+                "dyDeg": "0",
+                "lineWidth": "1.3"
+              },
+              "children": [],
+              "color": "#FF8FA3B8"
+            },
+            {
+              "id": "ph.pitch.tick.rl",
+              "source": "placeholder",
+              "role": "Decoration",
+              "primitive": "Line",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 4.5,
+                "offsetYDeg": 3.2,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "dxDeg": "4",
+                "dyDeg": "0",
+                "lineWidth": "1.3"
+              },
+              "children": [],
+              "color": "#FF8FA3B8"
+            }
+          ]
+        },
+        "ph.horizon": {
+          "id": "ph.horizon",
+          "name": "占位符 · 地平线",
+          "description": "功能占位符（经典布局1对应功能：horizon）· 中性极简占位图形，可整体替换为自定义模块。",
+          "kind": "units",
+          "feature": "",
+          "parameters": {},
+          "units": [
+            {
+              "id": "ph.horizon.line",
+              "source": "placeholder",
+              "role": "Decoration",
+              "primitive": "Polyline",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 0,
+                "offsetYDeg": 0,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "points": "-16,0; 16,0",
+                "closed": "false",
+                "lineWidth": "1.8",
+                "rotationExpression": "-bank_coupled",
+                "visibleExpression": "show_horizon"
+              },
+              "children": []
+            },
+            {
+              "id": "ph.horizon.label",
+              "source": "placeholder",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": -15.6,
+                "offsetYDeg": 1.9,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "\"HORIZON\"",
+                "fontScale": "0.6",
+                "align": "left",
+                "visibleExpression": "show_horizon"
+              },
+              "children": [],
+              "color": "#FF8FA3B8"
+            }
+          ]
+        },
+        "ph.fpm": {
+          "id": "ph.fpm",
+          "name": "占位符 · 航迹标记 FPM",
+          "description": "功能占位符（经典布局1对应功能：fpm）· 中性极简占位图形，可整体替换为自定义模块。",
+          "kind": "units",
+          "feature": "",
+          "parameters": {},
+          "units": [
+            {
+              "id": "ph.fpm.ring",
+              "source": "placeholder",
+              "role": "Marker",
+              "primitive": "Circle",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 0,
+                "offsetYDeg": 0,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "radiusDeg": "0.72",
+                "lineWidth": "1.6",
+                "offsetXExpression": "fpm_aos_sign * aos",
+                "offsetYExpression": "aoa - 1.8 + fpm_trim - layout_offset_ydg",
+                "visibleExpression": "show_fpm"
+              },
+              "children": []
+            },
+            {
+              "id": "ph.fpm.label",
+              "source": "placeholder",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 0,
+                "offsetYDeg": 0,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "\"FPM\"",
+                "fontScale": "0.6",
+                "align": "left",
+                "visibleExpression": "show_fpm",
+                "offsetXExpression": "fpm_aos_sign * aos + 1.05",
+                "offsetYExpression": "aoa - 1.8 + fpm_trim - layout_offset_ydg - 0.35"
+              },
+              "children": [],
+              "color": "#FF8FA3B8"
+            }
+          ]
+        },
+        "ph.noseRef": {
+          "id": "ph.noseRef",
+          "name": "占位符 · 机头基准",
+          "description": "功能占位符（经典布局1对应功能：noseRef）· 中性极简占位图形，可整体替换为自定义模块。",
+          "kind": "units",
+          "feature": "",
+          "parameters": {},
+          "units": [
+            {
+              "id": "ph.nose.h",
+              "source": "placeholder",
+              "role": "Decoration",
+              "primitive": "Line",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": -1.25,
+                "offsetYDeg": 0,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "dxDeg": "2.5",
+                "dyDeg": "0",
+                "lineWidth": "1.4"
+              },
+              "children": [],
+              "color": "#FF8FA3B8"
+            },
+            {
+              "id": "ph.nose.v",
+              "source": "placeholder",
+              "role": "Decoration",
+              "primitive": "Line",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 0,
+                "offsetYDeg": -1.25,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "dxDeg": "0",
+                "dyDeg": "2.5",
+                "lineWidth": "1.4"
+              },
+              "children": [],
+              "color": "#FF8FA3B8"
+            },
+            {
+              "id": "ph.nose.label",
+              "source": "placeholder",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 0,
+                "offsetYDeg": 2.2,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "\"NOSE\"",
+                "fontScale": "0.58",
+                "align": "center"
+              },
+              "children": [],
+              "color": "#FF8FA3B8"
+            }
+          ]
+        },
+        "ph.dataBlock": {
+          "id": "ph.dataBlock",
+          "name": "占位符 · 数据块",
+          "description": "功能占位符（经典布局1对应功能：dataBlock）· 中性极简占位图形，可整体替换为自定义模块。",
+          "kind": "units",
+          "feature": "",
+          "parameters": {},
+          "units": [
+            {
+              "id": "ph.data.caption",
+              "source": "placeholder",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": -36.5,
+                "offsetYDeg": 8.6,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "\"DATA BLOCK\"",
+                "fontScale": "0.68",
+                "align": "left",
+                "fontWeight": "SemiBold"
+              },
+              "children": [],
+              "color": "#FF8FA3B8"
+            },
+            {
+              "id": "ph.data.row1",
+              "source": "placeholder",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": -36.5,
+                "offsetYDeg": 10.0,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "\"IAS \" + fmt(ias, 0) + \"  TAS \" + fmt(tas, 0) + \"  MACH \" + fmt(mach, 2)",
+                "fontScale": "0.72",
+                "align": "left"
+              },
+              "children": []
+            },
+            {
+              "id": "ph.data.row2",
+              "source": "placeholder",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": -36.5,
+                "offsetYDeg": 11.25,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "\"ALT \" + fmt(alt, 0) + \" m   RADAR \" + if(radio_alt_value, fmt(radio_alt_value, 0) + \" m\", \"--\")",
+                "fontScale": "0.72",
+                "align": "left"
+              },
+              "children": []
+            },
+            {
+              "id": "ph.data.row3",
+              "source": "placeholder",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": -36.5,
+                "offsetYDeg": 12.5,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "\"AOA \" + fmt(aoa, 1) + \"°   G \" + fmt(ny, 1) + \"   V/S \" + fmt(vy, 1) + \" m/s\"",
+                "fontScale": "0.72",
+                "align": "left"
+              },
+              "children": []
+            },
+            {
+              "id": "ph.data.row4",
+              "source": "placeholder",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": -36.5,
+                "offsetYDeg": 13.75,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "\"GEAR \" + fmt(gear, 0) + \"%   FLAPS \" + fmt(flaps, 0) + \"%   AIRBRAKE \" + fmt(airbrake, 0) + \"%\"",
+                "fontScale": "0.72",
+                "align": "left"
+              },
+              "children": []
+            },
+            {
+              "id": "ph.data.row5",
+              "source": "placeholder",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": -36.5,
+                "offsetYDeg": 15.0,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "\"FUEL \" + fmt(fuel, 0) + \" kg   ELAPSED \" + fmt(elapsed, 0) + \" s\"",
+                "fontScale": "0.72",
+                "align": "left"
+              },
+              "children": []
+            }
+          ]
+        },
+        "ph.bottomAlerts": {
+          "id": "ph.bottomAlerts",
+          "name": "占位符 · 底部告警",
+          "description": "功能占位符（经典布局1对应功能：bottomAlerts）· 中性极简占位图形，可整体替换为自定义模块。",
+          "kind": "units",
+          "feature": "",
+          "parameters": {},
+          "units": [
+            {
+              "id": "ph.alerts.text",
+              "source": "placeholder",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 0,
+                "offsetYDeg": 16.9,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "\"ALERTS  \" + ((alert_overspeed || alert_stall || alert_pullup || alert_sinkrate || alert_bingo || alert_aoa || alert_notice_warn) ? (alert_overspeed ? \"OVERSPEED \" : \"\") + (alert_stall ? \"STALL \" : \"\") + (alert_pullup ? \"PULLUP \" : \"\") + (alert_sinkrate ? \"SINKRATE \" : \"\") + (alert_bingo ? \"BINGO \" : \"\") + (alert_aoa ? \"AOA \" : \"\") + (alert_notice_warn ? \"NOTICE \" : \"\") : \"OK\")",
+                "fontScale": "0.8",
+                "align": "center",
+                "fontWeight": "SemiBold",
+                "colorExpression": "((alert_overspeed || alert_stall || alert_pullup || alert_sinkrate || alert_bingo || alert_aoa || alert_notice_warn)) ? '#FFFF6B6B' : '#FF8FA3B8'"
+              },
+              "children": []
+            }
+          ]
+        },
+        "ph.edgeReturn": {
+          "id": "ph.edgeReturn",
+          "name": "占位符 · 地图边缘告警",
+          "description": "功能占位符（经典布局1对应功能：edgeReturn）· 中性极简占位图形，可整体替换为自定义模块。",
+          "kind": "units",
+          "feature": "",
+          "parameters": {},
+          "units": [
+            {
+              "id": "ph.edge.text",
+              "source": "placeholder",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 0,
+                "offsetYDeg": 18.0,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "alert_edge ? (\"EDGE  \" + edge_arrow) : \"EDGE  —\"",
+                "fontScale": "0.85",
+                "align": "center",
+                "fontWeight": "SemiBold",
+                "colorExpression": "alert_edge ? '#FFFF6B6B' : '#FF8FA3B8'"
+              },
+              "children": []
+            }
+          ]
+        },
+        "ph.navFriendly": {
+          "id": "ph.navFriendly",
+          "name": "占位符 · 友军机场导航",
+          "description": "功能占位符（经典布局1对应功能：navFriendly）· 中性极简占位图形，可整体替换为自定义模块。",
+          "kind": "units",
+          "feature": "",
+          "parameters": {},
+          "units": [
+            {
+              "id": "ph.nav.friendly",
+              "source": "placeholder",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 27.0,
+                "offsetYDeg": 9.6,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "len(nav_friendly) > 0 ? \"NAV  \" + nav_friendly : \"NAV AF  —\"",
+                "fontScale": "0.78",
+                "align": "left"
+              },
+              "children": []
+            }
+          ]
+        },
+        "ph.navEnemy": {
+          "id": "ph.navEnemy",
+          "name": "占位符 · 敌军机场导航",
+          "description": "功能占位符（经典布局1对应功能：navEnemy）· 中性极简占位图形，可整体替换为自定义模块。",
+          "kind": "units",
+          "feature": "",
+          "parameters": {},
+          "units": [
+            {
+              "id": "ph.nav.enemy",
+              "source": "placeholder",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 27.0,
+                "offsetYDeg": 11.0,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "len(nav_enemy) > 0 ? \"NAV  \" + nav_enemy : \"NAV AF!  —\"",
+                "fontScale": "0.78",
+                "align": "left"
+              },
+              "children": []
+            }
+          ]
+        },
+        "ph.navUnits": {
+          "id": "ph.navUnits",
+          "name": "占位符 · 导航单位",
+          "description": "功能占位符（经典布局1对应功能：navUnits）· 中性极简占位图形，可整体替换为自定义模块。",
+          "kind": "units",
+          "feature": "",
+          "parameters": {},
+          "units": [
+            {
+              "id": "ph.nav.units",
+              "source": "placeholder",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 27.0,
+                "offsetYDeg": 12.4,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "len(nav_units) > 0 ? \"NAV UNITS  \" + nav_units : \"NAV UNITS  —\"",
+                "fontScale": "0.78",
+                "align": "left"
+              },
+              "children": []
+            }
+          ]
+        },
+        "ph.formation": {
+          "id": "ph.formation",
+          "name": "占位符 · 编队辅助核心",
+          "description": "功能占位符（经典布局1对应功能：formation）· 中性极简占位图形，可整体替换为自定义模块。",
+          "kind": "units",
+          "feature": "",
+          "parameters": {},
+          "units": [
+            {
+              "id": "ph.formation.state",
+              "source": "placeholder",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 0,
+                "offsetYDeg": 15.25,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "\"FORMATION  \" + (formation_active ? \"ON\" : \"OFF\") + (formation_has_guide ? \"  ·  GUIDE\" : \"  ·  NO GUIDE\")",
+                "fontScale": "0.74",
+                "align": "center",
+                "fontWeight": "SemiBold"
+              },
+              "children": []
+            }
+          ]
+        },
+        "ph.classicformation": {
+          "id": "ph.classicformation",
+          "name": "占位符 · 编队提示文本",
+          "description": "功能占位符（经典布局1对应功能：classic.formation）· 中性极简占位图形，可整体替换为自定义模块。",
+          "kind": "units",
+          "feature": "",
+          "parameters": {},
+          "units": [
+            {
+              "id": "ph.formation.hdg",
+              "source": "placeholder",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 0,
+                "offsetYDeg": 8.3,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "\"HDG \" + fmt(formation_target_heading, 0) + \"°\"",
+                "fontScale": "0.76",
+                "align": "center",
+                "visibleExpression": "formation_active && formation_target_heading_ok"
+              },
+              "children": []
+            },
+            {
+              "id": "ph.formation.spd",
+              "source": "placeholder",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 0,
+                "offsetYDeg": 9.5,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "\"TGT \" + fmt(formation_speed_target, 0) + \" \" + speed_unit_label",
+                "fontScale": "0.76",
+                "align": "center",
+                "visibleExpression": "formation_active && formation_target_speed_ok"
+              },
+              "children": []
+            },
+            {
+              "id": "ph.formation.bnk",
+              "source": "placeholder",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 0,
+                "offsetYDeg": 10.7,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "if(formation_target_bank_deg >= 0, \"TGT BNK R \", \"TGT BNK L \") + fmt(abs(formation_target_bank_deg), 0) + \"°\"",
+                "fontScale": "0.76",
+                "align": "center",
+                "visibleExpression": "formation_active && formation_target_bank_ok"
+              },
+              "children": []
+            },
+            {
+              "id": "ph.formation.lead",
+              "source": "placeholder",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 0,
+                "offsetYDeg": 11.9,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "formation_lead_status",
+                "fontScale": "0.76",
+                "align": "center",
+                "visibleExpression": "formation_active && len(formation_lead_status) > 0"
+              },
+              "children": []
+            },
+            {
+              "id": "ph.formation.wing",
+              "source": "placeholder",
+              "role": "Readout",
+              "primitive": "Text",
+              "placement": {
+                "anchor": "Center",
+                "offsetXDeg": 0,
+                "offsetYDeg": 13.1,
+                "scale": 1,
+                "widthDeg": 0,
+                "heightDeg": 0,
+                "visibleInAim": true,
+                "aimOffsetXDeg": 0,
+                "aimOffsetYDeg": 0,
+                "aimScale": 1
+              },
+              "text": "",
+              "styleId": "",
+              "animationId": "",
+              "visible": true,
+              "data": {
+                "textExpression": "formation_wing_status",
+                "fontScale": "0.76",
+                "align": "center",
+                "visibleExpression": "formation_active && len(formation_wing_status) > 0"
+              },
+              "children": []
+            }
+          ]
+        }
+      },
+      "texts": {},
+      "textOverrides": {}
+    }
+  }
+}

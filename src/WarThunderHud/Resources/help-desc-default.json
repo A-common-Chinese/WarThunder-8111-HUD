@@ -1,5 +1,5 @@
 {
-  "_version": 66,
+  "_version": 69,
   "_default": {
     "zh": "暂无说明。可在 help-desc.json 中补充。",
     "en": "No description yet. Add one in help-desc.json."
@@ -13,16 +13,16 @@
     "en": "Display: HUD master switch, field of view, layout offset, cursor hole, pitch ladder, flight path marker, and the three auto-hide conditions (cockpit / nose / ground). Formation settings moved to the FORMATION page."
   },
   "page.camera": {
-    "zh": "姿态与校准：俯仰零点、坡度方向与耦合、符号源，以及各校准动作（俯仰零位 / 坡度翻转 / 机体固连 / 状态复位 / 失速迎角）的触发键。俯仰梯与速度矢量不在这里，在「显示」页。",
-    "en": "Attitude and calibration: pitch zero, bank direction and coupling, symbol source, and the key that triggers each calibration action (pitch zero / bank flip / body-fixed / state reset / stall AoA). Pitch ladder and flight path marker live on DISPLAY, not here."
+    "zh": "姿态与校准：俯仰零点、坡度方向与耦合、符号源，以及校准动作（俯仰零位 / 坡度翻转 / 纯机体固连 / 状态复位）的触发键。俯仰梯与速度矢量不在这里，在「显示」页。",
+    "en": "Attitude and calibration: pitch zero, bank direction and coupling, symbol source, and the keys for calibration actions (pitch zero / bank flip / body fixed / state reset)."
   },
   "page.alerts": {
     "zh": "告警设置：失速迎角、迎角告警阈值、极速判定方式与阈值、低油量时间、机场/边界告警距离。",
     "en": "Alerts: stall AoA, AoA warning, overspeed mode and limits, bingo time, airfield and map-edge warning ranges."
   },
   "page.keys": {
-    "zh": "按键设置：显示隐藏、视角、地图、保存、光标洞等热键；选中后按 CONFIRM 进入捕获页重新绑定。校准动作的按键不在这里，在「姿态与校准」页。",
-    "en": "Key bindings: show/hide, view, map, save, cursor hole and the rest. CONFIRM opens live capture. Keys for calibration actions live on the ATTITUDE page."
+    "zh": "按键设置：有状态动作分成「开关键位（按一下切换）」和「长按键位（按住生效、松开恢复）」；支持键盘、鼠标键（MOUSE1 左键 / MOUSE2 右键 / MOUSE3 中键 / MOUSE4-5 侧键）与清空键位。RESET 恢复默认；清空 = 明确不绑定。校准动作的按键在「姿态与校准」页。",
+    "en": "Key bindings: stateful actions have a TOGGLE slot (press to latch) and a HOLD slot (active while held). Keyboard and mouse buttons (MOUSE1 left / MOUSE2 right / MOUSE3 middle / MOUSE4-5 side) are supported; CLEAR explicitly unbinds a slot, RESET restores the default. Calibration keys live on the ATTITUDE page."
   },
   "page.panel": {
     "zh": "面板设置：文本颜色、高亮颜色（各 5 个预设）、拟真按键操作，以及界面语言（外板 / 屏幕 / 告警三处可分别选中英文）。",
@@ -93,8 +93,8 @@
     "en": "Pitch zero: calibrates the HUD pitch line onto the real horizon."
   },
   "row.hole": {
-    "zh": "光标洞半径：屏幕中心透明圆孔半径，越小越不遮挡飞行矢量。",
-    "en": "Cursor hole radius: transparent circle at screen centre; smaller hides less of the FPM."
+    "zh": "光标洞半径：屏幕中心透明圆孔半径，越小越不遮挡飞行矢量（默认 8 px）。",
+    "en": "Cursor hole radius: transparent circle at screen centre; smaller hides less of the FPM; default 8 px."
   },
   "row.tapeRadar": {
     "zh": "雷达高度带：机型支持时高度带优先显示雷达高度。",
@@ -123,10 +123,6 @@
   "row.extrapolate": {
     "zh": "数据外推：在低频接口上做预测插值，画面更顺滑。",
     "en": "Extrapolation: predict between the low-rate API samples for smoother motion."
-  },
-  "row.aimRmb": {
-    "zh": "右键瞄准布局：按住右键时数据带外推、俯仰梯下移。",
-    "en": "Right-button aiming layout: tapes move outboard and the ladder drops while held."
   },
   "row.rollCouple": {
     "zh": "坡度耦合：补偿第三人称相机随坡度产生的旋转。",
@@ -157,8 +153,8 @@
     "en": "Altitude and distance unit: metres/km or feet/NM. Display and input only. Below 1 NM it shows feet, above it NM - same convention as a real cockpit."
   },
   "row.hideCockpit": {
-    "zh": "座舱隐藏：进入座舱视角时自动隐藏 HUD。",
-    "en": "Hide in cockpit: hide the HUD in the cockpit view."
+    "zh": "座舱隐藏：进入座舱视角时自动隐藏 HUD（默认开启）。",
+    "en": "Hide in cockpit: hide the HUD in the cockpit view; default on."
   },
   "row.hideNose": {
     "zh": "机头视角隐藏：在机头/瞄准视角隐藏 HUD。",
@@ -197,8 +193,8 @@
     "en": "AoA warning: highlight the AoA readout above this angle."
   },
   "row.bingo": {
-    "zh": "低油量时间：剩余续航低于该秒数时显示 BINGO。",
-    "en": "Bingo time: remaining endurance below this value raises BINGO."
+    "zh": "低油量时间：剩余续航低于该秒数时显示 BINGO。默认 60。",
+    "en": "Bingo time: remaining endurance below this value raises BINGO. Default 60."
   },
   "row.endurance": {
     "zh": "续航标定：把估算续航对齐游戏读数。",
@@ -213,36 +209,48 @@
     "en": "Overspeed basis: use IAS or Mach."
   },
   "row.overspeedIas": {
-    "zh": "超速阈值（IAS）：超过后速度数字变红。",
-    "en": "Overspeed limit (IAS): the speed readout turns red above this value."
+    "zh": "固定兜底 IAS 阈值（绝对 km/h）。预测告警之外的安全网：IAS 达到该值就告警；若高于该机 VNE 会被钳到 VNE。旧 airframes.json 的 overspeedIas 即此值。",
+    "en": "Fixed absolute IAS fallback threshold (km/h). Independent safety net alongside the predictive VNE trigger; clamped to VNE when higher. Legacy airframes.json overspeedIas means this."
   },
   "row.overspeedMach": {
-    "zh": "超速阈值（Mach）：按马赫判定时的阈值。",
-    "en": "Overspeed limit (Mach): used when the Mach basis is selected."
+    "zh": "固定兜底 Mach 阈值（绝对 Mach）。预测告警之外的安全网：Mach 达到该值就告警；若高于该机 MNE 会被钳到 MNE。旧 airframes.json 的 overspeedMach 即此值。",
+    "en": "Fixed absolute Mach fallback threshold. Independent safety net alongside the predictive MNE trigger; clamped to MNE when higher. Legacy airframes.json overspeedMach means this."
+  },
+  "row.overspeedLookahead": {
+    "zh": "预测告警提前量 t（秒，默认 5）。阈值 = VNE − IAS 加速度×t − Δ；t=0 时退化为 VNE−Δ。",
+    "en": "Predictive lookahead t in seconds (default 5). Threshold = VNE - IAS acceleration*t - Δ; t=0 degenerates to VNE-Δ."
+  },
+  "row.overspeedMarginIas": {
+    "zh": "IAS 安全余量 Δ（km/h，默认 15）：预测阈值再减去该余量，与固定兜底 IAS 阈值取先触发者。",
+    "en": "IAS safety margin Δ (km/h, default 15): subtracted from VNE in the predictive threshold; earliest of it and the fixed IAS fallback fires."
+  },
+  "row.overspeedMarginMach": {
+    "zh": "Mach 安全余量 Δ（默认 0.02）：预测阈值再减去该余量，与固定兜底 Mach 阈值取先触发者。",
+    "en": "Mach safety margin Δ (default 0.02): subtracted from MNE in the predictive threshold; earliest of it and the fixed Mach fallback fires."
   },
   "row.pitchMem": {
     "zh": "俯仰记忆：已记录的每机型俯仰符号数量。",
     "en": "Pitch memory: number of per-aircraft pitch signs stored."
   },
   "row.keyShow": {
-    "zh": "显示/隐藏 HUD 的按键（默认 F10）。",
-    "en": "Show/hide HUD key (default F10)."
+    "zh": "显示 HUD · 开关键位：按一下切换显示/隐藏（默认 F10）。",
+    "en": "Show HUD · toggle: press once to toggle visibility (default F10)."
   },
   "row.keyView": {
     "zh": "视角循环计数按键（默认 V）。",
     "en": "View-cycle counter key (default V)."
   },
   "row.keyZoom": {
-    "zh": "瞄准布局切换键（默认 Z）。",
-    "en": "Aiming layout key (default Z)."
+    "zh": "瞄准布局 · 开关键位：按一下锁存/取消瞄准布局（默认 Z）。",
+    "en": "Aiming layout · toggle: press once to latch/cancel the aiming layout (default Z)."
   },
   "row.keyMap": {
-    "zh": "按住显示地图的按键（默认 M）。",
-    "en": "Hold-to-show-map key (default M)."
+    "zh": "战术地图 · 长按键位：按住显示地图并隐藏 HUD，松开恢复（默认 M）。",
+    "en": "Tactical map · hold: hold to hide the HUD for the map (default M)."
   },
   "row.keyScore": {
-    "zh": "计分板按键（默认 TAB）。",
-    "en": "Scoreboard key (default TAB)."
+    "zh": "记分板 · 开关键位：按一下切换记分板隐藏（默认 TAB）。",
+    "en": "Scoreboard · toggle: press once to toggle the scoreboard hide (default TAB)."
   },
   "row.keyBrake": {
     "zh": "减速板指示键（默认 B）。",
@@ -441,16 +449,12 @@
     "en": "Bank flip key. Inverts the bank sign when the HUD rolls the wrong way; each press flips it again. Default F8."
   },
   "row.keyBodyFixed": {
-    "zh": "纯机体固连开关。开 = HUD 固定在机体坐标系里，跟着飞机一起转、不做地平线稳定；关 = 正常按地平线稳定。默认 F9。",
-    "en": "Body-fixed toggle. ON locks the HUD to the airframe so it rotates with the aircraft instead of staying horizon-stable; OFF is normal. Default F9."
+    "zh": "纯机体固连 · 开关键位：按一下锁存/取消纯机体固连（默认 F9）。",
+    "en": "Body-fixed · toggle: press once to latch/cancel body-fixed HUD (default F9)."
   },
   "row.keyReset": {
     "zh": "状态复位键：清掉运行时的临时状态（视角、地图、计分板这类开关状态），不动任何配置项。默认 F5。",
     "en": "State reset: clears runtime state (view / map / scoreboard toggles) back to initial. Touches no configuration. Default F5."
-  },
-  "row.keyStall": {
-    "zh": "失速迎角校准键。平飞减速到抖杆或失速，按一下把当前迎角记成失速迎角，之后 AOA 告警按它算余量。默认 CTRL+ALT+S。",
-    "en": "Stall AoA calibration. Slow to the buffet and press once; the current angle of attack becomes the stall reference the AoA alert measures margin against. Default CTRL+ALT+S."
   },
   "row.spaaRange": {
     "zh": "友军防空（SPAA）在导航块里的显示距离上限，单位 km。0 = 不显示。默认 60。调大能看到更远的友军防空，但也更容易把无关目标塞进视野。",
@@ -461,28 +465,16 @@
     "en": "PULL UP lead time in seconds: the alert fires when time-to-impact at the current sink rate drops below it. Default 5 s, range 1.5-10. Larger warns earlier and chatters during low-level manoeuvring."
   },
   "row.sinkRate": {
-    "zh": "下降率告警阈值（m/s），下降率超过它就报。默认 40。只影响告警，不改任何飞控行为。",
-    "en": "Sink rate alert threshold in m/s; fires when the descent rate exceeds it. Default 40. Alerting only - nothing is flown differently."
+    "zh": "下降率告警阈值（m/s），下降率超过它就报。默认 200。只影响告警，不改任何飞控行为。",
+    "en": "Sink rate alert threshold in m/s; fires when the descent rate exceeds it. Default 200. Alerting only - nothing is flown differently."
   },
   "row.keyHoldHide": {
-    "zh": "长按隐藏 HUD 的键：按住临时隐藏（例如想看清目标），松开恢复。默认 U。",
-    "en": "Hold-to-hide key: hold to hide the HUD temporarily (to see a target), release to bring it back. Default U."
-  },
-  "row.keyFix1": {
-    "zh": "固定组合键，不可改：CTRL+ALT+↑/↓ 把整块 HUD 上下移动 0.5°（改的就是「上下偏移」那一项）。飞的时候不用开面板也能调位置，调完按 SAVE 才存。",
-    "en": "Fixed, not rebindable: CTRL+ALT+Up/Down shifts the whole HUD by 0.5 deg - the same value as the VERT OFFSET row. Reposition in flight without opening the panel; SAVE to keep it."
-  },
-  "row.keyFix2": {
-    "zh": "固定组合键，不可改：CTRL+ALT+PgUp/PgDn 改视场角 1°。PgUp 变小（符号更大），PgDn 变大（符号更小）。和「视场角」那一项是同一个值。",
-    "en": "Fixed, not rebindable: CTRL+ALT+PgUp/PgDn changes FOV by 1 deg. PgUp narrows it (symbols bigger), PgDn widens it. Same value as the FOV row."
-  },
-  "row.keyFix3": {
-    "zh": "固定组合键，不可改：CTRL+ALT+R 在坡度耦合 0 / 1 之间来回切（第三人称 ↔ 座舱 1:1）。它改的是耦合数值本身，不改变上面的「坡度耦合方式」。",
-    "en": "Fixed, not rebindable: CTRL+ALT+R toggles roll coupling between 0 and 1 (third-person to cockpit 1:1). It changes the coupling value, not the ROLL COUPLING MODE row."
+    "zh": "显示 HUD · 长按键位：按住临时隐藏、松开恢复（默认 U）。",
+    "en": "Show HUD · hold: hold to hide temporarily, release to restore (default U)."
   },
   "row.importWt": {
-    "zh": "从战雷导出的 controls .blk 读减速板 / 计分板的热键，省得手填。页脚会说结果：\n「已导入」= 改好了，按 SAVE 保存；\n「无需修改」= 本来就是这两个键（重复导入同一份文件会这样，不是出错）；\n「只绑了鼠标/手柄」= 游戏里没设键盘键，手填；「解析到 0 个动作」= 文件选错了。",
-    "en": "Reads the airbrake / scoreboard keys out of a War Thunder controls .blk. The footer says what happened: IMPORTED = changed, press SAVE; NO CHANGE NEEDED = both already matched, which is what re-importing the same file does (not an error); MOUSE/HOTAS ONLY = that action has no keyboard key in the game; 0 ACTIONS PARSED = wrong file."
+    "zh": "从战雷导出的 controls .blk 导入与游戏动作对应的键：减速板主/直升机、计分板·开关键位、导引头/吊舱/第三人称视角、人在回路主/直升机。只导入这些游戏按键——显示 HUD、长按瞄准、地图、纯机体固连、布局与视场角等 HUD 专有键不从 .blk 导入（文件里有 ID_HIDE_HUD 等也不动）。支持 keyboardKey + mouseButton：0/1/2 → MOUSE1/2/3，5/6 → MOUSE4/5（3/4 是鼠标滚轮，无法导入）；Ctrl/Alt/Shift 修饰会保留（如 Ctrl+中键 → CTRL+MOUSE3、Alt+左键 → ALT+MOUSE1）。导入结果走按键冲突检测（长按瞄准 MOUSE2、长按隐藏 U 等槽位也参与），冲突的会跳过并在页脚列出。页脚：「已导入」= 按 SAVE 保存；「无需修改」= 已是该值（重复导入不会出错）；「仅鼠标滚轮/手柄」= 没有可导入的键盘/鼠标主键；「键位冲突」= 已被其它动作占用；「0 个动作」= 文件选错。",
+    "en": "Imports the game-action bindings from a War Thunder controls .blk: airbrake main/heli, scoreboard toggle, seeker/pod/third-person views, man-loop main/heli. Only these game keys are imported — HUD-only keys such as show HUD, hold-aim, map, body-fixed, layout and FOV are never taken from the .blk (ID_HIDE_HUD etc. are ignored). Both keyboardKey and mouseButton are read: 0/1/2 -> MOUSE1/2/3, 5/6 -> MOUSE4/5 (3/4 are the wheel and cannot be imported); Ctrl/Alt/Shift modifiers are kept (e.g. Ctrl+middle -> CTRL+MOUSE3, Alt+left -> ALT+MOUSE1). Imported values run through the key conflict check (AimHold=MOUSE2, HoldHide=U and other slots included); conflicts are skipped and listed. Footer: IMPORTED = press SAVE; NO CHANGE NEEDED = already matched; MOUSE WHEEL/HOTAS ONLY = no importable main key; KEY CONFLICT = already used by another action; 0 ACTIONS PARSED = wrong file."
   },
   "page.formationTune": {
     "zh": "编队（通用）：两边都要用的都在这一页 —— 辅助开关、长机模式、队形、完成/掉队判定，外加三个入口：「僚机参数」放识别、站位、增益、油门与提前量；「长机参数」放航向、马赫、转向辅助；「数据链」放连接与状态。★ 长机模式是决定你是哪一边的开关，所以它留在通用页，不藏进角色页。",
@@ -783,5 +775,41 @@
   "row.debugShowAll": {
     "zh": "调试：强制绘制全部 HUD 元素，忽略显示开关、隐藏状态和自定义显隐；占位数据仅用于排查，默认关闭。",
     "en": "Debug: force-draw all HUD elements, ignoring display switches, hidden state and custom visibility. Placeholder data is for troubleshooting only. Off by default."
+  },
+  "row.keyAimHold": {
+    "zh": "瞄准布局 · 长按键位：按住进入瞄准布局、松开恢复；默认鼠标右键 MOUSE2。可改任意键盘键或鼠标键，清空 = 关闭长按瞄准。",
+    "en": "Aiming layout · hold: hold to enter aiming layout, release to restore (default MOUSE2 right mouse button). Rebindable to any key or mouse button; clear = disable hold aim."
+  },
+  "row.keyMapToggle": {
+    "zh": "战术地图 · 开关键位：按一下锁定/取消「显示地图并隐藏 HUD」（默认未绑定）。",
+    "en": "Tactical map · toggle: press once to latch/unlatch hiding the HUD for the map (default unbound)."
+  },
+  "row.keyScoreHold": {
+    "zh": "记分板 · 长按键位：按住隐藏 HUD，松开恢复（默认未绑定）。",
+    "en": "Scoreboard · hold: hold to hide the HUD (default unbound)."
+  },
+  "row.keyBodyFixedHold": {
+    "zh": "纯机体固连 · 长按键位：按住强制纯机体固连、松开恢复（默认未绑定）。",
+    "en": "Body-fixed · hold: hold to force body-fixed HUD (default unbound)."
+  },
+  "row.keyLayoutUp": {
+    "zh": "布局上移 0.5°（默认 CTRL+ALT+↑，可改键/鼠标键/清空）。",
+    "en": "Shift whole HUD up 0.5° (default CTRL+ALT+Up; rebindable/clearable)."
+  },
+  "row.keyLayoutDown": {
+    "zh": "布局下移 0.5°（默认 CTRL+ALT+↓）。",
+    "en": "Shift whole HUD down 0.5° (default CTRL+ALT+Down)."
+  },
+  "row.keyFovNarrow": {
+    "zh": "视场角 −1°（符号放大），默认 CTRL+ALT+PgUp。",
+    "en": "FOV −1° (symbols bigger), default CTRL+ALT+PgUp."
+  },
+  "row.keyFovWide": {
+    "zh": "视场角 +1°（符号缩小），默认 CTRL+ALT+PgDn。",
+    "en": "FOV +1° (symbols smaller), default CTRL+ALT+PgDn."
+  },
+  "row.terrain.hotkey": {
+    "zh": "离线地图手动切换热键（地形地图增量页）：默认 CTRL+ALT+M，可改键或清空。OfflineMap 实时读取 hud-variables.json 的 offline_map_hotkey 并重建热键监听。",
+    "en": "Offline-map manual cycle hotkey (incremental terrain page): default CTRL+ALT+M, rebindable or clearable. OfflineMap reads offline_map_hotkey from hud-variables.json and rebuilds its watcher live."
   }
 }

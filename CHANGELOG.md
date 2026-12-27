@@ -1,3 +1,997 @@
+## 1.0.0（正式版 · 2026-12-27）
+
+> 首个 1.0.0 正式版；发版准备完成，**尚未上传 / 未打 tag / 未 push**。详见 `RELEASE_NOTES_v1.0.0.md` 与 `RELEASE_CHECKLIST.md`。
+
+- **统一安装器**：`WtHud-1.0.0-setup.exe` 内置可选「离线地图包 TerrainKit」与「飞行工具 FlightLog」（默认勾选、可取消；开始菜单有首次转换与 FlightLog 入口）；安装版补上 `mcp\WtHud.Mcp.exe`；安装器与便携包含 45 页胶片风格《使用手册》及新版 `使用说明.txt`，不再随旧 v0.4 教程/速查卡。
+- **状态机只读输出 + 统一变量页 + 本机备注**：6 台状态机 / 32 个只读输出（告警、地形撞击、编队、转向辅助、HUD 隐藏、视角）可在表达式、变量页与 MCP 中使用；数据变量可编辑；状态机 / 数据变量 / 总线控件备注统一存本机 `hud-bus-remarks.json`（不随包）；备注改动同步 MFD 行标签；`hud-bus.json` 缓存同时覆盖备注文件。
+- **安装版离线地图**：TerrainKit 装到 `<安装目录>\terrain-kit`，`<安装目录>\first-run.cmd` 包装器把转换结果写入 `%LocalAppData%\WtHud\terrain`；FlightLog 自动发现该目录（原生无线电高度优先），修复旧平铺布局会写错数据目录的问题。
+- **文档**：45 页胶片/纸质风格《使用手册》正式版（原版封面 + 44 页内容，17 条书签/页面标签）；布局1 为默认讲解基础；第 2 章布局1 预览、第 5 章干净布局1 超速告警示例；第 01/06/11/12/14/15 章与附录同步统一安装器；封面 Code128 短链；`使用说明.txt` 重写。
+- **验证**：HUD `selftest` 1083 PASS / 0 FAIL；FlightLog 源码 `selftest.py` 1356/1356；安装器全选附件 / 取消附件 / 默认任务 / 卸载实测通过；MCP `0.1.0` 与地形 `first-run.cmd --help` 走通；`update-manifest.json` 已签名并经公钥验证。
+- **继承 rc.5**：键位系统（清空键位、鼠标键、开关/长按双槽、布局/FOV 自定义、`.blk` 导入）、VNE/MNE 预测告警、布局1 地形撞击 Cross、FlightLog 离线 ralt（B 方案）、MCP、布局1 SPLASH 等 1.0 功能全部包含。
+
+### 地形撞击告警（独立于 PULL UP）+ 官方增量 HUD 布局 + 地形 MFD 增量设置（post-rc.4 第十二版）
+- **1.0.0 键位优化（清空键位 / 鼠标键 / 开关-长按双槽 / 布局FOV自定义 / 离线地图键位进增量MFD）**：
+  - **清空键位**：`KeyBinding.Parse("")` 改为显式未绑定（`VirtualKey=0`，只有 `null`/缺省才回退默认）；捕获页三行「保存为开关键位 / 保持为长按键位（或 确认）→ 清空键位 → 取消」，`清空` 写入 `""` 需确认才生效、`取消/返回` 保留原键位；列表页 RESET 恢复默认键、捕获页 RESET 填默认待确认；空键位不监听/不注册/不参与冲突；旧 `hud-bus` 的 `aimOnRightMouse=false` 迁移为 `AimHoldKey=""`（true→MOUSE2）。
+  - **鼠标键**：`MOUSE1..5`（左/右/中/侧键后退/前进，`LMB/RMB/XBUTTON1/2` 等别名）+ 组合键；捕获页在屏幕空白处点击即录制，三行动作行/侧键/机框照常可点（左键也能录）；`GetAsyncKeyState` 高位/边沿轮询；仅 `RegisterHotKey` 的全局动作在绑鼠标时改走被动轮询（`PollMouseHotkey`，仅游戏前台且面板关闭；不含 F1 面板内点击）；空/鼠标绑定不再注册热键（修复空注册失败）；移除 `OverlayWindow` 构造器的固定预注册；修正 Zoom/Score/Airbrake/AOA/Reset 的修饰键匹配；光标洞鼠标触发不再 Sleep 220ms。
+  - **开关/长按双槽**：有状态动作拆两个独立槽并各自可改/清空/恢复默认 —— 显示 HUD（开关 `F10` / 长按 `U` 隐藏）、瞄准布局（开关 `Z` / 长按 `MOUSE2`，替代写死的 `AimOnRightMouse`+VK 0x02）、战术地图（开关 空 / 长按 `M`）、记分板（开关 `TAB` / 长按 空）、纯机体固连（开关 `F9` / 长按 空）；新增 `AimHoldKey/MapToggleKey/ScoreboardHoldKey/BodyFixedHoldKey`；旧 `row.aimRmb` 移除；`row.keyAimHold` 等新行在按键页「状态按键（开关/长按）」；`KeyConflicts` 带槽位模式/默认值元数据，`row.turnKey` 也纳入冲突检测；`KeyBinding` 补齐 `NUM0-9/NUMPAD*/PRIOR/NEXT/MINUS/EQUALS/LBRACKET...` 别名；鼠标别名按 VK 比较冲突。
+  - **布局 / FOV 自定义 & 删除 Ctrl+Alt+R**：`LayoutUpKey/LayoutDownKey/FovNarrowKey/FovWideKey` 默认仍 `CTRL+ALT+↑/↓/PgUp/PgDn`，改为按键页可改/可清/可鼠标的普通轮询键（旧固定 RegisterHotKey 与只读 `row.keyFix*` 删除）；`Ctrl+Alt+R` 固定热键及处理分支删除（坡度耦合仍在面板/配置）；README/help-desc 删除失速校准 `Ctrl+Alt+S`/`stallKey` 文案（代码本就没有该键）；help-desc `_version` 66→67。
+  - **离线地图快捷键进增量 MFD**：`tools/terrain-pool/terrain_pool.py` 生成的 `mfd-terrain.json` 新增 `terrain.menu.hotkey`（`KeyBinding` 行，默认 `Ctrl+Alt+M`，写入 `hud-variables.json.offline_map_hotkey`）与 `terrain.hotkey` 绑定；`HudPageDocument` 允许 user binding `KeyBinding`；`MfdUserBindingFactory` 支持 KeyBinding（KeyDefault=value）；`MfdItem` 加 `KeyDefault/KeyMode`，MHud 捕获/清空/RESET 对自定义行生效并做冲突检查；`offline-map` 新增 `MfdSelection.ReadHotkey/WriteHotkey` + `HotkeyPolicy`，`HotkeyWatcher` 扩展支持方向键/PgUp/PgDn/OEM/数字键/鼠标键；`OfflineMap` 每轮读取变量、变化时重建 watcher（无需重启）；变量存在优先于 `offline-map.json.hotkey`，空/`none`/`off`=禁用；`--no-hotkey`/`--map` 仍最高；`terrain_pool.py` 安装播种变量并保留已有值；`--hotkey-selftest` 加入。
+  - **FlightLog 离线地形 ralt（B：原生无线电优先；rc.5）**：飞行日志 schema **3** —— `ralt_m` 在原始 wtlog 里只记**原生无线电高度**（`FlightRecorder.NativeRadioAltM`，不再把 EffectiveAgl/地形回退写进 ralt）；样本可选带 `map_x`/`map_y`（本机 0..1 地图坐标，来自 HUD `MapData.Self`）与 `map_id`/`map_info`/`map_af`（地图指纹，来自有效 OfflineMap feed 的 `infoSig`/`afSig`；只在首帧/变化时写，FlightLog 按顺序继承，同日志后续架次沿用）。OfflineMap feed 新增 `infoSig`/`afSig`；HUD `AglFeedReader` 读取 `x/y/infoSig/afSig`。FlightLog 新增 `terrain.py`：自动探测已安装的 `<data>\terrain`（`--terrain-dir` / `--hud-dir` 或 env/exe 旁 `data\terrain`），按 OfflineMap 同规则（airfield→runway→仅 info 且无歧义；歧义/未知不猜）用 `map-signatures.json` 识别，int16 双线性采样与 `TerrainStore` 相同，**仅对缺少原生 `ralt_m` 的样本**写入 `terrain AGL`（`−30..50000 m` 校验），原生读数永远保留；被补样本 `ralt_source="terrain"`、原生 `"radio"`；旧日志无指纹 → 完全不变（summary 不出现 `terrain_ralt`）。`--summary`/`model.terrain` 增加 `terrain_ralt` 统计；HTML 概览「解析提示」注明补齐地图/数量；`--mfd-json` 的 `ralt_m` 用补齐后值。测试：HUD selftest **1069 PASS**（schema 3 / 原生-only ralt / 地图指纹去重 / feed 字段）；FlightLog selftest **1356/1356**（合成 raster + 真实指纹规则：原生优先、缺原生补齐、runway 回退、未知/歧义不猜、无地形/旧日志不变、晚到指纹回填、跨架次继承、MFD JSON）；用真实 `air_grand_canyon` raster/指纹 + 最近 wtlog 副本（补 `map_x/y` 与指纹、清除半数 ralt）验证 7496 个样本被地形补齐、非法值被拒绝。tools 包 `WtHud-1.0.0-rc.5-test-tools-win-x64.zip` 重新打包。
+- **战雷 `.blk` 导入接入新键位系统（只导入游戏动作键）**：`WtControlsFile` 新增 `ParseDetailed` / `WtActionBinding` / `BuildBindingInfo` / `MouseButtonName`，同时解析 `keyboardKey` 与 `mouseButton`（`0/1/2`→`MOUSE1/2/3`，`5/6`→`MOUSE4/5`，`3/4` 为滚轮不可轮询，报「仅鼠标滚轮/手柄」）；保留 Ctrl/Alt/Shift 修饰（`Alt+左键`→`ALT+MOUSE1`、`Ctrl+中键`→`CTRL+MOUSE3`）；键盘主键优先，无键盘主键时取鼠标键。导入目标**只保留与游戏动作对应的键**：减速板主/直升机、计分板（开关键位）、导引头/吊舱/第三人称视角、人在回路主/直升机；**HUD 专有键（显示 HUD/`ShowKey`、长按瞄准、地图、纯机体固连、布局/FOV）不加入导入**——`ID_HIDE_HUD` 等即使存在也被忽略，`ShowKey` 保持原值。导入全部走新的 `KeyConflicts`（`AimHoldKey=MOUSE2`、`HoldHideKey=U`、布局/FOV 等新槽位参与冲突，冲突跳过并在摘要列出）。`Apply` 保留旧键盘 `Dictionary<string,int[]>` overload；`PickAndApply` 改用 `ParseDetailed`。实测 `PCv5.blk`（170 个动作）：导入 `B / CTRL+N / CTRL+Q / CTRL+V / CTRL+E / U` 等游戏键，`ShowKey` 保持 `F10`；活跃配置副本全部已匹配（「无需修改」）；全新默认配置 `ManLoopKeyHeli=U` 因默认 `HoldHideKey=U` 冲突被跳过并提示。README / help-desc 更新，help `_version` 68→69；selftest **1065 PASS / 0 FAIL**（含 .blk/mouse/new-slot 断言，其中明确断言 `ID_HIDE_HUD` 不导入 `ShowKey`）。
+- **官方 MFD 键位子页迁移**：新子页 `mfdp.keys.state/functions/attitude/tools`；修复迁移后旧绑定 id（嵌入索引）失效导致部分行消失：`MfdOfficialLayout.ReferenceRows/RemapRowToReference` 在 `Restructure/RebuildNewTree` 重映射 binding/action id，`UpgradeNewTree` 检测陈旧 id 自动重建一次；`mfd-pages.json/mfd-catalog.json`（根/活跃 data）重新生成；`row.keyBodyFixed` 现在也出现在按键页；`DiagState.DuplicateKeyHint` 纳入新字段。
+  - **托盘兜底**：托盘菜单新增「打开设置面板」，即使清空 F1 设置键仍可进面板。
+  - **验证**：`WtHud selftest` **1058 PASS / 0 FAIL**（新增空键位/null/鼠标/别名/双槽元数据/冲突/捕获页鼠标/清空/默认/迁移/增量 KeyBinding 断言）；OfflineMap `--hotkey-selftest` PASS、`--impact-selftest` PASS；`mfdpreview` keys/capture/captureclear/captureaim/terrainhotkey 目视通过；活跃数据 `mfd-pages.json` 7 行 terrain.menu（含离线地图快捷键）、`hud-bus.json` 新增 8 个键位控制（`aim_hold_key=MOUSE2`，保留用户 `scoreboard_key=CTRL+N`）；OfflineMap 实机日志验证热键变量实时切换：`Ctrl+Alt+M → CTRL+ALT+K → MOUSE4 → 空(disabled) → Ctrl+Alt+M` 全部无需重启生效；HUD PID 20804 / OfflineMap PID 3960。**复核时另发现并修复**：姿态/布局/视场角页 FOV 两个 row 标签过长与 `CTRL+ALT+PGUP/PGDN` 值列重叠，已缩短为「视场角 −1° / +1°」（符号放大/缩小说明保留在 help-desc）；并用临时工程对真实 `MfdFrameForm` 做了端到端捕获流验证（`PreviewCapture` + 反射调用 `OnMouseDown`）：ShowKey 捕获 `MOUSE4`、MapToggle 捕获 `CTRL+MOUSE5`、清空 ShowKey/AimHold、列表 RESET 回 `F10`、捕获页 RESET 回 `MOUSE2`、冲突 `ViewKey=MOUSE2` 被拒且取消保留 `V`、清空后取消保留 `F10`、空白处左键点击录 `MOUSE1` 再点确认行、右键录 `MOUSE2` 后点清空行/确认行、点取消行不改 `ViewKey`、增量地形热键行捕获 `MOUSE4` → 清空 → RESET 回 `Ctrl+Alt+M` 全部通过。数据备份 `wt-hud-test/data/backup-keys-1.0.0-20261226-141238`、`backup-mfd-20261226-141239`、`mfd-*.bak-keys-*`、`hud-bus.json.bak` 等。
+- **修复：低空微小负 AGL 触发自动重评、误删合法指纹（air_grand_canyon 再次变 unknown）**：03:37:32 在大峡谷低空/跑道滑跑时 `agl=-0.1 m`（H=1153.0，terrain=1153.1，x=0.133,y=0.415），`ValidateSample` 对任何 `agl<0` 直接判 INVALID，`auto` 分支随即 `Invalidate` 并删掉当前布局/ info 的 `air_grand_canyon` 绑定 → 之后 map unknown、feed invalid。修复：① `ValidateSample` 允许 **-30 m** 的负 AGL 容差（仅明显错图才拒绝），输出 `TerrainAglM = max(0, agl)`；② `TerrainImpactWarning.Evaluate` 当 `agl0<=0` 直接 `Invalid("at-or-below-terrain")`，地面滑跑不误报；③ 自动重评加**去抖**：同一 map 连续 **3 次** INVALID 且持续 ≥0.5 s 才 `Invalidate`，单次噪声只记 `suspect sample n/3` 并保留绑定；④ 恢复被误删的 `air_grand_canyon` 当前布局指纹（备份 `map-signatures.json.bak-autoclear-20261226-034047`；entries 48→49，GC 3；rw/af/info 索引 → grand canyon）。**live**：重启后 auto → `air_grand_canyon`，feed `valid=true` H=5267 AGL=3862.6 impact=true；debug `lead=5.97 baseLead=4.00 tas=1164 speedBonus=1.97`（用户把 n 调到 4，保留）；HUD PID 38936 / OfflineMap PID 36108；`WtHud selftest` 1035 PASS、OfflineMap `--impact-selftest` PASS。`WtHud.OfflineMap.exe` 重新发布部署。
+- **修复：布局1 的击杀播报（SPLASH）在迁移 1.0 时确实漏了**：旧 0.7.4 `HudGeometry.AddSplash` 的绿底 SPLASH/击落 + 目标名播报，1.0 仅给布局2 做了 `target.splash`，布局1 1.0 工程（18 modules）没有对应模块，所以实时只更新 `opt.SplashMain/Sub` 却不显示。补回：`configs/styles/布局1`（及 `wt-hud-test/configs/styles/布局1`、`wt-hud-test/data/configs/styles/布局1`、活动 `wt-hud-test/data` 工程，备份 `backup-layout1-splash-20261226-033313`）新增 `splash` feature 模块（`feature:"splash"`, `parameters.fontScale=1`）、placement（`middle.center` / `space:screen` / `anchor:Center` / `offset(0,-6)` / `order:900`，对应旧 `y=cy−6°`）、`bus.bindings` role `splash → module:splash`（`show_splash` 生效）。活动 `hud-layout.hudlayout` 原无 `bus`，仅加 splash 绑定避免改动其它控件。验证：`projectvalidate` placements=19 modules=19 errors=0；`preview ... splash` 1280×720 → 124 prims、绿底 `SPLASH` + `=FdX= Ghost (F-4S)` 位于中心上方；`preview ... est` 104 prims（补回 +20）；`WtHud selftest` 1035 PASS；已重启 HUD（PID 20072，OfflineMap PID 42516），auto 仍正确 `air_grand_canyon`。样式副本/README 同步。
+- **修复：切图后指纹污染 / 误识别（auto 误选 air_afghan，实为 air_grand_canyon）**：用户切到新图（实为 **air_grand_canyon**）时 `terrain_map` 仍是手动 `air_afghan`（早前为测试阿富汗手选），OfflineMap 手动分支把新图 6 条 airfield/info 指纹绑到 `air_afghan`（hits 11/13/17/23/1/10），随后 `auto` 在 `air_grand_canyon` 上查到被污染的 air_afghan（info 网格与 `air_grand_canyon` 相同，airfield 才分得出），按阿富汗算 AGL 出现负值/错值。**数据修复**：备份 `wt-hud-test/data/terrain/map-signatures.json.bak-contam-20261226-032859`；删除 6 条污染 air_afghan 条目并补齐当前多径布局到 `air_grand_canyon`（51 entries；afghan 9 / grand canyon 5 / ambiguous 3）；重建 signatures/airfields/runways 索引。**代码修复**：`MapSignatureStore.ConflictMap(info, af, mapId)` + `MapSession` 手动分支：当前布局已属于另一张已学地图时不再 `Bind`，日志 `manual map X NOT remembered: current layout matches learned map Y`（`InfoOnce`）；布局未知时仍允许手动教学新图/新模式。**live 验证**：auto → `terrain map loaded: air_grand_canyon (4096x4096) source=learned-signature`，feed `valid=true map=air_grand_canyon`（x 0.37683 y 0.352911 H 4590 agl 994.1 impact=true），debug `lead=6.82 baseLead=5.00 tas=1121 speedBonus=1.82`；临时设 `terrain_map=air_afghan` → 日志 NOT remembered、`map-signatures.json` hash 不变；恢复 auto → 再次 `air_grand_canyon`。`WtHud.OfflineMap.exe` 重新单文件发布并部署。
+- **默认 n 改为 5 s（按用户澄清「默认5」；撤掉最低 5 s 强制）**：`TerrainImpactSettings.DefaultLeadS` 8→**5**；MFD `预测提前量 n` 默认 seed 8→5（`terrain_pool.py` `_ensure_terrain_map_var`、overlay `hud-variables.json`、`mfd-terrain.json`），范围恢复 **2–20**（Number row/binding min 5→2）；`TerrainImpactSettings.Load`/`Evaluate` clamp 恢复 1–20，移除 `MinLeadS` 与 `lead_eff=max(5,…)` 下限；`lead_eff = n + 0.35×max(0,TAS−600)/100`。默认 n=5：≤600 km/h→5.0 s、900→6.05 s、1000→6.4 s、1200→7.1 s、1500→8.15 s；用户写 n=2 就是 2（TTI≤2 直接常亮），n=8 仍 8+bonus。selftest 更新：`impact-settings: defaults on / lead 5 / clearance 50`、`n=2 allowed (range 2–20; no forced floor)`、`TI 5 > lead 4.5 => no alert`、`impact-speed: default n=5: TAS 900 raises effective lead 5→6.05 s, so TTI 5.5 s alerts` → **1035 PASS / 0 FAIL**；文档/README/overlay README/MFD remark 同步。
+- **最低有效阈值 5 s**：`TerrainImpactWarning.MinLeadS=5.0`；`TerrainImpactSettings.Load`/`Evaluate` 把基础 n clamp 到 **5–20 s**，`lead_eff = max(5, baseLead + speedBonus)`；MFD `预测提前量 n` Number/row/binding `min` 2→5（`terrain_pool.py` + 重新生成的 `mfd-terrain.json`），remark 说明 5–20/最低 5 s；`hud-variables.json` 写 `n<5`（如 2）会被 clamp 到 5；默认 n=8 不变。selftest 新增 `impact-settings: n floor 5 s`、`impact-floor: effective lead minimum 5 s (n=2 clamped to 5; TTI 4.5 alerts; LeadS=BaseLeadS=5)`，monitor 滞回改用 lead 5（TTI 6.5 解除）→ **1036 PASS / 0 FAIL**；文档/README 同步（n 范围 5–20）。live：临时写 `terrain_impact_lead_s=2` → `baseLead=5.00 lead=7.89 tas=1425 speedBonus=2.89`（TTI 1.5 → `steady=True`）；恢复 8 → `baseLead=8.00 lead=10.78 tas=1395 speedBonus=2.78`；MFD lead row/binding min=5。
+- **速度阈值重新校准（整体过于严格 → 柔和）**：首次实机 0.8 s/100 km/h、参考 450 km/h 在 TAS≈1000 时 lead≈12.4–12.9 s、TTI 10.6 s 就告警，体感过于严格；改为 **`SpeedRefKmh=600.0`、`SpeedGainSPer100Kmh=0.35`**：≤600 km/h 沿用基础 n=8；700→8.35、900→9.05、1000→9.4、1200→10.1、1500→11.15 s（TAS≈1000 只比基础提前约 1.4 s）。触发/滞回/闪烁起始 lead 仍用有效阈值，TTI≤2 s 常亮不变；MFD remark、docs/README/overlay README/kit 文案同步；selftest 断言改为 TTI 8.8 s：450 km/h 不告警、900 km/h（lead 9.05）告警；bonus 曲线/回退断言更新 → **1034 PASS / 0 FAIL**。live（重新校准后）：`03:20:15.574 tti=4.5 lead=9.4 baseLead=8.0 tas=998 speedBonus=1.4 → 地形撞击告警`；debug `lead=9.53 baseLead=8.00 tas=1036 speedBonus=1.53 tti=7.17 blinkSpeed=5.950`、`lead=9.50 baseLead=8.00 tas=1028 speedBonus=1.50 tti=5.66 blinkSpeed=7.708`。
+- **速度动态阈值（TAS 越快越早告警）**：`TerrainImpactWarning` 新增 `SpeedRefKmh=450.0`、`SpeedGainSPer100Kmh=0.8`、`SpeedBonusFor(TAS)`；`speedBonus=0.8×max(0,TAS−450)/100`，`lead_eff = n + speedBonus`（默认 n=8：≤450→8.0 s、600→9.2 s、900→11.6 s、1200→14.0 s、1500→16.4 s）。用 **TAS 而非水平地速**（俯冲水平分量会降，但飞机能量/机动时间由真实空速决定）；`impact` feed 新增 `tasKmh`（OfflineMap 从 `/state` `TAS, km/h` 写；旧 feed 回退 `groundSpeedMs*3.6`，都无则不加成）。`TerrainImpactDecision` 新增 `BaseLeadS/SpeedKmh/SpeedBonusS`，`LeadS` 为有效阈值；触发、+1 s 滞回、闪烁加速起始 lead 全部用 `lead_eff`（`BlinkSpeed` 上限放宽到 40）；`opt.TerrainImpactLeadS = 有效 lead`；日志 `lead`=有效阈值并加 `baseLead/tas/speedBonus`，debug 同。MFD `n` 仍是基础提前量（remark 说明速度补偿）。**live 验证**：`03:17:16.800 tti=10.6 lead=11.2 baseLead=8.0 tas=844 speedBonus=3.2 → 地形撞击告警`（旧 8 s 阈值下 TTI 10.6 不会告警）；debug `lead=12.69 baseLead=8.00 tas=1036 speedBonus=4.69 tti=3.17 blinkSpeed=11.039`；feed `tasKmh=1079`。`OfflineMap --impact-selftest` 10/10（JSON 契约含 `tasKmh`）；`WtHud selftest` **1034 PASS / 0 FAIL**（新增 `impact-speed` 两条：TAS 900 把 TTI 10 s 从“不告警”变为告警；bonus 曲线/回退）。
+- **动态闪烁（TTI 越近越快，≤2 s 常亮）**：`TerrainImpactWarning` 新增 `SteadyTtiS=2.0`、`BlinkSpeedAtLead=3.2`、`BlinkSpeedMax=12.0`、`ShouldSteady(TTI)`、`BlinkSpeed(TTI,n)`（`closeness=clamp((n−TTI)/(n−2),0,1)`，Speed 3.2→12；HudAnimate 完整周期=2/Speed → 0.625 s→0.167 s ≈1.6→6 次/秒；TTI≤2 s 常亮；n≤2 时一告警即常亮）。新增运行时变量 `terrain_impact_tti`/`terrain_impact_blink_speed`/`terrain_impact_steady`（`HudRuntimeState` + `BuildRuntimeState(opt)` 由 `opt.TerrainImpactTtiS/TerrainImpactLeadS` 计算）；`HudAnimate.Apply` 新增 `animationSpeedExpression`（覆盖 Speed，clamp 0.01–60）与 `animationSteadyExpression`（true → 保持全亮），`HudUnitDocument.Validate` 校验两键；官方 Cross unit 写入这两条表达式（`animationId` 仍 warning-flash）。live debug 实测：TTI 8.0→Speed 3.200，3.8→9.400，3.0→10.510，2.6→11.185，1.8→12.000 steady=True，1.0/0.8→12.000 steady=True，常亮阶段 prims 连续为 4。新增 selftest（blink 公式/is steady/HudAnimate 快慢相位/常亮多相位/runtime 变量/BuildRuntimeState 映射）→ **1032 PASS / 0 FAIL**；文档/overlay README/README 同步。
+- **高度再上移（对齐游戏准星）**：按用户截图（2730×1536，游戏自带瞄准圈中心≈(1358, 631.5) → 720p y≈296）把 Cross `offsetYDeg` 从 -1.8 调到 **-4.0**（中心 y=296.0 = 360−64px，向上共 4°），水平仍居中 x=640；`aimOffsetYDeg: 0.0` 使 aim/缩放时保持同一高度（游戏准星是屏幕上的鼠标位置；noseRef 两横杠仅 est 331.2 / aim 411.2 作参考，不再对齐）。selftest 断言改为 est/aim 中心 y≈296 → 1027 PASS；截图重新出图。
+- **位置对齐**：Cross 位置上移并与布局1 `noseRef` 两个短横杠中心平齐——`offsetYDeg: -1.8`（向上 28.8 px @1280×720 → 中心 y=331.2，est 两横杠同 y）；`aimOffsetYDeg: +5.0`（aim 总偏移 +3.2° → y=411.2，对准 aim 两横杠）；`BuildEngineCustomPrims` 在 `opt.ZoomBlend > 0.5` 时传 `AimMode`，瞄准态 Cross 跟随 bars 下移 5°。新增 selftest 位置断言（est 331.2 / aim 411.2）→ `WtHud selftest` **1027 PASS / 0 FAIL**；`enginepreview` 绿 X 重新出图。
+- **修复（live 布局1 Cross 不显示）**：1.0 项目渲染分支 `prims = HudProjectRenderer.Render(...)` 会替换先前的 engine prims，导致布局1 的 extras-only overlay `official.terrain-impact.cross` 虽被加载、`地形撞击告警` 日志也触发，但画面不显示；现于项目渲染之后、仅布局1（`classicLayout`）追加 `BuildEngineCustomPrims(customDocuments, …)`，legacy 无项目路径保持原逻辑。live smoke（临时 data + stub 8111 + 刷新 feed）：`overlay prims added after project render: 4 (alert=true)`（亮）连续出现；并已重新部署测试目录、重启 HUD/OfflineMap 验证 `classic=True impact=valid`。
+
+- **OfflineMap 预测**（`tools/offline-map/ImpactPrediction.cs`、`MapSession.cs`、`Program.cs`）：沿当前飞行矢量外推——`v_h=sqrt(max(0,(TAS/3.6)^2−Vy^2))`、`x+=sin(ψ)v_h t/spanX`、`y−=cos(ψ)v_h t/spanY`（`catalog.map_coord0/1`）、`H(t)=H+Vy·t`；每 0.25 s 采 `TerrainStore.Sample`，0–20 s → 81 点预测 AGL；写 `agl-feed.json` 的 `impact:{valid,method:"straight-vector",dtS,horizonS,trackDeg,groundSpeedMs,truncated,aglM[81],error}`。严格当前矢量、不给规避方向；出界截断、缺 TAS/Vy/compass 或采样越界 → invalid；`--impact-selftest` 10 项。真实 air_afghan + stub 8111 实测 81 点（track 275、gs 271.1 m/s、AGL 1462→984 m）。
+- **HUD 判定**（`src/WtHud.Mfd/TerrainImpactWarning.cs` + `Program.cs`）：读 `hud-variables.json` 的 `terrain_impact_enabled`（默认 true）/`terrain_impact_lead_s`（默认 8 s，2–20）/`terrain_impact_clearance_m`（默认 50 m，0–300）；`AGL0>Δ` 用 Δ 提前预警，已低于 Δ 用实际撞地 AGL<=0（低空平飞不常叫）；`TTI<=n` 告警；`TerrainImpactMonitor` 0.15 s 点亮 / +1 s 滞回 / 0.35 s 解除 / 关闭立即清；换图重置。仅布局1（`viewId=classic` 或旧转换布局名含「布局1/经典」）且 `InFlight`。新状态 `opt.TerrainImpactAlert` → `HudRuntimeState.TerrainImpact` → 运行时变量 **`alert_terrain_impact`**，与 `alert_pullup`/`PullUpAlert`/`PullUpShouldAlert` 完全独立；日志独立「地形撞击告警/解除」；FrameKey 计入 alert 与闪烁；回放默认不触发。
+- **官方增量 HUD 布局（extras-only overlay）**：`configs/incremental/terrain-impact/`（`hud-units.json` + `hud-features.json` + `hud-variables.json`）→ `official.terrain-impact.cross`：`Cross` 图元、`style=x`、`sizeDeg=10.5`、`gapDeg=1.2`、`lineWidth=5.5`、`color=#70FF88`、`anchor=Center`、**`showRing=false`（无圆环）**、`animationId=warning-flash`（3.2 Hz 快速闪烁）、`visibleExpression=alert_terrain_impact`；无文字/无方向。
+- **按 ID 合并**：新增 `WtHud.exe overlayimport <folder> [dataDir]`（`Program.Overlay.cs`）：拒绝带 layout/modules 的文件夹；`hud-units.json` 按 `units[].id`（同 ID 包内更新、本地独有保留、重复幂等）；`hud-variables.json` local-first；`hud-features.json` 合并并强制 `custom=true`（同步 hud-bus）；不碰 layout/modules；备份 `backup-overlay-*`；输出 added/updated/kept。`WtHud.exe engineinstall` 不变。
+- **地形 MFD 增量**（`tools/terrain-pool/terrain_pool.py`）：`build_mfd_document` 在「地形地图」页加 地形撞击告警 Toggle / 预测提前量 n / 安全余量 Δ 三行（Toggle/Number 用户 binding → `hud-variables.json`）；`_ensure_terrain_map_var` seed `terrain_map=auto` + 三个 impact 默认值（不覆盖已有）；`mfd --install` 与 `first-run` 在 `mfdimport` 后默认一并 `overlayimport` 官方增量（`--no-overlay` 可跳过）；`_overlay_dir` 支持 kit `incremental/terrain-impact` 与仓库 `configs/incremental/terrain-impact`；kit README/模板同步。
+- **文档/截图**：新增 `docs/terrain-impact-warning.md`、`configs/incremental/README.md`、`configs/incremental/terrain-impact/README.md`；更新 `README.md`、`tools/offline-map/README.md`、`tools/terrain-pool/README.md`、`tools/terrain-pool/kit/terrain-kit-README.txt`；截图 `docs/screenshots/terrain-impact-cross-on.png`、`mfd-terrain-impact-settings.png`。
+- **验证**：`WtHud.OfflineMap.exe --impact-selftest` 10/10；`WtHud selftest` **1026 PASS / 0 FAIL**（新增 impact-feed/settings/决策/monitor/runtime 变量/官方 Cross 单元/overlay 合并幂等）；`mfdpreview` 显示新三行与默认值 开/8 s/50 m；`enginepreview` 官方 overlay：on=4 条绿线（X、无圈、居中）、off=0、alert=false=0；`terrain_pool.py mfd --install` 在临时数据与 `wt-hud-test/data` 实测：MFD 行/bindings 合并、vars seed、overlay +1 unit、custom=true、backup-mfd/overlay；`wt-hud-test` 部署新 WtHud + 单文件 OfflineMap（64.5MB）+ overlay/terrain kit 副本。
+
+### 布局1 瞄准态：机头基准双横杠随俯仰梯下移（post-rc.4 第十一版补 2）
+
+- 现象：布局1（经典瞄准布局）进入瞄准态时俯仰梯、地平线按 `aimDropDeg` 下移 5°，但中间那对短横杠（`noseRef` 机头基准）停在原处。
+- 根因：经典 `EngineAttitudeFeature.EmitLine` 只给 `kind is "ladder" or "horizon"` 加 `LadderAimOffsetYDeg`，漏了 `"noseRef"`；布局1的 `pitchLadder` 模块同时绘制 rungs 与 noseRef 两横杠。
+- 修复：`kind is "ladder" or "horizon" or "noseRef"` → 三组一起下移 `aimDropDeg × aimBlend`（默认 5°）。仅影响经典路径；目标布局（布局2 `TargetStyle` → `CollectTarget`/`LineUnit`）不变。
+- 验证：`preview` 1280×720 布局1 aim：梯级/地平线/noseRef 全部 +80px（5°）；noseRef y 331.2→411.2（修复前 331.2 不动）；对比图 `docs/screenshots/layout1-aim-noseref-before-after.png`；新增 selftest `layout1 aim: nose-ref two bars drop with ladder rungs and horizon (5°)`，`WtHud.exe selftest` **1003 PASS / 0 FAIL**；说明 `docs/layout1-aim-attitude.md`；`wt-hud-test` 已部署新 WtHud.exe/dll。
+
+### VNE 优先级确认（post-rc.4 第十一版补）
+
+- **8111 座舱 `vne` 是 VNE 原始数值的最高优先级**：`EffectiveSettings.VneIasKmh` 中，`/indicators vne`（m/s→km/h，>10 m/s）压过 `airframes.json` 的 `vneIas` 手填值与 `aircraft-limits.json` 拉取表；只有座舱 `vne` 缺失时才依次回退手填 / 拉取表。
+- **MNE 独立，绝不从 VNE 反推**：`VneMach` 只读 `airframes.vneMach` 或 `aircraft-limits.json` 的 MNE；座舱 `vne` 再大/再小也不会改写/换算 MNE；没有 MNE 数据时 Mach 动态 threshold 不启用（只保留绝对固定兜底）。纯逻辑 `OverspeedWarning` 也不会在 `MNE=0` 时启用 Mach 动态/固定路。
+- 新增 5 条 selftest：座舱 VNE 压过手填 `vneIas`；座舱 VNE 不改手填 `vneMach`；只有座舱 VNE 的未知机型不合成 MNE；只有 MNE 不反推 VNE；`VNE` 单独存在时 `HasMach/MachDynamic/MachFixed` 全为 false。
+
+### 超速告警改为 VNE/MNE 预测 + 固定兜底；暴露 iasAccel（post-rc.4 第十一版）
+
+- **VNE/MNE 机型默认值**：新增 `src/WtHud.Mfd/Resources/aircraft-limits.json`（1422 原始键 / 1387 归一；VNE 1422、MNE 1192；嵌入 + exe 旁 + 数据目录可覆盖）与 `scripts/build-aircraft-limits.py`。来源：WTSpeeder FM 快照 `fm-20261223-225601-c135d6f7-automatic`（上游 `gszabi99/War-Thunder-Datamine @ c135d6f7…`）的 `Strength.VNE`（回退 `VneControl`）/ `Strength.MNE`；加入 `AircraftLimitDb`（`-`/`_` 归一、aliases `a_10a`→`a_10a_early`、来源/commit 记录）与 `AirframeProfile.vneIas/vneMach` 手动字段。
+- **告警逻辑**：`src/WtHud.Mfd/OverspeedWarning.cs` 纯函数 + `OverspeedMonitor`（0.12 s 点亮、低于生效阈值 10 km/h + 0.01 Mach 并持续 0.30 s 解除、换机型重置）。公式：
+  - `dyn_ias = VNE − Δv − clamp(max(0, IAS 加速度), 0, 60 km/h/s) × t`；`fixed_ias = min(旧固定阈值, VNE)`；`eff = min(dyn, fixed)`
+  - `dyn_m = MNE − Δm − clamp(max(0, Mach 加速度), 0, 0.10/s) × t`；`fixed_m = min(旧固定阈值, MNE)`；`eff = min(dyn, fixed)`
+  - `告警 = IAS >= eff_ias OR Mach >= eff_m`；四路任一先到即报警，日志记录 `rules=ias-dyn/ias-fixed/mach-dyn/mach-fixed`。
+  - 默认 `t=5.0 s`、`Δv=15 km/h`、`Δm=0.02`（`hud-config.json`: `overspeedLookaheadS/overspeedMarginKmh/overspeedMarginMach`，可按机型覆盖）；旧 `airframes.json / hud-config.json` 的 `OverspeedIas/OverspeedMach` 保留为**绝对固定兜底阈值**（不再当 VNE/MNE）。
+  - 解析顺序：座舱 8111 `vne`（m/s→km/h）> `airframes.vneIas` 手动 > `aircraft-limits.json`；MNE 用 `vneMach` 手动 > 表；缺 VNE/MNE 时对应动态路关闭，只走固定兜底；回放无加速度历史，a=0，等价 `VNE−Δ` + 固定兜底。
+- **IAS 加速度与工作台变量**：`Program.cs` 新增 1.2 s 窗口最小二乘 IAS 加速度 `iasAccelKmhS`（EMA 0.5、限幅 ±200）与 Mach 加速度（供告警）；`TelemetrySnapshot.IasAccelMs2` → `HudFields["iasAccel"]` → `HudFieldCatalog`（Derived）→ 编辑器「遥测字段」可见 **211 变量 / 9 组**（m/s²，正=加速；与 TAS 3 s 的 `accel` 区分）。
+- **设置/展示**：MFD「数值 → 告警阈值」新增 `预测提前 t (s)`、`IAS 安全余量 Δ`、`Mach 安全余量 Δ` 行；旧 `row.overspeedIas/Mach` 标签改为「固定兜底 IAS / 固定兜底 Mach」；`MigratedNewRows` 让已有 `mfd-pages.json` 自动补行（.bak 备份）；详情页显示 VNE/MNE 与固定兜底；帮助文案与 `SettingScopes` 同步（共 15 项按机型参数）。
+- **FlightLog 对齐**：`report.py` 的「限速预警」改为 `airframes.vneIas` 手动 > `aircraft-limits.json` 的 `vneIasKmh`；旧 `overspeedIas/overspeedKmh` 不再当 VNE；缺数据跳过并可用 `--vne-kmh`；portable 布局优先读 `<exe>\data`；`--hud-dir`/帮助/README 更新；VNE 读取自检重写并按新语义重跑。
+- **文档**：新增 `docs/overspeed-vne.md`；更新 `README.md`、`docs/telemetry-fields.md`、`docs/expression-reference.md`、`docs/expression-catalog.json`（211 字段）、`docs/mcp.md`、`src/WtHud.Mcp/guide.md`、`WtHudTools.cs`、`scripts/mcp-smoke.py`、`tools/flightlog/README.md`。
+- **验证**：`WtHud.sln` 0 error；`WtHud selftest` **997 PASS / 0 FAIL**（新增 35 条：limits 表/别名/来源、VNE/MNE 解析、t/Δ/固定兜底/负加速度/上限/钳位/缺失、Mach 与 IAS 先触发、monitor 时序、iasAccel 字段与表达式）；编辑器遥测字段实际显示 211/211 且 `iasAccel` 可搜索（`docs/screenshots/overspeed-iasaccel-workbench.png`）；`mfdpageexport` 含新行、测试数据 `mfd-pages.json` 已迁移；`FlightLog selftest` **1333/1333**；`mcp-smoke` 通过；`wt-hud-test` / `wt-hud-test/data` 已部署、`aircraft-limits.json` 同步到 test/dist；FlightLog.exe 重建（30.1MB）。`dist-wthud\WtHud.exe` 为 11-27 单文件旧构建，未重打（当前验证在 `wt-hud-test`）。
+
+### 应用图标：工作台 = 图1，飞行日志 = 图2（post-rc.4 第十版）
+
+- **图1 → 工作台 `WtHud.Editor.exe`**：头盔 + 大扳手。`scripts/build-icons.py` 从 `assets/icon-sources/workbench-source.jpg` 去白底/去“豆包AI生成”水印/裁切，合成到蓝图蓝格纹圆角底板，输出 `src/WtHud.Editor/Resources/workbench.ico`（16/20/24/32/40/48/64/128/256）；`WtHud.Editor.csproj` 加 `ApplicationIcon` + `<Resource>`，`EditorWindow.xaml` 加 `Icon="Resources/workbench.ico"`。标题栏/任务栏/资源管理器/安装器快捷方式自动使用新图标。
+- **图2 → 飞行日志 `FlightLog.exe` / 报告**：头盔 + 记录板。输出 `tools/flightlog/assets/flightlog.ico`、`flightlog.png`、`flightlog-favicon.png`（64px）。接线：
+  - PyInstaller `build_exe.bat` / `scripts/build-tools.ps1` 增加 `--icon` 与 `--add-data`（绝对路径，兼容 `--specpath build_tmp`）；已重建 `tools/flightlog/dist/FlightLog.exe`（30.1MB）并部署 `wt-hud-test/FlightLog.exe`；
+  - 新增 `tools/flightlog/appicon.py`，`launch.py` 三个 Tk 窗口 + `picker.py` 玩家选择窗设置 `iconbitmap`（当前 + default；onefile 从 `_MEIPASS/flightlog/assets` 找，源码从 assets 找；PNG iconphoto 兜底）；
+  - `report.py` 注入内联 data-URI favicon（`flightlog-favicon.png`），浏览器标签页显示记录板图标；`selftest.py` 自包含检查放行 `rel="icon"` 的 data URI（仍无外链）。
+- **素材**：`assets/icon-sources/workbench-source.jpg`、`flightlog-source.jpg`（用户提供原图，含生成水印；产物已去水印/去白底）；预览 `docs/screenshots/icon-workbench.png`、`icon-flightlog.png`、`icons-small-sizes.png`、`icon-*-exe-extracted.png`；说明 `docs/app-icons.md`。
+- **验证**：Editor 构建 0 error、启动正常、标题栏新图标可见、exe 提取图标为头盔+扳手；`selftest` 962 PASS / 0 FAIL；FlightLog `selftest` **1327/1327 PASS**；PyInstaller 重建成功，`archive_viewer` 确认 ico/png/favicon 与 `appicon` 在包内；`ExtractAssociatedIcon(FlightLog.exe)` 为头盔+记录板；favicon 注入测试通过。`wt-hud-test` 编辑器与 FlightLog 均已更新，`SHA256.txt` 加入 FlightLog 哈希（`1DBCB558…D8E4`），Editor 变更为 `11BC7289…41A8`。
+- 未改：`WtHud.exe` 主 HUD 图标（仍 `wthud.ico`）、`wrpl-acmi.exe`、安装器 setup 图标。
+
+### 编辑器视觉巡检与修复（post-rc.4 第九版）
+
+- **主工作台禁用按钮白底白字**：`EditorWindow.xaml` 的 `SecondaryButton` / `PrimaryButton` 增加自定义 `ControlTemplate`（圆角 8、1px 边、`TextElement.Foreground` 绑定）；hover/pressed 用工作台色阶；disabled = `PanelBrush` 底 + `BorderBrush` 边 + 0.62 透明度 + `TextDisabledBrush` 文字。修复顶部“撤销 / 重做”禁用时变纯白方块的问题，所有使用这些样式的按钮统一受益。
+- **HUD 单元工具栏裁切 + 黑色按钮**：旧单行 DockPanel（长提示 + 10 按钮）在窗口稍窄时只剩 3 个按钮可见，另 7 个被裁出视野；“添加子单元/组合图元…/MFD…”等还是本地 `EditorUi.Panel` 黑灰色，与蓝图背景冲突。改为两行：提示可换行（`TextSecondaryBrush`）+ `WrapPanel` 自动换行；10 个按钮全部可见；清除本地颜色套用 `SecondaryButton`，`安装为自定义功能` 用 `PrimaryButton` 青色强调；顺序：添加子单元、组合图元…、编辑选中…、安装为自定义功能、新建单元、删除选中、导入 JSON…、导出 JSON…、功能包信息…、MFD 自定义页面…。
+- **弹窗 ComboBox 白底白字（角色/图元/锚点看不到值）**：根因是主窗口自定义 ComboBox 模板只在 `EditorWindow.Resources`，独立弹窗不继承，WPF 原生 ComboBox 忽略深色 Background/Foreground。`App.xaml` 合并 `Themes/Colors.xaml` 并增加应用级弹窗兜底样式：自定义 `ComboBox` 模板（深色输入底/浅色字/下拉弹层用工作台蓝）、`ComboBoxItem`、`TextBox`、`CheckBox`、`Button`（圆角 6、hover/pressed 透明度、disabled 置灰弱化，不再出现系统白色禁用按钮）。主窗口/ Hub 显式样式优先，不受影响。
+- **导入布局弹窗**：默认系统按钮变成统一深色圆角；`保存为组合图元` 弹窗：参数说明由单行截断改为两行可换行；窗口 `SizeToContent=Height`（MaxHeight 760）去掉下方大片空白；多行参数框顶部对齐。
+- **验证**：CUA 截图实测：主工作台“撤销/重做”暗蓝禁用可读、HUD 单元 10 个按钮全部可见且蓝本配色、单元编辑弹窗三下拉清晰显示 `Readout/Tape/MiddleRight`、导入弹窗按钮统一、保存弹窗说明完整且高度贴合；应用级样式未影响 Hub。`WtHud.sln` 0 error；`selftest` 962 PASS / 0 FAIL（纯 UI）。Editor 部署 `40F61EEA…E28B`；`SHA256.txt` 刷新。
+- 文档：新增 `docs/editor-visual-audit.md`；截图 `editor-visual-audit-hud-units.png`、`editor-visual-audit-unit-edit.png`、`editor-visual-audit-import-dialog.png`、`editor-visual-audit-save-dialog.png`。
+- 未改：弹窗仍是既有 `EditorUi` 石墨色（未整体换蓝图皮）；HUD 单元树/详情仍为深色内容区；其它弹窗未逐一截图（共享兜底样式，预期改善）。
+
+### 组合图元库 Hub 美术风格统一到工作台蓝图主题（post-rc.4 第八版）
+
+- **直接加载工作台同一份 `Themes/Colors.xaml`**（不复制硬编码色值）到 Hub 窗口资源，并设置 `UiFontFamily`（Microsoft YaHei UI）/`BodyFontSize`：
+  - 窗口背景 `BlueprintGridBrush`（蓝本网格 `#0A2E63`）；卡片/详情 `PanelBrush` `#0B346B`；输入/列表 `InputBrush` `#082958`；边框 `BorderBrush`/`BorderStrongBrush`；分隔线 `DividerBrush`。
+  - 主按钮 `AccentBrush` 青底深蓝字（hover `#B3F4FF` / pressed `#5CC8E8`）；次按钮 `RaisedBrush` 蓝底 + `BorderStrongBrush` + hover `RaisedHoverBrush`；圆角沿用主题：面板 10、按钮 8、字段/列表 8、徽标 6。
+  - 徽标：官方=强调青；用户=`SuccessBrush` 绿；生成器=`WarningBrush` 黄；使用数=raised 蓝 + 边框；列表选中=`SelectionBrush` + `SelectionBorderBrush` 亮青边；悬停=`RaisedHoverBrush`。
+  - 统一 `HubButtonStyle(normal, hover, pressed, primary)`：primary/secondary 两套样式 + 自定义 ControlTemplate（`CornerRadius=8`、hover/pressed 色阶、disabled=面板底 + 边框 + 0.62 透明度 + `TextDisabledBrush` 文字）；所有按钮（主操作/次操作/筛选/复制 id/迁移/关闭）都走该样式；筛选按钮切换 `Style` 而不是改本地颜色，修复旧版局部颜色压过悬停状态的问题。
+  - 标题 24 semibold（对齐 `PageTitleFontSize`），副标题 `TextSecondaryBrush`，次级文字 `TextMutedBrush`，搜索框/列表/详情/参数 chips/部件预览全部换为工作台蓝本配色；列表/详情加圆角边框卡片。
+- **CUA 实测**：打开 `wt-hud-test` 编辑器 → HUD 单元 → 组合图元库：蓝本网格背景 + 深蓝面板 + 青主按钮 + 蓝次按钮；文字/禁用态/徽标/选中项全部可读；切“用户”筛选→空状态并高亮当前筛选；搜索 `tick-ruler` → 选中详情（39 parts / 12 params / 部件预览）；关闭后无测试文件残留。
+- 截图：`docs/screenshots/composite-library-hub.png`（主界面）、`docs/screenshots/composite-library-hub-tick-ruler.png`（刻度尺详情）。
+- 范围说明：本次统一的是 **Hub 库窗口**；从 Hub 打开的保存/更新、重命名/编辑、冲突对话框等子弹窗仍沿用编辑器既有表单样式；HUD 单元页内部深色树/详情区域未改（工作台原本就是蓝图外框 + 该页深色内容区）。
+- 验证：`WtHud.sln` 0 error；`selftest` **962 PASS / 0 FAIL**（纯 UI 样式变更）；Editor 已重新部署到 `wt-hud-test`（exe `01E7C0E2…E8EA`）；`SHA256.txt` 已刷新。
+- 改动：`src/WtHud.Editor/EditorWindow.Composites.cs`（`ShowCompositeHub` 主题化）、docs/screenshots、`docs/composite-primitives.md` 第八版、README。
+
+### 组合图元库 Hub 交互重做（post-rc.4 第七版）
+
+- **两栏可缩放窗口**（980×720，可拖拽）：顶部“当前画布选中”上下文卡片 + 主按钮随上下文切换（保存选中 / 用当前实例更新定义 / 另存实例为用户组合 / 定义缺失另存）；`取消组合…` 仅对组合实例启用并加确认；左下迁移旧自定义模块；右下关闭；快捷键 Enter 插入、Esc 关闭、Ctrl+F 搜索。
+- **左侧库**：搜索（名称/id/说明 + placeholder）、分段筛选 全部/官方/用户（替换浅色不可读 ComboBox）、结构化卡片（名称 + 官方/用户/生成器/使用数徽标 + id + parts/params/v + 单行说明）、深色选中/悬停态、`AutomationProperties.Name`；计数“共 N / 匹配 M / N”；空状态说明。
+- **右侧详情**：名称/徽标/说明、复制 id、元信息（类型/版本作者/部件/参数/草稿使用数）、参数 chips、部件预览（前 8 + 总数；生成器默认参数展开）、嵌套插入复选框（仅选中组合实例时启用并显示目标 id）、插入按钮、复制为我的组合/重命名编辑/删除用户组合（官方置灰 + 提示先复制）、说明提示。
+- **细节修复**：自定义深色按钮模板解决禁用按钮白底白字（旧“取消组合…”不可读）；复制/重命名/迁移后重置搜索+筛选为全部并 `ScrollIntoView` 选中的新条目；切换详情滚回顶部；删除确认显示实例使用数；取消组合确认；列表初始详情自动加载。
+- **验证**：CUA 实测（`wt-hud-test`）：搜索“刻度”7/10、用户筛选空状态、`official.tick-ruler` 详情 39 parts/12 params/预览、双击插入生成 39 子项、重开选中上下文（“另存实例为用户组合…”/取消组合启用/嵌套复选框带 id）、复制生成物化 39-part 用户副本并自动选中滚动、用户筛选可见、删除确认后回官方列表；关闭编辑器并清理测试 `hud-composites.json`。截图 `docs/screenshots/composite-library-hub.png`。
+- `WtHud.sln` 0 error；selftest 962 PASS / 0 FAIL（无核心逻辑变更）；已部署 Editor（dll 新）；SHA256.txt 已刷新；`wt-hud-test` 编辑器已更新。
+- 主要改动：`src/WtHud.Editor/EditorWindow.Composites.cs`（`ShowCompositeHub` 重写，约 700 行）；文档 `docs/composite-primitives.md` 第七版、README。
+
+### 组合图元：全部动态图元封装生成器 + 旧自定义模块迁移 + 其它 extras 合并（post-rc.4 第六版）
+
+- **动态图元 generator 化（封装式）**：`HudCompositeGenerators` 新增 7 个动态封装生成器 `bar / arc-band / gauge / tape / arc-tape / ring-tape / cross`（加上 tick-ruler 共 8 个）；官方定义 `official.bar`、`official.arc-band`、`official.gauge`、`official.tape`、`official.arc-tape`、`official.ring-tape`、`official.cross-mark`。生成结果 = 一个对应动态图元 part（官方参数表中的非 caption 参数以 `{{key}}` 写入 part data，空值不下发）+ 可选 `caption` 标签 Text（`caption/captionColor/captionScale/captionOffsetXDeg/captionOffsetYDeg`）；底层动态填充/滚动/指针仍由引擎渲染，几何类参数在编辑器保存时经 `ApplyDefinition` 重新生成 parts。这是把动态图元纳入组合定义/参数覆盖/物化/复制编辑链路的 generator 化；不是把动态算法静态重写。
+- **旧自定义模块迁移（实验性）**：Hub 新增 `迁移旧自定义模块…` 按钮：扫描 HUD 单元草稿中 `data.kind=Custom` 且未组合化的 legacy 适配单元；若单元有 children 但 primitive 非 Group 先用临时 Group 包裹；`CaptureDefinition` → `user.legacy-<moduleId>.*` 新用户组合定义 → `ApplyDefinition` 转为组合实例并刷新树。`CaptureDefinition` 现在把 legacy 子元素 `element.offsetX/Y` 与 `element.scale` 映射为 part 局部 offset/scale（避免全部叠在原点）；多元素槽位/样式仍受限于 legacy 适配器，提示用户在树/预览检查微调；不会删除旧布局。
+- **其它 extras 合并**：新增 `HudExtrasMerge`；`HudProjectStore.WriteExtraFiles(..., mergeCollections: true)` 在包/文件夹导入（`OfficialStyleApplier.CopyFolderExtras` / `ImportPackage`）时合并：
+  - `hud-units.json` 按 `units[].id`（包内同名覆盖本地，本地独有保留）
+  - `hud-variables.json` 按 `variables` key（包内同名覆盖，本地独有保留）
+  - `hud-features.json` 按 `features` key（包内同名覆盖，本地独有保留；其它顶层字段以包内为准）
+  - `hud-composites.json` 仍走冲突合并服务；`mfd-pages/mfd-catalog` 与自定义 feature 文档等仍覆盖；原文件有 `import-*` 备份。
+- **验证**：selftest **962 PASS / 0 FAIL**（+3：7 个动态封装官方定义校验 + Bar 参数覆盖结构/模板；legacy element offset/scale → 组合 part 偏移/缩放；extras 合并 units/vars/features 的本地独有保留 + 包内覆盖）。`WtHud.sln` 0 error；`mcp-smoke.py` 通过。
+  - 本轮未做新增 UI 烟测：测试布局无 Custom 模块，legacy 迁移按钮与封装生成器编辑未做 CUA 端到端（核心逻辑/构建/既有生成器 tick-ruler UI 烟测已验）；已部署并在 test 目录跑 selftest 962。
+- 部署：WtHud E397C873…375A / Editor 9F4CED15…CC92 / MCP DD203908…5972 / OfflineMap 4B335940…9E973；SHA256.txt 已刷新；test selftest 962。
+
+### 组合图元：导入合并 E2E + CLI 合并 + 生成器起步 + 参数类型校验（post-rc.4 第五版）
+
+- **导入合并服务化**（`Editor/CompositeImportService.cs`）：编辑器 UI 与 CLI 共用 `ImportPackage` / `ImportFolder`；交互时弹冲突对话框，非交互（CLI）默认全部 **重命名包内定义** 并改写引用，提示合并项数。`App.xaml.cs` 的 `--import-package` / `--import-layout` 改走该服务；布局-only 文件夹（含布局文件）也参与合并；`EditorWindow.CompositeImport.cs` 精简为对话框 + 薄封装。
+- **冲突导入真实 E2E（UI）**：构造同名不同内容用户组合（本地 `user.conflict` v1.0 LOCAL-UI + `user.localonly`；包内 v2.0 INCOMING-UI + `user.onlypkg`，包内 `hud-units.json` 引用两者）。编辑器 `导入布局 → 选择配置文件… → conflict-ui.wthudpkg` → 弹出“组合图元冲突”，显示 `本地 v1.0（1 parts, local） ↔ 包内 v2.0（1 parts, package）`；默认“重命名包内定义再导入”→ 继续 → 结果提示“组合图元冲突 1 项已按选择合并”。落盘：合并库 = 本地 conflict + localonly + 重命名 `user.包内冲突块-imported.4a093d`（INCOMING-UI）+ `user.onlypkg`（PKGONLY-UI）；导入的 `hud-units.json` 引用同步改为 `user.包内冲突块-imported.4a093d`、`user.onlypkg`。测试后关闭编辑器并清理测试 `hud-composites.json`/`hud-units.json`/新备份目录。
+- **CLI 合并 E2E**：`WtHud.Editor.exe --dir <tmpLocal> --import-package <pkg>` → 自动重命名冲突定义并改写 units 引用，合并库保留本地定义 + 新增包内定义；再次导入生成新的重命名副本（符合预期）。
+- **参数类型校验**：`HudCompositeStore.ValidateParamValue`（number 有限数字 / color `#RRGGBB`|`#AARRGGBB` / bool true/false/1/0 / expression 非空 / text 任意）；`Validate` 检查参数默认值；`EditSelectedUnit` 应用前校验实例覆盖并弹错误拦截。
+- **生成器（generator）起步**：
+  - `HudCompositeDef.Generator` + `HudCompositeGenerators`（内置 `tick-ruler`）；`ApplyDefinition` 在 `generator` 非空时按生效参数生成 parts（静态 parts 忽略）；`Validate` 接受空 parts 并检查生成器名/参数默认值。
+  - 官方新定义 `official.tick-ruler`「刻度尺（生成器）」：params `lengthDeg/start/majorStep/minorPerMajor/labelEvery/tickLenDeg/orientation/showLabels/color/labelColor/labelScale/lineWidth`；生成轴线 + 主/次刻度 `Line` + 主刻度数值 `Text`（颜色模板 `{{color}}/{{labelColor}}` 保留运行时替换；几何/标签按生效参数计算）。
+  - 编辑器：`编辑选中…` 对生成器实例保存时重新 `ApplyDefinition` 重建 children 并刷新树节点子项；`复制为我的组合…` 对生成器定义 `MaterializeGenerator`（按默认参数生成静态 parts、清空 generator），得到可逐 part 编辑的用户组合；Hub 列表显示“生成器 tick-ruler”而非“0 parts”。
+  - CUA 生成器烟测：Hub 插入 `official.tick-ruler` → 树生成 axis/tick.major.*/tick.minor.*/label.*（91 tree items 含其它单元）；编辑实例参数 `lengthDeg=4`、`orientation=v` → 应用 → 子项重排，树 items 91→73，详情 `Composite: official.tick-ruler ... · 21 parts`；关闭编辑器，无测试文件残留。
+- **验证**：selftest **959 PASS / 0 FAIL**（+3：generator tick-ruler 展开+渲染；垂直/起点/步长覆盖重排；复制生成器定义物化为静态且可校验）；`WtHud.sln` 0 error；`mcp-smoke.py` 通过。
+- 部署：WtHud 43F9FCDA…F32C / Editor 452FD888…4DA7（dll 含最新逻辑）/ MCP AD86B255…3AD5 / OfflineMap 4B335940…9E973；SHA256.txt 已刷新；test selftest 959。
+- 仍未做：动态图元（Tape/Gauge/ArcTape/RingTape/Bar/ArcBand/Cross）逐个 generator 化（当前仅 tick-ruler 起步）；旧 `hud-modules.hudmodules` 自定义模块自动迁移为组合定义/模板（仍由既有 legacy 适配器转 HudUnit）；其它 extras 合并策略（仍覆盖）。
+
+### 组合图元：导入冲突合并 + 用户组合库管理（post-rc.4 第四版）
+
+- **合并引擎**（`Core/Engine/HudCompositeMerge.cs`）：`CompositeResolution { UseIncoming, KeepLocal, RenameIncoming }`、`CompositeConflict`、`Analyze`（同名同内容复用；同名不同内容为冲突；官方不参与）、`Build`（本地+包内用户定义合并；只重命名包内定义并改写嵌套 `compositeId`；`RenameIncoming` 默认）、`RewriteText`（JSON 原文/转义两种 id 形式）、`RewriteProject`（重写包内 layout/modules/color/extras）、`CopyFolderRewritten`（临时文件夹改写）。`HudCompositeStore.CloneDefinition` 支持深拷贝新 id/名称。
+- **编辑器导入路径**（`EditorWindow.CompositeImport.cs` + `ImportLayout.cs`）：
+  - 导入 `.wthudpkg` / 布局文件夹（含 layout）前读取包内用户组合定义；与本机库比较。
+  - 同名不同内容 → **“组合图元冲突”** 对话框：每项可选 `重命名包内定义再导入（推荐）` / `保留本地定义` / `使用包内定义（替换本机同名）`；取消则中止导入。
+  - 选择重命名时：包先暂存为改写后的临时 `.wthudpkg`（`RewriteProject` + `SavePackage`）再导入；文件夹用 `CopyFolderRewritten` 暂存；导入成功后写回 `HudComposite.json` 的**合并完整库**（本地其它定义保留、无冲突包内定义追加、官方不写入）。`KeepLocal` 时包内引用旧 id 保留，由本机定义承接。
+  - 未走合并的旧路径（无组合定义 / 布局-only 导入 / CLI `--import-*`）保持原行为；其它 extras 仍按原有覆盖策略。
+- **用户组合库管理**（Hub）：
+  - `复制为我的组合…`：官方或用户定义 → 新 `user.*`（名称加“副本”），刷新并选中。
+  - `重命名/编辑…`：仅用户定义；改名称/版本/作者/说明；同步草稿中同 id 实例的 `compositeName/compositeVersion`，重建树；官方提示先复制。
+  - `删除用户组合`：确认后删定义；已插入实例保留展开部件/参数（画面不丢，之后不能从定义更新）；官方不可删。
+  - 列表说明初始即显示（`UpdateListInfo`）。
+- **验证**：selftest **956 PASS / 0 FAIL**（+2：冲突分析 + 三种处理结果/引用重写；嵌套 incoming 重命名后 `compositeId` 同步改写）；`WtHud.sln` 0 error；`mcp-smoke.py` 通过。
+  - **CUA 库管理烟测**：Hub 列出官方 2 条；`复制为我的组合…` 生成 `user.告警-x-标签-copy.590144`；`重命名/编辑…` 改为「我的告警副本」并保存，列表更新；`删除用户组合` 确认后列表回到官方两条；关闭编辑器并删除测试生成的 `hud-composites.json`。
+  - 冲突对话框/导入合并暂未做 UI 端到端烟测（核心 `HudCompositeMerge` 已 selftest；编辑器编译通过）。
+- 部署：WtHud 2942E5F6…9EE6 / Editor 9AB4239B…0DEF / MCP BEE6D6FB…238F / OfflineMap 4B335940…9E973；SHA256.txt 已刷新；test selftest 956。
+- 仍限制：CLI `--import-*`/布局-only 导入不走冲突合并；参数是字符串替换；嵌套 ≤8；旧 `hud-modules` 自定义模块未迁移；动态图元未 generator 化。
+
+### 组合图元：嵌套组合 + 引用闭包打包（post-rc.4 第三版）
+
+- **嵌套定义**：`HudCompositePart` 新增 `CompositeId` / `ParamOverrides` / `OverridesJson`；`compositeId` 非空时 part 为嵌套组合实例（`primitive` 必须 `Group`，offset/scale 为外层局部坐标）。`ApplyDefinition`/`CreateInstance` 接受 `catalog`（官方 + 用户定义）递归展开；运行时 `PresentCompositeGroup` 递归整体变换，不需要定义文件。
+- **校验**：`HudCompositeStore.Validate(file, allowOfficial, catalog)` 解析嵌套引用：缺失引用、嵌套 `paramOverrides` 键不存在、循环引用（DFS）、深度 >8 均报错；`HudUnitDocument.Validate` 展开深度上限 4→12。
+- **覆盖保护递归**：`CaptureOverrides`/`ApplyOverrides` 增加 `catalog`，嵌套 part 的 `nestedOverrides` 递归捕获/重放；`CaptureDefinition` 把子组合捕获为嵌套 part（带 `paramOverrides`/`overridesJson`）。更新外层定义时其它实例内层 part 的修改也能保住。
+- **编辑器**：Hub 选中的是组合实例时启用 `插入为当前选中组合的子组合（嵌套）` 复选框；勾选后从组合库插入的条目成为该实例的子 Group（`Anchor=Center` 局部 0,0），树内展开可编辑内层 part；保存外层为组合/更新定义时捕获嵌套引用。`SaveSelectedAsComposite` 全程传 `catalog`。
+- **打包引用闭包**：`HudCompositeStore.CollectReferencedIds` + `Closure` + `BuildClosureJson`；`HudProjectStore.CollectExtraFiles` 扫描 extras、项目 `layout/modules/color`、data 顶层 `.json/.hudlayout/.hudmodules/.hudcolor` 里的 `compositeId`，只把被引用的非官方定义及其嵌套依赖写入包内 `hud-composites.json`；未引用定义/官方定义不打包；无引用时省略该文件。`SavePackage` 同样过滤 `project.ExtraFiles`。
+- **验证**：selftest **954 PASS / 0 FAIL**（+3：嵌套校验/缺失引用/循环；嵌套展开递归 + 参数覆盖 + 整体变换；引用闭包携带 parent+leaf、丢弃 unused/official、无引用返回 null）。`WtHud.sln` 0 error；`mcp-smoke.py` 通过。
+  - **CUA UI 烟测**：HUD 单元 → 插入 `official.warning-x` → 选中后 Hub 的“嵌套”复选框可用；勾选并插入 `official.value-tag` → 树显示 `comp.value-tag.*` 作为 `comp.warning-x.*` 的子节点（含 bg/label/value/unit）；保存父实例为「嵌套测试」→ `hud-composites.json` 中定义 `parts=3`，第 3 个 part `primitive=Group, compositeId=official.value-tag`；关闭编辑器并清理测试文件（草稿未安装）。
+- 部署：WtHud B79F4F7B…8864 / Editor 7212F999…25F7 / MCP C6A73451…166F / OfflineMap 4B335940…9E973；SHA256.txt 已刷新；test selftest 954。
+- 仍限制：导入同名用户组合仍覆盖本地 `hud-composites.json`（冲突/版本合并 UI 未做）；参数是字符串替换；嵌套深度 ≤8；动态图元未 generator 化；旧 `hud-modules` 自定义模块未迁移。
+
+### 组合图元：参数（params）+ 实例级覆盖（post-rc.4 第二版）
+
+- **参数定义**：`HudCompositeDef.Params` = `[{ key, label, type(text|number|color|expression|bool), default, description }]`；part 的 `data` 值 / `text` 用 `{{key}}` 占位（`textExpression: "{{field}}"`、`text: "{{label}}"`、`color: "{{tint}}"` 等；`part.color` 不支持模板，颜色参数走 data 的 `color`/`fillColor`/...）。`HudCompositeStore.Validate` 检查参数 key 格式/重复/type、未定义 `{{ref}}`、part.color 模板。
+- **实例参数**：实例 `data.compositeParams` = 全部生效值（默认+覆盖，运行时读它）；`data.compositeParamOverrides` = 仅显式覆盖（定义默认值变化时未覆盖实例跟新默认、覆盖的保持）。children 保留 `{{key}}` 模板；`PresentCompositeGroup` 渲染前用 `ResolveChild` 替换 data/text（含颜色 data → 十六进制生效）。`HudUnitDocument.ValidateUnit` 跳过含 `{{` 的表达式（由 `HudCompositeStore.Validate` 管模板）。
+- **实例级 part 覆盖**：编辑 tree 中某个 part 的 text/color/data/offset/visible 即实例级覆盖。更新定义时（`SaveSelectedAsComposite`）：
+  - 被选中实例的当前 children 捕获为新定义；
+  - 其它同 id 实例先用 `CaptureOverrides(oldDef, instance)` 做 diff（当前 children vs 旧定义+生效参数解析结果，覆盖 text/color/data/offset/scale/visible/animation/role/primitive），新定义展开后 `ApplyOverrides` 还原；
+  - 显式参数覆盖通过 `compositeParamOverrides` 保留。
+- **官方示例**：`official.value-tag` 改用参数 `label=IAS`、`field=ias`、`unit=KM/H`；实例可覆盖为 `field=ny` / `unit=G` 等。
+- **编辑器**：
+  - 保存/更新组合弹窗新增“参数（每行 `key=默认值`）”多行框（更新时保留已有参数的 label/type/description；校验未定义引用）。
+  - `编辑选中…` 对带 params 的组合实例显示“组合参数（实例覆盖；留空 = 定义默认值；只在当前实例生效）”；保存写 `compositeParams` / `compositeParamOverrides`，children 模板不重建。
+  - 编辑弹窗的“其它 Data”在参数区存在时隐藏 `compositeParams`/`compositeParamOverrides` 两个内部键，避免与字段重复。
+- **验证**：selftest **951 PASS / 0 FAIL**（新增 6 条：参数校验/未定义 ref；模板文本+data 颜色替换；默认值；显式覆盖跨默认变更；part 编辑捕获 override；定义刷新后 override 重放）。
+  - **CUA UI 烟测**：组合图元 Hub 插入 `official.value-tag` → 编辑弹窗显示组合参数 3 字段（标签/数值字段表达式/单位，默认 IAS/ias/KM/H）；改为 `G/ny/G` → 应用 → 树详情出现 `compositeParams={"label":"G","field":"ny","unit":"G"}` 与 `compositeParamOverrides=...`；重开弹窗三字段仍为 G/ny/G；关闭编辑器（草稿未安装，无测试文件残留）。
+  - `WtHud.sln` 0 error；`mcp-smoke.py` 通过。
+- 部署：WtHud C90DDAB5…E210 / Editor B0566CA0…B6F1 / MCP 1D06A2B3…5796 / OfflineMap 4B335940…9E973；SHA256.txt 已刷新；test selftest 951。
+- 限制：参数是字符串替换，无强类型校验（type 仅提示）；模板仅支持 data 值/text（`part.color` 用 data 颜色键替代）、不支持 offset/scale 参数；无嵌套组合/嵌套参数作用域；`.wthudpkg` 仍是整份用户定义文件（未做引用闭包/冲突合并 UI）。
+
+### 组合图元（Composite）初版（post-rc.4）
+
+- **模型**（`Core/Engine/HudComposites.cs`）：`HudCompositeDef { id, namespace(official|user), name, version, description, author, parts[] }`；part = `{ id, role, primitive, text, offsetXDeg, offsetYDeg, scale, color, animationId, visible, data }`（offset 相对组合原点，暂不允许 Group/嵌套组合）。`HudCompositeFile` 存 `<data>/hud-composites.json`（schemaVersion 1，camelCase + 字符串枚举）；`HudCompositeStore` 提供 Load/Save/All/Find/Validate/CreateInstance/ApplyDefinition/CaptureDefinition/NewUserId。
+- **存储 = 展开的 Group**：实例是 `primitive: Group`，`data.compositeId/compositeVersion/compositeName/compositeNamespace`，`children` 为 `id=实例id.partId`、`Anchor=Center` 的展开 parts；运行时渲染只读 Group+children，不依赖定义文件；缺定义/旧版仍按普通 Group 渲染，可“取消组合”保留 parts。
+- **整体变换**：`HudPresentationLayer.PresentCompositeGroup` 对带 compositeId 的 Group 应用整体 offset/scale/aim/visible 到所有 parts（非组合的旧 Group 行为不变）；`visible=false` / `visibleExpression` 隐藏整组；子 part 的 offset/scale 表达式不叠加（避免与局部布局冲突）。
+- **编辑器**（`EditorWindow.Composites.cs` + `EngineUnits` 工具栏）：
+  - `HUD 单元 → 组合图元…` Hub：**保存选中为组合图元**（普通 Group 的子单元→parts；单图元→单 part；已是用户组合→用当前实例更新定义；官方组合→自动另存新 user 定义，不改官方）；弹出名称/版本/作者/说明；写 `hud-composites.json` 并把当前单位变为组合实例。
+  - **组合图元库**（官方 + 本机用户）→ 插入选中组合；**取消组合**；树节点标题 `[组合 · 名称 / Role]`，详情显示 `Composite: id · name · v版本 [namespace] · N parts`；展开子 part 可继续用现有编辑器（含分部件颜色）编辑。
+- **官方定义**（内置代码，不打包）：`official.warning-x`（Cross + Text WARN，可整体缩放），`official.value-tag`（Box 底 + IAS 标签 + 实时 `textExpression: ias` 数值 + 单位）。
+- **分享**：`HudProjectStore.ExtraFileNames` 增加 `hud-composites.json`；`CollectExtraFiles`/`.wthudpkg` 自动带用户定义整份文件；导入包/工程由现有 `WriteExtraFiles` 写回。官方定义不打包。
+- **文档**：新增 [docs/composite-primitives.md](composite-primitives.md)（模型/JSON/编辑器步骤/打包/限制）；README、MCP guide 4.6、docs/mcp.md 7.4、catalog notes 同步；`KnownDataKeys["Group"]` 增加 composite 元数据键。
+- **验证**：`selftest` **945 PASS / 0 FAIL**（新增 8 条：官方定义校验、拒绝嵌套 Group、hud-composites.json 往返 + extras 清单、实例展开元数据、整体 offset+scale 变换所有 part、整组隐藏、普通 Group 捕获/往返、展开实例文档合法性）；`WtHud.sln` 0 error；test 目录 selftest 945。
+  - **真实编辑器 UI 烟测**（CUA，`wt-hud-test\WtHud.Editor.exe`）：HUD 单元 → `组合图元…` Hub 正常列出官方 `official.warning-x` / `official.value-tag`；插入 `official.warning-x` → 树出现 `comp.warning-x.5e4815 [组合 · 告警 X + 标签 / Decoration]` 及 `.x`/`.label` 子节点；选 `altTape` 保存为组合「测试告警块」→ 树 `altTape [组合 · 测试告警块 / Readout]`，详情 `Composite: user.测试告警块.21d40c · 测试告警块 · v1.0 [user] · 1 parts`，`hud-composites.json` 正常写出；关闭编辑器并删除测试生成的 `hud-composites.json`（草稿未安装到 `hud-units.json`）。
+- **限制（初版）**：无 params / 实例级覆盖层（改 part 即改展开 children；更新定义会重建同 id 实例）；不允许嵌套组合（part 不能 Group）；动态图元（Tape/Gauge/RingTape/Bar/ArcBand/Cross 等）仍作为内置参数化图元参与组合，未改造成 generator 定义；`.wthudpkg` 带整份用户定义（未做仅引用闭包/版本冲突合并 UI）；旧 `hud-modules.hudmodules` 自定义模块模板不走组合系统。
+
+### 编辑器：复杂图元「分部件颜色」与 HUD 单元编辑弹窗更新（post-rc.4）
+
+- **分部件颜色**（引擎图元）：复杂图元的每个视觉部件可单独设色，data 键为 `<part>Color`（`#RRGGBB` / `#AARRGGBB`），留空/缺省继承单位主色 `Color`/`colorExpression`；旧文档外观不变。
+  - `Tape`：`axisColor` 轴线 / `tickColor` 刻度 / `labelColor` 标签 / `valueBoxColor` 值框 / `valueColor` 值文字 / `trendColor` 趋势线 / `pointerColor` 指针
+  - `Gauge`：`arcColor` 表盘弧 / `tickColor` 刻度 / `needleColor` 指针 / `valueColor` 读数
+  - `ArcTape`：`arcColor` 弧线 / `tickColor` 刻度 / `majorTickColor` 主刻度 / `labelColor` 标签 / `valueBoxColor` 值框 / `valueColor` 值文字 / `centerMarkerColor` 中心 caret
+  - `RingTape`：`spineColor` 环线 / `tickColor` 小刻度 / `majorTickColor` 长刻度 / `emphasisTickColor` 强调刻度 / `labelColor` 标签 / `markerColor` 当前值菱形 / `valueColor` 数值 / `valueBoxColor` 数值框
+  - `PlaneArrow`：`arrowColor` 箭头 / `labelColor` 标签；`Cross`：`ringColor` 圆环（新增）；`Bar`/`ArcBand` 已有 `borderColor/fillColor/trackColor/thresholdColor/tickColor/valueMarkerColor/valueColor` 纳入统一目录。
+  - 新增 `Core/Engine/HudColorParts.cs` 作为唯一键表（键/中文标签）；`HudPresentationLayer`/`HudGauge`/`HudDraw`/`HudArc`/`HudRingTape`/`HudCross` 接线。`ArcTape` 主刻度可单独着色；`RingTape` 三档刻度分别着色（保留远侧淡化 alpha）。
+- **编辑器** `引擎 → HUD 单元… → 编辑选中…`（`EditorWindow.EngineUnitEditor.cs`）：
+  - 新增「分部件颜色」区：按当前图元自动列出字段（中文名 + data 键 + 文本框 + 色块预览 + `×` 清空）；留空 = 继承主色；非法 hex 保存时拦截；切换「图元」下拉时自动换组，并把旧颜色键/其它 data 值保留（不丢值）。
+  - 主色 `Color` 支持 8 位 alpha 显示、色块、清空；下面的「其它 Data」只列非颜色键，不再与颜色字段重复。
+  - 弹窗加宽至 580×800，加滚动；`Data` 的键/值行为保持原样。
+- **MCP / 文档**：`get_catalog.units.colorPartsByPrimitive` 返回 `{key,label}`；`KnownDataKeys` 补齐新键（validate 不再报未知）；README、docs/mcp.md 7.3、guide.md 4.5、`get_catalog` notes 更新键表与限制。
+- 验证：
+  - `selftest` **937 PASS / 0 FAIL**（新增 5 条：Gauge/Tape/ArcTape/RingTape/PlaneArrow+Cross 各部件颜色落到对应图元/行/文本/值框）。
+  - `WtHud.sln` 构建 0 error；`mcp-smoke.py` 通过。
+  - **真实编辑器 UI 烟测**（CUA，`wt-hud-test\WtHud.Editor.exe`）：HUD 单元 → 选中 `altTape [Tape]` → 编辑弹窗显示 7 个 Tape 颜色字段；把「刻度 tickColor」填 `#ff0000` → 应用 → 重新打开弹窗仍为 `#ff0000`（写入编辑草稿，未保存到磁盘）；关闭窗口；截图 `docs/screenshots/editor-unit-color-parts.png`。
+- 限制：本批覆盖**引擎 HUD 单元**（`HudUnit`）；旧版 `hud-modules.hudmodules` 自定义模块（`ringTape`/`tape`/`ring` 模板）仍只有元素/模块级颜色，未逐部件拆分。`Bar`/`ArcBand` 单条阈值线/色区颜色仍写在 `thresholds`/`zones` 字符串内（UI 暂未做列表编辑器）。
+
+### 阈值图元：Bar / ArcBand / Cross（post-rc.4）
+
+参考 [VoidMei](https://github.com/tu10ng/voidmei) 的 `MarkedGauge` / `GaugeBarStyle`（阈值条带：空心轨道、按值填充、阈值线/色区/标签、随值移动的分隔线与读数）与 [wp8f](https://github.com/matrixsukhoi/wp8f) 的 miniHUD 竖/横条、AA 圆弧带 `draw_arc_band_aa`、告警 X `draw_warning_x`，新增三个引擎图元：
+
+- **`Bar` 阈值条带**（`Core/Engine/HudBar.cs` + `HudPresentationLayer.AddBar`）：竖/横；**默认内部空心只描边**，按 `min→value` 从底/左（或 `fillFrom=end` 从上/右）填充；`thresholds="值[:#颜色[:标签]];..."` 全宽阈值线+外侧标签；`zones="from:to[:#颜色[:alpha]];..."` 色带；`ticks="值[:标签];..."` 短刻度（`tickSide=both|outside|inside`）；`showValueMarker` 当前值分隔线；`showValue/valueFormat/unit/valueAt(marker|end)` 读数；`trackColor/trackAlpha/borderColor/fillColor/fillAlpha/lineWidth`；`colorExpression` 可让整条随告警变色。
+- **`ArcBand` 阈值弧带**（`Core/Engine/HudArcBand.cs` + `AddArcBand`）：有厚度的弧带（`radiusDeg/thicknessDeg/startAngle/sweepAngle`）；轨道→进度填充→zones→ticks→阈值径向线→当前值径向线→读数（`valueAt=center|marker`）；相同 thresholds/zones/ticks 格式；`trackAlpha=0` 空心；`360` 整圈；支持负 sweep、`glow`、动画。
+- **`Cross` 告警十字**（`Core/Engine/HudCross.cs` + `AddCross`）：X/Plus 四臂（`style=x|plus`）、`sizeDeg`、`gapDeg`、`rotationDeg|rotationExpression`、`lineWidth`、`showRing/ringRadiusDeg/ringLineWidth`；可配 `animationId` 闪烁，适合 wp8f 式告警 X / VoidMei 准星。
+- `HudUnitPrimitive` 追加 `Bar/ArcBand/Cross`（编辑器下拉自动出现）；MCP `DraftStore.KnownDataKeys`、`get_catalog` notes、`guide.md` 4.4、README、`docs/mcp.md` 7.2、`docs/engine-examples.md` 全部补齐键与示例；新示例 `WtHud.exe engineexamples <dir>` → `threshold-bars/`（竖/横 Bar、ArcBand、Cross），`engineexamples` 计数改为动态 5。
+- 预览：`enginepreview ... 1280 720 threshold-bars/hud-units.json` → 5 units / 57 prims；截图 `docs/screenshots/threshold-bars-demo.png`（450 KM/H 竖条、1.2 G 横条、AOA 弧带、告警十字）。
+- 验证：selftest **932 PASS / 0 FAIL**（新增 4 条：Bar 竖空心 25% 填充+zones/阈值/刻度/读数；横条 fillFrom=end；ArcBand 厚弧/阈值线/读数；Cross 四臂+ring）；MCP smoke 通过；`engineexamples` 写出 5 个示例、校验 0 error；`enginepreview` 渲染并目视检查。
+- 限制：三者只走引擎渲染；`WTHUD_ENGINE_HUD=0` legacy 路径转换时退化为 Text；`glow` 仅作用于线/描边/Arc，不作用于填充面；`Bar` 无旋转、无渐变；`ArcBand` 弧端为平头（Direct2D 描边默认）；阈值/刻度标签很密时可能重叠，需调 `fontScale*` / 间距或自行用 Text。
+
+### 安装器内置 .NET 8 Desktop Runtime（方案 B，post-rc.4）
+
+- 目标：普通用户不再需要手动判断/安装 .NET 8 Desktop Runtime；不再出现“装完 WtHud 打不开”。
+- 安装器：`installer/wthud.iss` 保持按用户安装（`PrivilegesRequired=lowest`），内置官方 `windowsdesktop-runtime-8.0.34-win-x64.exe`（`dontcopy` 按需解压）。
+  - `PrepareToInstall`：若 `{commonpf}\dotnet\shared\Microsoft.WindowsDesktop.App\8.*` 已存在 → 完全跳过、不弹 UAC；缺失 → `ExtractTemporaryFile` + `ShellExec('runas', ..., '/install /quiet /norestart', ..., ewWaitUntilTerminated)`，**仅此时弹一次 UAC** 安装系统共享运行时，随后校验 8.x 存在再继续；UAC 取消/安装失败给出明确错误与微软下载页链接。
+  - 安装器自身仍按用户安装，无需管理员；卸载 WtHud 不卸载系统运行时（共享）。
+  - 同时把 `LICENSE`、`NOTICE` 纳入安装目录；`NOTICE` 增加 .NET 运行时（MIT）声明。
+- 构建：`scripts/build-release.ps1` 在构建安装器时自动下载/缓存运行时到 `installer/prereq/`（gitignored；`-SkipInstaller` 不下载），校验固定 SHA-256 `37AA8A02…02795` 与 Authenticode 签名（Microsoft，CN=.NET），再交给 ISCC；`installer/prereq/README.md` 记录版本/来源/哈希/许可。
+- 文档：README 中英文安装说明/包对比、`使用说明.txt` 均改为“无需手动装 .NET；内置 8.0.34，缺时自动安装（一次 UAC），已有则跳过”。
+- 验证：
+  - 已装运行时静默安装：`WtHud-1.0.0-rc.5-test-setup.exe`（83.2 MB）→ exit 0 / 5.8s，无提权；文件齐全；卸载 exit 0、目录清空。
+  - 缺失运行时路径：用临时 fake runtime 根目录 + 假运行时安装程序（临时将 `runas` 改 `open` 以自动测试，不进产品）→ 走 `ExtractTemporaryFile`→启动→等待→重新检测→继续安装→成功，exit 0 / 8s；卸载正常。生产脚本使用 `runas` 触发 UAC（交互式 UAC 弹窗未自动化）。
+  - 完整 `build-release.ps1 -Version 1.0.0-rc.5-test`（当前源，2026-12-25 21:32）：成功产出 portable zip 166.7MB、setup **83.2MB**（内置 55.7MB 运行时）；setup 静默安装到临时目录 exit 0 / 4.7s，log 确认 `Administrative install mode: No` 且跳过运行时；装后 selftest **928 PASS / 0 FAIL**；卸载 exit 0、目录清空。
+
+### 关掉第三人称后 HUD 消失的修复（post-rc.4）
+
+- 现象：F1 → 显示 → 吊舱/导引头/视角 里关掉「启用第三人称」后 HUD 整个不见了。
+- 根因：当时在第三人称，禁用后 `PodViewState.Normalize` 按 V 序列回退到第一个允许视角。因为 `吊舱/导引头` 总开关开着、`吊舱数量=2`，回退到 **吊舱1**；吊舱/导引头属于外部相机，`HidesHud` 按设计始终隐藏 HUD（日志：`视角 第三人称 已禁用，自动切到 吊舱1` → `hud hide -> on (view)`）。当前配置里 `启用机头视角` 也是关的，所以只剩座舱可用。
+- 修复（`PodViewState.Normalize`）：禁用当前 **经典 HUD 视角**（第三人称/座舱/机头）时，优先回退到另一个允许的经典视角：第三人称→座舱→机头；座舱→机头→第三人称；机头→第三人称→座舱；只有经典视角全被禁用时才退到吊舱/导引头。外部相机（吊舱/导引头）被禁用时仍优先回第三人称（旧行为不变）。
+- 例：`view_third_enabled=false, view_cockpit_enabled=true, view_nose_enabled=false, pod_view_enabled=true` → 从第三人称自动切到**座舱**（HUD 可见，前提 `hide_in_cockpit=false`，当前正是 false），不再切吊舱1。
+- 验证：selftest **928 PASS / 0 FAIL**（新增“禁用经典视角回退到另一个 HUD 视角而非 pod/seeker”4 组断言）。新二进制 `A9FCB475…00AC5` 已落盘；运行中 HUD PID 24736 为旧映像，下次启动生效。临时恢复：按 V 循环到座舱（旧版吊舱1→吊舱2→座舱），或重新打开「启用第三人称」。
+
+### 视角开关入口与旧数据迁移修复（post-rc.4）
+
+- 入口：`F1` → **显示** → **吊舱 / 导引头 / 视角** → `启用第三人称` / `启用座舱视角` / `启用机头视角`（`row.viewThirdEnabled` / `viewCockpitEnabled` / `viewNoseEnabled`，默认全开）；同页 `吊舱/导引头`、`吊舱数量`、`导引头开关`。`第三人称隐藏` 在 显示 → 显示开关；`HUD 刷新率`（`row.hudFps`）在 显示 → 显示参数。
+- 修复旧数据里看不到/存不住：
+  - `MfdOfficialLayout.UpgradeNewTree` 以前只改/删旧行，不补新增官方行；旧 `mfd-pages.json` 缺少 `row.hideThird`、`row.hudFps`、`row.viewThirdEnabled/Cockpit/Nose` 与“吊舱 / 导引头 / 视角”标题。现在 `MigratedNewRows` 命中缺失即 `RebuildNewTree`（保留绑定/ControlId/自定义页；不复活用户故意删掉的其他行）。
+  - `HudControlBus.SyncFromConfig` 以前只更新已有 control；旧 bus（从旧 `hud-config.json` 迁移）没有 `view_*_enabled`、`hide_in_third`、`hud_fps`，MFD 改了也写不进去。现在会自动补建缺失 config controls（值取保存的 cfg；default 取新 `HudConfig`），`LoadOrCreate` 加载/迁移时也执行并落盘；`SyncFromConfig` 返回是否 changed。
+- 已迁移本机 `wt-hud-test\data`：`mfd-pages.json`（备份 `mfd-pages.json.bak`）现 `mfdp.display.pod` 6 行（含三个视角开关，标题已更新）、`mfdp.display.switches` 含 `row.hideThird`、`mfdp.display.params` 含 `row.hudFps`；`hud-bus.json` 现有 `view_third_enabled=true / view_cockpit_enabled=true / view_nose_enabled=true / hide_in_third=false / hud_fps=30`。
+- 验证：selftest **927 PASS / 0 FAIL**（新增旧 MFD 文档补行 + 旧 bus 补 control 检查）；实数据 harness 验证；其余 926 项保持通过。
+
+### 离线地形自动启动地图工具（post-rc.4）
+
+- 需求：只要下载/转换过离线地形，启动 `WtHud.exe` 就自动启动 `WtHud.OfflineMap.exe` 来提供地形 AGL / RA，不用再手动开地图工具。
+- 实现：
+  - 新增 `OfflineMapLauncher`：启动 overlay（单实例获得后）检查 `<data>\terrain\maps` 是否至少有一张完整地图（`metadata.json` + `.data`；支持 `WTHUD_TERRAIN_DIR`），有则自动启动同目录 `WtHud.OfflineMap.exe`，参数 `--data <data> --log <data>\offline-map.log --parent-pid <HUD pid>`；找 exe 支持根目录、`tools/offline-map/...` 与 `WTHUD_OFFLINEMAP_EXE`。
+  - 没有缓存地图 → 不启动；已有 companion 在运行 → 复用不重复启动、不杀外部实例；HUD 正常退出只停自己拉起的子进程；`--parent-pid` 让 OfflineMap 在 HUD 异常退出后自行停止。
+  - 开关：`WtHud overlay ... --no-offlinemap`、`WTHUD_NO_OFFLINEMAP=1`；`WTHUD_OFFLINEMAP_FORCE=1` 仅诊断（跳过多实例检查）。
+  - OfflineMap 新增 `--parent-pid <pid>`（循环里检查父进程存活；`--list`/`--once` 忽略）；`--help`/README 更新。
+- 验证：selftest **926 PASS / 0 FAIL**（新增自动启动检测单测：不完整地图不触发、完整地图+exe 触发）；launcher harness 在临时数据目录成功拉起子进程（独立 PID，写 `offline-map.log`/`agl-feed.json`，日志 `auto-started by WtHud pid`，Stop 后只杀子进程、外部 companion 保留）；`--parent-pid` 测试（杀父进程后 OfflineMap 2s 内自停，exit=0，日志记录）；真实环境重启 HUD 后自动拉起新 companion（HUD PID 15180 → OfflineMap PID 19460，`auto-started by WtHud pid 15180`）。
+
+### EST 姿态坡度融合实装（post-rc.4）
+
+- 依据 Su-30MKK 原生姿态试飞（`att_src=Game`，38,771 样本 / 748 s 激烈机动）离线拟合后实装：`AttitudeFusion` 的 **有航向 EST** 分支改为 **Wx 滚转率预测 + 门控绝对参考校正（互补滤波）**：
+  - 预测：`bank += Wx·dt`（±180° 回绕）；不再无条件 40°/s 回平。
+  - 航向趋势：1.6 s 窗口最小二乘斜率（≥0.8 s 才启用）；平直恢复门控（|ω|≤0.6°/s、|Wx|≤2.5、|AoS|≤6°、0.75≤Ny≤1.25 → 0°，即使坡度曾漂到 >90° 也能恢复）。
+  - 动态转弯参考：`atan2(V_h·ω, g)`（±80° clamp，V_h=√(TAS²−Vy²)）；|Wx|≤2 全权重，2–8 线性衰减，≥8 关闭；Ny 参考 `acos(1/Ny)`（|Vy|<3、1.08<Ny<2.6、|Wx|<5、|bank|<95，符号取当前坡度/最近滚转）；与转弯参考偏差 >10° 时丢 Ny；合并后 τ=1.2 s 慢校正。
+  - 保留原 `HasHeading=false` 路径（F-35/J-35、阵风 C：Wx+Ny+缓慢回平）不变；`AHRS GAME` 原生直通不变；切换机型/失帧重置坡度、航向窗、滚转符号；俯仰仍为 航迹角+AoA。
+- 离线最终拟合：**RMSE 21.1° / MAE 8.1° / P95 42.0° / corr 0.668**；旧 turn-rate EST 28.3°/12.3°，旧 Wx+Ny 38.1°/16.9°，纯 Wx 80.2°/69.7°。平直 2.9°/0.9°，稳态转弯 10.2°/2.5°，硬滚转 38.0°/22.5°；**倒飞（|bank|≥90）约 60°/42° 仍是短板**。C# 实际实现 harness 复算一致（22.4°/8.6° 于较早快照）。
+- 验证：selftest **925 PASS / 0 FAIL**（新增 2 项：Wx 积分并 level gate 从 >90° 漂移恢复、3°/s 稳态转弯收敛 ~53°）；`fusiontest` 5/5 PASS（含无航向保持 30°、无航向回平）。
+- 文档：README 中英文“姿态/已知限制”更新；`attitude-eval` 报告/曲线刷新为最终数据。
+
+### 指纹 v2：同一地图多套指纹 / 多模式布局（post-rc.4）
+
+- 用户提出“同一地图不同模式布局不同，应可存多套指纹”——已实现：`map-signatures.json` 升 v2，**entries 列表**，每条 = `(info, 完整机场/轰炸点布局, 跑道布局) → mapId`；**同一 mapId 可有多条条目**。旧 v1 表自动迁移；`signatures/airfields/runways/ambiguous` 由 entries 派生兼容旧读取者。
+- **查找更严格**：完整布局 → 跑道-only（任务轰炸点变化）→ 仅当 `map_obj` **完全没有布局**时才用唯一 info；**有布局但未学过（新模式）→ unknown**，绝不拿同 info 猜别的图/模式；多图同布局用 info 消歧，仍歧义→null。
+- `Bind`：同组合同图 hits+1；同图老单字段升级为 pair；同图新布局/模式**追加条目**；同组合异图纠正。`Invalidate` 只删当前指纹对应条目，同图其他布局保留。`Count`=不同地图数，`EntryCount`=指纹套数。
+- 实测：在飞对局出现 `air_south_eastern_city` 新布局（6 跑道偏移 + info gen14），旧 info 回退错选 `air_southeastern_cliffs`（−210 m）；v2 严格查找改为 unknown → feed valid:false（HUD 真实雷达/Missing），对局结束由回放标签学习新条目；之后同模式走完整布局、不再依赖 info。
+- 验证：签名单测 23 项全 PASS（v1 迁移、同图 3 套布局、同图多模式、共享 runway 消歧、未知布局不猜、invalidate 保留同图其它模式、纠正）；OfflineMap 合成端到端 A/B/C 仍通过；selftest 923 PASS。测试目录 `WtHud.OfflineMap.exe` 改为新 **single-file 自包含**（67.6 MB，`2BAE825F…BDEBCA`），避免 apphost 误用旧 dll/运行时。
+
+### 地形判定与非法 AGL 修复（post-rc.4）
+
+- **负面雷达高度根因**：`spain` 与 `air_afghan` 等图共用 `map_info.grid_size=131144.1`；旧 `MapSignatureStore.Lookup` info 优先，13:10 对局把 spain 错载成 air_afghan（地形 ~2848 m），H=617 m 时 `terrainAgl=-2034 m`，HUD 显示负雷达高度并反复 PULL UP 告警/解除。
+- **指纹判定修复**：`MapSignatures.cs` 改为 **完整机场+轰炸点布局 → 跑道-only 布局 → 唯一 info**；info 冲突不再覆盖（标 `ambiguous`，写入 `map-signatures.json`）；`runways` 表从 `airfields` 自动派生；`Invalidate()` 清除嫌疑绑定。已修复当前 `map-signatures.json`（`131144.1` 标 ambiguous；runways 11 条）。
+- **非法数值自动重新判定**：`MapSession.ValidateSample` 拒绝 x/y 越界、非有限、地形超栅格范围、**AGL<0**、AGL>50000/高度异常等；自动模式违规时 feed `valid:false`、不输出负值、自动清除该指纹的嫌疑地图绑定并在下一轮重新判定（未知则等对局结束回放重新学习/手动选图）；手动选图违规只报 invalid。`TerrainStore` 读取 `minimum_m/maximum_m`。
+- **HUD 防线**：`AglFeedReader.ParseSample` 拒收负/越界 terrainAgl（以及空 mapId、越界 elevation）；`EffectiveAglResolver` 不接受负/越界 radio/terrain（回退真实雷达/地形或 Missing）；`EffectiveRadioAltM` 与 `PullUpShouldAlert` 不放行负值。
+- **验证**：selftest **923 PASS / 0 FAIL**（新增负 AGL 拒绝测试）；C# MapSignatureStore 单测 10/10（共享 info 下 spain/afghan/vietnam 均按跑道正确选图、碰撞安全、invalidate）；OfflineMap 端到端合成 8111 测试 A/B/C 通过（spain→valid AGL 1502.8 m；air_afghan H=500→negative AGL 被拒并清绑定→下一轮 unknown；H=30000→valid 27152.3 m）；`wt-hud-test` 新二进制已部署，OfflineMap 已重启（PID 33724）；运行中的 HUD 旧映像保留到下次启动（旧 HUD 收到 valid:false 也会回退真实雷达/Missing）。
+
+### 默认值修订（post-rc.4）：低油量 / 下降率告警 / 光标洞 / 座舱隐藏
+
+- 依据实机体验，把四个全局默认值改为：**`bingoFuelSeconds 180 → 60`**、**`sinkRateMs 40 → 200`**、**`cursorHoleHalfPx 16 → 8`**、**`hideInCockpit false → true`**。
+- 代码：`HudConfig` 属性初始值更新（影响新安装/重置默认）；`HudControlBus.ApplyRevisedDefaults` 在加载/迁移旧 `hud-bus.json` 时更新这四项的 `default`；**值仍等于旧默认的未改用户自动采用新默认，已自定义的值保留**（实测：旧默认全部采用新值；`sink_rate_ms` 自定义 500 时保持 500、default 更新为 200）。
+- 当前 `wt-hud-test\data`：四项的值与 `default` 均为新默认；`hud-config.json` 同步；旧 `hud-config` 里被改过的值不再回写覆盖 bus。
+- 帮助/文档：`help-desc-default.json` / `help-desc.json`（下降率“默认 200”、BINGO 默认 60、光标洞默认 8 px、座舱隐藏默认开启）；README 配置表；FFR README 的 bingo 180→60；英文 README 的 default 40→200。
+- 验证：`selftest` 922 PASS；迁移测试通过。**注意：已发布的 rc.4 Release 资产仍带旧默认值**（tag/资产未重切）；本改动进入后续构建/下一版。
+
+# WtHud 1.0.0-rc.4（Pre-release，2026-12-23）
+
+1.0.0 的第四个预发布版，在 rc.3 基础上汇总了 post-rc.3 的改动：**POI 方向指示器**（布局1/布局2/FFR-31MR/D）、**雪风 FFR-31MR/D 更名与样式调整**（POI 走主题 token、IAS/ALT 透明底、Mach/RALT、HDG、燃油表对称）、**可选离线地形伴生程序 OfflineMap + TerrainKit 首次向导 + 增量 MFD「地形地图」选择菜单**（指纹学习自动选图，修复“晚一局”）、**布局1 敌方机场/滚转指针+读数/RETURN 居中/经典字体基准**、**hudFps 与视角开关**，以及编辑器裸名显示、MCP 插件 rc.4。
+
+- 版本：`1.0.0-rc.4`（tag `v1.0.0-rc.4`；Pre-release，不覆盖 stable 更新通道）。
+- 主要新增：见 `RELEASE_NOTES_v1.0.0-rc.4.md`。
+- npm：`@wthud/dsh-mcp@1.0.0-rc.4` **已发布到 npm**（`next` → rc.4，`latest` 仍为 rc.2；registry tarball SHA-256 与 Release 附件 tgz 一致 `99A15F08…3D2DE43`）；Release 附件仍保留 tgz 作离线兜底。
+- 以下 post-rc.3 条目均为本版内容；rc.3 条目保留作历史。
+
+### 补充：布局1 滚转刻度显示坡度数字（showReadout 0→1）
+
+- 布局1 `bankScale.parameters` 的 `showReadout` 由 0 改为 **1**（官方 style + test `data` + `data/configs/styles/布局1`）：三角指针内显示坡度绝对值（如 `24`），下方显示正负号（`+` 正常 / `-` 倒飞）；字号/位置沿用旧 0.7.4 经典 `AddBankScale` 的比例（数值 `0.78×`，符号 `1.05×`，位于三角内部）。
+- `EngineBankScaleFeature` 的 `value` / `sign` 单元原本就实现了，无需改代码；只是样式参数关着。此前只开 `showPointer` 时只有三角没有数字；现在两者都开。
+- 验证：720 `est` 预览（bank=24°，`WT_PREVIEW_POI_BEARING=12`）`prims=104`，三角内可见 `24` 与 `+`：`wt8111-research/layout1-poi/poi-12-bankreadout.png`；HUD 已重启（layout1）。
+### 修复：布局1 滚转刻度三角（bank pointer）不显示
+
+- **原因**：不是代码渲染丢了，而是官方 `configs/styles/布局1/hud-modules.hudmodules` 里 `bankScale.parameters` 写着 `"showPointer": 0, "showReadout": 0`，把三角指针（以及倾角数字/正负号）关掉了；`EngineBankScaleFeature` 一直支持 `showPointer`。1.0 重写时沿用了 0；旧 0.7.4 的 `AddBankScale` 默认是 `showPointer=1`/`showReadout=1`，所以看起来像“三角不见了”。
+- **修复**：布局1（官方 style + test 数据 `data` + `data/configs/styles/布局1`）把 `bankScale.showPointer` 改回 **1**；琥珀色三角指针随坡度沿弧线移动（预览 bank=24° 时在右上方 24° 处）。`showReadout` 仍为 0（不显示数字）；需要数字/正负号可再改 1。
+- **验证**：720 `est` 预览 `WT_PREVIEW_POI_BEARING=12`：`prims=102`，三角指针可见（`wt8111-research/layout1-poi/poi-12-bankptr.png`）；其它姿态元素（俯仰梯/地平线/坡度弧/刻度/标签/FPM/AHRS EST）均正常；未改代码/遥测字段。HUD 已重启（layout1）。
+### 修复：布局1 敌方机场（navEnemy）文字/告警框消失
+
+- **原因**：1.0 引擎导航 `EngineNavigationFeature` 只保留了敌方机场的“行占位”（`EnemyLinePresent`，用于让下面的 navUnits 行距正确），**从未真正输出 `opt.NavEnemy` 文本**；旧版 `HudGeometry.AddNavEnemy` 的绘制只在 legacy 路径。布局1的 navFriendly/navUnits/edgeReturn 都迁移了，`navEnemy` 漏了；日志里 `enemy='AF! ↗ 85.8km'` 一直有值，但 HUD 不画。布局2的 target 导航不走这个 feature，不受影响。
+- **修复**：`EngineNavigationFeature` 新增 `EnemyText` / `EnemyAirfieldAlert` / `WarnColor`，按旧经典 `AddNavEnemy` 输出：
+  - 普通状态：琥珀色 `WarnColor` 左对齐文字（`0.55*px*NavScale` 字号、0.9 alpha），紧跟在 friendly 下一行（+1.55°），`moduleId/source=navEnemy`；
+  - `EnemyAirfieldAlert` 告警：琥珀色闪烁（`NowTicks/300 % 2`）的居中文字 + `Box`（字号 `0.95×`、`lineWidth=0.045*px`，框宽/高沿用旧 `BoxWidthDeg` 公式），闪烁隐藏相位只保留行占位；
+  - 无论是否显示敌方文字，都保留 1.55° 行距；`show_nav` 门控与旧逻辑一致（`showNav ? opt.NavEnemy : ""`）。
+- **接线**：`HudProjectRenderer` 的 nav 分支传 `EnemyText`、`EnemyAirfieldAlert=opt.EnemyAirfieldAlert`、`WarnColor=opt.WarnColor`。
+- **验证**：`selftest` 919 → **921 PASS**（新增：普通敌方机场文字在 friendly 下一行、左对齐、source=navEnemy、navUnits 行距；告警框+文字居中、闪烁隐藏相位不输出 enemy 单元）；720 `warnings` 预览 `prims=122`，右下出现 `AF! ↗ 9.8km` 琥珀色文字（`wt8111-research/layout1-poi/enemy-after.png`）；HUD 已重启（PID 42824，layout1）。无遥测字段/其它布局改动。
+### 雪风 FFR-31MR/D：Mach / RALT 移到 IAS / ALT 内侧三角标旁
+
+- 放弃“框下”方案：**Mach** `sci.speed.mach` `offsetX -26.9° → -18.0°`、`offsetY 1.0° → -0.79°`，放在 **IAS 内侧三角标（框右侧 ▶ 向左的那枚）右边紧邻**，与值框/指针同高；文字 bbox 约 x=327..376，三角标右沿 x≈318，间隙≈9px，彻底避开滚动数字（x≈270–310）与 POI 中心线。
+- **RALT** `sci.alt.ralt` `offsetX 27.9° → 16.5°`、`offsetY 1.0° → -0.79°`，放在 **ALT 内侧三角标（框左侧 ▶ 向右的那枚）左边紧邻**，与值框/指针同高；`RALT 760` / `RALT --`，`fontScale 0.95`、Bold、accent 青蓝 `#E68FC6E8`、sinkrate 告警红；bbox 约 x=840..936，三角标左沿 x≈953，间隙≈17px。
+- 预览：`ffr31-inline-poi-12.png`（POI 12°、`WT_PREVIEW_RALT=760`，`prims=893`）、裁切 `ffr31-inline-ias-crop.png` / `ffr31-inline-alt-crop.png` / `ffr31-inline-row.png`；`preview.png` 更新；67 static units；布局1/2 不受影响。
+
+### 雪风 FFR-31MR/D：右侧燃油环表左移/上移，与左侧构型指示器对称
+
+- `sci.fuel` 全部 12 个 units 的 placement 统一平移：中心 `(25.8125°, 16.5°)` → **`(23.45°, 15.6°)`**（Δx=-2.3625°、Δy=-0.9°，约 -37px / -14px @1280×720）；内部相对布局（外环 3.3° / 内环 2.2° / 背景 4.05° / 文字 / 黄色三角 / FUEL kg 标题）不变。
+- 以 1280×720 预览实测：左侧 `sci.config` 构型指示器视觉包围盒 x=177..356、y=525..645，中心 **(266.5, 585)**；燃油表移位后 bbox x=949..1078、y=527..642，中心 **(1013.5, 584.5)** — 关于 x=640 镜像（目标 1013.5），垂直中心差 0.5px，达到对称。
+- 预览 `ffr31-fuelalign-12.png`；`preview.png` 更新；`prims` 仍 892、66 static units；布局1/2 不受影响。
+
+### 雪风 FFR-31MR/D：HDG 标签移到方向三角标正下方
+
+- `sci.heading.caption` placement `offsetY` 从 `-12.0°` 改为 `-17.4°`（`offsetX=0`、`align=center` 不变），现在紧贴顶部半环航向的三角标（`sci.heading.marker`，offsetY -19.0°）下面一点，不再悬在屏幕中心；`hasHeading` 显隐规则不变（无航向/航迹时一起隐藏）。
+- 预览 `ffr31-hdg-poi-12.png` / 裁切 `ffr31-hdg-crop.png` 确认间距（三角标下沿到 HDG 上沿约 0.8°，不碰刻度）；`preview.png` 更新；其余元素不动。
+
+### 雪风 FFR-31MR/D：IAS 值框下方新增 Mach 读数
+
+- `sci.speed` 新增 Text unit `sci.speed.mach`：`textExpression = "M " + fmt(mach, 2)` → `M 0.87`；placement `offsetX=-25.0°`、`offsetY=1.0°`（IAS 框正下方一点点，居中对齐）；`fontScale=0.95`、`fontWeight=Bold`；`colorExpression` 平时 `#E68FC6E8`（雪风 accent 青蓝），`show_alert_overspeed && alert_overspeed` 时红色 `#FFFF3B3B`。随 `sci.speed` 模块显隐（speed 关闭时一起隐藏）。
+- 65 → **66 static units**；预览 `prims` 891 → **892**（POI 50° 时 893）；`wt8111-research/layout1-poi/ffr31-mach-poi-{12,0}.png` + 裁切 `ffr31-mach-crop.png`（确认 `M 0.87` 在 IAS 框正下方、不压框/刻度）；`preview.png` 更新。
+
+### 雪风 FFR-31MR/D：IAS/ALT 值框去掉黑色底板（透明底）
+
+- `FFR-31MR-D/hud-modules.hudmodules` 的 `sci.speed` / `sci.alt` 移除 `sci.speed.fill` / `sci.alt.fill`（原为 `#EE12161A` 的 `Box` 深色底板）；只保留 `frame` 描边、`value`、`pointer`、`accent`、`caption`。值框内直接透出场景背景（透明底），告警描边/数字仍照常。
+- 预览 `prims` 893 → **891**（少 2 个 Box；50° POI 箭头时 892）；`wt8111-research/layout1-poi/ffr31-transparent-poi-{12,0,50}.png`；`configs/styles/FFR-31MR-D/preview.png` 更新。
+- 计数：12 placements / 12 modules / 67 static units（原 67）；布局1/2 不受影响。
+
+### 雪风布局改名 FFR-31MR/D + 加入 POI 方向指示器（颜色走雪风主题 token）
+
+- **改名**：`FFR-41MR` → **`FFR-31MR/D`**（经核实该 HUD 对应 FFR-31MR/D，而非 FFR-41MR）。风格目录 `configs/styles/FFR-41MR/` → `configs/styles/FFR-31MR-D/`；`hud-layout` 的 `name=FFR-31MR/D`、`viewId=ffr-31mr`；编辑器官方项/新建项目/`--apply-style FFR-31MR-D`、README/文档/风格 README、封面（重新生成 `ffr-31mr-d-xuefeng-cover*.png/jpg`，旧 `ffr-41-*` 删除）同步改名。
+  - **兼容旧数据**：`--apply-style FFR-41MR` 与编辑器旧 `style:FFR-41MR` 标签、旧项目 `viewId: ffr-41mr`、旧 MFD 行 `views:["ffr-41mr"]` 都按别名归一到 `FFR-31MR/D` / `ffr-31mr`（`MfdViewContext.Normalize`、`OfficialStyleApplier`、Workspace 均已处理；test data 的 `mfd-pages.json` 与风格副本里 `views` 已更新为新 id）。
+- **雪风 POI**：`FFR-31MR-D/hud-modules.hudmodules` 新增 `poiIndicator` feature 模块（`halfHeightDeg=4.6`、`maxOffsetDeg=35.0`、`lineWidth=1.25`）；`hud-layout.hudlayout` 新增 placement（`group=middle`、`anchor=Center`、`offset 0,0`、`order=147`）→ 12 placements / 12 modules / 67 static units。
+  - **颜色走雪风主题**：`FFR-31MR-D/hud-color.hudcolor` 的 `colors` 增加 `"poi": "accent"`（accent=#8FC6E8 青蓝；改 accent 时 POI 跟随）；`HudProjectRenderer` 新增 `poiColor = theme.Colors.ContainsKey("poi") ? ResolveColor("poi", theme) : warnColor`，`HudOptions.PoiColor` 传给 `EnginePoiIndicatorFeature`。布局1/2 主题未定义 `poi`，继续回退 `warn`（琥珀），行为不变。`EnginePoiIndicatorFeature` 默认色从青蓝改为 warn 琥珀（仅直接 new 的 fallback；真实渲染由主题决定）。
+- **验证**：`selftest` 922 PASS；`WtHud.Editor.exe --apply-style FFR-31MR-D` 与旧别名 `FFR-41MR` 均成功（name=FFR-31MR/D、viewId=ffr-31mr、poi 模块+placement、`poi: accent`）；1280×720 预览 `prims=893`（12/12 模块）`wt8111-research/layout1-poi/ffr31-poi-{0,12,50,-20}.png`：POI 线采样 RGB≈(92,126,149)（accent 青蓝叠底），布局1 POI 同条件仍为琥珀 RGB≈(164,118,54)；`ffr-31mr-d-xuefeng-cover-1920.jpg` 新封面确认标题 FFR-31MR/D。
+### 首次使用流程：TerrainKit 首次只转换全部地图（明确提醒、不在对局中自动转）+ 增量 MFD「地形地图」选择菜单
+
+- **首次启动提醒转换（不再游戏内自动转）**：新增 `terrain_pool.py first-run` / `TerrainKit\first-run.cmd`（本机测试包 `wt-hud-test\terrain-kit\`）：
+  - 首次运行打印醒目提醒：已转换 X / 目标 N（默认 `air` 全部 70 张，约 2.2 GB，4096），说明**对局中不会自动转换**；交互按 Enter 开始，`--yes` 非交互开始，`--skip`/n 跳过并写 `<pool>\first-run.json`（`status=skipped|prompted|running|done|failed`，下次启动仍提醒）。
+  - 转换缺失地图（`batch.py --ids all --resume`）→ 合并可选 `fingerprint-pack.json`（只增不覆盖本地学习；当前预置 4 张已学图）→ 生成 `mfd-terrain.json` 并调用 `WtHud.exe mfdimport` 增量安装 MFD 菜单；种子 `hud-variables.json` 的 `terrain_map=auto`（已有选择不覆盖）。
+  - `OfflineMapConfig.AutoConvert` 默认由 true 改为 **false**；`offline-map.json` 的 `autoConvert/converter` 仅保留为高级手动选项，首次流程不开启。对局中缺图只报 `not cached`（feed valid:false；HUD 用真实雷达/Missing），不会在游戏里开始转换。
+- **增量 MFD 布局（随 TerrainKit 分发）**：`mfd-terrain.json` 是标准 `HudPageDocument`（官方根 ID，只追加，不改官方页）：
+  - 顶层「地形地图」→ **选择地图**（Submenu）→ 二级子页「选择地图」：`自动识别（按已学指纹）` + 每张已转换地图的 Action 列表行（超过 10 行自动分页，实测 21 图 = 1/3 页）；顶层还有只读「当前选择」（显示 `terrain_map`）与「恢复自动识别」。
+  - Action `terrain.set.<map>` 写入 `hud-variables.json` 的 `terrain_map`；`OfflineMap` 新增 `MfdSelection` 读取它：变量存在时作为手动选择（`source=mfd-menu`，立即绑定该图指纹）；`auto` 回指纹自动；`--map` 仍最高优先。Ctrl+Alt+M 同时写 `offline-map.json` 与 `terrain_map`，热键与菜单同步。
+  - **MFD 合并修复**：`MfdDocumentService.BuildMerged` 原先只合并 controls/pages/items，**不合并 bindings/actions**，增量菜单的 Action/ReadOnly 行会丢；现追加合并 `bindings/actions`（按 key 只增不覆盖已有）与 `remarks`。
+  - 新增 CLI `WtHud.exe mfdimport <mfd.json> [dataDir]`（调用 `MfdDocumentService.Import`，自动备份 `backup-mfd-*`）；`mfdpreview` 新增 `terrain` / `terrainselect` 视图用于 QA。
+- **验证**：`selftest` 921 → **922 PASS**（新增：增量 MFD 合并后 binding/action 保留、Action 设置 `terrain_map=air_falklands`、只读「当前选择」反映新值）；`mfdpreview terrain` / `terrainselect` 渲染图确认两页（顶部 选择地图/当前选择/恢复自动识别；二级 1/3 页列表）；临时数据 `first-run` 非交互提示（exit 2、state=prompted）与 `--yes` 单图转换+MFD 安装通过；隔离 stub API 下 OfflineMap：`terrain_map=air_falklands` → `source=mfd-menu` valid、改 `auto` → `learned-signature` valid、缺图（air_pyrenees）→ `valid:false` 且不启动转换。真实数据 `first-run --yes` 完成：**69 / 70 张**（约 2.09 GiB；`arcade_phiphi_crater` 转换器拒绝 `render_mesh fallback failed: LandMesh texIndicesOfs is 0`，其余 69 张继续完成菜单安装；`first-run.json` = `partial`, `failedIds`）；真实 MFD 安装成功（42 页 / 70 条 action / 69 图，选择子页 7 页）；`mfdpreview terrain`、`terrainselect` 实图确认（`wt8111-research/layout1-poi/mfd-terrain-*.png`）；TerrainKit 本机包已带 **Python 运行时**（约 277 MB，含 NumPy/Pillow/zstandard），`first-run.cmd` 用随包 python 跑通（`--skip` 与单图转换+MFD 安装测试）。
+- 文件：`MfdDocumentService.cs`、`Program.cs`（mfdimport/mfdpreview/self-test）、`Program.SelfTest.cs`、`tools/offline-map/{MapPooling.cs,MapSession.cs,MfdSelection.cs,Program.cs,README.md}`、`tools/terrain-pool/{terrain_pool.py,README.md,kit/*}`；TerrainKit 本机包 `wt-hud-test\terrain-kit`（converter/pyooz/catalog + 启动脚本 + 说明 + fingerprint-pack；不含 `.data`）。
+### 修复：自动选图晚一局 → 全图雷达高度错（改用实时指纹学习；temp replay 不再用于选图）
+
+- **根因（实测对局回放时间线确认）**：`%TEMP%\__temp<aces pid>.wrpl` 虽在开局创建，但头部 `levels/<map>.bin` 到**对局结束**才更新为刚打完的地图。旧实现直接拿它当“当前地图”，于是每个对局都用了**上一局的地图**：21:50–21:57 实际 air_kamchatka 却用 air_mysterious_valley、21:58–22:02 实际 air_vietnam 却用 air_kamchatka、22:03–22:08 实际 air_afghan 却用 air_vietnam、22:09–22:14 实际 air_grand_canyon 却用 air_afghan、22:16–22:21 实际 air_falklands 却用 air_grand_canyon → 所有图的 `terrainAgl`/雷达高度都错。**不是地形栅格或坐标映射错了**；air_afghan 的映射仍有效。
+- **新自动选图**：用 8111 的 `/map_info.json`（map_min/max、grid_size/zero/steps、map_generation、hud_type）+ `/map_obj.json`（airfield 起终点、bombing_point 布局）生成指纹；`<terrain>\map-signatures.json` 保存 `指纹 → mapId`。
+  - **学习**：对局结束时临时回放头变为刚结束的真实地图 id → 把本局观察到的指纹绑定到它（之后同图自动）；手动选图（`offline-map.json map` / Ctrl+Alt+M）也会立即绑定并写盘；`--map` 强制时不写盘。
+  - **未知指纹**：feed 写 `valid:false`（`terrain-status.json` source=unknown；HUD 退回真实雷达或 Missing），**绝不再用上一局地图**。首次遇到某图：可按 Ctrl+Alt+M 立刻选当前图；或打完这局自动学会，下一局自动。
+  - 临时回放现在**只**用于“对局结束后打标签学习”，不参与当前对局选图。新增 `src` ... 实际文件：`MapSignatures.cs`（`MapFingerprint`/`MapSignatureStore`）、`MapSession.cs`（选图/学习/转换/热键，从 Program.cs 拆出）；`Program.cs` 写 `terrain-status.json`、`--list` 显示已学指纹数/上一局结束地图；`--once` 同一套；`WTHUD_TEMP_REPLAY_FILE` 仅测试用。
+- **验证**：隔离 stub API + 临时地形池实测：① 未知指纹 → `valid:false`、`mapId:""`、无错图；② 改 `offline-map.json map=air_falklands` → 自动绑定指纹、`valid:true`、写 signatures；③ 改回 auto → `source=learned-signature`、`valid:true`；④ 模拟对局结束（临时回放头 air_pyrenees → air_falklands）→ 日志 `learned map signature -> air_falklands`，随即自动加载 air_falklands、`valid:true`。测试产生的假指纹已从正式 `terrain` 清除（当前正式库 0 条，需真实对局重新学习）。`selftest`/WtHud 本体未改（919 PASS）。
+- **注意**：之前 6 张图的指纹没有历史记录可迁移，第一次更新后每张图需要你按一次 Ctrl+Alt+M（立刻生效）或打完一局让它自动学；学会后自动。地图栅格/池/按需转换不变（21 张 / 648 MiB）。新 OfflineMap hash 199DAA0DD61B33046EB02F149E792C57606AD0E526E4A8E0BDF3BF93D6606F95。
+### 地图池：多图离线地形池 + 自动选图 + 按需转换 + 手动兜底（A/B/D）
+
+- **A 本地静态池**：`tools/terrain-pool/terrain_pool.py` 编排本机 wrpl-acmi converter（`batch.py --ids`），把 20 张现代空战图 `air_*` 转进 `<data>\terrain\maps\<id>`（4096；`air_africa_desert` 原生 2048），另加 `arcade_alps` → 测试机共 **21 张 / ~648 MiB**；`status`/`convert`/`detect` 三个命令、`pool.json` 索引、可 `--ids all|air|逗号列表`、`--resolution`；不把 `.data` 放仓库/发布包。
+- **自动选图（关键）**：8111 `/map_info.json` 不提供地图 id；改从 War Thunder 战斗中的 `%TEMP%\__temp<aces pid>.wrpl` 头部 `levels/<id>.bin` 读取（与保存的 `.wrpl` 回放同一标记）。`WtHud.OfflineMap` 默认 `map=auto`，每 250ms 检查、换图自动重载栅格；**不再有多图报错，也不会拿单张/上一张图乱算**：无对局/未缓存/转换中写 `valid:false`，HUD 走真实雷达或 Missing。实测自动在 `air_afghan` → `air_ladoga` → `air_mysterious_valley` 间正确切换。
+- **B 按需转换**：`data\offline-map.json` 的 `autoConvert/converter/converterArgs/converterTimeoutSec`；自动识别到未缓存地图时后台执行转换命令（占位符 `{map} {pool} {terrain} {data} {game}`），期间 feed `valid:false`，完成后自动加载。测试：删掉池里的 `air_afghan` 后重启，1 秒内自动重转并恢复 `mapId=air_afghan`、`valid:true`。不配转换器时只报 not cached，不乱转。
+- **D 手动兜底**：`offline-map.json` `"map":"auto"` 或显式 id，运行中改文件即时生效（实测 `air_pyrenees` 手动覆盖 → 改回 auto 自动回到 `air_mysterious_valley`）；游戏内 **Ctrl+Alt+M** 循环 `auto → 缓存图（按 id）→ auto` 并写回配置（实测 `auto → air_afghan`）；`--map <id|auto>` / `WTHUD_TERRAIN_MAP` 固定进程地图并忽略配置/热键；`--list` 列出池与实时识别图。
+- **文件**：新增 `tools/offline-map/MapPooling.cs`（`OfflineMapConfig`、`MapLocator`、`MapConverter`、`HotkeyWatcher`）；重写 `tools/offline-map/Program.cs`（`MapSession` 选图/加载/自动转换/热键、`TerrainPool`）；新增 `tools/terrain-pool/{terrain_pool.py,README.md,terrain-pool.example.json}`；`tools/offline-map/README.md` 更新 A/B/D 与配置；`selftest`/WtHud 本体/MCP 无变化（919 PASS / 41/41）。
+- **验证与边界**：测试机 21 图池 `--list` 正常；自动选图、手动配置、热键、按需转换均已实测；`terrainMapId` 来自 `agl-feed.json` mapId；仍只有 `air_afghan` 用真实雷达高度校准过，其余 20 张沿用同一映射公式（待逐张校准）；转换器环境在本机 `wt-hud-test\tools\terrain-converter\`（AGPL 第三方，不进 WtHud 发布包）；`air_afghan.bak` 测试残留已清理。
+### 性能：可调 HUD 刷新率 `hudFps` + 瞄准动画降频（90→60 Hz）
+
+- **实测（`WtHud.exe overlay --perf`，布局1，3840×2160，F-35 战斗中）**：`build ≈ 7.4–7.7 ms`、`draw ≈ 0.6–0.7 ms`、`present ≈ 0.1–0.26 ms`、`loop ≈ 25–34 ms`、`fps ≈ 30–39`（含瞄准过渡 60 Hz）。**CPU 的 HUD 重建（build）是主要耗时**；D2D 绘制/提交本身很小（DWM 最终合成 GPU 开销不在这几个数里）。
+- **新增 `hudFps`**（10–60，默认 30）：HUD 循环普通状态按此上限；`HudFrameBudget(cfg, aimAnimating)` 统一计算；瞄准布局 0.28 s 过渡动画从 90 Hz 降到至少 60 Hz（上限仍 90），减少按住右键/按 Z 时的重建与合成压力。设为 20–24 可把 build CPU 降到约 2/3–4/5；低于 60 不影响瞄准动画平滑（仍 60 Hz）。
+- **MFD**：显示 → 显示参数 新增 `HUD 刷新率`（`row.hudFps`，步进 5 fps，10–60）；L10n 中英文；`mfd-catalog.json` 重新生成 234 entries；`HudConfig.HudFps` 默认 30，旧配置缺省即 30。
+- **测试**：`selftest` 918 → **919 PASS**（hudFps 默认 30、20→1/20、aim 20→1/60、60→1/60、下限 10）；`mcp-smoke` 41/41；实机 perf 日志见 `wt-hud-test/data/wthud-overlay.log`（当前 overlay 以 `--perf` 运行）。
+- 后续可选：若降到 20 fps 仍在 2K 掉帧，优先怀疑 DWM 全屏透明合成/GPU 或其它覆盖层；可再做 `hudRenderScale`（降低覆盖层内部分辨率）或裁剪覆盖层区域。
+### 修复：布局1 RETURN（返回战区）文字错位
+
+- **根因**：`EngineNavigationFeature.Text()` 把文本对齐硬编码为 `"left"`，忽略了调用方传入的 `align`；`edgeReturn` 的 `RETURN ↗` 按居中盒子排版（盒子中心 = HUD 中心），文字却从中心开始左对齐绘制，所以整体向右偏了约半个标签宽。
+- **修复**：`Text()` 改用传入的 `align`；`RETURN` 文本现在 `align=center`，与居中盒子同一中心；navFriendly/navUnits 仍为 left 不变。影响布局1（及任何启用经典 `edgeReturn` 的经典布局）；布局2 的 target 导航不经过该 helper，不受影响。
+- **验证**：`selftest` 917 → **918 PASS**（新增：`engine.nav.edge.text` align=center 且与 `edge.box` 同位置/同 Y）；720 `warnings` 预览 RETURN ↑ 居中在框内，截图 `wt8111-research/layout1-poi/return-after.png`；其余布局/字段不变。
+### 布局2 同步：POI 方向指示器
+
+- 把 `poiIndicator`（与布局1同一个 `EnginePoiIndicatorFeature`、同一组默认参数 `halfHeightDeg=5.5 / maxOffsetDeg=35 / lineWidth=1.3`）加入官方 `configs/styles/布局2` 与 test 数据 `configs/styles/布局2`：模块 32→**33**、placements 32→**33**，placement `middle.center` order 0 enabled；README 更新（“包含”列表 + 33/33）。
+- 布局2 的 `uiScale: 0.65` 下按同一 HUD 度坐标缩放；竖线颜色同样用主题 `warnColor`（琥珀）；`WT_PREVIEW_POI_BEARING=12` 预览通过（project=33/33，竖线在中心右侧 12° 位置，线长/粗细随 uiScale 同比缩小），截图 `wt8111-research/layout1-poi/layout2-poi-12.png`。
+- 不改布局2其它元素/动画/颜色；未新增遥测字段（仍 210/9 组）；`selftest` 917 PASS 不变；`mcp-smoke` 41/41 不变。
+### 新增：布局1 POI 方向指示器（激活 POI 时显示的方位竖线）
+
+- **新布局1模块 `poiIndicator`**（feature：`EnginePoiIndicatorFeature`）：POI 激活时在 HUD 中心区域画一条竖线，横向偏移 = POI 相对机头的方位角（度，+右 / -左）；**竖线在正中间 = 机头对准 POI**；没有 POI 时不显示。默认 `halfHeightDeg=5.5`（上下总长 11°）、`maxOffsetDeg=35`、`lineWidth=1.3`，可在布局1的 `hud-modules.hudmodules` 的 `poiIndicator.parameters` 调整；超出 ±35° 时贴边并在上方画一个小箭头指示方向；颜色暂用 `warnColor`（琥珀）以区别于绿色俯仰梯。
+- **方位计算**：新增 `Program.PoiRelativeBearingDeg(selfX,selfY,poiX,poiY,heading,mapSpanX,mapSpanY)`；用 `/map_obj.json` 自机 x/y 与 `point_of_interest` x/y（x 东、y 南）乘以 `MapData.MapSizeM` 还原比例，`atan2(east, north) - heading` 归一化到 (-180,180]；`HudOptions.PoiRelBearingDeg` 每帧由主循环填充（无 POI/无自机/无航向为 null），与 `poiX/poiY/poiValid` 同源，不新增 8111 字段、不读敌方信息。
+- **布局1风格**：`configs/styles/布局1/hud-modules.hudmodules` 加 `poiIndicator` 模块（18 个模块）、`hud-layout.hudlayout` 加 `poiIndicator` placement（middle.center，order 0，共 18 placements）；当前 `wt-hud-test/data` 布局1 同步；README 元素清单更新。`WT_PREVIEW_POI_BEARING=0|12|-18` 可在预览注入样例方位（默认无 → 不显示）。
+- **测试**：`selftest` 915 → **917 PASS**（POI 北/东/南/西/航向相对方位/同点 null/非方形地图比例；指示器 0°居中、12°右移、50°钳制 35°+箭头、无 POI 隐藏）；720 预览 0/12/-18/50 通过（project=18/18）；`mcp-smoke` 41/41 不变；无新遥测字段（仍 210/9 组）。
+### 新增：新版本游戏自定义视角开关 + 俯仰梯坡度耦合 auto 改视角判定
+
+- **auto 坡度耦合改为按视角判定**：`RollCouplingFor(cfg, CurrentView)` 取代原来的“地图无其它飞机标记→全真”的模式判定。`auto` = 当前在**座舱或机头**视角 → 1.0（俯仰梯随坡度滚转），第三人称/导引头/吊舱 → 0.0；`on` 仍为全开、`off` 仍为全关；旧的手动系数配置仍兼容。每帧随视角切换立即生效（`cal.RollCoupling` 刷新）；启动/换视角/预览同源逻辑。`docs/est-mode.md`、README 已更新说明。
+- **新配置开关（仿 `podViewEnabled` 的视角开关，全局）**：
+  - `viewThirdEnabled` / `viewCockpitEnabled` / `viewNoseEnabled`（默认全开）：控制 WtHud 的 V 键视角循环、直键和自动回退是否包含第三人称/座舱/机头。全开时保持旧序列 第三人称 → 座舱 → 机头；关掉某个后 V 自动跳过；全关兜底保留第三人称；`JumpThird`/`ApplyPodTps` 等直键同样尊重第三人称开关。
+  - `hideInThird`（默认关）：第三人称隐藏 HUD；`HidesHud` 新增第三人称分支，座舱/机头仍各看 `hideInCockpit`/`hideInNose`，吊舱/导引头始终隐藏。
+  - MFD「显示 → 吊舱 / 导引头 / 视角」与「显示开关」子页新增对应行；`L10n` 中英文标签；`mfd-catalog.json` 重新生成（233 entries）；新行追加在显示页末尾以保持既有动态子页行号（layoutTune id 不变）。
+  - 关闭/切换视图导致当前视角不再合法时 `Normalize` 会按允许序列切到下一允许视角并提示（优先回第三人称，第三人称也关掉时按顺序取可用的）。
+- **测试**：`selftest` 910 → **915 PASS**（auto 耦合按视角；V 循环跳过座舱/机头/第三人称；全关兜底；第三人称直键禁用；`hideInThird`；旧序列兼容）；`mfd-catalog` 233 entries；`mfd tree`/官方 MFD 结构测试通过。
+### 修复：布局1经典字体基准 + 瞄准布局全元素动画（不改 DPI）
+
+- **字体（PULL UP 等）**：布局1 1.0 引擎图元把旧经典的 `0.72*px` 字号直接塞进 `fontScale`，而展示层基数是 `theme.FontSize × DPI 缩放`，导致 PULL UP / SINK RATE / STALL / REDUCE SPEED / 数据块 / 机场距离 / 带子数字等整体偏大 1/0.72≈1.39×，与旧版经典布局1不一致。现统一为**先按主题字号定基准（保留旧经典 0.72/0.55 等相对系数），再走 DPI 缩放**：`EngineStatusFeature` / `EngineAlertFeature` / `EngineLegacyTapeFeature` 的 `fontScale = fontPx/px`；`EngineDataBlockFeature = 0.72×DataBlockScale`；`EngineNavigationFeature` 同 `/px`；`EngineAttitudeFeature` 经典俯仰梯标签、`EngineBankScaleFeature` 弧刻度标签/读数/正负号改回经典比例；PULL UP/SINK RATE 文本现在与盒子/旧经典大小一致（4K 下 em ≈ 0.72×theme×DPI，即 34.5px 而非 48px）。覆盖层 DPI 逻辑保持原样（`dpiScale=1.000`）。
+- **瞄准布局动画（Z / 右键）**：旧经典 `HudGeometry` 的 `aimOffsetDeg` / `aimDropDeg` / `aimRadiusDeg` / `aimCenterUpDeg` 在 1.0 引擎 features 中缺失，只有数据块与机场距离（nav）已有 `Blend`。现补齐：
+  - 速度带/高度带：水平偏移 12° → 19°（平滑 blend）；
+  - 航向带：上移 12.5° → 19.5°；
+  - 俯仰梯 + 独立地平线：下压 0 → 5°（`aimDropDeg`），机头基准 `noseRef` 保持不动；
+  - 滚转刻度：半径 8.6° → 17.2°，上移 0 → 0.5°；
+  - STALL / REDUCE SPEED 告警盒跟随带子外移 12° → 19°；
+  - 数据块 / 底部状态 / 通知 / 机场距离沿用已存在的 +2° 下移；FPM 与机头基准按旧经典保持不动。
+  - 动画走既有 `opt.ZoomBlend` 0.28 s 平滑，不新增配置项；布局1模块 `parameters` 为空时用 `HudAnimationModuleCatalog` 默认值，和旧版一致。
+- **测试**：`selftest` 907 → **910 PASS**（PULL UP/SINK RATE 字号 0.72 基准；tapes 12→19°；bank radius 8.6→17.2° + lift 0.5°）；预览 720/4K：est/aim/warnings 对比一致；实机 4K：`dpiScale=1.000`，PULL UP 字体与旧经典一致，Z 切换时 tapes/heading/ladder/bank/STALL 全部执行动画，`errors=0`。
+- 截图：`wt8111-research/layout1-dpi/fix-est-4k.png`、`fix-aim-4k.png`（修复后实机）；`layout1-fixed/{est,aim,warnings}-1280.png`（预览）。
+### 高度告警数据流收敛为单一“有效 AGL”变量（post-rc.3）
+
+- **单一变量**：`TelemetrySnapshot.EffectiveAglM` + `AglSource`，每帧由 `EffectiveAglResolver` 解析：真实 `radio_altitude`（按 `radarAltUnit` 换算为米）优先 → 真实雷达消失后**保持最后雷达值 400 ms** → 离线模块 `terrainAgl` → Missing；换机型或无效帧重置保持，避免旧机高度泄漏与来源台阶抖动。
+- **告警统一读取该变量**：`PULL UP` 读 `EffectiveAglM`，真实雷达与地形 AGL **同阈值**（`<1500 m`、`Vy < -10`、TTI）；`SINK RATE` 改为**下降率超过阈值即告警**（`Vy < -sinkThr`），取消 `AltM < 500` 高度门限；二者仍有 `!pullUpNow && sinkNow` 互斥与原有延迟/迟滞；日志增加 `agl`/`src`。
+- **其余消费者**：雷达高度带、`radio_alt_value`、AOA 地面判断、记录 `Ralt` 通过 `EffectiveRadioAltM` 读同一有效变量；`agl` 字段优先读 `EffectiveAglM`（合成快照回退 radio→terrain），`aglSource` 取 `AglSource`；`radioAlt` 仍为真实原始值；`agl` 已是米（真实雷达按设置换算，`radio_alt_value` 再按显示单位换算一层）。
+- **测试**：`selftest` 904 → **907 PASS**（新增：resolver 雷达优先/399→401 ms 保持边界/地形接管/换机型清零/无效帧；单一变量字段与 `EffectiveRadioAltM`；PULL UP 同阈值 + SINK RATE 高下降率无高度门限）；字段仍 **210 / 9 组**；`mcp-smoke` 41/41。
+- 文档同步：`tools/offline-map/README.md`、`docs/telemetry-fields.md`、`expression-reference.md`、`expression-catalog.json`、guide、acceptance。
+
+## Unreleased — 可选“离线地图模块”：地形 AGL 补齐雷达高度缺口
+
+- **新可选模块** `tools/offline-map/WtHud.OfflineMap.exe`（不在 `WtHud.sln` / 本体包内）：独立进程读本机 8111 + 本地转换地形栅格（wrpl-acmi 转换器），每 250ms 原子写 `<data>\agl-feed.json`（`mapId/aircraft/x/y/heightM/terrainElevationM/terrainAglM/radioAltM`）；本体不含地形解码、游戏文件读取或转换器。
+- **本体侧最小 feed 钩子**：`AglFeedReader`（2s 新鲜度，环境变量 `WTHUD_AGL_FEED` 可覆盖）；`TelemetrySnapshot.TerrainElevationM/TerrainAglM/TerrainMapId` + `WithTerrain`；新增字段 `terrainElevation` / `terrainAgl` / `agl` / `aglSource`（`map` 组 3→7 项；字段目录 206→**210** / 9 组，组名“地图、POI 与地形”）。
+- **雷达高度缺口兜底**：`EffectiveRadioAltM` 真实 `radio_altitude` 优先、否则地形 `terrainAgl`；雷达高度带、`radio_alt_value`、PULL UP TTI、AOA 地面判断、记录 `Ralt` 使用有效 AGL；`radioAlt` 保持真实原始值；无模块/feed 过期时行为不变。
+- **阿富汗 air_afghan 实测**：本机 `levels/air_afghan.bin` 单图转换 ~0.9s（4096² int16，32MB，bounds ±65536）；映射 `col=x·W−0.5,row=y·H−0.5`（无翻转、零基准偏移）。`mig_23ml`（有 radio_altitude）213 帧（含 667m AGL 俯冲）对比：地形 vs `H−radio_altitude` 均值≈0m、标准差≈1.8m、最大 10–12m；`f_16c_block_52_aesa`（无 radio_altitude）模块实时输出 terrainAgl 2–12m（低空/着陆）并由 `AglFeedReader` 正常读取。
+- **fixture**：`full.terrain.json`（`terrainElevationM=1606.7`, `terrainAglM=3153.3`, `mapId=air_afghan`；样例，非实时）；`full` 带 radio_altitude 所以 `aglSource=radio`；`modern`/`default` 无地形样例 → Missing。`WtHud.exe preview` / MCP `eval_expression` 可读。
+- **文档/测试**：新增 `tools/offline-map/README.md`；`docs/telemetry-fields.md` / `expression-reference.md` / `expression-catalog.json`（210 字段） / `mcp.md` / `guide.md` / fixtures README 更新；`selftest` 900 → **904 PASS**（terrain 字段、radio 优先/无地形 Missing、EffectiveRadioAltM 兜底、feed 解析）；`mcp-smoke` 39→**41/41 PASS**；实时验证：模块连续运行、feed 更新、`AglFeedReader` 读取最新值（age 0.24s，terrainAgl 10.4m，F-16C）。
+- **限制**：仅 air_afghan 已实测坐标/基准；其他地图需逐图验证（`local_bounds` 不同/非方形/基准未知）；地形不含树冠/建筑/障碍物，是估算不是雷达高度计；`agl` 字段雷达优先值为原始值（`radio_alt_value` 仍按雷达单位设置换算）；地图选择目前手动/唯一缓存自动；转换器与 `.data` 不随包分发。
+
+## Unreleased — 地图 POI 坐标字段：`poiX` / `poiY` / `poiValid`
+
+- **新字段（工作台/表达式/字段对照表自动可见）**：`poiX`、`poiY`、`poiValid`，来自 `/map_obj.json` 的 `type=="point_of_interest"`（当前 POI / CCRP / GNSS 瞄准点）。分组新增 `map`「地图与 POI」（3 项）；字段目录 203 → **206 个变量名 / 9 组**。
+  - `poiX` / `poiY`：0..1 归一化地图坐标（x 向东、y 向南，与自机/机场同一坐标系）；单位 `0..1`；无 POI 时 Missing；说明注明 8111 只给当前 POI、无高度。
+  - `poiValid`：是否存在 `point_of_interest`；false 时 `poiX/poiY` Missing。
+  - 识别只按 `type`，不按 `color`（POI 的 `color` 是红色 `#fa0C00`，与敌机/bombing_point 同系）；`bombing_point`、敌机等继续忽略。
+- **解析/数据层**：新增 `WtHud.Core/Telemetry/PoiMarkers.cs`（`TryRead` / `TryParseMapObj` / `TryParseObject`）；`MapData.PointOfInterest` 白名单解析并随 `map_obj` 更新（空 body / 无 POI 时清空，避免旧 POI 残留）；`TelemetrySnapshot.PoiX/PoiY` + `WithPoi(...)`；`Program` 实时循环在 heading fallback 后把 `mapData.PointOfInterest` 附到快照；`WithHeading/WithNy/WithTas` 保留 POI。MCP `eval_expression` 与预览共用。
+- **Fixture**：新增 `configs/telemetry-fixtures/full.poi.json`（2026-12-22 19:20 实机捕获的 `point_of_interest` 原始对象：`x=0.540877, y=0.5965`）；`full` 有样例 POI，`modern`/`default` 没有 → `poiValid=false`、`poiX/poiY=Missing`；新增 `configs/telemetry-fixtures/README.md`。`WtHud.exe preview` / MCP `render_preview` / `eval_expression` 都会读可选 `{fixture}.poi.json`。
+- **工具/文档**：`get_catalog` 206 fields / 206 `fieldReference` / 9 `fieldGroups`；`get_guide §5` 增加 POI 字段/用法/限制；`docs/telemetry-fields.md`、`docs/expression-reference.md`、`docs/expression-catalog.json`、`docs/mcp.md` 同步；`scripts/mcp-smoke.py` 增 3 项（`fieldReference` 含 `poiX`、`eval_expression` full 有值 / modern Missing）→ **39/39 PASS**。
+- **自测**：`selftest` 896 → **900 PASS**（4 项：`point_of_interest` 解析、红色 `bombing_point`/敌机不误判、`poiX/poiY/poiValid` 映射、无 POI 时 Missing/false）；实机 `MapData` 探针在试飞中读到 `PointOfInterest`（如 0.296772,0.261585）与 `Self`/`Airfields`。
+- **限制**：8111 只暴露当前 POI；激活多个路径点/瞄准点不单独列出，切换 POI 到某路径点后坐标随之变化；无高度/z、无 id/名称；`poiX/poiY` 是归一化地图坐标，不是米（距离/方位换算可后续再加）。本次仅为字段暴露，不改现有布局；rc.3 发布包（203 字段）未重建，改动进入下一版。
+
+# WtHud 1.0.0-rc.3（Pre-release，2026-12-20）
+
+1.0.0 的第三个预发布版，在 rc.2 基础上包含：**工作台遥测字段全量暴露**（203 个变量名、8 组、字段对照表、full/modern fixture）、**MCP 表达式辅助**（`eval_expression` 试算 + `render_preview(fixture=...)` + `get_guide` 重写），以及 rc.2 以来合入的 **FFR 构型提示真机剪影重做 / 燃油环低续航告警 / 新建工程经典功能占位符与 MFD 完整种子 / FFR-31MR/D × 雪风封面**。下方 `Unreleased` 条目（自 rc.2 之后的条目）均包含在本预发布中；已有布局/样式不自动改动。
+
+- 版本：`1.0.0-rc.3`（tag `v1.0.0-rc.3`；Pre-release，不覆盖 stable 更新通道）。
+- 主要新增：见 `RELEASE_NOTES_v1.0.0-rc.3.md`。
+- npm：`@wthud/dsh-mcp@1.0.0-rc.3` 已发布（`next` 标签；`latest` 仍 rc.2）；发布使用 browser 2FA（EOTP web auth）。
+
+## rc.3 — MCP 表达式辅助：eval_expression、render_preview fixture、guide 重写
+
+- 新工具 **`eval_expression`**（17 个工具）：`{expression, fixture?: "full"|"modern"|"default", variables?: {...}}`，用真实 `HudExpression` 编译器 + 真实 fixture 快照求值；支持 203 个新字段与点后缀、自动提供时钟/运行时默认量/常用显示变量、`variables` 覆盖（如 `gear_down:true`）；返回 `type/value/text/missing` 或 `compile/evaluate` 错误与位置；只读。
+- `render_preview` 新增 `fixture`（默认 `full`；`modern` 验证 Missing；`default` 旧预览数值）；预览过程传 `WT_PREVIEW_FIXTURE` 并记录 `fixture` 到 `lastPreview`。`WtHud.exe preview` 的 fixture 查找新增运行时根目录与 `configs/telemetry-fixtures` 回退，draft 目录无需复制 fixture。
+- `get_guide §5` 重写：203 字段/8 组/`.state`/`.indicators` 命名、原始输出/单位/Missing、常见写法、`eval_expression` 流程、`render_preview` fixture；`get_catalog.notes` 同步；`docs/mcp.md`、插件 README/DETAIL 更新为 17 工具。
+- `TelemetryParser` 从 `WarThunderHud` 移到 `WtHud.Core`（同一 `WtHud.Telemetry` 命名空间），让 MCP 与运行时共用同一解析器；运行时/MCP 行为不变。
+- `scripts/mcp-smoke.py` 新增 6 项：17 工具、guide 新章节、203 字段/8 组/`fieldReference`、`eval_expression` full/modern/坏后缀、`render_preview` 默认 full 与 modern；当前 **36/36 PASS**。
+- 实测：`eval_expression("fmt(throttle1.state,0)+'%'", full)` → `96%`；`gMeterMax.indicators` full→`7.8`、modern→`Missing`；MCP 草稿用新字段渲染 `full` 显示 `THR 96% / GMAX 7.8 / SWEEP 35 / AMMO 510`，`modern` 缺省为 `0.0 / 空 / 0`，`default` 新字段 Missing。
+
+## rc.3 — 工作台遥测字段全量暴露（分组 + 搜索 + 字段对照表 + fixture）
+
+- **字段目录扩到 203 个变量名（原有 57 + 新增 146），8 个分组**：核心飞行 / 发动机 / 构型与告警灯 / G 表与传统仪表 / 操纵与配平 / 武器与告警灯 / 聚合与派生 / 状态与能力。全部来自 `/state` + `/indicators`，过滤 `army` 与 14 个地面载具专属字段；未知字段不进表。
+- **命名**：旧名原样保留（兼容别名）；新字段统一来源后缀 `.state` / `.indicators`：`throttle1.state`、`oilTemp1.state`、`mach.state` / `mach.indicators`、`gear.state` / `gear.indicators`、`gMeterMax.indicators`、`wingSweep.indicators`、`ammo1.indicators`、`aileron.state` 等。重复概念同名成对。表达式词法支持一个点后缀（`mach.nope` 编译期报错）。
+- **解析层**：`TelemetryParser` 额外保留原始数字/文本映射（`StateNumbers` / `IndicatorNumbers` / `IndicatorTexts`）；新增 `/state` 12 个发动机族×1..4、`/indicators` 78 个航空字段、原先只进快照/记录的舵面/配平/指令轴/弹量；聚合 `engineCount` / `throttleMax` / `rpmMax` / `thrustTotal`。比例量规范化（`gears/flaps/throttle/airbrake/flaps_indicator` 0..1→%；`speed` m/s→km/h），原始仪表量在目录中标注未换算。
+- **工作台**（`WtHud.Editor`）：
+  - 新标签页 **遥测字段**（引擎工作台菜单同入口）：按 8 组折叠、支持搜索/分组/来源筛选；主列表只显示变量名（不显示原始字段/单位）。
+  - 每项 `ⓘ` / 右键 / “查所选字段” → **字段对照表**非模态弹窗（可搜索变量名/原始输出/单位/说明，带来源+分组筛选，自动定位所选变量，双击复制变量名）；工具栏另有无条件打开入口。
+  - HUD 预览新增“数据样本”下拉：`full · 完整双源`（默认）/ `modern · 现代喷气` / `default · 保留旧预览数值`；`RefreshPreview` 传 `WT_PREVIEW_FIXTURE`，临时目录复制 `telemetry-fixtures`。
+- **Fixture**：`configs/telemetry-fixtures/{full,modern}.{state,indicators}.json`（原始 8111 JSON；full 42 state + 97 indicators 键；modern 42 + 27 键，覆盖 Missing/`-1` 哨兵/字符串后掠翼）；`WtHud.exe preview` 通过 `WT_PREVIEW_FIXTURE` 使用同一 `TelemetryParser` 解析。
+- **目录/文档**：`docs/expression-catalog.json` 扩为 203 字段（含 raw/unit/group/desc）；新增 `docs/telemetry-fields.md`；`docs/expression-reference.md` 补充点后缀与来源说明；MCP `get_catalog` 增加 `fieldGroups` 与 `fieldReference`。
+- **自测**：新增 9 项（字段映射/比例换算/聚合/过滤/目录同步/点后缀/旧别名兼容），selftest 887 → **896 PASS**；现有布局/样式/预览默认值未改动。
+
+## Unreleased — FFR 构型提示 v5.2 + 燃油环低续航告警
+
+- `sci.config`（仍 21 units）：
+  - `减速板` 标签/引线按绿线重画：标签移到左中下（右对齐，右缘 x≈215 / y≈623）；引线 `(-6.55,-0.05)→(-4.42,-0.05)→(-3.33,1.84)→(-0.18,1.86)`（水平→斜下→水平到中央减速板左下缘）。
+  - 整个模块**上移+右移**：`offset (-21.0,+18.8)` → `(-20.0,+16.5)`；图标中心 `(320,624)` 与右侧燃油表中心 y=624 对齐（`sci.fuel` offsetY=16.5）；整组约 x≈170–356 / y≈551–674px，仍避开游戏自身文字（x≥372）/AHRS。
+  - 起落架/襟翼标签与引线相对位置不变；三条引线互不交叉。三态颜色/闪烁不变。
+- **`sci.fuel` 低续航（低于设置内燃料告警时间）告警**：
+  - 触发：`alert_bingo`（`EnduranceSeconds >= 0 && EnduranceSeconds < bingoFuelSeconds`，默认 180s，可在设置中调整）且 `show_alert_bingo` 开启。
+  - 视觉（按用户补充“只让蓝色内圈变色闪烁”收窄）：**仅内圈 `sci.fuel.inner`、内圈描边 `rim.inner`、时间数字 `time`** 由青变红 `#FFFF3B3B`，并以 2.5Hz 闪烁（`animationMode=blink`、`animationSpeed=2.5`、`animationMin=0.2`、`animationMax=1`、`animationGate=(show_alert_bingo && alert_bingo)`）；**白色外圈 `outer`、外描边 `rim.outer`、黄色指针 `marker`、`TIME` 标签、燃油总量大字、`FUEL kg` 标题全部保持原色不动**（已从告警中还原）。
+  - 修复：FFR fuel 单元原本用 fixed `color` 覆盖了 `colorExpression`，已 pop `color` 让表达式生效；正常状态颜色与原来一致。
+- 预览变体：`bingo` 现设 `EnduranceSeconds=110`（1:50）以便展示有效续航时间的红色告警（`prims=986`）；渲染告警图时用 `WT_PREVIEW_ENDURANCE=110` 保证续航有效。新增 `ffr-fuel-bingo.png` / `ffr-fuel-normal.png` / `ffr-fuel-bingo-blink-off.png` 验收图；闪烁 on 红像素 557 → off 0（仅内环/时间区域），外环不变。
+
+## Unreleased — FFR 构型提示 v5.1：按绿线示意重排标签与引线
+
+- 按用户在实机截图上的绿线示意重排（剪影/部件不动；21 units）：
+  - `起落架` 文字移到左上（右对齐，右缘 x≈239 / y≈556）→ 水平线到 local x=-1.42 → 斜线指向鼻轮 `(-0.16,-1.62)`；
+  - `襟翼` 文字移到左中（右缘 x≈207 / y≈596）→ 水平线到 x=-2.55 → 斜线指向左襟翼 `(-1.78,1.08)`；
+  - `减速板` 文字左下（右缘 x≈210 / y≈667）→ 沿翼下缓升长线 `(-5.85,2.36)→(-3.75,2.36)→(-1.60,2.18)→(-0.10,1.90)` 指向中央减速板下缘。
+- 三组标签/引线互不重叠、仍整体避开游戏自身文字与 AHRS；颜色/闪烁语义不变。预览与 test 目录同步。
+
+## Unreleased — FFR 构型提示 v5：按真机参考图描摹剪影
+
+- 按用户给的真机俯视图（旋转 180° 翻正）**直接提取机体外轮廓**：剔除翼下挂弹/翼尖导弹/挂架，只保留干净机体；轮廓 135 个采样点（长机头、座舱、后掠主翼、水平尾翼、双发尾喷口），映射到 6.2° 高 × 4.45° 宽的中性局部坐标；深色 `#E6090F16` 实心 + HUD 色 `#D8F8D6FC` 描边。
+- 取消“结构必须一样”的执念：只保留三组简化部件（起落架 3 方框、中央减速板矩形、翼后缘两条襟翼带）；把参考图的武器/红鼻/黄色座舱涂装等一律不画（座舱用暗色面板+淡描边示意）。
+- 部件位置重新贴合新剪影：前轮 `(0,-1.55)`（座舱处）、主轮 `(±0.46,+0.74)`（翼根）、减速板 `(0,+1.48)`、襟翼沿新翼后缘 x≈1.0–2.1 / y≈1.0–1.4。`offset (-21.0°, +18.8°)`；整组约 x≈190–340 / y≈579–676px，仍在左下并避开游戏自身文字。
+- **引线彻底分离**（三条互不相交、标签右对齐左侧）：起落架 `(-0.65,0.42)→(-2.95,0.42)→(-2.95,-0.55)→标签`；襟翼 `(-2.10,1.19)→(-2.40,0.95)→标签`；减速板 `(-0.17,1.80)→(-2.90,1.80)→(-2.90,1.85)→标签`（走机翼后缘下方，不穿越尾翼/其它引线）。
+- 21 units；三态/颜色/闪烁不变（收起 `#F8D6FCF4`、移动 `#FFFFD24A` + `....`、展开 `#FF5CFF8F`）；预览与 test 目录同步。
+
+## Unreleased — FFR 构型提示 v4：按真机参考重绘轮廓，引线互不交叉
+
+- 参考用户提供的真机俯视图（上下翻转后）重绘 `sci.config` 黑色剪影（31 units）：长尖机头、座舱、后掠主翼（翼根 y≈0.02..1.48，翼展 ±2.55）、**水平尾翼**（±0.44..1.56，y≈1.98..2.82）、双圆形喷口（带内环）、机身平滑收束；去掉武器/挂架与 AI 残余；继续不复制参考图文字/配色。
+- 部件仍按参考图位置：起落架 3 方框（座舱 `(0,-2.00)`、翼根 `(±0.52,+0.48)`）、中央减速板矩形 `(0,+1.10)`、翼后缘襟翼条带（x 1.12..2.36）。
+- **标签改到左侧并重排为自上而下 `起落架` / `襟翼` / `减速板`**（右对齐 x≈171–230px；y≈622 / 643 / 660），整体 x≈171–329 / y≈579–676px。
+- **引线互不交叉**（各自独立通道）：起落架 `(-0.74,0.48)→(-3.00,0.48)→(-3.00,-0.40)→标签`；襟翼 `(-2.36,1.02)→(-2.55,0.90)→标签`；减速板 `(-0.19,1.55)→(-2.95,1.55)→(-2.95,1.95)→标签`（走翼下/翼外侧，不穿越其它引线或标签）。
+- 颜色/三态/闪烁语义不变（收起 `#F8D6FCF4`、移动 `#FFFFD24A` + `… ....`、展开 `#FF5CFF8F`）；预览与 test 目录同步。
+
+## Unreleased — FFR 构型提示 v3：修短尾翼、圆形喷口、标签移到左侧
+
+- 机尾重做：双垂尾缩短为外倾细长尾翼（结束在 y≈2.56，不再长过喷口）；原锯齿尾口改为 **双圆形发动机喷口**（`Circle` 深色实心 + HUD 描边 + 内环，中心 ±0.285/2.64，半径 0.225）；机身尾部平滑收束。整体 31 units。
+- **标签与引线镜像到机体左侧**（右对齐，x≈171–230px；`alignment=right`、`offsetX=-3.62°`），引线从减速板/左主轮/左襟翼引出；机体与标签整体 x≈171–338 / y≈579–675px（`offset (-22.0°, +18.8°)`），**避让游戏自身在屏幕中左下的文本提示**（“襟翼：着陆档位 / 引头：正在搜寻目标”，约 x≥371 design）；AHRS（x≈40–120）与速度带不重叠。
+- 三态语义/颜色/闪烁不变（收起 HUD 色 `#F8D6FCF4`、移动黄 `#FFFFD24A` + `… ....` 2.5Hz、展开绿 `#FF5CFF8F`）；参考图只取黑色轮廓与部件位置。
+- 预览 `ffr-cfg-crop.png`、`ffr-airfield-est/aim.png`、`ffr-cfg-*.png` 已刷新；test 目录同步；HUD 重启（11/11 errors=0）。
+
+## Unreleased — FFR 构型提示按参考图重做轮廓与部件位置
+
+- 按参考图重做 `sci.config`（27 units，placement `(-20.0°, +18.8°)`）：**黑色实心俯视战机剪影**（`#E6090F16` 填充 + FFR HUD 色 `#D8F8D6FC` 描边；机身、后掠双翼、双垂尾、双喷口、座舱、中线/发动机线）；替代原线框小图标。
+- 部件按参考图位置/形状：
+  - **起落架 = 3 个方框**（绿色方框位置）：前轮在座舱中线 `(0,-2.02)`；左右主轮在翼根两侧 `(±0.58,+0.06)`；尺寸 0.42×0.58 / 0.48×0.80；
+  - **减速板 = 中央单个矩形**（黄色矩形位置）：`(0,+1.06)`，0.42×1.04；
+  - **襟翼 = 左右翼后缘长条带**（灰色矩形位置）：x 1.02..2.72、y 0.66..1.10 的外侧条带，左右镜像。
+- 连线/标签重排：三条引线从减速板右侧/右主轮/右襟翼连到右侧三行标签（x≈378px）；三态语义不变：收起=FFR HUD 同色 `#F8D6FCF4`、移动=黄 `#FFFFD24A` + `… ....` 2.5Hz 闪烁、展开=绿 `#FF5CFF8F` 常亮；状态变量不变（`gear_*/flaps_*/airbrake_*`）。只参考参考图的黑色轮廓与部件位置，不复制其 AI 文字/配色/水印。
+- 预览 `ffr-cfg-crop.png`、`ffr-airfield-est/aim.png`、`ffr-cfg-gear/cfgtransit/all.png` 已刷新；部署 test 目录（11/11）。验证：projectvalidate（FFR 独立 21 条既有控制变量告警不变，sci.config 无新增错误）、preview est/aim/gear/cfgtransit/all 正常、闪烁 on/off、selftest 887/887。
+
+## Unreleased — FFR 构型提示配色修正
+
+- `sci.config` 收起（一般状态）颜色由蓝 `#FF4DA6FF` 改为 **与 FFR HUD 相同的 `#F8D6FCF4`**（FFR 主体 HUD 色）；轮廓描边改为 `#D8F8D6FC`；移动黄 `#FFFFD24A` / 展开绿 `#FF5CFF8F` 不变。预览与 README 同步。
+
+## Unreleased — FFR 构型提示（抽象飞机轮廓 + 三态剪影）
+
+- 新增 `sci.config` 模块 / placement：位于左下（1280×720 约 x 268–430 / y 575–665px，红框示意区域；`offset (-20.5°, +17.2°)`），不与 FFR 其它元素重叠（仅显示编队时隐藏）。
+- 抽象飞机俯视轮廓：深色填充 `#7A091218` + 浅色描边 `#D8E6EEF8`（机身/机翼/左右尾翼/中线），中性不抢风格；22 units（8 轮廓填充/描边 + 2 减速板 + 2 襟翼 + 3 起落架 + 3 连线 + 3 标签）。
+- 可动部分三态：
+  - 收起：蓝 `#FF4DA6FF`；
+  - 移动中：黄 `#FFFFD24A`，标签变为 `减速板 ....` / `起落架 ....` / `襟翼 ....`，以 2.5Hz 闪烁（`animationMode=blink, animationSpeed=2.5, animationMin=0.25, animationMax=1, animationGate=<state>_transit`）；剪影与连线黄色常亮；
+  - 展开：绿 `#FF5CFF8F`，标签恢复 `减速板` / `起落架` / `襟翼`，停止闪烁。
+  - 状态全部复用运行时变量：`airbrake_out/airbrake_transit`、`flaps_down/flaps_transit`、`gear_down/gear_transit`（取值沿用现有经典状态机；部分襟翼/减速板展开按 `*_down/*_out` 为绿）。
+- 每个剪影用 2–3 段状态色折线连到右侧中文文本；连线/标签与剪影同色；文字 `Bold`、0.82×；状态色常亮/闪烁由 `colorExpression` + `animationGate` 实现，无需新引擎代码。
+- 预览新增 `cfgtransit` 变体（三者同时移动）；`gear` 变体用于起落架移动中；`all` 三者展开；`est` 全部收起。截图：`ffr-airfield-est.png`（全蓝）、`ffr-cfg-crop.png`（特写）、`ffr-cfg-gear.png`、`ffr-cfg-cfgtransit.png`、`ffr-cfg-all.png`（新增/已刷新）；FFR `preview.png` 同步。
+- 验证：`preview` est/aim/gear/cfgtransit/all 均 project=11/11 errors=0（预览输出无渲染错误；FFR 独立 `projectvalidate` 的 21 条均为已知 `show_alert_*`/`show_nav`/`show_edge` 控制变量告警，与本次无关）；移动态闪烁实测标签黄色像素 290（on）vs 34（off）；部署后 selftest 887/887；test HUD PID 35632（11 placements / 11 modules，errors=0）。
+
+## Unreleased — 新建 HUD/MFD 布局：经典功能占位符（P1）
+
+- **新 HUD 项目默认来源「功能占位符 · 经典全功能（推荐）」**：新增风格目录 `configs/styles/经典功能占位符`（17 个占位模块 / 42 个 units，`placements=17, modules=17, errors=0`）。覆盖布局1全部经典功能：heading / bankScale / speedTape / altTape / speedAlerts / pitchLadder / horizon / fpm / noseRef / dataBlock / bottomAlerts / edgeReturn / navFriendly / navEnemy / navUnits / formation / classic.formation；全部接真实遥测/表达式/控件（`speed_value`、`alt_value`、`alert_*`、`fpm_*`、`formation_*`、`nav_*` 等），不是假数据。
+  - 视觉为**中性极简占位图形**：白/冷灰文字读数 + 细线/圆圈/十字/水平线；不复制经典布局装饰。源模块 id 统一 `ph.*`（如 `ph.heading`），`source=placeholder`，模块名「占位符 · …」、description 记录对应经典功能；17 个模块可在编辑器逐个替换。
+  - 布局 `layout.bus` 与 `formation.only.keep` 已按 `ph.*` 重建（面板开关/仅显示编队等照常）；中性 `hud-color.hudcolor`、`hud-features.json`；`README.md` 列出功能映射；`preview.png` 已生成。
+  - 编辑器「新建 HUD 项目」对话框：新增并默认选中 `功能占位符 · 经典全功能（推荐）`（仍可选当前副本/布局1/2/FFR/文件夹/空白）；`OnNewProject` 默认 base 改为 `style:经典功能占位符`。提示语更新。
+  - **修复新建 1.0 风格工程路径**：`CreateProjectFromBase` 对 `isNew` 风格（占位符/布局1/布局2/FFR）改为**直接复制原生 `hud-*` 文件**，不再走旧 legacy bridge（后者会把自定义 units 压平成 Text/丢 `offset*Expression`/颜色等，已实测）；新项目仍然提取 `hud-project.json` 并继承当前 config/extras。
+- **新建 MFD 默认经典 MFD 功能占位符**：`MfdDocumentService.NewScratch` 不再创建空白单页，而是复制官方完整功能文档（全部 pages/items/controls/bindings/actions/动态页元数据），仅替换为新的随机数字根 ID（旧 MFD 仍先归档 `backup-mfd-*`）；用户可自由重排页面/行/标题/可见性，功能入口不丢。编辑器「新建 MFD」提示与状态文案更新为「经典功能占位符」。
+- 验证：selftest 887/887（MFD new 检查扩展为：新根 ID + pages/items 与官方完整文档一致且 >200 行）；占位符风格 `projectvalidate` errors=0；`preview` est 正常（prims=38, project=17/17）；`all` 变体告警文本/颜色正常。
+- 说明：P1 仅新建默认与静态占位；尚未加入 P2 的编辑器“功能占位符”清单/覆盖检查/插入缺失与 P3 替换/同步；已有工程不会自动改动。
+
+## Unreleased — DSH MCP 插件整理为 @wthud/dsh-mcp（npm 分发）
+
+- `integrations/dsh/wthud-mcp` 从本地 `@local/wthud-mcp` 升级为可发布包 **`@wthud/dsh-mcp@1.0.0-rc.2`**：`license`、`repository`、`engines.dsh: ^0.3.0-rc.4`、`files` 白名单、README；`npm pack` 7 文件（约 104 KB）。
+- `cordis.patch.yml` 去掉本机绝对路径：用 Loader `!!js` 自动解析 WtHud 根目录（`WTHUD_HOME` → `%USERPROFILE%\.wthud\home.txt` → `%LocalAppData%\Programs\WtHud` → `%ProgramFiles%\WtHud`），并按便携版（`data\`/`portable.flag`）或安装器版解析 `--data/--drafts/--styles/--runtime/--workspace`；MCP 程序仍由 WtHud 安装包提供（bundle 不内嵌约 100MB+ 运行时）。
+- 本机 desktop profile 已从 `@local/wthud-mcp`（Junction）迁移为从 tgz 安装的 `@wthud/dsh-mcp@1.0.0-rc.2`，实测 `mcp__wthud__list_styles` 正常返回（stylesDir 指向 `wt-hud-test\data\configs\styles`）；本机开发用 `%USERPROFILE%\.wthud\home.txt` 指向 `wt-hud-test`。
+- RC.2 发布材料新增 `wthud-dsh-mcp-1.0.0-rc.2.tgz`（随 `dist/release-v1.0.0-rc.2`）；`RELEASE_NOTES_v1.0.0-rc.2.md` 增补 DSH 插件章节与哈希；**已发布到 npm：`@wthud/dsh-mcp@1.0.0-rc.2`**（发布账号 acc2007 / `@wthud` org；`next` 与 `latest` 当前均指向 rc.2；注册表 tarball SHA-256 与 Release tgz 一致）。
+- 不重建 WtHud 便携 zip/setup（哈希不变）；DSH 包独立附件发布。
+
+## Unreleased — FFR AHRS 源标识移到左下角
+
+- `hud-layout.hudlayout` 新增 `sourceLabel: { offsetX, offsetY }`（相对屏幕中心，度；默认 9 / 7.8，保持其它布局现状）；`HudProjectLayoutFile.SourceLabel` + `OfficialStyleApplier` 保留。
+- FFR 布局设置 `offsetX=-37.5、offsetY=20.5` → `AHRS GAME/EST` 移到左下角（约 40px,660px）；`HudProjectRenderer` 源标识坐标读取该配置；yoff 仍参与。
+- 预览 `ffr-airfield-est.png` 已更新；不打包。
+
+## Unreleased — FFR 机场/边缘箭头半径翻倍
+
+- `sci.airfield` 三个箭头（友军、敌军、EDGE）`distanceDeg` 6.5° → **13.0°**（r 加倍）；原点/倾斜/乘数/尺寸/闪烁等不变。
+- 预览 `ffr-airfield-est.png`、`ffr-edge.png`、`ffr-airfield-aim.png` 已刷新；不打包。
+
+﻿## Unreleased — FFR 机场环 -70°、敌军高频闪烁、地图边缘告警
+
+- **FFR `sci.airfield` 倾斜**：`tiltX` 85° → **-70°**（负号；基准仍平行屏幕）；`tiltRollMultiplier=1.2` 保留，作为防止侧向箭头压扁的兜底（负倾斜下补偿公式通用）。
+- **敌军机场告警闪烁**：`airfield_enemy_alert`（= `opt.EnemyAirfieldAlert`，`EnemyAirfieldAlertKm` 阈值内）为真时，敌军红色箭头（含其标签/发光）以 **5Hz 高频闪烁**（`animationMode=blink`、`animationSpeed=5`、`animationMin=0`、`animationMax=1`、`animationGate=airfield_enemy_alert`）；未告警常亮。新增 `animationGate` 语义：为假时不播放动画（保持原样显示），与 `animationCondition`（为假时隐藏）区分；`HudAnimate.Apply`、`HudUnitDocument` 校验、`DraftStore.KnownDataKeys` 已支持。
+- **地图边缘告警（FFR）**：新增 `sci.airfield.edge` 白色 `PlaneArrow`，与机场箭头同一平面（`tiltX=-70°`、`tiltRollMultiplier=1.2`、原点 `(0°,+5.6°)`、`distanceDeg=6.5°`、同尺寸/缺口/描边发光）；方向 `edge_dir`（`90°-相对地图中心方位`，指向地图中心）；`visibleExpression="show_edge && edge_ok"` 仅告警时出现；`labelText="EDGE"`（字母、无数字）；**低频闪烁** `animationMode=blink, animationSpeed=1`。
+  - `Program.UpdateNavigation` 新增 `opt.EdgeRelativeDeg`（告警且有航向时记录相对地图中心方位）；`edge_ok = opt.EdgeWarning && EdgeRelativeDeg.HasValue`。
+- **运行时变量**：新增 `airfield_enemy_alert`、`edge_ok`、`edge_dir`（已登记 `HudRuntimeVariables`）。
+- **预览**：`WT_PREVIEW_ENEMY_ALERT=1` 可模拟敌军告警；`WT_PREVIEW_ANIM_TIME` 固定动画时间（方便截帧）；`edge` 变体中点设为 180°（预览在下方显示 EDGE，避免预览方向与 FPM 重叠）；新截图 `ffr-airfield-est.png`、`ffr-enemy-alert.png`、`ffr-edge.png`。
+- **验证**：selftest 887/887（新增 airfield alert/edge 变量断言、animationGate 高频/稳态测试）；不打包。
+
+## Unreleased — PlaneArrow 新增「倾斜角乘数」侧向滚转补偿；FFR 机场环 tiltX=85°
+
+- **`tiltRollMultiplier`（倾斜角乘数，默认 1.0，0..4）**：`PlaneArrow` 在倾斜平面上投影时，若箭头宽度/整体被压扁（平面接近侧视），沿箭头**朝向轴**滚转一定角度使箭头面重新张开：
+  - 以箭头中心处前向/右向/法线经平面旋转后的屏幕投影计算投影面积 `area`（1=正对，0=压成线）；压扁度 `compression=1-|area|`；
+  - 求使屏幕面积增大的最优滚转 `ψopt`（不翻面），限制 `|roll| ≤ tiltEffective × tiltRollMultiplier × compression`（tiltEffective = 平面法线与屏幕法线夹角）；
+  - 仅倾斜轴有效（tiltZ 纯屏内旋转不触发）；`0` = 关闭补偿、严格贴在平面上。
+- **FFR `sci.airfield`**：`tiltX` → **85°**，`tiltRollMultiplier=1.2`；两箭头仍共用原点 `(0°,+5.6°)`、`distanceDeg=6.5°`；85° 时环接近水平线，但箭头侧向时被滚转张开（selftest：85°、方向 0° 时补偿后屏幕面积 > 2× 未补偿）；友黄/敌红、无 SPAA、整数距离、show_nav 门控不变。
+- 预设模板/legacy converter/bridge/validator/编辑器/DraftStore 均新增 `tiltRollMultiplier`；解析器/渲染见 `HudPresentationLayer.AddPlaneArrow`。
+- 预览 mock 调整为友军 95°、敌军 260°（左右分开，贴近红环示意）；`ffr-airfield-est/aim.png`、`ffr-airfield-crop.png` 已更新。
+- 验证：selftest 886/886（新增滚转补偿面积测试）；不打包。
+
+## Unreleased — 机场方向指示平面倾角 10° → 5°
+
+- FFR `sci.airfield` 共享倾斜平面 `tiltX` 从 10° 降为 **5°**（仅极轻微倾斜；其余不变）。
+- 预览 `ffr-airfield-est.png` / `ffr-airfield-aim.png` 已刷新；不打包。
+
+## Unreleased — 机场方向指示平面倾角 55° → 10°
+
+- FFR `sci.airfield` 共享倾斜平面 `tiltX` 从 55° 降为 **10°**（只保留轻微倾斜；原点 (0°,+5.6°)、distanceDeg 6.5°、箭头尺寸/颜色/距离字不变）。
+- 预览 `ffr-airfield-est.png` / `ffr-airfield-aim.png` 已刷新；不打包。
+
+## Unreleased — 机场方向指示改用中心倾斜环（按示意图）
+
+- FFR `sci.airfield` 两个箭头不再放左下，改为**共用原点 `(0°, +5.6°)`（屏幕中心偏下，围绕机体/中心）**、`tiltX=55°`、`distanceDeg=6.5°`；箭头在倾斜平面圆环上按机场相对方位定位（示意红色圆环即该平面在屏幕上的椭圆投影，中心约 y=+5.6°、rx≈6.5°、ry≈3.7°）。
+- 友军黄 / 敌军红、无 SPAA、整数距离、show_nav 门控、箭头尺寸/尾部距离字等不变；README 同步。
+- 预览：`ffr-airfield-est.png` / `ffr-airfield-aim.png` 已更新；不打包。
+
+## Unreleased — 新预设图元「3D 平面箭头」+ FFR 机场方向指示
+
+- **新 primitive `PlaneArrow`**（1.0 单位图元 + 编辑器预设「3D 平面箭头（光标形）」）：
+  - 平面固定于 HUD（不随机体姿态旋转）；原点 = 单位 placement 偏移（`offsetXDeg/offsetYDeg`）；`tiltXDeg/tiltYDeg/tiltZDeg` 绕 HUD X/Y/Z 轴，按 **X→Y→Z** 顺序倾斜；虚拟透视距离 `perspectiveDeg`（默认 60°），透视投影使用 HUD FOV。
+  - 方向：`directionExpression` 求值为角度 θ（0°=平面 +X 右，90°=+Y 上）；位置 = 原点 + `distanceDeg`·(cosθ, sinθ)；箭头指向 θ 方向；`inward=true` 时改为指向原点（θ+180°），位置不变。
+  - 形状：细长光标/飞镖形（主三角 + 底部反向三角缺口）：`lengthDeg`、`widthDeg`、`notch`（缺口深度 0..0.95）；`filled`、`lineWidth`、`glow/glowWidth/glowAlpha/glowLayers`、颜色/`colorExpression`、`visibleExpression` 等。
+  - **底部距离小字**：`labelExpression`（如 `airfield_enemy_dist_text`）画在箭头尾部外侧；`labelBackDeg`（沿尾方向外移，默认 0.35°）、`labelGapDeg`（屏幕下移）、`labelFontScale`；与箭头同色、粗体。
+  - 接入：`HudUnitPrimitive.PlaneArrow`、`HudPresentationLayer.AddPlaneArrow`、`HudUnitDocument` 表达式校验（`directionExpression`/`labelExpression`）、`DraftStore.KnownDataKeys["PlaneArrow"]`、`HudLegacyModuleAdapter`/`HudLegacyProjectConverter`/`HudProjectBridge` 双向映射、`HudLayoutValidator`、编辑器形状下拉与参数面板、`HudCustomModuleTemplates` 预设。
+- **FFR-31MR/D 机场方向指示**（`sci.airfield`，单位：friendly/enemy 两个 `PlaneArrow` + 标签）：
+  - 友军黄色 `#FFFFD24A`、敌军红色 `#FFFF3B3B`；无 SPAA 指示；受 `show_nav` 控制。
+  - 原点：友 `(-25°, +14°)`、敌 `(-15.5°, +14°)`；`tiltX=35°`、`tiltY=tiltZ=0`；`distanceDeg=2.8`；长 3.2° × 宽 1.05°、缺口 0.28、描边+发光（非填充），拉长光标形。
+  - 数据：`Program.UpdateNavigation` 新增 `opt.AirfieldFriendlyDistM/RelDeg`、`opt.AirfieldEnemyDistM/RelDeg`（仅当有航向时给相对角）；`WithFlightVariables` 注入 `airfield_*_ok`、`airfield_*_dir`（`90 - rel`：0°=前→上，90°=右→右）、`airfield_*_dist_text`（整数：公制 `<1000m` 显示 `850m`，否则 `4km`/`10km`；英制 `NM` 取整）。
+  - 预览 mock：友军 4200m/155°、敌军 9800m/45° → `4km`/`10km`；`WT_PREVIEW_NAV=0` 同时隐藏。
+- **验证**：`ffr-airfield-est.png`、`ffr-airfield-aim.png`、`ffr-airfield-crop.png`；selftest 885/885（新增 PlaneArrow 投影/倾斜/向内/标签测试、airfield 变量测试、预设转换+桥往返测试）；mcp-smoke PASS；不打包。
+
+## Unreleased — 续航系数移入 数值
+
+- `row.endurance`（续航系数）从 显示 → 显示参数 移到 **数值 → 续航**（新二级页，单行）；显示参数剩 FOV、垂直偏移、俯仰梯偏移、光标洞 X/Y/半径。
+- 数值入口：告警阈值、续航。
+- `IsCurrentTree` 增加 `mfdp.values.endurance` 与「显示参数不含 endurance」判断；旧文档自动重建迁移（保留行对象/覆盖/动态页/自定义页，幂等）。
+- test data 迁移为 40 页 / 223 项；备份 `backup-mfd-ia-20261218/before-endurance-move/`；预览 `mfd-ia-values.png` 待更新。
+- 验证：selftest 880/880；mcp-smoke PASS；不打包。
+
+## Unreleased — FFR-31MR/D（雪风）新增瞄准布局
+
+- **瞄准时（右键瞄准 / Z，`aim_blend` 0→1）**：
+  - **W + 滚转指示器（`sci.reticle` 的 W、地平线左右段）整体下移 7.5°**：placement `sci.reticle.aim.offset.y = +7.5`；W 中心从 y≈331 移到 ≈451，避开中央 FPM（≈385）与机头瞄准视野。
+  - **俯仰梯左右半环分别向左右外移 4.0°**：`sci.pitch.left/right` 增加 `offsetXExpression = aim_blend * ∓4.0`（左 -4.0 / 右 +4.0），边缘抵到左右速度/高度环带；无瞄准时仍为 0。
+  - 其余模块（航向环、速度/高度环、燃油环、FPM、编队 cues）在瞄准时保持原位。
+- **运行时变量**：`aim_blend`（`opt.ZoomBlend` 平滑后的 0..1）、`layout_offset_ydg`（`cal.LayoutOffsetYDeg`）；已登记 `HudRuntimeVariables`。
+- **yoff 修正（FFR）**：带 `offsetYExpression` 的 FFR 单元此前会丢掉模块 origin 的 `-LayoutOffsetY`；`sci.pitch` 的 Y 表达式改为 `ladder_offset_ydg - layout_offset_ydg`，`sci.fpm` 改为 `aoa - 1.8 + fpm_trim - layout_offset_ydg`（top `aoa - 2.5 ...`），使 W、环、俯仰梯、FPM 统一跟随 `yoff`；其它模块不受影响。
+- **MFD**：`row.aimRmb` 视图标签改为 target + ffr-31mr（显示→显示开关的「右键瞄准」在 FFR 不再灰显）。
+- **配置**：FFR 三处风格副本（`configs/styles/FFR-31MR-D`、test configs、data configs）与 `wt-hud-test/data` 同步更新；README 更新瞄准说明。
+- **验证**：`ffr-aim-layout.png`（bank 24°）、`ffr-aim-layout-bank0.png`（bank 0°）；selftest 880/880（aim_blend/layout_offset_ydg 断言）；mcp-smoke PASS；不打包。
+
+## Unreleased — 编队系统全部归入 功能→编队辅助（恢复旧编队页的分组结构）
+
+- **功能 → 编队辅助** 现在是完整编队页（三级分组，和旧 `page.formationTune` 一样）：
+  - 主页：角色、编队辅助、只显示编队、**队形 ▸**、完成保持、**僚机参数 ▸**、**长机参数 ▸**、完成带宽、脱离带宽。
+  - **队形**：预设队形、槽位、间距、斜距、判定余量、侧位、侧向偏移、后距、上偏。
+  - **僚机参数**：长机机型、呼号、站位判定、垂直引导、跟随 PID/融合/低通、转弯提前量、长机过载告警、速度前馈上下限（`fLeadFeed` 移到这里）。
+  - **长机参数**：长机航向、全向跟随（`formationOmni`）、长机马赫、**转向辅助 ▸**。
+  - **转向辅助**：转向按键（`turnKey` 从「键位→姿态与转向按键」移回）、目标 G、容差、转向广播（`turnBcast`）、目标坡度/状态/僚机坡度只读行。
+- **数据链保持独立**：`dataLinkLeadId` / `dataLinkLeadState` 在功能→数据链；`dataLinkWings` 在功能→数据链状态；`row.formationOnly`、`leadIcon/fCallsign` 从显示页移回编队辅助（编队显示子页删除）。
+- **显示（13 入口）**：去掉「编队显示」；显示开关去掉只显示编队；其余不变（单位制、姿态与校准、显示参数、显示效果、导航提示、地图翻转等仍在显示）。
+- **数值（1 入口）**：只剩告警阈值（编队基础/编队翼机/编队长机与转向已全部并入功能→编队辅助）。
+- **键位**：姿态与转向按键不再含转向按键（4 项：俯仰零点/坡度翻转/固连/重置）；转向按键在编队辅助→长机参数→转向辅助。
+- **嵌套页面支持**：`MfdOfficialLayout` 的 `RowRef` 增加 `Sub` 菜单项；`Restructure` 与 `RebuildNewTree` 递归生成三级/四级页面（`mfdp.functions.formation.{shape,wing,lead,lead.turn}`），菜单行仅带 SubPageId，`MfdPageRenderer` 通过现有 SubPage 解析。迁移幂等；旧行 BindingKey/ControlId/LabelText/Views 保留。
+- **test data**：再次自动迁移为 39 页（显示 13 / 数值 1 / 功能 5 / 记录 5 / 键位 5 入口）；编队辅助主页 9 行 + 队形 9 / 僚机 21 / 长机 3+转向辅助 7；旧文档备份 `backup-mfd-ia-20261218/before-formation-consolidation/`；重复运行 hash 不变；快捷页正常。
+- **验证**：selftest 880/880（新增嵌套编队页断言 + 更新迁移/数量断言）；mcp-smoke PASS；预览 `mfd-ia-functions.png`；不打包。
+
+## Unreleased — MFD 信息架构重排（显示相关项归入显示，数值只留数值）
+
+- **显示（14 个二级入口）**：显示开关、姿态元素、航向·速度·高度、燃油·AOA、数据元素、导航与提示、告警显示、吊舱/导引头、**编队显示**、**单位制**、**姿态与校准**、**显示参数**、显示效果、面板与语言。
+  - 显示开关：HUD 总开关、座舱/机头/地面隐藏、**地面隐藏速度/延迟**、插值平滑、**只显示编队**（原功能→编队辅助）、**右键瞄准**（原功能→其他功能）。
+  - 航向·速度·高度：新增 **高度带雷达**（原显示开关）。
+  - 燃油·AOA：新增 **AOA 指示器**（原数值→姿态与校准）。
+  - 编队显示（新）：**长机机型、呼号**（原数值→编队翼机）。
+  - 单位制（原数值→单位制）：速度单位、高度/距离单位、**雷达高度单位**（原数值→姿态与校准）。
+  - 姿态与校准（原数值→姿态与校准）：俯仰零点、坡度耦合方式/系数、坡度方向、俯仰符号/重新检测、坡度修正、矢量修正。
+  - 显示参数（原数值→显示参数）：FOV、垂直偏移、俯仰梯偏移、光标洞 X/Y/半径、续航系数。
+  - 显示效果：构型调试块、玩家昵称、**调试：显示全部 HUD 元素**（原记录→诊断）。
+  - 导航与提示：新增 **地图 Y 翻转**（原记录→诊断）。
+- **数值（4 个入口，只留数值/调参）**：告警阈值、编队基础、编队翼机、编队长机与转向。
+  - 编队翼机移出 长机机型/呼号（→显示）、长机节点 ID/当前长机（→功能→数据链）。
+  - 编队长机与转向移出 僚机站位（只保留在功能→数据链状态，避免重复）。
+- **功能（5 个入口）**：编队辅助（formation/fLeadFeed/formationOmni/turnBcast）、数据链（新增 长机节点 ID/当前长机）、数据链状态、配置传递、配置收件箱；移除空的「其他功能」。
+- **记录（5 个入口）**：快照、飞行记录、机型、**记录设置**（记录飞行数据/记录保留条数，原诊断）、诊断（移出 recEnabled/recKeep/debugShowAll/mapFlip）。
+- **自动迁移**：`MfdOfficialLayout.UpgradeNewTree` 对已迁移的六页文档做一次性 IA 重排：重建官方页（移动行、保留每行 BindingKey/ControlId/LabelText/视图标记等覆盖）、补回缺失行、保留动态页（快照/飞行记录/机型/配置收件箱）、保留快捷页与用户自建页；再次运行幂等（测试数据哈希不变）。旧扁平文档仍走 `Restructure` 直接生成新树。
+- **test data**：`data/mfd-pages.json` 已迁移为 39 页/222 项（184 个唯一 row，无丢行；dataLinkWings 去重 1 条）；旧文件备份 `backup-mfd-ia-20261218/`；快捷页（row.show_hud/FPM/俯仰梯/FOV/失速迎角/高度带雷达//state 状态）迁移后仍解析正常。
+- **验证**：selftest 878/878（更新树结构断言 + 新增 IA 迁移保留覆盖/自定义页/幂等测试）；mcp-smoke PASS；不打包。
+
+## Unreleased — 编队模式改为按布局组织（共享核心提示 + 各布局原生编队 cues）
+
+- **问题修复**：FFR 同时开「编队辅助 + 只显示编队」全空、只开编队辅助无变化。原因：`FormationOnly` 白名单在 FFR 只留 `formation`，而 `LegacyFormationGuidanceFeature` 在无 `Guide/LeadStatus` 时直接返回，`FormationHint/Notice` 也不画；只开编队辅助时 FFR 的 `sci.*` 不消费编队数据。
+- **共享核心提示**：`LegacyFormationGuidanceFeature` 新增 `CoreOnly` 模式；`formation` feature 现在只画共享核心：L/R 转向、ACCEL/DECEL/HOLD、当前距离→目标距离、过 G/长机转向率警告、`FormationNotice/Hint/Link`、转向圆圈；无 Guide 时也会显示 hint/link；不再画长机/僚机大表、速度条、转向带等整块旧 overlay。
+- **布局 profile**：`hud-layout.hudlayout` 新增 `formation: { core:{enabled}, only:{keep:[...]}, cues:{headingTarget} }`（`HudFormationConfig`，Editor `OfficialStyleApplier` 保留）。`FormationOnly` 改读当前布局 `only.keep`，不再用硬编码白名单；`formation` 与各布局 `*.formation` 模块自动保留。
+  - 布局1 keep：formation、classic.formation、heading/speedTape/altTape/pitchLadder/horizon/bankScale/fpm/dataBlock、speedAlerts/bottomAlerts、nav*、noseRef。
+  - 布局2 keep：formation、target.formation、heading/bankScale/pitchLadder、target.speedTape/altTape/gauges/dataTL/dataTR/w/nav/edge/alerts/notice。
+  - FFR keep：formation、sci.formation、sci.heading/sci.speed/sci.alt/sci.pitch/sci.reticle/sci.fpm（燃油环隐藏）。
+- **编队运行时变量**（`WithFlightVariables`）：`formation_active/only/has_guide`、`formation_target_heading(_ok)`、`formation_target_bank(_ok)`、`formation_target_speed_ok`、`formation_speed_target/current`、`formation_lead_status`、`formation_wing_status`；已登记 `HudRuntimeVariables`。
+- **各布局原生编队 cues**：
+  - 新增 units 模块：布局1 `classic.formation`、布局2 `target.formation`、FFR `sci.formation`（同模块 id 的 placement）；用表达式显示 `HDG 287°`、`TGT 550 KM/H`（随单位制）、`TGT BNK R/L 38°`、长机/僚机状态行；不依赖整块 overlay。
+  - heading feature 原有 `TargetHeadingDeg` 保留/验证（目标航向三角）。
+  - 偏移：布局1/2 放到航向带右侧/梯子旁避免重叠；FFR 新 cues 位于环内/下方（HDG 287° 顶中、TGT ... 速度环旁、TGT BNK 中心上方、LEAD/WING 底部）。
+- **预览**：`formation` 变体（FormationOnly）三布局不再空白：布局1 109 prims、布局2 128、FFR 554；`WT_PREVIEW_FORMATION_FULL=1` 正常 HUD + 编队 cues：布局1 106→（带 guide/leadbank 108）、布局2 140→142、FFR 961→962；无 Guide 仅开 formation_only：布局1 101、目标 122、FFR 548（保留模块，不空白）。
+- **验证**：selftest 877/877（新增 formation 共享状态测试）；mcp-smoke PASS（layout2 32/32）；预览图 FFR-31MR/D-formation_guide.png、ffr-formation_only.png、布局1-formation_guide.png、布局2-formation_guide.png；不打包。
+
+## Unreleased — 统一三布局 HUD 功能/校准（姿态耦合、FPM、单位、雷达高度、编队引导、构型状态）
+
+- **共享飞行变量**：`HudProjectRenderer.WithFlightVariables` 一次注入 `roll_coupling`、`bank_coupled`、`fpm_trim`、`fpm_aos_sign`、`ladder_offset_ydg`、`speed_value`、`tas_value`、`speed_unit_label`、`alt_value`、`alt_unit_label`、`radio_alt_value`、`alt_tape_value`；engine features 与 FFR/target 自定义 unit 共用同一计算结果。
+- **滚转耦合**：FFR `sci.pitch`、`sci.reticle`（地平线）的 `rotationExpression` 从写死 `-bank` 改为 `-bank_coupled`（= bank × cal.RollCoupling）；`rollCoupleMode/RollCoupling` 现在三布局都生效。经典/目标 pitchLadder 原已用 `cal.RollCoupling`；target W/坡度盘仍为实际坡度基准（设计）。
+- **FPM 校准**：FFR `sci.fpm` 偏移由写死 `aoa - 1.8` / `-aos` 改为 `aoa - 1.8 + fpm_trim` / `fpm_aos_sign * aos`（左右/顶部保留相对常量）；`fpmTrim` 三布局生效；`fpmAosSign`（配置内部项）对 FFR 生效；保留 FFR 默认 `-1.8` 基线。
+- **俯仰方向反转**：确认 `AttitudeFusion.ForcedPitchSign` 统一乘到 `att.PitchDeg`，三布局（含 FFR 的 `pitch` 变量）共用；新增 selftest（融合负符号）+ `WithFlightVariables` 变量测试。`WtHud preview` 现也按配置应用 calibration。
+- **俯仰梯偏移** `row.ladderOffset`：之前三布局全失效（只有旧 HudGeometry/legacy builder 读）；现接到 1.0：classic pitchLadder、target pitchLadder（`BaseCenterYDeg`）与 FFR `sci.pitch`（`offsetYExpression: ladder_offset_ydg`）都生效，±8° 夹取。
+- **布局纵向偏移** `row.yoff`：FFR/target 自定义 unit 与 splash 现在也按 `cal.LayoutOffsetYDeg` 上移（features 原本已有）；target pitchLadder 在 `noseOffsetDeg` 存在时也叠加 yoff；三布局统一。
+- **单位制**：FFR/target 自定义 unit 支持 `speedUnit`/`lengthUnit`：
+  - target：速度带/三环 IAS 表 `speed_value`、IAS 标签 `speed_unit_label`、TAS `tas_value`、高度带 `alt_tape_value`、数据块 `alt_value`/`radio_alt_value`；IAS 表盘 max 在 kt 下按 1600/1.852 调整。
+  - FFR：`sci.speed.tape/value` 用 `speed_value`、`sci.alt.tape/value` 用 `alt_value`；knots 时 RingTape `anglePerUnitDeg/tickStep/labelStep/max` 按 1.852 换算保持同物理刻度，imperial 时 alt ring 按 0.3048 换算；`sci.fpm` 等不变。
+  - 布局1 classic 原已支持；三布局统一 `单位制`。
+- **雷达高度**：target 高度带 `alt_tape_value` 在 `tapeRadarAltitude` 开且 `RadioAltM` 可用时切雷达高度（`radarAltUnit` 输入换算同时生效）；`tapeRadar`/`radarAltUnit` 标记为 classic+target，FFR 无雷达高度元素→灰显。
+- **瞄准**：`aimRmb` 标记为 target 专属（布局1/FFR 无 aim offsets，元素差异）；其余布局灰显「当前布局未使用」，不再看似可改却无效。
+- **编队辅助接进 1.0**：`HudProjectRenderer.BuildFeature` 新增 `formation` 分支，复用 `LegacyFormationGuidanceFeature`（Guide/LeadStatus/TurnAssist/FormationNotice/Hint/Link 等，中心偏移含 cal）；三布局 `hud-modules` 新增 `formation` feature 模块 + placement；`FormationAssist` 开即显示编队引导；`FormationOnly` 在 1.0 渲染循环中生效（只保留 formation 与告警/状态模块：classic speedAlerts/bottomAlerts、target alerts/notice/edge）；`fLeadFeed`/`formationOmni`/`turnBcast`/`fMapOnly`/`LeadMode` 等编队/数据链开关重新有可见效果。
+- **布局1 构型状态回归**：classic `bottomAlerts` 的 `EngineStatusFeature` 恢复 `Gear*/Flaps*/Airbrake*/DeceleronAirbrake/TransitScale/TransitOffsetY` 等 props（之前重写时被设 false），起落架/襟翼/减速板稳定/过渡/配置调试块恢复；预览 `all`：布局1 100→113 prims（含 STB/FLAPS/AIRBRAKE/BINGO/AOA/PULLUP/RETURN 等）。
+- **预览**：`WtHud preview` 现按配置应用 `SpeedUnit/LengthUnit/FpmTrimDeg/FpmAosSign/LadderOffsetYDeg/FormationAssist/FormationOnly/RollCoupling/LayoutOffsetYDeg/TapeRadarAltitude`，便于三布局矩阵验证。
+- **验证**：selftest 876/876（新增 shared flight vars + fusion pitch sign 测试）；预览矩阵：roll on/off、fpmTrim=5、ladder=2、yoff=4、units=1/1 在三布局 hash 均变化；target radar on/off 变化；formation 变体三布局各 6 prims、`formationOnly` 只剩编队+告警；布局1 `all` 113 prims 恢复 status；FFR units 1008 prims；仍不打包。
+
+## Unreleased — MFD 清理：编队辅助改名 / 撤掉无用旧设置 / 视图专属行扩展
+
+- **改名**：「功能 → 自动编队辅助」→「编队辅助」（菜单/子页标题/文档一致）。
+- **撤掉无用/过时项**（1.0 项目渲染路径不消费者）：
+  - `数值 → 经典校准（布局1）` 整页（原「布局微调」16 行）：1.0 布局调参应在编辑器/工程文件里；这些旧 `cfg.Layout.*` 偏移/缩放只服务旧 classic 引擎。相关 `cfg.Layout` 字段仍保留为旧配置兼容读取（默认值不变），但不再作为 MFD 设置暴露。（其中 `hdgOffY/hdgScale/trOffY/trScale/fmOffY/fmScale` 6 行在当前 classic BuildFeature 中也已无消费者。）
+  - `功能 → 引擎` 整页（旧的 6 个 `row.engine*` feature 开关 + state/file 只读）：1.0 项目走 `HudProjectRenderer`，不再读 `HudFeatureFile` 开关；仅旧非项目旧引擎路径使用。
+  - `功能 → 高级自定义（旧）` 整页（`customEditor`/`customProfile`）：旧 0.6 自定义编辑器入口，1.0 工程请用 WtHud.Editor。
+  - 共享控件 `show_formation`、`show_custom`：三套布局均无 role/binding/表达式消费者，从官方控制集移除（31→29 控件、31→29 role）。
+- **视图专属扩展**（非当前布局灰显「当前布局未使用」，快捷页同样）：
+  - `row.tapeRadar`（高度带雷达，`显示→显示开关`）→ classic 专属；
+  - `row.configDebug`（配置调试，`显示→显示效果`）→ classic 专属；
+  - `row.playerName`（玩家名，`显示→显示效果`）→ target（布局2 击落播报）专属。
+- 树规模：41→38 文档页；数值 8→7 个二级入口；功能 8→6 个二级入口。`MfdOfficialLayout.UpgradeNewTree` 对已迁移到六页树的文档做幂等清理（删旧子页/菜单入口/旧共享控件行、改名、补 Views），不升 MFD ID、无 backup-mfd；`Restructure` 对新旧文档同样生效；`MfdOfficialControls` 29 行。
+- 验证：selftest 874/874；test data 升级后 38 页、数值 7 入口、功能 6 入口（编队辅助…）、无 classic/engine/custom 页、无 show_formation/custom 行；`row.tapeRadar/configDebug=classic`、`row.playerName=target`；MFD 实拍更新：`mfd-v2-menu.png`、`mfd-v2-quick.png`（7 项，高度带雷达灰显）、`mfd-v2-values.png`、`mfd-v2-functions.png`；仍不打包。
+
+## Unreleased — MFD 1.0 页面重构（快捷/显示/数值/功能/记录/键位 + 二级入口 + hud-quick.json）
+
+- **顶层 6 页**：快捷 → 显示 → 数值 → 功能 → 记录 → 键位（首屏第一行=快捷页）；每页均为二级入口菜单，不再把所有开关挤在一起。旧扁平官方页（显示/编队/数据链/相机/告警/按键/面板/机型/快照/飞行记录/诊断/引擎/HUD 元素）自动迁移到新树；旧文档迁移不升 MFD ID、不产生 `backup-mfd-*`。
+- **显示**：显示开关（HUD 总开关+座舱/机头/地面隐藏+插值+雷达高度显示）、姿态元素、航向/速度/高度、燃油/AOA、数据元素、导航与提示、告警显示、吊舱/导引头（`podViewEnabled`/`podViewCount`/`seekerViewEnabled`）、显示效果、面板与语言 = 10 个二级入口（共 50 行）。
+- **数值**：单位制、显示参数（FOV/偏移/光标孔/地面隐藏速度/延迟/续航）、告警阈值（10 项）、姿态与校准、编队基础/编队翼机/编队长机与转向、经典校准（布局1 专属，16 行；其他布局灰显「当前布局未使用」）。
+- **功能**：自动编队辅助（formation/formationOnly/fLeadFeed/formationOmni/turnBcast）、数据链（dataLinkOn/fMapOnly/dataLinkPeer/PeerNow/Id）、数据链状态、配置传递（cfgBroadcast/Export/Import）、配置收件箱（动态 Builder）、引擎（旧 8 行）、高级自定义（旧）、其他功能（aimRmb）。
+- **记录**：快照（原 page.snapshots 特殊页）、飞行记录（page.flightlog 特殊页）、机型（airframe 动态 Builder）、诊断（原 15 行 + source 只读，共 16 行）。
+- **键位**：显示与界面按键、功能按键、姿态与转向按键（相机 4 键 + turnKey）、键位工具、面板按键（realisticKeys）。
+- **快捷页**：新 `hud-quick.json`（本机、不随官方风格/项目导出），保存 `{schemaVersion, items:[{key,label}]}`；引用行 `LabelKey`（不复制状态），支持 Toggle/Number/Enum/Text/ReadOnly（查看）/Action/Submenu 等克隆；快捷页始终存在，空时显示引导行；顺序按文件；引用的行失效自动跳过。编辑器 MFD 页新增「快捷页…」按钮：勾选所有官方二级页行、右侧已选列表可上移/下移/移除并保存到 `data\hud-quick.json`；`MfdPageRenderer.GetStamp` 纳入 `hud-quick.json` 与布局文件。
+- **视图专属灰显**：`HudProjectLayoutFile.viewId`（`classic`/`target`/`ffr-31mr`）+ `HudPageItemRecord.views` + `MfdViewContext`；`MfdItem.WithDisabled` 门控，非当前视图的行保留显示但灰显并显示「当前布局未使用」（快捷页同样生效）；当前「经典校准（布局1）」16 行为 classic 专属。
+- **迁移/引擎**：`MfdOfficialLayout.Restructure` 声明式重建；`MfdPageRenderer.LoadDocument` 先补齐旧 partial 文档缺失页再迁移；`ResolveItems` 支持纯 Submenu 入口行（label+subPageId，无需绑定 delegate）、视图门控；`MfdPage.WithItems` 保留非空 Key（修复旧 built 页 Key 为空）；`MfdDocumentService.Analyze` 先迁移旧版 incoming 文档；`EnsureOfficialControlsPage` 在新树幂等 no-op。
+- **验证**：selftest 874/874（新增 6 页顺序/31 共享控件位置/二级入口全部解析非空/快捷页顺序与共享总线/只读/视图专属灰显/classic 启用测试）；MFD 实拍 `mfd-v2-menu.png`、`mfd-v2-quick.png`、`mfd-v2-display.png`、`mfd-v2-values.png`、`mfd-v2-functions.png`、`mfd-v2-records.png`、`mfd-v2-keys.png`；test data 迁移后 41 页、ID 仍官方根；仍不打包。
+
+## Unreleased — 三布局共享控制布局（官方 HUD 元素页 / role 绑定 / 布局1 重写 1.0）
+
+- **共享控制布局**：新增 `configs/control/official-control-layout.json`（`OfficialControlLayout`）：唯一官方控制集 + 语义 role 表；`hud-bus.json` 启动/迁移时自动合并官方控件（`show_hud` 总开关、`show_fpm`、`show_pitch_ladder`、`show_horizon`、`show_heading`、`show_speed`、`show_alt`、`show_fuel`、`show_aoa`、`show_bank_scale`、`show_w`、`show_data_block`＋`show_g/mach/tas/accel/vy`、`show_nose_ref`、`show_nav`、`show_edge`、`show_notice`、`show_splash`、`show_formation`、`show_custom`、7 个 `show_alert_*`），保留既有用户值并从旧 feature 控件（`feature_heading`/`tapes`/`dataBlock`/`bankScale`/`navigation`/`formation`/`alerts`/`splash_enabled`）播种默认值。
+- **总开关**：使用官方 `showHud` → 控制 `show_hud`（默认开）；替代旧的 `hud_master`/未接线的 `hud_visible`。`Program` 实时/预览在最外层按 `show_hud` 清空 prims，三个布局全部隐藏；官方 `row.showHud`、`row.ladder`、`row.fpm`、`row.splashEnabled` 改绑 `show_hud`/`show_pitch_ladder`/`show_fpm`/`show_splash` 总线控件（旧 delegate 行自动迁移，不升 MFD ID）。
+- **官方 MFD 页面**：新增官方共享页 `page.elements`「HUD 元素」4 页/31 行（每行 `ControlId` 绑共享控件）；`MfdOfficialControls.EnsureOfficialControlsPage` 在官方基线与旧文档加载时幂等补齐；FFR 的自定义页 `ffr-31mr` 及 `hud_master`/`ffr_fuel_show`/`ffr_heading_show` 已移除/合并；未在当前布局使用的开关只改总线值，不影响显示。`HudControlBus.SyncFromConfig` 不再用旧 `HudConfig` 工作副本覆盖官方共享控件（MFD SAVE 不丢总线开关）；`BuildConfig` 将 `show_hud/show_fpm/show_pitch_ladder/show_splash` 生效值投影回 legacy 字段。
+- **角色绑定**：`HudLayoutBusBinding` 新增 `Role`；`HudControlBus.ResolveBindingControl` 把 role 解析到官方控件；校验未知 role；`BusHidden` 按 role 生效值隐藏模块/unit。布局 bus 删去重复的 controls/parents/remarks，只留 `bindings`。
+- **布局2**：全部元素映射到 role（feature: fpm/pitchLadder/heading/bankScale；target units: speedTape/altTape/gauges.aoa/ias/fuel、w、dataTL/dataTR/accel/vy/is/b、nav/edge/notice/splash、alerts 分项）；预览矩阵：baseline 134 / 总开关 0 / FPM 130 / 梯 120 / 航向 126 / 速度 98 / 高度 124 / 燃油 116 / 坡度 125 / 数据块 121。
+- **FFR-31MR/D**：全部改用官方共享控件 role（master/fpm/pitch_ladder/horizon/heading/speed/alt/fuel/w）；告警色 `colorExpression` 加 `show_alert_*` 与门；移除自有控件与页；预览（无 endurance）baseline 861 / 总开关 0 / FPM 849 / 梯 797 / 航向 761 / 速度 677 / 高度 677 / 燃油等 role 正常；带 `WT_PREVIEW_ENDURANCE=368` 仍为 955 基线。
+- **布局1 重写为 1.0**：原 0.7.4 经典布局经转换器落成 1.0 工程三件套（15 feature 模块/15 placements，默认经典绿；旧文件与紫/黄旧预览归档 `archive/legacy/布局1-0.7.4/`）；`HudProjectRenderer.BuildFeature` 补齐 classic `speedTape/altTape`（EngineLegacyTapeFeature 一次成对）、`dataBlock`、`speedAlerts`、`bottomAlerts`、`horizon`、`noseRef`（并回 pitchLadder 内）、`navFriendly/navEnemy/navUnits/edgeReturn`（EngineNavigationFeature 一次成组）及 classic 模式 pitchLadder/bankScale（无 pointer/readout 调参）；role 绑定 master/fpm/pitch_ladder/horizon/heading/bank_scale/nose_ref/data_block/speed/alt/nav/edge；告警按 `show_alert_*` 在渲染内分项门控。预览 100 prims，与旧版 104 prims 视觉对齐（仅预览缺 `AFI ↑` 一条运行时导航文本；银行刻度/梯形/数据块/告警/导航/文案位置一致）；矩阵：总开关 0 / FPM 96 / 梯 78 / 地平线 98 / 鼻基准 98 / 航向 89 / 坡度 83 / 速度 83 / 高度 83 / 数据块 90 / 导航 99。
+- **编辑器**：官方风格切换里 `布局1` 变为单个 1.0 选项；`OfficialStyleApplier` 按新布局处理；旧 `布局1:绿/紫/黄` spec 兼容映射到新 1.0 布局。
+- 验证：selftest 868/868（新增官方控制集/role/官方元素页/总线权威保存/显示页改绑测试）；三视图预览矩阵；mcp-smoke 待跑；不打包发布。
+
+## Unreleased — 控制转接层（hud-bus）/ 数字 MFD ID / 通用合并 / FFR 总线页
+
+- **设备号 + MFD ID**：`DeviceId` 8 位纯数字，安装/便携首次运行写入 `%LocalAppData%\WtHud\device.id`，存在即复用、无修改入口、不随项目/导出/备份走；仅缺失/无效时重发。`MfdId`：官方段 `000000000000.00000000`；用户段 `<12位随机>.<8位设备号>`，`-` 连接；只追加（非增量）或新建根；12 位随机与本机已知 ID 查重；判断只看段数+前缀（短前缀=通用合并、相等=增量合并、其余=替换）。
+- **非增量判定**：只算已有控制键行为改变（控制定义 Type/Default/Parent/Scope 修改或删除、已有页面项改 ControlId/BindingKey）；纯新增页面/项/控件、备注/标签/顺序/纯展示性隐藏/覆盖不升 ID；布局 bus 绑定与 MFD ID 无关。非增量保存自动追加段并把旧 ID 文档归档 `backup-mfd-*`。
+- **hud-bus.json**：新唯一权威；旧 `hud-config.json` + `hud-features.json` 首次自动迁移（备份到 `backup-migrate-*`，旧文件不再读写；1.0.0 不保留双写）。自动展开旧标量配置为扁平控件（`show_fpm`、`show_pitch_ladder`、`show_horizon`、`layout_*` 等），旧 features 为同名控制（与只读字段冲突的 `heading`→`feature_heading`）。`HudConfig.Load/Save`、`HudFeatureFile.Load/Save` 改走总线（`BuildConfig`/`SyncFromConfig`/`BuildFeatures`/`SyncFeatures`）。`hud-bus-remarks.json` 全局备注表；项目导出经 layout.bus.remarks 携带并合并，页面项 label 可覆盖；备注可在编辑器「备注…」改。
+- **布局 bus**：`hud-layout.hudlayout` 新增 `bus`：`controls`（作用域/默认/父级/备注）、`bindings`（`layout` / `module:<id>` / `unit:<prefix>`）、`parents`、`remarks`、`mfdPages`；随布局导出。`HudControlBus.EffectiveBool` 自顶向下 AND：父关→子失效但保留子本地值，子不改父。同目标绑定必须为祖先链，否则 `Validate` 报 `target conflict`。`HudProjectRenderer` 合并总线变量并应用绑定；`Program` 每帧将 `show_fpm/show_pitch_ladder/show_horizon` 生效值同步到 opt。FFR-31MR/D 布局加 `hud_master`（总开关，target `layout`）→ `show_fpm` / `show_pitch_ladder`（+ `unit:sci.horizon.`）/ `ffr_fuel_show` → `sci.fuel` / `ffr_heading_show` → `sci.heading`；预览验证 baseline 955、master_off 1、fuel_off 548、fpm_off 943、ladder_off 891、heading_off 855。
+- **单一 MFD 文档**：`HudPageDocument` 加 `id`、`controls`、`remarks`、item `controlId`；`MfdDocumentPolicy` 保存时判 ID/归档；`MfdDocumentService` 导入按 ID 关系自动 合并/替换，冲突清单（同名控制键定义不同、同一项绑定不同控制键、同/短 ID 合并规则；逐项保留当前/采用导入，失败方新增项不并入）；`RestoreOfficial` 归档当前自定义页/增量/覆盖到 `backup-mfd-*` 并恢复纯官方；`ListBackups/RestoreBackup`；`NewScratch` 新根 ID；`ApplyControlsToBus` 同步文档控制定义与备注到总线。`MfdBusControlFactory` 让自定义页面行直接读写总线控件（父关闭时禁用、子本地值保留）。编辑器 MFD 页新增：新增总线开关、备注、导出/导入 MFD、新建 MFD、恢复官方 MFD、备份/恢复；`EditorWindow.MfdBus.cs` 冲突选择窗。test data 加 FFR-31MR/D 页面（5 个开关）+ doc.Controls + bus 控件/父级。
+- **验证**：selftest 859/859；`MfdDocumentPolicy`/merge/restore/bus/FFR 页单测；FFR 预览 955 与总线父级/显隐矩阵；schema/建模说明见 `docs/control-bus.md`。仍不打包发布（用户未说发包）。
+## Unreleased — FFR-31MR/D 联动 MFD「HUD 显示」开关（FPM / 俯仰梯）
+
+- 新增运行时变量 `show_fpm`、`show_pitch_ladder`、`show_horizon`（`HudRuntimeVariables`；`BuildRuntimeState` 取自 `opt.ShowFpm/ShowPitchLadder/ShowHorizon`）；预览也按 `hud-config` 的 `showFpm/showPitchLadder` 设置 opt，便于验证。
+- FFR 数据：`sci.fpm.*` → `visibleExpression:"show_fpm"`；`sci.pitch.*` → `visibleExpression:"show_pitch_ladder"`；`sci.horizon.left/right` → `visibleExpression:"show_pitch_ladder && show_horizon"`（与老 HUD 相同：关俯仰梯同时隐藏地平线，W 不动）。style/draft 同步并 apply（备份 `backup-mcp-20261218-180649`）。
+- `HudProjectRenderer.BuildFeature`：`pitchLadder` 遵守 `opt.ShowPitchLadder`、`fpm` 遵守 `opt.ShowFpm`（feature 型项目也生效）。
+- 实机/预览验证（FFR 1280×720）：baseline prims=955 sha b3fbd796ec；`showFpm=false` → 943 / 8abb8cd467；`showPitchLadder=false` → 891 / 5bd188dba2；`layoutTune` 与 `speedUnit/lengthUnit` 仍 955 同图（不联动，见下）。
+- 仍未联动（有意/待定）：速度/长度单位（FFR 固定 km/h、m、kg 与英文标签）、仪表块布局微调（老 HUD 专用）、`hud-features.json` 引擎开关（老引擎 feature 专用，FFR 为自定义 units）；全局开关（HUD 总开关/座舱/机头/地面隐藏、FOV 缩放、EnduranceScale）照常生效。
+## Unreleased — FFR-31MR/D 俯仰梯/地平线跟随融合姿态（修“俯仰梯不动”）
+
+- 现象：f_15ex 等无原生姿态机型上，8111 `/indicators` 无 `aviahorizon_pitch`/`bank`（日志 `pitch= n/a bank= n/a`），HUD 融合层已给 `att=Estimated pitch=4.1 bank=0/75.7`，但 FFR 的 `valueExpression:"pitch"`、`rotationExpression:"-bank"` 读 snapshot 原生字段为 null → Missing→0，俯仰梯/地平线被冻在 0。
+- 根因在 HUD 表达式绑定，不是 8111 没给姿态数据（8111 本来就不给这些机型原生姿态，老 HUD 用 fusion 的 att）。修复：`HudProjectRenderer.WithAttitudeVariables(eval, snap, att)` 把统一姿态注入项目表达式变量 `pitch/pitchDeg/bank/bankDeg`（变量优先于 snapshot 字段），`Render` 开头统一替换 eval；FFR 俯仰梯/地平线立即跟随 Estimated；W/FPM/航向不变。
+- 验证：selftest 833/833（新增 2 条 project expr 断言：null 原生姿态下 pitch=7.25/bank=-24.5/-bank=24.5，保留已有变量）；预览 att pitch=8 bank=24 → 俯仰梯倾斜 24°、标签随姿态偏移、地平线倾斜（prims 955）；FFR preview.png 更新。
+- 影响：仅项目（1.0 自定义工程）表达式；旧 v1 自定义/legacy 模块不在本次范围。
+# WtHud 1.0.0-rc.2（Pre-release，2026-12-18）
+
+1.0.0 的第二个预发布版，用于验证 1.0 自定义工程引擎、新官方布局 **FFR-31MR/D**、燃油环表/告警变色、针对 0.7.4 反馈的**航向缺失兜底**，以及 **rc.1 实机发现的 FFR 俯仰梯/地平线冻结修复**（07cb62a）。下方 `Unreleased` 条目均包含在本预发布中；**rc.1 有俯仰梯不随 Estimated 姿态移动的问题，请改用 rc.2**。
+
+- 版本：csproj（HUD/Core/Editor/MCP）→ `1.0.0`；发布脚本/安装器默认版本 → `1.0.0`；发布包 `WtHud-1.0.0-rc.1-portable-win-x64.zip` + `WtHud-1.0.0-rc.1-setup.exe`（`dist/release-v1.0.0-rc.1/`）。验证：portable selftest 831/831；portable preview 961 prims（`WT_PREVIEW_NO_HDG=1` → 861，航向环隐藏）；安装器静默安装到临时目录并通过卸载验证；zip 含 FFR-31MR/D 6 个文件、不含 data。
+- 预览：`WT_PREVIEW_NO_HDG=1` 模拟无航向；默认 `HasHeading=true`（修复合入 visibleExpression 后预览航向环被误隐藏）。
+- 更新器：`UpdateVersion.IsNewer` 允许稳定版覆盖同号本地预发布（`1.0.0-rc.1 → 1.0.0`）；`GitHubUpdater` 改用同一规则（避免把 rc 当新版或漏掉正式版）；selftest 新增断言。
+
+## Unreleased — 航向缺失兜底（compass missing → 地图航迹角；无数据隐藏）
+
+- 报告分析（0.7.4 build 日志 3 份）：303 条快照全部 `hasHdg=False/Hdg 0.0`；早期 `state=True ind=False map=False` 为 8111 HALF-READY；新对局 `saab_jas39e` 后 `ind=True map=True` 但 `/indicators` 无 compass/attitude（pitch/bank n/a，att=Estimated）；另发现 14:58:50 重复启动了第二个 overlay（日志占用/热键注册失败）。
+- 修复：`TelemetrySnapshot.WithHeading()`；`Program.ApplyHeadingFallback(snap, map.CourseDeg)` 仅在没有 compass 且地图有 course-over-ground 时兜底（移动>250m 后），真罗盘优先；无 course 时保持 `HasHeading=false`。live 循环应用 fallback（FrameKey 会触发重绘）。
+- FFR-31MR/D：`sci.heading.tape / marker / caption` 加 `visibleExpression:"hasHeading"`，无航向且无航迹时隐藏，不再显示假 0/-6.5 刻环；有航迹兜底时正常显示（显示的是地面航迹，不是磁航向）。
+- 1.0.0 的 API 健康度已能区分 HALF-READY / NoIndicatorsOnly / NoMapOnly / Ok。
+- 验证：selftest 830/830（3 条 heading fallback 断言）；FFR 重新导出/apply → 备份 `backup-mcp-20261218-151652`；runtime 重发，HUD PID 32120 7/7。
+## Unreleased — 新官方布局「FFR-31MR/D」（科幻三环）
+
+- 新增官方 1.0 风格 `configs/styles/FFR-31MR-D/`：`hud-layout.hudlayout`（name=FFR-31MR/D）、`hud-modules.hudmodules`、`hud-color.hudcolor`、`hud-features.json`（`fpm:false`，旧引擎 FPM 关闭）、`preview.png`、`README.md`；**7 placements / 7 modules / 38 units**。
+- 内容：顶部 180° 半环航向；左右 270° 纵向立体环（IAS/ALT，4.5° 刻度 / 45° 标签对称，水平向外刻度+顶点减密）；外置俯仰梯（deflection 380、labelOffsetDeg 1.2、-bank）；只滚转地平线（每段 4.375°、径向 60..130px、无 pitch 平移）；自定义 FPM（#F8D6FCF4，表达式 `-aos` / `aoa-1.8`）；右下燃油环表（中心 design (1053,624)、外圈 kg 0..10000、内圈 min 0..60）；超速/AOA/失速/下降率告警变色（红 #FFFF3B3B，`colorExpression`）。
+- 编辑器官方入口：导入布局弹窗新增「FFR-31MR/D（新布局）」；新建 HUD 项目来源新增「官方 FFR-31MR/D」；`OfficialStyleApplier.Apply` 支持 `--apply-style FFR-31MR-D`（无头测试通过，自动备份，写 hud-features.json，preserveFeatures=false）。
+- 文档：README 增加 FFR-31MR/D 章节；`configs/styles/README.md` 表与说明更新；`FFR-31MR-D/README.md` 记录模块/告警/预览/依赖（需 1.0 引擎 colorExpression、labelOffsetDeg、tickOrientation、rotationExpression）。告警与老版差异（常亮不闪烁、失速 L1 也红、SINK RATE 按需求红）写入 README 与 acceptance §47。
+- 验证：style headless apply 成功（layout name FFR-31MR/D / features fpm=false）；MCP list_styles 可见 FFR-31MR/D；草稿 validate 无错；HUD 重启 PID 35304（7/7）。
+## Unreleased — 右下角燃油环表 + 四类告警变色
+
+- 新模块 `sci.fuel`（order160，Center→右下 px1128,588）：暗色圆盘 + 外圈 0..10000 kg 燃油重量环形刻度（100kg 小刻度/1000kg 长刻度/2000kg 标签，当前值在正下方）+ 内圈 0..60 min 剩余时间环形刻度（2min/10min/10标签，`fuel_time/60`，不可用时隐藏）+ 中心 kg 大数字 `fmt(fuel,0)` + `fuel_time_text` + TIME + 黄色三角形当前值指针；外/内 rim 用 Circle（非 RingTape spine）减少 prim；整体仿参考图环形表。
+- 告警变色（`colorExpression`，保留原色 fallback）：
+  - 超速 `alert_overspeed`：左速度环带/值框/指针/主数字/标签 → 红 `#FFFF3B3B`。
+  - AOA `alert_aoa`：滚转指示器（地平线左右段）→ 红。
+  - 失速 `alert_stall`：俯仰梯左右环 → 红。
+  - 下降率 `alert_sinkrate`：右高度环带/值框/指针/主数字/标签 → 红。
+- MCP KnownDataKeys 为全部支持颜色的图元补 `colorExpression`（13 个图元表）；validate errors/warnings 空。
+- 验证：预览 prims=967（7 modules/38 units/7 placements）；`warnings`/`speed`/`aoa`/`stall`/`sink` 场景分别只红对应元素；apply → 备份 `backup-mcp-20261218-150325`；HUD PID 10412，7/7。
+## Unreleased — 草稿加入 FPM（淡薄荷色）+ 关闭旧引擎 FPM 叠画
+
+- 草稿新增 `sci.fpm` 模块（order 145，Center）与 placement：沿用旧 FPM 形状（r=0.72° 圆 + 左右水平线 + 顶部短竖线），位置表达式 `x=-aos`、`y=aoa - 1.8`（旧 LayoutOffsetY 1.8），颜色改为 HUD 主色 **#F8D6FCF4**；glow 2.0/0.12。
+- 草稿 `hud-features.json` 设 `features.fpm=false`，关闭旧引擎 FPM，避免与自定义 FPM 重影；导出/apply 作为 extra 一并写入。
+- MCP `KnownDataKeys`：`Line`/`Circle` 增加 `rotationExpression`、`offsetXExpression`、`offsetYExpression`、`scaleExpression`（引擎 `EffectivePlacement` 本就支持 data 表达式键），消除 validate 警告。
+- 验证：草稿 validate errors/warnings 空；预览 prims=554，FPM 在 W 上方偏左（aoa=5.2/aos=1.1）；apply → 备份 `backup-mcp-20261218-145339`；HUD PID 25020，6/6。
+## Unreleased — RingTape 标签径向距离 labelOffsetDeg + 俯仰梯/滚转指示器/左右环对位
+
+- `RingTape` 新增 `labelOffsetDeg`（可选，>0 覆盖 `maxTickLen+labelGapDeg`）：直接指定标签离环点的径向距离；`HudGeometry`、Converter/Bridge、Inspector、KnownDataKeys、guide 同步。用于俯仰梯 5° 强调刻度较长时把标签拉近环，防止与外移后的侧环标签相撞。
+- 草稿：俯仰梯 `deflectionPx 300→380`（回到外圈，位于滚转指示器之外）；`labelOffsetDeg=1.2`；滚转指示器（地平线）每段 `5.5°→4.375°`（79.5%，约短 1/5），径向 60..130px（W 与俯仰梯之间），仍只 `-bank` 旋转；俯仰梯 0° 刻度径向约 136..190px，位于指示器之外，最小间隙约 5px。左右环密度/标签间距保持对称（tick pitch 4.5°、label pitch 45°）；侧环 `labelGapDeg=0.2`。
+- 验证：selftest 827/827；默认/拟真预览（IAS686 ALT886 HDG215 bank20）无叠字；validate 无错误；apply → data 备份 `backup-mcp-20261218-144716`；HUD PID 15476。
+## Unreleased — 修复 RingTape 发光被二次缩放（实机边缘大块光晕）
+
+- 实机反馈：缩放修复后线条/刻度边缘出现巨大方块状“过渡像素”。根因：`glowWidth` 是**线宽倍数**，但 `AddRingTape` 和 legacy ringTape 在上次缩放修复中把它也乘了 `designScale`；`HudDraw.RingTape` 再 clamp 到 12 → 3× 分辨率下 tick 光晕宽度 = 基础 4.8px × 12 = 57.6px，形成大块矩形光晕。
+- 修复：`GlowWidth` 恢复为原始倍数，不再乘 designScale（基础线宽已缩放）；新增 selftest `ringTape: glowWidth stays a line-width multiplier at every resolution (no double scaling)`（1280/2560 下 glow/核心线宽比均≈2.0）。
+- 草稿统一收紧发光（38 个 glow unit）：RingTape/W/horizon glowWidth≈2.2，frame/mark≈2.0，pointer/dashes≈1.8，alpha 0.10–0.16；光晕改为紧贴线条的细描边。已再次 apply → data 备份 `data/backup-mcp-20261218-142926`。
+- 验证：selftest 827/827；1280 `draft-final-preview.png`、2730 `preview-2730-glowfixed.png`/`preview-applied-2730.png` 边缘干净；HUD PID 38664，6/6。
+## Unreleased — RingTape 随分辨率等比缩放 + 草稿实机适配
+
+- **实机诡异根因**：`RingTape.deflectionPx`（以及线宽/发光宽度/valueOffset）是 1280×720 设计像素，却未按分辨率缩放；`radiusDeg` 随 `PxPerDeg` 放大后，在 2730×1536 / 4K overlay 上环变得又高又窄（速度/高度像单列梳子、俯仰梯变窄），2560×1440 预览可复现。
+- 修复：`HudPresentationContext` 新增 `ReferencePxPerDeg`（`HudProjectRenderer` 设为 `720/VerticalFovDeg`，标准 16）；`AddRingTape` 以 `designScale = PxPerDeg / ReferencePxPerDeg` 缩放 `deflectionPx`、`valueOffsetX/Y`、`lineWidth/tickLineWidth/major/emphasis/valueBoxLineWidth`、`glowWidth`；legacy `HudGeometry.ringTape` 以 `c.PxDeg/16` 同等缩放。1280×720 下 designScale=1，预览不变；2560×1440/2730×1536 下环比例与 720p 预览一致。
+- 草稿：高度环 `min/max` 由 3300/3900 放宽为 **0/30000**（实机高度 4712 时原范围外导致右环整个消失）；速度环 0/3000。新增 `IAS` / `ALT` / `HDG` 小标签；顶部环可见角 240°→**180°**（0..180）；已再次 apply 进当前 data。
+- 验证：selftest 826/826（新增 1280→2560 几何/线宽/刻度长/发光尺寸 2× 断言）；2560×1440 预览 `preview-2560-after.png`、2730×1536 applied 数据预览 `preview-applied-2730.png` 比例正常；HUD 重启加载 6/6。
+## Unreleased — RingTape 水平刻度顶点自动减密（恢复密集刻度）
+
+- `HudRingTape` 水平刻度模式新增长/窄环顶点自动减密：只对同侧纵向间距 <3px 的**次刻度**跳过，主刻度/标签刻度始终保留；不改变刻度映射与角度，只去掉上下顶点会叠线的个别次刻度。`tickOrientation=radial/tangent/angle` 不受影响。
+- 草稿恢复密集刻度：速度 `tickStep 2→1`（6° 间距）、高度 `20→10`（4.5° 间距）；`tickDirection=1` 保持向外；上下顶点无重叠，中段刻度密度恢复。
+- 验证：selftest 825/825（新增 `ringTape: dense horizontal ticks are thinned at the ring apex (no same-side overlap)`：45→<45 且 ≥30 条、同侧纵向间距 ≥2.9px、顶点仍有刻度）；预览 `draft-final-preview.png` prims=572。
+## Unreleased — RingTape 刻度朝向参数 + 草稿三环收紧/径向刻度
+
+- `RingTape` 新增 `tickOrientation`（`horizontal` / `radial` / `tangent` / `angle`）+ `tickAngleDeg`：控制刻度线朝向；留空兼容旧 `tickHorizontal`。`radial` 沿半径随环旋转；`tangent` 沿切线；`angle` 为固定屏幕角度（0=右/90=下/180=左）。`HudGeometry` legacy、Converter/Bridge、编辑器 Inspector、MCP KnownDataKeys/guide 同步。
+- 草稿三环收紧角度：速度/高度 `visible` 270°（speed 45..315、alt -135..135），航向 240°（-30..210）；航向环 `radiusDeg=4`、`deflectionPx=440`（顶宽环），速度/高度 `radiusDeg=12`/`deflectionPx=64`；三环改用 `tickOrientation:"radial"`、`tickDirection:-1`、`labelDirection:1`、`labelAlign:center`，刻度随环朝向不再统一水平。
+- 速度/高度映射随范围调整：speed `anglePerUnit=-6`（45..315 可见 890..930）、alt `.45`（-135..135 可见 3300..3800）、heading `-10`（-30..210 可见 12..33）；值框/指针/910/3500 保留。
+- 验证：selftest 824/824（新增 tickOrientation 四模式断言）；草稿 validate errors/warnings 空；预览 `draft-smallrings-preview1.png`。
+
+## Unreleased — 环形航向/速度/高度带改圆环 + RingTape 非循环刻度防别名
+
+- 修复 `RingTape` 非循环模式（`wrap=0`）的刻度别名：此前 tick 循环会按 `360°/|anglePerUnit|` 周期性把远处数值重新映射进可见弧（如速度 930 与 1080、高度 3400 与 13400 等叠字）；现在 `wrap=0` 只接受单次原始角度窗口 `visibleStartDeg..visibleEndDeg` 内的刻度，不取模。`HudRingTapeSpec.Wrap` 默认仍 360（循环带）；速度/高度这类非循环带必须显式 `wrap=0`。
+- 草稿 `sci.heading.tape` / `sci.speed.tape` / `sci.alt.tape` 从 `ArcTape` 改为 **`RingTape`** 真圆环（`deflectionPx = 2×radiusDeg×16`，圆心/半径/可见扇区按原弧位置匹配）：heading 46.3° 圆、visible 68.5..111.5、current 90、anglePerUnit -3.583；speed 45.6° 圆、visible 160..200、current 180、anglePerUnit -0.8；alt 45.6° 圆、visible -20..20、current 0、anglePerUnit +0.0714；均 `tickHorizontal=false` 径向向内、标签在外、无环线/值框；`wrap`: heading 36，speed/alt 0；保留原 heading caret 为 `sci.heading.marker` Polyline。
+- 验证：selftest 823/823（新增非循环 tape 防别名断言：5 个标签 890..930、无 1080/10、线段 <90）；草稿 validate errors/warnings 空；预览 `draft-final-preview.png`（prims=626）恢复干净标签。
+
+## Unreleased — RingTape 随机体姿态滚转（rotationExpression）
+
+- `HudPresentationLayer.AddRingTape` 读取 `rotationExpression`，把整组 RingTape 图元绕 unit 原点（环心）旋转（文字位置旋转、字形保持正立）；`HudGeometry` legacy `ringTape` 也应用 `rotation`。`KnownDataKeys` / guide 增加 `rotationExpression`、`offsetXExpression`、`offsetYExpression`、`scaleExpression`。
+- 草稿 `sci.pitch` 两个 RingTape 半环都加 `rotationExpression: "-bank"`：俯仰梯像旧 HUD 一样随机体姿态滚转；固定 W 与地平线独立（W 不动，地平线 `-bank` + `offsetYExpression: pitch`）。
+- 验证：selftest 822/822（新增 bank→-bank 旋转断言）；`WT_PREVIEW_ATT=10,20` 预览 `draft-roll-att-test2.png` 正常；草稿 validate errors/warnings 空。
+
+## Unreleased — 填充面（filled）落地
+
+- `HudDrawer` 真正消费 `HudPrim.Filled`：`Circle` → `FillEllipse`；闭合 `Polyline` / `Box` → `FigureBegin.Filled` + `FillGeometry`；open Polyline 不填充；fill-only（要填充+描边用两个 unit）。
+- `Box` 新增 `filled` 支持；`Circle`/`Polyline` 既有 `filled` 键现在生效（此前 `Filled` 只进快照未绘制）；`Polyline.filled` 仅在 `closed=true` 时置位。
+- 旧自定义 shape `circle`/`box`/闭合 `polyline` 支持 `filled` 参数；编辑器 Inspector 加「填充面（1/0）」；`HudDraw.Tape` 指针三角形变为实心（原本就 `Filled=true`）。
+- MCP `KnownDataKeys`（Box.filled）/ guide / docs 补充；selftest 821/821；填充预览 `wt-hud-test/fill-preview2.png`（圆、矩形、五边形实心 + 描边对比）。
+
+## Unreleased — 纵向圆环俯仰梯复合预设 + 条带刻度长度参数
+
+- **复合预设**：`HudCustomModuleTemplates` 新增 `verticalRingLadder`「纵向圆环俯仰梯」：一个模块含 `left`/`right` 两个 `RingTape` 半环，共用 `valueExpression=pitch`；right 0°/+1/-25→25，left 180°/-1/155→205；镜像同高、径向内伸、标签外置、隐藏环线/值框、`perspective/farFade=0`、`hideCurrentLabel=false`。
+- **三级刻度 + 强调簇**：RingTape 新增 `emphasisTickStep`、`emphasisCount`、`emphasisGapDeg`、`emphasisTickLenDeg`、`majorTickLineWidth`、`emphasisTickLineWidth`；±20 默认 4 条强调径向短线；通用预设 `emphasisTickStep=0` 不受影响。
+- **条带刻度长度**：`Tape` 显式 `tickLenDeg`/新增 `majorTickLenDeg` 现在真实驱动刻度长度（未设置保持旧自动）；旧 `tape` 图元新增 `majorTickLenDeg`；模板「刻度带」带 0.9/1.44；`ArcTape` 既有 tickLenDeg/majorTickLenDeg 保持；`RingTape` 三级长度/线宽；Converter/Bridge 往返保留。
+- **编辑器**：新增俯仰梯共享参数面板（俯仰表达式、显示半角、方向、半径/偏转、三级刻度步长/长度/线宽、强调簇、标签、开关）；写入左右两个元素，元素树高级可看原始参数；Tape 旧图元 Inspector 增加长刻度长度。
+- **MCP/Docs**：KnownDataKeys、guide、catalog note 更新（Tape majorTickLenDeg、RingTape 三级/强调键、4.3 俯仰梯）。
+- **验证**：`selftest 820/820`；legacy fixture 俯仰梯预览正常；MCP 冒烟 30/30。
+
+## Unreleased — 新增预设「纵向立体圆环」（伪 3D 立式环带）
+
+- **图元**：新增 `HudUnitPrimitive.RingTape` / `HudRingTapeSpec` / `HudDraw.RingTape`（Core 共享投影）。环竖立在空间中，屏幕呈竖长椭圆；`x = cx + (deflectionPx/2)·cosφ`、`y = cy - R·sinφ`；`0°` 正前（近）、`90°` 顶、`180°` 正后（远）、`270°` 底；`deflectionPx` 为水平总跨度（px，+右/-左，0=正立侧视）；`currentAngleDeg` 默认 30°；默认 `valueExpression` 空占位。
+- **显示范围**：`visibleStartDeg` / `visibleEndDeg`；起点<终点沿增大方向；起点>终点沿减小方向经背后 180° 画长弧（270→90 背半圈；300→60 240° 背弧）；±360 整圈。
+- **伪 3D**：`perspective` 近侧刻度/标签/线宽放大、远侧缩小（不改变 X 跨度）；`farFade` 远侧淡化；远→近绘制；`glow` 自带深度分层。支持 `showSpine/showTicks/showLabels/showValue/valueBox/hideCurrentLabel`、`tickStep/labelStep/majorTickStep`、`anglePerUnitDeg/wrap/min/max`、`labelFormat` 等。
+- **预设**：`HudCustomModuleTemplates` 新增 `verticalRing`「纵向立体圆环」（和刻度带并列）；`HudGeometry` 支持 legacy `shape="ringTape"`；`HudLegacyProjectConverter` 映射为 RingTape 单元；`HudProjectBridge` 反向还原；编辑器图元下拉与 Inspector 增加 RingTape 参数（视觉半圈显示范围/圆环半径/圆环偏转/当前值角度/刻度/伪3D/柔光等）。编辑→保存→重开往返保留 RingTape。
+- **其他**：`HudLayoutValidator` 允许 `ringTape`；MCP `KnownDataKeys`/guide/catalog 补充 RingTape；旧自定义图元文本不映射到 `shape` 槽，避免把数字标签替换成 `ringTape` 字面量。
+- **验证**：`selftest 808/808`（新增 9 条 `ringTape:`）；legacy fixture `preview` 渲染正常；MCP `validate_draft` 无未知键警告；MCP 冒烟 30/30。
+
+### 补充（12-18）：刻度水平 + 数值框放最左侧（可编辑）
+
+- `RingTape` 新增 `tickHorizontal`（默认 true）：预设刻度线**始终水平、不随环旋转**；前/右半向右、后/左半向左，标签放刻度外端水平方向并保持正立；`tickHorizontal=false` 可切回径向。
+- 数值框位置独立可编辑：`valueAngleDeg`（预设 **180°=环最左侧**）、`valueOffsetX` / `valueOffsetY`（px 微调）、`valueGapDeg`（预设 3.0°）、`valueDirection`；当前值刻度/菱形仍由 `currentAngleDeg=30` 控制。数值框不随远侧缩小/淡化，保持全尺寸可读；`hideCurrentLabel` 也隐藏数值框附近标签。编辑器 Inspector、模板、Converter/Bridge、MCP 键与文档同步。
+- `selftest 812/812`（新增 4 条：水平刻度、左侧值框全尺寸、值框角度+像素偏移、数值框附近标签隐藏）；legacy fixture preview 复验通过。
+
+## Unreleased — 修复：导入 1.0 布局后关闭编辑器，旧布局与目标布局重叠
+
+- **现象**：HUD 以旧布局（legacy）运行时，在编辑器「导入布局」为 1.0 项目后直接关闭编辑器，HUD 同时绘制旧布局（速度/高度带、左上数据块等）与新项目（弧形准星/目标布局等），画面重叠；重启 HUD 后正常。
+- **原因**：`RunOverlay` 的项目快照 `liveProject` 只在启动时读取一次（局部变量）。编辑器导入/保存/关闭后发出 `HudReloadSignal.Notify()`，`ReloadCustomization` 只热更新了 `CurrentCustomization`（legacy 桥接模型），`liveProject` 仍为 null；渲染走 `HudCustomizationRenderer.Apply(旧 engine prims, 新 CurrentCustomization)`，于是旧布局 prims + 新项目叠加。
+- **修复**：把 `liveProject` 改为 `Program.Customization` 中的静态快照；`ReloadCustomization` 在 1.0 项目分支重新 `HudProjectStore.Load` 并替换 `liveProject`，legacy 分支置空；每次成功重载递增 `CustomizationVersion` 并混入 `FrameKey` 强制重建。导入/保存后 HUD 自动切换为仅新项目；无需重启（重启仍可用）。同时更新导入完成提示文案：已通知 HUD 自动热重载。
+- **验证**：以旧布局（`data/import-20261218-115856`）启动 HUD，替换为 1.0 布局2 三件套并发送 `Local\WtHud.ReloadConfig`：日志出现 `1.0 项目布局已热重载 placements=30 modules=30 missing=0`；4 秒后截图仅剩余目标布局（旧速度带/左上中文数据块消失），无叠加。`selftest 799/799`，MCP 冒烟 30/30。已重新启动 HUD（PID 16620）加载当前 `data`（布局2 30/30）。
+## Unreleased — 曲线图元 Arc / ArcTape + glow（参考图科幻 HUD 实验）
+
+- **新增 `Arc` primitive**：`radiusDeg/startAngle/sweepAngle/lineWidth` 任意弧；可用于底部角落弧、准星局部弧、俯仰梯弧段。
+- **新增 `ArcTape` primitive**：弧形带 = 弧 + 径向刻度 + 数字标签 + 当前值框（可关）+ 中心 caret；支持 `wrap/min/max`、正负 `anglePerUnitDeg`（左带正/右带负，数值越大越靠上）、`anglePower` 非线性间距（两端压缩）、`tickDirection`/`labelDirection`/`valueDirection`/`centerMarkerDirection` 分离（参考图：刻度朝内、标签/值框朝外）、`fadeEnds` 端部渐隐、`hideCenterLabels` 避让值框、`showArc` 关脊线、`labelAlign/labelFormat/fontScale/tickLineWidth/...`。
+- **通用 `glow`**：Line/Polyline/Circle/Arc/ArcTape/Gauge 等线状图元 `glow:true` 自动叠宽低 alpha 柔光；`glowWidth/glowAlpha/glowLayers` 可调，不需要手工复制 3 个 unit。
+- **MCP/校验**：`get_catalog.dataKeysByPrimitive` 补齐 Circle/Box/Bracket/Marker/Group/Arc/ArcTape；`validate_draft` 未知 data 键给 warning；`valueExpression`/`rotationExpression` 纳入表达式校验；验证会把 modules 解析失败/缺失模块当作错误（此前可能误报 ok）。
+- **测试**：自检 796 → **799/799**（Arc 半径/角度/glow、ArcTape 刻度/标签 15..27/朝内 caret/无脊线、速度值框+朝内刻度）；MCP 冒烟 30/30。
+- **实测**：参考图 `scifi-sunset-hud.png`（4:3 科幻 HUD）→ 1280×720 草图：顶部弧航向 15..27（刻度朝内、labels 朝外、caret）、左右浅弧速度/高度带（圆心 ±23°、R≈45.6°、值框）、中央准星、弧形俯仰梯 ±10/±20、底部角落弧、青绿 glow。数值使用真实字段（ias/alt/heading），因此与参考图示意数字不同；样式/结构可辨识。
+- 参考图几何标定、子代理探针与最终草稿：`wt-hud-test/mcp-drafts/...`（不随仓库提交）；文档更新 `docs/mcp.md` §7.1、`docs/custom-hud-primitives.md`、`guide.md`。
+
+## Unreleased — MCP / AI 草稿（DSH 接入）
+
+- **新增 `WtHud.Mcp`**（`src/WtHud.Mcp`，独立 stdio MCP 服务，不调用模型/不存 Key/不联网）：
+  16 个工具覆盖 `get_guide/get_catalog/list_styles/create_draft/list_drafts/get_draft_summary/import_reference/get_reference/read_draft_file/write_draft_file/apply_json_patch/validate_draft/render_preview/compare_reference/export_draft/apply_draft`。
+- **参考图 → 可编辑草稿**：导入 PNG/JPEG/BMP/GIF（≤40MB）→ 归一化 1280×720（等比适配、可 crop）→ 草稿沙箱（`mcp-drafts`）→ JSON Patch 小步改 → `HudProjectStore.Validate` + MCP 策略校验 → `WtHud.exe preview`（est/aim/...）返回图片 → 并排/叠加对照 → 导出或确认应用。
+- **安全**：只写草稿；`apply_draft` 必须 `confirm:true`，自动备份 `data/hud-*/mfd-*`、保留 `hud-config.json`；拒绝启用 `navEnemy`/`navUnits` 敌情模块；`target.nav` 官方导航文本保留。
+- **DeepSeek Harness 接入**：`integrations/dsh/wthud-mcp`（`@local/wthud-mcp` 配置型 bundle，插入 `@deepseek-ai/dsh-mcp-client`，`serverName=wthud`，stdio，`failOnStartupError:true`）；已在本机 DSH 0.3.0-rc.4 desktop profile 安装并实测调用（`list_styles`、`create_draft`、`import_reference`、`render_preview`、`compare_reference` 返回图片成功）。
+- **测试/文档**：`scripts/mcp-smoke.py` 30/30 PASS（临时 data）；`docs/mcp.md`、`integrations/dsh/README.md`、bundle 的 locale/icon/详情；`build-release.ps1` 便携包增加 `mcp/` 子目录；`WtHud.Mcp` 加入解决方案。WtHud selftest 仍 799/799。
+
+## Unreleased — 1.0 官方风格
+
+### 新增
+- 官方风格目录 `configs/styles/`（只发独立配置文件，不发 `.wthudpkg` 整包）：
+  - **布局2（目标风格）**：`configs/styles/布局2/`（`hud-layout.hudlayout` + `hud-modules.hudmodules` +
+    `hud-color.hudcolor`）；三环 AOA/IAS/FUEL、击落播报、瞄准布局、俯仰梯裁剪/±90°、镜像条带、
+    `uiScale 0.65`。
+  - **布局1（经典风格 · 引擎迁移）**：`configs/styles/布局1/`（`hud-layout.json` + `hud-features.json` +
+    `colors/布局1 {绿色,紫色,黄色}.wthud-color.json`）；旧 0.7.4 布局走 `legacyEngine` 全量引擎路径，
+    与旧渲染器 diff 0；旧三套颜色仍单独保存。
+- 风格说明：`configs/styles/README.md`、各风格目录 `README.md`；README 增加“官方风格（1.0）”。
+- 全部 12 个引擎功能开关默认开启（含 `legacyEngine`）；显式 `false` 仍可关闭；默认 HUD 走引擎路径，
+  与旧渲染器仍保持 diff 0。
+- MFD 全量迁移到引擎页面文档：`mfd-pages.json` 为 26 页 / 229 行（12 顶层 + 14 子页），动态页带
+  `builderKey`；运行时/编辑器只从文档构建，缺失自动生成、旧部分文档自动补齐；`mfd-catalog.json`
+  递归包含子页；`mfd-pages.json` / `mfd-catalog.json` 随发布包与安装器发放。
+- 风格更名：布局1 = 经典（引擎迁移），布局2 = 目标；颜色 `布局1 绿色/紫色/黄色`。
+- 编辑器统一为「导入布局」入口（顶部按钮 + `文件 → 导入布局…`）：官方布局与自定义布局走同一套配置导入；
+  可导入文件夹整套或单个 `.hudlayout/.hudmodules/.hudcolor`（单文件只替换对应配置）；布局1/2 作为快捷项；
+  导入前自动备份 `backup-import-时间戳`，`hud-config.json` 不动；CLI `--import-layout` / `--import-color` /
+  `--apply-style`。
+- **修复旧布局瞄准动画不生效**：`legacyEngine` 下 heading/speed&alt 条带/俯仰梯/坡度盘由引擎 feature 绘制时
+  未乘 aim blend；现接入 0.28s `AimBlendOf`（航向 +7°、条带外移 7°、俯仰梯 −5°、坡度盘半径 8.6→17.2），
+  Z/右键瞄准状态与动画一致；目标布局2 原有 aim 不受影响。
+- **编辑器工作流优化**：统一导入按后缀/内容识别任意命名三件套与旧配置；工程包/完整工程导出携带
+  MFD/变量/单元/功能等扩展；新增 `新建 HUD 项目 / 另存为 / 转换为 1.0 项目`（旧布局转 1.0、独立目录）；
+  `保存项目` 保存全部、关闭未保存提示、项目名/布局名双向同步、`hud-project.json` 跨机回退目录；
+  `恢复默认` 在 1.0 恢复布局2、经典保留旧默认；`全部文本` 可直接覆盖目标单元文字；预览支持
+  瞄准/击落播报/告警/起落架/构型/低油量场景与 4 种 16:9/21:9 分辨率；未保存预览走同格式路径；
+  `HUD 单元` 修复递归崩溃、草稿保留、只安装新增单元；`添加模块` 支持恢复/克隆目标模块；
+  `备份与恢复…` + `--restore-backup`；`hud-config.json` 不随工程走并在导入/导出提示。
+- 修复编辑器打开旧格式数据目录会自动转换并覆盖旧布局：现在仅在编辑器中保存时才迁移，保存前把旧
+  `hud-layout.json` / `hud-theme.json` / `hud-text.json` 备份到 `legacy-v1/`；`hud-config.json` 不受影响。
+
+### 移除
+- 过时的俄式风格预览：`configs/俄式风格.wthud-config.json`、
+  `configs/layouts/俄式风格.wthud-layout.json`、`configs/colors/俄式荧光绿.wthud-color.json`、
+  `docs/screenshots/russian-hud-style.png` 与 README 对应段落（历史 v0.7.4 记录保留）。
+
 ## v0.7.4 — 稳定版修复与俄式布局
 
 ### 修复
@@ -1911,7 +2905,6 @@ WTDL2|id|alt|vy|hdg|turn|x|y|bank|role|slot,state,err|leadId
 
 首个公开版本：基于官方 `localhost:8111` 接口的只读 HUD 叠加层
 （俯仰梯 / 地平线 / 坡度尺 / 飞行矢量 / 速度带 / 高度带 / 航向带 / 数值块 / 瞄准布局）。
-
 
 
 
