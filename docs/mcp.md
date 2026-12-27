@@ -29,7 +29,7 @@ DeepSeek Harness
 当前机器已经安装并验证：
 
 - DSH 版本：`0.3.0-rc.4`（profile `desktop`）
-- bundle：**`@wthud/dsh-mcp@1.0.0`**（已发布到 npm：**`latest` → 1.0.0**；`next` 仍为历史预发布标签 `1.0.0-rc.4`；源码在 `integrations/dsh/wthud-mcp`；本机 DSH 已安装 1.0.0；离线 tgz `wthud-dsh-mcp-1.0.0.tgz` 随 Release 附件）
+- bundle：**`@wthud/dsh-mcp@1.0.0`**（已发布到 npm：**`latest` → 1.0.0，`next` → 1.0.0**（已迁移）；源码在 `integrations/dsh/wthud-mcp`；本机 DSH 已安装 1.0.0；离线 tgz `wthud-dsh-mcp-1.0.0.tgz` 随 Release 附件）
 - 工具命名：`mcp__wthud__*`（17 个，见下表）
 - MCP 程序：由 WtHud 安装包提供（本机 `wt-hud-test\mcp\WtHud.Mcp.exe`，自包含 win-x64；1.0.0 安装版也随包提供 `mcp\WtHud.Mcp.exe`）；bundle 不内嵌运行时
 - 激活数据：本机 `wt-hud-test\data`（**只在 `apply_draft(confirm:true)` 时写入**）
@@ -54,7 +54,7 @@ bundle 已改为**自动解析 WtHud 根目录**（`cordis.patch.yml` 使用 DSH
 
 便携版（根目录有 `portable.flag` 或 `data\`）自动用 `<root>\data`、`<root>\mcp-drafts`、`data\configs\styles`（回退 `<root>\configs\styles`）、`<root>\WtHud.exe`、`--workspace <root>`；安装器版用 `%LocalAppData%\WtHud` 作数据/草稿/工作区，程序与样式按安装根解析。便携版用户请设置 `WTHUD_HOME` 后重启 DSH，或写覆盖文件。
 
-**安装（npm）**（`@wthud/dsh-mcp@1.0.0` 为稳定版，`latest` → 1.0.0；`next` 历史标签仍为 rc.4，建议用 `latest` 或显式版本）：
+**安装（npm）**（`@wthud/dsh-mcp@1.0.0` 为稳定版，`latest` / `next` 均 → 1.0.0；可放心用 `@latest`、`@next` 或显式版本）：
 
 ```powershell
 cd integrations\dsh\wthud-mcp
