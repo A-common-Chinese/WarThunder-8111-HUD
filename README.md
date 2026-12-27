@@ -27,9 +27,8 @@ no packet interception, no automation.
 
 当前状态：
 
-- 最新稳定版：以 [Releases](../../releases/latest) 为准
-- 最新预发布版：`v1.0.0-rc.4`（Pre-release；见 [Releases](../../releases)）
-- 旧稳定版：`v0.6.1`
+- 最新稳定版：**`v1.0.0`**（2026-12-27；以 [Releases](../../releases/latest) 为准）
+- 预发布 / 历史版本：见 [Releases](../../releases)
 
 ### 两个程序包的区别
 
@@ -90,14 +89,14 @@ compliance/
 - 报告默认写到 `FlightLog.exe` 旁边的 `reports/`（安装版为 `{app}\FlightLog\reports\`）
 - 同一版本的统一安装器装了离线地图包时，FlightLog 会自动读取 `%LocalAppData%\WtHud\terrain`，用于补齐缺失的无线电高度（原生 ralt 优先）
 - 源码和许可证说明在压缩包的 `compliance/` 中
-- **离线地形 ralt（rc.5 新，B 方案：原生优先）**：装了离线地形时，若 `wtlog-*.jsonl` 带地图指纹（`map_info`/`map_af`）且被 `terrain\map-signatures.json` 识别成功，解析器会用离线地形 AGL 补齐**缺少原生无线电高度**的 `ralt_m` 样本；**原生无线电高度永远优先**（即使离线地形有值也不覆盖）。没装地形、无指纹、指纹未识别/歧义时保持原样（`ralt_m` 缺失的曲线断开）；旧日志没有指纹 → 完全不变。地形目录自动探测 `WTHUD_TERRAIN_DIR` / `WTHUD_DATA_DIR\terrain` / `FlightLog.exe` 旁的 `data\terrain`（tools 解压在 WtHud 目录或其子目录下可直接找到）；tools 放在别处时用 `FlightLog.exe <日志> --terrain-dir <WtHud data>\terrain` 或 `--hud-dir <WtHud data>`（Python CLI 同名参数同样可用）。HTML 概览的「解析提示」会注明被地形补齐的样本数，`--summary` 的 `terrain_ralt` 给出 `filled/native_radio/map_id/matched_by`。详见 [tools/flightlog/README.md](tools/flightlog/README.md)。
+- **离线地形 ralt（B 方案：原生优先）**：装了离线地形时，若 `wtlog-*.jsonl` 带地图指纹（`map_info`/`map_af`）且被 `terrain\map-signatures.json` 识别成功，解析器会用离线地形 AGL 补齐**缺少原生无线电高度**的 `ralt_m` 样本；**原生无线电高度永远优先**（即使离线地形有值也不覆盖）。没装地形、无指纹、指纹未识别/歧义时保持原样（`ralt_m` 缺失的曲线断开）；旧日志没有指纹 → 完全不变。地形目录自动探测 `WTHUD_TERRAIN_DIR` / `WTHUD_DATA_DIR\terrain` / `FlightLog.exe` 旁的 `data\terrain`（tools 解压在 WtHud 目录或其子目录下可直接找到）；tools 放在别处时用 `FlightLog.exe <日志> --terrain-dir <WtHud data>\terrain` 或 `--hud-dir <WtHud data>`（Python CLI 同名参数同样可用）。HTML 概览的「解析提示」会注明被地形补齐的样本数，`--summary` 的 `terrain_ralt` 给出 `filled/native_radio/map_id/matched_by`。详见 [tools/flightlog/README.md](tools/flightlog/README.md)。
 
 ### 校验下载
 
 每个 Release 都附带 `SHA256.txt`。下载后可以校验：
 
 ```powershell
-Get-FileHash .\WtHud-1.0.0-rc.4-setup.exe -Algorithm SHA256
+Get-FileHash .\WtHud-1.0.0-setup.exe -Algorithm SHA256
 ```
 
 结果应与 `SHA256.txt` 中对应文件一致。
@@ -116,71 +115,34 @@ Windows 已保护你的电脑
 
 ## 官方风格（1.0）
 
-官方风格统一放在 `configs/styles/`，随发布包一起分发。**只发独立配置文件，不发 `.wthudpkg`
-整包**；旧版经典风格的三套颜色仍单独保存。过时的俄式风格预览已移除。
+三套官方风格统一放在 `configs/styles/`，随发布包一起分发；均为 1.0 工程格式（`hud-layout.hudlayout` / `hud-modules.hudmodules` / `hud-color.hudcolor`，布局1 与 FFR-31MR/D 另带 `hud-features.json`）。
 
-官方布局和自定义布局本质上是同一套配置文件：编辑器统一用 **导入布局** 入口（顶部按钮或
-`文件 → 导入布局…`）。可以导入官方布局、任意自定义布局文件夹，或单个 `.hudlayout` /
-`.hudmodules` / `.hudcolor` / 旧配置；**单文件只替换对应部分**（只选 `.hudcolor` 就只换颜色）。
-文件夹按整套导入（缺少颜色文件时保留当前颜色）；文件名不必是标准名（按后缀/内容识别，
-导出时自定义的 `我的HUD.hudlayout` 等可直接整套导入）。导入前自动备份当前 `hud-*` 与 `mfd-*`，
-`hud-config.json` 不改动。
+- **编辑器统一入口**：顶部「导入布局」按钮或 `文件 → 导入布局…` → 官方布局 **布局1 / 布局2 / FFR-31MR/D**，也可导入任意自定义布局文件夹，或单个 `.hudlayout` / `.hudmodules` / `.hudcolor` / 旧配置（单文件只替换对应部分）。
+- 导入前自动备份当前 `hud-*` 与 `mfd-*`；`hud-config.json`（按键、玩家名、击落播报等本机设置）不改动。
+- 想基于官方布局另做自己的 HUD：`文件 → 新建 HUD 项目…`（来源可选空白 / 当前布局副本 / 布局1 / 布局2 / FFR-31MR/D / 布局文件夹）；`另存为 HUD 项目…`、`转换为 1.0 项目（另存为）…` 同入口。
+- 命令行：`WtHud.Editor.exe --apply-style 布局1|布局2|FFR-31MR-D --dir <数据目录>`，或 `--import-layout <布局文件夹> --dir <数据目录>`。
+- 三套官方配置可随时用「导入布局」切回；详细说明见各风格目录的 `README.md`，总览见 [configs/styles/README.md](configs/styles/README.md)。
 
-编辑器工作流（1.0 优化）：
+### 布局1
 
-- `文件 → 新建 HUD 项目…`：在空目录创建独立工程，来源可选空白 / 当前布局副本 / 布局1/2 /
-  布局文件夹；旧布局在新工程里转换为 1.0。`另存为 HUD 项目…`、`转换为 1.0 项目（另存为）…` 同入口。
-- `打开 HUD 项目…` 读取 `hud-project.json`；数据目录绝对路径失效时回退到项目文件所在目录，便于换机。
-- `保存项目（布局 + 配置）` 会保存布局/模块/颜色 + 项目状态；关闭窗口时对未保存修改弹“保存/放弃/取消”。
-- `导入布局`/`另存为`/`恢复默认` 都会保留 `hud-config.json`；`恢复默认布局…` 在 1.0 工程里恢复官方
-  布局2 的布局与模块（保留颜色、项目名、自定义区块/模块），经典模式下才恢复旧默认。
-- `备份与恢复…` 列出 `backup-import-*` / `backup-style-*` / `import-*` / `legacy-v1`，可一键恢复；
-  恢复前再备份为 `backup-restore-*`，不覆盖 `hud-config.json`。
-- `全部文本`：1.0 工程会列出所有目标单元文本及原表达式；填写“覆盖文本”即写入模块 `texts`
-  （按单元 ID 的字面量覆盖），留空沿用原表达式。例如把 `target.gauges.ias.label` 的 `IAS` 改成 `SPD`。
-- `HUD 预览`：场景可选 默认/瞄准/击落播报/告警/起落架/构型/全场景/低油量，分辨率可选
-  1280×720 / 1920×1080 / 2560×1440 / 3440×1440；`视图 → 瞄准预览` 同时切换编辑器预览与运行中 HUD。
-  未保存预览与保存后走同一格式（1.0 工程或经典旧格式），不再是旧格式临时目录。
-- `HUD 单元`：修复“安装/导出”递归崩溃；新建/编辑单元保存在草稿，安装只写入**新增**单元（避免与布局
-  重复绘制），并写 `hud-units.json` + `features.custom=true`；功能包信息持久。
-- `HUD 单元 → 编辑` 的**分部件颜色**（post-rc.4）：主色 `Color` 之外，复杂图元可按部件分别设色，留空 = 继承主色；每个颜色字段带色块预览、`×` 清空、hex 校验，切换图元时自动换组且不丢其它 data：
-  `Tape`（轴线/刻度/标签/值框/值文字/趋势/指针）、`Gauge`（表盘弧/刻度/指针/读数）、`ArcTape`（弧线/刻度/主刻度/标签/值框/值文字/caret）、`RingTape`（环线/小刻度/长刻度/强调刻度/标签/当前值菱形/数值/数值框）、`PlaneArrow`（箭头/标签）、`Bar`（轨道描边/填充/空槽底色/阈值/刻度/当前值线/读数）、`ArcBand`（轨道/填充/阈值/刻度/当前值线/读数）、`Cross`（圆环）。键表见 `get_catalog.units.colorPartsByPrimitive` 与 MCP guide 4.5。
-- **组合图元（post-rc.4）**：`HUD 单元 → 组合图元…` 可把选中单元/Group 保存为具名可复用组合；实例存为 `Group + 展开的部件`（`compositeId/Version/Name/Namespace`），运行时整体移动/缩放/隐藏；组合定义存 `hud-composites.json`，随 `.wthudpkg` 的 extras 一起打包，官方定义内置（`official.warning-x`、`official.value-tag`）；支持插入组合、取消组合（保留部件）、展开后逐 part 调色/编辑。**参数**：定义 `params` + part data/text 的 `{{key}}`；弹窗按 `key=默认值` 编辑；`编辑选中…` 可改当前实例参数覆盖；改定义时其它实例的局部 part 修改（override diff）会保留。**嵌套**：part 可用 `compositeId` 引用另一组合（Group），Hub 可把组合插入为选中组合的子组合；校验拒绝循环/缺失引用；展开递归。**打包**：`.wthudpkg` 只带被引用的用户定义及其嵌套依赖（引用闭包），不带未使用定义/官方定义。 **导入冲突**：编辑器导入包/文件夹时检测同名用户定义冲突，可逐项选择“重命名包内定义再导入 / 保留本地 / 使用包内”，并同步改写包内引用；合并后保留本地其它定义。**组合库管理**：Hub 支持复制为我的组合、重命名/编辑、删除用户组合（官方不可改）。 **生成器**：`official.tick-ruler`（刻度尺，静态生成轴线/刻度/标签）+ `official.bar/arc-band/gauge/tape/arc-tape/ring-tape/cross-mark`（封装 7 个动态图元为可参数化官方组合，带可选 caption 标签；底层动态渲染仍在引擎）；改实例参数自动重建，复制为我的组合时物化。**旧自定义模块**：Hub `迁移旧自定义模块…` 把 legacy 适配出的 Custom 单元/子元素转成 `user.legacy-*` 用户组合（实验性，尽力还原 offset/scale）。**其它 extras**：导入时 `hud-units` 按 id、`hud-variables`/`hud-features` 按 key 合并（包内同名覆盖、本地独有保留），其余仍覆盖。**CLI 导入**：`--import-package` / `--import-layout` 同样走组合合并（无交互默认重命名包内定义+改写引用）。 **Hub 交互**：组合图元库为两栏可缩放窗口，**美术风格直接复用工作台蓝图主题**（`Themes/Colors.xaml`：蓝本网格背景、深蓝面板、青色强调按钮、圆角 10/8/6、Microsoft YaHei UI、蓝底次按钮与弱化禁用态）——顶部当前选中上下文主按钮（保存/更新/另存/取消组合带确认）、左侧搜索+官方/用户筛选+卡片列表、右侧详情（参数 chips/部件预览/嵌套插入/管理）、双击或 Enter 插入、Ctrl+F 搜索、Esc 关闭；复制/迁移后自动滚动到新条目。截图：[主界面](docs/screenshots/composite-library-hub.png)、[刻度尺详情](docs/screenshots/composite-library-hub-tick-ruler.png)。详见 [docs/composite-primitives.md](docs/composite-primitives.md)。
-- `添加模块…`：1.0 工程里可“恢复官方目标模块”或“克隆当前模块”；目标模块删掉后可从布局2加回。
-- 导出：`完整工程…` 写三件套 + `hud-features/variables/units/mfd-pages/mfd-catalog` 等扩展文件；
-  `单文件工程包…` 的 `.wthudpkg` 同样携带这些扩展与项目名/说明；本机设置 `hud-config.json` 不随包走，
-  接收方需配置按键/玩家名/击落播报。
+![布局1](configs/styles/布局1/preview.png)
 
-### 布局1（经典风格 · 引擎迁移）
-
-![布局1-经典-绿色](configs/styles/布局1/布局1-绿色.png)
-
-老 HUD 现役布局通过引擎 `legacyEngine` 全量路径迁移；与旧渲染器逐像素一致，保留旧版完整功能。
-三套旧颜色仍然单独保存：
+布局1（原 0.7 布局的 1.0 重写，19 placements / 19 modules）：全部由 1.0 引擎的 feature 模块驱动，保留原布局的绿色主题、左右速度/高度带、左上数据块、姿态梯与坡度盘、构型提示、告警、击落播报等完整功能。
 
 ```text
-configs/styles/布局1/hud-layout.json
+configs/styles/布局1/hud-layout.hudlayout
+configs/styles/布局1/hud-modules.hudmodules
+configs/styles/布局1/hud-color.hudcolor
 configs/styles/布局1/hud-features.json
-configs/styles/布局1/colors/布局1 绿色.wthud-color.json
-configs/styles/布局1/colors/布局1 紫色.wthud-color.json
-configs/styles/布局1/colors/布局1 黄色.wthud-color.json
 ```
 
-布局1 是旧版数据目录（`hud-layout.json` + `hud-features.json` + 选一套颜色复制为
-`hud-color.json`），不要与 1.0 三件套混放。编辑器统一「导入布局」→ 官方布局「布局1 · 绿/紫/黄」
-可切回（自动备份当前数据，`hud-config.json` 不动；官方经典切换会保留你本机的引擎功能开关）；
-CLI：`WtHud.Editor.exe --import-layout <布局1文件夹> --dir <数据目录>`（旧颜色用 `--import-color`，只换颜色）。
-想以经典布局为底继续用 1.0 引擎能力，用 `新建 HUD 项目…` / `转换为 1.0 项目（另存为）…`，
-旧布局会转换为 1.0 工程。经典布局的瞄准模式（`Z` 切换 / 按住右键）会平滑移动航向、速度/高度条带、
-俯仰梯与坡度盘（target 风格的三环/数据块/击落播报瞄准位置见布局2）。
-详见 [布局1说明](configs/styles/布局1/README.md)。
+瞄准模式（`Z` 切换 / 按住右键）会平滑移动航向、速度/高度条带、俯仰梯与坡度盘；更细的瞄准参数见 [布局1说明](configs/styles/布局1/README.md)。
 
-### 布局2（目标风格）
+### 布局2
 
-![布局2-目标风格](configs/styles/布局2/preview.png)
+![布局2](configs/styles/布局2/preview.png)
 
-目标参考布局（1.0 工程三件套）：三环 AOA / IAS / FUEL、击落播报、瞄准模式（Z / 右键）、
-俯仰梯裁剪与 ±90°、镜像条带、A/H 居中、`uiScale 0.65`。
+布局2（1.0 工程三件套，33 placements / 33 modules / 51 units）：环形仪表 AOA / IAS / FUEL、击落播报、瞄准模式（`Z` / 右键）、俯仰梯裁剪与 ±90°、镜像条带、A/H 居中、`uiScale 0.65`。
 
 ```text
 configs/styles/布局2/hud-layout.hudlayout
@@ -190,24 +152,18 @@ configs/styles/布局2/hud-color.hudcolor
 
 使用：
 
-- **编辑器统一入口**：顶部「导入布局」按钮，或 `文件 → 导入布局…` → 官方布局「布局2」；
-  当前数据先备份到 `data\backup-import-时间戳\`，`hud-config.json` 不改动；
-- 想保留布局2 另做自己的 HUD：`文件 → 新建 HUD 项目…`（来源选布局2 或当前副本），
-  新项目独立目录；或导入后在 `项目信息…` 改项目名/布局名；
-- 改文字：`全部文本` 直接改 AOA/IAS/FUEL 等目标单元文本；改瞄准/动态状态：`HUD 预览` 场景选
-  瞄准/击落播报/告警等，不必进游戏；
-- 自定义布局：在同一个入口选择 `configs/styles/布局2` 这类文件夹，或放入自己的布局文件夹；
-- CLI：`WtHud.Editor.exe --import-layout <文件夹> --dir <数据目录>`（`--apply-style 布局2` 等价）；
-- 或把三个文件放进全新 1.0 数据目录。
+- 编辑器「导入布局」→ 官方布局「布局2」；当前数据先备份到 `data\backup-import-时间戳\`，`hud-config.json` 不改动；
+- 想保留布局2 另做自己的 HUD：`文件 → 新建 HUD 项目…`（来源选布局2 或当前副本），新项目独立目录；或导入后在 `项目信息…` 改项目名 / 布局名；
+- 改文字：`全部文本` 直接改 AOA / IAS / FUEL 等单元文本；改瞄准 / 动态状态：`HUD 预览` 场景选瞄准 / 击落播报 / 告警等，不必进游戏；
+- CLI：`WtHud.Editor.exe --import-layout <文件夹> --dir <数据目录>`（`--apply-style 布局2` 等价）。
 
-`hud-config.json`（按键、玩家名、击落播报开关）保留本机设置，不随风格覆盖。
 详见 [布局2说明](configs/styles/布局2/README.md)。
 
-### FFR-31MR/D（新官方 · 科幻三环）
+### FFR-31MR/D
 
 ![FFR-31MR/D](configs/styles/FFR-31MR-D/preview.png)
 
-参考科幻三环 HUD 的新官方布局（1.0 工程三件套 + `hud-features.json`）：
+FFR-31MR/D（1.0 工程三件套 + `hud-features.json` + `hud-bus-remarks.json`；12 placements / 12 modules / 67 units）：
 顶部半环航向、左右纵向立体环（IAS / ALT，4.5° 刻度 + 45° 标签对称）、
 外置俯仰梯、只滚转不上下移动的地平线、FPM、右下燃油环表（外圈 kg / 内圈 min）、
 超速 / AOA / 失速 / 下降率四类告警变色。
@@ -217,17 +173,15 @@ configs/styles/FFR-31MR-D/hud-layout.hudlayout
 configs/styles/FFR-31MR-D/hud-modules.hudmodules
 configs/styles/FFR-31MR-D/hud-color.hudcolor
 configs/styles/FFR-31MR-D/hud-features.json
+configs/styles/FFR-31MR-D/hud-bus-remarks.json
 ```
 
-- 7 placements / 7 modules / 38 units；`hud-features.json` 只关旧引擎 `fpm`（由 `sci.fpm` 自定义 FPM 接管）。
-- 含 **POI 方向指示器**（`poiIndicator`），颜色走雪风主题 `poi → accent` 青蓝；
-- 编辑器：「导入布局…」→ 布局 **FFR-31MR/D**；或「新建 HUD 项目…」→ **FFR-31MR/D**；
-  CLI：`WtHud.Editor.exe --apply-style FFR-31MR-D --dir <数据目录>`；也可按自定义布局文件夹整套导入。
+- `hud-features.json` 只关旧引擎 `fpm`（由 `sci.fpm` 自定义 FPM 接管）。
+- 含 **POI 方向指示器**（`poiIndicator`），颜色走 FFR-31MR/D 主题 `poi → accent` 青蓝。
+- 编辑器：「导入布局…」→ 布局 **FFR-31MR/D**；或「新建 HUD 项目…」→ **FFR-31MR/D**；CLI：`WtHud.Editor.exe --apply-style FFR-31MR-D --dir <数据目录>`；也可按自定义布局文件夹整套导入。
 - 需带 `colorExpression`、`RingTape.labelOffsetDeg / tickOrientation / rotationExpression` 的 1.0 引擎。
 
 详见 [FFR-31MR/D说明](configs/styles/FFR-31MR-D/README.md)。
-
-完整风格清单与说明：[configs/styles/README.md](configs/styles/README.md)。
 
 ## AI / MCP：参考图 → HUD 模板草稿
 
@@ -238,8 +192,8 @@ MCP 本身**不调用模型、不保存 API Key、不联网**；多模态识别�
 - DSH bundle：`@wthud/dsh-mcp@1.0.0`（npm 稳定版；本机 DSH 已安装；工具名为 `mcp__wthud__*`，17 个）。
 - 详细说明：[docs/mcp.md](docs/mcp.md)；DSH 接入：[integrations/dsh/README.md](integrations/dsh/README.md)。
 - 冒烟测试：`python scripts/mcp-smoke.py`（使用临时 data 副本，30 项检查，不碰活跃数据）。
-- 1.0 新增曲线图元：`Arc`（自由弧）与 `ArcTape`（弧+径向刻度+标签+当前值框+中心 caret），以及通用 `glow` 柔光、`anglePower` 非线性间距、`fadeEnds` 端部渐隐；参考图那种科幻弧形 HUD 的可辨识近似已可用 MCP 草稿复现。
-- 1.0 新增**阈值图元**（post-rc.4）：`Bar` 空心阈值条带（竖/横；min→value 填充、阈值线/标签、颜色区间、刻度、当前值标线与读数；参考 VoidMei `MarkedGauge`）、`ArcBand` 厚弧带进度/阈值弧（参考 wp8f 圆弧带）、`Cross` X/Plus 告警十字（参考 wp8f 告警 X / VoidMei 准星）。样例：`WtHud.exe engineexamples <dir>` → `threshold-bars/`；键与示例见 MCP guide 4.4 / `get_catalog.dataKeysByPrimitive`。三者是引擎图元，legacy 渲染（`WTHUD_ENGINE_HUD=0`）不实现；`glow` 只作用于线/描边/弧，不作用于填充面。
+- 1.0 新增曲线图元：`Arc`（自由弧）与 `ArcTape`（弧+径向刻度+标签+当前值框+中心 caret），以及通用 `glow` 柔光、`anglePower` 非线性间距、`fadeEnds` 端部渐隐；参考图那种弧形 HUD 的可辨识近似已可用 MCP 草稿复现。
+- 1.0 新增**阈值图元**：`Bar` 空心阈值条带（竖/横；min→value 填充、阈值线/标签、颜色区间、刻度、当前值标线与读数；参考 VoidMei `MarkedGauge`）、`ArcBand` 厚弧带进度/阈值弧（参考 wp8f 圆弧带）、`Cross` X/Plus 告警十字（参考 wp8f 告警 X / VoidMei 准星）。样例：`WtHud.exe engineexamples <dir>` → `threshold-bars/`；键与示例见 MCP guide 4.4 / `get_catalog.dataKeysByPrimitive`。三者是引擎图元，legacy 渲染（`WTHUD_ENGINE_HUD=0`）不实现；`glow` 只作用于线/描边/弧，不作用于填充面。
 - 定位是「可编辑草稿」，不是一键完美复刻；精确刻度/弧线/字距仍靠预览对照与编辑器人工微调。
 - 内置 OpenAI-compatible 接口与共享服务层 UI 是下一步；本版只交付 MCP + DSH 接入。
 
@@ -677,7 +631,7 @@ hud-color.hudcolor       主题与样式覆盖（只负责颜色，不含文本�
 `extras` 为可选扩展（MFD 页面/目录、变量、HUD 单元、功能开关及自定义功能文档）；旧包没有 extras
 时保持当前扩展不变。`hud-config.json`（本机按键/玩家名/击落播报）按设计不随包导出。
 
-布局支持全局 `uiScale`（整层按屏幕中心等比缩放，编辑器保存会保留）；目标示例默认 `0.65`，
+布局支持全局 `uiScale`（整层按屏幕中心等比缩放，编辑器保存会保留）；布局2 默认 `0.65`，
 参考图标定态为 `1.0`。1.0 渲染器以 1280×720 为设计基准：feature 与自定义单元的字体、刻度间距、
 线宽会随屏幕高度统一缩放，避免 4K 下“头显/俯仰梯巨大、数据/刻度仍是 720p 小字”。
 
@@ -740,8 +694,8 @@ Do **not** download the `Source code` archives; they are source, not a runnable 
 
 Current status:
 
-- Latest stable: see [Releases](../../releases/latest)
-- Previous stable: `v0.6.1`
+- Latest stable: **`v1.0.0`** (2026-12-27; see [Releases](../../releases/latest))
+- Pre-releases / older versions: see [Releases](../../releases)
 
 ### Installer vs portable
 
@@ -794,7 +748,7 @@ Extract into any standalone directory and run `FlightLog.exe`. Reports are writt
 Each release includes `SHA256.txt`:
 
 ```powershell
-Get-FileHash .\WtHud-1.0.0-rc.4-setup.exe -Algorithm SHA256
+Get-FileHash .\WtHud-1.0.0-setup.exe -Algorithm SHA256
 ```
 
 The result should match the entry in `SHA256.txt`.

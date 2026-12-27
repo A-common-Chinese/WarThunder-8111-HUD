@@ -862,7 +862,7 @@
         "poiIndicator": {
           "id": "poiIndicator",
           "name": "POI 方向指示器",
-          "description": "激活 POI 时显示雪风主题色（accent 青蓝）竖线；横向位置 = POI 相对机头的方位角（+右/-左），居中 = 机头对准 POI。超出 ±35° 贴边并显示箭头。",
+          "description": "激活 POI 时显示 FFR-31MR/D 主题色（accent 青蓝）竖线；横向位置 = POI 相对机头的方位角（+右/-左），居中 = 机头对准 POI。超出 ±35° 贴边并显示箭头。",
           "kind": "feature",
           "feature": "poiIndicator",
           "parameters": {
