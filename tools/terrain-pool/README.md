@@ -6,7 +6,7 @@
 
 ## 设计（2026-12-23 定稿）
 
-- **首次启动只做地图转换**：在进入游戏之前由 TerrainKit 明确提醒用户，把**全部缺失地图**转换好（默认 `air` 全部 70 张，约 2.2 GB；4096）。
+- **首次启动只做地图转换**：在进入游戏之前由 TerrainKit 明确提醒用户，把**全部缺失地图**转换好。**1.0.2 起默认 `all`：全部 167 张**（空战 70 + 陆战/海战/街机/直升机等 97 张；约 4–5 GB；4096）——陆战/海战对局里也会有飞机，需要同一套地形底图。
   **不在对局中自动开始转换**（`offline-map.json autoConvert` 默认 `false`；首次流程不会开启它）。
 - **指纹运行时学**：进入真实对局才记录 `/map_info`+`/map_obj` 指纹；对局结束自动绑定；未知指纹时 `valid:false`（HUD 用真实雷达/Missing，不用错图）。
 - **手动一直保留**：Ctrl+Alt+M / `offline-map.json` / `--map`，以及随外挂包分发的**增量 MFD 布局**里的「地形地图」选择菜单。
@@ -95,7 +95,8 @@ python terrain_pool.py detect                       # 仅核对 temp replay 头�
 python terrain_pool.py convert --ids all|air|id1,id2 --data <data>
 ```
 
-`--ids` 接受 `all` / `air`（20 张现代图）或逗号/空格分隔的 id；`--resolution 2048` 可把单图 32 MiB 降到 8 MiB（精度下降）。
+`--ids` 接受 `all`（全部 167 张，含陆战/海战/街机/直升机）/ `air`（仅 70 张空战族）或逗号/空格分隔的 id；`--resolution 2048` 可把单图 32 MiB 降到 8 MiB（精度下降）。
+`first-run` 默认 `all`；超过 128 张时 level-config 提取会自动分块（1.0.2 修复）。
 **不要把 `terrain\maps\*.data` 或 `levels/*.bin` 提交进仓库或发给别人。**
 
 ## 指纹与精度
@@ -108,5 +109,5 @@ python terrain_pool.py convert --ids all|air|id1,id2 --data <data>
 
 ## 当前测试机
 
-- 全量首次转换用 `first-run --yes` 完成：**69 / 70 张**（`is_air && exists`，4096；池约 2.09 GiB）；`arcade_phiphi_crater` 被转换器拒绝（`render_mesh fallback failed: LandMesh texIndicesOfs is 0`），其余 69 张正常；`first-run.json` 记 `status=partial, failedIds=["arcade_phiphi_crater"]`，菜单含 69 张图（7 页）。
+- **1.0.2 全量转换实测**：catalog `exists` **167 张** → 成功 **165 张**（4096，池 **4.73 GiB**）；失败 2 张：`arcade_phiphi_crater`（旧已知 `render_mesh fallback failed: LandMesh texIndicesOfs is 0`）与 `water`（测试图，同 render_mesh fallback）。`first-run` 对部分失败仍会安装 MFD 菜单（165 个地图选项）并列出失败 id；`avg_northern_india`（陆战/海战图）实测 17.9s/32 MiB 成功，`avn_africa_gulf` 0.4s/8 MiB 成功。本机 MFD「地形地图」页已重建为 165 张。 `status=partial, failedIds=["arcade_phiphi_crater"]`，菜单含 69 张图（7 页）。
 - `wt-hud-test\terrain-kit\` 是 Assembly 出来的本机外挂包：转换器 + pyooz + catalog + 自带 Python 运行时 + 启动脚本 + `mfd-terrain.json` + `fingerprint-pack.json`（不含 `.data`）。

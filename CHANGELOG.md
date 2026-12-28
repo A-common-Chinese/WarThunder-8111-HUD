@@ -6,6 +6,15 @@
 - **手册同步**：Word 源稿 10.4/10.5/常见返工点更新；重新生成 45 页胶片风格 PDF（`9031CDBD…`）。`使用手册.pdf`、Word、`docs/manual/out`、桌面与 `wt-hud-test` 副本已同步。
 - **重新打包 1.0.0**（不升版本；同 tag/同 Release，替换资产）：setup/portable/terrain-kit/tools 重新构建，安装器内 `WtHud.Editor.exe`/`WtHud.exe`/手册已核对；`update-manifest.json` 重新签名；`SHA256.txt` 重算；`WtHud.exe selftest` 1085 PASS / 0 FAIL。
 
+## 1.0.2（地形底图：全部地图）— 开发中
+
+- **TerrainKit 默认转换全部地图（含陆战/海战）**：`terrain_pool.py first-run` / `convert --ids all` 从“仅 `is_air` 70 张”改为 **全部 `exists` 167 张**（空战 70 + `avg_` 陆战/海战 61 + `avn_` 26 + `hvg_` 5 + hangar/firing/water 等）；`--ids air` 仍可只转空战族。陆战/海战对局里的飞机现在也有对应地形底图，不必再手动 `--ids avg_...`。
+- **转换器 `batch.py` 去掉 air-only 过滤**（`eligible = exists`）；`terrain_pool.py` 的工作 catalog 为所有 `exists` 图填本机 source/config 路径。
+- **超过 128 张的 level-config 提取分块**：`game_configs.extract_level_configs` 单次上限 128 且拒绝 levels/ 里的“无关”文件；改为每块在空临时目录提取后把 `.blkx` 合并进 `catalog\local-config\levels`（1.0.2 修复）。
+- 实测：`avg_northern_india`（陆战/海战图，4096）转换成功 17.9s/32 MiB；`avn_africa_gulf` 成功 0.4s/8 MiB；本机全量 167 张转换进行中/结果见 `RELEASE_NOTES_v1.0.2.md`。
+- 版本号统一升到 **1.0.2**（csproj/iss/build scripts）；`README` 稳定版仍待发布时更新。
+
+
 ## 1.0.1（性能优化 · 2026-12-28）
 
 > 重建（build）性能优化版；功能、外观与布局配置不变。重点解决「每帧重建成本过高」：布局1 单次重建 **平均约 20.5ms → 2.0ms（p50 20.1→1.8ms，p95 25.3→2.7ms，1920×1080 全量样例；约 -90%）**，4K 同量级；`preview` 与优化前逐像素 0 差异。
@@ -2974,7 +2983,6 @@ WTDL2|id|alt|vy|hdg|turn|x|y|bank|role|slot,state,err|leadId
 
 首个公开版本：基于官方 `localhost:8111` 接口的只读 HUD 叠加层
 （俯仰梯 / 地平线 / 坡度尺 / 飞行矢量 / 速度带 / 高度带 / 航向带 / 数值块 / 瞄准布局）。
-
 
 
 

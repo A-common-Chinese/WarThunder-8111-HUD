@@ -280,7 +280,10 @@ def cmd_convert(args) -> int:
         return 2
     by_id = {e.get("id"): e for e in catalog if isinstance(e, dict) and e.get("id")}
     raw = args.ids.strip()
-    if raw.lower() in ("all", "air", "*"):
+    if raw.lower() in ("all", "*"):
+        # 1.0.2: all maps (air + ground/naval + arcade + helicopter), not just is_air.
+        ids = sorted(k for k, e in by_id.items() if e.get("exists"))
+    elif raw.lower() == "air":
         ids = sorted(k for k, e in by_id.items() if e.get("is_air") and e.get("exists"))
     else:
         ids = [x.strip() for x in re.split(r"[,\s]+", raw) if x.strip()]
@@ -302,7 +305,20 @@ def cmd_convert(args) -> int:
         sys.path.insert(0, str(pyooz))
     try:
         from game_configs import extract_level_configs
-        extract_level_configs(game, want_configs, local_config)
+        # 1.0.2: all 167 maps exceed game_configs' 128-id per-call limit, and the
+        # extractor rejects a levels/ dir containing ids outside the current call. Extract
+        # each chunk into an empty temp dir, then copy the .blkx files into our cache.
+        if len(want_configs) <= 128:
+            extract_level_configs(game, want_configs, local_config)
+        else:
+            import tempfile, shutil
+            for start in range(0, len(want_configs), 128):
+                chunk = want_configs[start:start + 128]
+                with tempfile.TemporaryDirectory(prefix="wthud-levelcfg-") as td:
+                    out = Path(td)
+                    extract_level_configs(game, chunk, out)
+                    for src in (out / "levels").glob("*.blkx"):
+                        shutil.copyfile(src, local_config / "levels" / src.name)
         print(f"level configs ready: {len(want_configs)} (requested {len(ids)})", flush=True)
     except Exception as exc:
         print(f"terrain-pool: level-config extraction failed: {exc}", file=sys.stderr)
@@ -314,7 +330,7 @@ def cmd_convert(args) -> int:
         if not isinstance(e, dict) or not e.get("id"):
             continue
         c = dict(e)
-        if c.get("is_air") and c.get("exists"):
+        if c.get("exists"):
             c["source_path"] = str(game / "levels" / f"{c['id']}.bin")
             c["config_path"] = str(local_config / "levels" / f"{c['id']}.blkx")
         work.append(c)
@@ -557,10 +573,14 @@ def cmd_mfd(args) -> int:
 def cmd_first_run(args) -> int:
     cfg = _config(args); data = Path(cfg["data"]); pool = Path(cfg["pool"])
     catalog = _load_json(Path(cfg["catalog"]), []) if cfg.get("catalog") else []
-    all_ids = sorted(e["id"] for e in catalog if isinstance(e, dict) and e.get("is_air") and e.get("exists"))
+    # 1.0.2: default is every map with terrain (ground/naval maps also host aircraft).
+    all_ids = sorted(e["id"] for e in catalog if isinstance(e, dict) and e.get("exists"))
+    air_ids = sorted(e["id"] for e in catalog if isinstance(e, dict) and e.get("is_air") and e.get("exists"))
     raw_ids = (getattr(args, "ids", None) or "all").strip()
-    if raw_ids.lower() in ("all", "air", "*"):
+    if raw_ids.lower() in ("all", "*"):
         selected_ids = all_ids
+    elif raw_ids.lower() == "air":
+        selected_ids = air_ids
     else:
         selected_ids = [x.strip() for x in re.split(r"[,\s]+", raw_ids) if x.strip()]
     have = {p.name for p in _pool_maps(pool)}
@@ -578,8 +598,8 @@ def cmd_first_run(args) -> int:
     print(f"War Thunder : {cfg.get('game') or '(未配置 terrain-pool.json game)'}")
     print(f"地形缓存    : {pool}")
     print(f"已转换      : {len([i for i in selected_ids if i in have])} / {len(selected_ids)}   缺 {len(missing)} 张")
-    print("首次使用请先在这里把全部地形转换好（约 2.2 GB，4096；会读本机游戏文件，不上传/不随包分发）。")
-    print("对局中 OfflineMap 不会自动开始转换；菜单里选了未转换的图只会提示缺图。")
+    print(f"首次使用请先在这里把全部地形转换好（{len(all_ids)} 张：空战/陆战/海战/街机/直升机，约 4–5 GB，4096；会读本机游戏文件，不上传/不随包分发）。")
+    print("对局中 OfflineMap 不会自动开始转换；菜单里选了未转换的图只会提示缺图。陆战/海战对局里的飞机也会用到地形底图。")
     if args.skip:
         state["status"] = "skipped"
         state_path.write_text(json.dumps(state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -672,7 +692,7 @@ def main(argv=None) -> int:
     p.add_argument("--yes", action="store_true", help="non-interactive: start converting all missing maps")
     p.add_argument("--skip", action="store_true", help="skip conversion for now (reminded again next launch)")
     p.add_argument("--resolution", type=int, help="raster resolution (default: config or 4096)")
-    p.add_argument("--ids", help="optional subset for testing (default: all air maps)")
+    p.add_argument("--ids", help="optional subset for testing (default: all maps: air+ground+naval+arcade+heli)")
     p.add_argument("--no-overlay", action="store_true", help="skip the official incremental HUD overlay when installing the MFD menu")
     args = ap.parse_args(argv)
     if args.cmd == "status":
