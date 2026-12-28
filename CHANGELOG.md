@@ -27,6 +27,12 @@
 - `@wthud/dsh-mcp` npm 包仍为 1.0.0（bundle 配置无改动，无需重发）。
 - FFR-31MR/D 的剩余重建成本主要在 `HudPresentationLayer.Present` 的 RingTape 刻度生成；布局2 主要在 Present / prelude，后续版本继续。
 
+### 性能第二轮（1.0.1，反馈“优化似乎还是不够”后排查）
+- **真凶：`HudAimPreviewSignal` 监听线程整场烧满 1 个 CPU 核心**。`StartListening` 用 `using var on/off` 创建命名事件，方法返回即 Dispose；监听线程随后 `WaitAny` 持续抛 `ObjectDisposedException`，`catch` 里空转 → 专用线程 100% Running。修复：事件句柄静态保活（`KeepAlive`），异常时退避 50ms；新增 selftest 断言句柄存活且重复调用不重复起线程。
+- **实测 CPU**（同一 4K 布局1 overlay 12s）：旧 18.6–20.6s CPU（≈1.47 核，其中监听线程≈1 核）→ 新 6.7s（≈0.52 核，**-65%**，释放约 1 核给游戏）；build p50 2.4–3.6ms、draw≈0.6ms、present≈0.1ms。
+- **帧调度**：`timeBeginPeriod(1)` + 高分辨率 `CreateWaitableTimerExW` + 最后 ~1ms 自旋。旧 30Hz：p50 31.3ms、p95 46–49ms（15.6ms tick 尖峰，平均 28fps）；新 30Hz：p50 33.2ms、p95 35–38ms，平均 29–30fps。60Hz 实测 p50 16.66ms、平均 44–48fps、CPU≈0.65 核（推荐 F1→显示→显示参数→HUD 刷新率 60；默认仍 30）。
+- 活跃数据根 `%LOCALAPPDATA%\WtHud\hud-layout.hudlayout` 的 formation/classic.formation 也已规范为 group.region（旧数据备份 `_backups\LocalAppData-WtHud-root-layout-before-group-normalize-20261228.zip`），加载不再打“布局分组”警告。`selftest` **1092 PASS**。
+
 ### 修复：编辑器 4 个问题（1.0.1，发布前）
 - **FFR-31MR/D 模板左侧树只有 3 个不能展开的区块，无法选中模块调位置（1.0.0 反馈）**：官方 FFR 布局的 `groups` 是空 `regions: {}`，placement 使用裸 group（`middle`/`bottom`）甚至不存在的 group（`formation`/`nav`）；而编辑器树按 `group.region` 查模块 → 12 个模块全部不显示，只剩 top/middle/bottom 三个空区块。
   - 修复 1（编辑器/桥接通用）：`HudProjectBridge.NormalizeLegacyGroups` 在加载时把每个被引用 group 补 `center` 区域、给不存在的 group 建组、把裸/无效 `module.Group` 规范为 `<group>.center`；旧数据即使仍是 flat FFR 也能在树里展开选中并调偏移，保存后写回规范结构。

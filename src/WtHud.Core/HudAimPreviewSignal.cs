@@ -4,6 +4,8 @@
 
 using System.Threading;
 
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("WtHud")]
+
 namespace WtHud.Customization;
 
 /// <summary>编辑器里的「预览瞄准模式」开关，通知运行中的 HUD 临时强制 ZoomLayout。</summary>
@@ -12,14 +14,36 @@ public static class HudAimPreviewSignal
     private const string OnEventName = @"Local\WtHud.AimPreview.On";
     private const string OffEventName = @"Local\WtHud.AimPreview.Off";
     private static readonly List<Thread> Listeners = new();
+    private static readonly List<EventWaitHandle> KeepAlive = new();
+
+    internal static int ListenerCount => Listeners.Count;
+
+    internal static bool ListenerHandlesAlive
+    {
+        get
+        {
+            if (KeepAlive.Count == 0) return false;
+            foreach (var handle in KeepAlive)
+            {
+                try { if (handle.SafeWaitHandle.IsClosed) return false; }
+                catch { return false; }
+            }
+            return true;
+        }
+    }
 
     public static void StartListening(Action<bool> onChanged)
     {
         if (Listeners.Count > 0) return;
         try
         {
-            using var on = new EventWaitHandle(false, EventResetMode.AutoReset, OnEventName);
-            using var off = new EventWaitHandle(false, EventResetMode.AutoReset, OffEventName);
+            // The event handles MUST stay alive for as long as the listener thread waits on
+            // them. A previous `using var on/off` disposed both handles as soon as StartListening
+            // returned: WaitAny then threw ObjectDisposedException in a tight catch-loop, burning
+            // a full CPU core for the whole HUD session (measured ~100% of one core). Keep them
+            // in a static list instead, and back off on any unexpected wait error.
+            var on = new EventWaitHandle(false, EventResetMode.AutoReset, OnEventName);
+            var off = new EventWaitHandle(false, EventResetMode.AutoReset, OffEventName);
             var handles = new WaitHandle[] { on, off };
             var thread = new Thread(() =>
             {
@@ -32,7 +56,8 @@ public static class HudAimPreviewSignal
                     }
                     catch
                     {
-                        // 忽略单次通知失败
+                        // Never spin on a persistent wait failure.
+                        Thread.Sleep(50);
                     }
                 }
             })
@@ -41,6 +66,8 @@ public static class HudAimPreviewSignal
                 Name = "WtHud.AimPreview",
             };
             Listeners.Add(thread);
+            KeepAlive.Add(on);
+            KeepAlive.Add(off);
             thread.Start();
         }
         catch

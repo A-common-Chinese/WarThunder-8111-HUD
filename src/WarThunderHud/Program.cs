@@ -2105,6 +2105,15 @@ public static partial class Program
         }) { IsBackground = true, Name = "input-watcher" };
         inputThread.Start();
 
+        // Default Windows timer resolution (15.6 ms) makes the sub-frame Thread.Sleep below
+        // overshoot: a 30 fps budget (~33 ms) lands at ~37–46 ms, so the overlay actually ran
+        // at 27–28 fps instead of the requested hudFps. Request 1 ms resolution for the
+        // overlay lifetime; combined with "sleep most of the wait, spin the last ~1 ms" the
+        // loop hits 30/60 fps without busy-spinning a whole frame.
+        var highResTimer = TimeBeginPeriod(1) == 0;
+        // A high-resolution waitable timer (Win10 1803+) wakes much closer to the deadline
+        // than Thread.Sleep even with timeBeginPeriod(1); keep it for the overlay lifetime.
+        var waitTimer = CreateWaitableTimerExW(IntPtr.Zero, null, 2 /* CREATE_WAITABLE_TIMER_HIGH_RESOLUTION */, 0x1F0003);
         var clock = System.Diagnostics.Stopwatch.StartNew();
         double lastLog = 0;
         int frames = 0;
@@ -3168,16 +3177,34 @@ public static partial class Program
             // user's HUD refresh cap (hudFps, default 30; API delivers 17-25 fps).
             frameBudget = HudFrameBudget(cfg, Math.Abs(zoomTarget - zoomBlend) > 0.005);
 
-            // frame pacing: a 1 ms Thread.Sleep rounds up to the 15.6 ms timer tick and
-            // pins the overlay to ~40 fps, so sleep only for coarse waits and spin the rest.
+            // frame pacing: with timeBeginPeriod(1) active, sleep to about 1 ms before the
+            // deadline, then spin the last sub-millisecond so 33.33 / 16.67 ms budgets are not
+            // rounded up to the 15.6 ms scheduler tick. If a stall overshoots by >50 ms,
+            // re-anchor instead of trying to catch up with a burst of frames.
             double now = clock.Elapsed.TotalSeconds;
             nextFrame += frameBudget;
             double wait = nextFrame - now;
-            if (wait > 0.002) Thread.Sleep((int)(wait * 1000));
-            else if (wait > 0) Thread.SpinWait(300);
-            else nextFrame = now;
+            if (wait > 0.002)
+            {
+                var waited = false;
+                if (waitTimer != IntPtr.Zero)
+                {
+                    long due = -(long)Math.Round(Math.Max(0.0005, wait - 0.0010) * 10_000_000.0);
+                    if (SetWaitableTimer(waitTimer, ref due, 0, IntPtr.Zero, IntPtr.Zero, false))
+                    {
+                        WaitForSingleObject(waitTimer, 0xFFFFFFFF);
+                        waited = true;
+                    }
+                }
+                if (!waited) Thread.Sleep((int)Math.Max(1, wait * 1000 - 1.2));
+            }
+            while (clock.Elapsed.TotalSeconds < nextFrame) Thread.SpinWait(64);
+            now = clock.Elapsed.TotalSeconds;
+            if (now - nextFrame > 0.05) nextFrame = now;
         }
 
+        if (waitTimer != IntPtr.Zero) CloseHandle(waitTimer);
+        if (highResTimer) TimeEndPeriod(1);
         cursorStop = true;
         // ★ 先停轮询、再收录制器：反过来的话，摘掉 recorder 之后轮询线程还会再投一帧
         // 有效快照，把记录器重新拉起来写 1 条样本，进程退出时只落下一个几百字节的空壳
@@ -5080,6 +5107,25 @@ public static partial class Program
         int fps = Math.Clamp(cfg.HudFps, 10, 60);
         return 1.0 / (aimAnimating ? Math.Min(90, Math.Max(60, fps)) : fps);
     }
+
+    [System.Runtime.InteropServices.DllImport("winmm.dll", EntryPoint = "timeBeginPeriod", SetLastError = true)]
+    private static extern uint TimeBeginPeriod(uint uPeriod);
+
+    [System.Runtime.InteropServices.DllImport("winmm.dll", EntryPoint = "timeEndPeriod", SetLastError = true)]
+    private static extern uint TimeEndPeriod(uint uPeriod);
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", EntryPoint = "CreateWaitableTimerExW", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr CreateWaitableTimerExW(IntPtr lpTimerAttributes, string? lpTimerName, uint dwFlags, uint dwDesiredAccess);
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", EntryPoint = "SetWaitableTimer", SetLastError = true)]
+    private static extern bool SetWaitableTimer(IntPtr hTimer, ref long lpDueTime, uint lPeriod,
+        IntPtr pfnCompletionRoutine, IntPtr lpArgToCompletionRoutine, bool fResume);
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", EntryPoint = "WaitForSingleObject", SetLastError = true)]
+    private static extern uint WaitForSingleObject(IntPtr hHandle, uint dwMilliseconds);
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", EntryPoint = "CloseHandle", SetLastError = true)]
+    private static extern bool CloseHandle(IntPtr hObject);
 
     /// <summary>
     /// POI 相对机头的水平方位角（度，+右 / -左，0 = 机头正对 POI）。

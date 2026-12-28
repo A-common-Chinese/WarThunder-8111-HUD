@@ -7888,6 +7888,17 @@ public static partial class Program
             && Math.Abs(WtHud.Program.HudFrameBudget(new HudConfig { HudFps = 60 }, true) - 1.0 / 60.0) < 1e-9
             && Math.Abs(WtHud.Program.HudFrameBudget(new HudConfig { HudFps = 5 }, false) - 1.0 / 10.0) < 1e-9);
 
+        // 1.0.1: the aim-preview listener used `using var` handles that were disposed when
+        // StartListening returned; WaitAny threw ObjectDisposedException in a tight loop and
+        // burned a full core for the whole overlay session. Handles must stay alive, and a
+        // second StartListening call must not spawn another listener.
+        WtHud.Customization.HudAimPreviewSignal.StartListening(_ => { });
+        WtHud.Customization.HudAimPreviewSignal.StartListening(_ => { });
+        Thread.Sleep(60);
+        Check("aim preview listener handles stay alive and listener is idempotent (no ObjectDisposedException spin)",
+            WtHud.Customization.HudAimPreviewSignal.ListenerCount == 1
+            && WtHud.Customization.HudAimPreviewSignal.ListenerHandlesAlive);
+
         // ---- layout1 POI direction indicator: relative bearing from map coords + vertical line ----
         Check("poi bearing: north/east/south/west and heading-relative (0 = nose on POI)",
             WtHud.Program.PoiRelativeBearingDeg(0.5, 0.5, 0.5, 0.4, 0) is double pbn && Math.Abs(pbn) < 0.01
