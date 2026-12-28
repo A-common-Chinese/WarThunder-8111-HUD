@@ -31,6 +31,7 @@
 - **真凶：`HudAimPreviewSignal` 监听线程整场烧满 1 个 CPU 核心**。`StartListening` 用 `using var on/off` 创建命名事件，方法返回即 Dispose；监听线程随后 `WaitAny` 持续抛 `ObjectDisposedException`，`catch` 里空转 → 专用线程 100% Running。修复：事件句柄静态保活（`KeepAlive`），异常时退避 50ms；新增 selftest 断言句柄存活且重复调用不重复起线程。
 - **实测 CPU**（同一 4K 布局1 overlay 12s）：旧 18.6–20.6s CPU（≈1.47 核，其中监听线程≈1 核）→ 新 6.7s（≈0.52 核，**-65%**，释放约 1 核给游戏）；build p50 2.4–3.6ms、draw≈0.6ms、present≈0.1ms。
 - **帧调度**：`timeBeginPeriod(1)` + 高分辨率 `CreateWaitableTimerExW` + 最后 ~1ms 自旋。旧 30Hz：p50 31.3ms、p95 46–49ms（15.6ms tick 尖峰，平均 28fps）；新 30Hz：p50 33.2ms、p95 35–38ms，平均 29–30fps。60Hz 实测 p50 16.66ms、平均 44–48fps、CPU≈0.65 核（推荐 F1→显示→显示参数→HUD 刷新率 60；默认仍 30）。
+- **4K 实机补充（反馈“还是有一点卡”）**：监听线程修好后，`Present(DoNotWait)` 在 4K 对局里仍会偶发被 DWM 合成反压（DoNotWait 实测最优；None/sync 更差，平均 Present 94ms）。60Hz→循环约 39–40fps、30Hz→约 18–24fps；**24Hz→循环 21–24fps、CPU≈0.48 核**。本机已设 24（备份 `_backups\hud-bus-before-fps60-20261228.json`）；建议 4K 用 24，想 60 需降低覆盖层/游戏分辨率。说明：这是合成带宽限制，不是 build/CPU 回归。
 - 活跃数据根 `%LOCALAPPDATA%\WtHud\hud-layout.hudlayout` 的 formation/classic.formation 也已规范为 group.region（旧数据备份 `_backups\LocalAppData-WtHud-root-layout-before-group-normalize-20261228.zip`），加载不再打“布局分组”警告。`selftest` **1092 PASS**。
 
 ### 修复：编辑器 4 个问题（1.0.1，发布前）
