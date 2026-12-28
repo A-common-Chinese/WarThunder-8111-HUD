@@ -27,8 +27,9 @@ no packet interception, no automation.
 
 当前状态：
 
-- 最新稳定版：**`v1.0.0`**（2026-12-27；以 [Releases](../../releases/latest) 为准）
+- 最新稳定版：**`v1.0.1`**（2026-12-28，维护/优化版；以 [Releases](../../releases/latest) 为准）
 - 预发布 / 历史版本：见 [Releases](../../releases)
+- **1.0.1 更新摘要**：布局1 单次重建约 20.5→2.0ms（p50 20.1→1.8ms，≈-90%）；修复 POI 指示器不刷新/竖线只画下半段与箭头悬空；修复编辑器空白项目自定义模块不在树、自定义模块「显示公式」保存丢失、FFR-31MR/D 模板左侧树无法展开选模块调位置、同项目重复打开不重载；安装器/便携包不再带旧 0.7 布局、颜色预设、预设与旧主题包（仅保留 1.0 需要的 `configs/styles` 等）。**旧 15 模块布局的安装版用户**：升级 1.0.1 后需运行 `WtHud.Editor.exe --apply-style 布局1 --dir "%LOCALAPPDATA%\WtHud"`（或使用安装版测试包里的 `应用新布局1.cmd`）再重启 HUD。
 
 ### 两个程序包的区别
 
@@ -39,7 +40,7 @@ no packet interception, no automation.
 
 两个包功能相同，区别只在安装方式和数据位置。
 
-> **1.0.0 起（统一安装器）：** `WtHud-1.0.0-setup.exe` 一个安装包内含主程序与两个可选附件——**离线地图包（TerrainKit）**与**飞行工具（FlightLog）**。安装时在「可选附件」页勾选/取消（默认勾选，不需要可取消）；不勾选也可之后重跑安装器补装，或继续使用 Release 里的独立 zip。离线地图包安装到 `{app}\terrain-kit`，开始菜单「WtHud 离线地图包（首次转换）」调用 `{app}\first-run.cmd` 包装器，把地图转换到 `%LocalAppData%\WtHud\terrain`；飞行工具安装到 `{app}\FlightLog`。安装后从开始菜单运行「WtHud 离线地图包（首次转换）」完成一次地图转换。主包仍内置 `WtHud.OfflineMap.exe`（离线地形 AGL 伴生程序，自包含单文件）；地形数据不随主包分发。**下载/转换完成后无需手动启动地图工具：只要 `<data>\terrain\maps` 里有至少一张完整地图，启动 `WtHud.exe` 就会自动拉起 `WtHud.OfflineMap.exe` 来提供地形 AGL/RA；没有缓存地图时不启动。已有手动运行的实例会被复用；HUD 正常退出会停掉自动拉起的子进程，异常退出由 `--parent-pid` 兜底。** 调试时可加 `--no-offlinemap` 或 `WTHUD_NO_OFFLINEMAP=1` 关闭自动启动；更多选项见 [TerrainKit 说明](tools/terrain-pool/README.md) 与 [OfflineMap 说明](tools/offline-map/README.md)。
+> **1.0.0 起（统一安装器，当前 1.0.1）：** `WtHud-1.0.1-setup.exe` 一个安装包内含主程序与两个可选附件——**离线地图包（TerrainKit）**与**飞行工具（FlightLog）**。安装时在「可选附件」页勾选/取消（默认勾选，不需要可取消）；不勾选也可之后重跑安装器补装，或继续使用 Release 里的独立 zip。离线地图包安装到 `{app}\terrain-kit`，开始菜单「WtHud 离线地图包（首次转换）」调用 `{app}\first-run.cmd` 包装器，把地图转换到 `%LocalAppData%\WtHud\terrain`；飞行工具安装到 `{app}\FlightLog`。安装后从开始菜单运行「WtHud 离线地图包（首次转换）」完成一次地图转换。主包仍内置 `WtHud.OfflineMap.exe`（离线地形 AGL 伴生程序，自包含单文件）；地形数据不随主包分发。**下载/转换完成后无需手动启动地图工具：只要 `<data>\terrain\maps` 里有至少一张完整地图，启动 `WtHud.exe` 就会自动拉起 `WtHud.OfflineMap.exe` 来提供地形 AGL/RA；没有缓存地图时不启动。已有手动运行的实例会被复用；HUD 正常退出会停掉自动拉起的子进程，异常退出由 `--parent-pid` 兜底。** 调试时可加 `--no-offlinemap` 或 `WTHUD_NO_OFFLINEMAP=1` 关闭自动启动；更多选项见 [TerrainKit 说明](tools/terrain-pool/README.md) 与 [OfflineMap 说明](tools/offline-map/README.md)。
 
 ### 安装版
 
@@ -96,7 +97,7 @@ compliance/
 每个 Release 都附带 `SHA256.txt`。下载后可以校验：
 
 ```powershell
-Get-FileHash .\WtHud-1.0.0-setup.exe -Algorithm SHA256
+Get-FileHash .\WtHud-1.0.1-setup.exe -Algorithm SHA256
 ```
 
 结果应与 `SHA256.txt` 中对应文件一致。
@@ -694,8 +695,9 @@ Do **not** download the `Source code` archives; they are source, not a runnable 
 
 Current status:
 
-- Latest stable: **`v1.0.0`** (2026-12-27; see [Releases](../../releases/latest))
+- Latest stable: **`v1.0.1`** (2026-12-28, maintenance/performance release; see [Releases](../../releases/latest))
 - Pre-releases / older versions: see [Releases](../../releases)
+- **1.0.1 highlights**: layout1 rebuild ≈20.5→2.0ms average (p50 20.1→1.8ms); POI indicator refresh/centering fixes; editor fixes (blank-project custom modules in tree, custom "显示公式" persistence, FFR-31MR/D tree expandable modules & position editing, same-project reload); installer/portable no longer ship legacy 0.7 layouts/color presets/presets/theme pack. Installed users still on the old 15-module layout must run `WtHud.Editor.exe --apply-style 布局1 --dir "%LOCALAPPDATA%\WtHud"` once and restart HUD.
 
 ### Installer vs portable
 
@@ -748,7 +750,7 @@ Extract into any standalone directory and run `FlightLog.exe`. Reports are writt
 Each release includes `SHA256.txt`:
 
 ```powershell
-Get-FileHash .\WtHud-1.0.0-setup.exe -Algorithm SHA256
+Get-FileHash .\WtHud-1.0.1-setup.exe -Algorithm SHA256
 ```
 
 The result should match the entry in `SHA256.txt`.
