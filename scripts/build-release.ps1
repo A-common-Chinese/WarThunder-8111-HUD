@@ -1,4 +1,4 @@
-﻿param(
+param(
     [string]$Version = "1.0.1",
     [string]$Configuration = "Release",
     [switch]$SkipInstaller
@@ -53,14 +53,6 @@ foreach ($f in @("使用说明.txt", "使用手册.pdf", "LICENSE", "NOTICE", "m
 }
 $configSource = Join-Path $root "configs"
 if (Test-Path $configSource) { Copy-Item $configSource $portable -Recurse -Force }
-
-$presetSource = Join-Path $root "presets"
-if (Test-Path $presetSource) {
-    New-Item -ItemType Directory -Force (Join-Path $portable "presets") | Out-Null
-    Copy-Item (Join-Path $presetSource "*.wthud-preset.json") (Join-Path $portable "presets") -Force
-}
-$themePack = Join-Path $root "三套默认配色-hud-theme.json"
-if (Test-Path $themePack) { Copy-Item $themePack $portable -Force }
 
 $docs = Join-Path $root "docs"
 if (Test-Path $docs) {

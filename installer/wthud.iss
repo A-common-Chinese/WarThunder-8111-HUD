@@ -38,10 +38,8 @@ Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\NOTICE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\使用手册.pdf"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\使用说明.txt"; DestDir: "{app}"; Flags: ignoreversion isreadme
-Source: "..\三套默认配色-hud-theme.json"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\mfd-pages.json"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\mfd-catalog.json"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\presets\*.wthud-preset.json"; DestDir: "{app}\presets"; Flags: ignoreversion
 Source: "..\configs\*"; DestDir: "{app}\configs"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; --- optional attachments (selected on the "Select Additional Tasks" page) ---
 ; TerrainKit lives in {app}\terrain-kit (same shape as the zip's top folder).  The small wrapper

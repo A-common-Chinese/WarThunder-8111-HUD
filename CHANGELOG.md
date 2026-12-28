@@ -39,6 +39,7 @@
 - 本机 `%LOCALAPPDATA%\WtHud` 已换成官方新布局1（19 模块，含 POI）+ 同步官方 `configs\styles`；旧 15 模块布局与 legacy 文件已备份到 `_backups\LocalAppData-WtHud-old-layout-20261228.zip` 后删除。
 - `wt-hud-test\data` 退休：旧 2.3GB 测试数据已删除；该路径改为指向 `%LOCALAPPDATA%\WtHud` 的目录联接（junction），wthud MCP 的 `--data/--styles` 仍可用且与安装版共用同一份数据。`wt-hud-test\mcp` 等旧测试二进制保留。
 - 约定见工作区根 `数据目录说明.md`；默认排查不再设置 `WTHUD_DATA_DIR`（`--dir` 仅临时隔离）。
+- **安装器/便携包清理旧 0.7 资源（1.0 不需要）**：移除 `configs\layouts\默认布局1/2.wthud-layout.json`（旧 legacy 15 模块布局）、`configs\colors\默认 紫/绿/黄.wthud-color.json`、`presets\*.wthud-preset.json`（5 个旧 0.7 预设）、`三套默认配色-hud-theme.json`（旧主题包）；`build-release.ps1` 与 `installer\wthud.iss` 不再打包 presets / 旧主题包。`HudPresetStore.EnsureStock` 仍会在运行时自动生成 `默认.wthud-preset.json`，1.0 官方样式库 `configs\styles`（布局1/布局2/FFR）、`configs\control`、`configs\incremental`、`configs\telemetry-fixtures` 保留。旧布局/preset 备份仍在 `_backups\LocalAppData-WtHud-old-layout-20261228.zip` 与 git 历史。
 
 ### 修复：POI 方向指示器（1.0.1，发布前）
 - **POI 出现/消失/移动时 HUD 不重绘**：`FrameKey` 没有包含 `HudOptions.PoiRelBearingDeg`（POI 方位来自 `/map_obj.json`，不是 8111 状态快照）。其它量不变时，选择/清除 POI、或直线飞向移动 POI，缓存帧不会刷新 → 旧竖线残留、新竖线不出现或位置滞后。`FrameKey` 现在混入 `PoiRelBearingDeg` 的存在位与 0.1° 量化值。
