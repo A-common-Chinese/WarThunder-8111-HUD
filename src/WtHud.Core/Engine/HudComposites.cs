@@ -547,12 +547,25 @@ public static class HudCompositeStore
         var data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase);
         foreach (var pair in child.Data)
             data[pair.Key] = HudValue.FromText(Substitute(pair.Value.AsText(), parameters));
+        // Deep-copy children (and placement) per resolved instance. HudProjectRenderer's
+        // ApplyPlacement now mutates fresh units in place (offset/scale/style); sharing the
+        // template's children list here would let one composite instance transform another.
+        var placement = child.Placement;
+        var children = new List<HudUnit>(child.Children.Count);
+        foreach (var grandChild in child.Children) children.Add(ResolveChild(grandChild, parameters));
         return new HudUnit
         {
             Id = child.Id, Source = child.Source, Role = child.Role, Primitive = child.Primitive,
-            Placement = child.Placement, Text = Substitute(child.Text, parameters),
+            Placement = new HudUnitPlacement
+            {
+                Anchor = placement.Anchor, OffsetXDeg = placement.OffsetXDeg, OffsetYDeg = placement.OffsetYDeg,
+                Scale = placement.Scale, WidthDeg = placement.WidthDeg, HeightDeg = placement.HeightDeg,
+                VisibleInAim = placement.VisibleInAim, AimOffsetXDeg = placement.AimOffsetXDeg,
+                AimOffsetYDeg = placement.AimOffsetYDeg, AimScale = placement.AimScale,
+            },
+            Text = Substitute(child.Text, parameters),
             StyleId = child.StyleId, AnimationId = child.AnimationId, Visible = child.Visible,
-            Color = child.Color, Data = data, Children = child.Children,
+            Color = child.Color, Data = data, Children = children,
         };
     }
 
