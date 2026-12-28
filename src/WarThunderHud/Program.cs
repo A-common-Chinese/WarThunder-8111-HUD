@@ -2934,7 +2934,7 @@ public static partial class Program
                     ? new WtHud.Customization.HudEvalContext
                     {
                         Snapshot = snap,
-                        Variables = WtHud.Engine.HudVariableStore.Load(WtHud.AppPaths.DataDirectory)
+                        Variables = WtHud.Engine.HudVariableStore.LoadCached(WtHud.AppPaths.DataDirectory)
                             .Merge(WtHud.Customization.HudRuntimeVariables.Create(
                                 WtHud.Customization.HudClockVariables.Create(accelMs2), BuildRuntimeState(opt))),
                     }
@@ -3039,7 +3039,7 @@ public static partial class Program
                     var projectContext = new WtHud.Customization.HudEvalContext
                     {
                         Snapshot = snap,
-                        Variables = WtHud.Engine.HudVariableStore.Load(WtHud.AppPaths.DataDirectory)
+                        Variables = WtHud.Engine.HudVariableStore.LoadCached(WtHud.AppPaths.DataDirectory)
                             .Merge(WtHud.Customization.HudRuntimeVariables.Create(
                                 WtHud.Customization.HudClockVariables.Create(accelMs2), BuildRuntimeState(opt))),
                     };
@@ -3074,15 +3074,28 @@ public static partial class Program
                 if (perf)
                 {
                     var msTick = 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-                    perfBuildMs += (b1 - b0) * msTick;
+                    var builtMs = (b1 - b0) * msTick;
+                    perfBuildMs += builtMs;
                     perfDrawMs += overlay.LastDrawMs;
                     perfPresentMs += overlay.LastPresentMs;
+                    perfBuildSamples.Add(builtMs);
+                    perfDrawSamples.Add(overlay.LastDrawMs);
+                    perfPresentSamples.Add(overlay.LastPresentMs);
                     perfPresents++;
+                    perfBuilds++;
                 }
                 lastFrameKey = key;
                 presents++;
             }
             frames++;
+
+            if (perf)
+            {
+                var perfLoopNow = System.Diagnostics.Stopwatch.GetTimestamp();
+                if (perfLastLoopTick != 0)
+                    perfLoopSamples.Add((perfLoopNow - perfLastLoopTick) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
+                perfLastLoopTick = perfLoopNow;
+            }
 
             if (perf && nowTicks - perfLastPrintTicks > 2000)
             {
@@ -3090,12 +3103,20 @@ public static partial class Program
                 perfLastPrintTicks = nowTicks;
                 var n = Math.Max(1, perfPresents);
                 var fps = perfPresents / Math.Max(0.001, perfDt);
-                Console.WriteLine($"perf: fps={fps:F1} presents={perfPresents} samples={n}  " +
-                                  $"build={perfBuildMs / n:F2}ms draw={perfDrawMs / n:F2}ms present={perfPresentMs / n:F2}ms  " +
-                                  $"loop={perfDt * 1000.0 / Math.Max(1, perfLoops):F2}ms");
+                var loopAvg = perfDt * 1000.0 / Math.Max(1, perfLoops);
+                Console.WriteLine($"perf: fps={fps:F1} presents={perfPresents} samples={n} builds={perfBuilds}  " +
+                                  $"build={perfBuildMs / n:F2}ms p50={PerfPct(perfBuildSamples, 0.50):F2}ms p95={PerfPct(perfBuildSamples, 0.95):F2}ms p99={PerfPct(perfBuildSamples, 0.99):F2}ms " +
+                                  $"draw={perfDrawMs / n:F2}ms present={perfPresentMs / n:F2}ms  " +
+                                  $"loop={loopAvg:F2}ms p50={PerfPct(perfLoopSamples, 0.50):F2}ms p95={PerfPct(perfLoopSamples, 0.95):F2}ms p99={PerfPct(perfLoopSamples, 0.99):F2}ms");
                 perfBuildMs = perfDrawMs = perfPresentMs = 0;
                 perfPresents = 0;
                 perfLoops = 0;
+                perfBuilds = 0;
+                perfBuildSamples.Clear();
+                perfDrawSamples.Clear();
+                perfPresentSamples.Clear();
+                perfLoopSamples.Clear();
+                perfLastLoopTick = System.Diagnostics.Stopwatch.GetTimestamp();
             }
             perfLoops++;
 
@@ -5188,6 +5209,19 @@ public static partial class Program
     private static long perfLastPrintTicks;
     private static double perfBuildMs, perfDrawMs, perfPresentMs;
     private static int perfPresents, perfLoops;
+    private static int perfBuilds;
+    private static long perfLastLoopTick;
+    private static readonly List<double> perfBuildSamples = new();
+    private static readonly List<double> perfDrawSamples = new();
+    private static readonly List<double> perfPresentSamples = new();
+    private static readonly List<double> perfLoopSamples = new();
+
+    private static double PerfPct(List<double> samples, double q)
+    {
+        if (samples.Count == 0) return 0;
+        var sorted = samples.OrderBy(v => v).ToList();
+        return sorted[Math.Clamp((int)Math.Round((sorted.Count - 1) * q), 0, sorted.Count - 1)];
+    }
     private static long cursorProbeTicks;
 
     private static bool zoomLatched;          // Z key toggle state (RMB adds momentary aiming)
@@ -7130,12 +7164,57 @@ public static partial class Program
             var projectContext = new WtHud.Customization.HudEvalContext
             {
                 Snapshot = snap,
-                Variables = WtHud.Engine.HudVariableStore.Load(WtHud.AppPaths.DataDirectory)
+                Variables = WtHud.Engine.HudVariableStore.LoadCached(WtHud.AppPaths.DataDirectory)
                     .Merge(WtHud.Customization.HudRuntimeVariables.Create(
                         WtHud.Customization.HudClockVariables.Create(opt.AccelMs2), BuildRuntimeState(opt))),
             };
             var projectPrims = HudProjectRenderer.Render(
                 project, opt, snap, att, previewCal, pcfg, projectContext, w, h);
+            // Optional rebuild benchmark (diagnostic only): WT_PREVIEW_BENCH=<iterations> replays
+            // the same per-build inputs + project render loop without opening the overlay.
+            // Example: $env:WTHUD_DATA_DIR="...\data"; $env:WT_PREVIEW_BENCH="200";
+            //          WtHud.exe preview bench.png 1920 1080 est
+            if (int.TryParse(Environment.GetEnvironmentVariable("WT_PREVIEW_BENCH"), out var benchIterations)
+                && benchIterations > 0)
+            {
+                benchIterations = Math.Clamp(benchIterations, 1, 5000);
+                const int warmup = 3;
+                var samples = new List<double>(benchIterations);
+                var contextSamples = new List<double>(benchIterations);
+                var renderSamples = new List<double>(benchIterations);
+                for (var i = 0; i < benchIterations + warmup; i++)
+                {
+                    var swCtx = System.Diagnostics.Stopwatch.StartNew();
+                    var ctx = new WtHud.Customization.HudEvalContext
+                    {
+                        Snapshot = snap,
+                        Variables = WtHud.Engine.HudVariableStore.Load(WtHud.AppPaths.DataDirectory)
+                            .Merge(WtHud.Customization.HudRuntimeVariables.Create(
+                                WtHud.Customization.HudClockVariables.Create(opt.AccelMs2), BuildRuntimeState(opt))),
+                    };
+                    swCtx.Stop();
+                    var swRender = System.Diagnostics.Stopwatch.StartNew();
+                    projectPrims = HudProjectRenderer.Render(
+                        project, opt, snap, att, previewCal, pcfg, ctx, w, h);
+                    swRender.Stop();
+                    if (i >= warmup)
+                    {
+                        samples.Add(swCtx.Elapsed.TotalMilliseconds + swRender.Elapsed.TotalMilliseconds);
+                        contextSamples.Add(swCtx.Elapsed.TotalMilliseconds);
+                        renderSamples.Add(swRender.Elapsed.TotalMilliseconds);
+                    }
+                }
+                samples.Sort();
+                contextSamples.Sort();
+                renderSamples.Sort();
+                double Pct(double q) => samples[Math.Clamp((int)Math.Round((samples.Count - 1) * q), 0, samples.Count - 1)];
+                Console.WriteLine(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                    $"buildbench: n={samples.Count} prims={projectPrims.Count} avg={samples.Average():F2}ms " +
+                    $"p50={Pct(0.50):F2}ms p95={Pct(0.95):F2}ms p99={Pct(0.99):F2}ms max={samples[^1]:F2}ms " +
+                    $"ctxAvg={contextSamples.Average():F2}ms renderAvg={renderSamples.Average():F2}ms " +
+                    $"w={w} h={h} layout={project.Layout.Name}"));
+                return 0;
+            }
             try
             {
                 if (!WtHud.Bus.HudControlBus.EffectiveBool(
@@ -7325,7 +7404,7 @@ public static partial class Program
             var context = new WtHud.Customization.HudEvalContext
             {
                 Snapshot = snap,
-                Variables = WtHud.Engine.HudVariableStore.Load(WtHud.AppPaths.DataDirectory)
+                Variables = WtHud.Engine.HudVariableStore.LoadCached(WtHud.AppPaths.DataDirectory)
                     .Merge(WtHud.Customization.HudRuntimeVariables.Create(
                         WtHud.Customization.HudClockVariables.Create(0), BuildReplayRuntimeState(pcfg, snap))),
             };

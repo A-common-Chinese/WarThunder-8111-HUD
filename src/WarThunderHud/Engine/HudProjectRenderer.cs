@@ -34,6 +34,7 @@ internal static class HudProjectRenderer
         HudControlBus.ApplyLayoutBus(controlBus, project.Layout.Bus);
         eval = WithControlVariables(eval, controlBus);
         var busBindings = project.Layout.Bus?.Bindings ?? new List<HudLayoutBusBinding>();
+        var busGate = BuildBusGate(controlBus, busBindings);
         var theme = project.ResolveTheme(profileId);
         var hudColor = HudStyleResolver.ResolveColor("hud", theme);
         var warnColor = HudStyleResolver.ResolveColor("warn", theme);
@@ -91,7 +92,7 @@ internal static class HudProjectRenderer
             if (string.IsNullOrWhiteSpace(placement.Module)) continue;
             if (!project.Modules.Modules.TryGetValue(placement.Module, out var module)) continue;
             if (!ModuleVisible(module, eval)) continue;
-            if (BusHidden(controlBus, busBindings, placement.Module, null)) continue;
+            if (busGate.IsHidden(placement.Module, null)) continue;
             if (placement.Aim?.Visible == false && aimBlend > 0.5) continue;
             var origin = OriginDeg(placement, w, h, px, aimBlend);
             if (formationOnly && !FormationKeepModule(module, formationKeep))
@@ -114,7 +115,7 @@ internal static class HudProjectRenderer
                 var unitOrigin = (X: origin.X, Y: origin.Y - cal.LayoutOffsetYDeg);
                 foreach (var record in module.Units)
                 {
-                    if (BusHidden(controlBus, busBindings, placement.Module, record.Id)) continue;
+                    if (busGate.IsHidden(placement.Module, record.Id)) continue;
                     var unit = record.ToUnit();
                     ApplyUnitDisplayAdaptation(unit, opt);
                     units.Add(ApplyPlacement(unit, placement, unitOrigin, module, resolutionScale, lineScale, aimBlend));
@@ -330,25 +331,55 @@ internal static class HudProjectRenderer
     internal static bool BusHidden(HudBusFile bus, IReadOnlyList<HudLayoutBusBinding>? bindings,
         string? moduleId, string? unitId)
     {
-        if (bindings is null || bindings.Count == 0) return false;
+        return BuildBusGate(bus, bindings).IsHidden(moduleId, unitId);
+    }
+
+    /// <summary>
+    /// Resolve all "visible" bus bindings once per build instead of walking the binding list (and
+    /// allocating an EffectiveBool HashSet) for every placement and every unit record. Costs are
+    /// paid once per render even for layouts with dozens of bindings and units.
+    /// </summary>
+    private sealed class BusGate
+    {
+        public bool HideAll;
+        public readonly HashSet<string> HiddenModules = new(StringComparer.Ordinal);
+        public readonly List<string> HiddenUnitPrefixes = new();
+
+        public bool IsHidden(string? moduleId, string? unitId)
+        {
+            if (HideAll) return true;
+            if (moduleId is not null && HiddenModules.Contains(moduleId)) return true;
+            if (unitId is not null)
+                foreach (var prefix in HiddenUnitPrefixes)
+                    if (unitId.StartsWith(prefix, StringComparison.Ordinal)) return true;
+            return false;
+        }
+    }
+
+    private static BusGate BuildBusGate(HudBusFile bus, IReadOnlyList<HudLayoutBusBinding>? bindings)
+    {
+        var gate = new BusGate();
+        if (bindings is null || bindings.Count == 0) return gate;
         foreach (var binding in bindings)
         {
             if (!binding.Enabled || !string.Equals(binding.Effect, "visible", StringComparison.OrdinalIgnoreCase)) continue;
             var controlId = HudControlBus.ResolveBindingControl(binding);
             if (string.IsNullOrWhiteSpace(controlId) || string.IsNullOrWhiteSpace(binding.Target)) continue;
             var target = binding.Target.Trim();
-            var matches = target switch
+            if (target is "layout" or "*")
             {
-                "layout" or "*" => true,
-                _ when target.StartsWith("module:", StringComparison.OrdinalIgnoreCase) =>
-                    moduleId is not null && string.Equals(target["module:".Length..], moduleId, StringComparison.Ordinal),
-                _ when target.StartsWith("unit:", StringComparison.OrdinalIgnoreCase) =>
-                    unitId is not null && unitId.StartsWith(target["unit:".Length..], StringComparison.Ordinal),
-                _ => false,
-            };
-            if (matches && !HudControlBus.EffectiveBool(bus, controlId!)) return true;
+                if (!HudControlBus.EffectiveBool(bus, controlId!)) gate.HideAll = true;
+            }
+            else if (target.StartsWith("module:", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!HudControlBus.EffectiveBool(bus, controlId!)) gate.HiddenModules.Add(target["module:".Length..]);
+            }
+            else if (target.StartsWith("unit:", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!HudControlBus.EffectiveBool(bus, controlId!)) gate.HiddenUnitPrefixes.Add(target["unit:".Length..]);
+            }
         }
-        return false;
+        return gate;
     }
 
     private static bool IsSplashFeature(HudModuleDefinition module) =>
@@ -476,7 +507,11 @@ internal static class HudProjectRenderer
         (double X, double Y) origin, HudModuleDefinition module, double resolutionScale, double lineScale,
         double aimBlend = 0.0)
     {
-        var data = new Dictionary<string, HudValue>(unit.Data, StringComparer.OrdinalIgnoreCase);
+        // The units handed to ApplyPlacement are freshly created by HudUnitRecord.ToUnit() or by
+        // a feature Collect() call, so their Data dictionary and Children list are not shared.
+        // Mutate them in place instead of cloning the dictionary/list for every unit on every
+        // build (FFR/layout2 have dozens of units; child lists were allocated even when empty).
+        var data = unit.Data;
         // Module-level style / animation are inherited when the unit has no own value.
         if (module.Style is { } style)
         {
@@ -507,39 +542,23 @@ internal static class HudProjectRenderer
         MultiplyData(data, "trendMaxPx", resolutionScale);
         var aimScale = placement.Aim?.Scale ?? 1.0;
         var placementScale = Math.Max(0.05, placement.Scale * (1.0 + (aimScale - 1.0) * aimBlend));
-        var children = new List<HudUnit>();
         foreach (var child in unit.Children)
+            ApplyPlacement(child, placement, origin, module, resolutionScale, lineScale, aimBlend);
+        var baseP = unit.Placement;
+        unit.Placement = new HudUnitPlacement
         {
-            var cloned = ApplyPlacement(child, placement, origin, module, resolutionScale, lineScale, aimBlend);
-            children.Add(cloned);
-        }
-        return new HudUnit
-        {
-            Id = unit.Id,
-            Source = unit.Source,
-            Role = unit.Role,
-            Primitive = unit.Primitive,
-            Placement = new HudUnitPlacement
-            {
-                Anchor = HudAnchor.Center,
-                OffsetXDeg = origin.X + unit.Placement.OffsetXDeg * placementScale,
-                OffsetYDeg = origin.Y + unit.Placement.OffsetYDeg * placementScale,
-                Scale = unit.Placement.Scale * placementScale,
-                WidthDeg = unit.Placement.WidthDeg * placementScale,
-                HeightDeg = unit.Placement.HeightDeg * placementScale,
-                VisibleInAim = unit.Placement.VisibleInAim,
-                AimOffsetXDeg = unit.Placement.AimOffsetXDeg,
-                AimOffsetYDeg = unit.Placement.AimOffsetYDeg,
-                AimScale = unit.Placement.AimScale,
-            },
-            Text = unit.Text,
-            StyleId = unit.StyleId,
-            AnimationId = unit.AnimationId,
-            Visible = unit.Visible,
-            Color = unit.Color,
-            Data = data,
-            Children = children,
+            Anchor = HudAnchor.Center,
+            OffsetXDeg = origin.X + baseP.OffsetXDeg * placementScale,
+            OffsetYDeg = origin.Y + baseP.OffsetYDeg * placementScale,
+            Scale = baseP.Scale * placementScale,
+            WidthDeg = baseP.WidthDeg * placementScale,
+            HeightDeg = baseP.HeightDeg * placementScale,
+            VisibleInAim = baseP.VisibleInAim,
+            AimOffsetXDeg = baseP.AimOffsetXDeg,
+            AimOffsetYDeg = baseP.AimOffsetYDeg,
+            AimScale = baseP.AimScale,
         };
+        return unit;
     }
 
     private static void MultiplyData(Dictionary<string, HudValue> data, string key, double factor)

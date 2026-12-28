@@ -6,6 +6,26 @@
 - **手册同步**：Word 源稿 10.4/10.5/常见返工点更新；重新生成 45 页胶片风格 PDF（`9031CDBD…`）。`使用手册.pdf`、Word、`docs/manual/out`、桌面与 `wt-hud-test` 副本已同步。
 - **重新打包 1.0.0**（不升版本；同 tag/同 Release，替换资产）：setup/portable/terrain-kit/tools 重新构建，安装器内 `WtHud.Editor.exe`/`WtHud.exe`/手册已核对；`update-manifest.json` 重新签名；`SHA256.txt` 重算；`WtHud.exe selftest` 1085 PASS / 0 FAIL。
 
+## 1.0.1（性能优化 · 2026-12-28）
+
+> 重建（build）性能优化版；功能、外观与布局配置不变。重点解决「每帧重建成本过高」：布局1 单次重建 **平均约 20.5ms → 2.0ms（p50 20.1→1.8ms，p95 25.3→2.7ms，1920×1080 全量样例；约 -90%）**，4K 同量级；`preview` 与优化前逐像素 0 差异。
+
+### 重建热路径：一次解析总线可见性（主要收益）
+- **根因**：`HudProjectRenderer.BusHidden` 在每个 placement、每个 unit 上遍历全部 visible 绑定，并反复调用 `HudControlBus.EffectiveBool`（每次 `new HashSet<string>`）；布局1 有 13 条 visible 绑定、19 placements + 子单元，单次 rebuild 约 14ms 耗在这里，而不是绘制/求值。
+- **修复**：`EffectiveBool` 改为无分配的深度保护循环（保留父链与环语义）；`HudProjectRenderer.Render` 每次重建只解析一次 visible 绑定为 `BusGate`（`HideAll` / 被隐藏模块集合 / unit 前缀），模块与 unit 只做 O(1) 查询。`BusHidden` 保留并复用同一实现。
+
+### 其它重建优化
+- **`HudVariableStore.LoadCached`**：对 `hud-variables.json` 按 mtime+length 缓存，hot path 不再每次 rebuild 读盘 + JSON 解析；文件改动/删除自动失效；selftest 覆盖。Program 的 overlay / preview / replay 构建上下文改用 cached load。
+- **`ApplyPlacement` 就地修改**：传给它的 `HudUnit` 都是新创建的（`ToUnit()` / feature Collect），不再为每个 unit 克隆 `Data` 字典、分配 child `List<HudUnit>`、创建新 `HudUnit`；保留相同的 placement 数学与样式/动画继承。减少 FFR / 布局2 等 units 较多的布局的分配与 GC。
+- **`--perf` 增强**：除平均值外输出 `build` / `loop` 的 **p50 / p95 / p99** 与 `builds=` 次数（`draw` / `present` 仍为均值），便于量化重建次数与抖动。
+- **`WT_PREVIEW_BENCH=<n>` 诊断**：`WtHud.exe preview` 在 `WT_PREVIEW_BENCH=200` 时重复执行「上下文构造 + 项目渲染」并输出 avg/p50/p95/p99 与 prims 数（不写预览图；仅诊断用，不影响正常预览）。
+- 验证：`selftest` **1086 PASS / 0 FAIL**（新增变量缓存断言）；`preview` 输出与优化前逐像素一致；`WT_PREVIEW_BENCH` 实测见上。
+
+### 备注
+- 版本号统一升至 `1.0.1`（HUD / Editor / MCP / Core / OfflineMap / 安装器 / 构建脚本默认值）。
+- `@wthud/dsh-mcp` npm 包仍为 1.0.0（bundle 配置无改动，无需重发）。
+- FFR-31MR/D 的剩余重建成本主要在 `HudPresentationLayer.Present` 的 RingTape 刻度生成；布局2 主要在 Present / prelude，后续版本继续。
+
 ## 1.0.0（正式版 · 2026-12-27）
 
 > 首个 1.0.0 正式版；发版准备完成，**尚未上传 / 未打 tag / 未 push**。详见 `RELEASE_NOTES_v1.0.0.md` 与 `RELEASE_CHECKLIST.md`。

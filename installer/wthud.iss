@@ -1,10 +1,10 @@
 ; WtHud per-user installer (Inno Setup 6)
 ; Unified installer: app + optional FlightLog tools + optional TerrainKit (offline map pack).
-; Build everything with: scripts\build-release.ps1 -Version 1.0.0
+; Build everything with: scripts\build-release.ps1 -Version 1.0.1
 ; Expects dist\installer\app\, dist\release-tools-<ver>\... and dist\terrain-kit-<ver>\...
 
 #ifndef MyVersion
-  #define MyVersion "1.0.0"
+  #define MyVersion "1.0.1"
 #endif
 
 [Setup]

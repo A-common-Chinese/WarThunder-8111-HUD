@@ -8621,6 +8621,32 @@ public static partial class Program
                 module.Style!.Color is null && module.Style.FontSize == 12 && module.Enabled);
         }
 
+        // ---- rebuild hot path: cached hud-variables.json load ----
+        {
+            var varTmp = Path.Combine(Path.GetTempPath(), "wthud-var-cache-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(varTmp);
+            try
+            {
+                var varPath = Path.Combine(varTmp, "hud-variables.json");
+                File.WriteAllText(varPath, "{\"variables\":{\"selftest_var\":{\"type\":\"number\",\"value\":\"1\"}}}");
+                var first = HudVariableStore.LoadCached(varTmp);
+                var second = HudVariableStore.LoadCached(varTmp);
+                var cacheOk = ReferenceEquals(first, second) && first.GetValue("selftest_var").AsNumber() == 1;
+                File.WriteAllText(varPath, "{\"variables\":{\"selftest_var\":{\"type\":\"number\",\"value\":\"2\"}}}");
+                File.SetLastWriteTimeUtc(varPath, DateTime.UtcNow.AddSeconds(2));
+                var changed = HudVariableStore.LoadCached(varTmp);
+                cacheOk &= !ReferenceEquals(first, changed) && changed.GetValue("selftest_var").AsNumber() == 2;
+                File.Delete(varPath);
+                var missing = HudVariableStore.LoadCached(varTmp);
+                cacheOk &= missing.Variables.Count == 0;
+                Check("variable store cache: hit, mtime/size invalidation and delete invalidation", cacheOk);
+            }
+            finally
+            {
+                try { Directory.Delete(varTmp, recursive: true); } catch { }
+            }
+        }
+
         RunOverspeedWarningSelfTests();
         RunTerrainImpactSelfTests();
         Console.WriteLine("selftest done");

@@ -52,6 +52,45 @@ public sealed class HudVariableStore
         }
     }
 
+    private static readonly object CacheGate = new();
+    private static string? _cacheDirectory;
+    private static long _cacheStamp;
+    private static long _cacheLength;
+    private static HudVariableStore? _cacheStore;
+
+    /// <summary>
+    /// Hot-path load for per-frame HUD builds: returns the previous store while hud-variables.json
+    /// is unchanged (mtime + length), avoiding a ReadAllText + JSON parse on every rebuild.
+    /// Edits (including direct file edits) invalidate the cache by stamp; a missing file returns
+    /// an empty store and also invalidates any previous entry.
+    /// </summary>
+    public static HudVariableStore LoadCached(string dataDirectory)
+    {
+        var path = Path.Combine(dataDirectory, FileName);
+        long stamp = 0, length = 0;
+        try
+        {
+            var info = new FileInfo(path);
+            if (info.Exists) { stamp = info.LastWriteTimeUtc.Ticks; length = info.Length; }
+        }
+        catch { stamp = -1; }
+        lock (CacheGate)
+        {
+            if (_cacheStore is not null && _cacheDirectory == dataDirectory
+                && _cacheStamp == stamp && _cacheLength == length)
+                return _cacheStore;
+        }
+        var loaded = Load(dataDirectory);
+        lock (CacheGate)
+        {
+            _cacheDirectory = dataDirectory;
+            _cacheStamp = stamp;
+            _cacheLength = length;
+            _cacheStore = loaded;
+        }
+        return loaded;
+    }
+
     public void Save(string dataDirectory) =>
         File.WriteAllText(Path.Combine(dataDirectory, FileName), ToJson());
 

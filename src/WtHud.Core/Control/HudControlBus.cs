@@ -649,12 +649,16 @@ public static class HudControlBus
     /// <summary>Effective toggle: parent chain AND local value. Parent off keeps child's local value.</summary>
     public static bool EffectiveBool(HudBusFile bus, string id)
     {
-        var seen = new HashSet<string>(StringComparer.Ordinal);
         var cur = id;
-        while (!string.IsNullOrWhiteSpace(cur) && seen.Add(cur))
+        // Hot path: BusHidden asks this for every layout binding × module × unit on every build.
+        // A HashSet per call was measurable in the rebuild profile; a depth guard is allocation-free
+        // and preserves the old behaviour (a parent cycle terminates and is treated as enabled).
+        var depth = 0;
+        while (!string.IsNullOrWhiteSpace(cur) && depth++ < 64)
         {
             if (!bus.Controls.TryGetValue(cur, out var c)) return false;
             if (!GetLocalBool(bus, cur)) return false;
+            if (string.Equals(c.Parent, cur, StringComparison.Ordinal)) break;
             cur = c.Parent;
         }
         return true;
