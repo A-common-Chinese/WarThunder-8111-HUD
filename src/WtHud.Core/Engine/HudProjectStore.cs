@@ -185,7 +185,40 @@ public static class HudProjectStore
             var state = placement.Enabled ? "已忽略该布局项" : "已忽略（该项本来也禁用）";
             project.Warnings.Add($"布局引用了不存在的模块: {label}；{state}（不报错）");
         }
+        // group/region is editor-only (the renderer uses placement offsets), so an unresolvable
+        // path never shows up in preview/overlay. Warn at load / projectvalidate time instead of
+        // silently hiding the module from the editor tree; the editor bridge normalises flat
+        // legacy paths (e.g. the original FFR-31MR/D layout) to <group>.center on load.
+        foreach (var issue in GroupPathIssues(layout))
+            project.Warnings.Add("布局分组：" + issue);
         return project;
+    }
+
+    /// <summary>
+    /// Report placements whose Group does not resolve to an existing group.region pair.
+    /// These are not rendering errors (group is editor-only), but the editor tree cannot show
+    /// or select such modules until the path is normalised (see HudProjectBridge).
+    /// </summary>
+    public static List<string> GroupPathIssues(HudProjectLayoutFile layout)
+    {
+        var issues = new List<string>();
+        foreach (var placement in layout.Placements)
+        {
+            var path = placement.Group ?? "";
+            var dot = path.IndexOf('.');
+            if (dot <= 0 || dot >= path.Length - 1)
+            {
+                issues.Add($"布局项 {placement.Id}: group '{path}' 不是 group.region 路径（编辑器无法在树中显示该模块）");
+                continue;
+            }
+            var groupId = path[..dot];
+            var regionId = path[(dot + 1)..];
+            if (!layout.Groups.TryGetValue(groupId, out var group))
+                issues.Add($"布局项 {placement.Id}: group '{path}' 的区块 '{groupId}' 不存在");
+            else if (!group.Regions.ContainsKey(regionId))
+                issues.Add($"布局项 {placement.Id}: group '{path}' 的区域 '{regionId}' 不存在（区块 '{groupId}' 没有该区域）");
+        }
+        return issues;
     }
 
     public static void Save(HudProject project, string dataDir)

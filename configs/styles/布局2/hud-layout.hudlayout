@@ -122,6 +122,44 @@
               "scaleMode": "Uniform"
             }
           }
+        },
+        "formation": {
+          "anchor": "Center",
+          "offset": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "scaleMode": "Uniform",
+          "regions": {
+            "left": {
+              "anchor": "Center",
+              "offset": {
+                "x": 0,
+                "y": 0
+              },
+              "scale": 1,
+              "scaleMode": "Uniform"
+            },
+            "center": {
+              "anchor": "Center",
+              "offset": {
+                "x": 0,
+                "y": 0
+              },
+              "scale": 1,
+              "scaleMode": "Uniform"
+            },
+            "right": {
+              "anchor": "Center",
+              "offset": {
+                "x": 0,
+                "y": 0
+              },
+              "scale": 1,
+              "scaleMode": "Uniform"
+            }
+          }
         }
       },
       "profiles": [
@@ -694,7 +732,7 @@
         {
           "id": "formation",
           "module": "formation",
-          "group": "bottom",
+          "group": "bottom.center",
           "space": "parent",
           "anchor": "Center",
           "widthDeg": 0,
@@ -710,7 +748,7 @@
         {
           "id": "target.formation",
           "module": "target.formation",
-          "group": "formation",
+          "group": "formation.center",
           "space": "parent",
           "anchor": "Center",
           "widthDeg": 0,

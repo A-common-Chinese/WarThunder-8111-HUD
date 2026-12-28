@@ -4301,6 +4301,7 @@ public static partial class Program
                     var dot = p.Group.IndexOf('.');
                     if (dot > 0) p.Group = p.Group[..dot];
                 }
+                var flatIssues = HudProjectStore.GroupPathIssues(flatProject.Layout);
                 var flatSet = HudProjectBridge.ToLegacySet(flatProject, WtHud.AppPaths.DataDirectory);
                 var flatGroupsOk = flatSet.Layout.Groups.Values.All(flatGr => flatGr.Regions.Count > 0);
                 var flatModulesOk = flatSet.Layout.Modules.Values.All(m =>
@@ -4312,6 +4313,41 @@ public static partial class Program
                 });
                 Check("bridge normalizes flat FFR groups for the editor tree (group.center + regions, no orphan modules)",
                     flatGroupsOk && flatModulesOk && flatSet.Layout.Modules.Count == officialFfr!.Modules.Modules.Count);
+                var normalizedProject = HudProjectBridge.ProjectFromSet(flatSet);
+                Check("group path validation: flat legacy FFR reports issues before load-normalisation and none after bridge round-trip",
+                    flatIssues.Count == flatProject.Layout.Placements.Count
+                    && HudProjectStore.GroupPathIssues(normalizedProject.Layout).Count == 0
+                    && normalizedProject.Layout.Groups.Values.All(flatGr => flatGr.Regions.Count > 0));
+
+                // All three official styles: every placement resolves to group.region, every
+                // module is placed, and bridge keeps 1:1 module coverage for the editor tree.
+                var officialStyleRoots = new[]
+                {
+                    Path.Combine(Environment.CurrentDirectory, "configs", "styles"),
+                    Path.Combine(AppContext.BaseDirectory, "configs", "styles"),
+                };
+                var officialRoot = officialStyleRoots.FirstOrDefault(r => File.Exists(Path.Combine(r, "FFR-31MR-D", "hud-modules.hudmodules")));
+                var stylesOk = officialRoot is not null;
+                if (officialRoot is not null)
+                {
+                    foreach (var styleName in new[] { "布局1", "布局2", "FFR-31MR-D" })
+                    {
+                        var styleDir = Path.Combine(officialRoot, styleName);
+                        if (!File.Exists(Path.Combine(styleDir, "hud-layout.hudlayout"))) { stylesOk = false; continue; }
+                        var styleProject = HudProjectStore.Load(styleDir, persistConverted: false);
+                        var styleSet = HudProjectBridge.ToLegacySet(styleProject, WtHud.AppPaths.DataDirectory);
+                        var allPlaced = styleProject.Layout.Placements
+                            .Where(p => styleProject.Modules.Modules.ContainsKey(p.Module))
+                            .Select(p => p.Module).Distinct().Count() == styleProject.Modules.Modules.Count;
+                        stylesOk &= HudProjectStore.Validate(styleProject).Count == 0
+                                    && HudProjectStore.GroupPathIssues(styleProject.Layout).Count == 0
+                                    && styleProject.MissingModules.Count == 0
+                                    && styleProject.Layout.Placements.Count == styleProject.Modules.Modules.Count
+                                    && allPlaced
+                                    && styleSet.Layout.Modules.Count == styleProject.Modules.Modules.Count;
+                    }
+                }
+                Check("official styles: layout1/layout2/FFR all placements resolve to group.region and bridge keeps every module", stylesOk);
             }
 
             var controlVarsBus = new WtHud.Bus.HudBusFile();

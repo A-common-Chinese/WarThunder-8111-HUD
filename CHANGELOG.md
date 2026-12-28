@@ -32,6 +32,7 @@
   - 修复 1（编辑器/桥接通用）：`HudProjectBridge.NormalizeLegacyGroups` 在加载时把每个被引用 group 补 `center` 区域、给不存在的 group 建组、把裸/无效 `module.Group` 规范为 `<group>.center`；旧数据即使仍是 flat FFR 也能在树里展开选中并调偏移，保存后写回规范结构。
   - 修复 2（官方 FFR 数据）：`configs/styles/FFR-31MR-D/hud-layout.hudlayout` 的 top/middle/bottom 补 left/center/right 区域，新增 formation/nav 组；placements 改为 `middle.center`/`bottom.center`/`formation.center`/`nav.center`。渲染器不使用 group（只看 placement offset），修改前后 1280×720 预览**逐像素 0 差异**（prims 893，hash 相同）。
   - 验证：新增 selftest「bridge normalizes flat FFR groups for the editor tree」；**1089 PASS / 0 FAIL**；旧 flat FFR 数据经桥接后所有模块都有有效 group+region（无孤儿）。
+- **防线（同批）**：`HudProjectStore.GroupPathIssues` + 加载 `Warnings`：placement 的 group 不能解析到 `group.region` 时给出“布局分组：…”明确提示（不静默）；`selftest` 新增：平铺 FFR 归一化前有 12 条问题、桥接往返后 0 条；三套官方 styles（布局1/19、布局2/33、FFR/12）全部 `Validate==0`、`GroupPathIssues==0`、无缺失模块且 1:1 覆盖。布局1/2 的 `formation`/`classic.formation`/`target.formation` 原也是裸/无效 group，已一并规范（formation → bottom.center，classic/target.formation → formation.center，新增 formation 组）；布局1/2 预览逐像素 0 差异。`selftest` **1091 PASS**。
 
 - **空白项目添加自定义模块后不在结构树里**：`OnAddModule` 现在在没有任何 `*.center` 区域时自动创建默认 `middle` 区块（left/center/right），归属下拉框使用真实存在的路径并默认 `middle.center`；空白项目添加模块后立即出现在 `区块 · 中央 → 区域 · 中 → 模块 · …`，可选中编辑。
 - **自定义模块「显示公式」不生效/保存后丢失**：编辑器原来写 `slot.Expression`，而 1.0 转换器读 `slot.Text.Expression`（固定文字走 `Text.Literal` 所以正常）。模块级与槽位检查器的「显示公式」现在读写 `Text.Expression`，并同步旧的 `slot.Expression` 镜像；保存后 unit 的 `data.textExpression` 正确写入、预览按公式显示。
