@@ -27,7 +27,12 @@
 - `@wthud/dsh-mcp` npm 包仍为 1.0.0（bundle 配置无改动，无需重发）。
 - FFR-31MR/D 的剩余重建成本主要在 `HudPresentationLayer.Present` 的 RingTape 刻度生成；布局2 主要在 Present / prelude，后续版本继续。
 
-### 修复：编辑器 3 个问题（1.0.1，发布前）
+### 修复：编辑器 4 个问题（1.0.1，发布前）
+- **FFR-31MR/D 模板左侧树只有 3 个不能展开的区块，无法选中模块调位置（1.0.0 反馈）**：官方 FFR 布局的 `groups` 是空 `regions: {}`，placement 使用裸 group（`middle`/`bottom`）甚至不存在的 group（`formation`/`nav`）；而编辑器树按 `group.region` 查模块 → 12 个模块全部不显示，只剩 top/middle/bottom 三个空区块。
+  - 修复 1（编辑器/桥接通用）：`HudProjectBridge.NormalizeLegacyGroups` 在加载时把每个被引用 group 补 `center` 区域、给不存在的 group 建组、把裸/无效 `module.Group` 规范为 `<group>.center`；旧数据即使仍是 flat FFR 也能在树里展开选中并调偏移，保存后写回规范结构。
+  - 修复 2（官方 FFR 数据）：`configs/styles/FFR-31MR-D/hud-layout.hudlayout` 的 top/middle/bottom 补 left/center/right 区域，新增 formation/nav 组；placements 改为 `middle.center`/`bottom.center`/`formation.center`/`nav.center`。渲染器不使用 group（只看 placement offset），修改前后 1280×720 预览**逐像素 0 差异**（prims 893，hash 相同）。
+  - 验证：新增 selftest「bridge normalizes flat FFR groups for the editor tree」；**1089 PASS / 0 FAIL**；旧 flat FFR 数据经桥接后所有模块都有有效 group+region（无孤儿）。
+
 - **空白项目添加自定义模块后不在结构树里**：`OnAddModule` 现在在没有任何 `*.center` 区域时自动创建默认 `middle` 区块（left/center/right），归属下拉框使用真实存在的路径并默认 `middle.center`；空白项目添加模块后立即出现在 `区块 · 中央 → 区域 · 中 → 模块 · …`，可选中编辑。
 - **自定义模块「显示公式」不生效/保存后丢失**：编辑器原来写 `slot.Expression`，而 1.0 转换器读 `slot.Text.Expression`（固定文字走 `Text.Literal` 所以正常）。模块级与槽位检查器的「显示公式」现在读写 `Text.Expression`，并同步旧的 `slot.Expression` 镜像；保存后 unit 的 `data.textExpression` 正确写入、预览按公式显示。
 - **同项目重复「打开 HUD 项目」不重载**：打开已打开的同一项目时改为从磁盘 `ReloadEditorSetFromDisk` + 刷新（有未保存修改先确认），不再保留旧内存 `_set`。

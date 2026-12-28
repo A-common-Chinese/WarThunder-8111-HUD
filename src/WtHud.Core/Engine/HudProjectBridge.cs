@@ -179,6 +179,7 @@ public static class HudProjectBridge
             Texts = new Dictionary<string, string>(project.Modules.Texts),
             Overrides = new Dictionary<string, Dictionary<string, string>>(project.Modules.TextOverrides),
         };
+        NormalizeLegacyGroups(layout);
         return new HudCustomizationSet
         {
             Layout = layout,
@@ -192,6 +193,42 @@ public static class HudProjectBridge
             LayoutName = project.Layout.Name ?? "",
             LayoutDescription = project.Layout.Description ?? "",
         };
+    }
+
+    /// <summary>
+    /// The editor tree is group.region based, while some projects (notably the official flat
+    /// FFR-31MR/D layout) use bare/unknown placement groups and groups without regions. The
+    /// renderer only uses placement offsets, so normalise these paths for editing: give each
+    /// referenced group a "center" region, create missing groups, and move orphan modules to
+    /// "&lt;group&gt;.center". Otherwise those modules never appear in the left tree and their
+    /// offsets cannot be edited (1.0.0 feedback: FFR has only three non-expandable blocks).
+    /// </summary>
+    private static void NormalizeLegacyGroups(HudLayoutFile layout)
+    {
+        foreach (var group in layout.Groups.Values)
+            if (group.Regions.Count == 0)
+                group.Regions["center"] = new HudRegionDef();
+
+        foreach (var module in layout.Modules.Values)
+        {
+            var path = module.Group ?? "";
+            var dot = path.IndexOf('.');
+            var groupId = dot > 0 ? path[..dot] : path;
+            var regionId = dot > 0 ? path[(dot + 1)..] : "";
+            if (!string.IsNullOrEmpty(groupId) && layout.Groups.TryGetValue(groupId, out var existing)
+                && !string.IsNullOrEmpty(regionId) && existing.Regions.ContainsKey(regionId))
+                continue;
+
+            if (string.IsNullOrWhiteSpace(groupId)) groupId = "middle";
+            if (!layout.Groups.TryGetValue(groupId, out var group))
+            {
+                group = new HudGroupDef { Anchor = HudAnchor.Center };
+                layout.Groups[groupId] = group;
+            }
+            if (!group.Regions.ContainsKey("center"))
+                group.Regions["center"] = new HudRegionDef();
+            module.Group = groupId + ".center";
+        }
     }
 
     private static HudModuleKind KindOfFeature(string feature) => feature switch

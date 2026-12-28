@@ -4289,6 +4289,31 @@ public static partial class Program
             Check("project validator: official FFR bus-gated expressions validate without unknown fields",
                 officialFfrErrors.Count == 0 && expectedFfrErrors == 0 && !ffrSpeedExprMissing);
 
+            // 1.0.0 feedback: FFR-31MR/D used bare/unknown placement groups and empty regions,
+            // so the editor tree could not show or expand its modules. The bridge must normalise
+            // any such flat layout into group.center paths with a region to select.
+            if (ffrStyleDir is not null)
+            {
+                var flatProject = HudProjectStore.Load(ffrStyleDir, persistConverted: false);
+                foreach (var flatGroup in flatProject.Layout.Groups.Values) flatGroup.Regions.Clear();
+                foreach (var p in flatProject.Layout.Placements)
+                {
+                    var dot = p.Group.IndexOf('.');
+                    if (dot > 0) p.Group = p.Group[..dot];
+                }
+                var flatSet = HudProjectBridge.ToLegacySet(flatProject, WtHud.AppPaths.DataDirectory);
+                var flatGroupsOk = flatSet.Layout.Groups.Values.All(flatGr => flatGr.Regions.Count > 0);
+                var flatModulesOk = flatSet.Layout.Modules.Values.All(m =>
+                {
+                    var dot = m.Group.IndexOf('.');
+                    if (dot <= 0 || dot >= m.Group.Length - 1) return false;
+                    return flatSet.Layout.Groups.TryGetValue(m.Group[..dot], out var gr)
+                           && gr.Regions.ContainsKey(m.Group[(dot + 1)..]);
+                });
+                Check("bridge normalizes flat FFR groups for the editor tree (group.center + regions, no orphan modules)",
+                    flatGroupsOk && flatModulesOk && flatSet.Layout.Modules.Count == officialFfr!.Modules.Modules.Count);
+            }
+
             var controlVarsBus = new WtHud.Bus.HudBusFile();
             WtHud.Bus.HudControlBus.ApplyOfficialLayout(controlVarsBus);
             var controlVarsBase = HudRuntimeVariables.Create(HudClockVariables.Create(), new HudRuntimeState());
