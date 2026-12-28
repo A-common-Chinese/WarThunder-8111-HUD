@@ -27,6 +27,19 @@
 - `@wthud/dsh-mcp` npm 包仍为 1.0.0（bundle 配置无改动，无需重发）。
 - FFR-31MR/D 的剩余重建成本主要在 `HudPresentationLayer.Present` 的 RingTape 刻度生成；布局2 主要在 Present / prelude，后续版本继续。
 
+### 修复：编辑器 3 个问题（1.0.1，发布前）
+- **空白项目添加自定义模块后不在结构树里**：`OnAddModule` 现在在没有任何 `*.center` 区域时自动创建默认 `middle` 区块（left/center/right），归属下拉框使用真实存在的路径并默认 `middle.center`；空白项目添加模块后立即出现在 `区块 · 中央 → 区域 · 中 → 模块 · …`，可选中编辑。
+- **自定义模块「显示公式」不生效/保存后丢失**：编辑器原来写 `slot.Expression`，而 1.0 转换器读 `slot.Text.Expression`（固定文字走 `Text.Literal` 所以正常）。模块级与槽位检查器的「显示公式」现在读写 `Text.Expression`，并同步旧的 `slot.Expression` 镜像；保存后 unit 的 `data.textExpression` 正确写入、预览按公式显示。
+- **同项目重复「打开 HUD 项目」不重载**：打开已打开的同一项目时改为从磁盘 `ReloadEditorSetFromDisk` + 刷新（有未保存修改先确认），不再保留旧内存 `_set`。
+- 验证：空白测试项目 → 添加自定义模块 → 树立即可见；`显示文字` 清空 + `显示公式 = fmt(ias, 0)` → 预览 912；保存后 `text: ""`、`data.textExpression = "fmt(ias, 0)"`；布局 `groups: ["middle"]`、placement `group: "middle.center"`；`WtHud.sln` Release 0 错误、`selftest` 1088 PASS。
+- 之前一轮修复：`HudComposites.ResolveChild` 深拷贝 children/placement（配合 `ApplyPlacement` 就地修改，避免组合多实例/嵌套子对象被串改）。
+
+### 数据/排查维护（1.0.1，发布前）
+- 排查确认 POI 看不到的另一原因是**数据目录不一致**：源码 exe / 安装版默认读 `%LOCALAPPDATA%\WtHud`（当时为 12-17 旧 15 模块布局，无 `poiIndicator`），而编辑器/测试预览用 `wt-hud-test\data`（19 模块新布局1）；便携版又用自带 `data\`。`.wthud\home.txt` 不被 `WtHud.exe` 读取。
+- 本机 `%LOCALAPPDATA%\WtHud` 已换成官方新布局1（19 模块，含 POI）+ 同步官方 `configs\styles`；旧 15 模块布局与 legacy 文件已备份到 `_backups\LocalAppData-WtHud-old-layout-20261228.zip` 后删除。
+- `wt-hud-test\data` 退休：旧 2.3GB 测试数据已删除；该路径改为指向 `%LOCALAPPDATA%\WtHud` 的目录联接（junction），wthud MCP 的 `--data/--styles` 仍可用且与安装版共用同一份数据。`wt-hud-test\mcp` 等旧测试二进制保留。
+- 约定见工作区根 `数据目录说明.md`；默认排查不再设置 `WTHUD_DATA_DIR`（`--dir` 仅临时隔离）。
+
 ### 修复：POI 方向指示器（1.0.1，发布前）
 - **POI 出现/消失/移动时 HUD 不重绘**：`FrameKey` 没有包含 `HudOptions.PoiRelBearingDeg`（POI 方位来自 `/map_obj.json`，不是 8111 状态快照）。其它量不变时，选择/清除 POI、或直线飞向移动 POI，缓存帧不会刷新 → 旧竖线残留、新竖线不出现或位置滞后。`FrameKey` 现在混入 `PoiRelBearingDeg` 的存在位与 0.1° 量化值。
 - **竖线只从屏幕中心向下垂、超范围箭头与竖线脱节**：`EnginePoiIndicatorFeature` 线锚点原来放在 `CenterOffsetYDeg` 且 `dyDeg=2*half`，而 Line 图元从锚点向 +dy 绘制 → 实际只覆盖 `[0,+11°]`（说明为“上下总长 11°”）；箭头在 `-half-0.8` → 悬空在中心上方 6.3°。现在线锚点改为 `CenterOffsetYDeg - half`，覆盖 `[-half,+half]` 居中；箭头紧贴竖线上端。
