@@ -54,7 +54,7 @@ public sealed class HudConfig
     /// Native pitch sign: 0 = auto detect from flight data, +1 / -1 = force it. Some aircraft
     /// (F/A-18E, MiG-19) report the horizon pitch inverted.
     /// </summary>
-    [JsonPropertyName("pitchSign")] public int PitchSign { get; set; }
+    [JsonPropertyName("pitchSign")] public int PitchSign { get; set; } = 0;
 
     /// <summary>Per-vehicle native pitch sign learned automatically (vehicle id -> +/-1).</summary>
     /// <summary>Per-airframe overrides: vehicle -> setting name -> value (survives restarts).</summary>
@@ -638,8 +638,8 @@ public sealed class HudConfig
     /// <summary>Mach 安全余量 Δ（从 MNE 中减去，默认 0.02）。</summary>
     [JsonPropertyName("overspeedMarginMach")] public double OverspeedMarginMach { get; set; } = 0.02;
 
-    /// <summary>下降率告警阈值（m/s，正值；0 = 用内置默认 40）。机型可单独覆盖。</summary>
-    [JsonPropertyName("sinkRateMs")] public double SinkRateMs { get; set; } = 200;
+    /// <summary>下降率告警阈值（m/s，正值；默认 250）。机型可单独覆盖。</summary>
+    [JsonPropertyName("sinkRateMs")] public double SinkRateMs { get; set; } = 250;
 
     /// <summary>PULL UP 提前量（秒；TTI 小于该值触发；默认 5，0 = 用内置默认）。机型可覆盖。</summary>
     [JsonPropertyName("pullUpTtiS")] public double PullUpTtiS { get; set; } = 5.0;

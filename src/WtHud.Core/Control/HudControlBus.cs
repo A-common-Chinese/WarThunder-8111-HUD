@@ -204,8 +204,27 @@ public static class HudControlBus
                 bus.Settings[settingsKey] = JsonValue.Create(newDefault);
             changed = true;
         }
+        // Some buses got their control `default` refreshed by an earlier revision while the
+        // actual value stayed at the old default (seen in the wild: sink_rate_ms default 200
+        // but value 40; bingo default 60 but value 180). Migrate those stale old-default
+        // values too; explicit non-legacy values are left alone.
+        void RevStaleNumber(string id, string settingsKey, double oldValue, double newValue)
+        {
+            if (!bus.Controls.TryGetValue(id, out var c)) return;
+            bool valueOld = c.Value is JsonValue vv && vv.TryGetValue<double>(out var v) && Math.Abs(v - oldValue) < 1e-9;
+            if (!valueOld) return;
+            c.Value = JsonValue.Create(newValue);
+            if (c.Default is JsonValue dv && dv.TryGetValue<double>(out var d) && Math.Abs(d - oldValue) < 1e-9)
+                c.Default = JsonValue.Create(newValue);
+            if (bus.Settings is not null && bus.Settings.ContainsKey(settingsKey))
+                bus.Settings[settingsKey] = JsonValue.Create(newValue);
+            changed = true;
+        }
         RevNumber("bingo_fuel_seconds", "bingoFuelSeconds", 180, 60);
+        RevStaleNumber("bingo_fuel_seconds", "bingoFuelSeconds", 180, 60);
         RevNumber("sink_rate_ms", "sinkRateMs", 40, 200);
+        RevNumber("sink_rate_ms", "sinkRateMs", 200, 250);
+        RevStaleNumber("sink_rate_ms", "sinkRateMs", 40, 250);
         RevNumber("cursor_hole_half_px", "cursorHoleHalfPx", 16, 8);
         RevBool("hide_in_cockpit", "hideInCockpit", false, true);
         return changed;

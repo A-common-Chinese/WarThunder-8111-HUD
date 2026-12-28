@@ -71,7 +71,14 @@ public static class AircraftLimitDb
     {
         if (_loaded) return;
         _loaded = true;
-        var doc = TryLoadFile(FilePath) ?? TryLoadEmbedded();
+        // docs/overspeed-vne.md: data-dir override → file beside WtHud.exe → embedded resource.
+        // The exe-dir step was documented and aircraft-limits.json is copied to the output
+        // directory, but the loader previously skipped it; if the embedded lookup failed the
+        // table was silently empty and every aircraft fell back to generic thresholds
+        // (e.g. F-15EX showed Mach 1.80 / 1400 km/h instead of MNE 2.55 / VNE 1629 km/h).
+        var doc = TryLoadFile(FilePath)
+                  ?? TryLoadFile(Path.Combine(AppContext.BaseDirectory, "aircraft-limits.json"))
+                  ?? TryLoadEmbedded();
         if (doc == null) return;
         Source = doc.Source;
         GeneratedAt = doc.GeneratedAt;

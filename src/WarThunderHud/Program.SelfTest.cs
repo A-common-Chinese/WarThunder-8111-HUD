@@ -7888,6 +7888,16 @@ public static partial class Program
             && Math.Abs(WtHud.Program.HudFrameBudget(new HudConfig { HudFps = 60 }, true) - 1.0 / 60.0) < 1e-9
             && Math.Abs(WtHud.Program.HudFrameBudget(new HudConfig { HudFps = 5 }, false) - 1.0 / 10.0) < 1e-9);
 
+        Check("defaults: pitch sign auto (0), sink-rate threshold 250 m/s, bingo fuel 60 s",
+            new HudConfig().PitchSign == 0
+            && Math.Abs(new HudConfig().SinkRateMs - 250) < 1e-9
+            && Math.Abs(new HudConfig().BingoFuelSeconds - 60) < 1e-9);
+
+        WtHud.Program.ResetAimStateForTest();
+        var aimResetProbe = WtHud.Program.AimResetStateForTest;
+        Check("reset: F5 aim reset clears aim latch/preview, suppresses held RMB aim until release and snaps zoom blend",
+            !aimResetProbe.Latched && aimResetProbe.Suppressed && !aimResetProbe.Preview && aimResetProbe.Pending);
+
         // 1.0.1: the aim-preview listener used `using var` handles that were disposed when
         // StartListening returned; WaitAny threw ObjectDisposedException in a tight loop and
         // burned a full core for the whole overlay session. Handles must stay alive, and a
@@ -8773,6 +8783,9 @@ public static partial class Program
         Check("vne-db: a_10a alias resolves to a_10a_early (874 / 0.8)",
             AircraftLimitDb.TryGet("a_10a", out var limA10)
             && Near(limA10.VneIasKmh, 874) && Near(limA10.VneMach, 0.8));
+        Check("vne-db: f_15ex VNE=1629 MNE=2.55 (not the generic 1400 / 1.80 fallback)",
+            AircraftLimitDb.TryGet("f_15ex", out var limF15ex)
+            && Near(limF15ex.VneIasKmh, 1629) && Near(limF15ex.VneMach, 2.55));
         Check("vne-db: hyphen/underscore spelling is normalized",
             AircraftLimitDb.TryGet("fa-18e-block-2", out var limHornet)
             && Near(limHornet.VneIasKmh, 1497) && Near(limHornet.VneMach, 2.1));

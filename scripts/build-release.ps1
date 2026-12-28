@@ -47,7 +47,7 @@ dotnet publish (Join-Path $root "tools\offline-map\WtHud.OfflineMap.csproj") `
 if ($LASTEXITCODE -ne 0) { throw "publish OfflineMap failed" }
 Copy-Item (Join-Path $offlineOut "WtHud.OfflineMap.exe") $portable -Force
 
-foreach ($f in @("使用说明.txt", "使用手册.pdf", "LICENSE", "NOTICE", "mfd-pages.json", "mfd-catalog.json")) {
+foreach ($f in @("使用说明.txt", "LICENSE", "NOTICE", "mfd-pages.json", "mfd-catalog.json")) {
     $src = Join-Path $root $f
     if (Test-Path $src) { Copy-Item $src $portable -Force }
 }

@@ -27,6 +27,13 @@
 - `@wthud/dsh-mcp` npm 包仍为 1.0.0（bundle 配置无改动，无需重发）。
 - FFR-31MR/D 的剩余重建成本主要在 `HudPresentationLayer.Present` 的 RingTape 刻度生成；布局2 主要在 Present / prelude，后续版本继续。
 
+### 1.0.1 完全体补充修复（发布前最后一批）
+- **F-15EX 限速告警数据**：`AircraftLimitDb` 加载顺序补回文档约定的 exe 旁 `aircraft-limits.json` 回退（data → exe 旁 → 嵌入），并把 `aircraft-limits.json` 补回数据目录；此前日志里 F-15EX 拿到空表退回 `Mach 1.80 / 1400 km/h`，现恢复 `VNE 1629 km/h / MNE 2.55`；新增 selftest `vne-db: f_15ex VNE=1629 MNE=2.55` 与“限速数据”启动日志（key/from/VNE/MNE）。
+- **安装版自动合并增量 MFD 页**：新增 `installer\mfd-install-installed.cmd`（安装为 `apply-terrain-mfd.cmd`）；勾选 TerrainKit 时 `[Run]` 在安装末尾静默执行 `terrain_pool.py mfd --install`，把「地形地图 / 选择地图」页 + `terrain-impact` overlay 合并进 `%LOCALAPPDATA%\WtHud`（不转换底图，首次转换仍由 `first-run.cmd` 触发）。实测干净静默安装 `/TASKS="terrainkit"` 后 `mfd-pages.json` 含地形页（150,463 B），`terrain\` 未创建。
+- **手册移出安装包/便携包**：`build-release.ps1` 与 `wthud.iss` 不再打包 `使用手册.pdf`；安装器开始菜单改为在线链接 `.../releases/latest/download/user_manual.pdf`；`使用说明.txt` 指向 Release 的 `user_manual.pdf`；仓库根文件名仍 `使用手册.pdf`；上传脚本/`SHA256.txt` 加入改名后的 `user_manual.pdf`（共 9 资产）。
+- **F5 复位包含瞄准状态**：清 `Z` 瞄准布局锁存与编辑器瞄准预览标记；仍按住的 RMB 瞄准按住状态抑制到松开；`zoomBlend` 立即归 0（不走 0.28s 淡出）；两条 F5 路径共用 `ResetAimState`；新增 selftest。
+- **默认值**：飞机俯仰符号默认 **自动（0）**；下降率告警阈值默认 **250 m/s**（MFD 上限 200→300）；油量告警 **60 s**；`HudControlBus` 补旧值残留迁移（40→250、200→250、180→60）；本机 `hud-bus.json`/`hud-config.json` 已同步 250/60/0；新增 selftest `defaults: pitch sign auto...`。`selftest` **1095 PASS**。
+
 ### 性能第二轮（1.0.1，反馈“优化似乎还是不够”后排查）
 - **真凶：`HudAimPreviewSignal` 监听线程整场烧满 1 个 CPU 核心**。`StartListening` 用 `using var on/off` 创建命名事件，方法返回即 Dispose；监听线程随后 `WaitAny` 持续抛 `ObjectDisposedException`，`catch` 里空转 → 专用线程 100% Running。修复：事件句柄静态保活（`KeepAlive`），异常时退避 50ms；新增 selftest 断言句柄存活且重复调用不重复起线程。
 - **实测 CPU**（同一 4K 布局1 overlay 12s）：旧 18.6–20.6s CPU（≈1.47 核，其中监听线程≈1 核）→ 新 6.7s（≈0.52 核，**-65%**，释放约 1 核给游戏）；build p50 2.4–3.6ms、draw≈0.6ms、present≈0.1ms。

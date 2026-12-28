@@ -723,7 +723,7 @@ public static class MfdPages
             Number("row.sinkRate",
                 c => WtHud.Hud.Scoped.Get(c, "row.sinkRate", c.SinkRateMs),
                 (c, v) => WtHud.Hud.Scoped.Set(c, "row.sinkRate", v, () => c.SinkRateMs = v),
-                1, 5, 200, " m/s", quantity: MfdQuantity.SpeedMs),
+                1, 5, 300, " m/s", quantity: MfdQuantity.SpeedMs),
             Number("row.bingo", c => c.BingoFuelSeconds, (c, v) => c.BingoFuelSeconds = v, 15, 0, 3600, "s"),
             Number("row.afAlert", c => c.EnemyAirfieldAlertKm, (c, v) => c.EnemyAirfieldAlertKm = v, 1, 0, 100, "km",
                    quantity: MfdQuantity.LengthKm),

@@ -36,7 +36,6 @@ Source: "..\installer\prereq\windowsdesktop-runtime-8.0.34-win-x64.exe"; Flags: 
 Source: "..\dist\installer\app\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\NOTICE"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\使用手册.pdf"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\使用说明.txt"; DestDir: "{app}"; Flags: ignoreversion isreadme
 Source: "..\mfd-pages.json"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\mfd-catalog.json"; DestDir: "{app}"; Flags: ignoreversion
@@ -47,24 +46,29 @@ Source: "..\configs\*"; DestDir: "{app}\configs"; Flags: ignoreversion recursesu
 ; FlightLog look for terrain\maps.  (A flat install would make first-run.cmd pick ..\data.)
 Source: "..\dist\terrain-kit-{#MyVersion}\WtHud-{#MyVersion}-terrain-kit-win-x64\*"; DestDir: "{app}\terrain-kit"; Tasks: terrainkit; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\installer\first-run-installed.cmd"; DestDir: "{app}"; DestName: "first-run.cmd"; Tasks: terrainkit; Flags: ignoreversion
+; Runs once at the end of installation (when TerrainKit is selected): merges the incremental
+; "地形地图 / 选择地图" MFD page + terrain-impact overlay into %LocalAppData%\WtHud. It does NOT
+; convert terrain maps (first-run.cmd / the Start Menu shortcut still does the conversion).
+Source: "..\installer\mfd-install-installed.cmd"; DestDir: "{app}"; DestName: "apply-terrain-mfd.cmd"; Tasks: terrainkit; Flags: ignoreversion
 ; FlightLog is standalone; keeps its own reports\ folder. It can still find {app}\terrain for RALT.
 Source: "..\dist\release-tools-{#MyVersion}\WtHud-{#MyVersion}-tools-win-x64\*"; DestDir: "{app}\FlightLog"; Tasks: flightlog; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\WtHud"; Filename: "{app}\WtHud.exe"
 Name: "{group}\WtHud 自定义编辑器"; Filename: "{app}\WtHud.Editor.exe"
-Name: "{group}\WtHud 使用手册"; Filename: "{app}\使用手册.pdf"
+Name: "{group}\WtHud 使用手册（GitHub Release）"; Filename: "https://github.com/A-common-Chinese/WarThunder-8111-HUD/releases/latest/download/user_manual.pdf"; Comment: "在线下载 user_manual.pdf（手册不随安装包分发）"
 Name: "{group}\WtHud 离线地图包（首次转换）"; Filename: "{app}\first-run.cmd"; WorkingDir: "{app}"; Tasks: terrainkit; Comment: "首次使用离线地图包时运行，转换本机 War Thunder 地图"
 Name: "{group}\WtHud 飞行工具 FlightLog"; Filename: "{app}\FlightLog\FlightLog.exe"; WorkingDir: "{app}\FlightLog"; Tasks: flightlog; Comment: "独立飞行日志 / 回放分析器"
 Name: "{autodesktop}\WtHud"; Filename: "{app}\WtHud.exe"; Tasks: desktopicon
 
 [Tasks]
-Name: "terrainkit"; Description: "离线地图包 TerrainKit（约 250 MB；安装后需运行首次转换，转换本机 War Thunder 地图）"; GroupDescription: "可选附件（统一安装器已内置；不需要可取消勾选）:"
+Name: "terrainkit"; Description: "离线地图包 TerrainKit（约 250 MB；安装时自动加入 MFD 地形地图页，底图需运行首次转换）"; GroupDescription: "可选附件（统一安装器已内置；不需要可取消勾选）:"
 Name: "flightlog"; Description: "飞行工具 FlightLog（约 80 MB；独立飞行日志 / 回放分析器，不是 HUD 运行必需）"; GroupDescription: "可选附件（统一安装器已内置；不需要可取消勾选）:"
 Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加任务:"
 
 [Run]
 Filename: "{app}\WtHud.exe"; Description: "启动 WtHud"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\apply-terrain-mfd.cmd"; Tasks: terrainkit; Flags: runhidden waituntilterminated
 Filename: "{app}\first-run.cmd"; Description: "打开离线地图首次转换（需要已安装 War Thunder；约数分钟）"; Tasks: terrainkit; Flags: postinstall nowait skipifsilent unchecked
 Filename: "{app}\FlightLog\FlightLog.exe"; Description: "启动 FlightLog 飞行工具"; Tasks: flightlog; Flags: postinstall nowait skipifsilent unchecked
 

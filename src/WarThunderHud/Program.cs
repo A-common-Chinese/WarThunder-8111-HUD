@@ -1611,6 +1611,7 @@ public static partial class Program
                 // F5 热键路径（与 input-watcher 的轮询路径同语义）：清全部隐藏状态 + 视角回第三人称。
                 SetView(ViewState.Third);
                 ClearManLoopLatch();
+                ResetAimState();
                 mapHeld = false;
                 mapLatched = false;
                 scoreboardLatched = false;
@@ -1618,7 +1619,7 @@ public static partial class Program
                 holdKeyStart = 0;
                 holdKeyHidden = false;
                 hideState.ClearAll();
-                Log.Info("状态复位：隐藏状态与视角已重置", ("key", _resetKeyBinding.Text));
+                Log.Info("状态复位：隐藏状态、视角与瞄准状态已重置", ("key", _resetKeyBinding.Text));
             }
             else if (id == 12)
             {
@@ -1920,7 +1921,8 @@ public static partial class Program
                 }
 
                 bool aimHoldDown = armed && HoldDown(_aimHoldKeyBinding, true);
-                opt.ZoomLayout = zoomLatched || aimHoldDown || _aimPreviewActive;
+                if (!aimHoldDown) aimHoldSuppressed = false;
+                opt.ZoomLayout = zoomLatched || (aimHoldDown && !aimHoldSuppressed) || _aimPreviewActive;
 
                 // V：视角序列。0.5.11 起序列由 PodViewState 纯函数决定：
                 //   默认（旧行为）第三人称 → 座舱 → 机头 → 第三人称
@@ -2054,6 +2056,7 @@ public static partial class Program
                 {
                     SetView(ViewState.Third);
                     ClearManLoopLatch();
+                    ResetAimState();
                     mapHeld = false;
                     mapLatched = false;
                     scoreboardLatched = false;
@@ -2061,7 +2064,7 @@ public static partial class Program
                     holdKeyStart = 0;
                     holdKeyHidden = false;
                     hideState.ClearAll();
-                    Log.Info("状态复位：隐藏状态与视角已重置", ("key", _resetKeyBinding.Text));
+                    Log.Info("状态复位：隐藏状态、视角与瞄准状态已重置", ("key", _resetKeyBinding.Text));
                 }
 
                 // Long-press hide key (default U): hold it to blank the HUD.
@@ -2204,6 +2207,13 @@ public static partial class Program
 
 
             // Animate the aiming-layout transition (~0.28 s) instead of snapping.
+            if (aimResetPending)
+            {
+                aimResetPending = false;
+                zoomBlend = 0;
+                opt.ZoomLayout = false;
+                opt.ZoomBlend = 0;
+            }
             double nowSec = clock.Elapsed.TotalSeconds;
             double dt = Math.Clamp(nowSec - lastFrameTime, 0, 0.1);
             lastFrameTime = nowSec;
@@ -2475,6 +2485,17 @@ public static partial class Program
             double overspeedT = WtHud.Hud.EffectiveSettings.OverspeedLookaheadS(cfg, snap.VehicleType);
             double overspeedMarginIas = WtHud.Hud.EffectiveSettings.OverspeedMarginKmh(cfg, snap.VehicleType);
             double overspeedMarginMach = WtHud.Hud.EffectiveSettings.OverspeedMarginMach(cfg, snap.VehicleType);
+            if (snap.Valid && !string.IsNullOrWhiteSpace(snap.VehicleType) && limitLogged != snap.VehicleType)
+            {
+                limitLogged = snap.VehicleType;
+                Log.InfoFor(snap.VehicleType, "限速数据",
+                    ("key", AircraftLimitDb.ResolveKey(snap.VehicleType)),
+                    ("from", AircraftLimitDb.LoadedFrom),
+                    ("VNE", Log.Num(vneKmh, "F0")),
+                    ("MNE", Log.Num(mne, "F2")),
+                    ("fixedIas", Log.Num(fixedIasKmh, "F0")),
+                    ("fixedMach", Log.Num(fixedMachValue, "F2")));
+            }
 
             // Legacy mirror fields: now the absolute fixed-fallback thresholds (not VNE/MNE).
             opt.OverspeedKmh = fixedIasKmh;
@@ -5164,6 +5185,24 @@ public static partial class Program
         hideState.Set(HideReason.ManLoop, false);
     }
 
+    /// <summary>
+    /// F5 reset also leaves the aiming state: clear the Z aim-layout latch and the editor's
+    /// aim-preview flag, suppress a still-held RMB aim-hold until it is released, and snap
+    /// zoomBlend back to 0 in the render loop (no 0.28 s fade from the old aim layout).
+    /// </summary>
+    private static void ResetAimState()
+    {
+        zoomLatched = false;
+        _aimPreviewActive = false;
+        aimHoldSuppressed = true;
+        aimResetPending = true;
+    }
+
+    internal static (bool Latched, bool Suppressed, bool Preview, bool Pending) AimResetStateForTest
+        => (zoomLatched, aimHoldSuppressed, _aimPreviewActive, aimResetPending);
+
+    internal static void ResetAimStateForTest() => ResetAimState();
+
     /// <summary>轮询一个键的按下边沿：修饰键必须匹配（避免 CTRL+V 误触发 V 的超短按）。</summary>
     private static bool PollEdge(in WtHud.Input.KeyBinding binding, ref bool prev) =>
         ToggleEdge(binding.IsDown(), binding.PressedSinceLastPollMatchingModifiers(), ref prev);
@@ -5252,6 +5291,7 @@ public static partial class Program
     private static double fuelFlowAt;
     private static OverlayWindow? overlayRef;
     private static string vneLogged = "";
+    private static string limitLogged = "";
     private static long pullUpSince;
     private static long sinkRateSince;
     private static long terrainImpactLastMs;
@@ -5279,6 +5319,8 @@ public static partial class Program
     private static long cursorProbeTicks;
 
     private static bool zoomLatched;          // Z key toggle state (RMB adds momentary aiming)
+    private static bool aimHoldSuppressed;    // F5 reset: ignore a still-held aim-hold key until released
+    private static bool aimResetPending;      // F5 reset: render loop snaps zoomBlend back to 0
     private static bool bodyFixedLatched;     // 纯机体固连 · 开关键位锁存（长按键位按住时临时叠加）
     private static bool _aimPreviewActive;    // 编辑器「预览瞄准模式」临时强制
     private static long holdKeyStart;         // long-press hide timer
