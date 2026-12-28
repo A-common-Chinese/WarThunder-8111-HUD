@@ -402,8 +402,31 @@ public sealed partial class EditorWindow
         _project = project;
         _project.Files ??= new Dictionary<string, string>(StringComparer.Ordinal);
         _projectRestored = false;
-        RestoreProjectState();
-        StatusText.Text = "已打开项目：" + _project.Name;
+        // Re-selecting the project that is already open used to only restore tab/selection state:
+        // external edits to the project files stayed invisible in the in-memory _set. Reload the
+        // layout/modules/theme from disk so "打开 HUD 项目" always shows the files on disk.
+        if (_dirty)
+        {
+            var answer = MessageBox.Show(this,
+                "重新载入该项目会丢弃当前未保存的修改，继续？", "重新载入 HUD 项目",
+                MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (answer != MessageBoxResult.Yes) return;
+        }
+        try
+        {
+            ReloadEditorSetFromDisk(project.DataDirectory);
+            RefreshAfterImport();
+            _projectRestored = true;
+            UpdateProjectLabel();
+            StatusText.Text = "已重新载入项目：" + _project.Name;
+        }
+        catch (Exception ex)
+        {
+            SetProblems(new[] { "重新载入项目失败：" + ex.Message });
+            MessageBox.Show(this, "重新载入项目失败：\n" + ex.Message, "打开项目", MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+        return;
     }
 
     /// <summary>Full editor validation: project files + layout + variables + MFD pages + units + features.</summary>

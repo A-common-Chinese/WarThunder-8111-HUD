@@ -943,6 +943,30 @@ public sealed partial class EditorWindow : System.Windows.Window
 
     private void OnAddModule(object sender, RoutedEventArgs e)
     {
+        // A blank project starts with no blocks. The module editor still needs a valid
+        // block.region path (default middle.center); create the default "middle" block up front
+        // so newly added modules are visible/selectable in the tree instead of becoming orphans
+        // whose placement group does not exist in the layout.
+        var groupPaths = _set.Layout.Groups
+            .SelectMany(g => g.Value.Regions.Keys.Select(r => g.Key + "." + r))
+            .OrderBy(p => p, StringComparer.Ordinal).ToList();
+        if (!groupPaths.Any(p => p.EndsWith(".center", StringComparison.Ordinal)))
+        {
+            if (!_set.Layout.Groups.ContainsKey("middle"))
+            {
+                var defaultGroup = new HudGroupDef { Anchor = HudAnchor.Center };
+                defaultGroup.Regions["left"] = new HudRegionDef();
+                defaultGroup.Regions["center"] = new HudRegionDef();
+                defaultGroup.Regions["right"] = new HudRegionDef();
+                _set.Layout.Groups["middle"] = defaultGroup;
+            }
+            groupPaths = _set.Layout.Groups
+                .SelectMany(g => g.Value.Regions.Keys.Select(r => g.Key + "." + r))
+                .OrderBy(p => p, StringComparer.Ordinal).ToList();
+        }
+        var defaultGroupPath = groupPaths.Contains("middle.center")
+            ? "middle.center"
+            : groupPaths.First(p => p.EndsWith(".center", StringComparison.Ordinal));
         var choices = HudAnimationModuleRegistry.All
             .Where(d => !_set.Layout.Modules.ContainsKey(d.Id))
             .Select(d => new AddModuleChoice(d.DisplayName, d.Id, false))
@@ -988,10 +1012,8 @@ public sealed partial class EditorWindow : System.Windows.Window
         };
         var groupBox = new ComboBox
         {
-            ItemsSource = _set.Layout.Groups
-                .SelectMany(g => g.Value.Regions.Keys.Select(r => g.Key + "." + r))
-                .OrderBy(p => p, StringComparer.Ordinal).ToList(),
-            SelectedItem = "middle.center",
+            ItemsSource = groupPaths,
+            SelectedItem = defaultGroupPath,
             Height = 30,
             Margin = new Thickness(0, 0, 0, 8),
         };
@@ -1101,6 +1123,9 @@ public sealed partial class EditorWindow : System.Windows.Window
         }
         if (module is null) return;
         if (groupBox.SelectedItem is string groupPath) module.Group = groupPath;
+        else module.Group = defaultGroupPath;
+        if (!groupPaths.Contains(module.Group, StringComparer.Ordinal))
+            module.Group = defaultGroupPath;
         _set.Layout.Modules[moduleId] = module;
         BuildTree();
         SelectModule(moduleId);
@@ -1331,9 +1356,14 @@ public sealed partial class EditorWindow : System.Windows.Window
                 OffsetFields(slot.Offset, v => { slot.Offset = v; MarkDirty(); });
                 NumberField("缩放微调", slot.Scale, v => { slot.Scale = v; MarkDirty(); });
                 AimFields(slot.Aim, v => { slot.Aim = v; MarkDirty(); });
-                TextField("显示公式", slot.Expression ?? "", v =>
+                TextField("显示公式", slot.Text?.Expression ?? slot.Expression ?? "", v =>
                 {
-                    slot.Expression = string.IsNullOrWhiteSpace(v) ? null : v;
+                    var expr = string.IsNullOrWhiteSpace(v) ? null : v;
+                    slot.Text ??= new HudTextSpec();
+                    slot.Text.Expression = expr;
+                    // Keep the legacy slot.Expression mirror for older readers; the 1.0
+                    // conversion reads Text.Expression (see HudLegacyProjectConverter.ValueTextSpec).
+                    slot.Expression = expr;
                     MarkDirty();
                 }, mono: true);
                 TextField("固定文字", slot.Text?.Literal ?? "", v =>
@@ -1665,9 +1695,13 @@ public sealed partial class EditorWindow : System.Windows.Window
                 valueSlot.Text.Literal = string.IsNullOrWhiteSpace(v) ? null : v;
                 MarkDirty();
             });
-            TextField("显示公式", valueSlot.Expression ?? "", v =>
+            TextField("显示公式", valueSlot.Text?.Expression ?? valueSlot.Expression ?? "", v =>
             {
-                valueSlot.Expression = string.IsNullOrWhiteSpace(v) ? null : v;
+                var expr = string.IsNullOrWhiteSpace(v) ? null : v;
+                valueSlot.Text ??= new HudTextSpec();
+                valueSlot.Text.Expression = expr;
+                // See the slot inspector above: write the canonical 1.0 Text.Expression too.
+                valueSlot.Expression = expr;
                 MarkDirty();
             }, mono: true);
         }
