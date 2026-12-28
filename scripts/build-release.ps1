@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Version = "1.0.1",
     [string]$Configuration = "Release",
     [switch]$SkipInstaller
