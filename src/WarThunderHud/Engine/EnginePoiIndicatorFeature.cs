@@ -44,7 +44,10 @@ internal sealed class EnginePoiIndicatorFeature : IHudFeature
             Source = Id,
             Role = HudUnitRole.Marker,
             Primitive = HudUnitPrimitive.Line,
-            Placement = Place(CenterOffsetXDeg + off, CenterOffsetYDeg),
+            // Line primitives draw from the placement anchor to +dyDeg. Anchor at (centre - half)
+            // so the bar spans [-half, +half] around the HUD centre (the documented "上下总长 11°");
+            // previously it hung from the centre down and the above-range chevron floated detached.
+            Placement = Place(CenterOffsetXDeg + off, CenterOffsetYDeg - half),
             Color = col,
             Data = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
             {

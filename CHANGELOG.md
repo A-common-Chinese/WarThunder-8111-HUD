@@ -27,6 +27,12 @@
 - `@wthud/dsh-mcp` npm 包仍为 1.0.0（bundle 配置无改动，无需重发）。
 - FFR-31MR/D 的剩余重建成本主要在 `HudPresentationLayer.Present` 的 RingTape 刻度生成；布局2 主要在 Present / prelude，后续版本继续。
 
+### 修复：POI 方向指示器（1.0.1，发布前）
+- **POI 出现/消失/移动时 HUD 不重绘**：`FrameKey` 没有包含 `HudOptions.PoiRelBearingDeg`（POI 方位来自 `/map_obj.json`，不是 8111 状态快照）。其它量不变时，选择/清除 POI、或直线飞向移动 POI，缓存帧不会刷新 → 旧竖线残留、新竖线不出现或位置滞后。`FrameKey` 现在混入 `PoiRelBearingDeg` 的存在位与 0.1° 量化值。
+- **竖线只从屏幕中心向下垂、超范围箭头与竖线脱节**：`EnginePoiIndicatorFeature` 线锚点原来放在 `CenterOffsetYDeg` 且 `dyDeg=2*half`，而 Line 图元从锚点向 +dy 绘制 → 实际只覆盖 `[0,+11°]`（说明为“上下总长 11°”）；箭头在 `-half-0.8` → 悬空在中心上方 6.3°。现在线锚点改为 `CenterOffsetYDeg - half`，覆盖 `[-half,+half]` 居中；箭头紧贴竖线上端。
+- 验证：`selftest` **1088 PASS / 0 FAIL**（新增 POI 方位比例/环绕/无效值断言、`FrameKey` 出现/变化/清除断言；更新竖线锚点/箭头位置断言）；预览 `WT_PREVIEW_POI_BEARING=12` 线 `pts=[832,272 832,448]`（中心 (640,360)，±88px），`50°` 钳制到 `x=1200` 且箭头 `y=250.4..268` 紧贴竖线顶端 `y=272`。
+- 影响布局1 / 布局2 / FFR-31MR/D（同一 `EnginePoiIndicatorFeature` + `FrameKey`）。
+
 ## 1.0.0（正式版 · 2026-12-27）
 
 > 首个 1.0.0 正式版；发版准备完成，**尚未上传 / 未打 tag / 未 push**。详见 `RELEASE_NOTES_v1.0.0.md` 与 `RELEASE_CHECKLIST.md`。
@@ -2934,7 +2940,6 @@ WTDL2|id|alt|vy|hdg|turn|x|y|bank|role|slot,state,err|leadId
 
 首个公开版本：基于官方 `localhost:8111` 接口的只读 HUD 叠加层
 （俯仰梯 / 地平线 / 坡度尺 / 飞行矢量 / 速度带 / 高度带 / 航向带 / 数值块 / 瞄准布局）。
-
 
 
 

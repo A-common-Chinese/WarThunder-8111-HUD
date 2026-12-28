@@ -4550,6 +4550,14 @@ public static partial class Program
             Mix(s.HeadingDeg, 0.1); Mix(s.FuelKg, 5); Mix(a.PitchDeg, 0.05); Mix(a.BankDeg, 0.1);
             Mix((int)a.Source, 1);
 
+            // POI bearing comes from /map_obj.json (self + current POI), not from the 8111 state
+            // snapshot. It must participate in the frame key on its own: selecting/clearing a POI
+            // or flying straight toward a moving POI changes this value while every other mixed
+            // telemetry field stays put — otherwise the cached frame keeps the old line (stale
+            // POI, or no POI at all) until some unrelated number happens to move.
+            Mix(o.PoiRelBearingDeg.HasValue ? 1 : 0, 1);
+            Mix(o.PoiRelBearingDeg ?? 0, 0.1);
+
             // Navigation text and the altitude-tape value must be able to trigger a repaint on
             // their own, otherwise the grid cell / bearing arrows only refresh when some other
             // number happens to move.

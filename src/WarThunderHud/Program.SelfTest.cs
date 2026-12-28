@@ -7848,14 +7848,17 @@ public static partial class Program
         var poiNone = new List<HudUnit>();
         new EnginePoiIndicatorFeature { RelativeBearingDeg = null }.Collect(poiLineCtx, poiNone);
         var poiLine0 = poiZero.First(u => u.Id == "engine.poiIndicator.line");
+        var poiArrow50 = poiClamped.First(u => u.Id == "engine.poiIndicator.arrow");
         Check("layout1 POI indicator: vertical line at bearing; 0 = centre, off-range clamps + arrow, no POI = hidden",
             Math.Abs(poiLine0.Placement.OffsetXDeg) < 0.01
-            && Math.Abs(poiLine0.Placement.OffsetYDeg) < 0.01
+            && Math.Abs(poiLine0.Placement.OffsetYDeg + 5.5) < 0.01
             && poiLine0.Data.TryGetValue("dyDeg", out var poiDy) && Math.Abs(poiDy.AsNumber() - 11.0) < 0.01
             && poiRight.First(u => u.Id == "engine.poiIndicator.line").Placement.OffsetXDeg is double prx && Math.Abs(prx - 12.0) < 0.01
             && !poiRight.Any(u => u.Id == "engine.poiIndicator.arrow")
             && poiClamped.First(u => u.Id == "engine.poiIndicator.line").Placement.OffsetXDeg is double pcx && Math.Abs(pcx - 35.0) < 0.01
             && poiClamped.Any(u => u.Id == "engine.poiIndicator.arrow")
+            && poiArrow50.Placement.OffsetXDeg is double pax && Math.Abs(pax - 35.0) < 0.01
+            && Math.Abs(poiArrow50.Placement.OffsetYDeg + 6.3) < 0.01
             && poiNone.Count == 0);
 
         // ---- layout1 edge RETURN: centred text must align with its centred box (was left-aligned) ----
@@ -8645,6 +8648,34 @@ public static partial class Program
             {
                 try { Directory.Delete(varTmp, recursive: true); } catch { }
             }
+        }
+
+        // ---- POI indicator: bearing math + frame key invalidation ----
+        {
+            var east = PoiRelativeBearingDeg(0.5, 0.5, 0.6, 0.5, 0);
+            var north = PoiRelativeBearingDeg(0.5, 0.5, 0.5, 0.4, 0);
+            var northeast = PoiRelativeBearingDeg(0.5, 0.5, 0.6, 0.4, 0, 2000, 1000);
+            var wrap = PoiRelativeBearingDeg(0.5, 0.5, 0.5, 0.4, 350);
+            var same = PoiRelativeBearingDeg(0.5, 0.5, 0.5, 0.5, 0);
+            var invalid = PoiRelativeBearingDeg(0.5, 0.5, 0.6, 0.5, double.NaN);
+            Check("POI bearing math: east=+90, north=0, NE aspect 63.43, heading wrap +10, same/NaN null",
+                east is double e && Math.Abs(e - 90) < 1e-6
+                && north is double n && Math.Abs(n) < 1e-6
+                && northeast is double neRel && Math.Abs(neRel - Math.Atan2(200, 100) * 180.0 / Math.PI) < 1e-6
+                && wrap is double w && Math.Abs(w - 10) < 1e-6
+                && same is null && invalid is null);
+            var fkSnap = new TelemetrySnapshot { Valid = true };
+            var fkAtt = default(AttitudeSolution);
+            var fkOpt = new HudOptions();
+            var fkCal = new HudCalibration();
+            var kNone = FrameKey(fkSnap, fkAtt, fkOpt, fkCal, true, false);
+            fkOpt.PoiRelBearingDeg = 0;
+            var kZero = FrameKey(fkSnap, fkAtt, fkOpt, fkCal, true, false);
+            fkOpt.PoiRelBearingDeg = 12;
+            var k12 = FrameKey(fkSnap, fkAtt, fkOpt, fkCal, true, false);
+            fkOpt.PoiRelBearingDeg = null;
+            var kNoneAgain = FrameKey(fkSnap, fkAtt, fkOpt, fkCal, true, false);
+            Check("frame key includes POI bearing appear/change/clear", kNone != kZero && kZero != k12 && kNone == kNoneAgain);
         }
 
         RunOverspeedWarningSelfTests();
