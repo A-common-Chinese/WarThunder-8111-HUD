@@ -670,6 +670,13 @@ public static class HudControlBus
         var dict = baseVars is null
             ? new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
             : new Dictionary<string, HudValue>(baseVars, StringComparer.OrdinalIgnoreCase);
+        AddVariables(bus, dict);
+        return dict;
+    }
+
+    /// <summary>Add/overwrite all control variables into an already-owned dictionary (no extra copy).</summary>
+    public static void AddVariables(HudBusFile bus, Dictionary<string, HudValue> dict)
+    {
         foreach (var c in bus.Controls.Values)
         {
             var kind = c.Value?.GetValueKind() ?? JsonValueKind.Null;
@@ -683,7 +690,6 @@ public static class HudControlBus
             else if (kind == JsonValueKind.True) dict[c.Id] = HudValue.FromBool(EffectiveBool(bus, c.Id));
             else if (kind == JsonValueKind.False) dict[c.Id] = HudValue.FromBool(false);
         }
-        return dict;
     }
 
     // ---------------------------------------------------------------- layout bus merge / validation

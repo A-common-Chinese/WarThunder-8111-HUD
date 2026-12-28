@@ -26,13 +26,29 @@ internal static class HudProjectRenderer
         // （snapshot.PitchDeg/BankDeg = null），HUD 的融合层却已经给出 Estimated 的 att。若表达式
         // 直接读 snapshot，pitch/bank 为 Missing → 0，俯仰梯就“冻住”。这里把融合后的姿态注入
         // 表达式变量（变量优先于 snapshot 字段），让 pitch/bank 始终跟随实际显示的 att。
-        eval = WithAttitudeVariables(eval, snap, att);
         eval = WithFlightVariables(eval, snap, att, opt, cal, cfg);
+        // Merge attitude + control-bus variables into the dictionary WithFlightVariables just
+        // created for us. Previously the same variable map was copied three times per build
+        // (attitude → flight → controls); now it is copied once and then filled in place.
+        if (eval?.Variables is Dictionary<string, HudValue> mergedVars)
+        {
+            mergedVars["pitch"] = HudValue.FromNumber(att.PitchDeg);
+            mergedVars["pitchDeg"] = HudValue.FromNumber(att.PitchDeg);
+            mergedVars["bank"] = HudValue.FromNumber(att.BankDeg);
+            mergedVars["bankDeg"] = HudValue.FromNumber(att.BankDeg);
+        }
+        else
+        {
+            eval = WithAttitudeVariables(eval, snap, att);
+        }
         // Control bus: layout bus definitions (scope/parents) + all control values as expression
         // variables; layout bus bindings gate modules/units below.
         var controlBus = HudControlBus.LoadOrCreate(WtHud.AppPaths.DataDirectory);
         HudControlBus.ApplyLayoutBus(controlBus, project.Layout.Bus);
-        eval = WithControlVariables(eval, controlBus);
+        if (eval?.Variables is Dictionary<string, HudValue> controlVars)
+            HudControlBus.AddVariables(controlBus, controlVars);
+        else
+            eval = WithControlVariables(eval, controlBus);
         var busBindings = project.Layout.Bus?.Bindings ?? new List<HudLayoutBusBinding>();
         var busGate = BuildBusGate(controlBus, busBindings);
         var theme = project.ResolveTheme(profileId);

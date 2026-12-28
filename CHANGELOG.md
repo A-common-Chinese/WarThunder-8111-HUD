@@ -17,6 +17,7 @@
 ### 其它重建优化
 - **`HudVariableStore.LoadCached`**：对 `hud-variables.json` 按 mtime+length 缓存，hot path 不再每次 rebuild 读盘 + JSON 解析；文件改动/删除自动失效；selftest 覆盖。Program 的 overlay / preview / replay 构建上下文改用 cached load。
 - **`ApplyPlacement` 就地修改**：传给它的 `HudUnit` 都是新创建的（`ToUnit()` / feature Collect），不再为每个 unit 克隆 `Data` 字典、分配 child `List<HudUnit>`、创建新 `HudUnit`；保留相同的 placement 数学与样式/动画继承。减少 FFR / 布局2 等 units 较多的布局的分配与 GC。
+- **上下文变量合并（通用）**：`HudProjectRenderer` 不再把变量字典连续复制 3 次（attitude → flight → controls）；`WithFlightVariables` 产出的字典直接就地补 attitude 与 `HudControlBus.AddVariables` 控制变量（仍保留旧 `WithAttitudeVariables` / `WithControlVariables` API 供其它调用/测试）。
 - **`--perf` 增强**：除平均值外输出 `build` / `loop` 的 **p50 / p95 / p99** 与 `builds=` 次数（`draw` / `present` 仍为均值），便于量化重建次数与抖动。
 - **`WT_PREVIEW_BENCH=<n>` 诊断**：`WtHud.exe preview` 在 `WT_PREVIEW_BENCH=200` 时重复执行「上下文构造 + 项目渲染」并输出 avg/p50/p95/p99 与 prims 数（不写预览图；仅诊断用，不影响正常预览）。
 - 验证：`selftest` **1086 PASS / 0 FAIL**（新增变量缓存断言）；`preview` 输出与优化前逐像素一致；`WT_PREVIEW_BENCH` 实测见上。
