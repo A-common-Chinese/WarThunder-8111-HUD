@@ -225,6 +225,14 @@ internal sealed class MapSession
         if (_loadedMap is null || !_loadedMap.Equals(desired, StringComparison.OrdinalIgnoreCase))
         {
             string? cachedId = _pool.Resolve(desired);
+            // Throttled pool scan must not delay newly converted / manually picked maps:
+            // on a miss, refresh immediately (but at most once per second while still missing).
+            if (cachedId is null && (DateTime.UtcNow - _poolRefreshedAt).TotalSeconds >= 1.0)
+            {
+                _pool.Refresh();
+                _poolRefreshedAt = DateTime.UtcNow;
+                cachedId = _pool.Resolve(desired);
+            }
             if (cachedId is not null)
             {
                 try
