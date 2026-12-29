@@ -85,6 +85,7 @@ public static class HudControlBus
         ["speed_unit"] = "速度单位",
         ["length_unit"] = "长度单位",
         ["vertical_fov_deg"] = "垂直视场",
+        ["overlay_render_scale"] = "HUD 渲染挡位（原生 1.0 / 平衡 0.75 / 性能 0.5）",
         ["layout_offset_y_deg"] = "整体上下偏移",
         ["ladder_offset_y_deg"] = "俯仰梯偏移",
         ["endurance_scale"] = "续航时间倍率",

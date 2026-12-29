@@ -8935,6 +8935,26 @@ public static partial class Program
         Check("iasAccel: HudFields maps TelemetrySnapshot.IasAccelMs2",
             HudFields.TryGet("iasAccel", new TelemetrySnapshot { IasAccelMs2 = 2.5 }, out var iv)
             && iv.Kind == HudValueKind.Number && Near(iv.Number, 2.5));
+        // ---- 4K overlay render gear (MFD Enum row; native 1.0 / balanced 0.75 / performance 0.5) ----
+        var gearCfg = new WtHud.Hud.HudConfig();
+        Check("overlay gear: default is native 1.0", Near(gearCfg.OverlayRenderScale, 1.0));
+        var gearRow = WtHud.UI.Mfd.MfdPages.Build().SelectMany(p => p.Items)
+            .FirstOrDefault(i => i.LabelKey == "row.overlayScale");
+        Check("overlay gear: MFD row is a 3-choice Enum (not a number input)",
+            gearRow is { Kind: WtHud.UI.Mfd.ItemKind.Enum } && gearRow.Choices is { Length: 3 }
+            && gearRow.Choices[0] == "overlay.scale.native"
+            && gearRow.Choices[1] == "overlay.scale.balanced"
+            && gearRow.Choices[2] == "overlay.scale.performance"
+            && gearRow.GetChoice is not null && gearRow.SetChoice is not null);
+        bool gearMapOk = gearRow?.SetChoice is not null;
+        if (gearRow?.SetChoice is not null)
+        {
+            gearRow.SetChoice(gearCfg, 0); bool gNative = Near(gearCfg.OverlayRenderScale, 1.0) && gearRow.GetChoice!(gearCfg) == 0;
+            gearRow.SetChoice(gearCfg, 1); bool gBalanced = Near(gearCfg.OverlayRenderScale, 0.75) && gearRow.GetChoice!(gearCfg) == 1;
+            gearRow.SetChoice(gearCfg, 2); bool gPerf = Near(gearCfg.OverlayRenderScale, 0.5) && gearRow.GetChoice!(gearCfg) == 2;
+            gearMapOk &= gNative && gBalanced && gPerf;
+        }
+        Check("overlay gear: 原生=1.0 / 平衡=0.75 / 性能=0.5 round-trip through Enum choices", gearMapOk);
         Check("iasAccel: expression evaluates from snapshot",
             Near(HudExpression.CompileCached("iasAccel * 3.6")
                 .Evaluate(new HudEvalContext { Snapshot = new TelemetrySnapshot { IasAccelMs2 = 2.5 } }).AsNumber(), 9.0));

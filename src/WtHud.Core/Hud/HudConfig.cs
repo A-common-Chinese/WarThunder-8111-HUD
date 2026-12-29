@@ -678,6 +678,12 @@ public sealed class HudConfig
     /// </summary>
     [JsonPropertyName("hudFps")] public int HudFps { get; set; } = 30;
 
+    /// <summary>
+    /// Overlay render gear at 4K: 1.0 = native, 0.75 = balanced, 0.5 = performance.
+    /// The MFD "显示 → 显示参数 → HUD 渲染挡位" row cycles these three values; default native.
+    /// </summary>
+    [JsonPropertyName("overlayRenderScale")] public double OverlayRenderScale { get; set; } = 1.0;
+
     [JsonPropertyName("configDebug")] public bool ConfigDebug { get; set; }
 
     /// <summary>How much of the aircraft roll the camera performs (0 = horizon-stabilised chase cam).</summary>

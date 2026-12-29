@@ -45,7 +45,7 @@ public sealed class OverlayWindow : IDisposable
 
     public int Width { get; private set; }
     public int Height { get; private set; }
-    /// <summary>Internal swap-chain resolution / window pixels. 4K defaults to 0.50 (see ResolveRenderScale).</summary>
+    /// <summary>Internal swap-chain resolution / window pixels. Set at runtime by SetRenderScale (MFD gear; native 1.0 default).</summary>
     public float RenderScale { get; private set; } = 1f;
     public int RenderWidth => Math.Max(1, (int)Math.Round(_winW * RenderScale));
     public int RenderHeight => Math.Max(1, (int)Math.Round(_winH * RenderScale));
@@ -123,7 +123,7 @@ public sealed class OverlayWindow : IDisposable
             NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_SHOWWINDOW);
 
         _winW = width; _winH = height;
-        RenderScale = ResolveRenderScale(width, height);
+        RenderScale = 1f; // native default; Program applies the MFD render gear (cfg/overlayRenderScale)
         ApplyCursorHoleRegion(width, height);
         InitGraphics(width, height);
         _presentThread = new Thread(PresentLoop)
@@ -133,26 +133,6 @@ public sealed class OverlayWindow : IDisposable
             Priority = ThreadPriority.AboveNormal,
         };
         _presentThread.Start();
-    }
-
-    /// <summary>
-    /// Internal overlay resolution scale. Currently native 1.0 for evaluation (4K 3840x2160);
-    /// override with WTHUD_OVERLAY_SCALE=0.5..1.0 (or "full"/"off" to disable).
-    /// </summary>
-    private static float ResolveRenderScale(int width, int height)
-    {
-        var env = Environment.GetEnvironmentVariable("WTHUD_OVERLAY_SCALE");
-        if (!string.IsNullOrWhiteSpace(env))
-        {
-            if (env.Equals("full", StringComparison.OrdinalIgnoreCase) || env.Equals("off", StringComparison.OrdinalIgnoreCase))
-                return 1f;
-            if (float.TryParse(env, System.Globalization.NumberStyles.Float,
-                    System.Globalization.CultureInfo.InvariantCulture, out var f))
-                return Math.Clamp(f, 0.25f, 1.0f);
-        }
-        // User-requested 2026-12-29: evaluate native 4K (no internal downscale) with the new
-        // presenter-thread architecture. WTHUD_OVERLAY_SCALE=0.75/0.5 still overrides.
-        return 1.0f;
     }
 
     /// <summary>
@@ -250,15 +230,12 @@ public sealed class OverlayWindow : IDisposable
         NativeMethods.SetWindowPos(_hwnd, (IntPtr)NativeMethods.HWND_TOPMOST, x, y, width, height,
             NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_SHOWWINDOW);
 
-        float newScale = ResolveRenderScale(width, height);
-        bool scaleChanged = Math.Abs(newScale - RenderScale) > 1e-4f;
-        if (resized || scaleChanged)
+        if (resized)
         {
             lock (_gfxLock)
             {
                 _winW = width; _winH = height;
                 Width = width; Height = height;
-                RenderScale = newScale;
                 try
                 {
                     _swapchain!.ResizeBuffers(2, (uint)RenderWidth, (uint)RenderHeight,
@@ -275,6 +252,37 @@ public sealed class OverlayWindow : IDisposable
         ApplyDpiScale();
         ApplyCursorHoleRegion(width, height);
         Console.WriteLine($"overlay frame -> {x},{y} {width}x{height}");
+    }
+
+    /// <summary>
+    /// Switch the internal render gear at runtime (MFD: 原生 1.0 / 平衡 0.75 / 性能 0.5).
+    /// Resizes the composition swap-chain + D2D target under the gfx lock, scales the visual,
+    /// and forces a repaint; the presenter thread keeps running. Native (1.0) is a no-op.
+    /// </summary>
+    public void SetRenderScale(float scale)
+    {
+        if (!float.IsFinite(scale)) scale = 1f;
+        scale = Math.Clamp(scale, 0.25f, 1f);
+        if (Math.Abs(scale - RenderScale) < 1e-4f) return;
+        lock (_gfxLock)
+        {
+            if (_disposed || _swapchain == null) return;
+            RenderScale = scale;
+            try
+            {
+                _swapchain.ResizeBuffers(2, (uint)RenderWidth, (uint)RenderHeight,
+                    Vortice.DXGI.Format.B8G8R8A8_UNorm, Vortice.DXGI.SwapChainFlags.None);
+                CreateRenderTarget();
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("覆盖层渲染挡位切换失败", ("error", ex.Message));
+            }
+        }
+        ApplyDpiScale();
+        lock (_presentLock) _forcePresent = true;
+        _presentSignal.Set();
+        Console.WriteLine($"overlay render gear -> {scale:F2}x {RenderWidth}x{RenderHeight}");
     }
 
     /// <summary>Moves the cursor hole by an offset from the window centre (game viewport offset).</summary>

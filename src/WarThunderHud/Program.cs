@@ -1478,6 +1478,7 @@ public static partial class Program
 
         bool show = true;
         using var overlay = new OverlayWindow(scrW, scrH, scrX, scrY);
+        overlay.SetRenderScale(DesiredOverlayScale(cfg));
 
         // The overlay is a console app; its console window steals the foreground and makes
         // Windows paint the arrow cursor over the game. Redirect output to a log file and
@@ -2910,6 +2911,25 @@ public static partial class Program
         // 每帧刷新坡度耦合：auto = 按当前视角判定 —— 座舱/机头视角启用俯仰梯随坡度滚转，其它视角关。
         // on / off 仍然是全开 / 全关（不再看地图标记/模式）。
         cal.RollCoupling = RollCouplingFor(cfg, CurrentView);
+
+            // MFD "HUD 渲染挡位"（原生 1.0 / 平衡 0.75 / 性能 0.5）实时生效：每 500ms 从
+            // hud-bus.json / hud-config.json 读取一次，挡位变化时重设覆盖层内部渲染尺寸。
+            if (nowTicks - lastOverlayScalePollTicks > 500)
+            {
+                lastOverlayScalePollTicks = nowTicks;
+                try
+                {
+                    var gearCfg = HudConfig.Load();
+                    float wantedGear = DesiredOverlayScale(gearCfg);
+                    if (Math.Abs(wantedGear - lastOverlayGearWanted) > 1e-4f)
+                    {
+                        lastOverlayGearWanted = wantedGear;
+                        Console.WriteLine($"overlay gear request -> {wantedGear:F2}x (cfg.overlayRenderScale={gearCfg.OverlayRenderScale:F2})");
+                    }
+                    overlay.SetRenderScale(wantedGear);
+                }
+                catch (Exception ex) { Console.WriteLine("overlay gear poll error: " + ex.Message); }
+            }
 
             // 跟随游戏窗口：覆盖层铺满整屏，只调整 HUD 的中心偏移和角度比例
             if (nowTicks - lastFramePollTicks > 400)
@@ -5318,6 +5338,27 @@ public static partial class Program
     private static int perfBaseSkipped, perfBaseTotal;
     private static long perfBaseOk;
     private static double perfBasePresentMs, perfBaseDrawMs;
+
+    private static long lastOverlayScalePollTicks;
+    private static float lastOverlayGearWanted = -1f;
+    /// <summary>MFD 挡位 → overlay internal scale: 原生 1.0 / 平衡 0.75 / 性能 0.5 (default native).</summary>
+    private static float DesiredOverlayScale(HudConfig cfg)
+    {
+        var env = Environment.GetEnvironmentVariable("WTHUD_OVERLAY_SCALE");
+        if (!string.IsNullOrWhiteSpace(env))
+        {
+            if (env.Equals("full", StringComparison.OrdinalIgnoreCase) || env.Equals("off", StringComparison.OrdinalIgnoreCase))
+                return 1f;
+            if (float.TryParse(env, System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out var f) && float.IsFinite(f))
+                return Math.Clamp(f, 0.25f, 1f);
+        }
+        double v = cfg.OverlayRenderScale;
+        if (!double.IsFinite(v)) return 1f;
+        if (v <= 0.6) return 0.5f;
+        if (v <= 0.85) return 0.75f;
+        return 1f;
+    }
 
     private static double PerfPct(List<double> samples, double q)
     {

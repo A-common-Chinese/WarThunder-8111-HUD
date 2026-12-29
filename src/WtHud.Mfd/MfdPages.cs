@@ -515,6 +515,11 @@ public static class MfdPages
             // 性能：HUD 覆盖层刷新率上限（10–60 Hz；瞄准动画至少 60 Hz）。30→20 可省约 1/3 重建/提交。
             Number("row.hudFps", c => Math.Clamp(c.HudFps, 10, 60),
                 (c, v) => c.HudFps = Math.Clamp((int)v, 10, 60), 5, 10, 60, "fps"),
+            // 4K 覆盖层内部渲染挡位（1.0 原生 / 0.75 平衡 / 0.5 性能）；挡位开关，不是手填数字。
+            Enum("row.overlayScale",
+                new[] { "overlay.scale.native", "overlay.scale.balanced", "overlay.scale.performance" },
+                c => c.OverlayRenderScale <= 0.6 ? 2 : c.OverlayRenderScale <= 0.85 ? 1 : 0,
+                (c, i) => c.OverlayRenderScale = i == 2 ? 0.5 : i == 1 ? 0.75 : 1.0),
         },
     };
 
