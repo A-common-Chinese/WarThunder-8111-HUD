@@ -378,6 +378,7 @@ MCP 本身**不调用模型、不保存 API Key、不联网**；多模态识别�
   动态阈值 `VNE − IAS 加速度×t − Δv`、`MNE − Mach 加速度×t − Δm`（t 默认 5 s，Δv=15 km/h，Δm=0.02），
   固定兜底是 `airframes.json` 的 `overspeedIas/overspeedMach`（绝对 km/h / Mach；0 回退全局 `overspeedKmh/overspeedMach`；**仅缺 VNE/MNE 时全局兜底参与，有表值时不再压表**），
   四路任一先到即告警；座舱 8111 `vne` 是 VNE 最高优先级（压过手填/拉取表），MNE 独立不反推
+- **覆盖层渲染缩放（1.0.2 P0）**：4K 全屏内部按约 207 万像素渲染（4K→1920×1080 / 0.50，1440p→0.75，1080p→1.0），DirectComposition 放大铺满；可用 `WTHUD_OVERLAY_SCALE=0.5..1.0` 或 `full` 覆盖。`--perf` 的 `fps` 只计成功 Present（`ok`），`attempts`/`skipped`/`okP50..P99` 显示 DWM 反压，`scale=0.50 1920x1080` 显示实际内部尺寸。
 - **失速**：闪烁 `STALL`（琥珀=预失速，红=失速）。`airframes.json` 的 `stallAoa` **不再从瞬时 AOA 自动写入**（1.0.2 起只用手动/真实标定值；旧自动值已清）；判定优先用**按机型阈值**（`stallAoaByVehicle`），
   其次用座舱迎角指示灯（200 ms 防抖 + 0.85 回差，避免拉杆瞬间误闪），最后用通用阈值；且要求机翼卸载（Ny < 2.5）才告警
 - **A-10 家族减速板**：A-10 使用副翼分裂式（deceleron）减速板，遥测值随滚转抖动，

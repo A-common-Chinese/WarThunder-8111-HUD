@@ -3107,6 +3107,7 @@ public static partial class Program
                     perfBuildMs += builtMs;
                     perfDrawMs += overlay.LastDrawMs;
                     perfPresentMs += overlay.LastPresentMs;
+                    if (!overlay.LastPresentSkipped) { perfPresentedOk++; perfPresentOkSamples.Add(overlay.LastPresentMs); }
                     perfBuildSamples.Add(builtMs);
                     perfDrawSamples.Add(overlay.LastDrawMs);
                     perfPresentSamples.Add(overlay.LastPresentMs);
@@ -3131,20 +3132,25 @@ public static partial class Program
                 var perfDt = (nowTicks - perfLastPrintTicks) / 1000.0;
                 perfLastPrintTicks = nowTicks;
                 var n = Math.Max(1, perfPresents);
-                var fps = perfPresents / Math.Max(0.001, perfDt);
+                var fps = perfPresentedOk / Math.Max(0.001, perfDt);
                 var loopAvg = perfDt * 1000.0 / Math.Max(1, perfLoops);
-                Console.WriteLine($"perf: fps={fps:F1} presents={perfPresents} samples={n} builds={perfBuilds}  " +
+                Console.WriteLine($"perf@{DateTime.Now:HH:mm:ss.fff}: fps={fps:F1} ok={perfPresentedOk} attempts={perfPresents} samples={n} builds={perfBuilds}  " +
                                   $"build={perfBuildMs / n:F2}ms p50={PerfPct(perfBuildSamples, 0.50):F2}ms p95={PerfPct(perfBuildSamples, 0.95):F2}ms p99={PerfPct(perfBuildSamples, 0.99):F2}ms " +
-                                  $"draw={perfDrawMs / n:F2}ms present={perfPresentMs / n:F2}ms  " +
+                                  $"draw={perfDrawMs / n:F2}ms present={perfPresentMs / n:F2}ms okP50={PerfPct(perfPresentOkSamples, 0.50):F2}ms okP95={PerfPct(perfPresentOkSamples, 0.95):F2}ms okP99={PerfPct(perfPresentOkSamples, 0.99):F2}ms " +
+                                  $"skipped={overlay.PresentSkipped - perfBaseSkipped}/{overlay.PresentTotal - perfBaseTotal} scale={overlay.RenderScale:F2} {overlay.RenderWidth}x{overlay.RenderHeight}  " +
                                   $"loop={loopAvg:F2}ms p50={PerfPct(perfLoopSamples, 0.50):F2}ms p95={PerfPct(perfLoopSamples, 0.95):F2}ms p99={PerfPct(perfLoopSamples, 0.99):F2}ms");
                 perfBuildMs = perfDrawMs = perfPresentMs = 0;
                 perfPresents = 0;
+                perfPresentedOk = 0;
                 perfLoops = 0;
                 perfBuilds = 0;
                 perfBuildSamples.Clear();
                 perfDrawSamples.Clear();
                 perfPresentSamples.Clear();
+                perfPresentOkSamples.Clear();
                 perfLoopSamples.Clear();
+                perfBaseSkipped = overlay.PresentSkipped;
+                perfBaseTotal = overlay.PresentTotal;
                 perfLastLoopTick = System.Diagnostics.Stopwatch.GetTimestamp();
             }
             perfLoops++;
@@ -5301,13 +5307,15 @@ public static partial class Program
     private static long lastFramePollTicks;
     private static long perfLastPrintTicks;
     private static double perfBuildMs, perfDrawMs, perfPresentMs;
-    private static int perfPresents, perfLoops;
+    private static int perfPresents, perfLoops, perfPresentedOk;
     private static int perfBuilds;
     private static long perfLastLoopTick;
     private static readonly List<double> perfBuildSamples = new();
     private static readonly List<double> perfDrawSamples = new();
     private static readonly List<double> perfPresentSamples = new();
+    private static readonly List<double> perfPresentOkSamples = new();
     private static readonly List<double> perfLoopSamples = new();
+    private static int perfBaseSkipped, perfBaseTotal;
 
     private static double PerfPct(List<double> samples, double q)
     {

@@ -29,11 +29,16 @@ public sealed class OverlayWindow : IDisposable
 {
     private const string ClassName = "WtHudOverlayClass";
 
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
+    private static extern uint WaitForSingleObject(IntPtr hHandle, uint dwMilliseconds);
+
     private readonly NativeMethods.WndProc _wndProc;
     private IntPtr _hwnd;
     private ID3D11Device? _device;
     private ID3D11DeviceContext? _context;
     private IDXGISwapChain1? _swapchain;
+    private IDXGISwapChain2? _swapchain2;
+    private IntPtr _frameWaitHandle = IntPtr.Zero;
     private IDCompositionDevice? _dcomp;
     private IDCompositionTarget? _target;
     private IDCompositionVisual? _visual;
@@ -45,6 +50,13 @@ public sealed class OverlayWindow : IDisposable
 
     public int Width { get; private set; }
     public int Height { get; private set; }
+    /// <summary>Internal swap-chain resolution / window pixels. 4K defaults to 0.75 (see ResolveRenderScale).</summary>
+    public float RenderScale { get; private set; } = 1f;
+    public int RenderWidth => Math.Max(1, (int)Math.Round(_winW * RenderScale));
+    public int RenderHeight => Math.Max(1, (int)Math.Round(_winH * RenderScale));
+    public int PresentSkipped { get; private set; }
+    public int PresentTotal { get; private set; }
+    public bool LastPresentSkipped { get; private set; }
     private volatile bool _running = true;
     public bool Running { get => _running; private set => _running = value; }
 
@@ -100,8 +112,31 @@ public sealed class OverlayWindow : IDisposable
             NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_SHOWWINDOW);
 
         _winW = width; _winH = height;
+        RenderScale = ResolveRenderScale(width, height);
         ApplyCursorHoleRegion(width, height);
         InitGraphics(width, height);
+    }
+
+    /// <summary>
+    /// Internal overlay resolution scale. 4K full-screen premultiplied composition is bandwidth
+    /// bound inside DWM; rendering into a ~2.07 MP target (4K -> exactly 0.50 = 1920x1080, 1440p -> 0.75,
+    /// 1080p -> 1.0) and letting DirectComposition upscale cuts rasterized pixels to 25% at 4K.
+    /// Override for tests with WTHUD_OVERLAY_SCALE=0.5..1.0 (or "full"/"off" to disable).
+    /// </summary>
+    private static float ResolveRenderScale(int width, int height)
+    {
+        var env = Environment.GetEnvironmentVariable("WTHUD_OVERLAY_SCALE");
+        if (!string.IsNullOrWhiteSpace(env))
+        {
+            if (env.Equals("full", StringComparison.OrdinalIgnoreCase) || env.Equals("off", StringComparison.OrdinalIgnoreCase))
+                return 1f;
+            if (float.TryParse(env, System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out var f))
+                return Math.Clamp(f, 0.25f, 1.0f);
+        }
+        long pixels = (long)width * height;
+        if (pixels <= 2_300_000) return 1f; // <= 1080p: native sharpness
+        return Math.Clamp((float)Math.Sqrt(2_073_600.0 / pixels), 0.5f, 1.0f);
     }
 
     /// <summary>
@@ -199,13 +234,16 @@ public sealed class OverlayWindow : IDisposable
         NativeMethods.SetWindowPos(_hwnd, (IntPtr)NativeMethods.HWND_TOPMOST, x, y, width, height,
             NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_SHOWWINDOW);
 
-        if (resized)
+        float newScale = ResolveRenderScale(width, height);
+        bool scaleChanged = Math.Abs(newScale - RenderScale) > 1e-4f;
+        if (resized || scaleChanged)
         {
             _winW = width; _winH = height;
             Width = width; Height = height;
+            RenderScale = newScale;
             try
             {
-                _swapchain!.ResizeBuffers(2, (uint)width, (uint)height,
+                _swapchain!.ResizeBuffers(2, (uint)RenderWidth, (uint)RenderHeight,
                     Vortice.DXGI.Format.B8G8R8A8_UNorm, Vortice.DXGI.SwapChainFlags.None);
                 CreateRenderTarget();
             }
@@ -285,8 +323,8 @@ public sealed class OverlayWindow : IDisposable
 
         var desc = new SwapChainDescription1
         {
-            Width = (uint)width,
-            Height = (uint)height,
+            Width = (uint)RenderWidth,
+            Height = (uint)RenderHeight,
             Format = Format.B8G8R8A8_UNorm,
             Stereo = false,
             SampleDescription = new SampleDescription(1, 0),
@@ -323,9 +361,9 @@ public sealed class OverlayWindow : IDisposable
             var dpi = NativeMethods.GetDpiForWindow(_hwnd);
             if (dpi == 0) dpi = 96;
             var scale = 96f / dpi;
-            // 实测：CreateTargetForHwnd 在 per-monitor aware 进程里按物理像素工作，
-            // 再做 96/dpi 反缩放反而把内容缩到左上角，所以保持 1:1。
-            _visual!.SetTransform(Matrix3x2.Identity);
+            // The swap-chain is rendered at RenderScale; scale the composition visual back up
+            // to the full physical window. For 1.0 this is the identity transform.
+            _visual!.SetTransform(Matrix3x2.CreateScale(1f / Math.Max(0.01f, RenderScale)));
             DpiScale = 1f;
         }
         catch (Exception ex)
@@ -344,6 +382,8 @@ public sealed class OverlayWindow : IDisposable
             new Vortice.DCommon.PixelFormat(Format.B8G8R8A8_UNorm, Vortice.DCommon.AlphaMode.Premultiplied),
             96, 96, RenderTargetUsage.None, Vortice.Direct2D1.FeatureLevel.Default);
         _renderTarget = _d2dFactory!.CreateDxgiSurfaceRenderTarget(surface, props);
+        // Prim coordinates stay in physical window pixels; map them into the scaled target.
+        _renderTarget.Transform = Matrix3x2.CreateScale(RenderScale);
         _drawer = new HudDrawer(_d2dFactory, _dwrite!, _renderTarget);
     }
 
@@ -359,13 +399,24 @@ public sealed class OverlayWindow : IDisposable
         if (_drawer == null || _swapchain == null) return;
 
         long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+        // Prim coordinates stay in physical window pixels; map them into the scaled target.
+        _renderTarget!.Transform = Matrix3x2.CreateScale(RenderScale);
         _drawer.RenderFrame(prims, 0, 0, 0, 0);
         long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
 
-        // Composition swap-chains block in Present() while DWM is busy (measured 20-80 ms),
-        // which throttled the whole loop. DoNotWait drops the frame instead of stalling.
-        try { _swapchain.Present(0, PresentFlags.DoNotWait); }
-        catch (Exception) { /* DXGI_ERROR_WAS_STILL_DRAWING: skip this frame */ }
+        PresentTotal++;
+        LastPresentSkipped = false;
+        try
+        {
+            var result = _swapchain.Present(0, PresentFlags.DoNotWait);
+            if (result.Failure) { PresentSkipped++; LastPresentSkipped = true; }
+        }
+        catch (Exception)
+        {
+            /* DXGI_ERROR_WAS_STILL_DRAWING: skip this frame */
+            PresentSkipped++;
+            LastPresentSkipped = true;
+        }
 
         long t2 = System.Diagnostics.Stopwatch.GetTimestamp();
 
