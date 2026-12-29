@@ -1969,6 +1969,8 @@ public static partial class Program
                 {
                     cfg.SeekerViewEnabled = PodViewState.ToggleSeeker(cfg.SeekerViewEnabled);
                     LogSave(cfg.Save(), "seeker view toggle");
+                    // Refresh from bus so pod/view fields stay authoritative right after the save.
+                    cfg = HudConfig.Load();
                     if (!cfg.SeekerViewEnabled && CurrentView.Kind == ViewKind.Seeker)
                     {
                         var fallback = PodViewState.Normalize(ViewState.Third, cfg.PodViewEnabled, cfg.SeekerViewEnabled,
@@ -2923,6 +2925,40 @@ public static partial class Program
 
             // MFD "HUD 渲染挡位"（原生 1.0 / 平衡 0.75 / 性能 0.5 / 自动）实时生效：每 500ms 从
             // hud-bus.json / hud-config.json 读取一次，挡位变化时重设覆盖层内部渲染尺寸。
+            // Live-sync cfg from hud-bus: MFD / external bus edits (podViewEnabled, direct view keys...)
+            // must reach this process without a restart. Otherwise a stale cfg + later key save
+            // (seeker toggle, pitch sign, F12) would write old values back and "lose" the keybinds.
+            if (nowTicks - lastCfgBusPollTicks > 500)
+            {
+                lastCfgBusPollTicks = nowTicks;
+                string cfgBusStamp = "";
+                try
+                {
+                    var busPath = WtHud.Bus.HudControlBus.PathFor(WtHud.AppPaths.DataDirectory);
+                    if (File.Exists(busPath))
+                    {
+                        var fi = new FileInfo(busPath);
+                        cfgBusStamp = fi.Length + ":" + fi.LastWriteTimeUtc.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    }
+                }
+                catch { }
+                if (!lastCfgBusStampInit)
+                {
+                    lastCfgBusStampInit = true;
+                    lastCfgBusStamp = cfgBusStamp;
+                }
+                else if (cfgBusStamp != lastCfgBusStamp)
+                {
+                    lastCfgBusStamp = cfgBusStamp;
+                    try
+                    {
+                        cfg = HudConfig.Load();
+                        Log.Info("cfg synced from hud-bus (keys/controls updated while running)");
+                    }
+                    catch (Exception ex) { Log.Warn("cfg sync from hud-bus failed", ("error", ex.Message)); }
+                }
+            }
+
             if (nowTicks - lastOverlayScalePollTicks > 500)
             {
                 lastOverlayScalePollTicks = nowTicks;
@@ -5382,6 +5418,9 @@ public static partial class Program
     private static long lastOverlayScalePollTicks;
     private static float lastOverlayGearWanted = -1f;
     private static bool offlineMapLazyStarted;
+    private static long lastCfgBusPollTicks;
+    private static string lastCfgBusStamp = "";
+    private static bool lastCfgBusStampInit;
     /// <summary>MFD 挡位 → overlay internal scale: 原生 1.0 / 平衡 0.75 / 性能 0.5 (default native).</summary>
     private static float DesiredOverlayScale(HudConfig cfg)
     {

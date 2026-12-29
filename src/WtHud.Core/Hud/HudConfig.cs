@@ -3,6 +3,7 @@
 // This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3.0 or later.
 
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 namespace WtHud.Hud;
@@ -699,6 +700,37 @@ public sealed class HudConfig
     private static string PathFor() =>
         System.IO.Path.Combine(WtHud.AppPaths.DataDirectory, "hud-config.json");
 
+    // Last-saved snapshot used for a 3-way merge on Save(): only fields the caller actually
+    // changed are written over the fresh bus config. Without this, an in-memory cfg that went
+    // stale (e.g. podViewEnabled changed via MFD/bus while the overlay was running) would clobber
+    // bus-authoritative controls such as pod_view_enabled / direct view keys on the next key save.
+    [JsonIgnore] private JsonObject? _saveBaseline;
+
+    internal void CaptureSaveBaseline()
+    {
+        try { _saveBaseline = WtHud.Bus.HudControlBus.SerializeConfigNode(this); }
+        catch { _saveBaseline = null; }
+    }
+
+    private static JsonObject MergeChangedConfig(JsonObject baseline, JsonObject mine, JsonObject fresh)
+    {
+        var result = (JsonObject)fresh.DeepClone();
+        foreach (var kv in mine)
+        {
+            baseline.TryGetPropertyValue(kv.Key, out var baseValue);
+            if (kv.Value is JsonObject mineObj && baseValue is JsonObject baseObj
+                && result[kv.Key] is JsonObject freshObj)
+            {
+                result[kv.Key] = MergeChangedConfig(baseObj, mineObj, freshObj);
+            }
+            else if (!JsonNode.DeepEquals(baseValue, kv.Value))
+            {
+                result[kv.Key] = kv.Value?.DeepClone();
+            }
+        }
+        return result;
+    }
+
     public static HudConfig Load()
     {
         // 1.0 control layer: hud-bus.json is authoritative. On first 1.0 load with old files,
@@ -713,6 +745,7 @@ public sealed class HudConfig
                 fromBus.MigrateFormation();
                 fromBus.Save();
             }
+            fromBus.CaptureSaveBaseline();
             return fromBus;
         }
         var path = PathFor();
@@ -721,6 +754,7 @@ public sealed class HudConfig
             // 首次运行：没有文件就是默认，正常。也走一遍迁移，把快照与模型版本初始化好。
             var fresh = new HudConfig();
             fresh.MigrateFormation();
+            fresh.CaptureSaveBaseline();
             return fresh;
         }
 
@@ -746,6 +780,7 @@ public sealed class HudConfig
                         Log.Warn("配置迁移结果写盘失败，下次启动会再迁一次",
                             ("file", path), ("reason", migrated.Error.ToString()), ("detail", migrated.Detail));
                 }
+                cfg.CaptureSaveBaseline();
                 return cfg;
             }
             // 解出 null 不等于「没有配置」，是文件本身有问题，不能当成默认继续跑
@@ -858,8 +893,23 @@ public sealed class HudConfig
         {
             var dataDir = WtHud.AppPaths.DataDirectory;
             var bus = WtHud.Bus.HudControlBus.LoadOrCreate(dataDir);
-            WtHud.Bus.HudControlBus.SyncFromConfig(bus, this);
+            var cfgToSave = this;
+            if (_saveBaseline is not null)
+            {
+                // 3-way merge: mine-vs-baseline = fields this HudConfig object intentionally changed;
+                // fresh = what the bus currently says (includes live MFD/key toggles). Untouched
+                // fields keep the bus value, so stale in-memory copies can never wipe pod view/keys.
+                var mine = WtHud.Bus.HudControlBus.SerializeConfigNode(this) ?? new JsonObject();
+                var fresh = WtHud.Bus.HudControlBus.SerializeConfigNode(
+                    WtHud.Bus.HudControlBus.BuildConfig(bus)) ?? new JsonObject();
+                var merged = MergeChangedConfig(_saveBaseline, mine, fresh);
+                cfgToSave = merged.Deserialize<HudConfig>(new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? this;
+            }
+            WtHud.Bus.HudControlBus.SyncFromConfig(bus, cfgToSave);
             WtHud.Bus.HudControlBus.Save(bus, dataDir);
+            // Baseline mirrors `this` (not the merged view): fields the caller never touched keep
+            // deferring to the bus on the next save too.
+            _saveBaseline = WtHud.Bus.HudControlBus.SerializeConfigNode(this);
             return SaveResult.Success;
         }
         catch (UnauthorizedAccessException ex)
