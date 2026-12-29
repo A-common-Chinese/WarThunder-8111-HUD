@@ -50,7 +50,7 @@ no packet interception, no automation.
 2. 运行安装器，按提示安装：在「可选附件」页勾选/取消「离线地图包 TerrainKit」（约 250 MB）与「飞行工具 FlightLog」（约 80 MB）；两者默认勾选，取消后仍可后补。**无需手动安装 .NET**：安装器自带官方 .NET 8 Desktop Runtime x64 8.0.34；系统已有 8.x 运行时则跳过，没有则自动安装并弹出一次 UAC 管理员授权
 3. 程序安装到 `%LocalAppData%\Programs\WtHud`（按用户安装，安装器本身不需要管理员权限）
 4. 用户配置、日志和录制保存到 `%LocalAppData%\WtHud`
-5. 开始菜单和桌面会创建快捷方式
+5. 开始菜单会创建 WtHud、WtHud 自定义编辑器、WtHud 飞行工具 FlightLog 等快捷方式；安装时「附加任务」默认勾选「创建桌面快捷方式」，会自动在桌面创建 **WtHud**、**WtHud 自定义编辑器**，以及勾选 FlightLog 时的 **WtHud 飞行工具 FlightLog**（取消该附加任务则三个桌面快捷方式都不建；之后重跑安装器勾选 FlightLog 可补建）
 6. 以后升级安装器不会删除用户配置；运行时已装过，更新时不会再弹 UAC
 
 安装版适合绝大多数用户：不需要手动找目录，升级和卸载都通过 Windows 应用列表完成。
