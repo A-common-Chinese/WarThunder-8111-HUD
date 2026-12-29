@@ -543,7 +543,11 @@
             <Grid Margin="24,0">
                 <TextBlock x:Name="DirtyText" Text="● 已修改" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Center" />
                 <TextBlock x:Name="ProfileText" Text="当前配置档 default" Foreground="{DynamicResource TextMutedBrush}" Margin="120,0,0,0" VerticalAlignment="Center" />
-                <TextBlock x:Name="StatusText" Text="WPF 编辑器预览" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <TextBlock x:Name="StatusText" Text="WPF 编辑器预览" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,14,0" />
+                    <!-- Version label in the bottom-right corner: makes old (0.7.x) / new editor builds obvious. Text/tooltip set in code-behind from AssemblyInformationalVersion. -->
+                    <TextBlock x:Name="VersionText" Text="v1.0.2" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" FontSize="{DynamicResource CaptionFontSize}" Opacity="0.85" />
+                </StackPanel>
             </Grid>
         </Border>
     </Grid>

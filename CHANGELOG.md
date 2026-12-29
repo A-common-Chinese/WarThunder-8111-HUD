@@ -26,6 +26,7 @@
   - **空闲快路径**：`WtHud.OfflineMap` 新增 `--idle-interval`（默认 **1000ms**）；当 `/state.valid=false` 时只请求 `/state` 并保留战后签名学习（`LearnFromTempHeader`），**跳过 `/indicators`、`/map_obj`、`/map_info`**；对局内仍 250ms 重载。假 8111 验证：5 秒内仅 5 次 `/state` 请求，其余端点 0 次。
   - **池刷新节流**：`TerrainPool.Refresh()` 从每 250ms 扫描 165 张地图改为 5 秒一次（自己转换完成后立即刷新）；目标地图查找失败时**按需刷新（最多 1 秒一次）**，新转换/手动选中的地图最迟约 1 秒内发现，不拖慢 feed/AGL/签名学习。
   - 实测（对局中，本机 4K/HUD 60Hz）：HUD ≈ **0.57 核**，OfflineMap ≈ **0.04 核**（此前约 0.1–0.2 核）；`--impact-selftest` / `--hotkey-selftest` 通过；HUD selftest 1104 PASS；正常 HUD 启动后进入对局自动拉起 companion（日志 `interval=250ms idle=1000ms`）。
+- **编辑器右下角显示版本号（1.0.2）**：`EditorWindow` 底部状态栏右侧新增 `VersionText`（`v1.0.2`，tooltip 带完整 `1.0.2+commit` 构建号），从 `AssemblyInformationalVersion` 动态读取；用来一眼区分 0.7.x 旧蓝界面编辑器与 1.0.x 新工作台（副标题 `引擎工作台`）。编辑器已重新构建并部署到 HUD 同目录（`src\WarThunderHud\bin\Release\net8.0-windows\WtHud.Editor.exe`）。
 - **离线地形撞击预测精度（1.0.2）**：
   - **采样 0.25 s → 0.1 s**：`ImpactPredictor.DefaultDtS=0.1`，20 s 曲线 81→**201 点**（300 m/s 时 ~30 m/步 ≈ 原生 32 m 地形格），不再跳过 0.25 s 间隔里的窄山脊/谷地；`AglFeed.ParseImpact` 上限 400 点已兼容，HUD 用 `dtS` 插值。
   - **无线电高度锚定 AGL 起点**：`MapSession` 把 `/indicators radio_altitude` 传入 `ImpactPredictor`。实测 f-4j 的原始 `radio_altitude` 是**英尺**（raw 4635 vs 栅格 AGL 1412 m）；新增 `ImpactPredictor.NormalizeRadioAltMeters(raw, geomAgl)` 在“原值 m / ×0.3048 ft”中选与栅格几何 AGL 更一致者（合法性 ≤250 m），feed 的 `radioAltM` 不再误导为米；`AGL(t) = AGL(0) + Vy·t − (E(t) − E(0))`，消除气压高度与栅格/跑道基准差；`radio_altitude` 缺失/不可信时回退 `H(t)−E(t)`。`impact.aglSource` = `radio-alt` / `terrain`。

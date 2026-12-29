@@ -4,6 +4,7 @@
 
 using System.Globalization;
 using System.IO;
+using System.Reflection;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -19,10 +20,24 @@ public sealed partial class EditorWindow : System.Windows.Window
     private readonly HudCustomizationSet _set;
     private bool _dirty;
 
+    /// <summary>Bottom-right corner version label, e.g. "v1.0.2" (tooltip carries the full build id).</summary>
+    private void SetEditorVersionLabel()
+    {
+        var asm = typeof(EditorWindow).Assembly;
+        var info = asm.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        var full = string.IsNullOrWhiteSpace(info)
+            ? asm.GetName().Version?.ToString(3) ?? "0.0.0"
+            : info.Trim();
+        var shortVer = full.Split('+')[0];
+        VersionText.Text = "v" + shortVer;
+        VersionText.ToolTip = "WtHud 编辑器 " + full;
+    }
+
     public EditorWindow(HudCustomizationSet set)
     {
         _set = set;
         InitializeComponent();
+        SetEditorVersionLabel();
         try { UpdateCheckMenuItem.IsChecked = HudConfig.Load().UpdateCheckOnStartup; } catch { }
         BuildTree();
         InitInlineTabs();
