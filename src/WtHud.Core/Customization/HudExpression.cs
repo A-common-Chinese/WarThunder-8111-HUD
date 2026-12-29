@@ -116,7 +116,44 @@ public sealed class HudExpression
         return Cache.GetOrAdd(key, _ => Compile(text, extras));
     }
 
-    public static void ClearCache() => Cache.Clear();
+    // Per-variable-dictionary prepared field set. Every expression evaluation in one build used
+    // to re-enumerate/sort/join ALL variable names (hundreds) into the cache key; with dozens of
+    // units that dominated layout2/FFR builds. Cache the prepared extras by dictionary reference.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyDictionary<string, HudValue>, PreparedFields> PreparedFieldSets = new();
+
+    private sealed class PreparedFields
+    {
+        public string[] Fields = Array.Empty<string>();
+        public string Key = "";
+    }
+
+    /// <summary>Fast overload for HUD render contexts: prepared once per variables dictionary/build.</summary>
+    public static HudExpression CompileCached(string? source, IReadOnlyDictionary<string, HudValue>? variables)
+    {
+        var text = source ?? "";
+        if (text.Length > MaxSourceLength) throw new HudExpressionException($"表达式过长（上限 {MaxSourceLength} 字符）");
+        if (variables is null || variables.Count == 0)
+            return Cache.GetOrAdd(text, static s => Compile(s));
+        var prepared = PreparedFieldSets.GetValue(variables, static d =>
+        {
+            var extras = d.Keys
+                .Where(f => !string.IsNullOrWhiteSpace(f))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            return new PreparedFields { Fields = extras, Key = string.Join("\u0002", extras) };
+        });
+        if (prepared.Fields.Length == 0)
+            return Cache.GetOrAdd(text, static s => Compile(s));
+        var key = text + "\u0001" + prepared.Key;
+        return Cache.GetOrAdd(key, _ => Compile(text, prepared.Fields));
+    }
+
+    public static void ClearCache()
+    {
+        Cache.Clear();
+        // PreparedFieldSets is weak-keyed; entries die with their eval dictionaries.
+    }
 
     public static HudExpression Compile(string? source, IEnumerable<string>? extraFields = null)
     {

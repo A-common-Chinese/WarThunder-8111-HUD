@@ -44,9 +44,17 @@ public sealed class HudPresentationLayer
             if (!unit.Visible) continue;
             if (unit.Primitive != HudUnitPrimitive.Group)
                 foreach (var child in unit.Children)
-                    PresentUnit(child, context, output);
-            PresentUnit(unit, context, output);
+                    PresentMeasured(child, context, output);
+            PresentMeasured(unit, context, output);
         }
+    }
+
+    private void PresentMeasured(HudUnit unit, HudPresentationContext context, ICollection<HudPrim> output)
+    {
+        if (!HudBuildProfile.Enabled) { PresentUnit(unit, context, output); return; }
+        long t0 = HudBuildProfile.Now();
+        PresentUnit(unit, context, output);
+        HudBuildProfile.AddPrim(unit.Primitive.ToString(), HudBuildProfile.MsSince(t0));
     }
 
     private void PresentUnit(HudUnit unit, HudPresentationContext context, ICollection<HudPrim> output)
@@ -57,7 +65,7 @@ public sealed class HudPresentationLayer
         {
             try
             {
-                if (!HudExpression.CompileCached(visibleExpr.AsText(), context.Eval.Variables?.Keys).Evaluate(context.Eval).AsBool())
+                if (!HudExpression.CompileCached(visibleExpr.AsText(), context.Eval.Variables).Evaluate(context.Eval).AsBool())
                     return;
             }
             catch (HudExpressionException)
@@ -208,7 +216,7 @@ public sealed class HudPresentationLayer
         {
             try
             {
-                text = HudExpression.CompileCached(expr.AsText(), context.Eval.Variables?.Keys).Evaluate(context.Eval).AsText();
+                text = HudExpression.CompileCached(expr.AsText(), context.Eval.Variables).Evaluate(context.Eval).AsText();
             }
             catch (HudExpressionException)
             {
@@ -342,7 +350,7 @@ public sealed class HudPresentationLayer
         {
             try
             {
-                value = HudExpression.CompileCached(valueExpr.AsText(), context.Eval.Variables?.Keys)
+                value = HudExpression.CompileCached(valueExpr.AsText(), context.Eval.Variables)
                     .Evaluate(context.Eval).AsNumber();
             }
             catch (HudExpressionException) { }
@@ -426,7 +434,7 @@ public sealed class HudPresentationLayer
         {
             try
             {
-                value = HudExpression.CompileCached(valueExpr.AsText(), context.Eval.Variables?.Keys)
+                value = HudExpression.CompileCached(valueExpr.AsText(), context.Eval.Variables)
                     .Evaluate(context.Eval).AsNumber();
             }
             catch (HudExpressionException) { }
@@ -510,7 +518,7 @@ public sealed class HudPresentationLayer
         {
             try
             {
-                value = HudExpression.CompileCached(valueExpr.AsText(), context.Eval.Variables?.Keys)
+                value = HudExpression.CompileCached(valueExpr.AsText(), context.Eval.Variables)
                     .Evaluate(context.Eval).AsNumber();
             }
             catch (HudExpressionException) { }
@@ -607,7 +615,7 @@ public sealed class HudPresentationLayer
                 || string.IsNullOrWhiteSpace(expr.AsText())) return fallback;
             try
             {
-                return HudExpression.CompileCached(expr.AsText(), context.Eval.Variables?.Keys)
+                return HudExpression.CompileCached(expr.AsText(), context.Eval.Variables)
                     .Evaluate(context.Eval).AsNumber();
             }
             catch (HudExpressionException) { return fallback; }
@@ -743,7 +751,7 @@ public sealed class HudPresentationLayer
         {
             try
             {
-                value = HudExpression.CompileCached(valueExpr.AsText(), context.Eval.Variables?.Keys)
+                value = HudExpression.CompileCached(valueExpr.AsText(), context.Eval.Variables)
                     .Evaluate(context.Eval).AsNumber();
             }
             catch (HudExpressionException) { }
@@ -763,7 +771,7 @@ public sealed class HudPresentationLayer
         {
             try
             {
-                rotationDeg = HudExpression.CompileCached(rotationExpr.AsText(), context.Eval.Variables?.Keys)
+                rotationDeg = HudExpression.CompileCached(rotationExpr.AsText(), context.Eval.Variables)
                     .Evaluate(context.Eval).AsNumber();
             }
             catch (HudExpressionException) { }
@@ -905,7 +913,7 @@ public sealed class HudPresentationLayer
         {
             try
             {
-                value = HudExpression.CompileCached(valueExpr.AsText(), context.Eval.Variables?.Keys)
+                value = HudExpression.CompileCached(valueExpr.AsText(), context.Eval.Variables)
                     .Evaluate(context.Eval).AsNumber();
             }
             catch (HudExpressionException) { }
@@ -1144,7 +1152,7 @@ public sealed class HudPresentationLayer
         {
             try
             {
-                rotation = HudExpression.CompileCached(rotExpr.AsText(), context.Eval.Variables?.Keys)
+                rotation = HudExpression.CompileCached(rotExpr.AsText(), context.Eval.Variables)
                     .Evaluate(context.Eval).AsNumber();
             }
             catch (HudExpressionException) { }
@@ -1183,7 +1191,7 @@ public sealed class HudPresentationLayer
         {
             try
             {
-                rotationDeg = HudExpression.CompileCached(rotationExpr.AsText(), context.Eval.Variables?.Keys)
+                rotationDeg = HudExpression.CompileCached(rotationExpr.AsText(), context.Eval.Variables)
                     .Evaluate(context.Eval).AsNumber();
             }
             catch (HudExpressionException) { }
@@ -1324,7 +1332,7 @@ public sealed class HudPresentationLayer
                 return fallback;
             try
             {
-                return HudExpression.CompileCached(value.AsText(), context.Eval.Variables?.Keys).Evaluate(context.Eval).AsNumber();
+                return HudExpression.CompileCached(value.AsText(), context.Eval.Variables).Evaluate(context.Eval).AsNumber();
             }
             catch (HudExpressionException)
             {
@@ -1366,7 +1374,7 @@ public sealed class HudPresentationLayer
             color = context.Color;
             try
             {
-                var text = HudExpression.CompileCached(expr.AsText(), context.Eval.Variables?.Keys).Evaluate(context.Eval).AsText();
+                var text = HudExpression.CompileCached(expr.AsText(), context.Eval.Variables).Evaluate(context.Eval).AsText();
                 if (TryParseColor(text, out var parsed)) color = parsed;
             }
             catch (HudExpressionException)

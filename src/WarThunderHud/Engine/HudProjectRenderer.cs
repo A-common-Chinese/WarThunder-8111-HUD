@@ -22,11 +22,19 @@ internal static class HudProjectRenderer
         AttitudeSolution att, HudCalibration cal, HudConfig cfg, HudEvalContext? eval,
         int w, int h, string? profileId = null)
     {
+        long profStart = HudBuildProfile.Enabled ? HudBuildProfile.Now() : 0;
+        void Mark(string name)
+        {
+            if (!HudBuildProfile.Enabled) return;
+            HudBuildProfile.AddStage(name, HudBuildProfile.MsSince(profStart));
+            profStart = HudBuildProfile.Now();
+        }
         // FFR-31MR/D 的俯仰梯/地平线用表达式 pitch / bank。8111 对部分现代战机不提供原生姿态
         // （snapshot.PitchDeg/BankDeg = null），HUD 的融合层却已经给出 Estimated 的 att。若表达式
         // 直接读 snapshot，pitch/bank 为 Missing → 0，俯仰梯就“冻住”。这里把融合后的姿态注入
         // 表达式变量（变量优先于 snapshot 字段），让 pitch/bank 始终跟随实际显示的 att。
         eval = WithFlightVariables(eval, snap, att, opt, cal, cfg);
+        Mark("WithFlightVariables");
         // Merge attitude + control-bus variables into the dictionary WithFlightVariables just
         // created for us. Previously the same variable map was copied three times per build
         // (attitude → flight → controls); now it is copied once and then filled in place.
@@ -43,14 +51,19 @@ internal static class HudProjectRenderer
         }
         // Control bus: layout bus definitions (scope/parents) + all control values as expression
         // variables; layout bus bindings gate modules/units below.
+        Mark("vars-attitude");
         var controlBus = HudControlBus.LoadOrCreate(WtHud.AppPaths.DataDirectory);
+        Mark("bus-load");
         HudControlBus.ApplyLayoutBus(controlBus, project.Layout.Bus);
+        Mark("bus-apply");
         if (eval?.Variables is Dictionary<string, HudValue> controlVars)
             HudControlBus.AddVariables(controlBus, controlVars);
         else
             eval = WithControlVariables(eval, controlBus);
+        Mark("bus-addvars");
         var busBindings = project.Layout.Bus?.Bindings ?? new List<HudLayoutBusBinding>();
         var busGate = BuildBusGate(controlBus, busBindings);
+        Mark("bus-gate");
         var theme = project.ResolveTheme(profileId);
         var hudColor = HudStyleResolver.ResolveColor("hud", theme);
         var warnColor = HudStyleResolver.ResolveColor("warn", theme);
@@ -59,6 +72,7 @@ internal static class HudProjectRenderer
         // do not define "poi" and keep the previous warning/amber color.
         var poiColor = theme.Colors.ContainsKey("poi") ? HudStyleResolver.ResolveColor("poi", theme) : warnColor;
         opt.PoiColor = poiColor;
+        Mark("theme");
         var px = cal.EffectivePxPerDeg(h);
         // 1.0 projects are designed against a 1280x720 reference. Scale all pixel-valued
         // content (unit fonts, tape spacing, line widths) with the screen height so custom
@@ -90,6 +104,7 @@ internal static class HudProjectRenderer
                   ? previewAnimTime : null,
           };
 
+        Mark("context");
         var units = new List<HudUnit>();
         HudPlacementDef? splashPlacement = null;
         HudModuleDefinition? splashModule = null;
@@ -139,8 +154,10 @@ internal static class HudProjectRenderer
             }
         }
 
+        Mark("unitsBuild");
         var prims = new List<HudPrim>();
         new HudPresentationLayer().Present(units, context, prims);
+        Mark("present");
         if (splashPlacement is not null && splashModule is not null
             && !string.IsNullOrWhiteSpace(opt.SplashMain) && opt.SplashAlpha > 0.02)
         {
@@ -190,6 +207,7 @@ internal static class HudProjectRenderer
                 prim.Radius *= uiScale;
             }
         }
+        Mark("post");
         return prims;
     }
 
@@ -376,10 +394,15 @@ internal static class HudProjectRenderer
     {
         var gate = new BusGate();
         if (bindings is null || bindings.Count == 0) return gate;
+        // OfficialControlLayout.Current stats the config file on every getter call; doing that
+        // per binding was ~3.4ms on layout2 (46 bindings). Resolve roles from one snapshot.
+        var official = WtHud.Bus.OfficialControlLayout.Current;
         foreach (var binding in bindings)
         {
             if (!binding.Enabled || !string.Equals(binding.Effect, "visible", StringComparison.OrdinalIgnoreCase)) continue;
-            var controlId = HudControlBus.ResolveBindingControl(binding);
+            var controlId = !string.IsNullOrWhiteSpace(binding.Control)
+                ? binding.Control
+                : official.ControlForRole(binding.Role);
             if (string.IsNullOrWhiteSpace(controlId) || string.IsNullOrWhiteSpace(binding.Target)) continue;
             var target = binding.Target.Trim();
             if (target is "layout" or "*")

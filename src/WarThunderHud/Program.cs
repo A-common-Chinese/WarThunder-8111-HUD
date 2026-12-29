@@ -3044,8 +3044,12 @@ public static partial class Program
                 opt.UseEngineBankScale = engineBankScale;
                 opt.UseEngineAttitude = engineAttitude;
                 opt.UseEngineStatus = engineStatus;
-                var prims = draw ? geo.Build(snap, shown, w, h) : empty;
-                if (draw && CurrentCustomization?.EffectiveLayout is not null && customContext is not null)
+                // 1.0 project path (layout1/layout2/FFR): HudProjectRenderer.Render below replaces
+                // the legacy/engine prims entirely, so building them first was pure wasted work.
+                var prims = draw && liveProject is null ? geo.Build(snap, shown, w, h) : empty;
+                if (draw && liveProject is null)
+                {
+                if (CurrentCustomization?.EffectiveLayout is not null && customContext is not null)
                 {
                     prims = WtHud.Customization.HudCustomizationRenderer.Apply(
                         prims, CurrentCustomization, customContext, cal.EffectivePxPerDeg(h),
@@ -3103,9 +3107,12 @@ public static partial class Program
                 {
                     prims.AddRange(BuildEngineStatusPrims(opt, cal, cfg, w, h, cal.EffectivePxPerDeg(h)));
                 }
+                } // end legacy/engine build (only when there is no 1.0 project)
                 if (draw && liveProject is not null)
                 {
-                    var projectContext = new WtHud.Customization.HudEvalContext
+                    // Reuse the eval context already built above (same snapshot/variables), avoiding a
+                    // second variable-store merge on every build. Render adds flight/control variables in place.
+                    var projectContext = engineEval ?? new WtHud.Customization.HudEvalContext
                     {
                         Snapshot = snap,
                         Variables = WtHud.Engine.HudVariableStore.LoadCached(WtHud.AppPaths.DataDirectory)
@@ -7363,6 +7370,7 @@ public static partial class Program
                 var samples = new List<double>(benchIterations);
                 var contextSamples = new List<double>(benchIterations);
                 var renderSamples = new List<double>(benchIterations);
+                if (WtHud.Engine.HudBuildProfile.Enabled) WtHud.Engine.HudBuildProfile.Reset();
                 for (var i = 0; i < benchIterations + warmup; i++)
                 {
                     var swCtx = System.Diagnostics.Stopwatch.StartNew();
@@ -7394,6 +7402,8 @@ public static partial class Program
                     $"p50={Pct(0.50):F2}ms p95={Pct(0.95):F2}ms p99={Pct(0.99):F2}ms max={samples[^1]:F2}ms " +
                     $"ctxAvg={contextSamples.Average():F2}ms renderAvg={renderSamples.Average():F2}ms " +
                     $"w={w} h={h} layout={project.Layout.Name}"));
+                if (WtHud.Engine.HudBuildProfile.Enabled)
+                    Console.WriteLine(WtHud.Engine.HudBuildProfile.Format());
                 return 0;
             }
             try
