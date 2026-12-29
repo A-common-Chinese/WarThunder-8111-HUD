@@ -7,6 +7,7 @@
 - **重新打包 1.0.0**（不升版本；同 tag/同 Release，替换资产）：setup/portable/terrain-kit/tools 重新构建，安装器内 `WtHud.Editor.exe`/`WtHud.exe`/手册已核对；`update-manifest.json` 重新签名；`SHA256.txt` 重算；`WtHud.exe selftest` 1085 PASS / 0 FAIL。
 
 ## 1.0.2（地形底图：全部地图）— 开发中
+- **用户手册 1.0.2 审阅稿（DOCX 先行，PDF 暂缓）**：按用户要求先输出可编辑 DOCX，待用户改完文本后再重排 PDF。第 08 章 MFD 与第 10 章编辑器工作台整章重写（Word 渲染 72 页；MFD 11 页 + 编辑器 16 页）：25 键/页面地图/按控件改值/全局 vs 按机型（SU-33 AOA 度数）/SAVE-CANCEL-RESET 真实语义/生效时机/高频任务/排障；编辑器 8 标签 + Inspector、项目与数据目录、预览/画布、HUD 单元安装链、组合图元、全部文本、主题、MFD 页面字段与校验、运行时设置、变量、引擎功能/遥测、完整实战、保存范围总表、常见问题。新增 1.0.2 截图 5 张；`使用手册-可编辑稿.docx` 与 `docs/manual/out` 同步，旧稿备份 `docs/manual/backup/`；PDF/封面暂未重排。另修正 `help-desc-default.json` v72：`row.hudFps` 默认 30（原误写 60）。
 
 - **TerrainKit 默认转换全部地图（含陆战/海战）**：`terrain_pool.py first-run` / `convert --ids all` 从“仅 `is_air` 70 张”改为 **全部 `exists` 167 张**（空战 70 + `avg_` 陆战/海战 61 + `avn_` 26 + `hvg_` 5 + hangar/firing/water 等）；`--ids air` 仍可只转空战族。陆战/海战对局里的飞机现在也有对应地形底图，不必再手动 `--ids avg_...`。
 - **转换器 `batch.py` 去掉 air-only 过滤**（`eligible = exists`）；`terrain_pool.py` 的工作 catalog 为所有 `exists` 图填本机 source/config 路径。

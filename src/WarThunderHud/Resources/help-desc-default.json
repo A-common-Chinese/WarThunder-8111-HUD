@@ -1,5 +1,5 @@
 {
-  "_version": 71,
+  "_version": 72,
   "L0": {
     "zh": "主菜单：用左右侧键选择模块/页面，CONFIRM 进入；PAGE 翻页；再按 HELP 关闭本手册。",
     "en": "Main menu: choose a module/page with the side keys; CONFIRM enters; PAGE flips pages; press HELP again to close this manual."
@@ -661,8 +661,8 @@
     "en": "Vertical offset of the cursor hole from the screen centre, in pixels. Positive moves it down. Used together with CURSOR HOLE X; Ctrl+Alt+H cycles the size."
   },
   "row.hudFps": {
-    "zh": "HUD 刷新率：主循环与画面构建的目标速率（Hz，默认 60）。",
-    "en": "HUD refresh rate: target rate for the main loop and frame builds (Hz, default 60)."
+    "zh": "HUD 刷新率：主循环与画面构建的目标速率（Hz，10–60，默认 30；卡顿可降到 20–24）。",
+    "en": "HUD refresh rate: target rate for the main loop and frame builds (Hz, 10–60, default 30; lower to 20–24 if stuttering)."
   },
   "row.importWt": {
     "zh": "从战雷导出的 controls .blk 导入与游戏动作对应的键：减速板主/直升机、计分板·开关键位、导引头/吊舱/第三人称视角、人在回路主/直升机。只导入这些游戏按键——显示 HUD、长按瞄准、地图、纯机体固连、布局与视场角等 HUD 专有键不从 .blk 导入（文件里有 ID_HIDE_HUD 等也不动）。支持 keyboardKey + mouseButton：0/1/2 → MOUSE1/2/3，5/6 → MOUSE4/5（3/4 是鼠标滚轮，无法导入）；Ctrl/Alt/Shift 修饰会保留（如 Ctrl+中键 → CTRL+MOUSE3、Alt+左键 → ALT+MOUSE1）。导入结果走按键冲突检测（长按瞄准 MOUSE2、长按隐藏 U 等槽位也参与），冲突的会跳过并在页脚列出。页脚：「已导入」= 按 SAVE 保存；「无需修改」= 已是该值（重复导入不会出错）；「仅鼠标滚轮/手柄」= 没有可导入的键盘/鼠标主键；「键位冲突」= 已被其它动作占用；「0 个动作」= 文件选错。",
