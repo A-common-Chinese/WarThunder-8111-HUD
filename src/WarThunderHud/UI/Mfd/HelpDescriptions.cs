@@ -167,17 +167,25 @@ internal static class HelpDescriptions
         return (version, map);
     }
 
-    /// <summary>Description of one help key in the requested language.</summary>
-    public static string Get(string key, bool zh)
+    /// <summary>True only when the help pack (or user help-desc.json) has a real entry for this key.</summary>
+    public static bool TryGet(string key, bool zh, out string text)
     {
         EnsureLoaded();
         if (_map.TryGetValue(key, out var e))
         {
-            var text = zh ? e.Zh : e.En;
-            if (!string.IsNullOrWhiteSpace(text)) return text;
-            text = zh ? e.En : e.Zh;                 // 缺翻译时退回另一种语言
-            if (!string.IsNullOrWhiteSpace(text)) return text;
+            var t = zh ? e.Zh : e.En;
+            if (string.IsNullOrWhiteSpace(t)) t = zh ? e.En : e.Zh; // 缺翻译时退回另一种语言
+            if (!string.IsNullOrWhiteSpace(t)) { text = t; return true; }
         }
+        text = "";
+        return false;
+    }
+
+    /// <summary>Description of one help key in the requested language.</summary>
+    public static string Get(string key, bool zh)
+    {
+        if (TryGet(key, zh, out var text)) return text;
+        EnsureLoaded();
         return _map.TryGetValue("_default", out var d) ? (zh ? d.Zh : d.En) : "";
     }
 }

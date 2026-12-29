@@ -8574,7 +8574,7 @@ public static partial class Program
             {
                 if (item >= 0) form.PreviewOpen(pageIdx, Math.Max(0, item));
             }
-            else if (view == "help") { form.PreviewHelp(0); }
+            else if (view == "help") { form.PreviewHelp(Math.Max(0, item)); }   // mfdpreview help [page]
             else if (view == "shape") { form.PreviewOpen(1, 3); form.PreviewSub(3); }   // 编队 → 队形（三级页）
             else if (view == "turn") { form.PreviewOpen(1, 7); form.PreviewSub(7); }    // 编队 → 长机 → 转向辅助
             else if (view == "wing") { form.PreviewOpen(1, 7); form.PreviewSub(7); }    // 编队 → 僚机参数

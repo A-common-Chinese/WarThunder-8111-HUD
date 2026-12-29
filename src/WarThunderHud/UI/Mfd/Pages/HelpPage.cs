@@ -24,8 +24,8 @@ internal sealed class HelpPage : MfdPageBase
     /// <summary>当前页的扁平行文本（物理按键说明 + 结构树，跨模块连续排版）。</summary>
     private List<string> _lines = new();
 
-    /// <summary>结构树条目：行号 + 说明 key，选中/说明面板都按这张表定位。</summary>
-    private List<(int Line, string Key)> _entries = new();
+    /// <summary>结构树条目：行号 + 说明 key + 无内置说明时的可读回退文案。</summary>
+    private List<(int Line, string Key, string Fallback)> _entries = new();
 
     public HelpPage(Func<IReadOnlyList<MfdPage>> pages,
                     Func<HudConfig> cfg,
@@ -134,12 +134,34 @@ internal sealed class HelpPage : MfdPageBase
         var pages = _pages();
         var cfg = _cfg();
         var lines = new List<string>();
-        _entries = new List<(int Line, string Key)>();
+        _entries = new List<(int Line, string Key, string Fallback)>();
         void Add(string t) => lines.Add(t);
-        void AddEntry(string t, string key)
+        void AddEntry(string t, string key, string fallback = "")
         {
-            _entries.Add((lines.Count, key));
+            _entries.Add((lines.Count, key, fallback));
             lines.Add(t);
+        }
+        // Official layout rows use legacy snake_case keys (row.show_hud) while L10n uses camelCase
+        // (row.showHud); try the camel alias before showing a raw key or LabelText.
+        static string CamelAlias(string key)
+        {
+            if (!key.StartsWith("row.", StringComparison.Ordinal) || key.IndexOf('_') < 0) return key;
+            var parts = key[4..].Split('_', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0) return key;
+            return "row." + parts[0] + string.Concat(parts.Skip(1).Select(x => char.ToUpperInvariant(x[0]) + x[1..]));
+        }
+        string FriendlyLabel(string key, string? labelText)
+        {
+            var l = L10n.Get(LangScope.Screen, key);
+            if (!string.IsNullOrWhiteSpace(l) && !string.Equals(l, key, StringComparison.OrdinalIgnoreCase)) return l;
+            if (!string.IsNullOrWhiteSpace(labelText) && !string.Equals(labelText, key, StringComparison.OrdinalIgnoreCase)) return labelText!;
+            var alias = CamelAlias(key);
+            if (!string.Equals(alias, key, StringComparison.Ordinal))
+            {
+                var t = L10n.Get(LangScope.Screen, alias);
+                if (!string.IsNullOrWhiteSpace(t) && !string.Equals(t, alias, StringComparison.OrdinalIgnoreCase)) return t;
+            }
+            return key.StartsWith("row.", StringComparison.Ordinal) ? key[4..].Replace('_', ' ') : key;
         }
 
         // ---- 物理按键：每一项都带方框 ----
@@ -158,14 +180,17 @@ internal sealed class HelpPage : MfdPageBase
         Add("");
 
         // ---- 结构树：全部展开 ----
-        AddEntry(zh ? "\u251c\u2500 L0  首页" : "\u251c\u2500 L0  MAIN MENU", "L0");
+        AddEntry(zh ? "\u251c\u2500 L0  首页" : "\u251c\u2500 L0  MAIN MENU", "L0",
+            zh ? "主菜单：用两侧按键选择模块。CONFIRM 进入；PAGE 在本模块内翻页。" : "Main menu: pick a module with the side keys. CONFIRM enters; PAGE flips within the module.");
         for (var m = 0; m < pages.Count; m++)
         {
             var p = pages[m];
             var isLast = m == pages.Count - 1;
             var branch = isLast ? "\u2514\u2500" : "\u251c\u2500";
-            var name = L10n.Get(LangScope.Screen, p.MenuKey).ToUpperInvariant();
-            AddEntry($"     {branch} \u25b8 {name}", p.MenuKey);
+            var name = FriendlyLabel(p.MenuKey, p.MenuText ?? p.TitleText).ToUpperInvariant();
+            AddEntry($"     {branch} \u25b8 {name}", p.MenuKey,
+                zh ? $"「{name}」页：共 {p.Items.Count} 个条目。用左右侧键选中对应行，CONFIRM 进入/切换。"
+                   : $"Page \"{name}\": {p.Items.Count} entries. Select a row with the side keys; CONFIRM enters/toggles.");
 
             for (var i = 0; i < p.Items.Count; i++)
             {
@@ -174,9 +199,24 @@ internal sealed class HelpPage : MfdPageBase
                 var tail = itemLast ? "\u2514\u2500" : "\u251c\u2500";
                 var side = i % 2 == 0 ? (zh ? "左" : "L") : (zh ? "右" : "R");
                 var slot = $"{side}{i / 2 + 1}";
-                var label = L10n.Get(LangScope.Screen, it.LabelKey);
+                var label = FriendlyLabel(it.LabelKey, it.LabelText);
                 var value = it.ValueText(cfg);
-                AddEntry($"      |        {tail} {slot,-4} {label,-20} [{value}]", it.LabelKey);
+                string fallback;
+                if (it.SubPage is not null)
+                {
+                    var kids = new List<string>();
+                    try { kids = it.SubPage().Items.Take(8).Select(x => FriendlyLabel(x.LabelKey, x.LabelText)).ToList(); } catch { }
+                    fallback = zh
+                        ? $"「{label}」是子菜单" + (kids.Count > 0 ? "，包含：" + string.Join("、", kids) + "。" : "。") + "按 CONFIRM 进入；左右侧键可直接选中。"
+                        : $"\"{label}\" is a submenu" + (kids.Count > 0 ? " with: " + string.Join(", ", kids) + "." : ".") + " Press CONFIRM to enter.";
+                }
+                else
+                {
+                    fallback = zh
+                        ? $"「{label}」：当前值 [{value}]。按 CONFIRM 修改/执行；左右侧键对应物理按键。"
+                        : $"\"{label}\": current value [{value}]. Press CONFIRM to change/run; side keys map to the physical buttons.";
+                }
+                AddEntry($"      |        {tail} {slot,-4} {label,-20} [{value}]", it.LabelKey, fallback);
             }
         }
 
@@ -206,8 +246,21 @@ internal sealed class HelpPage : MfdPageBase
     {
         if (_entries.Count == 0) return;
         Selected = Math.Clamp(Selected, 0, _entries.Count - 1);
-        var key = _entries[Selected].Key;
-        var text = HelpDescriptions.Get(key, L10n.Screen == Lang.Zh);
+        var entry = _entries[Selected];
+        var key = entry.Key;
+        var zh = L10n.Screen == Lang.Zh;
+        string text = "";
+        bool known = HelpDescriptions.TryGet(key, zh, out text);
+        if (!known)
+        {
+            // Official rows are snake_case while the help pack may use the camelCase alias.
+            var alias = key.StartsWith("row.", StringComparison.Ordinal) && key.IndexOf('_') >= 0
+                ? "row." + key[4..].Split('_', StringSplitOptions.RemoveEmptyEntries).Select((x, i) => i == 0 ? x : char.ToUpperInvariant(x[0]) + x[1..]).Aggregate("", (a, b) => a + b)
+                : key;
+            if (alias != key) known = HelpDescriptions.TryGet(alias, zh, out text);
+        }
+        if (!known || string.IsNullOrWhiteSpace(text)) text = entry.Fallback;
+        if (string.IsNullOrWhiteSpace(text)) text = HelpDescriptions.Get(key, zh);
         if (string.IsNullOrWhiteSpace(text)) return;
 
         using var title = MfdTheme.CjkAt(16f * s);
