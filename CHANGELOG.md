@@ -12,6 +12,7 @@
 - **转换器 `batch.py` 去掉 air-only 过滤**（`eligible = exists`）；`terrain_pool.py` 的工作 catalog 为所有 `exists` 图填本机 source/config 路径。
 - **超过 128 张的 level-config 提取分块**：`game_configs.extract_level_configs` 单次上限 128 且拒绝 levels/ 里的“无关”文件；改为每块在空临时目录提取后把 `.blkx` 合并进 `catalog\local-config\levels`（1.0.2 修复）。
 - 实测：`avg_northern_india`（陆战/海战图，4096）转换成功 17.9s/32 MiB；`avn_africa_gulf` 成功 0.4s/8 MiB；本机全量 167 张转换进行中/结果见 `RELEASE_NOTES_v1.0.2.md`。
+- **失速迎角：关闭从瞬时 AOA 自动写入 `airframes.stallAoa`**（反馈默认 STALL 阈值太低）：`AirframeDb.Refresh` 去掉 `stallAoaFromDetection` 参数与自动写入（之前把首次进对局时的当前 `s.AoaDeg` 当作失速迎角保存，导致 f_15ex=0.3°、j_7e=6.1°、su_33=6.9° 等，直接压过全局 22°）；`airframes.stallAoa` 现在只保留手动/真实标定值。已清除本机 7 个机型档案的旧 stallAoa 与 `stallAoaByVehicle` 残留（`f_16xl:12.6`、空键 `7.7`）；全局恢复 `stallAoaDeg=22` / `aoaWarnDeg=18`，F-15EX live `thr=22.0 cal=no`；备份 `_backups\before-clear-stall-aoa-*`。
 - **超速告警：全局固定兜底不再压 VNE/MNE 表**（反馈 F-15EX 极速告警不对）：`EffectiveSettings.OverspeedFallbackIas/Mach` —— 有 VNE/MNE（座舱或拉取表）时，全局默认 `overspeedKmh=1400 / overspeedMach=1.80` 仅在缺表时作兜底，**不再参与 `min(fixed, dyn)` 压低结构限速**；只有该机型显式设置的 `airframes.overspeedIas/Mach` 或 per-vehicle `row.overspeedIas/Mach` 才会与预测阈值取先触发者。F-15EX（表值 VNE 1629 / MNE 2.55）之前日志 `Mach=2.03 → rules=mach-fixed thrMach=1.80` 提前告警；修复后 live 日志 `fixedIas=0 fixedMach=0.00`，按 `machDyn=2.53 / iasDyn=1614` 预测告警（约 Mach 2.54 / IAS 1615 起，随加速度提前）。新增 5 条 selftest（F-15EX 安全/触发边界、缺表回退、显式固定阈值仍生效）；`selftest` **1100 PASS**；`docs/overspeed-vne.md`、README 同步。
 - 版本号统一升到 **1.0.2**（csproj/iss/build scripts）；`README` 稳定版仍待发布时更新。
 

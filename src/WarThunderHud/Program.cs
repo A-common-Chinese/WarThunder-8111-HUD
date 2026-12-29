@@ -1343,8 +1343,7 @@ public static partial class Program
                         s.VehicleType,
                         s.RadioAltM.HasValue,
                         s.Caps.HasNativeAttitude,
-                        s.VehicleType.StartsWith("a_10", StringComparison.OrdinalIgnoreCase) ? "key" : "telemetry",
-                        s.AoaDeg);
+                        s.VehicleType.StartsWith("a_10", StringComparison.OrdinalIgnoreCase) ? "key" : "telemetry");
                     Log.InfoFor(s.VehicleType, "机型数据已刷新", ("RA", created.RadarAltitude ? "yes" : "no"),
                         ("ATT", created.Attitude), ("AB", created.Airbrake));
                 }

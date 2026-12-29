@@ -378,7 +378,7 @@ MCP 本身**不调用模型、不保存 API Key、不联网**；多模态识别�
   动态阈值 `VNE − IAS 加速度×t − Δv`、`MNE − Mach 加速度×t − Δm`（t 默认 5 s，Δv=15 km/h，Δm=0.02），
   固定兜底是 `airframes.json` 的 `overspeedIas/overspeedMach`（绝对 km/h / Mach；0 回退全局 `overspeedKmh/overspeedMach`；**仅缺 VNE/MNE 时全局兜底参与，有表值时不再压表**），
   四路任一先到即告警；座舱 8111 `vne` 是 VNE 最高优先级（压过手填/拉取表），MNE 独立不反推
-- **失速**：闪烁 `STALL`（琥珀=预失速，红=失速）。判定优先用**按机型阈值**（`stallAoaByVehicle`），
+- **失速**：闪烁 `STALL`（琥珀=预失速，红=失速）。`airframes.json` 的 `stallAoa` **不再从瞬时 AOA 自动写入**（1.0.2 起只用手动/真实标定值；旧自动值已清）；判定优先用**按机型阈值**（`stallAoaByVehicle`），
   其次用座舱迎角指示灯（200 ms 防抖 + 0.85 回差，避免拉杆瞬间误闪），最后用通用阈值；且要求机翼卸载（Ny < 2.5）才告警
 - **A-10 家族减速板**：A-10 使用副翼分裂式（deceleron）减速板，遥测值随滚转抖动，
   因此改为**按减速板键切换**常亮 `AIR BRAKE`（键位可在 F1 设置，或从战雷 `.blk` 导入）
@@ -522,7 +522,7 @@ MCP 本身**不调用模型、不保存 API Key、不联网**；多模态识别�
 | `formationLeadFeed` / `formationLeadMinRate` / `formationLeadMaxDeg` | 转弯提前量开关 / 启用门槛（°/s）/ 前置角上限（°） | true / 1.5 / 45 |
 | `dataLinkEnabled` / `dataLinkId` | 数据链开关 / 节点 ID（首次启用自动生成 6 位） | false / 0 |
 | `perVehicleOverrides` | 按机型覆盖表（机型 → 参数），10 项可覆盖 | `{}` |
-| `stallAoaDeg` / `stallAoaByVehicle` | 失速迎角通用阈值 / 每机型阈值表（无校准按键） | 22 / {} |
+| `stallAoaDeg` / `stallAoaByVehicle` | 失速迎角通用阈值 / 每机型阈值表（1.0.2 起不再从瞬时 AOA 自动写 `airframes.stallAoa`） | 22 / {} |
 | `enemyAirfieldAlertKm` | 敌机场告警距离（km，0=关闭） | 12 |
 | `friendlySpaaKm` | 友军防空（SPAA）显示距离（km，0=关闭） | 60 |
 | `rollCouplingMode` | 坡度耦合方式：`auto` **按当前视角**（座舱/机头 → 开，第三人称/导引头/吊舱 → 关）/ `on` 全开 / `off` 全关 | auto |

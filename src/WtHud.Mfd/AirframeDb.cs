@@ -143,7 +143,7 @@ public static class AirframeDb
     /// (stall angle, note) are preserved.
     /// </summary>
     public static AirframeProfile Refresh(string vehicleType, bool radarAltitude, bool hasNativeAttitude,
-        string airbrake, double stallAoaFromDetection = 0)
+        string airbrake)
     {
         EnsureLoaded();
         if (string.IsNullOrWhiteSpace(vehicleType)) return new AirframeProfile();
@@ -165,11 +165,10 @@ public static class AirframeDb
             changed = true;
         }
         profile.PullUp = radarAltitude;
-        if (stallAoaFromDetection > 0 && profile.StallAoa <= 0)
-        {
-            profile.StallAoa = Math.Round(stallAoaFromDetection, 1);
-            changed = true;
-        }
+        // 1.0.2: never auto-fill stallAoa from the current transient AOA. The old code passed
+        // s.AoaDeg here and wrote 0.3°/6.1°/9.5° as "stall AOA" when a new airframe was first
+        // seen, overriding the 22° global default and causing constant STALL warnings.
+        // StallAoa is only used when the user/real calibration explicitly stores it.
 
         if (changed) Save();
         return profile;
