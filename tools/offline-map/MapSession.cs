@@ -340,11 +340,15 @@ internal sealed class MapSession
         // Forward terrain-impact prediction (straight current flight vector): TAS + Vy from
         // /state, heading from /indicators compass, terrain sampled ahead from the same raster.
         // HUD applies the user's n (lead) and Δ (clearance) from hud-variables.json.
+        // Radio altitude (normalised to metres) anchors AGL(0) to the measured clearance, so the
+        // prediction follows relative terrain rise instead of the raster/baro absolute datum.
         double? tas = TryNumber(state, "TAS, km/h");
         if (tas is null) tas = TryNumber(state, "IAS, km/h");
         double? vy = TryNumber(state, "Vy, m/s");
         double? heading = TryNumber(indicators, "compass");
-        var impact = ImpactPredictor.Build(self.Value.X, self.Value.Y, height, tas, vy, heading, _terrain!);
+        double? radioAltM = ImpactPredictor.NormalizeRadioAltMeters(ralt, aglNow);
+        var impact = ImpactPredictor.Build(self.Value.X, self.Value.Y, height, tas, vy, heading, _terrain!,
+            radioAltM: radioAltM);
         _suspectMap = null; _suspectCount = 0;
         return new AglSample
         {
@@ -357,7 +361,7 @@ internal sealed class MapSession
             HeightM = Math.Round(height, 1),
             TerrainElevationM = Math.Round(elev, 1),
             TerrainAglM = Math.Max(0.0, Math.Round(aglNow, 1)),
-            RadioAltM = ralt is double r ? Math.Round(r, 1) : null,
+            RadioAltM = radioAltM is double r ? Math.Round(r, 1) : null,
             InfoSig = _infoSig,
             AfSig = _afSig,
             Source = "terrain",

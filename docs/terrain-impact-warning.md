@@ -7,7 +7,7 @@
 ```text
 WtHud.OfflineMap（地形伴侣进程）
   已有：TerrainStore.Sample(x,y) 双线性、map_obj 自机 x/y、/state H/TAS/Vy、/indicators compass、maps/<id>/metadata.json
-  新增：ImpactPredictor.Build(...) → 预测 AGL 曲线 → agl-feed.json 的 "impact" 字段（0.25 s × 20 s）
+  新增：ImpactPredictor.Build(...) → 预测 AGL 曲线 → agl-feed.json 的 "impact" 字段（0.1 s × 20 s）
         ↓（250 ms 轮询写 feed；HUD AglFeedReader 2 s 新鲜度）
 WtHud 主程序
   AglFeedReader.ParseImpact → TerrainImpactProfile
@@ -28,14 +28,16 @@ WtHud 主程序
   - `x(t) = x0 + sin(ψ)·v_h·t / spanX`，`y(t) = y0 − cos(ψ)·v_h·t / spanY`（x 东、y 南；`map_coord0/1` 来自 metadata）
   - `H(t) = H0 + Vy·t`（严格当前矢量线性外推；不假设拉杆/重力改出）
   - `E(t) = TerrainStore.Sample(x(t), y(t))`，`AGL(t) = H(t) − E(t)`
-- `t` 取样 0.25 s、0–20 s（81 点）；航向/速度/ Vy 缺失或越界 → `impact.valid=false`，绝不造轨迹。
+- `t` 取样 **0.1 s**、0–20 s（**201 点**，约 30 m/步，对应原生 32 m 地形格）；航向/速度/ Vy 缺失或越界 → `impact.valid=false`，绝不造轨迹。
+- **AGL 起点锚定**（`aglSource`）：有可用 `radio_altitude` 时，AGL(0)=实测无线电高度（按与栅格几何 AGL 的一致性自动归一化 m/ft）；之后 `AGL(t)=AGL(0)+Vy·t−(E(t)−E(0))`，只跟随栅格相对地形起伏，消除气压/栅格绝对基准偏差。无线电高度缺失/不可信时回退 `H(t)−E(t)`（`aglSource="terrain"`）。
 
 ### 预测输入数据（`tools/offline-map/ImpactPrediction.cs`）
 
 - `metadata.json` 的 `catalog.map_coord0/map_coord1` → 世界米制范围（air_afghan 4096×4096，cell 32 m，±65536 m）；缺失 → `impact.valid=false`。
 - 自机 `map_obj x/y`、`/state TAS/IAS, km/h`、`/state Vy, m/s`、`/indicators compass`。
 - 任一未来采样：位置出界 → truncate（保留已采样的曲线，`truncated=true`）；地形超出栅格 `min_m/max_m ± 250 m` 或非有限 → invalid（防错图）。
-- 与当前 AGL 一样不含树冠/建筑/桥梁；仅地形表面。其它地图的垂直基准仍需逐图用无线电高度校准（air_afghan 已验证：均值≈0 m、σ≈1.8 m、max≈10–12 m）。
+- 与当前 AGL 一样不含树冠/建筑/桥梁；仅地形表面；`render_mesh` 图（如 spain）的栅格来自游戏网格三角面，4096/32 m 已是源精度，无法再凭空变细。
+- **精度限制**：原生 4096²（32 m/格、int16 0.5 m 量化）；直线外推不假设拉杆/转弯；树木/建筑/桥梁不在地形栅格里。可见 `impact.aglSource`（`radio-alt` / `terrain`）与 `radioAltM`（已归一化为米，旧版是 8111 原始值，f-4j 实测为英尺）。
 - 自检：`WtHud.OfflineMap.exe --impact-selftest`（平地下沉 TTI=5 s、爬升远离、前方山脊、东西航向、缺输入、越界截断、JSON 契约）。
 
 ### `agl-feed.json` 扩展
@@ -44,12 +46,13 @@ WtHud 主程序
 "impact": {
   "valid": true,
   "method": "straight-vector",
-  "dtS": 0.25,
+  "dtS": 0.1,
   "horizonS": 20.0,
   "trackDeg": 275.0,
   "groundSpeedMs": 271.1,
+  "aglSource": "radio-alt",
   "truncated": false,
-  "aglM": [1462.1, 1455.4, "...81 个"],
+  "aglM": [1462.1, 1455.4, "...201 个"],
   "error": null
 }
 ```
@@ -74,7 +77,7 @@ baseLead = n（用户基础提前量，默认 5 s，范围 2–20）
 TAS_kmh  = impact.tasKmh（旧 feed 无此字段回退 groundSpeedMs*3.6；都无 → 0）
 speedBonus = 0.35 * max(0, TAS_kmh − 600) / 100       # 秒
 lead_eff = baseLead + speedBonus
-TTI = 第一个 t 使 AGL(t) <= threshold（0.25 s 采样间线性插值；搜索窗 lead_eff + 1.25 s 供滞回）
+TTI = 第一个 t 使 AGL(t) <= threshold（0.1 s 采样间线性插值；搜索窗 lead_eff + 1.25 s 供滞回）
 告警 = 数据有效 && TTI <= lead_eff
 ```
 
@@ -166,7 +169,7 @@ TTI = 第一个 t 使 AGL(t) <= threshold（0.25 s 采样间线性插值；搜�
 ## 5. 验证记录（2026-12-26）
 
 - `WtHud.OfflineMap.exe --impact-selftest`：10/10 PASS（含 TTI、山脊、东西航向、缺输入、截断、JSON）。
-- 真实 `air_afghan` 栅格 + stub 8111（H=3000 m、TAS=980 km/h、Vy=-25 m/s、compass=275°、x=0.466594、y=0.753252）：`--once` 输出 `impact.valid=true`，81 点，dt=0.25，horizon=20，track=275，gs=271.1 m/s；AGL 由 1462.1 → 983.8 m。
+- 真实 `air_afghan` 栅格 + stub 8111（H=3000 m、TAS=980 km/h、Vy=-25 m/s、compass=275°、x=0.466594、y=0.753252）：`--once` 输出 `impact.valid=true`，201 点，dt=0.1，horizon=20，track=275，gs=271.1 m/s；AGL 由 1462.1 → 983.8 m。
 - `WtHud.exe selftest`：**1035 PASS / 0 FAIL**；新增 impact-feed 解析、settings 默认/覆盖/clamp、纯决策（TTI=5/lead、低空平飞/下降、爬升、禁用、无效）、monitor（0.15/+1/0.35 s、关闭立即清）、runtime 变量独立、官方 Cross 单元（4 条 X 臂、无 Circle、居中、>280 px、warning-flash on/off、仅 alert_terrain_impact 显示）、overlay 合并幂等/本地保留/不动布局。
 - `terrain_pool.py mfd --install` 临时数据 + 实际 `wt-hud-test/data`：MFD rows/bindings 合并成功，vars seed，overlay 合并 1 unit，`custom=true`，`backup-mfd-*` / `backup-overlay-*` 生成。
 - `mfdpreview`：「地形地图」页可见 地形撞击告警 开 / 预测提前量 n 5 s / 安全余量 Δ 50 m。

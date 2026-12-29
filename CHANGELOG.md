@@ -26,6 +26,11 @@
   - **空闲快路径**：`WtHud.OfflineMap` 新增 `--idle-interval`（默认 **1000ms**）；当 `/state.valid=false` 时只请求 `/state` 并保留战后签名学习（`LearnFromTempHeader`），**跳过 `/indicators`、`/map_obj`、`/map_info`**；对局内仍 250ms 重载。假 8111 验证：5 秒内仅 5 次 `/state` 请求，其余端点 0 次。
   - **池刷新节流**：`TerrainPool.Refresh()` 从每 250ms 扫描 165 张地图改为 5 秒一次（自己转换完成后立即刷新）；目标地图查找失败时**按需刷新（最多 1 秒一次）**，新转换/手动选中的地图最迟约 1 秒内发现，不拖慢 feed/AGL/签名学习。
   - 实测（对局中，本机 4K/HUD 60Hz）：HUD ≈ **0.57 核**，OfflineMap ≈ **0.04 核**（此前约 0.1–0.2 核）；`--impact-selftest` / `--hotkey-selftest` 通过；HUD selftest 1104 PASS；正常 HUD 启动后进入对局自动拉起 companion（日志 `interval=250ms idle=1000ms`）。
+- **离线地形撞击预测精度（1.0.2）**：
+  - **采样 0.25 s → 0.1 s**：`ImpactPredictor.DefaultDtS=0.1`，20 s 曲线 81→**201 点**（300 m/s 时 ~30 m/步 ≈ 原生 32 m 地形格），不再跳过 0.25 s 间隔里的窄山脊/谷地；`AglFeed.ParseImpact` 上限 400 点已兼容，HUD 用 `dtS` 插值。
+  - **无线电高度锚定 AGL 起点**：`MapSession` 把 `/indicators radio_altitude` 传入 `ImpactPredictor`。实测 f-4j 的原始 `radio_altitude` 是**英尺**（raw 4635 vs 栅格 AGL 1412 m）；新增 `ImpactPredictor.NormalizeRadioAltMeters(raw, geomAgl)` 在“原值 m / ×0.3048 ft”中选与栅格几何 AGL 更一致者（合法性 ≤250 m），feed 的 `radioAltM` 不再误导为米；`AGL(t) = AGL(0) + Vy·t − (E(t) − E(0))`，消除气压高度与栅格/跑道基准差；`radio_altitude` 缺失/不可信时回退 `H(t)−E(t)`。`impact.aglSource` = `radio-alt` / `terrain`。
+  - 实测（spain，f-4j，H≈6228 m）：`impact.valid=true dtS=0.1 n=201 aglSource=radio-alt`，`agl0=5872.2`（`radioAltM=5872.2`，栅格几何 AGL=5876.8）；`--impact-selftest` 新增无线电锚定/单位归一化/回退用例全部通过。
+  - 精度上限说明：原生 4096²/32 m 栅格、int16 0.5 m 量化；`render_mesh` 图（spain 等）来自游戏网格三角面重采样；树木/建筑/桥梁不在栅格；直线外推不假设拉杆/转弯。这些仍可能造成局部误报/漏报，需要具体地图/位置才能进一步核对栅格与无线电实测。
 - **布局2 / FFR 与全图元 build 优化（1.0.2）**：
   - **全图元共同的根因：表达式缓存键**。`HudPresentationLayer` 每次求值 `CompileCached(expr, eval.Variables?.Keys)` 都会对几百个变量名做 `Where + Distinct + OrderBy + Join` 构造缓存键；Text/RingTape/PlaneArrow/Gauge/Tape/Line/Polyline/Circle/Box/Arc 等所有图元都走这条路。新增 `CompileCached(string, IReadOnlyDictionary<string,HudValue>)` 重载：用 `ConditionalWeakTable` 按 eval 字典预先准备一次字段集与 key（每帧/每 build 一次），之后只做一次字典缓存查找；13 处调用点切换。**布局2 Text 单图元 0.05→0.01ms，FFR Text 0.20→0.02ms、RingTape 0.47→0.15ms**。
   - **BusGate**：`OfficialControlLayout.Current` 每 binding 都会 stat 配置文件；layout2 46 条 binding → 每 build 3.4ms。改为 `BuildBusGate` 每 build 取一次 official 快照，再按 role 解析：**bus-gate 3.43→0.14ms（layout2）/0.79→0.11ms（FFR）**。
