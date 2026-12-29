@@ -16,7 +16,18 @@ internal static class UpdateTray
 {
     private static NotifyIcon? _tray;
     private static UpdateCheckResult? _pending;
+    private static string? _pendingNotice;
     private static string _currentVersion = "0.0.0";
+
+    /// <summary>One-shot in-HUD update reminder text set by a successful check (read by the overlay loop).
+    /// Tray balloons are often suppressed by Windows when a fullscreen game is active; showing the
+    /// notice inside the HUD guarantees the user actually sees that an update is available.</summary>
+    public static string? TakePendingNotice()
+    {
+        var n = _pendingNotice;
+        _pendingNotice = null;
+        return n;
+    }
     private static HudConfig? _cfg;
     private static Action? _toggleHud;
     private static Action? _openSettings;
@@ -74,13 +85,21 @@ internal static class UpdateTray
         if (!result.UpdateAvailable || result.Manifest is null)
         {
             if (manual && result.Error is not null)
+            {
+                Log.Warn("update check failed: " + result.Error);
                 _tray.ShowBalloonTip(4000, "WtHud 更新", result.Error, ToolTipIcon.Warning);
+            }
             return;
         }
         if (string.Equals(_cfg?.UpdateSkippedVersion, result.Manifest.Version, StringComparison.OrdinalIgnoreCase))
             return;
         _pending = result;
-        _tray.ShowBalloonTip(10000, $"WtHud {result.Manifest.Version} 可用",
+        var ver = result.Manifest.Version;
+        Log.Info($"update available: {ver} (current {_currentVersion}, portable={AppPaths.IsPortable})");
+        _pendingNotice = AppPaths.IsPortable
+            ? $"WtHud {ver} 可用 · 便携版请前往发布页下载新 zip"
+            : $"WtHud {ver} 可用 · 点击托盘图标更新";
+        _tray.ShowBalloonTip(10000, $"WtHud {ver} 可用",
             AppPaths.IsPortable ? "便携版请前往发布页下载新 zip。点击查看。" : "点击更新，或右键托盘查看。",
             ToolTipIcon.Info);
     }

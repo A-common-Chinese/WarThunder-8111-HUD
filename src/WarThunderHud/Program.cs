@@ -2923,6 +2923,18 @@ public static partial class Program
                 OfflineMapLauncher.TryAutoStart(WtHud.AppPaths.DataDirectory, demo);
             }
 
+            // In-HUD update reminder: tray balloons are frequently suppressed while a fullscreen
+            // game is active; UpdateTray sets this one-shot text when its signed-manifest check sees
+            // a newer stable release. Log.Info already records the same event for diagnosis.
+            var updateNotice = UpdateTray.TakePendingNotice();
+            if (updateNotice is not null)
+            {
+                updateReminderText = updateNotice;
+                updateReminderUntilTicks = nowTicks + 10000;
+                // FrameKey mixes this static reminder state, so the banner appears/expires without
+                // feeding the project's regular notice widget (which would duplicate the text).
+            }
+
             // MFD "HUD 渲染挡位"（原生 1.0 / 平衡 0.75 / 性能 0.5 / 自动）实时生效：每 500ms 从
             // hud-bus.json / hud-config.json 读取一次，挡位变化时重设覆盖层内部渲染尺寸。
             // Live-sync cfg from hud-bus: MFD / external bus edits (podViewEnabled, direct view keys...)
@@ -3181,6 +3193,30 @@ public static partial class Program
                         prims.Clear();
                 }
                 catch { }
+                // Always-visible update reminder, independent of project notice widgets:
+                // a translucent dark plate + centered white text near the top of the screen.
+                if (nowTicks < updateReminderUntilTicks && !string.IsNullOrWhiteSpace(updateReminderText))
+                {
+                    double remindPx = Math.Max(18.0, 0.82 * cal.EffectivePxPerDeg(h));
+                    double textW = updateReminderText.Length * remindPx * 0.70 + remindPx * 1.8;
+                    double boxH = remindPx * 1.75;
+                    double cxr = w * 0.5, cyr = h * 0.115;
+                    prims.Add(new HudPrim
+                    {
+                        ModuleId = "update-reminder", SlotId = "update-reminder.bg",
+                        Kind = HudPrimKind.Polyline, Closed = true, Filled = true,
+                        Color = new HudColor(0, 0, 0, 190),
+                        Points = { (cxr - textW / 2, cyr - boxH / 2), (cxr + textW / 2, cyr - boxH / 2),
+                                   (cxr + textW / 2, cyr + boxH / 2), (cxr - textW / 2, cyr + boxH / 2) },
+                    });
+                    prims.Add(new HudPrim
+                    {
+                        ModuleId = "update-reminder", SlotId = "update-reminder.text",
+                        Kind = HudPrimKind.Text, Text = updateReminderText, Align = HudAlign.Center,
+                        FontSize = remindPx, FontFamily = "Microsoft YaHei UI", FontWeight = "SemiBold",
+                        Color = new HudColor(255, 255, 255, 255), Points = { (cxr, cyr) },
+                    });
+                }
                 long b1 = perf ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                 overlay.Present(prims);
                 if (perf)
@@ -4723,6 +4759,9 @@ public static partial class Program
             MixStr(o.NoticeText);
             Mix(o.NoticeWarn ? 1 : 0, 1);
             Mix(o.NoticeUntilTicks != 0 && Environment.TickCount64 < o.NoticeUntilTicks ? 1 : 0, 1);
+            // Layout-independent update reminder banner: appear/change/expire must repaint.
+            MixStr(updateReminderText);
+            Mix(Environment.TickCount64 < updateReminderUntilTicks ? 1 : 0, 1);
             Mix(o.EdgeWarning ? 1 : 0, 1);
             Mix(o.EnemyAirfieldAlert ? 1 : 0, 1);
             Mix(o.OverspeedAlert ? 1 : 0, 1);
@@ -5421,6 +5460,10 @@ public static partial class Program
     private static long lastCfgBusPollTicks;
     private static string lastCfgBusStamp = "";
     private static bool lastCfgBusStampInit;
+    // Layout-independent in-HUD update reminder (shown even when the active project has no
+    // notice widget, and when Windows suppresses tray balloons over fullscreen games).
+    private static string updateReminderText = "";
+    private static long updateReminderUntilTicks;
     /// <summary>MFD 挡位 → overlay internal scale: 原生 1.0 / 平衡 0.75 / 性能 0.5 (default native).</summary>
     private static float DesiredOverlayScale(HudConfig cfg)
     {
