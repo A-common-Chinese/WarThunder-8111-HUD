@@ -429,6 +429,17 @@ public static class MfdOfficialLayout
                         changed = true;
                     }
                 }
+        // 1.0.2: HUD render gear gained the 自动 (adaptive) choice. Existing documents keep
+        // their row, but need the new choices list so the MFD gear switch can cycle to AUTO.
+        var gearChoices = new[] { "overlay.scale.native", "overlay.scale.auto", "overlay.scale.balanced", "overlay.scale.performance" };
+        foreach (var pg in doc.Pages)
+            foreach (var item in pg.Items)
+                if (item.LabelKey == "row.overlayScale"
+                    && (item.Choices is null || !item.Choices.SequenceEqual(gearChoices)))
+                {
+                    item.Choices = gearChoices.ToArray();
+                    changed = true;
+                }
         return changed;
     }
 

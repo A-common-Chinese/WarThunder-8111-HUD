@@ -8940,21 +8940,31 @@ public static partial class Program
         Check("overlay gear: default is native 1.0", Near(gearCfg.OverlayRenderScale, 1.0));
         var gearRow = WtHud.UI.Mfd.MfdPages.Build().SelectMany(p => p.Items)
             .FirstOrDefault(i => i.LabelKey == "row.overlayScale");
-        Check("overlay gear: MFD row is a 3-choice Enum (not a number input)",
-            gearRow is { Kind: WtHud.UI.Mfd.ItemKind.Enum } && gearRow.Choices is { Length: 3 }
+        Check("overlay gear: MFD row is a 4-choice Enum (native/auto/balanced/performance)",
+            gearRow is { Kind: WtHud.UI.Mfd.ItemKind.Enum } && gearRow.Choices is { Length: 4 }
             && gearRow.Choices[0] == "overlay.scale.native"
-            && gearRow.Choices[1] == "overlay.scale.balanced"
-            && gearRow.Choices[2] == "overlay.scale.performance"
+            && gearRow.Choices[1] == "overlay.scale.auto"
+            && gearRow.Choices[2] == "overlay.scale.balanced"
+            && gearRow.Choices[3] == "overlay.scale.performance"
             && gearRow.GetChoice is not null && gearRow.SetChoice is not null);
         bool gearMapOk = gearRow?.SetChoice is not null;
         if (gearRow?.SetChoice is not null)
         {
             gearRow.SetChoice(gearCfg, 0); bool gNative = Near(gearCfg.OverlayRenderScale, 1.0) && gearRow.GetChoice!(gearCfg) == 0;
-            gearRow.SetChoice(gearCfg, 1); bool gBalanced = Near(gearCfg.OverlayRenderScale, 0.75) && gearRow.GetChoice!(gearCfg) == 1;
-            gearRow.SetChoice(gearCfg, 2); bool gPerf = Near(gearCfg.OverlayRenderScale, 0.5) && gearRow.GetChoice!(gearCfg) == 2;
-            gearMapOk &= gNative && gBalanced && gPerf;
+            gearRow.SetChoice(gearCfg, 1); bool gAuto = Near(gearCfg.OverlayRenderScale, 0.0) && gearRow.GetChoice!(gearCfg) == 1;
+            gearRow.SetChoice(gearCfg, 2); bool gBalanced = Near(gearCfg.OverlayRenderScale, 0.75) && gearRow.GetChoice!(gearCfg) == 2;
+            gearRow.SetChoice(gearCfg, 3); bool gPerf = Near(gearCfg.OverlayRenderScale, 0.5) && gearRow.GetChoice!(gearCfg) == 3;
+            gearMapOk &= gNative && gAuto && gBalanced && gPerf;
         }
-        Check("overlay gear: 原生=1.0 / 平衡=0.75 / 性能=0.5 round-trip through Enum choices", gearMapOk);
+        Check("overlay gear: 原生=1.0 / 自动=0.0 / 平衡=0.75 / 性能=0.5 round-trip through Enum choices", gearMapOk);
+        Check("overlay auto gear: native stays native when light; steps down under Present pressure and recovers",
+            Near(WtHud.Overlay.OverlayWindow.NextAutoGear(1.0f, 0.1, 0.2), 1.0f)
+            && Near(WtHud.Overlay.OverlayWindow.NextAutoGear(1.0f, 30.0, 60.0), 0.75f)
+            && Near(WtHud.Overlay.OverlayWindow.NextAutoGear(0.75f, 30.0, 60.0), 0.5f)
+            && Near(WtHud.Overlay.OverlayWindow.NextAutoGear(1.0f, 100.0, 200.0), 0.5f)
+            && Near(WtHud.Overlay.OverlayWindow.NextAutoGear(0.5f, 3.0, 8.0), 0.75f)
+            && Near(WtHud.Overlay.OverlayWindow.NextAutoGear(0.75f, 3.0, 8.0), 1.0f)
+            && Near(WtHud.Overlay.OverlayWindow.NextAutoGear(1.0f, 12.0, 20.0), 1.0f));
         Check("iasAccel: expression evaluates from snapshot",
             Near(HudExpression.CompileCached("iasAccel * 3.6")
                 .Evaluate(new HudEvalContext { Snapshot = new TelemetrySnapshot { IasAccelMs2 = 2.5 } }).AsNumber(), 9.0));

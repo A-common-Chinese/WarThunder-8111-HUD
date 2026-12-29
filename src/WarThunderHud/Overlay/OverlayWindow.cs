@@ -67,6 +67,16 @@ public sealed class OverlayWindow : IDisposable
     private HudPrim[]? _lastPrims;
     private bool _hasPending;
     private bool _forcePresent;
+    private bool _presenting;
+    private int _pendingCount, _lastCount;
+    // Reusable copy buffers (removes the per-frame ToArray allocation / GC churn).
+    private readonly List<HudPrim[]> _primPool = new();
+    private int _primPoolCursor;
+    // Adaptive gear (MFD: 自动): presenter measures real Present latency and steps 1.0/0.75/0.5.
+    private volatile bool _autoGear;
+    private readonly List<double> _autoGearSamples = new();
+    private long _autoWindowStartTicks;
+    private long _autoLastChangeTicks;
     private volatile bool _disposed;
     private volatile bool _running = true;
     public bool Running { get => _running; private set => _running = value; }
@@ -422,19 +432,54 @@ public sealed class OverlayWindow : IDisposable
     public double LastPresentMs { get; private set; }
 
     /// <summary>
+    /// True when the presenter has finished its previous frame and has no pending frame.
+    /// The main loop uses this as backpressure: while DWM stalls Present, skip building frames
+    /// that would only be overwritten in the pending slot (saves build/draw/alloc/GPU work).
+    /// </summary>
+    public bool CanAcceptFrame
+    {
+        get { lock (_presentLock) return _visible && !_hasPending && !_presenting; }
+    }
+
+    public bool AutoGear => _autoGear;
+
+    /// <summary>
     /// Enqueue the latest frame and return immediately. The presenter thread coalesces frames:
     /// if it is still blocked in a slow Present, only the newest prims will be drawn next.
+    /// Copies into a recycled prim buffer (no per-frame ToArray allocation).
     /// </summary>
     public void Present(IReadOnlyList<HudPrim> prims)
     {
         if (_disposed || _drawer == null || _swapchain == null) return;
-        HudPrim[] copy = prims as HudPrim[] ?? System.Linq.Enumerable.ToArray(prims);
+        int n = prims.Count;
         lock (_presentLock)
         {
+            var copy = RentPrimBuffer(n);
+            if (prims is HudPrim[] arr) Array.Copy(arr, copy, n);
+            else for (int i = 0; i < n; i++) copy[i] = prims[i];
             _pendingPrims = copy;
+            _pendingCount = n;
             _hasPending = true;
         }
         _presentSignal.Set();
+    }
+
+    // Caller holds _presentLock. Buffers still referenced by _lastPrims / _pendingPrims are never reused.
+    private HudPrim[] RentPrimBuffer(int length)
+    {
+        for (int k = 0; k < _primPool.Count; k++)
+        {
+            int idx = (_primPoolCursor + k) % _primPool.Count;
+            var buf = _primPool[idx];
+            if (buf.Length < length) continue;
+            if (ReferenceEquals(buf, _lastPrims) || ReferenceEquals(buf, _pendingPrims)) continue;
+            _primPoolCursor = (idx + 1) % _primPool.Count;
+            return buf;
+        }
+        var nb = new HudPrim[Math.Max(length, 256)];
+        _primPool.Add(nb);
+        _primPoolCursor = 0;
+        return nb;
     }
 
     private void PresentLoop()
@@ -444,59 +489,163 @@ public sealed class OverlayWindow : IDisposable
             _presentSignal.WaitOne(50);
             if (!_running) break;
             HudPrim[]? frame = null;
+            int count = 0;
             lock (_presentLock)
             {
                 if (_hasPending)
                 {
                     frame = _pendingPrims;
+                    count = _pendingCount;
                     _lastPrims = frame;
+                    _lastCount = count;
                     _pendingPrims = null;
+                    _pendingCount = 0;
                     _hasPending = false;
                     _forcePresent = false;
+                    _presenting = true;
                 }
                 else if (_forcePresent && _lastPrims != null)
                 {
                     frame = _lastPrims;
+                    count = _lastCount;
                     _forcePresent = false;
+                    _presenting = true;
                 }
             }
             if (frame == null) continue;
-            if (!_visible) continue; // hidden: drop draws/presents; SetVisible(true) forces a repaint
+            if (!_visible)
+            {
+                // hidden: drop draws/presents; SetVisible(true) forces a repaint
+                lock (_presentLock) _presenting = false;
+                continue;
+            }
+            bool recorded = false;
+            double presentMs = 0;
             lock (_gfxLock)
             {
-                if (_disposed || _drawer == null || _swapchain == null || _renderTarget == null) continue;
-                long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-                // Prim coordinates stay in physical window pixels; map them into the scaled target.
-                _renderTarget.Transform = Matrix3x2.CreateScale(RenderScale);
-                _drawer.RenderFrame(frame, 0, 0, 0, 0);
-                long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
-                bool skipped = false;
-                try
+                if (!_disposed && _drawer != null && _swapchain != null && _renderTarget != null)
                 {
-                    // Default: blocking Present on the dedicated presenter thread. It paces
-                    // itself to DWM and never drops frames (measured 15-19 real fps at 60Hz
-                    // main loop vs 6-10 with DoNotWait/24Hz), while the main loop keeps running.
-                    // WTHUD_PRESENT_MODE=dontwait keeps the old best-effort drop behavior.
-                    bool dontWait = string.Equals(Environment.GetEnvironmentVariable("WTHUD_PRESENT_MODE"), "dontwait", StringComparison.OrdinalIgnoreCase);
-                    var result = _swapchain.Present(0, dontWait ? PresentFlags.DoNotWait : PresentFlags.None);
-                    if (result.Failure) { skipped = true; PresentSkipped++; }
+                    long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                    // Prim coordinates stay in physical window pixels; map them into the scaled target.
+                    _renderTarget.Transform = Matrix3x2.CreateScale(RenderScale);
+                    // Pooled buffers may be longer than the current frame; pass an exact slice
+                    // (ArraySegment is an IReadOnlyList<HudPrim> with no allocation).
+                    _drawer.RenderFrame(new ArraySegment<HudPrim>(frame, 0, count), 0, 0, 0, 0);
+                    long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
+                    bool skipped = false;
+                    try
+                    {
+                        // Default: blocking Present on the dedicated presenter thread. It paces
+                        // itself to DWM and never drops frames, while the main loop keeps running.
+                        // WTHUD_PRESENT_MODE=dontwait keeps the old best-effort drop behavior.
+                        bool dontWait = string.Equals(Environment.GetEnvironmentVariable("WTHUD_PRESENT_MODE"), "dontwait", StringComparison.OrdinalIgnoreCase);
+                        var result = _swapchain.Present(0, dontWait ? PresentFlags.DoNotWait : PresentFlags.None);
+                        if (result.Failure) { skipped = true; PresentSkipped++; }
+                    }
+                    catch (Exception)
+                    {
+                        /* DXGI_ERROR_WAS_STILL_DRAWING: skip this frame */
+                        skipped = true;
+                        PresentSkipped++;
+                    }
+                    // QA-only: simulate DWM backpressure to validate auto gear/backpressure in demo mode.
+                    var simDelay = Environment.GetEnvironmentVariable("WTHUD_TEST_PRESENT_DELAY_MS");
+                    if (!string.IsNullOrWhiteSpace(simDelay) && double.TryParse(simDelay, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var simMs) && simMs > 0)
+                        Thread.Sleep((int)Math.Min(5000, simMs));
+                    long t2 = System.Diagnostics.Stopwatch.GetTimestamp();
+                    PresentTotal++;
+                    LastPresentSkipped = skipped;
+                    double msPerTick = 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                    LastDrawMs = (t1 - t0) * msPerTick;
+                    LastPresentMs = (t2 - t1) * msPerTick;
+                    DrawMsTotal += LastDrawMs;
+                    PresentMsTotal += LastPresentMs;
+                    presentMs = LastPresentMs;
+                    recorded = true;
                 }
-                catch (Exception)
-                {
-                    /* DXGI_ERROR_WAS_STILL_DRAWING: skip this frame */
-                    skipped = true;
-                    PresentSkipped++;
-                }
-                long t2 = System.Diagnostics.Stopwatch.GetTimestamp();
-                PresentTotal++;
-                LastPresentSkipped = skipped;
-                double msPerTick = 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-                LastDrawMs = (t1 - t0) * msPerTick;
-                LastPresentMs = (t2 - t1) * msPerTick;
-                DrawMsTotal += LastDrawMs;
-                PresentMsTotal += LastPresentMs;
             }
+            lock (_presentLock)
+            {
+                _presenting = false;
+                if (recorded && _autoGear) _autoGearSamples.Add(presentMs);
+            }
+            if (recorded && _autoGear) EvaluateAutoGear();
         }
+    }
+
+    /// <summary>Pure adaptive gear step for a measurement window (public for selftest).</summary>
+    public static float NextAutoGear(float current, double avgPresentMs, double p95PresentMs)
+    {
+        current = Math.Clamp(current, 0.5f, 1f);
+        if (avgPresentMs > 80.0 || p95PresentMs > 150.0) return 0.5f;
+        if (avgPresentMs > 25.0 || p95PresentMs > 50.0)
+        {
+            if (current >= 0.99f) return 0.75f;
+            if (current > 0.51f) return 0.5f;
+            return current;
+        }
+        if (avgPresentMs < 6.0 && p95PresentMs < 15.0)
+        {
+            if (current <= 0.51f) return 0.75f;
+            if (current <= 0.76f) return 1.0f;
+        }
+        return current;
+    }
+
+    private void EvaluateAutoGear()
+    {
+        if (!_autoGear || _disposed) return;
+        long now = System.Diagnostics.Stopwatch.GetTimestamp();
+        double msPerTick = 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        if (_autoWindowStartTicks == 0) _autoWindowStartTicks = now;
+        if ((now - _autoWindowStartTicks) * msPerTick < 2000.0) return;
+        double[] samples;
+        lock (_presentLock)
+        {
+            samples = _autoGearSamples.ToArray();
+            _autoGearSamples.Clear();
+            _autoWindowStartTicks = now;
+        }
+        if (samples.Length < 3) return;
+        if ((now - _autoLastChangeTicks) * msPerTick < 3000.0) return;
+        Array.Sort(samples);
+        double sum = 0;
+        for (int i = 0; i < samples.Length; i++) sum += samples[i];
+        double avg = sum / samples.Length;
+        double p95 = samples[Math.Clamp((int)Math.Round((samples.Length - 1) * 0.95), 0, samples.Length - 1)];
+        float target = NextAutoGear(RenderScale, avg, p95);
+        if (Math.Abs(target - RenderScale) > 1e-4f)
+        {
+            _autoLastChangeTicks = now;
+            Console.WriteLine($"overlay auto gear -> {target:F2}x (present avg={avg:F1}ms p95={p95:F1}ms, samples={samples.Length})");
+            SetRenderScale(target);
+        }
+    }
+
+    /// <summary>
+    /// Select the render gear from the MFD value. requested &lt;= 0 means AUTO (adaptive);
+    /// positive values are fixed 1.0 / 0.75 / 0.5. Called at startup and on the 500ms config poll.
+    /// </summary>
+    public void SetRenderGear(float requested)
+    {
+        if (requested <= 0.001f)
+        {
+            if (!_autoGear)
+            {
+                long now = System.Diagnostics.Stopwatch.GetTimestamp();
+                lock (_presentLock)
+                {
+                    _autoGearSamples.Clear();
+                    _autoWindowStartTicks = now;
+                    _autoLastChangeTicks = now - (long)(10000.0 * System.Diagnostics.Stopwatch.Frequency / 1000.0);
+                }
+                _autoGear = true;
+                Console.WriteLine($"overlay render gear -> AUTO (adaptive; current {RenderScale:F2}x)");
+            }
+            return;
+        }
+        _autoGear = false;
+        SetRenderScale(requested);
     }
 
     /// <summary>Processes pending window messages; returns false once the window is gone.</summary>
@@ -517,7 +666,7 @@ public sealed class OverlayWindow : IDisposable
 
     public void RequestClose() => Running = false;
 
-    private bool _visible = true;
+    private volatile bool _visible = true;
     private readonly IntPtr _invisibleCursor = NativeMethods.CreateInvisibleCursor();
 
     /// <summary>

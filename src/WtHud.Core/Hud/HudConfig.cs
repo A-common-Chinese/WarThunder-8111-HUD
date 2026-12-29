@@ -679,8 +679,9 @@ public sealed class HudConfig
     [JsonPropertyName("hudFps")] public int HudFps { get; set; } = 30;
 
     /// <summary>
-    /// Overlay render gear at 4K: 1.0 = native, 0.75 = balanced, 0.5 = performance.
-    /// The MFD "显示 → 显示参数 → HUD 渲染挡位" row cycles these three values; default native.
+    /// Overlay render gear: 1.0 = native, 0.75 = balanced, 0.5 = performance, 0.0 = AUTO
+    /// (presenter adapts 1.0/0.75/0.5 from real Present latency). The MFD
+    /// "显示 → 显示参数 → HUD 渲染挡位" row is a 4-choice gear switch; default native.
     /// </summary>
     [JsonPropertyName("overlayRenderScale")] public double OverlayRenderScale { get; set; } = 1.0;
 

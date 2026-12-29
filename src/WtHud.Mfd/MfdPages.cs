@@ -517,9 +517,9 @@ public static class MfdPages
                 (c, v) => c.HudFps = Math.Clamp((int)v, 10, 60), 5, 10, 60, "fps"),
             // 4K 覆盖层内部渲染挡位（1.0 原生 / 0.75 平衡 / 0.5 性能）；挡位开关，不是手填数字。
             Enum("row.overlayScale",
-                new[] { "overlay.scale.native", "overlay.scale.balanced", "overlay.scale.performance" },
-                c => c.OverlayRenderScale <= 0.6 ? 2 : c.OverlayRenderScale <= 0.85 ? 1 : 0,
-                (c, i) => c.OverlayRenderScale = i == 2 ? 0.5 : i == 1 ? 0.75 : 1.0),
+                new[] { "overlay.scale.native", "overlay.scale.auto", "overlay.scale.balanced", "overlay.scale.performance" },
+                c => c.OverlayRenderScale <= 0.01 ? 1 : c.OverlayRenderScale <= 0.6 ? 3 : c.OverlayRenderScale <= 0.85 ? 2 : 0,
+                (c, i) => c.OverlayRenderScale = i == 3 ? 0.5 : i == 2 ? 0.75 : i == 1 ? 0.0 : 1.0),
         },
     };
 

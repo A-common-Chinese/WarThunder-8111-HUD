@@ -271,6 +271,7 @@ public static class L10n
         ["row.hudFps"] = ("HUD 刷新率", "HUD FRAME RATE"),
         ["row.overlayScale"] = ("HUD 渲染挡位", "HUD RENDER GEAR"),
         ["overlay.scale.native"] = ("原生 1.0×", "NATIVE 1.0×"),
+        ["overlay.scale.auto"] = ("自动（按负载）", "AUTO (ADAPTIVE)"),
         ["overlay.scale.balanced"] = ("平衡 0.75×", "BALANCED 0.75×"),
         ["overlay.scale.performance"] = ("性能 0.5×", "PERFORMANCE 0.5×"),
         ["hint.needPodView"] = ("需先开总开关", "TURN ON POD VIEW"),

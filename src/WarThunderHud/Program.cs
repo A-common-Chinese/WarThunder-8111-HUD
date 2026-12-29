@@ -1478,7 +1478,7 @@ public static partial class Program
 
         bool show = true;
         using var overlay = new OverlayWindow(scrW, scrH, scrX, scrY);
-        overlay.SetRenderScale(DesiredOverlayScale(cfg));
+        overlay.SetRenderGear(DesiredOverlayScale(cfg));
 
         // The overlay is a console app; its console window steals the foreground and makes
         // Windows paint the arrow cursor over the game. Redirect output to a log file and
@@ -2924,9 +2924,10 @@ public static partial class Program
                     if (Math.Abs(wantedGear - lastOverlayGearWanted) > 1e-4f)
                     {
                         lastOverlayGearWanted = wantedGear;
-                        Console.WriteLine($"overlay gear request -> {wantedGear:F2}x (cfg.overlayRenderScale={gearCfg.OverlayRenderScale:F2})");
+                        string gearLabel = wantedGear <= 0.001f ? "AUTO" : $"{wantedGear:F2}x";
+                        Console.WriteLine($"overlay gear request -> {gearLabel} (cfg.overlayRenderScale={gearCfg.OverlayRenderScale:F2})");
                     }
-                    overlay.SetRenderScale(wantedGear);
+                    overlay.SetRenderGear(wantedGear);
                 }
                 catch (Exception ex) { Console.WriteLine("overlay gear poll error: " + ex.Message); }
             }
@@ -2975,6 +2976,16 @@ public static partial class Program
             long key = FrameKey(snap, shown, opt, cal, draw, hiddenByView);
             if (key != lastFrameKey)
             {
+                // Presenter backpressure (1.0.2 perf): if the presenter is still blocked in a
+                // slow Present / has a pending frame, don't build another frame that would only
+                // be overwritten in the pending slot. Keep lastFrameKey unchanged so the newest
+                // state is built as soon as the presenter is free again.
+                if (!overlay.CanAcceptFrame)
+                {
+                    if (perf) perfBackpressureSkips++;
+                }
+                else
+                {
                 // Build the symbology only for frames we actually submit.
                 long b0 = perf ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                 var needsEval = CurrentCustomization is not null
@@ -3129,8 +3140,9 @@ public static partial class Program
                     perfPresents++;
                     perfBuilds++;
                 }
-                lastFrameKey = key;
-                presents++;
+                    lastFrameKey = key;
+                    presents++;
+                }
             }
             frames++;
 
@@ -3153,12 +3165,18 @@ public static partial class Program
                 int skipped = overlay.PresentSkipped - perfBaseSkipped;
                 double presMs = overlay.PresentMsTotal - perfBasePresentMs;
                 double drawMs = overlay.DrawMsTotal - perfBaseDrawMs;
+                long allocNow = GC.GetTotalAllocatedBytes(false);
+                int gc0 = GC.CollectionCount(0), gc1 = GC.CollectionCount(1), gc2 = GC.CollectionCount(2);
+                long pauseTicks = GC.GetTotalPauseDuration().Ticks;
+                double allocMB = (allocNow - perfBaseAlloc) / 1048576.0;
+                double gcPauseMs = (pauseTicks - perfBasePauseTicks) / 10000.0;
                 var fps = ok / Math.Max(0.001, perfDt);
                 var loopAvg = perfDt * 1000.0 / Math.Max(1, perfLoops);
                 Console.WriteLine($"perf@{DateTime.Now:HH:mm:ss.fff}: fps={fps:F1} ok={ok} presented={attempted} submitted={perfPresents} builds={perfBuilds}  " +
                                   $"build={perfBuildMs / n:F2}ms p50={PerfPct(perfBuildSamples, 0.50):F2}ms p95={PerfPct(perfBuildSamples, 0.95):F2}ms p99={PerfPct(perfBuildSamples, 0.99):F2}ms " +
                                   $"draw={drawMs / Math.Max(1, attempted):F2}ms present={presMs / Math.Max(1, attempted):F2}ms skipped={skipped}/{attempted} pendingDrop={Math.Max(0, perfPresents - attempted)} " +
-                                  $"scale={overlay.RenderScale:F2} {overlay.RenderWidth}x{overlay.RenderHeight}  " +
+                                  $"scale={overlay.RenderScale:F2} {overlay.RenderWidth}x{overlay.RenderHeight} auto={overlay.AutoGear} buildSkip={perfBackpressureSkips}  " +
+                                  $"alloc={allocMB / Math.Max(0.001, perfDt):F1}MB/s gc0/1/2={gc0 - perfBaseGc0}/{gc1 - perfBaseGc1}/{gc2 - perfBaseGc2} gcPause={gcPauseMs:F1}ms  " +
                                   $"loop={loopAvg:F2}ms p50={PerfPct(perfLoopSamples, 0.50):F2}ms p95={PerfPct(perfLoopSamples, 0.95):F2}ms p99={PerfPct(perfLoopSamples, 0.99):F2}ms");
                 perfBuildMs = 0;
                 perfPresents = 0;
@@ -3171,6 +3189,10 @@ public static partial class Program
                 perfBaseDrawMs = overlay.DrawMsTotal;
                 perfBaseSkipped = overlay.PresentSkipped;
                 perfBaseTotal = overlay.PresentTotal;
+                perfBaseAlloc = allocNow;
+                perfBaseGc0 = gc0; perfBaseGc1 = gc1; perfBaseGc2 = gc2;
+                perfBasePauseTicks = pauseTicks;
+                perfBackpressureSkips = 0;
                 perfLastLoopTick = System.Diagnostics.Stopwatch.GetTimestamp();
             }
             perfLoops++;
@@ -5338,6 +5360,8 @@ public static partial class Program
     private static int perfBaseSkipped, perfBaseTotal;
     private static long perfBaseOk;
     private static double perfBasePresentMs, perfBaseDrawMs;
+    private static long perfBaseAlloc, perfBasePauseTicks;
+    private static int perfBaseGc0, perfBaseGc1, perfBaseGc2, perfBackpressureSkips;
 
     private static long lastOverlayScalePollTicks;
     private static float lastOverlayGearWanted = -1f;
@@ -5355,6 +5379,7 @@ public static partial class Program
         }
         double v = cfg.OverlayRenderScale;
         if (!double.IsFinite(v)) return 1f;
+        if (v <= 0.01) return 0f; // AUTO: OverlayWindow adapts 1.0/0.75/0.5 from Present latency
         if (v <= 0.6) return 0.5f;
         if (v <= 0.85) return 0.75f;
         return 1f;
