@@ -2480,8 +2480,8 @@ public static partial class Program
             var alertProfile = AirframeDb.Get(snap.VehicleType);
             double vneKmh = WtHud.Hud.EffectiveSettings.VneIasKmh(cfg, snap.VehicleType, alertProfile, snap.VneMs);
             double mne = WtHud.Hud.EffectiveSettings.VneMach(cfg, snap.VehicleType, alertProfile);
-            double fixedIasKmh = WtHud.Hud.EffectiveSettings.OverspeedKmh(cfg, snap.VehicleType, alertProfile);
-            double fixedMachValue = WtHud.Hud.EffectiveSettings.OverspeedMach(cfg, snap.VehicleType, alertProfile);
+            double fixedIasKmh = WtHud.Hud.EffectiveSettings.OverspeedFallbackIas(cfg, snap.VehicleType, alertProfile, vneKmh);
+            double fixedMachValue = WtHud.Hud.EffectiveSettings.OverspeedFallbackMach(cfg, snap.VehicleType, alertProfile, mne);
             double overspeedT = WtHud.Hud.EffectiveSettings.OverspeedLookaheadS(cfg, snap.VehicleType);
             double overspeedMarginIas = WtHud.Hud.EffectiveSettings.OverspeedMarginKmh(cfg, snap.VehicleType);
             double overspeedMarginMach = WtHud.Hud.EffectiveSettings.OverspeedMarginMach(cfg, snap.VehicleType);
@@ -4920,8 +4920,8 @@ public static partial class Program
         var profile = AirframeDb.Get(s.VehicleType);
         double vneKmh = EffectiveSettings.VneIasKmh(cfg, s.VehicleType, profile, s.VneMs);
         double mne = EffectiveSettings.VneMach(cfg, s.VehicleType, profile);
-        double fixedIasKmh = EffectiveSettings.OverspeedKmh(cfg, s.VehicleType, profile);
-        double fixedMach = EffectiveSettings.OverspeedMach(cfg, s.VehicleType, profile);
+        double fixedIasKmh = EffectiveSettings.OverspeedFallbackIas(cfg, s.VehicleType, profile, vneKmh);
+        double fixedMach = EffectiveSettings.OverspeedFallbackMach(cfg, s.VehicleType, profile, mne);
         double aoaWarn = EffectiveSettings.AoaWarnDeg(cfg, s.VehicleType, profile);
         var (stallAoa, _) = EffectiveStallAoa(cfg, s.VehicleType);
         bool stall = s.InFlight && s.AoaDeg >= stallAoa && s.NyG < 2.5

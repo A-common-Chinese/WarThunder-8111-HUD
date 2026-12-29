@@ -50,6 +50,37 @@ public static class EffectiveSettings
         SettingsRouter.GetForVehicle(cfg, vehicle, "row.overspeedMach",
             profile.OverspeedMach > 0 ? profile.OverspeedMach : cfg.OverspeedMach);
 
+    /// <summary>
+    /// Fixed fallback that participates in the live/replay alert. When the aircraft has a
+    /// real VNE from the cockpit or the limits table, the global default 1400 km/h is only a
+    /// fallback for missing data — it must NOT clamp the structural limit (F-15EX MNE 2.55
+    /// was triggering at Mach 1.80 because of it). Only an explicit per-aircraft fixed value
+    /// (row.overspeedIas override or airframes.overspeedIas) still participates with VNE.
+    /// When VNE is missing, the global fixed value is used as before.
+    /// </summary>
+    public static double OverspeedFallbackIas(HudConfig cfg, string? vehicle, AirframeProfile profile, double vneKmh)
+    {
+        if (vneKmh > 0)
+        {
+            if (SettingsRouter.TryGetForVehicle(cfg, vehicle, "row.overspeedIas", out var overridden))
+                return Math.Max(0, overridden);
+            return profile.OverspeedIas > 0 ? profile.OverspeedIas : 0;
+        }
+        return OverspeedKmh(cfg, vehicle, profile);
+    }
+
+    /// <summary>Mach counterpart of <see cref="OverspeedFallbackIas"/>.</summary>
+    public static double OverspeedFallbackMach(HudConfig cfg, string? vehicle, AirframeProfile profile, double mne)
+    {
+        if (mne > 0)
+        {
+            if (SettingsRouter.TryGetForVehicle(cfg, vehicle, "row.overspeedMach", out var overridden))
+                return Math.Max(0, overridden);
+            return profile.OverspeedMach > 0 ? profile.OverspeedMach : 0;
+        }
+        return OverspeedMach(cfg, vehicle, profile);
+    }
+
     /// <summary>预测提前量 t（秒，默认 5，范围 0..10）。可全局设置，也可按机型覆盖。</summary>
     public static double OverspeedLookaheadS(HudConfig cfg, string? vehicle)
     {

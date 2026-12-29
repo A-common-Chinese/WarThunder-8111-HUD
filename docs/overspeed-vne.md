@@ -1,6 +1,6 @@
 # 超速告警：VNE/MNE 预测 + 固定兜底 + iasAccel
 
-2026-12-26 起，WtHud 的超速告警从「IAS/Mach 固定阈值」改为 **VNE/MNE 结构限速预测 + 绝对固定兜底，先触发者报警**。旧的 `overspeedIas/overspeedMach` 不再充当 VNE/MNE，而是固定兜底阈值。
+2026-12-26 起，WtHud 的超速告警从「IAS/Mach 固定阈值」改为 **VNE/MNE 结构限速预测 + 固定兜底**。旧的 `overspeedIas/overspeedMach` 不再充当 VNE/MNE。**1.0.2 起**：有真实 VNE/MNE（座舱或拉取表）时，**全局默认固定兜底（1400/1.80）只作缺数据兜底，不再参与 `min` 压低结构限速**；只有该机型**显式**设置了 `airframes.overspeedIas/Mach` 或 `row.overspeedIas/Mach` 覆盖时，才与 VNE/MNE 取先触发者。F-15EX 之前因全局兜底在 Mach 1.80 就告警，现已改为按表值 `1629 km/h / 2.55` 预测告警（稳态动态阈值约 1614 km/h / 2.53）。
 
 ## 1. 数据：VNE/MNE 机型默认值
 
@@ -25,8 +25,8 @@
 | `overspeedLookaheadS` | `5.0` | 预测提前量 t（秒，0..10） |
 | `overspeedMarginKmh` | `15.0` | IAS 安全余量 Δ（km/h，0..500） |
 | `overspeedMarginMach` | `0.02` | Mach 安全余量 Δ（0..1） |
-| `overspeedKmh` | `1400` | IAS **固定兜底**阈值（绝对 km/h），不是 VNE |
-| `overspeedMach` | `1.80` | Mach **固定兜底**阈值（绝对 Mach），不是 MNE |
+| `overspeedKmh` | `1400` | IAS **固定兜底**阈值（绝对 km/h），不是 VNE；仅当 VNE 缺失时参与告警 |
+| `overspeedMach` | `1.80` | Mach **固定兜底**阈值（绝对 Mach），不是 MNE；仅当 MNE 缺失时参与告警 |
 
 - 以上都可按机型覆盖：`perVehicleOverrides[vehicle]["row.overspeedLookahead"]`、`row.overspeedMarginIas`、`row.overspeedMarginMach`、`row.overspeedIas`、`row.overspeedMach`。
 - `airframes.json` 的 `overspeedIas` / `overspeedMach` 是旧值，直接作为**该机型的固定兜底**；`airframes.json` 新增 `vneIas` / `vneMach` 可选字段用于**手动覆盖 VNE/MNE**（0/缺省 = 用拉取表）。
@@ -56,8 +56,8 @@ Mach 路：
 告警 = IAS 触发 OR Mach 触发
 ```
 
-- 固定兜底高于 VNE/MNE 时**钳到 VNE/MNE**，避免「兜底」反而晚于结构限速。
-- 公式与 `min(fixed, dyn)` 一致：哪个阈值更低就由哪个先触发；日志 `rules` 记录 `ias-dyn` / `ias-fixed` / `mach-dyn` / `mach-fixed`。
+- 有 VNE/MNE 时默认只走预测路（`ias-dyn` / `mach-dyn`）；缺 VNE/MNE 时走固定兜底（`ias-fixed` / `mach-fixed`）。
+- 机型**显式**的固定兜底（airframes 的 `overspeedIas/overspeedMach` 或 per-vehicle `row.overspeedIas/Mach`）仍与动态路取先触发者，并钳到 VNE/MNE 以内。日志 `rules` 记录 `ias-dyn` / `ias-fixed` / `mach-dyn` / `mach-fixed`。
 - t=0 时 `dyn = VNE − Δv`；仍与固定兜底取先触发者。
 - 示例（F-16：VNE 1555、MNE 2.2、固定兜底 1400/1.8、t=5、Δv=15、Δm=0.02）：
   - IAS 加速度 40 km/h/s → `dyn_ias = 1555−15−200 = 1340`，固定 1400 → 1340 先触发（`ias-dyn`）

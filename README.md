@@ -363,7 +363,7 @@ MCP 本身**不调用模型、不保存 API Key、不联网**；多模态识别�
 
 ### 告警（原有）
 
-- **超速**：VNE（IAS）与 MNE（Mach）双路**预测告警**：`阈值 = 限速 − 加速度×t − Δ`（t 默认 5 s，Δ 默认 15 km/h / 0.02 Mach），并与固定兜底阈值（绝对 km/h / Mach）**取先触发者**；速度数字变红 + 闪烁 `REDUCE SPEED`。旧 `airframes.json` 的 `overspeedIas/overspeedMach` 即固定兜底阈值。IAS 加速度作为工作台变量 `iasAccel`（m/s²）暴露
+- **超速**：VNE（IAS）与 MNE（Mach）双路**预测告警**：`阈值 = 限速 − 加速度×t − Δ`（t 默认 5 s，Δ 默认 15 km/h / 0.02 Mach），；**1.0.2 起有 VNE/MNE 时不再被全局默认固定兜底 1400/1.80 压低**（仅缺 VNE/MNE 时用全局兜底；该机型显式设置的 `overspeedIas/Mach` 仍参与）；速度数字变红 + 闪烁 `REDUCE SPEED`。旧 `airframes.json` 的 `overspeedIas/overspeedMach` 即固定兜底阈值。IAS 加速度作为工作台变量 `iasAccel`（m/s²）暴露
 - **过载**：见上表 G 值配色
 - **油量**：续航低于 2 分钟变红
 
@@ -376,7 +376,7 @@ MCP 本身**不调用模型、不保存 API Key、不联网**；多模态识别�
 - **地形撞击告警**（独立于 PULL UP，先做给布局1）：地形伴侣沿**当前飞行矢量**（TAS/Vy + 航向）预测未来 20 s、每 0.25 s 的 AGL 曲线；用户设置 `n` 秒内预测触及安全余量 Δ（默认 5 s / 50 m）就告警——不给规避方向。告警阈值还按 **TAS 速度动态加大**：`lead_eff = n + 0.35×max(0, TAS−600)/100`（默认 n=5：900 km/h→6.05 s、1200 km/h→7.1 s、≤600 km/h 不加成），越快的飞机越早告警。效果为官方增量 HUD 布局的**大 Cross（X 形、无圆环、中心高度对齐游戏自带准星（y≈296/720，aim 保持）；**距撞击越近闪越快，TTI≤2 s 直接常亮**）**。开关/数值在地形伴侣的增量 MFD「地形地图」页；`terrain_pool.py mfd --install` 会与地形 MFD 一起按 ID 合并官方 extras-only overlay。详见 [docs/terrain-impact-warning.md](docs/terrain-impact-warning.md)
 - **超速**：速度数字变红 + 左右各一个闪烁红框 `REDUCE SPEED`；**VNE / MNE 预测告警 + 固定兜底**：
   动态阈值 `VNE − IAS 加速度×t − Δv`、`MNE − Mach 加速度×t − Δm`（t 默认 5 s，Δv=15 km/h，Δm=0.02），
-  固定兜底是 `airframes.json` 的 `overspeedIas/overspeedMach`（绝对 km/h / Mach；0 回退全局 `overspeedKmh/overspeedMach`），
+  固定兜底是 `airframes.json` 的 `overspeedIas/overspeedMach`（绝对 km/h / Mach；0 回退全局 `overspeedKmh/overspeedMach`；**仅缺 VNE/MNE 时全局兜底参与，有表值时不再压表**），
   四路任一先到即告警；座舱 8111 `vne` 是 VNE 最高优先级（压过手填/拉取表），MNE 独立不反推
 - **失速**：闪烁 `STALL`（琥珀=预失速，红=失速）。判定优先用**按机型阈值**（`stallAoaByVehicle`），
   其次用座舱迎角指示灯（200 ms 防抖 + 0.85 回差，避免拉杆瞬间误闪），最后用通用阈值；且要求机翼卸载（Ny < 2.5）才告警
@@ -509,7 +509,7 @@ MCP 本身**不调用模型、不保存 API Key、不联网**；多模态识别�
 | `hideOnGround` / `groundHideSpeedKmh` / `groundHideDelayMs` | 地面隐藏 / 判定速度 / 延迟 | true / 5 / 500 |
 | `tapeRadarAltitude` | 高度带优先显示雷达高度（机型支持时） | true |
 | `cursorHoleHalfPx` | 光标洞半径（px，0 = 关闭） | 8 |
-| `overspeedKmh` / `overspeedMach` | **固定兜底**阈值（绝对 km/h / Mach；高于 VNE/MNE 时钳到限速）；与预测阈值取先触发者 | 1400 / 1.80 |
+| `overspeedKmh` / `overspeedMach` | **固定兜底**阈值（绝对 km/h / Mach；**仅缺 VNE/MNE 时生效**；该机型显式设置才与预测阈值取先触发者；高于 VNE/MNE 时钳到限速） | 1400 / 1.80 |
 | `overspeedLookaheadS` / `overspeedMarginKmh` / `overspeedMarginMach` | 预测提前量 t（s）/ IAS 安全余量 Δ（km/h）/ Mach 安全余量 Δ | 5.0 / 15 / 0.02 |
 | `sinkRateMs` | 下降率告警阈值（m/s） | 250 |
 | `pullUpTtiS` | PULL UP 提前量（秒，距撞地时间小于它即告警） | 5.0 |

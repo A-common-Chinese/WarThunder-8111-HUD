@@ -8833,6 +8833,25 @@ public static partial class Program
             EffectiveSettings.VneIasKmh(limCfg, "zzz_none", emptyProfile) == 0
             && EffectiveSettings.VneMach(limCfg, "zzz_none", emptyProfile) == 0);
 
+        // 1.0.2: the global default fixed floor 1400/1.80 must not clamp a real VNE/MNE
+        // (F-15EX was alerting at Mach 2.03 although its table says 1629 km/h / 2.55).
+        var fallbackCfg = new HudConfig();
+        fallbackCfg.PerVehicleOverrides.Clear();
+        Check("vne-fallback: F-15EX table 1629/2.55 ignores the 1400/1.80 global default",
+            Near(EffectiveSettings.OverspeedFallbackIas(fallbackCfg, "f_15ex", emptyProfile, 1629), 0)
+            && Near(EffectiveSettings.OverspeedFallbackMach(fallbackCfg, "f_15ex", emptyProfile, 2.55), 0));
+        Check("vne-fallback: global 1400/1.80 still applies when VNE/MNE are missing",
+            Near(EffectiveSettings.OverspeedFallbackIas(fallbackCfg, "zzz_none", emptyProfile, 0), 1400)
+            && Near(EffectiveSettings.OverspeedFallbackMach(fallbackCfg, "zzz_none", emptyProfile, 0), 1.8));
+        var explicitFixed = new AirframeProfile { OverspeedIas = 1300, OverspeedMach = 1.9 };
+        Check("vne-fallback: explicit per-aircraft fixed thresholds still participate with VNE/MNE",
+            Near(EffectiveSettings.OverspeedFallbackIas(fallbackCfg, "f_15ex", explicitFixed, 1629), 1300)
+            && Near(EffectiveSettings.OverspeedFallbackMach(fallbackCfg, "f_15ex", explicitFixed, 2.55), 1.9));
+        fallbackCfg.PerVehicleOverrides["f_15ex"] = new Dictionary<string, double> { ["row.overspeedMach"] = 2.0 };
+        Check("vne-fallback: per-vehicle row.overspeedMach override participates with MNE",
+            Near(EffectiveSettings.OverspeedFallbackMach(fallbackCfg, "f_15ex", emptyProfile, 2.55), 2.0));
+        fallbackCfg.PerVehicleOverrides.Clear();
+
         // ---- pure trigger math ----
         OverspeedInput In(double ias, double mach, double aIas, double aMach,
             double vne = 1555, double mne = 2.2, double fixedIas = 1400, double fixedMach = 1.8,
@@ -8887,6 +8906,11 @@ public static partial class Program
             dFixedOnly.RawAlert && dFixedOnly.IasFixed && dFixedOnly.MachFixed
             && !dFixedOnly.IasDynamic && !dFixedOnly.MachDynamic
             && dFixedOnly.Rules == "ias-fixed+mach-fixed");
+        var f15Safe = OverspeedWarning.Evaluate(new OverspeedInput(1253, 2.03, 0, 0, 1629, 2.55, 0, 0, 5, 15, 0.02));
+        var f15Hot = OverspeedWarning.Evaluate(new OverspeedInput(1500, 2.54, 0, 0, 1629, 2.55, 0, 0, 5, 15, 0.02));
+        Check("vne-math: F-15EX safe at Mach 2.03; Mach 2.54 triggers Mach-dyn 2.53 (no fixed clamp)",
+            !f15Safe.RawAlert && f15Hot.RawAlert && f15Hot.MachDynamic && !f15Hot.MachFixed
+            && Near(f15Hot.MachDynamicThreshold, 2.53) && f15Hot.Rules == "mach-dyn");
         Check("vne-math: t=0 still keeps VNE-Δ and fixed floor",
             OverspeedWarning.Evaluate(In(1541, 0, 40, 0, t: 0)).IasDynamic
             && Near(OverspeedWarning.Evaluate(In(1541, 0, 40, 0, t: 0)).IasDynamicThreshold, 1540));
