@@ -76,7 +76,8 @@ public static class MfdOfficialLayout
         ["row.tapeRadar"] = new[] { MfdViewContext.Classic, MfdViewContext.Target }, // alt tape radar selection (no FFR radar-alt element)
         ["row.radarAltUnit"] = new[] { MfdViewContext.Classic, MfdViewContext.Target }, // radio-alt input unit (no FFR radar-alt element)
         ["row.configDebug"] = new[] { MfdViewContext.Classic }, // classic bottom-alert debug block
-        ["row.playerName"] = new[] { MfdViewContext.Target },   // layout2 splash name only
+        // row.playerName is global: SPLASH own-kill detection uses it on layout1 (classic) too,
+        // plus flight-recording death detection. It must stay editable on every layout.
     };
 
     private static RowRef R(string page, string label) => new(page, label);
@@ -428,6 +429,15 @@ public static class MfdOfficialLayout
                         item.Views = views.ToArray();
                         changed = true;
                     }
+                }
+        // 1.0.2: 玩家昵称 became global (layout1 SPLASH also uses it). Older docs carried the
+        // layout2-only views gate, which greyed the row on 布局1 as "当前布局未使用"; clear it.
+        foreach (var pg in doc.Pages)
+            foreach (var item in pg.Items)
+                if (item.LabelKey == "row.playerName" && item.Views is not null)
+                {
+                    item.Views = null;
+                    changed = true;
                 }
         // 1.0.2: HUD render gear gained the 自动 (adaptive) choice. Existing documents keep
         // their row, but need the new choices list so the MFD gear switch can cycle to AUTO.
