@@ -137,8 +137,8 @@ public sealed class OverlayWindow : IDisposable
 
     /// <summary>
     /// Internal overlay resolution scale. 4K full-screen premultiplied composition is bandwidth
-    /// bound inside DWM; rendering into a ~2.07 MP target (4K -> exactly 0.50 = 1920x1080, 1440p -> 0.75,
-    /// 1080p -> 1.0) and letting DirectComposition upscale cuts rasterized pixels to 25% at 4K.
+    /// bound inside DWM; currently 4K renders at 0.75 (2880x1620) and DirectComposition upscales
+    /// to 3840x2160 for sharper text; 1440p and below stay native (1.0).
     /// Override for tests with WTHUD_OVERLAY_SCALE=0.5..1.0 (or "full"/"off" to disable).
     /// </summary>
     private static float ResolveRenderScale(int width, int height)
@@ -153,8 +153,9 @@ public sealed class OverlayWindow : IDisposable
                 return Math.Clamp(f, 0.25f, 1.0f);
         }
         long pixels = (long)width * height;
-        if (pixels <= 2_300_000) return 1f; // <= 1080p: native sharpness
-        return Math.Clamp((float)Math.Sqrt(2_073_600.0 / pixels), 0.5f, 1.0f);
+        // User-requested 2026-12-29: render 4K at 0.75 (2880x1620) for sharper HUD; 1440p and
+        // below stay native. WTHUD_OVERLAY_SCALE=0.5/full still overrides for comparison.
+        return pixels >= 7_000_000 ? 0.75f : 1.0f;
     }
 
     /// <summary>
