@@ -27,6 +27,11 @@
   - **池刷新节流**：`TerrainPool.Refresh()` 从每 250ms 扫描 165 张地图改为 5 秒一次（自己转换完成后立即刷新）；目标地图查找失败时**按需刷新（最多 1 秒一次）**，新转换/手动选中的地图最迟约 1 秒内发现，不拖慢 feed/AGL/签名学习。
   - 实测（对局中，本机 4K/HUD 60Hz）：HUD ≈ **0.57 核**，OfflineMap ≈ **0.04 核**（此前约 0.1–0.2 核）；`--impact-selftest` / `--hotkey-selftest` 通过；HUD selftest 1104 PASS；正常 HUD 启动后进入对局自动拉起 companion（日志 `interval=250ms idle=1000ms`）。
 - **编辑器右下角显示版本号（1.0.2）**：`EditorWindow` 底部状态栏右侧新增 `VersionText`（`v1.0.2`，tooltip 带完整 `1.0.2+commit` 构建号），从 `AssemblyInformationalVersion` 动态读取；用来一眼区分 0.7.x 旧蓝界面编辑器与 1.0.x 新工作台（副标题 `引擎工作台`）。编辑器已重新构建并部署到 HUD 同目录（`src\WarThunderHud\bin\Release\net8.0-windows\WtHud.Editor.exe`）。
+- **HELP 文案审计 + 英文补齐（help-desc v71，1.0.2）**：
+  - 用 `WT_HELP_DUMP` 导出实际 help 树条目（52 根条目 + 子页条目）对照 `help-desc-default.json`：原模板只有 203 条、其中 42 条是旧页面/旧行（如 `page.camera`、`row.advancedCustom`、`row.cfg*`、`row.f*` 旧值）——已删除；补充当前 42 页、根菜单/子菜单、新行、地形地图页与 165 个地图条目，共 **455 条**、条条 `zh`+`en`（`missing en = 0`，`unused = 0`，所有当前条目均有中英说明）。
+  - 修正过时文案：`row.sinkRate` 默认 200→**250**；`row.keyBrake` 默认 B→**H**；`row.overspeedIas/Mach` 去掉「高于 VNE/MNE 会被钳制」旧说法（现为独立绝对兜底、不钳制）；`page.display`/`page.keys` 改为当前页面/子菜单结构；`row.formation` 去掉 0.4.36 历史说明；补充 `row.overlayScale`（4 挡渲染）、`row.hudFps`、`row.aoaIndexer`、`row.podView*`、`row.playerName`、`row.terrain.*` 等新条目。
+  - 英文：`ScreenStrings` 增补 43 个 `menu.*` / `page.quick|values|functions|records|terrain` / `row.terrain.*` 标签英译；英文界面 HELP 预览（`mfdpreview ... help 2` + `WT_MFD_SCREEN=en`）整页为英文（标签 + INFO）。
+  - `_version` 69→**71**；现有 `help-desc.json` 自动备份为 `help-desc.json.v69.bak` / `v70.bak` 并升级；`selftest` 1104 PASS。
 - **MFD HELP / 导航手册可读性修复（1.0.2）**：
   - 根因：`HelpPage` 只认 `L10n.Get(item.LabelKey)`，而 1.0 官方树的行键是旧 snake_case（`row.show_hud` / `row.show_fpm`）或 `menu.mfdp.*`（没有 L10n 条目）；`LabelText`（如「显示开关」「HUD 总开关」/ camelCase 翻译）被忽略，导致树里满屏 `row.show_hud`、`menu.mfdp.display.switches` 等原始 key。右侧说明只查 `help-desc.json`（模板没有 `menu.mfdp.*`）→ 全部落到「暂无说明。可在 help-desc.json 中补充。」。
   - 修复：标签优先 L10n，回退 `LabelText`，再试 `row.xxx_yyy → row.xxxYyy` camelCase 翻译，最后去前缀/下划线的可读文本；页面名同样回退 `MenuText/TitleText`。

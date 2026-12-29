@@ -221,6 +221,18 @@ internal sealed class HelpPage : MfdPageBase
         }
 
         _lines = lines;
+        // Diagnostic hook: dump the entries actually shown in the help tree (key, line, description)
+        // for auditing help-desc coverage. WT_HELP_DUMP=<file> + `WtHud.exe mfdpreview out.png help`.
+        var dumpPath = Environment.GetEnvironmentVariable("WT_HELP_DUMP");
+        if (!string.IsNullOrWhiteSpace(dumpPath))
+        {
+            try
+            {
+                System.IO.File.WriteAllLines(dumpPath, _entries.Select(e =>
+                    e.Key + "\t" + lines[e.Line].Trim() + "\t" + e.Fallback.Replace('\n', ' ')));
+            }
+            catch { }
+        }
         return _lines;
     }
 

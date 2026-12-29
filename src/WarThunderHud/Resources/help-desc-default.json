@@ -1,48 +1,12 @@
 {
-  "_version": 69,
-  "_default": {
-    "zh": "暂无说明。可在 help-desc.json 中补充。",
-    "en": "No description yet. Add one in help-desc.json."
-  },
+  "_version": 71,
   "L0": {
-    "zh": "主菜单：用两侧按键选择模块，CONFIRM 进入；PAGE 在本模块内翻页。",
-    "en": "Main menu: pick a module with the side keys, CONFIRM enters it; PAGE flips within a module."
+    "zh": "主菜单：用左右侧键选择模块/页面，CONFIRM 进入；PAGE 翻页；再按 HELP 关闭本手册。",
+    "en": "Main menu: choose a module/page with the side keys; CONFIRM enters; PAGE flips pages; press HELP again to close this manual."
   },
-  "page.display": {
-    "zh": "显示设置：HUD 总开关、视场角、整体偏移、光标洞、俯仰梯、速度矢量，以及座舱 / 机头 / 地面三种自动隐藏条件。编队相关项已移到「编队」页。",
-    "en": "Display: HUD master switch, field of view, layout offset, cursor hole, pitch ladder, flight path marker, and the three auto-hide conditions (cockpit / nose / ground). Formation settings moved to the FORMATION page."
-  },
-  "page.camera": {
-    "zh": "姿态与校准：俯仰零点、坡度方向与耦合、符号源，以及校准动作（俯仰零位 / 坡度翻转 / 纯机体固连 / 状态复位）的触发键。俯仰梯与速度矢量不在这里，在「显示」页。",
-    "en": "Attitude and calibration: pitch zero, bank direction and coupling, symbol source, and the keys for calibration actions (pitch zero / bank flip / body fixed / state reset)."
-  },
-  "page.alerts": {
-    "zh": "告警设置：失速迎角、迎角告警阈值、极速判定方式与阈值、低油量时间、机场/边界告警距离。",
-    "en": "Alerts: stall AoA, AoA warning, overspeed mode and limits, bingo time, airfield and map-edge warning ranges."
-  },
-  "page.keys": {
-    "zh": "按键设置：有状态动作分成「开关键位（按一下切换）」和「长按键位（按住生效、松开恢复）」；支持键盘、鼠标键（MOUSE1 左键 / MOUSE2 右键 / MOUSE3 中键 / MOUSE4-5 侧键）与清空键位。RESET 恢复默认；清空 = 明确不绑定。校准动作的按键在「姿态与校准」页。",
-    "en": "Key bindings: stateful actions have a TOGGLE slot (press to latch) and a HOLD slot (active while held). Keyboard and mouse buttons (MOUSE1 left / MOUSE2 right / MOUSE3 middle / MOUSE4-5 side) are supported; CLEAR explicitly unbinds a slot, RESET restores the default. Calibration keys live on the ATTITUDE page."
-  },
-  "page.panel": {
-    "zh": "面板设置：文本颜色、高亮颜色（各 5 个预设）、拟真按键操作，以及界面语言（外板 / 屏幕 / 告警三处可分别选中英文）。",
-    "en": "Panel: text colour, accent colour (5 presets each), realistic bezel keys, and interface language (panel / screen / alerts chosen separately)."
-  },
-  "page.language": {
-    "zh": "语言设置已并入「面板 / 语言」页。",
-    "en": "Language settings moved into the PANEL page."
-  },
-  "page.diag": {
-    "zh": "诊断信息：各接口状态与延迟、机场数量、配置调试、更新检查与复制诊断文本；调试页还可强制显示全部 HUD 元素。",
-    "en": "Diagnostics: endpoint status and latency, airfield count, config debug, update check and copy report; also includes a force-show-all-HUD-elements debug switch."
-  },
-  "lang.panel": {
-    "zh": "外板语言：机框丝印按键文字使用的语言。",
-    "en": "Bezel language: the silk-screen labels printed on the physical buttons."
-  },
-  "lang.screen": {
-    "zh": "屏幕语言：屏幕里列表、数值与提示文字使用的语言。",
-    "en": "Screen language: every list, value and hint drawn on the MFD screen."
+  "_default": {
+    "zh": "暂无额外说明：请参考左侧条目名称与当前值。",
+    "en": "No extra description yet: see the entry label and current value on the left."
   },
   "lang.alerts": {
     "zh": "告警语言：HUD 上 STALL / PULL UP / 返回战区 等告警文字使用的语言。",
@@ -52,81 +16,341 @@
     "zh": "跟随系统：开启后按 Windows 显示语言自动选择。",
     "en": "Follow system: pick the language from the Windows display language."
   },
+  "lang.panel": {
+    "zh": "外板语言：机框丝印按键文字使用的语言。",
+    "en": "Bezel language: the silk-screen labels printed on the physical buttons."
+  },
   "lang.reset": {
     "zh": "恢复默认语言：外板英文、屏幕中文、告警英文。需要二次确认。",
     "en": "Reset languages: bezel English, screen Chinese, alerts English. Asks for confirmation."
+  },
+  "lang.screen": {
+    "zh": "屏幕语言：屏幕里列表、数值与提示文字使用的语言。",
+    "en": "Screen language: every list, value and hint drawn on the MFD screen."
+  },
+  "menu.mfdp.display.alerts": {
+    "zh": "告警显示：超速、AOA、失速、下降率、近地拉起、低油量、构型状态告警开关。",
+    "en": "Alert display: overspeed, AOA, stall, sink rate, pull-up, bingo and configuration-status alert switches."
+  },
+  "menu.mfdp.display.attitude": {
+    "zh": "姿态元素：FPM 显示、俯仰梯、地平线、坡度盘、W 基准线、机头基准线。",
+    "en": "Attitude elements: FPM, pitch ladder, horizon, bank scale, W reference and nose reference lines."
+  },
+  "menu.mfdp.display.calibration": {
+    "zh": "姿态与校准：俯仰零点、坡度耦合方式与相机随滚转、坡度/俯仰符号、重新自动检测、坡度与矢量修正。",
+    "en": "Attitude & calibration: pitch zero, roll coupling/camera roll, bank/pitch signs, auto re-detect, bank and FPM trim."
+  },
+  "menu.mfdp.display.data": {
+    "zh": "数据元素：数据块、G、马赫、TAS、加速度、升降率读数开关。",
+    "en": "Data elements: data block, G, Mach, TAS, acceleration and vertical-speed readouts."
+  },
+  "menu.mfdp.display.fuel": {
+    "zh": "燃油 · AOA：燃油/续航、AOA 指示、AOA 指示器单位（默认归一 / 度数 / 关闭）。",
+    "en": "Fuel · AOA: fuel/endurance, AOA indication and the AOA indexer unit (default normalized / degrees / off)."
+  },
+  "menu.mfdp.display.fx": {
+    "zh": "显示效果：构型调试块、玩家昵称（击落播报/飞行记录用）、调试：显示全部 HUD 元素。",
+    "en": "Visual effects: config debug block, player nickname (kill splash/flight recording), debug show-all HUD elements."
+  },
+  "menu.mfdp.display.heading": {
+    "zh": "航向 · 速度 · 高度：航向带/环、速度带/环、高度带/环与高度带雷达开关。",
+    "en": "Heading · speed · altitude: heading/speed/altitude tapes or rings and the radar-altitude tape switch."
+  },
+  "menu.mfdp.display.nav": {
+    "zh": "导航与提示：导航信息、边界告警、一次性提示、击落播报、地图 Y 翻转。",
+    "en": "Navigation & cues: nav info, edge warning, one-shot notices, kill splash and map Y flip."
+  },
+  "menu.mfdp.display.panel": {
+    "zh": "面板与语言：文本/高亮颜色、面板缩放、紧凑面板、外板/屏幕/告警语言、跟随系统。",
+    "en": "Panel & language: text/accent colours, panel scale, compact panel, bezel/screen/alert languages and follow-system."
+  },
+  "menu.mfdp.display.params": {
+    "zh": "显示参数：FOV、垂直偏移、俯仰梯偏移、光标洞 X/Y/半径、HUD 刷新率、渲染挡位（原生/自动/平衡/性能）。",
+    "en": "Display parameters: FOV, vertical/ladder offsets, cursor-hole X/Y/radius, HUD refresh rate and render gear (native/auto/balanced/performance)."
+  },
+  "menu.mfdp.display.pod": {
+    "zh": "吊舱 / 导引头 / 视角：吊舱/导引头总开关与数量、导引头开关，以及启用第三人称/座舱/机头视角；直键键位在「按键」页。",
+    "en": "Pod / seeker / views: pod/seeker master, pod count, seeker switch, and which of third-person/cockpit/nose views are available; direct keys live on the Keys page."
+  },
+  "menu.mfdp.display.switches": {
+    "zh": "显示开关：HUD 总开关、座舱/机头/第三人称/地面隐藏，以及地面隐藏速度、延迟与插值平滑。",
+    "en": "Show switches: HUD master, hide in cockpit/nose/third-person/on ground, ground-hide speed, delay and interpolation smoothing."
+  },
+  "menu.mfdp.display.units": {
+    "zh": "单位制：速度、高度/距离、雷达高度（米/英尺）显示单位。",
+    "en": "Units: display units for speed, altitude/distance and radar altitude (m/ft)."
+  },
+  "menu.mfdp.functions.datalink": {
+    "zh": "数据链：使用数据互联、地图判定、对端地址、发送目标、节点 ID、长机节点 ID、当前长机。",
+    "en": "Data link: enable link, map check, peer address, targets, node ID, lead node ID and current lead."
+  },
+  "menu.mfdp.functions.dlcfg": {
+    "zh": "配置传递：广播本机配置、导出到文件、从文件导入。",
+    "en": "Config transfer: broadcast local config, export to file, import from file."
+  },
+  "menu.mfdp.functions.dlinbox": {
+    "zh": "配置收件箱：接收到的配置包列表与加载入口。",
+    "en": "Config inbox: received config packages and load actions."
+  },
+  "menu.mfdp.functions.dlstatus": {
+    "zh": "数据链状态：接口状态、本机角色、链路状态、在线节点、异队过滤、僚机站位、端口、说明。",
+    "en": "Data-link status: interface, role, link state, online nodes, team filter, wingman position, port and notes."
+  },
+  "menu.mfdp.functions.formation": {
+    "zh": "编队辅助：角色、编队辅助开关、只显示编队、队形、完成保持、僚机参数、长机参数、到位门槛。",
+    "en": "Formation assist: role, assist switch, formation-only HUD, shape, hold time, wingman/lead parameters and completion gate."
+  },
+  "menu.mfdp.functions.formation.lead": {
+    "zh": "「长机参数」：按 CONFIRM 进入；左右侧键可直接选中。",
+    "en": "\"menu.mfdp.functions.formation.lead\": press CONFIRM to enter; side keys select it directly."
+  },
+  "menu.mfdp.functions.formation.lead.turn": {
+    "zh": "「转向辅助」：按 CONFIRM 进入；左右侧键可直接选中。",
+    "en": "\"menu.mfdp.functions.formation.lead.turn\": press CONFIRM to enter; side keys select it directly."
+  },
+  "menu.mfdp.functions.formation.shape": {
+    "zh": "「队形」：按 CONFIRM 进入；左右侧键可直接选中。",
+    "en": "\"menu.mfdp.functions.formation.shape\": press CONFIRM to enter; side keys select it directly."
+  },
+  "menu.mfdp.functions.formation.wing": {
+    "zh": "「僚机参数」：按 CONFIRM 进入；左右侧键可直接选中。",
+    "en": "\"menu.mfdp.functions.formation.wing\": press CONFIRM to enter; side keys select it directly."
+  },
+  "menu.mfdp.keys.attitude": {
+    "zh": "姿态·布局·视场角按键：俯仰零位校准、坡度翻转、状态复位、布局上下移 0.5°、视场角 ±1°。",
+    "en": "Attitude/layout/FOV keys: pitch zero, bank flip, state reset, layout ±0.5° and FOV ±1°."
+  },
+  "menu.mfdp.keys.functions": {
+    "zh": "功能按键：视角循环、减速板、保存、光标洞、设置、编队辅助、退出、导引头/吊舱/第三人称直键等。",
+    "en": "Function keys: view cycle, airbrake, save, cursor hole, settings, formation assist, exit, seeker/pod/third-person direct keys and more."
+  },
+  "menu.mfdp.keys.panel": {
+    "zh": "面板按键：拟真按键操作（开启后屏幕行不响应鼠标，只用实体按键/方向键）。",
+    "en": "Panel keys: key-only operation (screen rows ignore the mouse; physical keys/arrows only)."
+  },
+  "menu.mfdp.keys.state": {
+    "zh": "状态按键（开关/长按）：显示 HUD、瞄准布局、战术地图、记分板的开关键位与长按键位。",
+    "en": "State keys (toggle/hold): toggle and hold bindings for Show HUD, aiming layout, tactical map and scoreboard."
+  },
+  "menu.mfdp.keys.tools": {
+    "zh": "键位工具：从战雷导出的 controls .blk 导入对应游戏按键。",
+    "en": "Key tools: import matching game bindings from a War Thunder controls .blk export."
+  },
+  "menu.mfdp.records.diag": {
+    "zh": "诊断：/state、/indicators、/map_obj、/map_info 接口状态、版本、失速/俯仰记忆、重复热键。",
+    "en": "Diagnostics: /state, /indicators, /map_obj, /map_info status, version, stall/pitch memory and hotkey conflicts."
+  },
+  "menu.mfdp.records.settings": {
+    "zh": "记录设置：是否记录飞行数据、记录保留条数。",
+    "en": "Record settings: whether to record flight data and how many records to keep."
+  },
+  "menu.mfdp.values.alerts": {
+    "zh": "告警阈值：失速迎角、友军防空显示距离、迎角告警、固定兜底 Mach/IAS、预测提前 t、IAS/Mach 安全余量。",
+    "en": "Alert thresholds: stall AoA, friendly SPAA range, AoA warning, fixed Mach/IAS fallbacks, predictive lead t, IAS/Mach margins."
+  },
+  "menu.mfdp.values.endurance": {
+    "zh": "续航：燃油续航计算的系数。",
+    "en": "Endurance: factor used for the fuel endurance estimate."
+  },
+  "menu.page.airframe": {
+    "zh": "机型：按机型维护限速、失速迎角、俯仰符号等参数。",
+    "en": "Aircraft: per-aircraft limits, stall AoA, pitch sign and related parameters."
+  },
+  "menu.page.flightlog": {
+    "zh": "飞行记录：记录飞行数据、查看/导出飞行日志。",
+    "en": "Flight log: record flight data, view/export flight logs."
+  },
+  "menu.page.snapshots": {
+    "zh": "快照：保存/恢复当前 HUD 配置快照。",
+    "en": "Snapshots: save/restore HUD configuration snapshots."
+  },
+  "mfdp.display.alerts": {
+    "zh": "「告警显示」设置页：用左右侧键选择对应行；CONFIRM 进入/切换；HELP 打开本手册。",
+    "en": "\"Alerts\" settings page: select a row with the side keys; CONFIRM enters/toggles; HELP opens this manual."
+  },
+  "mfdp.display.attitude": {
+    "zh": "「姿态元素」设置页：用左右侧键选择对应行；CONFIRM 进入/切换；HELP 打开本手册。",
+    "en": "\"Attitude elements\" settings page: select a row with the side keys; CONFIRM enters/toggles; HELP opens this manual."
+  },
+  "mfdp.display.calibration": {
+    "zh": "「姿态与校准」设置页：用左右侧键选择对应行；CONFIRM 进入/切换；HELP 打开本手册。",
+    "en": "\"Attitude & calibration\" settings page: select a row with the side keys; CONFIRM enters/toggles; HELP opens this manual."
+  },
+  "mfdp.display.data": {
+    "zh": "「数据元素」设置页：用左右侧键选择对应行；CONFIRM 进入/切换；HELP 打开本手册。",
+    "en": "\"Data elements\" settings page: select a row with the side keys; CONFIRM enters/toggles; HELP opens this manual."
+  },
+  "mfdp.display.fuel": {
+    "zh": "「燃油 · AOA」设置页：用左右侧键选择对应行；CONFIRM 进入/切换；HELP 打开本手册。",
+    "en": "\"Fuel · AOA\" settings page: select a row with the side keys; CONFIRM enters/toggles; HELP opens this manual."
+  },
+  "mfdp.display.fx": {
+    "zh": "「显示效果」设置页：用左右侧键选择对应行；CONFIRM 进入/切换；HELP 打开本手册。",
+    "en": "\"Visual effects\" settings page: select a row with the side keys; CONFIRM enters/toggles; HELP opens this manual."
+  },
+  "mfdp.display.heading": {
+    "zh": "「航向 · 速度 · 高度」设置页：用左右侧键选择对应行；CONFIRM 进入/切换；HELP 打开本手册。",
+    "en": "\"Heading · speed · altitude\" settings page: select a row with the side keys; CONFIRM enters/toggles; HELP opens this manual."
+  },
+  "mfdp.display.nav": {
+    "zh": "「导航与提示」设置页：用左右侧键选择对应行；CONFIRM 进入/切换；HELP 打开本手册。",
+    "en": "\"Navigation & cues\" settings page: select a row with the side keys; CONFIRM enters/toggles; HELP opens this manual."
+  },
+  "mfdp.display.panel": {
+    "zh": "「面板与语言」设置页：用左右侧键选择对应行；CONFIRM 进入/切换；HELP 打开本手册。",
+    "en": "\"Panel & language\" settings page: select a row with the side keys; CONFIRM enters/toggles; HELP opens this manual."
+  },
+  "mfdp.display.params": {
+    "zh": "「显示参数」设置页：用左右侧键选择对应行；CONFIRM 进入/切换；HELP 打开本手册。",
+    "en": "\"Display parameters\" settings page: select a row with the side keys; CONFIRM enters/toggles; HELP opens this manual."
+  },
+  "mfdp.display.pod": {
+    "zh": "「吊舱 / 导引头 / 视角」设置页：用左右侧键选择对应行；CONFIRM 进入/切换；HELP 打开本手册。",
+    "en": "\"Pod / seeker / views\" settings page: select a row with the side keys; CONFIRM enters/toggles; HELP opens this manual."
+  },
+  "mfdp.display.switches": {
+    "zh": "「显示开关」设置页：用左右侧键选择对应行；CONFIRM 进入/切换；HELP 打开本手册。",
+    "en": "\"Show switches\" settings page: select a row with the side keys; CONFIRM enters/toggles; HELP opens this manual."
+  },
+  "mfdp.display.units": {
+    "zh": "「单位制」设置页：用左右侧键选择对应行；CONFIRM 进入/切换；HELP 打开本手册。",
+    "en": "\"Units\" settings page: select a row with the side keys; CONFIRM enters/toggles; HELP opens this manual."
+  },
+  "mfdp.functions.datalink": {
+    "zh": "「数据链」设置页：用左右侧键选择对应行；CONFIRM 进入/切换；HELP 打开本手册。",
+    "en": "\"Data link\" settings page: select a row with the side keys; CONFIRM enters/toggles; HELP opens this manual."
+  },
+  "mfdp.functions.dlcfg": {
+    "zh": "「配置传递」设置页：用左右侧键选择对应行；CONFIRM 进入/切换；HELP 打开本手册。",
+    "en": "\"Config transfer\" settings page: select a row with the side keys; CONFIRM enters/toggles; HELP opens this manual."
+  },
+  "mfdp.functions.dlstatus": {
+    "zh": "「数据链状态」设置页：用左右侧键选择对应行；CONFIRM 进入/切换；HELP 打开本手册。",
+    "en": "\"Data-link status\" settings page: select a row with the side keys; CONFIRM enters/toggles; HELP opens this manual."
+  },
+  "mfdp.functions.formation": {
+    "zh": "「编队辅助」设置页：用左右侧键选择对应行；CONFIRM 进入/切换；HELP 打开本手册。",
+    "en": "\"Formation assist\" settings page: select a row with the side keys; CONFIRM enters/toggles; HELP opens this manual."
+  },
+  "mfdp.functions.formation.lead": {
+    "zh": "「长机参数」设置页：用左右侧键选择对应行；CONFIRM 进入/切换；HELP 打开本手册。",
+    "en": "\"Lead parameters\" settings page: select a row with the side keys; CONFIRM enters/toggles; HELP opens this manual."
+  },
+  "mfdp.functions.formation.lead.turn": {
+    "zh": "「转向辅助」设置页：用左右侧键选择对应行；CONFIRM 进入/切换；HELP 打开本手册。",
+    "en": "\"Turn assist\" settings page: select a row with the side keys; CONFIRM enters/toggles; HELP opens this manual."
+  },
+  "mfdp.functions.formation.shape": {
+    "zh": "「队形」设置页：用左右侧键选择对应行；CONFIRM 进入/切换；HELP 打开本手册。",
+    "en": "\"Formation shape\" settings page: select a row with the side keys; CONFIRM enters/toggles; HELP opens this manual."
+  },
+  "mfdp.functions.formation.wing": {
+    "zh": "「僚机参数」设置页：用左右侧键选择对应行；CONFIRM 进入/切换；HELP 打开本手册。",
+    "en": "\"Wingman parameters\" settings page: select a row with the side keys; CONFIRM enters/toggles; HELP opens this manual."
+  },
+  "mfdp.keys.attitude": {
+    "zh": "「姿态 · 布局 · 视场角按键」设置页：用左右侧键选择对应行；CONFIRM 进入/切换；HELP 打开本手册。",
+    "en": "\"Attitude · layout · FOV keys\" settings page: select a row with the side keys; CONFIRM enters/toggles; HELP opens this manual."
+  },
+  "mfdp.keys.functions": {
+    "zh": "「功能按键」设置页：用左右侧键选择对应行；CONFIRM 进入/切换；HELP 打开本手册。",
+    "en": "\"Function keys\" settings page: select a row with the side keys; CONFIRM enters/toggles; HELP opens this manual."
+  },
+  "mfdp.keys.panel": {
+    "zh": "「面板按键」设置页：用左右侧键选择对应行；CONFIRM 进入/切换；HELP 打开本手册。",
+    "en": "\"Panel keys\" settings page: select a row with the side keys; CONFIRM enters/toggles; HELP opens this manual."
+  },
+  "mfdp.keys.state": {
+    "zh": "「状态按键（开关 / 长按）」设置页：用左右侧键选择对应行；CONFIRM 进入/切换；HELP 打开本手册。",
+    "en": "\"State keys (toggle/hold)\" settings page: select a row with the side keys; CONFIRM enters/toggles; HELP opens this manual."
+  },
+  "mfdp.keys.tools": {
+    "zh": "「键位工具」设置页：用左右侧键选择对应行；CONFIRM 进入/切换；HELP 打开本手册。",
+    "en": "\"Key tools\" settings page: select a row with the side keys; CONFIRM enters/toggles; HELP opens this manual."
+  },
+  "mfdp.records.diag": {
+    "zh": "「诊断」设置页：用左右侧键选择对应行；CONFIRM 进入/切换；HELP 打开本手册。",
+    "en": "\"Diagnostics\" settings page: select a row with the side keys; CONFIRM enters/toggles; HELP opens this manual."
+  },
+  "mfdp.records.settings": {
+    "zh": "「记录设置」设置页：用左右侧键选择对应行；CONFIRM 进入/切换；HELP 打开本手册。",
+    "en": "\"Record settings\" settings page: select a row with the side keys; CONFIRM enters/toggles; HELP opens this manual."
+  },
+  "mfdp.values.alerts": {
+    "zh": "「告警阈值」设置页：用左右侧键选择对应行；CONFIRM 进入/切换；HELP 打开本手册。",
+    "en": "\"Alert thresholds\" settings page: select a row with the side keys; CONFIRM enters/toggles; HELP opens this manual."
+  },
+  "mfdp.values.endurance": {
+    "zh": "「续航」设置页：用左右侧键选择对应行；CONFIRM 进入/切换；HELP 打开本手册。",
+    "en": "\"Endurance\" settings page: select a row with the side keys; CONFIRM enters/toggles; HELP opens this manual."
+  },
+  "page.airframe": {
+    "zh": "机型：每架飞机一套覆盖值。标了「按机型」的参数（失速迎角等）在这里选中机型后改的只对它生效；没有覆盖的机型仍用全局值。",
+    "en": "Airframes: one set of overrides per aircraft. Parameters marked per-airframe (stall AoA and friends) are stored against the selected type; anything without an override keeps using the global value."
+  },
+  "page.cfgInbox": {
+    "zh": "配置来源列表：每行是一台发过配置的机器，右侧是节点号（带 ? 说明队标没法校验）。进去才看得到会改什么。",
+    "en": "Senders that broadcast a config. The right column is the node id; a ? means the anchor could not be verified."
+  },
+  "page.display": {
+    "zh": "显示：包含显示开关、姿态元素、航向/速度/高度、燃油·AOA、数据元素、导航与提示、告警显示、吊舱/导引头/视角、单位制、姿态与校准、显示参数、显示效果、面板与语言等子页。",
+    "en": "Display: submenus for show switches, attitude elements, heading/speed/altitude, fuel/AOA, data elements, navigation/cues, alerts, pod/seeker/views, units, attitude calibration, display parameters, visual effects and panel/language."
+  },
+  "page.flightlog": {
+    "zh": "记录：分析 HUD 自己录的飞行记录。列表列出 exe 同目录 recordings/ 下的 .jsonl（按修改时间倒序），UP/DOWN 选择、CONFIRM 调 FlightLog.exe 分析。图表页左侧折线图、右侧统计卡，UP/DOWN 换架次、左右（PAGE）换主题：速度 / 高度 / 比能量 Es / 能量变化率 dEs/dt / Vy / 迎角与过载 / 姿态。竖线标出死亡与复活事件；BACK 回列表。不做手动时间范围：平均值直接用 FlightLog 自动去噪（排除死亡前 10 秒样本，且只在死亡前 30 秒窗口内按 MAD 判尖峰）后的 avg_*。",
+    "en": "Recordings: analyses the HUD's own flight logs. The list shows .jsonl files in recordings/ next to the exe (newest first). UP/DOWN selects, CONFIRM runs FlightLog.exe. The chart page is a line chart on the left and a stats card on the right; UP/DOWN switches flight, LEFT/RIGHT (PAGE) switches theme: speed / altitude / specific energy Es / energy rate dEs/dt / Vy / AoA and load / attitude. Vertical lines mark death and spawn events; BACK returns to the list. There is no manual time range: averages come from FlightLog's auto-filtered avg_* (samples in the last 10 s before death are dropped, and MAD spike rejection only runs inside the 30 s window before death)."
+  },
+  "page.functions": {
+    "zh": "功能：编队辅助、数据链、数据链状态、配置传递、配置收件箱。",
+    "en": "Functions: formation assist, data link, link status, config transfer and config inbox."
+  },
+  "page.keys": {
+    "zh": "按键：状态按键（开关/长按）、功能按键、姿态·布局·视场角按键、键位工具、面板按键。支持键盘/鼠标键与清空；RESET 恢复默认，清空=不绑定。",
+    "en": "Keys: state keys (toggle/hold), function keys, attitude/layout/FOV keys, key tools and panel keys. Keyboard and mouse buttons are supported; clear = explicitly unbound; RESET restores defaults."
+  },
+  "page.quick": {
+    "zh": "快捷：常用开关与读数的集中页（HUD 总开关、FOV、失速迎角、高度带雷达、/state 状态等）。",
+    "en": "Quick: frequently used toggles and readouts (HUD master, FOV, stall AoA, radar-alt tape, /state status and more)."
+  },
+  "page.records": {
+    "zh": "记录：快照、飞行记录、机型、记录设置、诊断。",
+    "en": "Records: snapshots, flight log, aircraft, record settings and diagnostics."
+  },
+  "page.snapshots": {
+    "zh": "回归快照：把当前配置存成一条带名字的记录，用来对比改动前后。选中一条按 CONFIRM 进入二次确认再恢复；列表由页面自己绘制，不走普通的两列设置布局。",
+    "en": "Snapshots: saves the current config as a named record so changes can be compared before and after. Select one and CONFIRM to restore, with a second confirmation. The list is drawn by the page itself, not the usual two-column layout."
+  },
+  "page.terrain": {
+    "zh": "地形地图：选择离线地形图、恢复自动识别，以及地形撞击告警的开关、提前量与安全余量。需要 OfflineMap 伴侣与已转换的地形图。",
+    "en": "Terrain map: choose a cached offline terrain map, restore auto-detection, and set the terrain-impact alert switch, lead time and clearance. Requires the OfflineMap companion and converted terrain maps."
+  },
+  "page.terrain.select": {
+    "zh": "「选择地图」设置页：用左右侧键选择对应行；CONFIRM 进入/切换；HELP 打开本手册。",
+    "en": "\"Select map\" settings page: select a row with the side keys; CONFIRM enters/toggles; HELP opens this manual."
+  },
+  "page.values": {
+    "zh": "数值：告警阈值与续航系数等数值参数。",
+    "en": "Values: numeric parameters such as alert thresholds and endurance factor."
   },
   "row.accentColor": {
     "zh": "高亮颜色：选中行、数值、发光条与按键描边使用的颜色。",
     "en": "Accent colour: selected rows, values, glow strips and button outlines."
   },
-  "row.mfdScale": {
-    "zh": "面板缩放：相对自动尺寸的档位，只能调小（100% 就是自动 = 铺满工作区 92%，再大会顶出屏幕）。100/90/80/70/60 五档，换屏或换分辨率后自动值会重算、档位跟着走。想要「更大」不靠这个：把 4K 底图换进去，高分辨率屏上会自动从 1.0 倍铺到 1.8 倍，而且清晰。改完关闭面板重开生效。",
-    "en": "Panel scale: a step relative to the automatic size, shrink only (100% is auto = 92% of the work area; anything larger runs off screen). Steps 100/90/80/70/60. The automatic size is recomputed per screen, and this step follows it. To get bigger, use the 4K bezel instead: on a high-DPI screen it fills 1.8x the design width and stays sharp. Takes effect the next time the panel is opened."
+  "row.afAlert": {
+    "zh": "机场告警距离：距敌方机场小于该距离时 AF! 闪烁。",
+    "en": "Airfield alert range: below this distance to an enemy airfield AF! blinks."
   },
-  "row.inkColor": {
-    "zh": "文本颜色：屏幕正文（行名、提示、普通数值）使用的颜色。",
-    "en": "Text colour: normal screen text (row names, hints, plain values)."
+  "row.aoaIndexer": {
+    "zh": "AOA 指示器单位：默认（0–1 归一）/ 度数 / 关闭；按机型生效。选「度数」时直接对应 /state 的 AoA, deg。",
+    "en": "AOA indexer unit: Normalized 0–1 / Degrees / Off, per aircraft. Degrees maps directly to /state AoA, deg."
   },
-  "row.realisticKeys": {
-    "zh": "拟真按键操作：开启后屏幕行不响应鼠标，只能用两侧实体按键与方向键。",
-    "en": "Key-only mode: screen rows ignore the mouse; only the physical keys and arrow keys work."
+  "row.aoaWarn": {
+    "zh": "迎角告警：AOA 超过该角度时变色提示。",
+    "en": "AoA warning: highlight the AoA readout above this angle."
   },
-  "row.showHud": {
-    "zh": "显示 HUD：叠加层总开关，关闭后仍运行但不再绘制。",
-    "en": "Show HUD: master switch for the overlay; it keeps running but draws nothing when off."
-  },
-  "row.formation": {
-    "zh": "编队辅助：打开后开始显示编队引导（引导圈、速度条、油门条）。它只管引导，不改界面 —— 想只留精简 HUD 用下面那行「只显示编队」。（0.4.36 起拆开：以前开辅助会顺手把整个 HUD 变成极简，选个角色就把界面换了。）",
-    "en": "Formation assist: turns on the guidance (ring, speed bar, throttle bar). It only controls guidance, not the layout - use MINIMAL HUD below for that. Split apart in 0.4.36: it used to switch the whole layout at the same time, so picking a role silently changed the HUD."
-  },
-  "row.fov": {
-    "zh": "FOV 视场角：垂直视场角，用于把角度换算成像素。",
-    "en": "Field of view: vertical FoV used to convert degrees into screen pixels."
-  },
-  "row.yoff": {
-    "zh": "垂直偏移：整个 HUD 上下移动的度数，用来对齐视角。",
-    "en": "Vertical offset: moves the whole HUD up or down to match your view."
-  },
-  "row.pitchzero": {
-    "zh": "俯仰零点：校准 HUD 俯仰线与真实地平线重合。",
-    "en": "Pitch zero: calibrates the HUD pitch line onto the real horizon."
-  },
-  "row.hole": {
-    "zh": "光标洞半径：屏幕中心透明圆孔半径，越小越不遮挡飞行矢量（默认 8 px）。",
-    "en": "Cursor hole radius: transparent circle at screen centre; smaller hides less of the FPM; default 8 px."
-  },
-  "row.tapeRadar": {
-    "zh": "雷达高度带：机型支持时高度带优先显示雷达高度。",
-    "en": "Radar altitude tape: prefer radar altitude on aircraft that provide it."
-  },
-  "row.layoutTune": {
-    "zh": "布局微调：单独调每个仪表块（速度带/高度带/航向带/数据块/导航/构型提示/编队块）的上下偏移、水平偏移和字号。偏移单位是度（向上为正），字号是无量纲倍数，默认全 0 / 1.0 = 和以前一样。俯仰梯、地平线、速度矢量、坡度尺不在这里 —— 它们要和真地平线对齐，给了缩放入口就会被调坏。★ 位置偏移只在普通模式生效：按 Z 进瞄准布局时平滑归零，块回到瞄准布局默认位置（避免和瞄准外推叠加飘出屏幕）；字号缩放两种模式都生效。第一行可进入高级自定义。",
-    "en": "Layout tuning: move and scale each instrument block independently (speed/altitude/heading tapes, data block, nav line, transit hints, formation block). Offsets are in degrees (positive = up), font is a dimensionless multiple; defaults 0 / 1.0 leave everything as before. The pitch ladder, horizon, flight marker and bank scale are NOT here - they must align with the real horizon, so scaling them would break the reading. Position offsets apply only in the normal view: entering the aiming layout (Z) fades them to zero so the blocks return to the aiming layout's default position. Font scaling applies in both views. The first row opens Advanced Customization."
-  },
-  "page.layout": {
-    "zh": "布局微调：各仪表块的偏移与字号。",
-    "en": "Layout: offset and font size per instrument block."
-  },
-  "row.ladder": {
-    "zh": "俯仰梯：显示/隐藏俯仰刻度梯与地平线。",
-    "en": "Pitch ladder: show or hide the pitch ladder and horizon line."
-  },
-  "row.ladderOffset": {
-    "zh": "俯仰梯偏移：把俯仰梯、地平线、机头基准线一起上下平移（向上为正，±8°）。只平移不缩放，机头基准线对准的刻度仍是当前俯仰，读数不错；代价是平飞时 0° 线与真实地平线错开这个量。会叠加在瞄准布局（按 Z）的自动下压上。",
-    "en": "Ladder offset: shifts the pitch ladder, horizon line and nose reference together up/down (positive = up, +/-8 deg). Translation only - the reading stays correct because the nose reference still points at the true pitch; the cost is that in level flight the 0-deg line sits this far off the real horizon. Adds to the aiming layout's automatic drop (Z)."
-  },
-  "row.fpm": {
-    "zh": "飞行矢量：显示飞行轨迹标记（FPM）。",
-    "en": "Flight path marker: show the aircraft velocity vector symbol."
-  },
-  "row.extrapolate": {
-    "zh": "数据外推：在低频接口上做预测插值，画面更顺滑。",
-    "en": "Extrapolation: predict between the low-rate API samples for smoother motion."
-  },
-  "row.rollCouple": {
-    "zh": "坡度耦合：补偿第三人称相机随坡度产生的旋转。",
-    "en": "Bank coupling: compensates the third-person camera's roll as the aircraft banks."
+  "row.apiHealth": {
+    "zh": "8111 本地服务的健康度，只在飞行中判断。「正常」= 仪表和地图对象都有。「未就绪·请重启游戏」= 游戏启动时 8111 只起来一半：/state 有数据，但 /indicators 和 /map_obj.json 同时返回空，此时姿态会全部变成估算、编队也没有自机坐标，只有重启客户端能恢复（端口是通的，所以从外面看不出错）。「本机型无仪表」= 地图正常但没有航空电子数据，2.59 的部分新机型如此，属正常。「无地图对象」= 姿态正常但看不到友机位置。「不在对局」= 机库或主菜单，这一行不判断。",
+    "en": "Health of the local 8111 service, judged in flight only. OK = instruments and map objects both present. HALF-READY / restart the game = the service came up only halfway: /state answers but /indicators and /map_obj.json both return empty, so attitude falls back to estimation and formation guidance has no own-ship position; only restarting the client clears it (the port answers, so nothing looks broken from outside). No indicators = map is fine but the airframe exposes no avionics data, normal for some 2.59 aircraft. No map objects = attitude is fine but friendly positions are missing. Not in battle = hangar or menu, not judged."
   },
   "row.bankSign": {
     "zh": "坡度方向：翻转坡度指针左右方向。",
@@ -136,281 +360,57 @@
     "zh": "坡度微调：修正坡度读数固定偏差。",
     "en": "Bank trim: correct a constant bank offset."
   },
-  "row.fpmTrim": {
-    "zh": "飞行矢量纵向偏移：微调 FPM 垂直位置。",
-    "en": "FPM vertical trim: nudge the flight path marker up or down."
-  },
-  "row.pitchSign": {
-    "zh": "俯仰符号：原生俯仰数据正负方向，可手动强制。",
-    "en": "Pitch sign: force the sign of the native pitch data when auto-detection fails."
-  },
-  "row.speedUnit": {
-    "zh": "速度单位：km/h 或节。只影响显示与输入（速度带、目标速度、加减速量、面板数值行），内部的判定、阈值和数据链永远用 km/h。",
-    "en": "Speed unit: km/h or knots. Display and input only - every threshold, filter and data-link packet stays in km/h internally."
-  },
-  "row.lengthUnit": {
-    "zh": "高度与距离单位：米/公里 或 英尺/海里。只影响显示与输入（高度带、距离、垂直速度、面板数值行）。1 海里以内用英尺，以上用海里 —— 和真实座舱的习惯一致。",
-    "en": "Altitude and distance unit: metres/km or feet/NM. Display and input only. Below 1 NM it shows feet, above it NM - same convention as a real cockpit."
-  },
-  "row.hideCockpit": {
-    "zh": "座舱隐藏：进入座舱视角时自动隐藏 HUD（默认开启）。",
-    "en": "Hide in cockpit: hide the HUD in the cockpit view; default on."
-  },
-  "row.hideNose": {
-    "zh": "机头视角隐藏：在机头/瞄准视角隐藏 HUD。",
-    "en": "Hide in nose view: hide the HUD in the nose/gunsight view."
-  },
-  "row.hideGround": {
-    "zh": "地面隐藏：停在地面时隐藏姿态类符号。",
-    "en": "Hide on ground: hide attitude symbols while parked."
-  },
-  "row.groundSpeed": {
-    "zh": "地面判定速度：低于该地速视为在地面。",
-    "en": "Ground speed threshold: below this ground speed the aircraft counts as parked."
-  },
-  "row.groundDelay": {
-    "zh": "地面隐藏延迟：达到速度后延迟多久显示。",
-    "en": "Ground hide delay: wait this long after gaining speed before showing."
-  },
-  "row.mapFlip": {
-    "zh": "地图 Y 轴翻转：纠正地图坐标系方向。",
-    "en": "Map Y flip: correct the map coordinate orientation."
-  },
-  "row.edgeMargin": {
-    "zh": "边界告警范围：距地图边缘多近开始闪烁 RETURN。",
-    "en": "Edge warning range: how close to the map edge RETURN starts blinking."
-  },
-  "row.stallAoa": {
-    "zh": "失速迎角：本机型临界迎角，超过触发 STALL。",
-    "en": "Stall AoA: critical angle for this aircraft; exceeding it triggers STALL."
-  },
-  "row.stallMem": {
-    "zh": "失速记忆：已记录的每机型临界迎角数量。",
-    "en": "Stall memory: number of per-aircraft calibrated stall angles stored."
-  },
-  "row.aoaWarn": {
-    "zh": "迎角告警：AOA 超过该角度时变色提示。",
-    "en": "AoA warning: highlight the AoA readout above this angle."
-  },
   "row.bingo": {
     "zh": "低油量时间：剩余续航低于该秒数时显示 BINGO。默认 60。",
     "en": "Bingo time: remaining endurance below this value raises BINGO. Default 60."
   },
-  "row.endurance": {
-    "zh": "续航标定：把估算续航对齐游戏读数。",
-    "en": "Endurance scale: align the estimated endurance with the in-game readout."
+  "row.cfgBroadcast": {
+    "zh": "把本机编队配置广播出去（连发 3 包，端口 48018）。对方不用先开数据链也能收到，这就是「新装机上线就能飞」的入口。队标不符的包会被对方丢掉。",
+    "en": "Broadcasts this aircraft's formation config (three packets on port 48018). The peer receives it even with the data link off, which is the point. Packets from the other team are dropped by the receiver."
   },
-  "row.afAlert": {
-    "zh": "机场告警距离：距敌方机场小于该距离时 AF! 闪烁。",
-    "en": "Airfield alert range: below this distance to an enemy airfield AF! blinks."
+  "row.cfgExport": {
+    "zh": "把编队配置存成 .wtcfg 文件，发给队友或留档。文件里不带机场锚点 —— 换局换图之后必然对不上。",
+    "en": "Saves the formation config as a .wtcfg for a teammate or for reference. No airfield anchor is written: it would never match after a different match or map."
   },
-  "row.overspeedMode": {
-    "zh": "超速判定方式：按 IAS 或按 Mach。",
-    "en": "Overspeed basis: use IAS or Mach."
-  },
-  "row.overspeedIas": {
-    "zh": "固定兜底 IAS 阈值（绝对 km/h）。预测告警之外的安全网：IAS 达到该值就告警；若高于该机 VNE 会被钳到 VNE。旧 airframes.json 的 overspeedIas 即此值。",
-    "en": "Fixed absolute IAS fallback threshold (km/h). Independent safety net alongside the predictive VNE trigger; clamped to VNE when higher. Legacy airframes.json overspeedIas means this."
-  },
-  "row.overspeedMach": {
-    "zh": "固定兜底 Mach 阈值（绝对 Mach）。预测告警之外的安全网：Mach 达到该值就告警；若高于该机 MNE 会被钳到 MNE。旧 airframes.json 的 overspeedMach 即此值。",
-    "en": "Fixed absolute Mach fallback threshold. Independent safety net alongside the predictive MNE trigger; clamped to MNE when higher. Legacy airframes.json overspeedMach means this."
-  },
-  "row.overspeedLookahead": {
-    "zh": "预测告警提前量 t（秒，默认 5）。阈值 = VNE − IAS 加速度×t − Δ；t=0 时退化为 VNE−Δ。",
-    "en": "Predictive lookahead t in seconds (default 5). Threshold = VNE - IAS acceleration*t - Δ; t=0 degenerates to VNE-Δ."
-  },
-  "row.overspeedMarginIas": {
-    "zh": "IAS 安全余量 Δ（km/h，默认 15）：预测阈值再减去该余量，与固定兜底 IAS 阈值取先触发者。",
-    "en": "IAS safety margin Δ (km/h, default 15): subtracted from VNE in the predictive threshold; earliest of it and the fixed IAS fallback fires."
-  },
-  "row.overspeedMarginMach": {
-    "zh": "Mach 安全余量 Δ（默认 0.02）：预测阈值再减去该余量，与固定兜底 Mach 阈值取先触发者。",
-    "en": "Mach safety margin Δ (default 0.02): subtracted from MNE in the predictive threshold; earliest of it and the fixed Mach fallback fires."
-  },
-  "row.pitchMem": {
-    "zh": "俯仰记忆：已记录的每机型俯仰符号数量。",
-    "en": "Pitch memory: number of per-aircraft pitch signs stored."
-  },
-  "row.keyShow": {
-    "zh": "显示 HUD · 开关键位：按一下切换显示/隐藏（默认 F10）。",
-    "en": "Show HUD · toggle: press once to toggle visibility (default F10)."
-  },
-  "row.keyView": {
-    "zh": "视角循环计数按键（默认 V）。",
-    "en": "View-cycle counter key (default V)."
-  },
-  "row.keyZoom": {
-    "zh": "瞄准布局 · 开关键位：按一下锁存/取消瞄准布局（默认 Z）。",
-    "en": "Aiming layout · toggle: press once to latch/cancel the aiming layout (default Z)."
-  },
-  "row.keyMap": {
-    "zh": "战术地图 · 长按键位：按住显示地图并隐藏 HUD，松开恢复（默认 M）。",
-    "en": "Tactical map · hold: hold to hide the HUD for the map (default M)."
-  },
-  "row.keyScore": {
-    "zh": "记分板 · 开关键位：按一下切换记分板隐藏（默认 TAB）。",
-    "en": "Scoreboard · toggle: press once to toggle the scoreboard hide (default TAB)."
-  },
-  "row.keyBrake": {
-    "zh": "减速板指示键（默认 B）。",
-    "en": "Airbrake indication key (default B)."
-  },
-  "row.keySave": {
-    "zh": "保存配置键（默认 CTRL+F12）。",
-    "en": "Save configuration key (default CTRL+F12)."
-  },
-  "row.keyHole": {
-    "zh": "光标洞尺寸循环键（默认 CTRL+ALT+H）。",
-    "en": "Cursor hole size cycle key (default CTRL+ALT+H)."
-  },
-  "row.keySettings": {
-    "zh": "打开设置面板的键（默认 F1）。",
-    "en": "Open this panel key (default F1)."
-  },
-  "row.keyExit": {
-    "zh": "退出程序键（默认 F11，连按两次）。",
-    "en": "Exit the program key (default F11, press twice)."
-  },
-  "row.source": {
-    "zh": "数据来源：原生姿态或合成姿态的当前判定。",
-    "en": "Data source: whether native or synthesised attitude is in use."
-  },
-  "row.configDebug": {
-    "zh": "配置调试：显示配置来源与热键状态。",
-    "en": "Config debug: show the config source and hotkey state on screen."
-  },
-  "row.dupKeys": {
-    "zh": "重复键位检查：列出被多个功能占用的按键。",
-    "en": "Duplicate keys: list keys claimed by more than one function."
-  },
-  "row.copyDiag": {
-    "zh": "复制诊断信息：把诊断内容复制到剪贴板。",
-    "en": "Copy diagnostics: copy the current report to the clipboard."
-  },
-  "row.diagState": {
-    "zh": "接口 /state：飞行状态数据的延迟与有效性。",
-    "en": "Endpoint /state: latency and validity of the flight state feed."
-  },
-  "row.diagInd": {
-    "zh": "接口 /indicators：航向、姿态、弹药等数据状态。",
-    "en": "Endpoint /indicators: heading, native attitude and ammo availability."
-  },
-  "row.diagMap": {
-    "zh": "接口 /map_obj：字节数与机场数量，排查机场指示消失。",
-    "en": "Endpoint /map_obj: payload bytes and airfield count."
-  },
-  "row.diagInfo": {
-    "zh": "接口 /map_info：地图基本信息是否可用。",
-    "en": "Endpoint /map_info: whether the map metadata is available."
-  },
-  "row.update": {
-    "zh": "更新状态：检查结果显示在这里。",
-    "en": "Update status: the result of the last check."
+  "row.cfgImport": {
+    "zh": "从 .wtcfg 读入编队配置。挑文件这个动作本身就是确认，直接写进草稿 —— 仍然要按 SAVE 才落盘。",
+    "en": "Reads a .wtcfg. Picking the file is the confirmation, so it goes into the draft - SAVE still writes it out."
   },
   "row.checkUpdate": {
     "zh": "检查更新：查询 GitHub 最新版本，只提示不下载。",
     "en": "Check for updates: read the latest GitHub release version; nothing is downloaded."
   },
-  "row.version": {
-    "zh": "当前程序版本号。",
-    "en": "Current program version."
+  "row.configDebug": {
+    "zh": "构型调试块：在 HUD 底部显示构型/告警调试信息（仅布局1）。",
+    "en": "Config debug block: show configuration/alert debug lines at the bottom of the HUD (layout1 only)."
   },
-  "row.formationOmni": {
-    "zh": "全向跟随（仅长机模式）：关 = 按锁存的航向直飞，偏离就提示转回；开 = 不锁航向，你可以任意方向机动，僚机按你的实时航向跟随。测试版建议打开 —— 这样长机想往哪转都行，不用先「转回设定航向」。",
-    "en": "Omni follow (lead only): off = hold the latched heading and get a turn-back call when drifting; on = no heading lock, maneuver freely and the wingman follows your live heading. Recommended on for the test build."
+  "row.copyDiag": {
+    "zh": "复制诊断信息：把诊断内容复制到剪贴板。",
+    "en": "Copy diagnostics: copy the current report to the clipboard."
   },
-  "row.leadIcon": {
-    "zh": "长机机型（图标类别）：★ 只在数据链没生效（未启用或一个节点都收不到）时才用得上；数据链收到节点后改由位置配对认长机，这一项自动不参与。僚机默认认「离我最近的友军」当长机，战场上多一架友军就会被带偏。填上长机的图标类别（例如 Fighter / Bomber / Assault）就只认这一类。★ 这是类别不是具体机型 —— 两架都填 Fighter 区分不了，请让长机换个大类。留空则回到「最近友军」。",
-    "en": "Lead icon (category): only used when the data link is not working (off, or no node heard yet); once nodes arrive, position matching decides the lead and this field is ignored. The wingman takes the nearest friendly as its lead by default, so one extra friendly in the area pulls the guidance away. Fill in the lead's icon category (Fighter / Bomber / Assault) to only accept that class. This is a category, not an exact type - two Fighters cannot be told apart; have the lead fly a different class. Blank falls back to nearest-friendly."
+  "row.dataLinkDesc": {
+    "zh": "数据链关掉时的退化行为：只剩平面数据——方位和水平距离仍然准，但没有高度差，编队圈的上下分区会一直空着。",
+    "en": "What happens with the link off: planar data only - bearing and horizontal range stay accurate, but there is no height difference, so the vertical sectors of the formation scope stay empty."
   },
-  "row.leadMach": {
-    "zh": "长机马赫：目标马赫数（默认 0.70）。偏差超过 0.02 马赫时提示加速/减速。用马赫而不是空速，是因为它不随高度变化；实际比较时按当前音速换算成真空速。",
-    "en": "Lead Mach: target Mach number (default 0.70). A deviation beyond 0.02 triggers a power call. Mach is used instead of airspeed because it does not vary with altitude; the comparison converts it to true airspeed using the current speed of sound."
+  "row.dataLinkId": {
+    "zh": "本机节点 ID，首次启用时随机生成并一直沿用。两端靠它区分彼此；显示「-」表示还没生成（把上面的开关打开就会写进去）。两台机器撞同一个 ID 概率极低，真撞了日志里会提示。",
+    "en": "This machine's node id, generated on first use and kept. It is how the two ends tell each other apart; \"-\" means it has not been assigned yet (turning the switch on writes one). A collision is very unlikely and would be logged."
+  },
+  "row.dataLinkLeadId": {
+    "zh": "手动指定长机：填对方的节点 ID，0 = 自动。★ 本机「长机模式」开着时这一项被强制忽略并显示 0 —— 自己就是长机，再认一个长机会让僚机端看到两个自称长机的节点。自动顺序是「手填 ID → 唯一自称长机的节点 → 场上只有一个节点 → 最近活跃」。三方以上编队、或两台都开了长机模式时自动会分不清，这一行就是强制手段。★ 填了就必须真能收到这个 ID，否则僚机侧会一直显示认不出长机——这是有意的，宁可明说，也不拿别人的高度顶替。",
+    "en": "Manual lead selection: the peer's node id, 0 = automatic. Ignored (and shown as 0) while LEAD MODE is on this machine - you are the lead, and naming another one makes wingmen see two nodes claiming lead. Auto order is: configured id -> the only node claiming lead -> the only node present -> most recently active. With three or more aircraft, or when both ends run lead mode, auto cannot decide and this row is the override. It must actually be heard, or the wingman keeps saying it cannot identify the lead - deliberately, rather than substituting someone else's altitude."
+  },
+  "row.dataLinkLeadState": {
+    "zh": "僚机现在跟的是谁：节点号 · 怎么认出来的（手填 / 角色 / 唯一节点 / 最近）· 多久前的一包。「无」= 数据链没开或还没收到任何节点。",
+    "en": "Who the wing is following: node id, how it was picked (by id, by role, only node, most recent) and the age of the last packet. NONE means the link is off or nothing has arrived yet."
+  },
+  "row.dataLinkNodes": {
+    "zh": "在线节点一览，格式 `#节点ID 角色 高度 包龄`：角色 L = 自称长机、W = 自称僚机、? = 老版本没发角色。包龄是「最后一包到现在」的毫秒数，一直往上涨说明那个节点在丢包或已经掉线。联调时这一行比状态行更有用。",
+    "en": "Online nodes as `#id role altitude age`. Role: L = claims lead, W = claims wing, ? = old version without the role field. Age is time since that node's last packet; a rising number means it is losing packets or gone. More useful than the status line when testing a tunnel."
   },
   "row.dataLinkOn": {
     "zh": "使用数据互联：打开后与同网段另一位玩家交换气压高度（UDP 广播 4 Hz，只传高度不传位置）。关掉就只用平面数据。Windows 防火墙首次可能弹窗，需要放行。",
     "en": "Use data link: exchanges barometric altitude with another player on the same subnet (UDP broadcast at 4 Hz, altitude only, no positions). Off means planar data only. Windows Firewall may prompt once."
-  },
-  "page.datalink": {
-    "zh": "数据链连接：开关、对端地址、发送目标、节点 ID，最后一行「链路状态」同时是实时读数和入口 —— 不改地址也能看到通没通，按确认进去看节点、角色、接口健康。关掉就回到只看平面数据的旧逻辑：有方位和水平距离，没有高度差。★ 编队要开数据链，但这一页管的是「连接」，编队参数在「编队」模块里。",
-    "en": "Data-link connection: switch, peer address, targets, node id, and a LINK STATUS row that doubles as a live readout and an entry - see whether it is connected without leaving the page, press confirm for nodes, role and API health. Off falls back to planar data only: bearing and horizontal range, no height difference. Formation needs the link, but this page owns the connection; formation parameters live under FORMATION."
-  },
-  "page.dataLinkStatus": {
-    "zh": "链路状态的完整一页：接口健康、本机角色、链路状态、在线节点、僚机站位、端口、说明。和数据链连接页里的「链路状态」是同一份内容，从诊断页也能进来 —— 排查 8111 半初始化时不用先跳回数据链。全部只读，改不了任何东西。",
-    "en": "The full link-status page: API health, own role, link state, online nodes, wing positions, port, notes. Same content as the LINK STATUS row on the connection page, and reachable from DIAG as well - useful when chasing a half-started 8111 without jumping back to the data-link module. Read-only throughout."
-  },
-  "row.wingSide": {
-    "zh": "侧位（只读）：由侧距正负号自动判定 —— 负 = 左僚机，0 = 尾随，正 = 右僚机。",
-    "en": "Side (read-only): derived from the signed lateral offset - negative = left, 0 = trail, positive = right."
-  },
-  "row.formationWarnG": {
-    "zh": "转弯告警阈值：长机转弯的横向过载超过这个 G 值，僚机的引导上方就显示「转弯过急」，表示队形跟不住了。默认 1.5 G（600 km/h 下约 5.1°/s）。实测：1.0 G 内外圈偏差 5–15 m（几乎完美），1.5 G 偏差 21–50 m（刚开始偏），2.0 G 内圈偏差 144 m（断崖）。调小 = 更早提醒，调大 = 更晚。",
-    "en": "Turn warning threshold: when the lead's lateral load exceeds this G, the wingman sees TURN TOO TIGHT above the guidance, meaning the formation can no longer be held. Default 1.5 G (~5.1 deg/s at 600 km/h). Measured: 1.0 G keeps 5-15 m error, 1.5 G 21-50 m, 2.0 G the inner wing falls off to 144 m. Lower = earlier warning."
-  },
-  "row.fKp": {
-    "zh": "外环比例：距离误差换算成「期望接近率」。默认 0.04。调大追得急、容易冲过头；调小追得慢、汇合更稳。改之前先确认不是在追一个十几公里外的 AI。",
-    "en": "Outer loop gain: distance error to desired closing rate. Default 0.04. Higher closes faster but overshoots; lower is gentler."
-  },
-  "row.fKpNear": {
-    "zh": "近距比例：进入「远近融合距离」后，增益从外环比例渐变成这个值。默认 0.20。调大刹车更早、末段更稳；调小末段更软。",
-    "en": "Near gain used past the blend distance. Default 0.20. Higher brakes earlier and steadies the last few hundred metres."
-  },
-  "row.fKi": {
-    "zh": "积分项，单位是千分之一：显示 6 表示 0.006。默认 6。作用是把稳态误差磨掉，给大了会来回振荡，一般不要超过 15。",
-    "en": "Integral term in thousandths: 6 means 0.006. Default 6. Removes steady-state error; much above 15 it oscillates."
-  },
-  "row.fKv": {
-    "zh": "接近率增益：实际接近率与期望接近率之差换算成油门。默认 1.0。调大油门反应更猛。",
-    "en": "Closing-rate gain: difference between wanted and actual closing rate becomes throttle. Default 1.0."
-  },
-  "row.fBlendM": {
-    "zh": "远近融合距离：距离误差超过它时用外环比例，接近后渐变到近距比例。默认 800 m。",
-    "en": "Blend distance: above it the outer gain applies, below it fades to the near gain. Default 800 m."
-  },
-  "row.fTau": {
-    "zh": "油门指令的低通时间常数。默认 1.2 s。调大更平滑但更迟钝；小于 0.5 会让油门数字跳。",
-    "en": "Low-pass time constant for throttle guidance. Default 1.2 s. Larger is smoother but slower; below 0.5 the number jitters."
-  },
-  "row.fLeadFeed": {
-    "zh": "转弯提前量总开关：打开后机头指向长机的未来位置。侧位僚机不受影响（站位点本身已含转弯预测）。",
-    "en": "Lead turn feed: points the nose at where the lead will be. Side slots are unaffected - their station already rotates with the lead."
-  },
-  "row.fLeadMin": {
-    "zh": "提前量起作用的转向率门槛。默认 1.5 °/s。低于它不叠加，免得平飞时指针乱动。",
-    "en": "Turn-rate threshold before lead feed kicks in. Default 1.5 deg/s, so straight flight stays quiet."
-  },
-  "row.fLeadMax": {
-    "zh": "提前量上限。默认 45°。防止低速大转向率时把机头指到侧面。",
-    "en": "Lead angle cap. Default 45 deg, stops the nose being pointed sideways at low speed and high turn rate."
-  },
-  "row.fMaxRatio": {
-    "zh": "速度前馈上限（相对长机真空速）。默认 1.30。试过 1.60：15°/s 外圈变好，但 10°/s 内圈从 +71 翻成 −77，未采纳。",
-    "en": "Speed feed upper bound relative to the lead's TAS. Default 1.30. 1.60 was tried: better outer at 15 deg/s but the inner slot flipped +71 to -77."
-  },
-  "row.fMinRatio": {
-    "zh": "速度前馈下限。默认 0.80。试过 0.50：10°/s 内圈减过头，未采纳。",
-    "en": "Speed feed lower bound. Default 0.80. 0.50 was tried and over-braked the inner slot at 10 deg/s."
-  },
-  "row.fWingOffset": {
-    "zh": "横向偏移（米）。默认 150：左僚机 −150、右僚机 +150；侧位选「尾随」时乘 0，这一项不起作用。与后距一起决定斜距 √(横偏²+后距²)。",
-    "en": "Lateral offset in metres. Default 150 (left -150, right +150). With SIDE set to TRAIL it is multiplied by zero and has no effect. Together with the back distance it gives the slant range sqrt(lateral^2 + back^2)."
-  },
-  "row.fStationBack": {
-    "zh": "侧位僚机的纵向后距。默认 400 m，它是斜距的另一半（见「侧位横偏」）。下限 200 m：再近的话 4 Hz 链路的滞后就超过完成门槛（看上面「判定余量」那行），那个距离本来也是目视编队更稳。",
-    "en": "Longitudinal distance for the side slots. Default 400 m; it is the other half of the slant range. The minimum is 200 m: any closer and the 4 Hz link lag exceeds the completion band (see MARGIN above) - at that range visual formation is steadier anyway."
-  },
-  "row.fDoneHold": {
-    "zh": "进入门槛需要持续多久才算完成。默认 2 s。防止只是掠过站位就报完成（长机会据此开始机动）。",
-    "en": "How long the band must be held before declaring the formation set. Default 2 s, so a fly-through does not trigger it."
-  },
-  "row.fSteadyDeg": {
-    "zh": "保持阶段的转向死区：偏差小于它就显示「已对准」，指针不再动。默认 5°（400 m 上约 35 m 横向）。调大更安静但会漏掉小偏差。",
-    "en": "Turn deadband while holding. Under it the cue reads aligned and stays still. Default 5 deg (about 35 m at 400 m)."
-  },
-  "row.fSteadyKmh": {
-    "zh": "保持阶段的速度死区：Δv 小于它就显示「保持」。默认 20 km/h。调大更安静，但真正的速度漂移会更晚被发现。",
-    "en": "Speed deadband while holding. Under it the cue reads hold. Default 20 km/h; larger is quieter but hides slow drift longer."
   },
   "row.dataLinkPeer": {
     "zh": "对端地址。留空 = 广播，只能同一局域网；填 ip:port 走单播，跨网段 / VPN / 组网软件必须填。多个用逗号分隔，改完立即生效不用重启。★ 收到的节点会被自动加进发送目标（谁发给我就回给谁），所以长机不必把每个僚机地址都填一遍。★ 广播地址 255.255.255.255 出不了路由器。★ 支持 IPv6：写成 [2001:db8::1]:48017，裸地址也可以（端口取默认）；链路是双栈的，同一个端口同时收 v4 和 v6。★ 地址格式不对的项会被跳过，看下一行「发送目标」确认实际发了几个。",
@@ -420,157 +420,141 @@
     "zh": "实际生效的发送目标。broadcast = 广播；n target(s) = n 个单播目标；出现 bad 说明有地址格式不对（要 ip:port），那几项已被跳过。这一行读的是链路当前状态，不是配置里的文本。",
     "en": "Targets actually in use. broadcast = broadcast; n target(s) = n unicast peers; bad means some entries were malformed (want ip:port) and were skipped. This reflects the live link, not the text in the field above."
   },
-  "row.holeX": {
-    "zh": "光标洞中心相对屏幕中心的横向偏移（像素）。光标洞是 HUD 上挖掉的一块透明方形，把这一处的点击让给游戏——平时整块覆盖层都是穿透的，只有这里要显式让开，否则点不到座舱里的开关。正 = 向右。换了分辨率或窗口位置要重调。",
-    "en": "Horizontal offset of the cursor hole from the screen centre, in pixels. The hole is a transparent square cut out of the overlay so clicks land in the game instead of being eaten. Positive moves it right. Re-tune after changing resolution or window placement."
-  },
-  "row.holeY": {
-    "zh": "光标洞中心相对屏幕中心的纵向偏移（像素）。正 = 向下。和「光标洞 X」一起定位，配合 Ctrl+Alt+H 循环改大小。",
-    "en": "Vertical offset of the cursor hole from the screen centre, in pixels. Positive moves it down. Used together with CURSOR HOLE X; Ctrl+Alt+H cycles the size."
-  },
-  "row.splashEnabled": {
-    "zh": "击落播报：游戏报出「某甲 (机型) 击落了 某乙」时在屏幕上提示一行。配合下面的「玩家昵称」判断是不是自己击落的；昵称留空就只当旁观信息显示，不区分归属。",
-    "en": "Kill feed: shows a line when the game reports \"A (type) shot down B\". The nickname below decides whether the kill is yours; leave it empty and every kill is shown without ownership."
-  },
-  "row.playerName": {
-    "zh": "你的游戏内昵称：用来从击落播报里认出自己（击落播报/SPLASH），也用于飞行记录里的死亡事件识别。中文昵称、中文联队标签（^雄鹰^张三）、昵称里带括号（张三(老阳)）都能正确匹配，标签会先剥掉再比。留空 = 不判定归属，飞行记录的死亡回退到 valid 判断。",
-    "en": "Your in-game nickname: recognises your own kills in the feed (SPLASH) and your own death for flight recording. Chinese names, Chinese squad tags (^X^Name) and brackets inside the name all match - tags are stripped before comparing. Empty = no ownership check; flight-recording death falls back to valid."
-  },
-  "row.rollCoupleMode": {
-    "zh": "坡度耦合三选一：开 = HUD 跟着座舱一起滚（1:1）；关 = 不跟着滚，第三人称视角用；自动 = 当前实现里等同「开」。★ 坡度滚反了要用下面的「坡度方向翻转」改符号，改这一项没用。",
-    "en": "Roll coupling: ON rotates the HUD with the cockpit (1:1); OFF keeps it level, for third-person; AUTO currently behaves as ON. If the roll goes the wrong way use BANK FLIP - this row will not fix it."
-  },
-  "row.keyPitchZero": {
-    "zh": "俯仰零位校准键。平飞时按一下，把当前俯仰记成零点，之后俯仰梯对着真实地平线读 0。默认 F7。改完按 SAVE 才写进配置。",
-    "en": "Pitch zero key. Fly level, press once, and the current pitch becomes zero so the ladder reads 0 against the real horizon. Default F7; press SAVE to persist."
-  },
-  "row.keyBankFlip": {
-    "zh": "坡度方向翻转键。HUD 的坡度方向和真实相反时按它翻符号，按一次翻一次（正负互换）。默认 F8。",
-    "en": "Bank flip key. Inverts the bank sign when the HUD rolls the wrong way; each press flips it again. Default F8."
-  },
-  "row.keyBodyFixed": {
-    "zh": "纯机体固连 · 开关键位：按一下锁存/取消纯机体固连（默认 F9）。",
-    "en": "Body-fixed · toggle: press once to latch/cancel body-fixed HUD (default F9)."
-  },
-  "row.keyReset": {
-    "zh": "状态复位键：清掉运行时的临时状态（视角、地图、计分板这类开关状态），不动任何配置项。默认 F5。",
-    "en": "State reset: clears runtime state (view / map / scoreboard toggles) back to initial. Touches no configuration. Default F5."
-  },
-  "row.spaaRange": {
-    "zh": "友军防空（SPAA）在导航块里的显示距离上限，单位 km。0 = 不显示。默认 60。调大能看到更远的友军防空，但也更容易把无关目标塞进视野。",
-    "en": "How far friendly SPAA is shown in the nav block, in km. 0 hides them. Default 60 - larger reaches further but clutters the view."
-  },
-  "row.pullUp": {
-    "zh": "PULL UP 告警的提前量（秒）：按当前下降率和离地高度算，还有几秒撞地就报警。默认 5 s，可调 1.5–10。调大更早报（低空机动时会频繁响），调小更晚、更安静。",
-    "en": "PULL UP lead time in seconds: the alert fires when time-to-impact at the current sink rate drops below it. Default 5 s, range 1.5-10. Larger warns earlier and chatters during low-level manoeuvring."
-  },
-  "row.sinkRate": {
-    "zh": "下降率告警阈值（m/s），下降率超过它就报。默认 200。只影响告警，不改任何飞控行为。",
-    "en": "Sink rate alert threshold in m/s; fires when the descent rate exceeds it. Default 200. Alerting only - nothing is flown differently."
-  },
-  "row.keyHoldHide": {
-    "zh": "显示 HUD · 长按键位：按住临时隐藏、松开恢复（默认 U）。",
-    "en": "Show HUD · hold: hold to hide temporarily, release to restore (default U)."
-  },
-  "row.importWt": {
-    "zh": "从战雷导出的 controls .blk 导入与游戏动作对应的键：减速板主/直升机、计分板·开关键位、导引头/吊舱/第三人称视角、人在回路主/直升机。只导入这些游戏按键——显示 HUD、长按瞄准、地图、纯机体固连、布局与视场角等 HUD 专有键不从 .blk 导入（文件里有 ID_HIDE_HUD 等也不动）。支持 keyboardKey + mouseButton：0/1/2 → MOUSE1/2/3，5/6 → MOUSE4/5（3/4 是鼠标滚轮，无法导入）；Ctrl/Alt/Shift 修饰会保留（如 Ctrl+中键 → CTRL+MOUSE3、Alt+左键 → ALT+MOUSE1）。导入结果走按键冲突检测（长按瞄准 MOUSE2、长按隐藏 U 等槽位也参与），冲突的会跳过并在页脚列出。页脚：「已导入」= 按 SAVE 保存；「无需修改」= 已是该值（重复导入不会出错）；「仅鼠标滚轮/手柄」= 没有可导入的键盘/鼠标主键；「键位冲突」= 已被其它动作占用；「0 个动作」= 文件选错。",
-    "en": "Imports the game-action bindings from a War Thunder controls .blk: airbrake main/heli, scoreboard toggle, seeker/pod/third-person views, man-loop main/heli. Only these game keys are imported — HUD-only keys such as show HUD, hold-aim, map, body-fixed, layout and FOV are never taken from the .blk (ID_HIDE_HUD etc. are ignored). Both keyboardKey and mouseButton are read: 0/1/2 -> MOUSE1/2/3, 5/6 -> MOUSE4/5 (3/4 are the wheel and cannot be imported); Ctrl/Alt/Shift modifiers are kept (e.g. Ctrl+middle -> CTRL+MOUSE3, Alt+left -> ALT+MOUSE1). Imported values run through the key conflict check (AimHold=MOUSE2, HoldHide=U and other slots included); conflicts are skipped and listed. Footer: IMPORTED = press SAVE; NO CHANGE NEEDED = already matched; MOUSE WHEEL/HOTAS ONLY = no importable main key; KEY CONFLICT = already used by another action; 0 ACTIONS PARSED = wrong file."
-  },
-  "page.formationTune": {
-    "zh": "编队（通用）：两边都要用的都在这一页 —— 辅助开关、长机模式、队形、完成/掉队判定，外加三个入口：「僚机参数」放识别、站位、增益、油门与提前量；「长机参数」放航向、马赫、转向辅助；「数据链」放连接与状态。★ 长机模式是决定你是哪一边的开关，所以它留在通用页，不藏进角色页。",
-    "en": "Formation (shared): what both sides need - assist switch, lead mode, formation shape, done/drop gates - plus three entries: WINGMAN for identification, station keeping, gains, throttle and lead-turn terms; LEAD for heading, Mach and turn assist; DATA LINK for connection and status. LEAD MODE stays here on purpose: it decides which side you are, so hiding it inside a role page would make it hard to find."
-  },
-  "page.formationWing": {
-    "zh": "僚机参数（三级）：认长机（机型只在数据链失效时用、手填节点 ID）、站位判定（容差、保持死区）、垂直引导（门槛、升降率上限、远距例外）、跟随增益（Kp/KpNear/Ki/Kv/融合距离/低通）、转弯提前量与速度前馈上下限、长机转弯告警阈值。★ 这些是僚机独有的，长机页里没有；改之前先看每行的 HELP，都有实测依据。★ 数据链能收到长机时，水平引导直接按它自报的坐标算，不再依赖地图里的友机列表；但如果连自机坐标都拿不到（8111 半初始化、不在对局），只保留垂直引导并显示「无自机坐标」，不会拿上一帧的方位凑数。",
-    "en": "Wingman (third level): finding the lead (type only when the link is down, manual node id), station gates (tolerance, hold deadbands), vertical guidance (gate, climb cap, far-range exception), follow gains (Kp/KpNear/Ki/Kv/blend/tau), turn-ahead terms and speed feedforward limits, and the lead-turn warning threshold. Wingman-only - the lead page has none of these. Check each row's HELP before changing anything."
-  },
-  "page.formationLead": {
-    "zh": "长机参数（三级）：锁定航向、全向跟随、设定马赫、转向辅助（目标 G / 容差 / 按键 / 广播），最后一行是僚机自报的站位汇总 —— 谁掉队、掉多少（HUD 上按槽位列成表）。「编队完整」要求所有报到的僚机都在位，少一架没报到也不算完整。★ 长机不跑跟随环，所以这一页没有任何增益；那些都在僚机页里。",
-    "en": "Lead (third level): locked heading, omni follow, set Mach, turn assist (target G / tolerance / key / broadcast), and a live line of wingmen's self-reported stations - who is behind and by how much. The lead runs no follow loop, so there are no gains here; they belong to the wingman page."
-  },
-  "row.leadHeading": {
-    "zh": "长机锁定航向（度）：长机按它飞，僚机据此算前置。填 -1 = 不锁死，进入编队时把当时的航向锁存下来。打开「全向跟随」后这一项不起作用。",
-    "en": "Heading the lead holds, in degrees. -1 latches the heading that was current when the formation was engaged. Ignored while OMNI FOLLOW is on."
-  },
-  "row.dataLinkId": {
-    "zh": "本机节点 ID，首次启用时随机生成并一直沿用。两端靠它区分彼此；显示「-」表示还没生成（把上面的开关打开就会写进去）。两台机器撞同一个 ID 概率极低，真撞了日志里会提示。",
-    "en": "This machine's node id, generated on first use and kept. It is how the two ends tell each other apart; \"-\" means it has not been assigned yet (turning the switch on writes one). A collision is very unlikely and would be logged."
+  "row.dataLinkPort": {
+    "zh": "UDP 端口 48017，固定不可改。两端的防火墙都要放行它；同时开两个 HUD 会抢这个端口，后开的那个绑不上、一个包都收不到。",
+    "en": "UDP port 48017, fixed. Both ends must allow it through the firewall; a second HUD instance fights for it, and the later one binds nothing so it receives nothing."
   },
   "row.dataLinkRole": {
     "zh": "本机在编队里的角色，由「长机模式」推导：开着 = 长机，关着 = 僚机。这个值会写进每一包报文的第 10 段，僚机端靠它认出谁是长机（不用再猜「最近活跃的那个」）。两台都开长机模式属于配置错误，对方会看到两个 role=1 并标「歧义」。",
     "en": "This machine's role in the formation, derived from LEAD MODE: on = lead, off = wing. The value rides in the 10th field of every packet so wingmen can identify the lead instead of guessing \"the most recently active node\". Two machines both in lead mode is a misconfiguration: the receiver sees two role=1 nodes and flags it as ambiguous."
   },
-  "row.fMapOnly": {
-    "zh": "地图判定（数据链页，默认开）：数据链认出了长机、但地图上没有这架友机时，不提供水平引导，提示「长机不在图上」。\n★★ 在全真模式对局关掉此开关后果自负 ★★\n报文只有 4 Hz（1000 km/h 时滞后 70 m），读数偏了、队形散了，与本软件无关。\n判定按米比：横向 120 m / 纵向 180 m 起，随距离放宽；200 m 内直接算看得见（图标可能因重叠而不画），判到后锁存 0.8 s 防闪。",
-    "en": "Map check (data-link page, on by default): when the link identifies a lead the map does not show, no lateral guidance is provided and the HUD says LEAD NOT ON MAP. **Turning this off during a simulator battle is at your own risk.** The report is only 4 Hz (70 m stale at 1000 km/h): if the readout drifts or the formation falls apart, that is not this software's doing. Matching is in metres - 120 m lateral / 180 m along, widening with range - and anything within 200 m counts as visible (icons can overlap). A hit is latched for 0.8 s so the hint cannot flicker."
-  },
-  "row.dataLinkLeadId": {
-    "zh": "手动指定长机：填对方的节点 ID，0 = 自动。★ 本机「长机模式」开着时这一项被强制忽略并显示 0 —— 自己就是长机，再认一个长机会让僚机端看到两个自称长机的节点。自动顺序是「手填 ID → 唯一自称长机的节点 → 场上只有一个节点 → 最近活跃」。三方以上编队、或两台都开了长机模式时自动会分不清，这一行就是强制手段。★ 填了就必须真能收到这个 ID，否则僚机侧会一直显示认不出长机——这是有意的，宁可明说，也不拿别人的高度顶替。",
-    "en": "Manual lead selection: the peer's node id, 0 = automatic. Ignored (and shown as 0) while LEAD MODE is on this machine - you are the lead, and naming another one makes wingmen see two nodes claiming lead. Auto order is: configured id -> the only node claiming lead -> the only node present -> most recently active. With three or more aircraft, or when both ends run lead mode, auto cannot decide and this row is the override. It must actually be heard, or the wingman keeps saying it cannot identify the lead - deliberately, rather than substituting someone else's altitude."
-  },
-  "row.apiHealth": {
-    "zh": "8111 本地服务的健康度，只在飞行中判断。「正常」= 仪表和地图对象都有。「未就绪·请重启游戏」= 游戏启动时 8111 只起来一半：/state 有数据，但 /indicators 和 /map_obj.json 同时返回空，此时姿态会全部变成估算、编队也没有自机坐标，只有重启客户端能恢复（端口是通的，所以从外面看不出错）。「本机型无仪表」= 地图正常但没有航空电子数据，2.59 的部分新机型如此，属正常。「无地图对象」= 姿态正常但看不到友机位置。「不在对局」= 机库或主菜单，这一行不判断。",
-    "en": "Health of the local 8111 service, judged in flight only. OK = instruments and map objects both present. HALF-READY / restart the game = the service came up only halfway: /state answers but /indicators and /map_obj.json both return empty, so attitude falls back to estimation and formation guidance has no own-ship position; only restarting the client clears it (the port answers, so nothing looks broken from outside). No indicators = map is fine but the airframe exposes no avionics data, normal for some 2.59 aircraft. No map objects = attitude is fine but friendly positions are missing. Not in battle = hangar or menu, not judged."
-  },
-  "row.fWingMenu": {
-    "zh": "僚机参数入口：识别长机、站位判定、跟随增益、油门与转弯提前量。摘要显示当前槽位和站位容差 —— 不进去也能核对你和队友是不是选了同一个槽位。",
-    "en": "Wingman entry: lead identification, station gates, follow gains, throttle and turn-ahead terms. The summary shows your slot and alignment tolerance, so you can check you and your wingman are not on the same slot without opening the page."
-  },
-  "row.fLeadMenu": {
-    "zh": "长机参数入口：锁定航向、全向跟随、设定马赫、转向辅助。摘要显示目标马赫；没设过就是「未设马赫」。",
-    "en": "Lead entry: locked heading, omni follow, set Mach, turn assist. The summary shows the target Mach, or NO MACH when none is set."
-  },
-  "row.dlConnMenu": {
-    "zh": "数据链入口：跳到连接页改开关和地址。摘要只显示开/关，实时的链路状态在数据链页里那一行。",
-    "en": "Data-link entry: jumps to the connection page for the switch and addresses. The summary only shows on/off; live link state is on the data-link page."
-  },
-  "row.dlStatusMenu": {
-    "zh": "链路状态：在数据链页里它是「实时读数 + 入口」—— 右边就是当前状态（off / no partner / linked #ID），按确认进去看接口健康、本机角色、在线节点、僚机站位、端口。诊断页顶部也有同一个入口，排查 8111 时不用绕回数据链。",
-    "en": "Link status: on the data-link page this row is both a live readout and an entry - the value on the right is the current state (off / no partner / linked #ID); press confirm for API health, own role, online nodes, wing positions and port. The same entry sits at the top of DIAG, so a half-started 8111 can be chased without detouring."
-  },
-  "row.dataLinkWings": {
-    "zh": "每架僚机自报的站位：`W1 ok` = 在槽位上，`W2 掉队 480m` = 比槽位远了 480 m，`W3 冲出 320m` = 冲到了槽位前面，`偏离站位` = 距离差不多但方位不对。★ 判定在僚机那一端做（只有它知道自己的槽位），长机只负责显示，所以两边不会各说各话。长机 HUD 上是一张逐架的表（`W1 到位` / `W2 掉队 480m` / `W3 偏离站位`），最多四行；这一行是落地复盘用的。老版本僚机不发这一段，显示 `-`。",
-    "en": "Each wingman's self-reported station: `W1 ok` on station, `W2 behind 480m` 480 m further out than the slot, `W3 ahead 320m` past the slot, `off station` right range but wrong bearing. The judgement happens on the wingman (only it knows its slot); the lead just displays it, so the two ends cannot disagree. On the lead HUD the same data becomes a per-wing table (`W1 on station`, `W2 behind 480m`, `W3 off station`), up to four rows; this row is for the debrief. Older wingmen do not send this field and show `-`."
+  "row.dataLinkState": {
+    "zh": "链路当前状态。off = 没启用；no partner = 已启用但没收到别人（查端口、防火墙、对端地址）；linked #ID (by role) = 已认出长机，括号里是识别依据：by id 手填、by role 对方自称长机、solo 场上只有一个、ambiguous 有歧义（带 ! 号）。linked xN · #ID 表示同时有多个节点。这一行读的是运行中的链路，不是上面的配置文本。",
+    "en": "Live link state. off = disabled; no partner = enabled but nothing heard (check port, firewall, peer address); linked = one node; linked xN = several. Reads the running link, not the config text above."
   },
   "row.dataLinkTeam": {
     "zh": "异队过滤：因为**机场队标不符**被丢掉的包数，以及最后一次丢弃距今几秒。每架飞机在报文里报出「离自己最近的机场坐标 + 在我眼里它是不是友军」；收到时拿本机地图上同一座机场的颜色一比，颜色相反就是另一队，整包丢弃、不建节点。机场位置固定、两队看到的颜色相反，所以这条判据是稳的。**一直是「无」说明网段里只有自己人**；出现数字才需要确认是不是有另一队误进了同一个 VPN。两处细节：① 锚点只取**友军机场**（两边都永远可见），所以「我这边找不到这座机场」也直接算异队——**全真模式下敌方机场没点亮时不显示，正是靠这条兜住**；② 只有本机机场表还没读到时（刚进图）才放行，否则进图头几秒会把所有人断掉。",
     "en": "Team filter: how many packets were dropped because the airfield anchor disagreed, and how long ago the last drop was. Each aircraft reports the nearest airfield's coordinates plus whether that field counts as friendly in its own view; on receipt we look up the same field on our map and compare the colour - opposite colours mean the other team, and the whole packet is dropped without creating a node. Airfields are static and each side sees them in the opposite colour, so the test is stable. A permanent NONE means only your own side is on the network; a number means you should check whether the other team wandered into the same VPN. Two details: the anchor only ever names a FRIENDLY airfield (visible to both sides at all times), so an airfield we cannot find is treated as the other team - that is what covers simulator battles, where enemy airfields stay hidden until spotted. Packets are accepted only while our own airfield table is still empty (just joined), otherwise the link would drop everyone for the first few seconds."
   },
-  "row.dataLinkNodes": {
-    "zh": "在线节点一览，格式 `#节点ID 角色 高度 包龄`：角色 L = 自称长机、W = 自称僚机、? = 老版本没发角色。包龄是「最后一包到现在」的毫秒数，一直往上涨说明那个节点在丢包或已经掉线。联调时这一行比状态行更有用。",
-    "en": "Online nodes as `#id role altitude age`. Role: L = claims lead, W = claims wing, ? = old version without the role field. Age is time since that node's last packet; a rising number means it is losing packets or gone. More useful than the status line when testing a tunnel."
+  "row.dataLinkWings": {
+    "zh": "每架僚机自报的站位：`W1 ok` = 在槽位上，`W2 掉队 480m` = 比槽位远了 480 m，`W3 冲出 320m` = 冲到了槽位前面，`偏离站位` = 距离差不多但方位不对。★ 判定在僚机那一端做（只有它知道自己的槽位），长机只负责显示，所以两边不会各说各话。长机 HUD 上是一张逐架的表（`W1 到位` / `W2 掉队 480m` / `W3 偏离站位`），最多四行；这一行是落地复盘用的。老版本僚机不发这一段，显示 `-`。",
+    "en": "Each wingman's self-reported station: `W1 ok` on station, `W2 behind 480m` 480 m further out than the slot, `W3 ahead 320m` past the slot, `off station` right range but wrong bearing. The judgement happens on the wingman (only it knows its slot); the lead just displays it, so the two ends cannot disagree. On the lead HUD the same data becomes a per-wing table (`W1 on station`, `W2 behind 480m`, `W3 off station`), up to four rows; this row is for the debrief. Older wingmen do not send this field and show `-`."
   },
-  "row.dataLinkState": {
-    "zh": "链路当前状态。off = 没启用；no partner = 已启用但没收到别人（查端口、防火墙、对端地址）；linked #ID (by role) = 已认出长机，括号里是识别依据：by id 手填、by role 对方自称长机、solo 场上只有一个、ambiguous 有歧义（带 ! 号）。linked xN · #ID 表示同时有多个节点。这一行读的是运行中的链路，不是上面的配置文本。",
-    "en": "Live link state. off = disabled; no partner = enabled but nothing heard (check port, firewall, peer address); linked = one node; linked xN = several. Reads the running link, not the config text above."
+  "row.debugShowAll": {
+    "zh": "调试：显示全部 HUD 元素——忽略自动隐藏/可见性条件，用于排版排查。",
+    "en": "Debug: show all HUD elements — ignores auto-hide/visibility conditions for layout troubleshooting."
   },
-  "row.dataLinkPort": {
-    "zh": "UDP 端口 48017，固定不可改。两端的防火墙都要放行它；同时开两个 HUD 会抢这个端口，后开的那个绑不上、一个包都收不到。",
-    "en": "UDP port 48017, fixed. Both ends must allow it through the firewall; a second HUD instance fights for it, and the later one binds nothing so it receives nothing."
+  "row.diagInd": {
+    "zh": "接口 /indicators：航向、姿态、弹药等数据状态。",
+    "en": "Endpoint /indicators: heading, native attitude and ammo availability."
   },
-  "row.dataLinkDesc": {
-    "zh": "数据链关掉时的退化行为：只剩平面数据——方位和水平距离仍然准，但没有高度差，编队圈的上下分区会一直空着。",
-    "en": "What happens with the link off: planar data only - bearing and horizontal range stay accurate, but there is no height difference, so the vertical sectors of the formation scope stay empty."
+  "row.diagInfo": {
+    "zh": "接口 /map_info：地图基本信息是否可用。",
+    "en": "Endpoint /map_info: whether the map metadata is available."
   },
-  "page.airframe": {
-    "zh": "机型：每架飞机一套覆盖值。标了「按机型」的参数（失速迎角等）在这里选中机型后改的只对它生效；没有覆盖的机型仍用全局值。",
-    "en": "Airframes: one set of overrides per aircraft. Parameters marked per-airframe (stall AoA and friends) are stored against the selected type; anything without an override keeps using the global value."
+  "row.diagMap": {
+    "zh": "接口 /map_obj：字节数与机场数量，排查机场指示消失。",
+    "en": "Endpoint /map_obj: payload bytes and airfield count."
   },
-  "page.snapshots": {
-    "zh": "回归快照：把当前配置存成一条带名字的记录，用来对比改动前后。选中一条按 CONFIRM 进入二次确认再恢复；列表由页面自己绘制，不走普通的两列设置布局。",
-    "en": "Snapshots: saves the current config as a named record so changes can be compared before and after. Select one and CONFIRM to restore, with a second confirmation. The list is drawn by the page itself, not the usual two-column layout."
+  "row.diagState": {
+    "zh": "接口 /state：查看 /state 数据的延迟、有效性与字段诊断。",
+    "en": "/state interface: latency, validity and field diagnostics for /state data."
   },
-  "page.flightlog": {
-    "zh": "记录：分析 HUD 自己录的飞行记录。列表列出 exe 同目录 recordings/ 下的 .jsonl（按修改时间倒序），UP/DOWN 选择、CONFIRM 调 FlightLog.exe 分析。图表页左侧折线图、右侧统计卡，UP/DOWN 换架次、左右（PAGE）换主题：速度 / 高度 / 比能量 Es / 能量变化率 dEs/dt / Vy / 迎角与过载 / 姿态。竖线标出死亡与复活事件；BACK 回列表。不做手动时间范围：平均值直接用 FlightLog 自动去噪（排除死亡前 10 秒样本，且只在死亡前 30 秒窗口内按 MAD 判尖峰）后的 avg_*。",
-    "en": "Recordings: analyses the HUD's own flight logs. The list shows .jsonl files in recordings/ next to the exe (newest first). UP/DOWN selects, CONFIRM runs FlightLog.exe. The chart page is a line chart on the left and a stats card on the right; UP/DOWN switches flight, LEFT/RIGHT (PAGE) switches theme: speed / altitude / specific energy Es / energy rate dEs/dt / Vy / AoA and load / attitude. Vertical lines mark death and spawn events; BACK returns to the list. There is no manual time range: averages come from FlightLog's auto-filtered avg_* (samples in the last 10 s before death are dropped, and MAD spike rejection only runs inside the 30 s window before death)."
+  "row.dupKeys": {
+    "zh": "重复键位检查：列出被多个功能占用的按键。",
+    "en": "Duplicate keys: list keys claimed by more than one function."
   },
-  "row.formationShapeMenu": {
-    "zh": "队形：进下一级页选形状（自定义 / 梯队 / 纵队 / 菱形）、槽位与高度偏移。值列显示当前队形和位置，例如「梯队 · 2」。",
-    "en": "Formation shape: opens the sub-page for shape (custom / echelon / column / diamond), slot and vertical offset. The value column shows the current pair, e.g. \"ECHELON · 2\"."
+  "row.edgeMargin": {
+    "zh": "边界告警范围：距地图边缘多近开始闪烁 RETURN。",
+    "en": "Edge warning range: how close to the map edge RETURN starts blinking."
+  },
+  "row.endurance": {
+    "zh": "续航标定：把估算续航对齐游戏读数。",
+    "en": "Endurance scale: align the estimated endurance with the in-game readout."
+  },
+  "row.extrapolate": {
+    "zh": "数据外推：在低频接口上做预测插值，画面更顺滑。",
+    "en": "Extrapolation: predict between the low-rate API samples for smoother motion."
+  },
+  "row.fAlignDeg": {
+    "zh": "站位容差（度）：除了距离和速度差，还要看有没有真的站在槽位上。判据是「当前视线」到「理想站位」的夹角，站准时为 0。默认 5° —— 在 400 m 槽位上大约对应 35 m 的横向偏差。★ 只看距离时，「正后方 500 m」和「左后 45° 500 m」都会被判成到位，后者其实压根没进编队。设为 0 可关掉这一维（退回只看距离）。",
+    "en": "Station tolerance in degrees: distance and speed being right is not enough - the aircraft has to be in its slot. The measure is the angle from the current line of sight to the ideal station, zero when parked there. Default 5 deg, roughly 35 m of lateral error at a 400 m slot. With distance alone, \"500 m straight behind\" and \"500 m at 45 deg left-rear\" both count as on station; the second one is not in formation at all. Set 0 to ignore this dimension."
+  },
+  "row.fBlendM": {
+    "zh": "远近融合距离：距离误差超过它时用外环比例，接近后渐变到近距比例。默认 800 m。",
+    "en": "Blend distance: above it the outer gain applies, below it fades to the near gain. Default 800 m."
+  },
+  "row.fCallsign": {
+    "zh": "僚机呼号：显示在长机的僚机表里，替代 W1/W2/W3。最长 12 字符，可 Ctrl+V 粘贴。",
+    "en": "Wing callsign: shown in the lead wing table instead of W1/W2/W3. Up to 12 chars."
+  },
+  "row.fDoneBand": {
+    "zh": "到位门槛（固定值，不可调）：水平 ≤15 m 且高度 ≤10 m，并保持 2 秒。",
+    "en": "On-station band (fixed): horizontal <=15 m and vertical <=10 m, held for 2 s."
+  },
+  "row.fDoneHold": {
+    "zh": "进入门槛需要持续多久才算完成。默认 2 s。防止只是掠过站位就报完成（长机会据此开始机动）。",
+    "en": "How long the band must be held before declaring the formation set. Default 2 s, so a fly-through does not trigger it."
+  },
+  "row.fDropBand": {
+    "zh": "掉出门槛（固定值，不可调）：水平 >30 m 或高度 >20 m 即判定掉出。",
+    "en": "Drop band (fixed): horizontal >30 m or vertical >20 m leaves the station."
+  },
+  "row.fFarRange": {
+    "zh": "只在「两段式」下有效：那种模式横向全关，这一项决定要不要补一行距离。单位米，**默认 0 = 任何距离都显示**；**-1 = 什么都不显示**；正数 = 只有超过这个距离才显示。一段式下这一行是灰的 —— 正常模式本来就有距离。",
+    "en": "Only used in TWO-STAGE: that mode hides all lateral guidance, and this decides whether a range line is added back. Metres, default 0 (show at any distance); -1 hides it entirely; a positive value shows it only beyond that range. Greyed out otherwise, since normal mode already shows the range."
+  },
+  "row.fKi": {
+    "zh": "积分项，单位是千分之一：显示 6 表示 0.006。默认 6。作用是把稳态误差磨掉，给大了会来回振荡，一般不要超过 15。",
+    "en": "Integral term in thousandths: 6 means 0.006. Default 6. Removes steady-state error; much above 15 it oscillates."
+  },
+  "row.fKp": {
+    "zh": "外环比例：距离误差换算成「期望接近率」。默认 0.04。调大追得急、容易冲过头；调小追得慢、汇合更稳。改之前先确认不是在追一个十几公里外的 AI。",
+    "en": "Outer loop gain: distance error to desired closing rate. Default 0.04. Higher closes faster but overshoots; lower is gentler."
+  },
+  "row.fKpNear": {
+    "zh": "近距比例：进入「远近融合距离」后，增益从外环比例渐变成这个值。默认 0.20。调大刹车更早、末段更稳；调小末段更软。",
+    "en": "Near gain used past the blend distance. Default 0.20. Higher brakes earlier and steadies the last few hundred metres."
+  },
+  "row.fKv": {
+    "zh": "接近率增益：实际接近率与期望接近率之差换算成油门。默认 1.0。调大油门反应更猛。",
+    "en": "Closing-rate gain: difference between wanted and actual closing rate becomes throttle. Default 1.0."
+  },
+  "row.fLeadFeed": {
+    "zh": "转弯提前量总开关：打开后机头指向长机的未来位置。侧位僚机不受影响（站位点本身已含转弯预测）。",
+    "en": "Lead turn feed: points the nose at where the lead will be. Side slots are unaffected - their station already rotates with the lead."
+  },
+  "row.fLeadMax": {
+    "zh": "提前量上限。默认 45°。防止低速大转向率时把机头指到侧面。",
+    "en": "Lead angle cap. Default 45 deg, stops the nose being pointed sideways at low speed and high turn rate."
+  },
+  "row.fLeadMin": {
+    "zh": "提前量起作用的转向率门槛。默认 1.5 °/s。低于它不叠加，免得平飞时指针乱动。",
+    "en": "Turn-rate threshold before lead feed kicks in. Default 1.5 deg/s, so straight flight stays quiet."
+  },
+  "row.fMapOnly": {
+    "zh": "地图判定（数据链页，默认开）：数据链认出了长机、但地图上没有这架友机时，不提供水平引导，提示「长机不在图上」。\n★★ 在全真模式对局关掉此开关后果自负 ★★\n报文只有 4 Hz（1000 km/h 时滞后 70 m），读数偏了、队形散了，与本软件无关。\n判定按米比：横向 120 m / 纵向 180 m 起，随距离放宽；200 m 内直接算看得见（图标可能因重叠而不画），判到后锁存 0.8 s 防闪。",
+    "en": "Map check (data-link page, on by default): when the link identifies a lead the map does not show, no lateral guidance is provided and the HUD says LEAD NOT ON MAP. **Turning this off during a simulator battle is at your own risk.** The report is only 4 Hz (70 m stale at 1000 km/h): if the readout drifts or the formation falls apart, that is not this software's doing. Matching is in metres - 120 m lateral / 180 m along, widening with range - and anything within 200 m counts as visible (icons can overlap). A hit is latched for 0.8 s so the hint cannot flicker."
+  },
+  "row.fMargin": {
+    "zh": "完成门槛（斜距 × 完成误差%）对链路一拍的位移（当前速度 × 0.25 s）。延迟超过门槛时带 ✗ —— 这个距离上「到位」基本等不到，那是数据精度不够，不是你没飞好。500 km/h 时一拍约 35 m。（链路与本机位置都已按速度外推到同一时刻，所以这里比的是残差。）",
+    "en": "The completion band (slant x done %) against the distance flown between two link packets (speed x 0.25 s). A ✗ means latency already exceeds the band, so ON STATION will practically never trigger there - data resolution, not your flying. About 35 m per packet at 500 km/h. (Both positions are already advanced to a common instant, so this compares the residual.)"
+  },
+  "row.fMaxRatio": {
+    "zh": "速度前馈上限（相对长机真空速）。默认 1.30。试过 1.60：15°/s 外圈变好，但 10°/s 内圈从 +71 翻成 −77，未采纳。",
+    "en": "Speed feed upper bound relative to the lead's TAS. Default 1.30. 1.60 was tried: better outer at 15 deg/s but the inner slot flipped +71 to -77."
+  },
+  "row.fMinRatio": {
+    "zh": "速度前馈下限。默认 0.80。试过 0.50：10°/s 内圈减过头，未采纳。",
+    "en": "Speed feed lower bound. Default 0.80. 0.50 was tried and over-braked the inner slot at 10 deg/s."
   },
   "row.fShape": {
     "zh": "预设队形：**只是一个填数按钮**，按一下就把下面的侧位 / 横偏 / 后距 / 高度填成一套标准值。梯队 = 每架再后 450、再左 250、再高 25；纵队 = 正后方每架间隔 400；菱形 = 左后 / 右后 / 正后。★ 数值才是真几何：改下面任何一行，标签会立刻变回「自定义」。切回自定义会还原你套预设之前的那套数值。",
     "en": "Formation preset: only a button that fills the four numbers below (side / lateral / back / altitude). ECHELON steps 450 m back, 250 m left and 25 m up per aircraft; COLUMN stacks 400 m apart astern; DIAMOND gives left-rear / right-rear / astern. The numbers are the real geometry - edit any of them and the label drops back to CUSTOM. Switching back to CUSTOM restores the values you had before applying the preset."
+  },
+  "row.fSlant": {
+    "zh": "本机站位到长机的斜距（水平面内）= √(横偏² + 后距²)，只读。到位判定与速度前馈都用它 —— 面板上看到多少，判定就用多少。",
+    "en": "Slant range from your station to the lead, sqrt(lateral^2 + back^2), read-only. Both the on-station check and the speed feedforward use it, so the number you see is the number being judged."
   },
   "row.fSlot": {
     "zh": "僚机编号（1 起）。**只是编号**，不决定站位 —— 报文靠它让长机那张表显示 W1/W2/W3。三架僚机请选不同编号，否则表里会全是同一个号。站位永远由下面的「侧位」和三个距离决定。",
@@ -580,65 +564,21 @@
     "zh": "预设的基准间距（米）。改它等于把整个预设等比放大或缩小，形状不变，标签也不会变成自定义。梯队默认 450、纵队 400、菱形 400，每个预设各存各的。",
     "en": "Base spacing of the preset in metres. Changing it scales the whole preset proportionally - same shape, label stays on the preset. Defaults: echelon 450, column 400, diamond 400; each preset keeps its own value."
   },
-  "row.fSlant": {
-    "zh": "本机站位到长机的斜距（水平面内）= √(横偏² + 后距²)，只读。到位判定与速度前馈都用它 —— 面板上看到多少，判定就用多少。",
-    "en": "Slant range from your station to the lead, sqrt(lateral^2 + back^2), read-only. Both the on-station check and the speed feedforward use it, so the number you see is the number being judged."
+  "row.fStationBack": {
+    "zh": "侧位僚机的纵向后距。默认 400 m，它是斜距的另一半（见「侧位横偏」）。下限 200 m：再近的话 4 Hz 链路的滞后就超过完成门槛（看上面「判定余量」那行），那个距离本来也是目视编队更稳。",
+    "en": "Longitudinal distance for the side slots. Default 400 m; it is the other half of the slant range. The minimum is 200 m: any closer and the 4 Hz link lag exceeds the completion band (see MARGIN above) - at that range visual formation is steadier anyway."
   },
-  "row.fSideM": {
-    "zh": "本机站位相对长机的横向偏移（右为正）。只读，由侧位与横偏算出。",
-    "en": "Lateral offset of your station from the lead, right positive. Read-only, derived from SIDE and the lateral offset."
+  "row.fSteadyDeg": {
+    "zh": "保持阶段的转向死区：偏差小于它就显示「已对准」，指针不再动。默认 5°（400 m 上约 35 m 横向）。调大更安静但会漏掉小偏差。",
+    "en": "Turn deadband while holding. Under it the cue reads aligned and stays still. Default 5 deg (about 35 m at 400 m)."
   },
-  "page.formationShape": {
-    "zh": "队形：上面是预设（填数按钮）与编号，下面四行是真正的几何输入 —— 侧位、横偏、后距、高度。中间三行只读值告诉你这个站位到底在哪（斜距 / 横向 / 纵向）。改任何一行数值，标签立刻变回自定义。",
-    "en": "Formation: the top rows are the preset (a fill-in button) and the wing number; the four rows below are the real geometry inputs - side, lateral, back, altitude. The read-only rows in between show where the station actually sits (slant / lateral / longitudinal). Editing any value drops the label back to CUSTOM."
+  "row.fSteadyKmh": {
+    "zh": "保持阶段的速度死区：Δv 小于它就显示「保持」。默认 20 km/h。调大更安静，但真正的速度漂移会更晚被发现。",
+    "en": "Speed deadband while holding. Under it the cue reads hold. Default 20 km/h; larger is quieter but hides slow drift longer."
   },
-  "row.turnAssistMenu": {
-    "zh": "长机转向辅助：按一下开关按键，HUD 在屏幕下方画一条坡度横带 —— 绿标是当前坡度、琥珀标是按「目标过载」算出的目标坡度，下面一句告诉你多压一点还是回一点杆。再按一下关掉。方向不用选：第一次真实转向（转向率超过 1.5°/s）自动锁定左右。",
-    "en": "Lead turn assist: press the assist key and a bank tape appears at the bottom of the HUD - green is your current bank, amber is the target bank derived from the target G, and the line below says bank more or ease off. Press again to stop. You never pick a direction: the first real turn (turn rate above 1.5 deg/s) latches left or right."
-  },
-  "page.turnAssist": {
-    "zh": "转向辅助设置：开关按键、目标过载与容差，以及是否把目标坡度广播给僚机。只有长机模式会用这些值。",
-    "en": "Turn assist settings: key, target load factor and tolerance, and whether the target bank is broadcast to wingmen. These only apply in lead mode."
-  },
-  "row.turnKey": {
-    "zh": "转向辅助的开关按键。默认 CTRL+SHIFT+T。按一下开始（此时显示「转向以锁定」），第一次真实转向后自动锁方向，再按一下关闭。改完按 SAVE 才写进配置。",
-    "en": "Key that starts and stops the assist. Default CTRL+SHIFT+T. First press arms it (the cue reads TURN TO ARM), the first real turn latches the direction, second press stops. SAVE to persist."
-  },
-  "row.turnG": {
-    "zh": "目标过载（G），默认 3.0，可调 1.2–9.0。换算成目标坡度 φ = acos(1/n)：3G 是 71°、6G 是 80°。★ 定得比飞机在当前速度下能维持的更高，提示会一直喊「多压一点」，而压到底也到不了。",
-    "en": "Target load factor, default 3.0, range 1.2-9.0. Converted to a target bank: phi = acos(1/n), so 3G is 71 deg and 6G is 80 deg. If you set it above what the aircraft can hold at the current speed the cue will keep asking for more bank you cannot achieve."
-  },
-  "row.turnTol": {
-    "zh": "容差（G），默认 0.3。实际过载与目标之差在这个范围内就显示「坡度正好」，不再催你修。调大更安静，调小更严格。",
-    "en": "Tolerance in G, default 0.3. Within this band the cue reads ON TARGET and stops asking. Larger is quieter, smaller is stricter."
-  },
-  "row.turnBcast": {
-    "zh": "把目标坡度通过数据链发给僚机，让它们提前知道长机要转到多少度，而不是等看到转角再追。关闭只是少一段报文，不影响本地辅助。",
-    "en": "Broadcast the target bank over the data link so wingmen know in advance how far the lead is about to roll, instead of chasing the turn after it starts. Turning it off only drops one payload field; local assist is unaffected."
-  },
-  "row.turnBank": {
-    "zh": "由目标过载算出的目标坡度，只读：φ = acos(1/n)。它不随速度变，所以比「目标转向率」更适合当主提示（同样 3G，速度不同转向率能差一倍）。",
-    "en": "Target bank derived from the load factor, read-only: phi = acos(1/n). It does not change with speed, which is why it is the primary cue rather than the target turn rate - the same 3G gives wildly different rates at different speeds."
-  },
-  "row.turnStatus": {
-    "zh": "辅助当前状态：OFF = 关；ARM = 已按下、等第一次转向来锁方向；R / L = 已锁右转 / 左转（反向超过门槛并持续 1 s 会自动重锁）。",
-    "en": "Assist state: OFF = stopped; ARM = pressed, waiting for the first turn to latch a direction; R / L = latched right or left (a sustained reversal beyond the gate for 1 s re-latches automatically)."
-  },
-  "row.turnWing": {
-    "zh": "数据链上收到的对方目标坡度。长机开着自己的转向辅助并勾选「广播目标坡度」时，僚机这一行会显示长机准备压到的角度；显示「-」表示没收到（对方没开辅助、没勾广播、或链路没通）。",
-    "en": "Target bank received over the data link. When the lead has its own assist running and BROADCAST is on, this row shows the bank it is aiming for; \"-\" means nothing arrived (assist off, broadcast off, or no link)."
-  },
-  "row.fDonePct": {
-    "zh": "「编队完成」的距离误差门槛，单位是**槽位斜距的百分比**，默认 10%。400 m 槽位上是 40 m，梯队第 3 位（1545 m）上是 154 m —— 同一个百分比在每个槽位松紧一致。★ 2026-11-12 从绝对米数改成百分比，老配置里的米数不再生效。",
-    "en": "Distance band for FORMATION SET, as a percentage of the slot's slant range. Default 10%: 40 m at a 400 m slot, 154 m at echelon slot 3 (1545 m) - the same tightness everywhere. Changed from absolute metres on 2026-11-12; old metre values no longer apply."
-  },
-  "row.fAlignDeg": {
-    "zh": "站位容差（度）：除了距离和速度差，还要看有没有真的站在槽位上。判据是「当前视线」到「理想站位」的夹角，站准时为 0。默认 5° —— 在 400 m 槽位上大约对应 35 m 的横向偏差。★ 只看距离时，「正后方 500 m」和「左后 45° 500 m」都会被判成到位，后者其实压根没进编队。设为 0 可关掉这一维（退回只看距离）。",
-    "en": "Station tolerance in degrees: distance and speed being right is not enough - the aircraft has to be in its slot. The measure is the angle from the current line of sight to the ideal station, zero when parked there. Default 5 deg, roughly 35 m of lateral error at a 400 m slot. With distance alone, \"500 m straight behind\" and \"500 m at 45 deg left-rear\" both count as on station; the second one is not in formation at all. Set 0 to ignore this dimension."
-  },
-  "row.fDropPct": {
-    "zh": "掉出「保持」、退回「收敛」的误差门槛，同样是槽位斜距的百分比，默认 30%。必须明显大于「完成误差 %」，否则会在门槛附近来回切换状态（提示闪烁）。",
-    "en": "Error band that drops the formation back to converge, also a percentage of slot range. Default 30%. Keep it well above DONE BAND % or the state will flip back and forth."
+  "row.fTau": {
+    "zh": "油门指令的低通时间常数。默认 1.2 s。调大更平滑但更迟钝；小于 0.5 会让油门数字跳。",
+    "en": "Low-pass time constant for throttle guidance. Default 1.2 s. Larger is smoother but slower; below 0.5 the number jitters."
   },
   "row.fUpM": {
     "zh": "站位高度（米，正 = 比长机高）。默认 0。任何队形都读这一项：垂直引导瞄准的就是它，改完标签立刻变回自定义。梯队预设会逐级抬高 25 m、菱形后位高 30 m，都是通过这一项写进去的。",
@@ -656,149 +596,113 @@
     "zh": "爬升率建议的上限（m/s），默认 10。爬升由飞行员自己完成，辅助只给速率；不限幅的话差 300 m 会算出 45 m/s，飞机做不到。仿真里 120 m 偏差在 10 m/s 限幅下 17.5 s 收完。",
     "en": "Cap on the suggested climb rate, default 10 m/s. The pilot flies the climb; the HUD only supplies the rate. Uncapped, a 300 m error asks for 45 m/s. In simulation a 120 m error settles in 17.5 s at this cap."
   },
-  "row.fFarRange": {
-    "zh": "只在「两段式」下有效：那种模式横向全关，这一项决定要不要补一行距离。单位米，**默认 0 = 任何距离都显示**；**-1 = 什么都不显示**；正数 = 只有超过这个距离才显示。一段式下这一行是灰的 —— 正常模式本来就有距离。",
-    "en": "Only used in TWO-STAGE: that mode hides all lateral guidance, and this decides whether a range line is added back. Metres, default 0 (show at any distance); -1 hides it entirely; a positive value shows it only beyond that range. Greyed out otherwise, since normal mode already shows the range."
+  "row.fWingOffset": {
+    "zh": "横向偏移（米）。默认 150：左僚机 −150、右僚机 +150；侧位选「尾随」时乘 0，这一项不起作用。与后距一起决定斜距 √(横偏²+后距²)。",
+    "en": "Lateral offset in metres. Default 150 (left -150, right +150). With SIDE set to TRAIL it is multiplied by zero and has no effect. Together with the back distance it gives the slant range sqrt(lateral^2 + back^2)."
   },
-  "row.role": {
-    "zh": "你是长机还是僚机。选「僚机#N」会一次写好四件事：辅助开关打开、数据链打开、编号=N、队形套上「梯队·N」。★ 只在角色真的变化时才套队形 —— 手调过数值再回来点同一个角色，数值不会被重置。切长机不动队形。",
-    "en": "Whether you fly lead or wing. Picking WING #N sets four things at once: assist on, data link on, number = N, and the ECHELON preset for that number. The preset is applied only when the role actually changes, so hand-tuned numbers survive re-selecting the same role. Switching to LEAD leaves the formation untouched."
+  "row.formation": {
+    "zh": "编队辅助：打开后显示编队引导（引导圈、速度条、油门条）。它只管引导，不改界面；想只留精简 HUD 请用「只显示编队」。",
+    "en": "Formation assist: turns on guidance (ring, speed bar, throttle bar). It only controls guidance, not the layout — use FORMATION ONLY for a minimal HUD."
   },
-  "row.fMargin": {
-    "zh": "完成门槛（斜距 × 完成误差%）对链路一拍的位移（当前速度 × 0.25 s）。延迟超过门槛时带 ✗ —— 这个距离上「到位」基本等不到，那是数据精度不够，不是你没飞好。500 km/h 时一拍约 35 m。（链路与本机位置都已按速度外推到同一时刻，所以这里比的是残差。）",
-    "en": "The completion band (slant x done %) against the distance flown between two link packets (speed x 0.25 s). A ✗ means latency already exceeds the band, so ON STATION will practically never trigger there - data resolution, not your flying. About 35 m per packet at 500 km/h. (Both positions are already advanced to a common instant, so this compares the residual.)"
-  },
-  "page.cfgMenu": {
-    "zh": "编队配置的四种走法：广播给局域网里的队友、接收别人发来的、导出成文件、从文件导入。只传编队相关（队形数值、门槛、地图判定、机型过滤），不传按键和显示。",
-    "en": "Four ways to move a formation config: broadcast, receive, export to a file, import from a file. Only formation settings travel - never key bindings or display options."
-  },
-  "row.cfgBroadcast": {
-    "zh": "把本机编队配置广播出去（连发 3 包，端口 48018）。对方不用先开数据链也能收到，这就是「新装机上线就能飞」的入口。队标不符的包会被对方丢掉。",
-    "en": "Broadcasts this aircraft's formation config (three packets on port 48018). The peer receives it even with the data link off, which is the point. Packets from the other team are dropped by the receiver."
-  },
-  "row.cfgInbox": {
-    "zh": "收到的配置包（最多 4 个来源，30 秒过期）。值列出现「● N 个配置」就说明有人发了。进去先看是谁发的，确认页会列出会改你哪些项。",
-    "en": "Config packets received (up to four senders, expiring after 30 s). A bullet in the value column means someone sent one; the next pages show who and what would change."
-  },
-  "row.cfgExport": {
-    "zh": "把编队配置存成 .wtcfg 文件，发给队友或留档。文件里不带机场锚点 —— 换局换图之后必然对不上。",
-    "en": "Saves the formation config as a .wtcfg for a teammate or for reference. No airfield anchor is written: it would never match after a different match or map."
-  },
-  "row.cfgImport": {
-    "zh": "从 .wtcfg 读入编队配置。挑文件这个动作本身就是确认，直接写进草稿 —— 仍然要按 SAVE 才落盘。",
-    "en": "Reads a .wtcfg. Picking the file is the confirmation, so it goes into the draft - SAVE still writes it out."
-  },
-  "page.cfgInbox": {
-    "zh": "配置来源列表：每行是一台发过配置的机器，右侧是节点号（带 ? 说明队标没法校验）。进去才看得到会改什么。",
-    "en": "Senders that broadcast a config. The right column is the node id; a ? means the anchor could not be verified."
-  },
-  "page.cfgConfirm": {
-    "zh": "确认导入：对方是谁、什么机型、什么角色、队形是什么，以及会改你哪些项。确认后只改草稿，按 SAVE 才落盘。",
-    "en": "Confirmation: who sent it, their type and role, the formation, and which of your rows would change. Confirming edits the draft only - SAVE writes it out."
-  },
-  "row.cfgFrom": {
-    "zh": "发送方昵称（没填就显示 IP）与机型。",
-    "en": "Sender name (IP when unset) and type."
-  },
-  "row.cfgNode": {
-    "zh": "节点号、收到多久之前，以及队标是否通过校验（? = 没带锚点或本机还没读到机场表）。",
-    "en": "Node id, age, and whether the team anchor matched (? = no anchor, or no airfield table yet)."
-  },
-  "row.cfgRole": {
-    "zh": "对方当时是长机还是几号僚机。长机发来的配置不会改你的编号。",
-    "en": "Whether the sender was lead or wing N. A lead's config never overwrites your number."
-  },
-  "row.cfgForm": {
-    "zh": "对方当时的队形：预设名 · 编号 · 斜距。",
-    "en": "Their formation: preset · number · slant."
-  },
-  "row.cfgDiff": {
-    "zh": "导入会改你哪些项（只列名字，最多 4 个）。「与当前一致」说明这份配置你已经有了。",
-    "en": "Which of your rows the import would change (names only, four at most)."
-  },
-  "row.cfgApply": {
-    "zh": "把这份配置写进草稿。按 SAVE 才落盘，返回则丢弃。",
-    "en": "Writes this config into the draft. SAVE persists it; going back discards."
-  },
-  "row.cfgOffer": {
-    "zh": "一个收到的配置包。",
-    "en": "One received config packet."
-  },
-  "row.cfgNone": {
-    "zh": "现在没有可用的配置包。让对方在「配置传递」里按「广播本机配置」。",
-    "en": "No config packet available. Ask the sender to press BROADCAST."
-  },
-  "row.dataLinkLeadState": {
-    "zh": "僚机现在跟的是谁：节点号 · 怎么认出来的（手填 / 角色 / 唯一节点 / 最近）· 多久前的一包。「无」= 数据链没开或还没收到任何节点。",
-    "en": "Who the wing is following: node id, how it was picked (by id, by role, only node, most recent) and the age of the last packet. NONE means the link is off or nothing has arrived yet."
+  "row.formationOmni": {
+    "zh": "全向跟随（仅长机模式）：关 = 按锁存的航向直飞，偏离就提示转回；开 = 不锁航向，你可以任意方向机动，僚机按你的实时航向跟随。测试版建议打开 —— 这样长机想往哪转都行，不用先「转回设定航向」。",
+    "en": "Omni follow (lead only): off = hold the latched heading and get a turn-back call when drifting; on = no heading lock, maneuver freely and the wingman follows your live heading. Recommended on for the test build."
   },
   "row.formationOnly": {
     "zh": "只显示编队：隐去其余 HUD 元素，只留航向带、编队引导和三个读数，把视野让给长机。和「编队辅助」是两件事：不开辅助也能只留精简界面（那时没有友机方位，只有你自己的读数）。飞密集编队时满屏俯仰梯反而挡视线。",
     "en": "Minimal HUD: hides everything except the heading tape, the formation guidance and three readouts, so the lead stays in sight. Separate from FORMATION ASSIST - you can keep the minimal layout without guidance (no friend bearing then, just your own readouts). A full pitch ladder only gets in the way in close formation."
   },
-  "row.fCallsign": {
-    "zh": "僚机呼号：显示在长机的僚机表里，替代 W1/W2/W3。最长 12 字符，可 Ctrl+V 粘贴。",
-    "en": "Wing callsign: shown in the lead wing table instead of W1/W2/W3. Up to 12 chars."
+  "row.formationWarnG": {
+    "zh": "转弯告警阈值：长机转弯的横向过载超过这个 G 值，僚机的引导上方就显示「转弯过急」，表示队形跟不住了。默认 1.5 G（600 km/h 下约 5.1°/s）。实测：1.0 G 内外圈偏差 5–15 m（几乎完美），1.5 G 偏差 21–50 m（刚开始偏），2.0 G 内圈偏差 144 m（断崖）。调小 = 更早提醒，调大 = 更晚。",
+    "en": "Turn warning threshold: when the lead's lateral load exceeds this G, the wingman sees TURN TOO TIGHT above the guidance, meaning the formation can no longer be held. Default 1.5 G (~5.1 deg/s at 600 km/h). Measured: 1.0 G keeps 5-15 m error, 1.5 G 21-50 m, 2.0 G the inner wing falls off to 144 m. Lower = earlier warning."
   },
-  "row.fDoneBand": {
-    "zh": "到位门槛（固定值，不可调）：水平 ≤15 m 且高度 ≤10 m，并保持 2 秒。",
-    "en": "On-station band (fixed): horizontal <=15 m and vertical <=10 m, held for 2 s."
+  "row.fov": {
+    "zh": "FOV 视场角：垂直视场角，用于把角度换算成像素；默认 45°。",
+    "en": "FOV: vertical field of view used to map degrees to pixels; default 45°."
   },
-  "row.fDropBand": {
-    "zh": "掉出门槛（固定值，不可调）：水平 >30 m 或高度 >20 m 即判定掉出。",
-    "en": "Drop band (fixed): horizontal >30 m or vertical >20 m leaves the station."
+  "row.fpmTrim": {
+    "zh": "飞行矢量纵向偏移：微调 FPM 垂直位置。",
+    "en": "FPM vertical trim: nudge the flight path marker up or down."
   },
-  "row.mfdCompact": {
-    "zh": "紧凑面板：约 0.62 倍、默认贴屏幕右下角；重新打开面板生效。机框可用右键/中键拖动。",
-    "en": "Compact panel: ~0.62x, defaults to the bottom-right corner; applies on reopen."
+  "row.groundDelay": {
+    "zh": "地面隐藏延迟：达到速度后延迟多久显示。",
+    "en": "Ground hide delay: wait this long after gaining speed before showing."
   },
-  "row.recEnabled": {
-    "zh": "开启后自动按对局记录本机飞行数据（速度/高度/姿态/构型等），文件在 exe 同目录 recordings/，JSONL 格式。",
-    "en": "When on, records your own flight data per match (speed/altitude/attitude/config) to recordings/ as JSONL."
+  "row.groundSpeed": {
+    "zh": "地面判定速度：低于该地速视为在地面。",
+    "en": "Ground speed threshold: below this ground speed the aircraft counts as parked."
   },
-  "row.recKeep": {
-    "zh": "最多保留多少个记录文件（默认 20）；超出时自动删除最老的，给新文件留位置。",
-    "en": "How many recording files to keep (default 20); the oldest are deleted to make room."
+  "row.hideCockpit": {
+    "zh": "座舱隐藏：进入座舱视角时自动隐藏 HUD（默认开启）。",
+    "en": "Hide in cockpit: hide the HUD in the cockpit view; default on."
   },
-  "row.radarAltUnit": {
-    "zh": "雷达高度单位：8111 的 radio_altitude 用座舱单位，米/英尺随机型不同（如 JH-7A 米、A-10 英尺）。按当前机型设置，会记住。",
-    "en": "Radar altitude unit: the 8111 value uses cockpit units, which vary by aircraft (JH-7A metres, A-10 feet). Saved per aircraft."
+  "row.hideGround": {
+    "zh": "地面隐藏：停在地面时隐藏姿态类符号。",
+    "en": "Hide on ground: hide attitude symbols while parked."
   },
-  "page.custom": {
-    "zh": "高级自定义：打开桌面自定义编辑器，编辑布局/文本/主题/颜色。",
-    "en": "Advanced customization: opens the desktop editor for layout, text, theme and colors."
+  "row.hideNose": {
+    "zh": "机头视角隐藏：在机头/瞄准视角隐藏 HUD。",
+    "en": "Hide in nose view: hide the HUD in the nose/gunsight view."
   },
-  "row.advancedCustom": {
-    "zh": "打开高级自定义编辑器：布局、文本、表达式、颜色和机型配置档。",
-    "en": "Open the advanced customization editor: layout, text, expressions, colors and per-airframe profiles."
+  "row.hideThird": {
+    "zh": "第三人称隐藏：开关；按 CONFIRM 切换。",
+    "en": "HIDE IN THIRD PERSON: toggle; press CONFIRM to switch."
   },
-  "row.debugShowAll": {
-    "zh": "调试：强制绘制全部 HUD 元素，忽略显示开关、隐藏状态和自定义显隐；占位数据仅用于排查，默认关闭。",
-    "en": "Debug: force-draw all HUD elements, ignoring display switches, hidden state and custom visibility. Placeholder data is for troubleshooting only. Off by default."
+  "row.hole": {
+    "zh": "光标洞半径：屏幕中心透明圆孔半径，越小越不遮挡飞行矢量（默认 8 px）。",
+    "en": "Cursor hole radius: transparent circle at screen centre; smaller hides less of the FPM; default 8 px."
+  },
+  "row.holeX": {
+    "zh": "光标洞中心相对屏幕中心的横向偏移（像素）。光标洞是 HUD 上挖掉的一块透明方形，把这一处的点击让给游戏——平时整块覆盖层都是穿透的，只有这里要显式让开，否则点不到座舱里的开关。正 = 向右。换了分辨率或窗口位置要重调。",
+    "en": "Horizontal offset of the cursor hole from the screen centre, in pixels. The hole is a transparent square cut out of the overlay so clicks land in the game instead of being eaten. Positive moves it right. Re-tune after changing resolution or window placement."
+  },
+  "row.holeY": {
+    "zh": "光标洞中心相对屏幕中心的纵向偏移（像素）。正 = 向下。和「光标洞 X」一起定位，配合 Ctrl+Alt+H 循环改大小。",
+    "en": "Vertical offset of the cursor hole from the screen centre, in pixels. Positive moves it down. Used together with CURSOR HOLE X; Ctrl+Alt+H cycles the size."
+  },
+  "row.hudFps": {
+    "zh": "HUD 刷新率：主循环与画面构建的目标速率（Hz，默认 60）。",
+    "en": "HUD refresh rate: target rate for the main loop and frame builds (Hz, default 60)."
+  },
+  "row.importWt": {
+    "zh": "从战雷导出的 controls .blk 导入与游戏动作对应的键：减速板主/直升机、计分板·开关键位、导引头/吊舱/第三人称视角、人在回路主/直升机。只导入这些游戏按键——显示 HUD、长按瞄准、地图、纯机体固连、布局与视场角等 HUD 专有键不从 .blk 导入（文件里有 ID_HIDE_HUD 等也不动）。支持 keyboardKey + mouseButton：0/1/2 → MOUSE1/2/3，5/6 → MOUSE4/5（3/4 是鼠标滚轮，无法导入）；Ctrl/Alt/Shift 修饰会保留（如 Ctrl+中键 → CTRL+MOUSE3、Alt+左键 → ALT+MOUSE1）。导入结果走按键冲突检测（长按瞄准 MOUSE2、长按隐藏 U 等槽位也参与），冲突的会跳过并在页脚列出。页脚：「已导入」= 按 SAVE 保存；「无需修改」= 已是该值（重复导入不会出错）；「仅鼠标滚轮/手柄」= 没有可导入的键盘/鼠标主键；「键位冲突」= 已被其它动作占用；「0 个动作」= 文件选错。",
+    "en": "Imports the game-action bindings from a War Thunder controls .blk: airbrake main/heli, scoreboard toggle, seeker/pod/third-person views, man-loop main/heli. Only these game keys are imported — HUD-only keys such as show HUD, hold-aim, map, body-fixed, layout and FOV are never taken from the .blk (ID_HIDE_HUD etc. are ignored). Both keyboardKey and mouseButton are read: 0/1/2 -> MOUSE1/2/3, 5/6 -> MOUSE4/5 (3/4 are the wheel and cannot be imported); Ctrl/Alt/Shift modifiers are kept (e.g. Ctrl+middle -> CTRL+MOUSE3, Alt+left -> ALT+MOUSE1). Imported values run through the key conflict check (AimHold=MOUSE2, HoldHide=U and other slots included); conflicts are skipped and listed. Footer: IMPORTED = press SAVE; NO CHANGE NEEDED = already matched; MOUSE WHEEL/HOTAS ONLY = no importable main key; KEY CONFLICT = already used by another action; 0 ACTIONS PARSED = wrong file."
+  },
+  "row.inkColor": {
+    "zh": "文本颜色：屏幕正文（行名、提示、普通数值）使用的颜色。",
+    "en": "Text colour: normal screen text (row names, hints, plain values)."
   },
   "row.keyAimHold": {
     "zh": "瞄准布局 · 长按键位：按住进入瞄准布局、松开恢复；默认鼠标右键 MOUSE2。可改任意键盘键或鼠标键，清空 = 关闭长按瞄准。",
     "en": "Aiming layout · hold: hold to enter aiming layout, release to restore (default MOUSE2 right mouse button). Rebindable to any key or mouse button; clear = disable hold aim."
   },
-  "row.keyMapToggle": {
-    "zh": "战术地图 · 开关键位：按一下锁定/取消「显示地图并隐藏 HUD」（默认未绑定）。",
-    "en": "Tactical map · toggle: press once to latch/unlatch hiding the HUD for the map (default unbound)."
+  "row.keyAoaCheck": {
+    "zh": "AOA 指示器自检：按键绑定；按 CONFIRM 改键（支持键盘/鼠标键，清空=不绑定）。",
+    "en": "AOA INDEXER CHECK: key binding; CONFIRM rebinds (keyboard/mouse buttons; clear = unbound)."
   },
-  "row.keyScoreHold": {
-    "zh": "记分板 · 长按键位：按住隐藏 HUD，松开恢复（默认未绑定）。",
-    "en": "Scoreboard · hold: hold to hide the HUD (default unbound)."
+  "row.keyBankFlip": {
+    "zh": "坡度方向翻转键。HUD 的坡度方向和真实相反时按它翻符号，按一次翻一次（正负互换）。默认 F8。",
+    "en": "Bank flip key. Inverts the bank sign when the HUD rolls the wrong way; each press flips it again. Default F8."
+  },
+  "row.keyBodyFixed": {
+    "zh": "纯机体固连 · 开关键位：按一下锁存/取消纯机体固连（默认 F9）。",
+    "en": "Body-fixed · toggle: press once to latch/cancel body-fixed HUD (default F9)."
   },
   "row.keyBodyFixedHold": {
     "zh": "纯机体固连 · 长按键位：按住强制纯机体固连、松开恢复（默认未绑定）。",
     "en": "Body-fixed · hold: hold to force body-fixed HUD (default unbound)."
   },
-  "row.keyLayoutUp": {
-    "zh": "布局上移 0.5°（默认 CTRL+ALT+↑，可改键/鼠标键/清空）。",
-    "en": "Shift whole HUD up 0.5° (default CTRL+ALT+Up; rebindable/clearable)."
+  "row.keyBrake": {
+    "zh": "减速板指示键（默认 H）。",
+    "en": "Airbrake indication key (default H)."
   },
-  "row.keyLayoutDown": {
-    "zh": "布局下移 0.5°（默认 CTRL+ALT+↓）。",
-    "en": "Shift whole HUD down 0.5° (default CTRL+ALT+Down)."
+  "row.keyExit": {
+    "zh": "退出程序键（默认 F11，连按两次）。",
+    "en": "Exit the program key (default F11, press twice)."
+  },
+  "row.keyFormation": {
+    "zh": "编队辅助：按键绑定；按 CONFIRM 改键（支持键盘/鼠标键，清空=不绑定）。",
+    "en": "FORMATION: key binding; CONFIRM rebinds (keyboard/mouse buttons; clear = unbound)."
   },
   "row.keyFovNarrow": {
     "zh": "视场角 −1°（符号放大），默认 CTRL+ALT+PgUp。",
@@ -808,8 +712,1112 @@
     "zh": "视场角 +1°（符号缩小），默认 CTRL+ALT+PgDn。",
     "en": "FOV +1° (symbols smaller), default CTRL+ALT+PgDn."
   },
+  "row.keyHideReset": {
+    "zh": "Esc 清除地图/记分板：按键绑定；按 CONFIRM 改键（支持键盘/鼠标键，清空=不绑定）。",
+    "en": "ESC CLEAR MAP/BOARD: key binding; CONFIRM rebinds (keyboard/mouse buttons; clear = unbound)."
+  },
+  "row.keyHoldHide": {
+    "zh": "显示 HUD · 长按键位：按住临时隐藏、松开恢复（默认 U）。",
+    "en": "Show HUD · hold: hold to hide temporarily, release to restore (default U)."
+  },
+  "row.keyHole": {
+    "zh": "光标洞尺寸循环键（默认 CTRL+ALT+H）。",
+    "en": "Cursor hole size cycle key (default CTRL+ALT+H)."
+  },
+  "row.keyLayoutDown": {
+    "zh": "布局下移 0.5°（默认 CTRL+ALT+↓）。",
+    "en": "Shift whole HUD down 0.5° (default CTRL+ALT+Down)."
+  },
+  "row.keyLayoutUp": {
+    "zh": "布局上移 0.5°（默认 CTRL+ALT+↑，可改键/鼠标键/清空）。",
+    "en": "Shift whole HUD up 0.5° (default CTRL+ALT+Up; rebindable/clearable)."
+  },
+  "row.keyManLoop": {
+    "zh": "人在回路隐藏（飞机）：按键绑定；按 CONFIRM 改键（支持键盘/鼠标键，清空=不绑定）。",
+    "en": "MAN-IN-LOOP HIDE (JET): key binding; CONFIRM rebinds (keyboard/mouse buttons; clear = unbound)."
+  },
+  "row.keyManLoopHeli": {
+    "zh": "人在回路隐藏（直升机）：按键绑定；按 CONFIRM 改键（支持键盘/鼠标键，清空=不绑定）。",
+    "en": "MAN-IN-LOOP HIDE (HELI): key binding; CONFIRM rebinds (keyboard/mouse buttons; clear = unbound)."
+  },
+  "row.keyMap": {
+    "zh": "战术地图 · 长按键位：按住显示地图并隐藏 HUD，松开恢复（默认 M）。",
+    "en": "Tactical map · hold: hold to hide the HUD for the map (default M)."
+  },
+  "row.keyMapToggle": {
+    "zh": "战术地图 · 开关键位：按一下锁定/取消「显示地图并隐藏 HUD」（默认未绑定）。",
+    "en": "Tactical map · toggle: press once to latch/unlatch hiding the HUD for the map (default unbound)."
+  },
+  "row.keyPitchZero": {
+    "zh": "俯仰零位校准键。平飞时按一下，把当前俯仰记成零点，之后俯仰梯对着真实地平线读 0。默认 F7。改完按 SAVE 才写进配置。",
+    "en": "Pitch zero key. Fly level, press once, and the current pitch becomes zero so the ladder reads 0 against the real horizon. Default F7; press SAVE to persist."
+  },
+  "row.keyPod": {
+    "zh": "吊舱视角：按键绑定；按 CONFIRM 改键（支持键盘/鼠标键，清空=不绑定）。",
+    "en": "POD VIEW: key binding; CONFIRM rebinds (keyboard/mouse buttons; clear = unbound)."
+  },
+  "row.keyReset": {
+    "zh": "状态复位键：清掉运行时的临时状态（视角、地图、计分板这类开关状态），不动任何配置项。默认 F5。",
+    "en": "State reset: clears runtime state (view / map / scoreboard toggles) back to initial. Touches no configuration. Default F5."
+  },
+  "row.keySave": {
+    "zh": "保存配置键（默认 CTRL+F12）。",
+    "en": "Save configuration key (default CTRL+F12)."
+  },
+  "row.keyScore": {
+    "zh": "记分板 · 开关键位：按一下切换记分板隐藏（默认 TAB）。",
+    "en": "Scoreboard · toggle: press once to toggle the scoreboard hide (default TAB)."
+  },
+  "row.keyScoreHold": {
+    "zh": "记分板 · 长按键位：按住隐藏 HUD，松开恢复（默认未绑定）。",
+    "en": "Scoreboard · hold: hold to hide the HUD (default unbound)."
+  },
+  "row.keySeeker": {
+    "zh": "导引头视角：按键绑定；按 CONFIRM 改键（支持键盘/鼠标键，清空=不绑定）。",
+    "en": "SEEKER VIEW: key binding; CONFIRM rebinds (keyboard/mouse buttons; clear = unbound)."
+  },
+  "row.keySeekerToggle": {
+    "zh": "导引头快速开关：按键绑定；按 CONFIRM 改键（支持键盘/鼠标键，清空=不绑定）。",
+    "en": "SEEKER TOGGLE: key binding; CONFIRM rebinds (keyboard/mouse buttons; clear = unbound)."
+  },
+  "row.keySettings": {
+    "zh": "打开设置面板的键（默认 F1）。",
+    "en": "Open this panel key (default F1)."
+  },
+  "row.keyShow": {
+    "zh": "显示 HUD · 开关键位：按一下切换显示/隐藏（默认 F10）。",
+    "en": "Show HUD · toggle: press once to toggle visibility (default F10)."
+  },
+  "row.keyTps": {
+    "zh": "第三人称视角：按键绑定；按 CONFIRM 改键（支持键盘/鼠标键，清空=不绑定）。",
+    "en": "THIRD-PERSON VIEW: key binding; CONFIRM rebinds (keyboard/mouse buttons; clear = unbound)."
+  },
+  "row.keyView": {
+    "zh": "视角循环计数按键（默认 V）。",
+    "en": "View-cycle counter key (default V)."
+  },
+  "row.keyZoom": {
+    "zh": "瞄准布局 · 开关键位：按一下锁存/取消瞄准布局（默认 Z）。",
+    "en": "Aiming layout · toggle: press once to latch/cancel the aiming layout (default Z)."
+  },
+  "row.ladderOffset": {
+    "zh": "俯仰梯偏移：把俯仰梯、地平线、机头基准线一起上下平移（向上为正，±8°）。只平移不缩放，机头基准线对准的刻度仍是当前俯仰，读数不错；代价是平飞时 0° 线与真实地平线错开这个量。会叠加在瞄准布局（按 Z）的自动下压上。",
+    "en": "Ladder offset: shifts the pitch ladder, horizon line and nose reference together up/down (positive = up, +/-8 deg). Translation only - the reading stays correct because the nose reference still points at the true pitch; the cost is that in level flight the 0-deg line sits this far off the real horizon. Adds to the aiming layout's automatic drop (Z)."
+  },
+  "row.leadHeading": {
+    "zh": "长机锁定航向（度）：长机按它飞，僚机据此算前置。填 -1 = 不锁死，进入编队时把当时的航向锁存下来。打开「全向跟随」后这一项不起作用。",
+    "en": "Heading the lead holds, in degrees. -1 latches the heading that was current when the formation was engaged. Ignored while OMNI FOLLOW is on."
+  },
+  "row.leadIcon": {
+    "zh": "长机机型（图标类别）：★ 只在数据链没生效（未启用或一个节点都收不到）时才用得上；数据链收到节点后改由位置配对认长机，这一项自动不参与。僚机默认认「离我最近的友军」当长机，战场上多一架友军就会被带偏。填上长机的图标类别（例如 Fighter / Bomber / Assault）就只认这一类。★ 这是类别不是具体机型 —— 两架都填 Fighter 区分不了，请让长机换个大类。留空则回到「最近友军」。",
+    "en": "Lead icon (category): only used when the data link is not working (off, or no node heard yet); once nodes arrive, position matching decides the lead and this field is ignored. The wingman takes the nearest friendly as its lead by default, so one extra friendly in the area pulls the guidance away. Fill in the lead's icon category (Fighter / Bomber / Assault) to only accept that class. This is a category, not an exact type - two Fighters cannot be told apart; have the lead fly a different class. Blank falls back to nearest-friendly."
+  },
+  "row.leadMach": {
+    "zh": "长机马赫：目标马赫数（默认 0.70）。偏差超过 0.02 马赫时提示加速/减速。用马赫而不是空速，是因为它不随高度变化；实际比较时按当前音速换算成真空速。",
+    "en": "Lead Mach: target Mach number (default 0.70). A deviation beyond 0.02 triggers a power call. Mach is used instead of airspeed because it does not vary with altitude; the comparison converts it to true airspeed using the current speed of sound."
+  },
+  "row.lengthUnit": {
+    "zh": "高度与距离单位：米/公里 或 英尺/海里。只影响显示与输入（高度带、距离、垂直速度、面板数值行）。1 海里以内用英尺，以上用海里 —— 和真实座舱的习惯一致。",
+    "en": "Altitude and distance unit: metres/km or feet/NM. Display and input only. Below 1 NM it shows feet, above it NM - same convention as a real cockpit."
+  },
+  "row.mapFlip": {
+    "zh": "地图 Y 轴翻转：纠正地图坐标系方向。",
+    "en": "Map Y flip: correct the map coordinate orientation."
+  },
+  "row.mfdCompact": {
+    "zh": "紧凑面板：约 0.62 倍、默认贴屏幕右下角；重新打开面板生效。机框可用右键/中键拖动。",
+    "en": "Compact panel: ~0.62x, defaults to the bottom-right corner; applies on reopen."
+  },
+  "row.mfdScale": {
+    "zh": "面板缩放：相对自动尺寸的档位，只能调小（100% 就是自动 = 铺满工作区 92%，再大会顶出屏幕）。100/90/80/70/60 五档，换屏或换分辨率后自动值会重算、档位跟着走。想要「更大」不靠这个：把 4K 底图换进去，高分辨率屏上会自动从 1.0 倍铺到 1.8 倍，而且清晰。改完关闭面板重开生效。",
+    "en": "Panel scale: a step relative to the automatic size, shrink only (100% is auto = 92% of the work area; anything larger runs off screen). Steps 100/90/80/70/60. The automatic size is recomputed per screen, and this step follows it. To get bigger, use the 4K bezel instead: on a high-DPI screen it fills 1.8x the design width and stays sharp. Takes effect the next time the panel is opened."
+  },
+  "row.overlayScale": {
+    "zh": "HUD 渲染挡位：原生 1.0× / 自动（按负载）/ 平衡 0.75× / 性能 0.5×；运行中即时生效，默认原生（4K 内部渲染分辨率 3840×2160）。",
+    "en": "HUD render gear: Native 1.0× / Auto (adaptive) / Balanced 0.75× / Performance 0.5×; applies live, default Native (internal 4K resolution 3840×2160)."
+  },
+  "row.overspeedIas": {
+    "zh": "固定兜底 IAS 阈值（绝对 km/h）。独立安全网：IAS 达到该值即告警；不随该机 VNE 钳制，与预测告警取先触发者。",
+    "en": "Fixed absolute IAS fallback threshold (km/h). Independent safety net: fires when IAS reaches it; NOT clamped to the aircraft VNE; earliest of it and the predictive alert wins."
+  },
+  "row.overspeedLookahead": {
+    "zh": "预测告警提前量 t（秒，默认 5）。阈值 = VNE − IAS 加速度×t − Δ；t=0 时退化为 VNE−Δ。",
+    "en": "Predictive lookahead t in seconds (default 5). Threshold = VNE - IAS acceleration*t - Δ; t=0 degenerates to VNE-Δ."
+  },
+  "row.overspeedMach": {
+    "zh": "固定兜底 Mach 阈值（绝对 Mach）。独立安全网：Mach 达到该值即告警；不随该机 MNE 钳制，与预测告警取先触发者。",
+    "en": "Fixed absolute Mach fallback threshold. Independent safety net: fires when Mach reaches it; NOT clamped to the aircraft MNE; earliest of it and the predictive alert wins."
+  },
+  "row.overspeedMarginIas": {
+    "zh": "IAS 安全余量 Δ（km/h，默认 15）：预测阈值再减去该余量，与固定兜底 IAS 阈值取先触发者。",
+    "en": "IAS safety margin Δ (km/h, default 15): subtracted from VNE in the predictive threshold; earliest of it and the fixed IAS fallback fires."
+  },
+  "row.overspeedMarginMach": {
+    "zh": "Mach 安全余量 Δ（默认 0.02）：预测阈值再减去该余量，与固定兜底 Mach 阈值取先触发者。",
+    "en": "Mach safety margin Δ (default 0.02): subtracted from MNE in the predictive threshold; earliest of it and the fixed Mach fallback fires."
+  },
+  "row.pitchMem": {
+    "zh": "俯仰记忆：已记录的每机型俯仰符号数量。",
+    "en": "Pitch memory: number of per-aircraft pitch signs stored."
+  },
+  "row.pitchSign": {
+    "zh": "俯仰符号：原生俯仰数据正负方向，可手动强制。",
+    "en": "Pitch sign: force the sign of the native pitch data when auto-detection fails."
+  },
+  "row.pitchSignRedetect": {
+    "zh": "重新自动检测：按 CONFIRM 执行。",
+    "en": "RE-DETECT PITCH SIGN: press CONFIRM to run."
+  },
+  "row.pitchzero": {
+    "zh": "俯仰零点：校准 HUD 俯仰线与真实地平线重合。",
+    "en": "Pitch zero: calibrates the HUD pitch line onto the real horizon."
+  },
+  "row.playerName": {
+    "zh": "玩家昵称：你在游戏里的昵称（如 ACCvTARDISdevice）。SPLASH 击落播报和飞行记录的死亡判定靠它匹配 /hudmsg；布局1/2/FFR 通用。",
+    "en": "Player nickname: your in-game name (e.g. ACCvTARDISdevice). Kill splash and flight-log death detection match it against /hudmsg; shared by layout1/2/FFR."
+  },
+  "row.podViewCount": {
+    "zh": "吊舱数量：1–2（V 序列里要循环几个吊舱视角）。",
+    "en": "Pod count: 1–2 (how many pod views are in the V cycle)."
+  },
+  "row.podViewEnabled": {
+    "zh": "吊舱 / 导引头总开关：开启后 V 视角序列加入导引头与吊舱，并启用吊舱/导引头直键与快速开关；关闭 = 旧的 V 序列。",
+    "en": "Pod/seeker master: when on, the V view cycle includes seeker and pods and enables the direct pod/seeker keys; off = legacy V cycle."
+  },
+  "row.pullUp": {
+    "zh": "PULL UP 告警的提前量（秒）：按当前下降率和离地高度算，还有几秒撞地就报警。默认 5 s（可调 1.5–10）；调大更早报。",
+    "en": "PULL UP lead time in seconds: alert when time-to-impact at the current sink rate drops below it. Default 5 s (range 1.5–10); larger warns earlier."
+  },
+  "row.radarAltUnit": {
+    "zh": "雷达高度单位：8111 的 radio_altitude 用座舱单位，米/英尺随机型不同（如 JH-7A 米、A-10 英尺）。按当前机型设置，会记住。",
+    "en": "Radar altitude unit: the 8111 value uses cockpit units, which vary by aircraft (JH-7A metres, A-10 feet). Saved per aircraft."
+  },
+  "row.realisticKeys": {
+    "zh": "拟真按键操作：开启后屏幕行不响应鼠标，只能用两侧实体按键与方向键。",
+    "en": "Key-only mode: screen rows ignore the mouse; only the physical keys and arrow keys work."
+  },
+  "row.recEnabled": {
+    "zh": "开启后自动按对局记录本机飞行数据（速度/高度/姿态/构型等），文件在 exe 同目录 recordings/，JSONL 格式。",
+    "en": "When on, records your own flight data per match (speed/altitude/attitude/config) to recordings/ as JSONL."
+  },
+  "row.recKeep": {
+    "zh": "最多保留多少个记录文件（默认 20）；超出时自动删除最老的，给新文件留位置。",
+    "en": "How many recording files to keep (default 20); the oldest are deleted to make room."
+  },
+  "row.role": {
+    "zh": "你是长机还是僚机。选「僚机#N」会一次写好四件事：辅助开关打开、数据链打开、编号=N、队形套上「梯队·N」。★ 只在角色真的变化时才套队形 —— 手调过数值再回来点同一个角色，数值不会被重置。切长机不动队形。",
+    "en": "Whether you fly lead or wing. Picking WING #N sets four things at once: assist on, data link on, number = N, and the ECHELON preset for that number. The preset is applied only when the role actually changes, so hand-tuned numbers survive re-selecting the same role. Switching to LEAD leaves the formation untouched."
+  },
+  "row.rollCouple": {
+    "zh": "坡度耦合：补偿第三人称相机随坡度产生的旋转。",
+    "en": "Bank coupling: compensates the third-person camera's roll as the aircraft banks."
+  },
+  "row.rollCoupleMode": {
+    "zh": "坡度耦合三选一：开 = HUD 跟着座舱一起滚（1:1）；关 = 不跟着滚，第三人称视角用；自动 = 当前实现里等同「开」。★ 坡度滚反了要用下面的「坡度方向翻转」改符号，改这一项没用。",
+    "en": "Roll coupling: ON rotates the HUD with the cockpit (1:1); OFF keeps it level, for third-person; AUTO currently behaves as ON. If the roll goes the wrong way use BANK FLIP - this row will not fix it."
+  },
+  "row.seekerViewEnabled": {
+    "zh": "导引头开关：是否启用导引头视角（V 序列 / 导引头直键）；关闭后导引头直键不动。",
+    "en": "Seeker switch: enable the seeker view in the V cycle and seeker direct key; when off the seeker key does nothing."
+  },
+  "row.showAccel": {
+    "zh": "加速度读数：开关；按 CONFIRM 切换。",
+    "en": "row.showAccel: toggle; press CONFIRM to switch."
+  },
+  "row.showAlertAoa": {
+    "zh": "AOA 告警：开关；按 CONFIRM 切换。",
+    "en": "row.showAlertAoa: toggle; press CONFIRM to switch."
+  },
+  "row.showAlertBingo": {
+    "zh": "低油量告警：开关；按 CONFIRM 切换。",
+    "en": "row.showAlertBingo: toggle; press CONFIRM to switch."
+  },
+  "row.showAlertOverspeed": {
+    "zh": "超速告警：开关；按 CONFIRM 切换。",
+    "en": "row.showAlertOverspeed: toggle; press CONFIRM to switch."
+  },
+  "row.showAlertPullup": {
+    "zh": "近地拉起告警：开关；按 CONFIRM 切换。",
+    "en": "row.showAlertPullup: toggle; press CONFIRM to switch."
+  },
+  "row.showAlertSinkrate": {
+    "zh": "下降率告警：开关；按 CONFIRM 切换。",
+    "en": "row.showAlertSinkrate: toggle; press CONFIRM to switch."
+  },
+  "row.showAlertStall": {
+    "zh": "失速告警：开关；按 CONFIRM 切换。",
+    "en": "row.showAlertStall: toggle; press CONFIRM to switch."
+  },
+  "row.showAlertStatus": {
+    "zh": "构型状态告警：开关；按 CONFIRM 切换。",
+    "en": "row.showAlertStatus: toggle; press CONFIRM to switch."
+  },
+  "row.showAlt": {
+    "zh": "高度带/环：开关；按 CONFIRM 切换。",
+    "en": "row.showAlt: toggle; press CONFIRM to switch."
+  },
+  "row.showAoa": {
+    "zh": "AOA 指示：开关；按 CONFIRM 切换。",
+    "en": "row.showAoa: toggle; press CONFIRM to switch."
+  },
+  "row.showBankScale": {
+    "zh": "坡度盘：开关；按 CONFIRM 切换。",
+    "en": "row.showBankScale: toggle; press CONFIRM to switch."
+  },
+  "row.showDataBlock": {
+    "zh": "数据块：开关；按 CONFIRM 切换。",
+    "en": "row.showDataBlock: toggle; press CONFIRM to switch."
+  },
+  "row.showEdge": {
+    "zh": "边界告警：开关；按 CONFIRM 切换。",
+    "en": "row.showEdge: toggle; press CONFIRM to switch."
+  },
+  "row.showFpm": {
+    "zh": "FPM 显示：开关；按 CONFIRM 切换。",
+    "en": "row.showFpm: toggle; press CONFIRM to switch."
+  },
+  "row.showFuel": {
+    "zh": "燃油/续航：开关；按 CONFIRM 切换。",
+    "en": "row.showFuel: toggle; press CONFIRM to switch."
+  },
+  "row.showG": {
+    "zh": "G 读数：开关；按 CONFIRM 切换。",
+    "en": "row.showG: toggle; press CONFIRM to switch."
+  },
+  "row.showHeading": {
+    "zh": "航向带/环：开关；按 CONFIRM 切换。",
+    "en": "row.showHeading: toggle; press CONFIRM to switch."
+  },
+  "row.showHorizon": {
+    "zh": "地平线：开关；按 CONFIRM 切换。",
+    "en": "row.showHorizon: toggle; press CONFIRM to switch."
+  },
+  "row.showHud": {
+    "zh": "显示 HUD：叠加层总开关，关闭后仍运行但不再绘制。",
+    "en": "Show HUD: master switch for the overlay; it keeps running but draws nothing when off."
+  },
+  "row.showMach": {
+    "zh": "马赫读数：开关；按 CONFIRM 切换。",
+    "en": "row.showMach: toggle; press CONFIRM to switch."
+  },
+  "row.showNav": {
+    "zh": "导航信息：开关；按 CONFIRM 切换。",
+    "en": "row.showNav: toggle; press CONFIRM to switch."
+  },
+  "row.showNoseRef": {
+    "zh": "机头基准线：开关；按 CONFIRM 切换。",
+    "en": "row.showNoseRef: toggle; press CONFIRM to switch."
+  },
+  "row.showNotice": {
+    "zh": "一次性提示：显示按键切换、AOA 自检结果、更新提醒等临时提示。",
+    "en": "One-shot notices: show temporary notices for key actions, AOA self-test results, update reminders, etc."
+  },
+  "row.showPitchLadder": {
+    "zh": "俯仰梯：开关；按 CONFIRM 切换。",
+    "en": "row.showPitchLadder: toggle; press CONFIRM to switch."
+  },
+  "row.showSpeed": {
+    "zh": "速度带/环：开关；按 CONFIRM 切换。",
+    "en": "row.showSpeed: toggle; press CONFIRM to switch."
+  },
+  "row.showSplash": {
+    "zh": "击落播报：自己击落敌机时在 HUD 显示 SPLASH 播报；需要「玩家昵称」填对（与 /hudmsg 匹配）。",
+    "en": "Kill splash: show a SPLASH banner when you shoot down an enemy; requires the correct Player nickname (matched against /hudmsg)."
+  },
+  "row.showTas": {
+    "zh": "TAS 读数：开关；按 CONFIRM 切换。",
+    "en": "row.showTas: toggle; press CONFIRM to switch."
+  },
+  "row.showVy": {
+    "zh": "升降率读数：开关；按 CONFIRM 切换。",
+    "en": "row.showVy: toggle; press CONFIRM to switch."
+  },
+  "row.showW": {
+    "zh": "W 基准线：开关；按 CONFIRM 切换。",
+    "en": "row.showW: toggle; press CONFIRM to switch."
+  },
+  "row.show_fpm": {
+    "zh": "FPM 显示：显示/隐藏飞行路径矢量（速度矢量）符号。",
+    "en": "FPM: show/hide the flight-path marker (velocity vector)."
+  },
+  "row.show_hud": {
+    "zh": "HUD 总开关：叠加层总开关；关闭后程序仍运行但不再绘制 HUD。",
+    "en": "HUD master: master switch for the overlay; it keeps running but draws nothing when off."
+  },
+  "row.show_pitch_ladder": {
+    "zh": "俯仰梯：显示/隐藏俯仰梯与地平线刻度。",
+    "en": "Pitch ladder: show/hide the pitch ladder and horizon marks."
+  },
+  "row.sinkRate": {
+    "zh": "下降率告警阈值（m/s）：下降率超过它就报；默认 250，只影响告警、不改飞控。",
+    "en": "Sink rate alert threshold in m/s; fires when descent rate exceeds it. Default 250. Alerting only — nothing is flown differently."
+  },
+  "row.source": {
+    "zh": "数据来源：原生姿态或合成姿态的当前判定。",
+    "en": "Data source: whether native or synthesised attitude is in use."
+  },
+  "row.spaaRange": {
+    "zh": "友军防空（SPAA）在导航块里的显示距离上限，单位 km。0 = 不显示。默认 60。调大能看到更远的友军防空，但也更容易把无关目标塞进视野。",
+    "en": "How far friendly SPAA is shown in the nav block, in km. 0 hides them. Default 60 - larger reaches further but clutters the view."
+  },
+  "row.speedUnit": {
+    "zh": "速度单位：km/h 或节。只影响显示与输入（速度带、目标速度、加减速量、面板数值行），内部的判定、阈值和数据链永远用 km/h。",
+    "en": "Speed unit: km/h or knots. Display and input only - every threshold, filter and data-link packet stays in km/h internally."
+  },
+  "row.stallAoa": {
+    "zh": "失速迎角：本机型临界迎角阈值（默认 22°）；超过后触发 STALL。",
+    "en": "Stall AoA: critical angle of attack for this aircraft (default 22°); exceeding it triggers STALL."
+  },
+  "row.stallMem": {
+    "zh": "失速记忆：已记录的每机型临界迎角数量。",
+    "en": "Stall memory: number of per-aircraft calibrated stall angles stored."
+  },
+  "row.tapeRadar": {
+    "zh": "高度带雷达：高度带优先显示雷达高度（需机型提供 radio_altitude）。",
+    "en": "Radar altitude tape: prefer radar altitude on the altitude tape when the aircraft provides radio_altitude."
+  },
+  "row.terrain.auto": {
+    "zh": "恢复自动识别：清除手动地图覆盖，回到自动识别。",
+    "en": "Restore auto-detect: clear the manual map override and return to automatic detection."
+  },
+  "row.terrain.current": {
+    "zh": "当前选择：当前生效的地形地图（auto = 按已学习的对局指纹自动识别）。",
+    "en": "Current map: the active terrain map (auto = learned match-fingerprint detection)."
+  },
   "row.terrain.hotkey": {
-    "zh": "离线地图手动切换热键（地形地图增量页）：默认 CTRL+ALT+M，可改键或清空。OfflineMap 实时读取 hud-variables.json 的 offline_map_hotkey 并重建热键监听。",
-    "en": "Offline-map manual cycle hotkey (incremental terrain page): default CTRL+ALT+M, rebindable or clearable. OfflineMap reads offline_map_hotkey from hud-variables.json and rebuilds its watcher live."
+    "zh": "离线地图切换热键：循环 自动 → 各已缓存地图；可在 MFD 中改键或清空（清空 = 禁用）。写入 hud-variables.json 的 offline_map_hotkey，OfflineMap 实时读取。",
+    "en": "Offline-map cycle hotkey: cycles auto → each cached map; rebind or clear it in the MFD (clear = disabled). Stored in hud_variables.json offline_map_hotkey; OfflineMap reloads it live."
+  },
+  "row.terrain.impact.clearance": {
+    "zh": "安全余量 Δ：预测 AGL 触及该余量即告警（米，默认 50）。",
+    "en": "Clearance Δ: alert when predicted AGL reaches this margin (metres, default 50)."
+  },
+  "row.terrain.impact.enabled": {
+    "zh": "地形撞击告警：按当前飞行矢量预测未来 AGL；预测在提前量内触及安全余量时显示告警 X。",
+    "en": "Terrain-impact alert: predicts AGL along the current flight vector and shows the warning X when the clearance is reached within the lead time."
+  },
+  "row.terrain.impact.lead": {
+    "zh": "预测提前量 n：地形撞击告警的基础提前量（秒，默认 5；会按 TAS 速度自动加大）。",
+    "en": "Impact lead n: base alert lead time in seconds (default 5; increases automatically with TAS)."
+  },
+  "row.terrain.select": {
+    "zh": "选择地图：从已缓存/已转换的离线地形图中选择；选择后 OfflineMap 使用该地图提供 AGL 与地形撞击预测。",
+    "en": "Select map: choose a cached/converted offline terrain map; OfflineMap then uses it for AGL and terrain-impact prediction."
+  },
+  "row.turnBank": {
+    "zh": "由目标过载算出的目标坡度，只读：φ = acos(1/n)。它不随速度变，所以比「目标转向率」更适合当主提示（同样 3G，速度不同转向率能差一倍）。",
+    "en": "Target bank derived from the load factor, read-only: phi = acos(1/n). It does not change with speed, which is why it is the primary cue rather than the target turn rate - the same 3G gives wildly different rates at different speeds."
+  },
+  "row.turnBcast": {
+    "zh": "把目标坡度通过数据链发给僚机，让它们提前知道长机要转到多少度，而不是等看到转角再追。关闭只是少一段报文，不影响本地辅助。",
+    "en": "Broadcast the target bank over the data link so wingmen know in advance how far the lead is about to roll, instead of chasing the turn after it starts. Turning it off only drops one payload field; local assist is unaffected."
+  },
+  "row.turnG": {
+    "zh": "目标过载（G），默认 3.0，可调 1.2–9.0。换算成目标坡度 φ = acos(1/n)：3G 是 71°、6G 是 80°。★ 定得比飞机在当前速度下能维持的更高，提示会一直喊「多压一点」，而压到底也到不了。",
+    "en": "Target load factor, default 3.0, range 1.2-9.0. Converted to a target bank: phi = acos(1/n), so 3G is 71 deg and 6G is 80 deg. If you set it above what the aircraft can hold at the current speed the cue will keep asking for more bank you cannot achieve."
+  },
+  "row.turnKey": {
+    "zh": "转向辅助的开关按键。默认 CTRL+SHIFT+T。按一下开始（此时显示「转向以锁定」），第一次真实转向后自动锁方向，再按一下关闭。改完按 SAVE 才写进配置。",
+    "en": "Key that starts and stops the assist. Default CTRL+SHIFT+T. First press arms it (the cue reads TURN TO ARM), the first real turn latches the direction, second press stops. SAVE to persist."
+  },
+  "row.turnStatus": {
+    "zh": "辅助当前状态：OFF = 关；ARM = 已按下、等第一次转向来锁方向；R / L = 已锁右转 / 左转（反向超过门槛并持续 1 s 会自动重锁）。",
+    "en": "Assist state: OFF = stopped; ARM = pressed, waiting for the first turn to latch a direction; R / L = latched right or left (a sustained reversal beyond the gate for 1 s re-latches automatically)."
+  },
+  "row.turnTol": {
+    "zh": "容差（G），默认 0.3。实际过载与目标之差在这个范围内就显示「坡度正好」，不再催你修。调大更安静，调小更严格。",
+    "en": "Tolerance in G, default 0.3. Within this band the cue reads ON TARGET and stops asking. Larger is quieter, smaller is stricter."
+  },
+  "row.turnWing": {
+    "zh": "数据链上收到的对方目标坡度。长机开着自己的转向辅助并勾选「广播目标坡度」时，僚机这一行会显示长机准备压到的角度；显示「-」表示没收到（对方没开辅助、没勾广播、或链路没通）。",
+    "en": "Target bank received over the data link. When the lead has its own assist running and BROADCAST is on, this row shows the bank it is aiming for; \"-\" means nothing arrived (assist off, broadcast off, or no link)."
+  },
+  "row.update": {
+    "zh": "更新状态：检查结果显示在这里。",
+    "en": "Update status: the result of the last check."
+  },
+  "row.version": {
+    "zh": "当前程序版本号。",
+    "en": "Current program version."
+  },
+  "row.viewCockpitEnabled": {
+    "zh": "启用座舱视角：V 序列是否经过座舱视角。",
+    "en": "Enable cockpit view: let the V cycle include the cockpit view."
+  },
+  "row.viewNoseEnabled": {
+    "zh": "启用机头视角：V 序列是否经过机头/机头瞄准视角。",
+    "en": "Enable nose view: let the V cycle include the nose view."
+  },
+  "row.viewThirdEnabled": {
+    "zh": "启用第三人称：V 序列与直键是否允许切到第三人称视角。",
+    "en": "Enable third-person: allow the V cycle and direct keys to switch to the third-person view."
+  },
+  "row.wingSide": {
+    "zh": "侧位（只读）：由侧距正负号自动判定 —— 负 = 左僚机，0 = 尾随，正 = 右僚机。",
+    "en": "Side (read-only): derived from the signed lateral offset - negative = left, 0 = trail, positive = right."
+  },
+  "row.yoff": {
+    "zh": "垂直偏移：整个 HUD 上下移动的度数，用来对齐视角。",
+    "en": "Vertical offset: moves the whole HUD up or down to match your view."
+  },
+  "row.terrain.map.airAfghan": {
+    "zh": "离线地形图「airAfghan」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"airAfghan\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.airAfricaDesert": {
+    "zh": "离线地形图「airAfricaDesert」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"airAfricaDesert\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.airArchipelago": {
+    "zh": "离线地形图「airArchipelago」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"airArchipelago\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.airDenmark": {
+    "zh": "离线地形图「airDenmark」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"airDenmark\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.airEquatorialIsland": {
+    "zh": "离线地形图「airEquatorialIsland」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"airEquatorialIsland\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.airFalklands": {
+    "zh": "离线地形图「airFalklands」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"airFalklands\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.airGrandCanyon": {
+    "zh": "离线地形图「airGrandCanyon」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"airGrandCanyon\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.airIsrael": {
+    "zh": "离线地形图「airIsrael」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"airIsrael\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.airKamchatka": {
+    "zh": "离线地形图「airKamchatka」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"airKamchatka\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.airLadoga": {
+    "zh": "离线地形图「airLadoga」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"airLadoga\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.airMysteriousValley": {
+    "zh": "离线地形图「airMysteriousValley」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"airMysteriousValley\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.airNormandy": {
+    "zh": "离线地形图「airNormandy」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"airNormandy\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.airNorthernIslands": {
+    "zh": "离线地形图「airNorthernIslands」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"airNorthernIslands\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.airPyrenees": {
+    "zh": "离线地形图「airPyrenees」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"airPyrenees\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.airRacePhiphiIslands": {
+    "zh": "离线地形图「airRacePhiphiIslands」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"airRacePhiphiIslands\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.airSkyscraperCity": {
+    "zh": "离线地形图「airSkyscraperCity」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"airSkyscraperCity\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.airSmolensk": {
+    "zh": "离线地形图「airSmolensk」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"airSmolensk\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.airSouthEasternCity": {
+    "zh": "离线地形图「airSouthEasternCity」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"airSouthEasternCity\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.airSoutheasternCliffs": {
+    "zh": "离线地形图「airSoutheasternCliffs」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"airSoutheasternCliffs\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.airVietnam": {
+    "zh": "离线地形图「airVietnam」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"airVietnam\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.arcadeAfricaCanyon": {
+    "zh": "离线地形图「arcadeAfricaCanyon」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"arcadeAfricaCanyon\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.arcadeAfricaSeashore": {
+    "zh": "离线地形图「arcadeAfricaSeashore」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"arcadeAfricaSeashore\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.arcadeAlps": {
+    "zh": "离线地形图「arcadeAlps」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"arcadeAlps\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.arcadeAsia4roads": {
+    "zh": "离线地形图「arcadeAsia4roads」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"arcadeAsia4roads\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.arcadeCanyonSnow": {
+    "zh": "离线地形图「arcadeCanyonSnow」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"arcadeCanyonSnow\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.arcadeIreland": {
+    "zh": "离线地形图「arcadeIreland」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"arcadeIreland\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.arcadeMediterranean": {
+    "zh": "离线地形图「arcadeMediterranean」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"arcadeMediterranean\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.arcadeNorwayFjords": {
+    "zh": "离线地形图「arcadeNorwayFjords」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"arcadeNorwayFjords\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.arcadeNorwayGreen": {
+    "zh": "离线地形图「arcadeNorwayGreen」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"arcadeNorwayGreen\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.arcadeNorwayPlain": {
+    "zh": "离线地形图「arcadeNorwayPlain」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"arcadeNorwayPlain\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.arcadePhiphiCraterRocks": {
+    "zh": "离线地形图「arcadePhiphiCraterRocks」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"arcadePhiphiCraterRocks\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.arcadeRiceTerraces": {
+    "zh": "离线地形图「arcadeRiceTerraces」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"arcadeRiceTerraces\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.arcadeSnowRocks": {
+    "zh": "离线地形图「arcadeSnowRocks」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"arcadeSnowRocks\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.arcadeTabletopMountain": {
+    "zh": "离线地形图「arcadeTabletopMountain」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"arcadeTabletopMountain\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.arcadeZhangPark": {
+    "zh": "离线地形图「arcadeZhangPark」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"arcadeZhangPark\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.berlin": {
+    "zh": "离线地形图「berlin」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"berlin\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.britain": {
+    "zh": "离线地形图「britain」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"britain\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.bulge": {
+    "zh": "离线地形图「bulge」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"bulge\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.caribbeanIslands": {
+    "zh": "离线地形图「caribbeanIslands」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"caribbeanIslands\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.doverStrait": {
+    "zh": "离线地形图「doverStrait」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"doverStrait\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.firingRangeSnow": {
+    "zh": "离线地形图「firingRangeSnow」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"firingRangeSnow\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.guadalcanal": {
+    "zh": "离线地形图「guadalcanal」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"guadalcanal\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.guam": {
+    "zh": "离线地形图「guam」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"guam\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.honolulu": {
+    "zh": "离线地形图「honolulu」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"honolulu\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.hurtgen": {
+    "zh": "离线地形图「hurtgen」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"hurtgen\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.iwoJima": {
+    "zh": "离线地形图「iwoJima」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"iwoJima\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.khalkhinGol": {
+    "zh": "离线地形图「khalkhinGol」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"khalkhinGol\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.korea": {
+    "zh": "离线地形图「korea」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"korea\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.korsun": {
+    "zh": "离线地形图「korsun」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"korsun\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.krymsk": {
+    "zh": "离线地形图「krymsk」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"krymsk\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.kursk": {
+    "zh": "离线地形图「kursk」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"kursk\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.malta": {
+    "zh": "离线地形图「malta」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"malta\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.midway": {
+    "zh": "离线地形图「midway」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"midway\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.moscow": {
+    "zh": "离线地形图「moscow」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"moscow\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.mozdok": {
+    "zh": "离线地形图「mozdok」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"mozdok\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.mozdokWinter": {
+    "zh": "离线地形图「mozdokWinter」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"mozdokWinter\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.norway": {
+    "zh": "离线地形图「norway」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"norway\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.peleliu": {
+    "zh": "离线地形图「peleliu」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"peleliu\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.portMoresby": {
+    "zh": "离线地形图「portMoresby」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"portMoresby\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.ruhr": {
+    "zh": "离线地形图「ruhr」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"ruhr\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.saipan": {
+    "zh": "离线地形图「saipan」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"saipan\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.sectorMontmedy": {
+    "zh": "离线地形图「sectorMontmedy」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"sectorMontmedy\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.sicily": {
+    "zh": "离线地形图「sicily」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"sicily\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.spain": {
+    "zh": "离线地形图「spain」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"spain\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.stalingrad": {
+    "zh": "离线地形图「stalingrad」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"stalingrad\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.stalingradW": {
+    "zh": "离线地形图「stalingradW」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"stalingradW\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.tunisia": {
+    "zh": "离线地形图「tunisia」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"tunisia\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.wakeIsland": {
+    "zh": "离线地形图「wakeIsland」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"wakeIsland\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.zhengzhou": {
+    "zh": "离线地形图「zhengzhou」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"zhengzhou\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgAbandonedFactory": {
+    "zh": "离线地形图「avgAbandonedFactory」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgAbandonedFactory\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgAbandonedTown": {
+    "zh": "离线地形图「avgAbandonedTown」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgAbandonedTown\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgAfricaDesert": {
+    "zh": "离线地形图「avgAfricaDesert」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgAfricaDesert\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgAlaskaTown": {
+    "zh": "离线地形图「avgAlaskaTown」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgAlaskaTown\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgAmericanValley": {
+    "zh": "离线地形图「avgAmericanValley」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgAmericanValley\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgAralSea": {
+    "zh": "离线地形图「avgAralSea」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgAralSea\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgArctic": {
+    "zh": "离线地形图「avgArctic」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgArctic\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgArdennes": {
+    "zh": "离线地形图「avgArdennes」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgArdennes\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgArdennesSnow": {
+    "zh": "离线地形图「avgArdennesSnow」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgArdennesSnow\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgBerlin": {
+    "zh": "离线地形图「avgBerlin」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgBerlin\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgBreslau": {
+    "zh": "离线地形图「avgBreslau」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgBreslau\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgContainerPort": {
+    "zh": "离线地形图「avgContainerPort」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgContainerPort\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgEasternEurope": {
+    "zh": "离线地形图「avgEasternEurope」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgEasternEurope\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgEgyptSinai": {
+    "zh": "离线地形图「avgEgyptSinai」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgEgyptSinai\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgEuropeanFortress": {
+    "zh": "离线地形图「avgEuropeanFortress」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgEuropeanFortress\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgFalklands": {
+    "zh": "离线地形图「avgFalklands」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgFalklands\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgFinland": {
+    "zh": "离线地形图「avgFinland」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgFinland\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgFootballField": {
+    "zh": "离线地形图「avgFootballField」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgFootballField\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgFulda": {
+    "zh": "离线地形图「avgFulda」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgFulda\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgGreece": {
+    "zh": "离线地形图「avgGreece」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgGreece\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgGuadalcanal": {
+    "zh": "离线地形图「avgGuadalcanal」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgGuadalcanal\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgHurtgen": {
+    "zh": "离线地形图「avgHurtgen」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgHurtgen\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgIberianCastle": {
+    "zh": "离线地形图「avgIberianCastle」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgIberianCastle\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgIreland": {
+    "zh": "离线地形图「avgIreland」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgIreland\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgIsrael": {
+    "zh": "离线地形图「avgIsrael」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgIsrael\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgJapan": {
+    "zh": "离线地形图「avgJapan」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgJapan\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgKarantan": {
+    "zh": "离线地形图「avgKarantan」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgKarantan\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgKareliaForestA": {
+    "zh": "离线地形图「avgKareliaForestA」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgKareliaForestA\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgKarpatyPassage": {
+    "zh": "离线地形图「avgKarpatyPassage」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgKarpatyPassage\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgKoreaLake": {
+    "zh": "离线地形图「avgKoreaLake」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgKoreaLake\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgKrymsk": {
+    "zh": "离线地形图「avgKrymsk」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgKrymsk\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgKurskVillages": {
+    "zh": "离线地形图「avgKurskVillages」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgKurskVillages\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgLazzaroItalyNewCity": {
+    "zh": "离线地形图「avgLazzaroItalyNewCity」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgLazzaroItalyNewCity\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgMaginotRework": {
+    "zh": "离线地形图「avgMaginotRework」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgMaginotRework\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgMozdok": {
+    "zh": "离线地形图「avgMozdok」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgMozdok\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgNetherlands": {
+    "zh": "离线地形图「avgNetherlands」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgNetherlands\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgNormandy": {
+    "zh": "离线地形图「avgNormandy」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgNormandy\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgNorthernIndia": {
+    "zh": "离线地形图「avgNorthernIndia」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgNorthernIndia\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgNorthernValley": {
+    "zh": "离线地形图「avgNorthernValley」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgNorthernValley\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgNuclearIncident": {
+    "zh": "离线地形图「avgNuclearIncident」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgNuclearIncident\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgPoland": {
+    "zh": "离线地形图「avgPoland」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgPoland\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgPolandSnow": {
+    "zh": "离线地形图「avgPolandSnow」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgPolandSnow\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgPortNovorossiysk": {
+    "zh": "离线地形图「avgPortNovorossiysk」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgPortNovorossiysk\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgRedDesert": {
+    "zh": "离线地形图「avgRedDesert」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgRedDesert\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgRheinland": {
+    "zh": "离线地形图「avgRheinland」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgRheinland\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgRheinlandSnow": {
+    "zh": "离线地形图「avgRheinlandSnow」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgRheinlandSnow\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgSectorMontmedy": {
+    "zh": "离线地形图「avgSectorMontmedy」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgSectorMontmedy\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgSectorMontmedySnow": {
+    "zh": "离线地形图「avgSectorMontmedySnow」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgSectorMontmedySnow\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgSnowAlps": {
+    "zh": "离线地形图「avgSnowAlps」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgSnowAlps\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgSovietRange": {
+    "zh": "离线地形图「avgSovietRange」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgSovietRange\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgSovietSuburban": {
+    "zh": "离线地形图「avgSovietSuburban」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgSovietSuburban\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgSovietSuburbanSnow": {
+    "zh": "离线地形图「avgSovietSuburbanSnow」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgSovietSuburbanSnow\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgStalingradFactory": {
+    "zh": "离线地形图「avgStalingradFactory」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgStalingradFactory\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgSweden": {
+    "zh": "离线地形图「avgSweden」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgSweden\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgSyria": {
+    "zh": "离线地形图「avgSyria」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgSyria\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgTrainingGround": {
+    "zh": "离线地形图「avgTrainingGround」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgTrainingGround\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgTunisiaDesert": {
+    "zh": "离线地形图「avgTunisiaDesert」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgTunisiaDesert\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgVietnamHills": {
+    "zh": "离线地形图「avgVietnamHills」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgVietnamHills\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgVlaanderen": {
+    "zh": "离线地形图「avgVlaanderen」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgVlaanderen\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgVolokolamsk": {
+    "zh": "离线地形图「avgVolokolamsk」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgVolokolamsk\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avgWesternEurope": {
+    "zh": "离线地形图「avgWesternEurope」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avgWesternEurope\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avnAfricaGulf": {
+    "zh": "离线地形图「avnAfricaGulf」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avnAfricaGulf\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avnAleutianIslands": {
+    "zh": "离线地形图「avnAleutianIslands」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avnAleutianIslands\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avnAlpsFjord": {
+    "zh": "离线地形图「avnAlpsFjord」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avnAlpsFjord\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avnArabianNorthCoast": {
+    "zh": "离线地形图「avnArabianNorthCoast」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avnArabianNorthCoast\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avnBeringSea": {
+    "zh": "离线地形图「avnBeringSea」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avnBeringSea\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avnBlackseaPort": {
+    "zh": "离线地形图「avnBlackseaPort」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avnBlackseaPort\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avnCoralIslands": {
+    "zh": "离线地形图「avnCoralIslands」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avnCoralIslands\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avnEnglandShore": {
+    "zh": "离线地形图「avnEnglandShore」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avnEnglandShore\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avnFiji": {
+    "zh": "离线地形图「avnFiji」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avnFiji\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avnFinlandIslands": {
+    "zh": "离线地形图「avnFinlandIslands」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avnFinlandIslands\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avnFranzJosefLand": {
+    "zh": "离线地形图「avnFranzJosefLand」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avnFranzJosefLand\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avnFuegoIslands": {
+    "zh": "离线地形图「avnFuegoIslands」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avnFuegoIslands\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avnIcePort": {
+    "zh": "离线地形图「avnIcePort」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avnIcePort\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avnIrelandBay": {
+    "zh": "离线地形图「avnIrelandBay」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avnIrelandBay\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avnJapan": {
+    "zh": "离线地形图「avnJapan」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avnJapan\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avnMediterraneanPort": {
+    "zh": "离线地形图「avnMediterraneanPort」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avnMediterraneanPort\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avnNewZelandCape": {
+    "zh": "离线地形图「avnNewZelandCape」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avnNewZelandCape\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avnNorthSea": {
+    "zh": "离线地形图「avnNorthSea」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avnNorthSea\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avnNorthwesternIslands": {
+    "zh": "离线地形图「avnNorthwesternIslands」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avnNorthwesternIslands\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avnNorwayIslands": {
+    "zh": "离线地形图「avnNorwayIslands」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avnNorwayIslands\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avnPeleliu": {
+    "zh": "离线地形图「avnPeleliu」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avnPeleliu\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avnPhangNgaBayIslands": {
+    "zh": "离线地形图「avnPhangNgaBayIslands」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avnPhangNgaBayIslands\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avnSanFrancisco": {
+    "zh": "离线地形图「avnSanFrancisco」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avnSanFrancisco\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avnSouthAfrica": {
+    "zh": "离线地形图「avnSouthAfrica」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avnSouthAfrica\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avnSunkenCity": {
+    "zh": "离线地形图「avnSunkenCity」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avnSunkenCity\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.avnVolcanicIsland": {
+    "zh": "离线地形图「avnVolcanicIsland」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"avnVolcanicIsland\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.firingRange": {
+    "zh": "离线地形图「firingRange」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"firingRange\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.hangarFieldPremium": {
+    "zh": "离线地形图「hangarFieldPremium」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"hangarFieldPremium\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.hangarFieldShowroom": {
+    "zh": "离线地形图「hangarFieldShowroom」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"hangarFieldShowroom\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.hangarFieldWinter": {
+    "zh": "离线地形图「hangarFieldWinter」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"hangarFieldWinter\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.hvgAfricaLarge": {
+    "zh": "离线地形图「hvgAfricaLarge」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"hvgAfricaLarge\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.hvgAlMassa": {
+    "zh": "离线地形图「hvgAlMassa」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"hvgAlMassa\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.hvgEasternEurope": {
+    "zh": "离线地形图「hvgEasternEurope」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"hvgEasternEurope\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.hvgGranitograd": {
+    "zh": "离线地形图「hvgGranitograd」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"hvgGranitograd\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
+  },
+  "row.terrain.map.hvgTrainingGround": {
+    "zh": "离线地形图「hvgTrainingGround」：选择后 OfflineMap 使用这张图提供地形 AGL / 撞击预测；只列出本机已转换/缓存的地图。",
+    "en": "Offline terrain map \"hvgTrainingGround\": when selected, OfflineMap uses this map for terrain AGL and impact prediction; only converted/cached maps are listed."
   }
 }
