@@ -3,7 +3,11 @@
 // This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
 
 using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using WtHud.Customization;
 using WtHud.Hud;
@@ -18,6 +22,51 @@ internal static class UpdateTray
     private static UpdateCheckResult? _pending;
     private static string? _pendingNotice;
     private static string _currentVersion = "0.0.0";
+    private static Icon? _badgeIcon;
+    private const string UpdateTooltip = "WtHud — 有更新";
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool DestroyIcon(IntPtr hIcon);
+
+    /// <summary>Redraw the tray icon with a small red notification dot at the top-right and set the
+    /// hover text to "有更新" (keeps the normal icon/tooltip when no update is offered).</summary>
+    private static void ApplyUpdateBadge()
+    {
+        try
+        {
+            if (_tray is null) return;
+            int size = Math.Max(16, SystemInformation.SmallIconSize.Width);
+            using var baseIcon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!) ?? SystemIcons.Application;
+            using var bmp = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+            using (var g = System.Drawing.Graphics.FromImage(bmp))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.Clear(Color.Transparent);
+                g.DrawIcon(baseIcon, new Rectangle(0, 0, size, size));
+                float r = Math.Max(3.0f, size * 0.25f);
+                float cx = size - r - 0.5f, cy = r + 0.5f;
+                using var white = new SolidBrush(Color.White);
+                g.FillEllipse(white, cx - r - 1.0f, cy - r - 1.0f, (r + 1.0f) * 2, (r + 1.0f) * 2);
+                using var red = new SolidBrush(Color.FromArgb(235, 40, 40));
+                g.FillEllipse(red, cx - r, cy - r, r * 2, r * 2);
+            }
+            IntPtr h = bmp.GetHicon();
+            Icon? built;
+            try { using var tmp = Icon.FromHandle(h); built = (Icon)tmp.Clone(); }
+            finally { DestroyIcon(h); }
+            var old = _badgeIcon;
+            _badgeIcon = built;
+            _tray.Icon = built;
+            _tray.Text = UpdateTooltip;
+            try { old?.Dispose(); } catch { }
+            Log.Info("tray update badge applied: red dot + tooltip 有更新");
+        }
+        catch (Exception ex)
+        {
+            try { if (_tray is not null) _tray.Text = UpdateTooltip; } catch { }
+            Log.Warn("tray update badge failed (tooltip only)", ("error", ex.Message));
+        }
+    }
 
     /// <summary>One-shot in-HUD update reminder text set by a successful check (read by the overlay loop).
     /// Tray balloons are often suppressed by Windows when a fullscreen game is active; showing the
@@ -102,6 +151,7 @@ internal static class UpdateTray
         _tray.ShowBalloonTip(10000, $"WtHud {ver} 可用",
             AppPaths.IsPortable ? "便携版请前往发布页下载新 zip。点击查看。" : "点击更新，或右键托盘查看。",
             ToolTipIcon.Info);
+        ApplyUpdateBadge();
     }
 
     private static void PromptUpdate()
