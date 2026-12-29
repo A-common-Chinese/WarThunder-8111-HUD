@@ -137,7 +137,7 @@ internal static class Program
             }
 
             log.Info("feed=" + feedPath);
-            log.Info("running — Ctrl+C to stop; auto map from live battle; writes feed while in a match with a Player icon on /map_obj.json"
+            log.Info($"running — Ctrl+C to stop; auto map from live battle; writes feed while in a match with a Player icon on /map_obj.json; interval={opts.IntervalMs}ms idle={opts.IdleIntervalMs}ms"
                 + (opts.ParentPid is int parentNote ? $" (auto-started by WtHud pid {parentNote})" : ""));
             using var cts = new CancellationTokenSource();
             Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
@@ -183,7 +183,10 @@ internal static class Program
                 WriteStatus(dataDir, session, sample);
                 if (opts.Verbose && sample.Valid)
                     log.Info($"x={sample.X:F4} y={sample.Y:F4} H={sample.HeightM:F0} terrain={sample.TerrainElevationM:F1} terrainAgl={sample.TerrainAglM:F1} aircraft={sample.Aircraft}");
-                try { await Task.Delay(opts.IntervalMs, cts.Token); }
+                // Idle backoff (1.0.2): out of a match the poll is cheap (only /state is fetched),
+                // so poll at IdleIntervalMs; in a valid match keep the responsive IntervalMs for AGL/impact.
+                int delayMs = sample.Valid ? opts.IntervalMs : Math.Max(opts.IntervalMs, opts.IdleIntervalMs);
+                try { await Task.Delay(delayMs, cts.Token); }
                 catch (OperationCanceledException) { break; }
             }
             try { WriteFeed(feedPath, AglSample.Invalid(session.LastRequestedMap, "module stopped")); } catch { }
@@ -336,6 +339,7 @@ internal sealed class Options
     public int? ParentPid;
     public string ApiUrl = "http://127.0.0.1:8111";
     public int IntervalMs = 250;
+    public int IdleIntervalMs = 1000;
     public bool Once, Verbose, ShowHelp, List, NoConvert, NoHotkey;
     public bool ImpactSelfTest, HotkeySelfTest;
 
@@ -345,7 +349,7 @@ WtHud.OfflineMap — optional offline-map companion (terrain-derived AGL feed fo
 Usage:
   WtHud.OfflineMap.exe [--map auto|<id>] [--terrain <cache>] [--feed <agl-feed.json>]
                        [--data <WtHud data dir>] [--api http://127.0.0.1:8111]
-                       [--interval 250] [--once] [--list] [--verbose] [--log <file>]
+                       [--interval 250] [--idle-interval 1000] [--once] [--list] [--verbose] [--log <file>]
                        [--parent-pid <pid>]
 
 Map pool / auto selection:
@@ -407,6 +411,7 @@ First-run conversion (TerrainKit; NOT inside a battle):
                 case "--log": o.LogPath = Next(); break;
                 case "--api": o.ApiUrl = Next() ?? o.ApiUrl; break;
                 case "--interval": if (int.TryParse(Next(), out int ms) && ms >= 50) o.IntervalMs = ms; break;
+                case "--idle-interval": if (int.TryParse(Next(), out int ims) && ims >= 50) o.IdleIntervalMs = ims; break;
                 case "--once": o.Once = true; break;
                 case "--list": o.List = true; break;
                 case "--impact-selftest": o.ImpactSelfTest = true; break;

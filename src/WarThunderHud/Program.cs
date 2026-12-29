@@ -1239,7 +1239,7 @@ public static partial class Program
         // 我们自己拉起的子进程（另有 --parent-pid 兜底，HUD 异常退出时子进程也会自停）。
         AppDomain.CurrentDomain.ProcessExit += (_, _) => OfflineMapLauncher.Stop();
         if (noOfflineMap) Log.Info("offline-map auto-start disabled by --no-offlinemap");
-        else OfflineMapLauncher.TryAutoStart(WtHud.AppPaths.DataDirectory, demo);
+        else Log.Info("offline-map auto-start armed (lazy: starts on first in-match self position; idle out of battle)");
 
         // 帮助文案的版本检查放在启动时做，而不是等用户按 HELP 才触发：
         // 否则老用户目录里那份旧 help-desc.json 会一直是旧的，出了问题看文件也会误判。
@@ -2912,7 +2912,16 @@ public static partial class Program
         // on / off 仍然是全开 / 全关（不再看地图标记/模式）。
         cal.RollCoupling = RollCouplingFor(cfg, CurrentView);
 
-            // MFD "HUD 渲染挡位"（原生 1.0 / 平衡 0.75 / 性能 0.5）实时生效：每 500ms 从
+            // 1.0.2 lazy companion start: don't run OfflineMap while idling in hangar/menu. Start it the
+            // first time a match provides a self position (map_obj Player icon; covers test flight/battle).
+            // Out of match the companion itself idles at IdleIntervalMs and skips heavy endpoints.
+            if (!offlineMapLazyStarted && !noOfflineMap && !demo && mapData.Self is not null)
+            {
+                offlineMapLazyStarted = true;
+                OfflineMapLauncher.TryAutoStart(WtHud.AppPaths.DataDirectory, demo);
+            }
+
+            // MFD "HUD 渲染挡位"（原生 1.0 / 平衡 0.75 / 性能 0.5 / 自动）实时生效：每 500ms 从
             // hud-bus.json / hud-config.json 读取一次，挡位变化时重设覆盖层内部渲染尺寸。
             if (nowTicks - lastOverlayScalePollTicks > 500)
             {
@@ -5365,6 +5374,7 @@ public static partial class Program
 
     private static long lastOverlayScalePollTicks;
     private static float lastOverlayGearWanted = -1f;
+    private static bool offlineMapLazyStarted;
     /// <summary>MFD 挡位 → overlay internal scale: 原生 1.0 / 平衡 0.75 / 性能 0.5 (default native).</summary>
     private static float DesiredOverlayScale(HudConfig cfg)
     {

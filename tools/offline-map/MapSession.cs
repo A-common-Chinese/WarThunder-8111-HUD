@@ -40,6 +40,7 @@ internal sealed class MapSession
     private string? _suspectMap;
     private int _suspectCount;
     private DateTime _suspectSinceUtc;
+    private DateTime _poolRefreshedAt = DateTime.MinValue;
 
     private string? _infoSig, _afSig;                 // latest observed signatures
     private string? _matchInfoSig, _matchAfSig;       // signature observed during the active match
@@ -88,7 +89,13 @@ internal sealed class MapSession
 
     public async Task<AglSample> PollAsync(HttpClient http, string api, bool allowAutoConvert)
     {
-        _pool.Refresh(); // pick up maps copied / converted into the pool while running
+        // Pool refresh scans all cached maps (165+ dirs). 4 Hz was wasteful; 0.2 Hz is enough for
+        // external conversions and an explicit Refresh after our own conversion keeps it prompt.
+        if ((DateTime.UtcNow - _poolRefreshedAt).TotalSeconds >= 5.0)
+        {
+            _pool.Refresh();
+            _poolRefreshedAt = DateTime.UtcNow;
+        }
         // 1. Finish any background conversion started for a previous poll.
         if (_convertTask is not null && _convertTask.IsCompleted)
         {
@@ -97,6 +104,7 @@ internal sealed class MapSession
             ConversionResult res;
             try { res = await task; } catch (Exception ex) { res = new ConversionResult(false, -1, ex.Message); }
             _pool.Refresh();
+            _poolRefreshedAt = DateTime.UtcNow;
             if (map is not null && res.Ok && _pool.Has(map))
             {
                 _log.Info($"auto-convert finished for '{map}'; pool now has {_pool.Ids.Count} map(s)");
@@ -110,13 +118,20 @@ internal sealed class MapSession
         }
 
         // 2. Fetch the live API and build a live fingerprint.  state/indicators/map_obj/map_info are
-        //    one coherent poll; map identity comes from map_info + map_obj (never from the temp replay).
+        //    one coherent poll while in a match; map identity comes from map_info + map_obj (never
+        //    the temp replay). Out of a match (state.valid=false) an idle fast path skips the other
+        //    three endpoints and only keeps the temp-header learning (for the battle that just ended).
         var state = await GetJsonAsync(http, api + "/state");
+        bool stateValid = state.TryGetProperty("valid", out var sv) && sv.ValueKind == JsonValueKind.True;
+        double? h = TryNumber(state, "H, m");
+        if (!stateValid)
+        {
+            LearnFromTempHeader();
+            return AglSample.Invalid(_loadedMap ?? "", "not in a match (state invalid)", "", null);
+        }
         var indicators = await GetJsonAsync(http, api + "/indicators");
         var mapObj = await GetJsonAsync(http, api + "/map_obj.json");
         var mapInfo = await GetJsonOptionalAsync(http, api + "/map_info.json");
-        double? h = TryNumber(state, "H, m");
-        bool stateValid = state.TryGetProperty("valid", out var sv) && sv.ValueKind == JsonValueKind.True;
         string aircraft = indicators.TryGetProperty("type", out var tv) ? tv.GetString() ?? "" : "";
         double? ralt = TryNumber(indicators, "radio_altitude");
         (double X, double Y)? self = FindPlayer(mapObj);
@@ -134,23 +149,7 @@ internal sealed class MapSession
 
         // 3. Learn: when the temp replay header changes, it now names the battle that JUST ended.
         //    Bind the live signature observed during that battle to its true map id.
-        string? tempHeader = MapLocator.DetectCurrentMapId();
-        if (!_tempInit) { _tempInit = true; _lastTempHeader = tempHeader; }
-        else if (!string.IsNullOrEmpty(tempHeader)
-                 && !string.Equals(tempHeader, _lastTempHeader, StringComparison.OrdinalIgnoreCase))
-        {
-            _lastTempHeader = tempHeader;
-            if (_matchInfoSig is not null || _matchAfSig is not null)
-            {
-                bool changed = _sigs.Bind(_matchInfoSig, _matchAfSig, tempHeader!);
-                _sigs.Save();
-                _log.Info($"learned map signature -> {tempHeader} from finished battle " +
-                          $"(info={MapFingerprint.Short(_matchInfoSig)} af={MapFingerprint.Short(_matchAfSig)}; " +
-                          $"{(changed ? "new" : "refreshed")}; learned={_sigs.Count})");
-                _matchInfoSig = null; _matchAfSig = null;
-            }
-            else _log.Info($"battle ended -> {tempHeader} (no live signature observed; nothing to learn)");
-        }
+        LearnFromTempHeader();
 
         // 4. Resolve which map this poll wants: manual override (CLI/MFD menu/config/hotkey) or learned signature.
         //    The incremental MFD menu writes hud-variables.json terrain_map and is authoritative while
@@ -356,6 +355,32 @@ internal sealed class MapSession
             Source = "terrain",
             Impact = impact,
         };
+    }
+
+    /// <summary>
+    /// Battle-end learning: when the temp replay header changes it names the battle that just
+    /// ended; bind the last in-match fingerprint to it. Runs in both the full poll and the
+    /// out-of-match idle fast path.
+    /// </summary>
+    private void LearnFromTempHeader()
+    {
+        string? tempHeader = MapLocator.DetectCurrentMapId();
+        if (!_tempInit) { _tempInit = true; _lastTempHeader = tempHeader; }
+        else if (!string.IsNullOrEmpty(tempHeader)
+                 && !string.Equals(tempHeader, _lastTempHeader, StringComparison.OrdinalIgnoreCase))
+        {
+            _lastTempHeader = tempHeader;
+            if (_matchInfoSig is not null || _matchAfSig is not null)
+            {
+                bool changed = _sigs.Bind(_matchInfoSig, _matchAfSig, tempHeader!);
+                _sigs.Save();
+                _log.Info($"learned map signature -> {tempHeader} from finished battle " +
+                          $"(info={MapFingerprint.Short(_matchInfoSig)} af={MapFingerprint.Short(_matchAfSig)}; " +
+                          $"{(changed ? "new" : "refreshed")}; learned={_sigs.Count})");
+                _matchInfoSig = null; _matchAfSig = null;
+            }
+            else _log.Info($"battle ended -> {tempHeader} (no live signature observed; nothing to learn)");
+        }
     }
 
     /// <summary>Reject physically impossible terrain samples instead of feeding negative radar

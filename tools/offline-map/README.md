@@ -1,5 +1,7 @@
 # WtHud.OfflineMap — 可选“离线地图模块”（地形 AGL 供給）
 
+> **1.0.2 性能优化**：HUD 懒启动（首次拿到对局自身位置时才拉起本程序，大厅/机库不常驻）；`--idle-interval`（默认 1000ms）在 `/state.valid=false` 时只请求 `/state` 并保留战后签名学习，跳过 `/indicators`、`/map_obj`、`/map_info`；对局内仍按 `--interval`（默认 250ms）提供 AGL/impact；`TerrainPool.Refresh()` 改为 5 秒一次（转换完成立即刷新）。
+
 > **可选模块**：本目录不在 `WtHud.sln` 内；`WtHud.OfflineMap.exe` 可执行文件自 rc.4 起随主包内置，但地形数据/TerrainKit 仍单独分发。
 > 本体不读游戏地形文件、不带转换器、不带地形数据；没有缓存地形时 WtHud 行为与之前完全一致。
 >
