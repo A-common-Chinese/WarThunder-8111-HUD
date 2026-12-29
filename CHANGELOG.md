@@ -7,6 +7,7 @@
 - **重新打包 1.0.0**（不升版本；同 tag/同 Release，替换资产）：setup/portable/terrain-kit/tools 重新构建，安装器内 `WtHud.Editor.exe`/`WtHud.exe`/手册已核对；`update-manifest.json` 重新签名；`SHA256.txt` 重算；`WtHud.exe selftest` 1085 PASS / 0 FAIL。
 
 ## 1.0.2（地形底图：全部地图）— 开发中
+- **用户手册 1.0.2 定稿 PDF（60 页）**：并入用户审阅修订（官方布局/变量章标题、MFD 表述、安装章节去掉手册在线入口等），按胶片风格重排；封面 1.0.0→1.0.2 并同步「官方布局」措辞（旧封面备份 `cover-1.0.0.pdf`）；目录/书签/页眉页脚/元数据更新 1.0.2，页眉标题加 `·` 分隔、表头跨页重复。同步根目录、`docs/manual/out`、桌面与 `wt-hud-test`；PDF SHA-256 `22429380…C24E3A`。手册仍不随安装器分发；**安装器未重打**（脚本已验证：桌面三快捷方式、移除手册在线入口；待打包时统一生成）。
 - **移除开始菜单《使用手册》在线入口**：用户反馈不需要该快捷方式；`installer/wthud.iss` 不再创建「WtHud 使用手册（GitHub Release）」开始菜单项（桌面三个快捷方式与开始菜单 WtHud/编辑器/FlightLog/离线地图转换不受影响）；手册仍从 GitHub Release 的 `user_manual.pdf` 获取，`使用说明.txt` 保留提示。
 - **安装器桌面快捷方式**：\u300c附加任务 → 创建桌面快捷方式\u300d（默认勾选）现在会同时创建 **WtHud 本体**、**WtHud 自定义编辑器**，以及已勾选 FlightLog 时的 **WtHud 飞行工具 FlightLog**；开始菜单快捷方式不变；未勾选 FlightLog 时不创建 FlightLog 桌面图标（`installer/wthud.iss`）。
 - **用户手册 1.0.2 审阅稿（DOCX 先行，PDF 暂缓）**：按用户要求先输出可编辑 DOCX，待用户改完文本后再重排 PDF。第 08 章 MFD 与第 10 章编辑器工作台整章重写（Word 渲染 72 页；MFD 11 页 + 编辑器 16 页）：25 键/页面地图/按控件改值/全局 vs 按机型（SU-33 AOA 度数）/SAVE-CANCEL-RESET 真实语义/生效时机/高频任务/排障；编辑器 8 标签 + Inspector、项目与数据目录、预览/画布、HUD 单元安装链、组合图元、全部文本、主题、MFD 页面字段与校验、运行时设置、变量、引擎功能/遥测、完整实战、保存范围总表、常见问题。新增 1.0.2 截图 5 张；`使用手册-可编辑稿.docx` 与 `docs/manual/out` 同步，旧稿备份 `docs/manual/backup/`；PDF/封面暂未重排。另修正 `help-desc-default.json` v72：`row.hudFps` 默认 30（原误写 60）。

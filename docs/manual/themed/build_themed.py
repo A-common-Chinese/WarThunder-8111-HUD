@@ -164,7 +164,7 @@ def block_html(kind, payload, idx):
         c = payload
         return (f'<section class="chapter" id="ch{c["num"]:02d}">'
                 f'<div class="kick"><span class="knum">{c["label"]}</span><span class="kpart">{esc(c["part"])}</span></div>'
-                f'<h1><span class="chnum">{c["num"]:02d}</span>{esc(c["title"])}</h1>'
+                f'<h1 data-run="{c["num"]:02d} · {esc(c["title"])}"><span class="chnum">{c["num"]:02d}</span>{esc(c["title"])}</h1>'
                 f'<div class="rule"></div></section>')
     if kind == 'h2':
         return f'<h2>{inline(payload)}</h2>'
@@ -250,9 +250,9 @@ html, body { margin:0; padding:0; background: var(--paper); color: var(--ink); f
   size: A4;
   margin: 21mm 17mm 18mm 17mm;
   background: #F2EDDF url(assets/paper-grain.png) repeat;
-  @top-left { content: "WTHUD 1.0.0   /   使用手册"; font-family:'Consolas','Noto Sans SC',sans-serif; font-size:7.4pt; color:#5F6559; letter-spacing:.04em; vertical-align:bottom; padding-bottom:3mm; }
+  @top-left { content: "WTHUD 1.0.2   /   使用手册"; font-family:'Consolas','Noto Sans SC',sans-serif; font-size:7.4pt; color:#5F6559; letter-spacing:.04em; vertical-align:bottom; padding-bottom:3mm; }
   @top-right { content: string(chapter); font-family:'Noto Serif SC',serif; font-size:7.4pt; color:#5F6559; vertical-align:bottom; padding-bottom:3mm; }
-  @bottom-left { content: "WtHud 1.0.0 · 使用手册"; font-family:'Consolas','Noto Sans SC',sans-serif; font-size:7.2pt; color:#5F6559; vertical-align:top; padding-top:4mm; }
+  @bottom-left { content: "WtHud 1.0.2 · 使用手册"; font-family:'Consolas','Noto Sans SC',sans-serif; font-size:7.2pt; color:#5F6559; vertical-align:top; padding-top:4mm; }
   @bottom-center { content: "— " counter(page) " —"; font-family:'Consolas',sans-serif; font-size:8pt; color:#1C211B; letter-spacing:.08em; vertical-align:top; padding-top:4mm; }
   @bottom-right { content: "2026.12"; font-family:'Consolas',sans-serif; font-size:7.2pt; color:#5F6559; vertical-align:top; padding-top:4mm; }
 }
@@ -273,7 +273,7 @@ html, body { margin:0; padding:0; background: var(--paper); color: var(--ink); f
 .chapter .kick { display:flex; align-items:center; gap:3mm; font-family:'Consolas','Noto Sans SC',sans-serif; font-size:8.4pt; color:var(--green); letter-spacing:.1em; font-weight:700; margin-bottom:2mm; }
 .kick .knum { background:var(--green); color:#F2EDDF; padding:.6mm 2.2mm; border-radius:1px; letter-spacing:.08em; }
 .kick .kpart { font-family:'Noto Serif SC',serif; letter-spacing:.08em; }
-.chapter h1 { string-set: chapter content(text); font-size: 27pt; font-weight:900; line-height:1.25; margin: 0 0 2.2mm; letter-spacing:.01em; color:#181D17; }
+.chapter h1 { string-set: chapter attr(data-run); font-size: 27pt; font-weight:900; line-height:1.25; margin: 0 0 2.2mm; letter-spacing:.01em; color:#181D17; }
 .chapter h1 .chnum { font-family:'Bahnschrift','Noto Sans SC',sans-serif; color:var(--green); font-size:19pt; vertical-align: 6pt; margin-right:4.2mm; letter-spacing:0; }
 .chapter .rule { height:1.2pt; background:linear-gradient(90deg, var(--green) 0 24mm, #C9C3B0 24mm 100%); margin-bottom:4.2mm; }
 h2 { font-size:15pt; font-weight:800; color:#1D3F2C; margin: 6mm 0 2.2mm; line-height:1.35; break-after: avoid; padding-left:0; }
@@ -298,6 +298,7 @@ figure img { max-width:100%; max-height: 115mm; display:block; margin:0 auto; bo
 .objk { display:flex; align-items:center; font-family:'Consolas','Noto Sans SC',sans-serif; font-size:8.6pt; font-weight:800; color:#1B5234; letter-spacing:.1em; margin-bottom:1.3mm; }
 .objk::before { content:""; display:inline-block; width:2.2mm; height:2.2mm; background:var(--green); margin-right:1.9mm; }
 .obv { font-size:10pt; font-weight:600; color:#181D17; line-height:1.62; }
+table.tbl thead { display: table-header-group; }
 table.tbl { width:100%; border-collapse:collapse; margin: 2.2mm 0 3.6mm; font-size:8.35pt; line-height:1.55; break-inside:auto; }
 table.tbl th { background:#E4EADB; color:#1F5A38; text-align:left; font-weight:700; padding:1.5mm 2mm; border-bottom:1pt solid #8FA487; border-top:.6pt solid #A9A48F; font-size:8.5pt; }
 table.tbl td { padding:1.4mm 2mm; border-bottom:.45pt solid #CFC9B8; vertical-align:top; color:#1C211B; }
@@ -310,14 +311,14 @@ pre.code { background:#EAE4D3; border-left:2.4pt solid var(--green); padding:2.6
 '''
 
 HTML = f'''<!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="utf-8"><title>WtHud 1.0.0 使用手册</title>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>WtHud 1.0.2 使用手册</title>
 <style>{CSS}</style></head><body>
 <div class="tocpage">
-<div class="toc-kick">WTHUD 1.0.0 · 使用手册 · 目录</div>
+<div class="toc-kick">WTHUD 1.0.2 · 使用手册 · 目录</div>
 <h1>目录与使用说明</h1>
-<div class="toc-lead">本手册按任务组织，不按功能清单堆叠。第一次使用请按 <b>01 → 02 → 03</b> 顺序阅读；其余章节按需查阅。<br>本教程以 <b>布局1</b> 为默认基础。操作步骤后给出预期结果；排障按“现象 → 先检查 → 处理”组织。</div>
+<div class="toc-lead">本手册按任务组织，不按功能清单堆叠。第一次使用请按 <b>01 → 02 → 03</b> 顺序阅读；其余章节按需查阅。<br>本手册对应 <b>WtHud 1.0.2</b>；第 08 章 MFD 与第 10 章编辑器工作台按 1.0.2 编写，可独立照做。操作步骤后给出预期结果；排障按“现象 → 先检查 → 处理”组织。</div>
 {toc_html}
-<div class="toc-note"><b>版本说明</b>　本手册对应 WtHud 1.0.0，编写日期 2026-12-27。界面文字、默认键位与功能开关可能随版本更新，请以实际窗口和当次发布说明为准。<br><b>适用</b>　WtHud 1.0.0 · Windows 10 / 11 x64 · 非官方工具，与 Gaijin Entertainment 无关；许可证 AGPL-3.0-or-later。</div>
+<div class="toc-note"><b>版本说明</b>　本手册对应 WtHud 1.0.2，修订日期 2026-12-29。界面文字、默认键位与功能开关可能随版本更新，请以实际窗口和当次发布说明为准。<br><b>适用</b>　WtHud 1.0.2 · Windows 10 / 11 x64 · 非官方工具，与 Gaijin Entertainment 无关；许可证 AGPL-3.0-or-later。</div>
 </div>
 <main>{content}</main>
 <script src="paged.polyfill.js"></script>
