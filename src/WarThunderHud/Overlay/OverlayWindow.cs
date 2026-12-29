@@ -29,16 +29,11 @@ public sealed class OverlayWindow : IDisposable
 {
     private const string ClassName = "WtHudOverlayClass";
 
-    [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
-    private static extern uint WaitForSingleObject(IntPtr hHandle, uint dwMilliseconds);
-
     private readonly NativeMethods.WndProc _wndProc;
     private IntPtr _hwnd;
     private ID3D11Device? _device;
     private ID3D11DeviceContext? _context;
     private IDXGISwapChain1? _swapchain;
-    private IDXGISwapChain2? _swapchain2;
-    private IntPtr _frameWaitHandle = IntPtr.Zero;
     private IDCompositionDevice? _dcomp;
     private IDCompositionTarget? _target;
     private IDCompositionVisual? _visual;
@@ -50,13 +45,29 @@ public sealed class OverlayWindow : IDisposable
 
     public int Width { get; private set; }
     public int Height { get; private set; }
-    /// <summary>Internal swap-chain resolution / window pixels. 4K defaults to 0.75 (see ResolveRenderScale).</summary>
+    /// <summary>Internal swap-chain resolution / window pixels. 4K defaults to 0.50 (see ResolveRenderScale).</summary>
     public float RenderScale { get; private set; } = 1f;
     public int RenderWidth => Math.Max(1, (int)Math.Round(_winW * RenderScale));
     public int RenderHeight => Math.Max(1, (int)Math.Round(_winH * RenderScale));
     public int PresentSkipped { get; private set; }
     public int PresentTotal { get; private set; }
     public bool LastPresentSkipped { get; private set; }
+    public long PresentedOk => PresentTotal - PresentSkipped;
+    public double PresentMsTotal { get; private set; }
+    public double DrawMsTotal { get; private set; }
+
+    // Presenter-thread decoupling (1.0.2 P0-B): the main loop only enqueues the latest prims;
+    // D2D draw + swapchain Present happen on a dedicated thread, so a slow/blocking DWM
+    // composition can never stall telemetry polling, hotkeys, cursor or frame pacing.
+    private readonly object _presentLock = new();
+    private readonly object _gfxLock = new();
+    private readonly AutoResetEvent _presentSignal = new(false);
+    private Thread? _presentThread;
+    private HudPrim[]? _pendingPrims;
+    private HudPrim[]? _lastPrims;
+    private bool _hasPending;
+    private bool _forcePresent;
+    private volatile bool _disposed;
     private volatile bool _running = true;
     public bool Running { get => _running; private set => _running = value; }
 
@@ -115,6 +126,13 @@ public sealed class OverlayWindow : IDisposable
         RenderScale = ResolveRenderScale(width, height);
         ApplyCursorHoleRegion(width, height);
         InitGraphics(width, height);
+        _presentThread = new Thread(PresentLoop)
+        {
+            IsBackground = true,
+            Name = "WtHud Presenter",
+            Priority = ThreadPriority.AboveNormal,
+        };
+        _presentThread.Start();
     }
 
     /// <summary>
@@ -238,18 +256,21 @@ public sealed class OverlayWindow : IDisposable
         bool scaleChanged = Math.Abs(newScale - RenderScale) > 1e-4f;
         if (resized || scaleChanged)
         {
-            _winW = width; _winH = height;
-            Width = width; Height = height;
-            RenderScale = newScale;
-            try
+            lock (_gfxLock)
             {
-                _swapchain!.ResizeBuffers(2, (uint)RenderWidth, (uint)RenderHeight,
-                    Vortice.DXGI.Format.B8G8R8A8_UNorm, Vortice.DXGI.SwapChainFlags.None);
-                CreateRenderTarget();
-            }
-            catch (Exception ex)
-            {
-                Log.Warn("覆盖层尺寸设置失败", ("error", ex.Message));
+                _winW = width; _winH = height;
+                Width = width; Height = height;
+                RenderScale = newScale;
+                try
+                {
+                    _swapchain!.ResizeBuffers(2, (uint)RenderWidth, (uint)RenderHeight,
+                        Vortice.DXGI.Format.B8G8R8A8_UNorm, Vortice.DXGI.SwapChainFlags.None);
+                    CreateRenderTarget();
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn("覆盖层尺寸设置失败", ("error", ex.Message));
+                }
             }
         }
 
@@ -394,35 +415,82 @@ public sealed class OverlayWindow : IDisposable
     /// <summary>Milliseconds spent in Present.</summary>
     public double LastPresentMs { get; private set; }
 
+    /// <summary>
+    /// Enqueue the latest frame and return immediately. The presenter thread coalesces frames:
+    /// if it is still blocked in a slow Present, only the newest prims will be drawn next.
+    /// </summary>
     public void Present(IReadOnlyList<HudPrim> prims)
     {
-        if (_drawer == null || _swapchain == null) return;
-
-        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-        // Prim coordinates stay in physical window pixels; map them into the scaled target.
-        _renderTarget!.Transform = Matrix3x2.CreateScale(RenderScale);
-        _drawer.RenderFrame(prims, 0, 0, 0, 0);
-        long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
-
-        PresentTotal++;
-        LastPresentSkipped = false;
-        try
+        if (_disposed || _drawer == null || _swapchain == null) return;
+        HudPrim[] copy = prims as HudPrim[] ?? System.Linq.Enumerable.ToArray(prims);
+        lock (_presentLock)
         {
-            var result = _swapchain.Present(0, PresentFlags.DoNotWait);
-            if (result.Failure) { PresentSkipped++; LastPresentSkipped = true; }
+            _pendingPrims = copy;
+            _hasPending = true;
         }
-        catch (Exception)
+        _presentSignal.Set();
+    }
+
+    private void PresentLoop()
+    {
+        while (_running)
         {
-            /* DXGI_ERROR_WAS_STILL_DRAWING: skip this frame */
-            PresentSkipped++;
-            LastPresentSkipped = true;
+            _presentSignal.WaitOne(50);
+            if (!_running) break;
+            HudPrim[]? frame = null;
+            lock (_presentLock)
+            {
+                if (_hasPending)
+                {
+                    frame = _pendingPrims;
+                    _lastPrims = frame;
+                    _pendingPrims = null;
+                    _hasPending = false;
+                    _forcePresent = false;
+                }
+                else if (_forcePresent && _lastPrims != null)
+                {
+                    frame = _lastPrims;
+                    _forcePresent = false;
+                }
+            }
+            if (frame == null) continue;
+            if (!_visible) continue; // hidden: drop draws/presents; SetVisible(true) forces a repaint
+            lock (_gfxLock)
+            {
+                if (_disposed || _drawer == null || _swapchain == null || _renderTarget == null) continue;
+                long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                // Prim coordinates stay in physical window pixels; map them into the scaled target.
+                _renderTarget.Transform = Matrix3x2.CreateScale(RenderScale);
+                _drawer.RenderFrame(frame, 0, 0, 0, 0);
+                long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
+                bool skipped = false;
+                try
+                {
+                    // Default: blocking Present on the dedicated presenter thread. It paces
+                    // itself to DWM and never drops frames (measured 15-19 real fps at 60Hz
+                    // main loop vs 6-10 with DoNotWait/24Hz), while the main loop keeps running.
+                    // WTHUD_PRESENT_MODE=dontwait keeps the old best-effort drop behavior.
+                    bool dontWait = string.Equals(Environment.GetEnvironmentVariable("WTHUD_PRESENT_MODE"), "dontwait", StringComparison.OrdinalIgnoreCase);
+                    var result = _swapchain.Present(0, dontWait ? PresentFlags.DoNotWait : PresentFlags.None);
+                    if (result.Failure) { skipped = true; PresentSkipped++; }
+                }
+                catch (Exception)
+                {
+                    /* DXGI_ERROR_WAS_STILL_DRAWING: skip this frame */
+                    skipped = true;
+                    PresentSkipped++;
+                }
+                long t2 = System.Diagnostics.Stopwatch.GetTimestamp();
+                PresentTotal++;
+                LastPresentSkipped = skipped;
+                double msPerTick = 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                LastDrawMs = (t1 - t0) * msPerTick;
+                LastPresentMs = (t2 - t1) * msPerTick;
+                DrawMsTotal += LastDrawMs;
+                PresentMsTotal += LastPresentMs;
+            }
         }
-
-        long t2 = System.Diagnostics.Stopwatch.GetTimestamp();
-
-        double msPerTick = 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-        LastDrawMs = (t1 - t0) * msPerTick;
-        LastPresentMs = (t2 - t1) * msPerTick;
     }
 
     /// <summary>Processes pending window messages; returns false once the window is gone.</summary>
@@ -458,6 +526,8 @@ public sealed class OverlayWindow : IDisposable
         NativeMethods.ShowWindow(_hwnd, visible ? NativeMethods.SW_SHOWNOACTIVATE : NativeMethods.SW_HIDE);
         if (visible)
         {
+            lock (_presentLock) _forcePresent = true;
+            _presentSignal.Set();
             ApplyDpiScale();
             ApplyCursorHoleRegion(_winW, _winH);
             NativeMethods.SetWindowPos(_hwnd, (IntPtr)NativeMethods.HWND_TOPMOST, _originX, _originY, Width, Height,
@@ -517,15 +587,24 @@ public sealed class OverlayWindow : IDisposable
 
     public void Dispose()
     {
-        DisposeRenderTarget();
-        _visual?.Dispose();
-        _target?.Dispose();
-        _dcomp?.Dispose();
-        _swapchain?.Dispose();
-        _d2dFactory?.Dispose();
-        _dwrite?.Dispose();
-        _context?.Dispose();
-        _device?.Dispose();
+        _disposed = true;
+        _running = false;
+        _presentSignal.Set();
+        try { _presentThread?.Join(2500); } catch { }
+        _presentThread = null;
+        lock (_gfxLock)
+        {
+            DisposeRenderTarget();
+            _visual?.Dispose();
+            _target?.Dispose();
+            _dcomp?.Dispose();
+            _swapchain?.Dispose();
+            _d2dFactory?.Dispose();
+            _dwrite?.Dispose();
+            _context?.Dispose();
+            _device?.Dispose();
+        }
+        _presentSignal.Dispose();
         if (_hwnd != IntPtr.Zero)
         {
             NativeMethods.UnregisterHotKey(_hwnd, 1);

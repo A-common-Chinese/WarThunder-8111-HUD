@@ -3105,12 +3105,7 @@ public static partial class Program
                     var msTick = 1000.0 / System.Diagnostics.Stopwatch.Frequency;
                     var builtMs = (b1 - b0) * msTick;
                     perfBuildMs += builtMs;
-                    perfDrawMs += overlay.LastDrawMs;
-                    perfPresentMs += overlay.LastPresentMs;
-                    if (!overlay.LastPresentSkipped) { perfPresentedOk++; perfPresentOkSamples.Add(overlay.LastPresentMs); }
                     perfBuildSamples.Add(builtMs);
-                    perfDrawSamples.Add(overlay.LastDrawMs);
-                    perfPresentSamples.Add(overlay.LastPresentMs);
                     perfPresents++;
                     perfBuilds++;
                 }
@@ -3131,24 +3126,29 @@ public static partial class Program
             {
                 var perfDt = (nowTicks - perfLastPrintTicks) / 1000.0;
                 perfLastPrintTicks = nowTicks;
-                var n = Math.Max(1, perfPresents);
-                var fps = perfPresentedOk / Math.Max(0.001, perfDt);
+                var n = Math.Max(1, perfBuilds);
+                // Presenter thread is async: read its cumulative counters, never per-call last values.
+                int ok = (int)(overlay.PresentedOk - perfBaseOk);
+                int attempted = overlay.PresentTotal - perfBaseTotal;
+                int skipped = overlay.PresentSkipped - perfBaseSkipped;
+                double presMs = overlay.PresentMsTotal - perfBasePresentMs;
+                double drawMs = overlay.DrawMsTotal - perfBaseDrawMs;
+                var fps = ok / Math.Max(0.001, perfDt);
                 var loopAvg = perfDt * 1000.0 / Math.Max(1, perfLoops);
-                Console.WriteLine($"perf@{DateTime.Now:HH:mm:ss.fff}: fps={fps:F1} ok={perfPresentedOk} attempts={perfPresents} samples={n} builds={perfBuilds}  " +
+                Console.WriteLine($"perf@{DateTime.Now:HH:mm:ss.fff}: fps={fps:F1} ok={ok} presented={attempted} submitted={perfPresents} builds={perfBuilds}  " +
                                   $"build={perfBuildMs / n:F2}ms p50={PerfPct(perfBuildSamples, 0.50):F2}ms p95={PerfPct(perfBuildSamples, 0.95):F2}ms p99={PerfPct(perfBuildSamples, 0.99):F2}ms " +
-                                  $"draw={perfDrawMs / n:F2}ms present={perfPresentMs / n:F2}ms okP50={PerfPct(perfPresentOkSamples, 0.50):F2}ms okP95={PerfPct(perfPresentOkSamples, 0.95):F2}ms okP99={PerfPct(perfPresentOkSamples, 0.99):F2}ms " +
-                                  $"skipped={overlay.PresentSkipped - perfBaseSkipped}/{overlay.PresentTotal - perfBaseTotal} scale={overlay.RenderScale:F2} {overlay.RenderWidth}x{overlay.RenderHeight}  " +
+                                  $"draw={drawMs / Math.Max(1, attempted):F2}ms present={presMs / Math.Max(1, attempted):F2}ms skipped={skipped}/{attempted} pendingDrop={Math.Max(0, perfPresents - attempted)} " +
+                                  $"scale={overlay.RenderScale:F2} {overlay.RenderWidth}x{overlay.RenderHeight}  " +
                                   $"loop={loopAvg:F2}ms p50={PerfPct(perfLoopSamples, 0.50):F2}ms p95={PerfPct(perfLoopSamples, 0.95):F2}ms p99={PerfPct(perfLoopSamples, 0.99):F2}ms");
-                perfBuildMs = perfDrawMs = perfPresentMs = 0;
+                perfBuildMs = 0;
                 perfPresents = 0;
-                perfPresentedOk = 0;
                 perfLoops = 0;
                 perfBuilds = 0;
                 perfBuildSamples.Clear();
-                perfDrawSamples.Clear();
-                perfPresentSamples.Clear();
-                perfPresentOkSamples.Clear();
                 perfLoopSamples.Clear();
+                perfBaseOk = overlay.PresentedOk;
+                perfBasePresentMs = overlay.PresentMsTotal;
+                perfBaseDrawMs = overlay.DrawMsTotal;
                 perfBaseSkipped = overlay.PresentSkipped;
                 perfBaseTotal = overlay.PresentTotal;
                 perfLastLoopTick = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -5316,6 +5316,8 @@ public static partial class Program
     private static readonly List<double> perfPresentOkSamples = new();
     private static readonly List<double> perfLoopSamples = new();
     private static int perfBaseSkipped, perfBaseTotal;
+    private static long perfBaseOk;
+    private static double perfBasePresentMs, perfBaseDrawMs;
 
     private static double PerfPct(List<double> samples, double q)
     {
