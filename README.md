@@ -40,7 +40,7 @@ no packet interception, no automation.
 
 两个包功能相同，区别只在安装方式和数据位置。
 
-> **手册不随安装版 / 便携包内置**：请从 [GitHub Release](../../releases/latest) 页面下载 **`user_manual.pdf`**（仓库内维护的源文件仍叫 `使用手册.pdf`）。安装后的开始菜单也提供「WtHud 使用手册（GitHub Release）」在线入口；`使用说明.txt` 会提示手册位置。
+> **手册不随安装版 / 便携包内置**：请从 [GitHub Release](../../releases/latest) 页面下载 **`user_manual.pdf`**（仓库内维护的源文件仍叫 `使用手册.pdf`）。`使用说明.txt` 会提示手册位置；安装器不再创建手册快捷方式（旧版开始菜单的在线入口已移除）。
 
 > **1.0.0 起（统一安装器，当前 1.0.1）：** `WtHud-1.0.1-setup.exe` 一个安装包内含主程序与两个可选附件——**离线地图包（TerrainKit）**与**飞行工具（FlightLog）**。安装时在「可选附件」页勾选/取消（默认勾选，不需要可取消）；不勾选也可之后重跑安装器补装，或继续使用 Release 里的独立 zip。离线地图包安装到 `{app}\terrain-kit`，开始菜单「WtHud 离线地图包（首次转换）」调用 `{app}\first-run.cmd` 包装器，把地图转换到 `%LocalAppData%\WtHud\terrain`；飞行工具安装到 `{app}\FlightLog`。安装后从开始菜单运行「WtHud 离线地图包（首次转换）」完成一次地图转换。主包仍内置 `WtHud.OfflineMap.exe`（离线地形 AGL 伴生程序，自包含单文件）；地形数据不随主包分发。**下载/转换完成后无需手动启动地图工具：只要 `<data>\terrain\maps` 里有至少一张完整地图，启动 `WtHud.exe` 就会自动拉起 `WtHud.OfflineMap.exe` 来提供地形 AGL/RA；没有缓存地图时不启动。已有手动运行的实例会被复用；HUD 正常退出会停掉自动拉起的子进程，异常退出由 `--parent-pid` 兜底。** 调试时可加 `--no-offlinemap` 或 `WTHUD_NO_OFFLINEMAP=1` 关闭自动启动；更多选项见 [TerrainKit 说明](tools/terrain-pool/README.md) 与 [OfflineMap 说明](tools/offline-map/README.md)。
 

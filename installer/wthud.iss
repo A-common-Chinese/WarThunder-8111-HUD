@@ -56,12 +56,15 @@ Source: "..\dist\release-tools-{#MyVersion}\WtHud-{#MyVersion}-tools-win-x64\*";
 [Icons]
 Name: "{group}\WtHud"; Filename: "{app}\WtHud.exe"
 Name: "{group}\WtHud 自定义编辑器"; Filename: "{app}\WtHud.Editor.exe"
-Name: "{group}\WtHud 使用手册（GitHub Release）"; Filename: "https://github.com/A-common-Chinese/WarThunder-8111-HUD/releases/latest/download/user_manual.pdf"; Comment: "在线下载 user_manual.pdf（手册不随安装包分发）"
 Name: "{group}\WtHud 离线地图包（首次转换）"; Filename: "{app}\first-run.cmd"; WorkingDir: "{app}"; Tasks: terrainkit; Comment: "首次使用离线地图包时运行，转换本机 War Thunder 地图"
 Name: "{group}\WtHud 飞行工具 FlightLog"; Filename: "{app}\FlightLog\FlightLog.exe"; WorkingDir: "{app}\FlightLog"; Tasks: flightlog; Comment: "独立飞行日志 / 回放分析器"
 Name: "{autodesktop}\WtHud"; Filename: "{app}\WtHud.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 Name: "{autodesktop}\WtHud 自定义编辑器"; Filename: "{app}\WtHud.Editor.exe"; WorkingDir: "{app}"; Tasks: desktopicon; Comment: "WtHud 自定义 HUD 编辑器"
 Name: "{autodesktop}\WtHud 飞行工具 FlightLog"; Filename: "{app}\FlightLog\FlightLog.exe"; WorkingDir: "{app}\FlightLog"; Tasks: desktopicon and flightlog; Comment: "独立飞行日志 / 回放分析器"
+
+[InstallDelete]
+; 1.0.2: 旧版开始菜单的在线手册入口不再需要；升级安装时清掉遗留快捷方式（新装不会再创建）
+Type: files; Name: "{group}\WtHud 使用手册（GitHub Release）.lnk"
 
 [Tasks]
 Name: "terrainkit"; Description: "离线地图包 TerrainKit（约 250 MB；安装时自动加入 MFD 地形地图页，底图需运行首次转换）"; GroupDescription: "可选附件（统一安装器已内置；不需要可取消勾选）:"
