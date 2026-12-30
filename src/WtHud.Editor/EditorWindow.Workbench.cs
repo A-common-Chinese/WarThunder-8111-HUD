@@ -115,7 +115,8 @@ public sealed partial class EditorWindow
             if (WorkspaceTabs.SelectedIndex == 0)
             {
                 _previewNeedsRefresh = false;
-                RefreshPreview(useUnsaved: _dirty);
+                if (_activeTimeline is not null) RequestTimelinePreviewAsync();
+                else RefreshPreview(useUnsaved: _dirty);
             }
             else
             {
@@ -349,7 +350,20 @@ public sealed partial class EditorWindow
 
     // ---- HUD preview -----------------------------------------------------------------------
 
-    private void RefreshPreview(bool useUnsaved = false)
+    private sealed record PreviewJob(
+        string Exe, string Png, string? TempDataDir, string DataDir,
+        int Width, int Height, string Scenario, string FixtureKey,
+        double? AnimTime, bool UseUnsaved, string SizeText, string ScenarioLabel);
+
+    private readonly record struct PreviewOutcome(bool Ok, bool TimedOut, string Error);
+    private readonly record struct PreviewRequest(double? AnimTime, bool UseUnsaved);
+
+    private int _previewGeneration;
+    private bool _timelinePreviewBusy;
+    private PreviewRequest? _timelinePreviewPending;
+
+    /// <summary>UI-thread preparation of a preview job (snapshotting unsaved data to a temp dir).</summary>
+    private PreviewJob? BuildPreviewJob(bool useUnsaved, double? animTime, bool showPlaceholder)
     {
         var exe = FindRuntimeExe();
         if (exe is null)
@@ -357,7 +371,7 @@ public sealed partial class EditorWindow
             PreviewPlaceholder.Text = "未找到 WtHud.exe，无法生成预览。\n发布目录应与编辑器放在同一文件夹；开发环境请先构建 WarThunderHud。";
             PreviewPlaceholder.Visibility = Visibility.Visible;
             SetProblems(new[] { "预览不可用：未找到 WtHud.exe" });
-            return;
+            return null;
         }
 
         var png = Path.Combine(Path.GetTempPath(), "wthud-editor-preview-" + Guid.NewGuid().ToString("N") + ".png");
@@ -417,67 +431,109 @@ public sealed partial class EditorWindow
                 previewDataDir = tempDataDir;
             }
 
-            PreviewPlaceholder.Text = "正在生成预览…";
-            PreviewPlaceholder.Visibility = Visibility.Visible;
-            var psi = new ProcessStartInfo
+            // Keep the last rendered frame visible while a newer one is generated asynchronously.
+            if (showPlaceholder || PreviewImage.Source is null)
             {
-                FileName = exe,
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                CreateNoWindow = true,
-                WorkingDirectory = Path.GetDirectoryName(exe) ?? AppContext.BaseDirectory,
-            };
+                PreviewPlaceholder.Text = "正在生成预览…";
+                PreviewPlaceholder.Visibility = Visibility.Visible;
+            }
             var sizeText = (PreviewSizeBox?.SelectedItem as string) ?? "1280x720";
             var parts = sizeText.Split('x', StringSplitOptions.RemoveEmptyEntries);
             var width = parts.Length == 2 && int.TryParse(parts[0], out var wv) ? wv : 1280;
             var height = parts.Length == 2 && int.TryParse(parts[1], out var hv) ? hv : 720;
             var scenario = (PreviewScenarioBox?.SelectedValue as string) ?? "est";
             var fixtureKey = (PreviewFixtureBox?.SelectedValue as string) ?? "full";
+            var scenarioLabel = (PreviewScenarioBox?.SelectedItem as PreviewOption)?.Label ?? "默认";
+            return new PreviewJob(exe, png, tempDataDir, previewDataDir, width, height,
+                scenario, fixtureKey, animTime, useUnsaved, sizeText, scenarioLabel);
+        }
+        catch (Exception ex)
+        {
+            CleanupPreviewJob(png, tempDataDir);
+            PreviewPlaceholder.Text = "预览失败：" + ex.Message;
+            PreviewPlaceholder.Visibility = Visibility.Visible;
+            SetProblems(new[] { "预览异常：" + ex.Message });
+            return null;
+        }
+    }
+
+    /// <summary>Background-safe preview execution (no WPF object access).</summary>
+    private static PreviewOutcome RunPreviewJob(PreviewJob job)
+    {
+        try
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = job.Exe,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true,
+                WorkingDirectory = Path.GetDirectoryName(job.Exe) ?? AppContext.BaseDirectory,
+            };
             psi.ArgumentList.Add("preview");
-            psi.ArgumentList.Add(png);
-            psi.ArgumentList.Add(width.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            psi.ArgumentList.Add(height.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            psi.ArgumentList.Add(scenario);
-            psi.Environment["WTHUD_DATA_DIR"] = previewDataDir;
-            psi.Environment["WT_PREVIEW_FIXTURE"] = fixtureKey;
+            psi.ArgumentList.Add(job.Png);
+            psi.ArgumentList.Add(job.Width.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            psi.ArgumentList.Add(job.Height.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            psi.ArgumentList.Add(job.Scenario);
+            psi.Environment["WTHUD_DATA_DIR"] = job.DataDir;
+            psi.Environment["WT_PREVIEW_FIXTURE"] = job.FixtureKey;
             psi.Environment.Remove("WT_PREVIEW_ANIM_TIME");
-            if (_previewAnimationTime is { } previewAnimTime)
+            if (job.AnimTime is { } previewAnimTime)
                 psi.Environment["WT_PREVIEW_ANIM_TIME"] =
                     previewAnimTime.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
             using var process = Process.Start(psi);
-            if (process is null)
-            {
-                SetProblems(new[] { "预览失败：无法启动 WtHud.exe" });
-                return;
-            }
+            if (process is null) return new PreviewOutcome(false, false, "无法启动 WtHud.exe");
             var stdout = process.StandardOutput.ReadToEnd();
             var stderr = process.StandardError.ReadToEnd();
             if (!process.WaitForExit(15000))
             {
                 try { process.Kill(true); } catch { }
-                PreviewPlaceholder.Text = "预览超时（15 秒）";
-                SetProblems(new[] { "预览失败：WtHud.exe preview 超时" });
-                return;
+                return new PreviewOutcome(false, true, "");
             }
-            if (process.ExitCode != 0 || !File.Exists(png))
+            if (process.ExitCode != 0 || !File.Exists(job.Png))
             {
                 var detail = string.IsNullOrWhiteSpace(stderr) ? stdout : stderr;
-                PreviewPlaceholder.Text = "预览失败：" + detail.Trim();
-                SetProblems(new[] { "预览失败：" + detail.Trim() });
+                return new PreviewOutcome(false, false, detail.Trim());
+            }
+            return new PreviewOutcome(true, false, "");
+        }
+        catch (Exception ex)
+        {
+            return new PreviewOutcome(false, false, ex.Message);
+        }
+    }
+
+    private void ApplyPreviewOutcome(PreviewJob job, PreviewOutcome outcome)
+    {
+        try
+        {
+            if (!outcome.Ok)
+            {
+                if (outcome.TimedOut)
+                {
+                    PreviewPlaceholder.Text = "预览超时（15 秒）";
+                    SetProblems(new[] { "预览失败：WtHud.exe preview 超时" });
+                }
+                else
+                {
+                    var detail = string.IsNullOrWhiteSpace(outcome.Error) ? "未知错误" : outcome.Error;
+                    PreviewPlaceholder.Text = "预览失败：" + detail;
+                    SetProblems(new[] { "预览失败：" + detail });
+                }
+                PreviewPlaceholder.Visibility = Visibility.Visible;
                 return;
             }
             var bitmap = new BitmapImage();
             bitmap.BeginInit();
             bitmap.CacheOption = BitmapCacheOption.OnLoad;
-            bitmap.UriSource = new Uri(png);
+            bitmap.UriSource = new Uri(job.Png);
             bitmap.EndInit();
             bitmap.Freeze();
             PreviewImage.Source = bitmap;
             PreviewPlaceholder.Visibility = Visibility.Collapsed;
             SetProblems(Array.Empty<string>());
-            var scenarioLabel = (PreviewScenarioBox?.SelectedItem as PreviewOption)?.Label ?? "默认";
-            StatusText.Text = "预览已刷新（" + (useUnsaved ? "未保存编辑" : "已保存配置") + " · " + scenarioLabel + " · " + sizeText + "）";
+            StatusText.Text = "预览已刷新（" + (job.UseUnsaved ? "未保存编辑" : "已保存配置") + " · " + job.ScenarioLabel + " · " + job.SizeText + "）";
         }
         catch (Exception ex)
         {
@@ -485,13 +541,79 @@ public sealed partial class EditorWindow
             PreviewPlaceholder.Visibility = Visibility.Visible;
             SetProblems(new[] { "预览异常：" + ex.Message });
         }
+    }
+
+    private static void CleanupPreviewJob(string png, string? tempDataDir)
+    {
+        try { if (File.Exists(png)) File.Delete(png); } catch { }
+        if (tempDataDir is not null)
+        {
+            try { Directory.Delete(tempDataDir, recursive: true); } catch { }
+        }
+    }
+
+    private static void CleanupPreviewJob(PreviewJob job) => CleanupPreviewJob(job.Png, job.TempDataDir);
+
+    /// <summary>Synchronous preview for manual refresh and non-timeline edits (kept behavior).</summary>
+    private void RefreshPreview(bool useUnsaved = false)
+    {
+        _previewGeneration++;
+        _timelinePreviewPending = null;
+        var job = BuildPreviewJob(useUnsaved, _previewAnimationTime, showPlaceholder: true);
+        if (job is null) return;
+        try
+        {
+            ApplyPreviewOutcome(job, RunPreviewJob(job));
+        }
         finally
         {
-            try { if (File.Exists(png)) File.Delete(png); } catch { }
-            if (tempDataDir is not null)
+            CleanupPreviewJob(job);
+        }
+    }
+
+    /// <summary>
+    /// Asynchronous, coalesced preview for timeline scrubbing/playback: the WPF UI thread and the
+    /// timeline playhead stay responsive while one preview subprocess runs; requests arriving while
+    /// it runs are collapsed to the newest playhead. Results from a superseded generation are ignored.
+    /// </summary>
+    private async void RequestTimelinePreviewAsync()
+    {
+        if (_activeTimeline is null) return;
+        _timelinePreviewPending = new PreviewRequest(_previewAnimationTime, _dirty);
+        if (_timelinePreviewBusy) return;
+        _timelinePreviewBusy = true;
+        try
+        {
+            while (_activeTimeline is not null && _timelinePreviewPending is { } request)
             {
-                try { Directory.Delete(tempDataDir, recursive: true); } catch { }
+                _timelinePreviewPending = null;
+                var generation = _previewGeneration;
+                var job = BuildPreviewJob(request.UseUnsaved, request.AnimTime, showPlaceholder: false);
+                if (job is null) break;
+                var outcome = await Task.Run(() => RunPreviewJob(job));
+                try
+                {
+                    if (generation == _previewGeneration && _activeTimeline is not null)
+                        ApplyPreviewOutcome(job, outcome);
+                }
+                finally
+                {
+                    CleanupPreviewJob(job);
+                }
             }
+        }
+        catch (Exception ex)
+        {
+            if (_activeTimeline is not null)
+            {
+                PreviewPlaceholder.Text = "预览异常：" + ex.Message;
+                PreviewPlaceholder.Visibility = Visibility.Visible;
+                SetProblems(new[] { "预览异常：" + ex.Message });
+            }
+        }
+        finally
+        {
+            _timelinePreviewBusy = false;
         }
     }
 

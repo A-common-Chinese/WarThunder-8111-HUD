@@ -22,7 +22,7 @@ public sealed partial class EditorWindow
     {
         _previewAnimationTime = seconds;
         if (_activeTimeline is null) return;
-        RefreshPreview(useUnsaved: _dirty);
+        RequestTimelinePreviewAsync();
     }
 
     private void OpenModuleAnimationTimeline(HudModuleDef module)

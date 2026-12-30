@@ -142,7 +142,7 @@ internal sealed class AnimationTimelinePanel : UserControl
             _previewPending = false;
             _owner.SetTimelinePreviewTime(_playhead);
         };
-        _playTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
+        _playTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(45) };
         _playTimer.Tick += (_, _) => OnPlayTick();
 
         // ---- top bar ----
