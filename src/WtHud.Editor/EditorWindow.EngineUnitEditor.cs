@@ -341,8 +341,30 @@ public sealed partial class EditorWindow
             addData.Click += (_, _) => dataRows.Add(new UnitDataRow());
             var removeData = new Button { Content = "删除字段", Padding = new Thickness(8, 3, 8, 3), Background = EditorUi.Panel, Foreground = EditorUi.Text, BorderBrush = EditorUi.Border, Margin = new Thickness(6, 0, 0, 0) };
             removeData.Click += (_, _) => { if (dataGrid.SelectedItem is UnitDataRow row) dataRows.Remove(row); };
+            var editDataExpr = new Button { Content = "ƒx 编辑表达式…", Padding = new Thickness(8, 3, 8, 3), Background = EditorUi.Panel, Foreground = EditorUi.Text, BorderBrush = EditorUi.Border, Margin = new Thickness(6, 0, 0, 0), ToolTip = "对选中的 Data 行（如 visibleExpression / colorExpression / animationGate / textExpression）打开表达式二级编辑页" };
+            editDataExpr.Click += (_, _) =>
+            {
+                if (dataGrid.SelectedItem is not UnitDataRow row || string.IsNullOrWhiteSpace(row.Key))
+                {
+                    MessageBox.Show(this, "先在 Data 表格里选中一行（Key 非空），再点「ƒx 编辑表达式…」。", "HUD 单元 Data", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+                var key = row.Key.Trim();
+                var context = key.Contains("visible", StringComparison.OrdinalIgnoreCase)
+                    ? ExpressionContext.Visibility
+                    : (key.Contains("animation", StringComparison.OrdinalIgnoreCase) || key.Contains("trigger", StringComparison.OrdinalIgnoreCase) || key.Contains("condition", StringComparison.OrdinalIgnoreCase))
+                        ? ExpressionContext.Animation : ExpressionContext.General;
+                var dialog = new ExpressionEditorWindow("HUD 单元 Data · " + key, row.Value ?? "", _set.BaseDirectory, context)
+                { Owner = Window.GetWindow(this) ?? this };
+                if (dialog.ShowDialog() == true)
+                {
+                    row.Value = dialog.Expression;
+                    dataGrid.Items.Refresh();
+                }
+            };
             dataButtons.Children.Add(addData);
             dataButtons.Children.Add(removeData);
+            dataButtons.Children.Add(editDataExpr);
             panel.Children.Add(dataButtons);
         }
 

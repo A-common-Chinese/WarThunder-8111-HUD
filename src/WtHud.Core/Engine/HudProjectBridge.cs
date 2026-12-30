@@ -263,6 +263,10 @@ public static class HudProjectBridge
         old.Parameters["heightDeg"] = placement.HeightDeg;
         old.Parameters["fontSize"] = baseFont;
         old.Parameters["lineWidth"] = 2;
+        // Multi-unit custom modules: the legacy module-level display condition was previously only
+        // written onto each element by the forward converter and then dropped here; restore it so
+        // module-level Visibility (e.g. the Aim.Visible -> aim_blend <= 0.5 migration) round-trips.
+        old.Visibility = module.Visibility;
         var used = new HashSet<string>(StringComparer.Ordinal);
         var index = 0;
         foreach (var unit in units)
@@ -280,6 +284,10 @@ public static class HudProjectBridge
                 Parameters = new Dictionary<string, double>(),
             };
             FillElement(unit, module, placement, baseFont, element);
+            if (module.Visibility is not null && element.Visibility is { } unitVisibility
+                && string.Equals(unitVisibility.Expression ?? "", module.Visibility.Expression ?? "", StringComparison.Ordinal)
+                && unitVisibility.Default == module.Visibility.Default)
+                element.Visibility = null; // identical to module-level condition; avoid duplicate editors
             if (element.Slots.TryGetValue("shape", out var sh) && sh.Text?.Literal == "line")
             {
                 // Legacy line parts are anchored to the module's outer edge; solve the element

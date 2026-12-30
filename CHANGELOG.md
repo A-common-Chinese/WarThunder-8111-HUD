@@ -18,6 +18,12 @@
   - 新增 selftest `animation migration v1`：`terrain_impact_blink_speed=7.6` 下 legacy 与迁移后 inline clip 在 10 个时间点 hidden/opacity 全等；steady=true 两者都静态全亮（1）；steady=false、0.2s 两者都在暗相位（0）。`selftest` **0 FAIL**。
   - 顺手修：HUD 单元长 id 时时间轴顶栏标题省略（tooltip 全文）+ 预设/循环宽度微调，`0.00 / 0.63 s · 预览#2` 不再被裁切。
   - 未覆盖：真实游戏内 overlay 触发（用 preview/enginepreview + selftest）；alert 门控本身（测试副本强制 visibleExpression=true，真实 Cross 门控未动）。
+- **显示模型批量迁移预检 + HUD 单元 Data 接入表达式页（2026-12-31 凌晨 追加）**：
+  - 顶部工具栏新增「迁移预检」按钮（同时 编辑 → 显示模型迁移预检…）：弹出蓝色主题预检对话框，列出全部仍 `Aim.Visible=false` 的模块/元素、旧显示条件与将写入的合并表达式（无旧条件→`aim_blend <= 0.5`；有旧条件→`(旧条件) && (aim_blend <= 0.5)`）；「全部迁移（N 项）」一次应用（保留 Aim 偏移/缩放，Aim.Visible→true，MarkDirty，重建树并保持当前选择，可在汇总后 Ctrl+Z 整体撤销）；保存仍手动「保存至本机设置」。区域/分组/槽位无 Visibility 字段不在范围。
+  - **修复多单元 custom 模块 module.Visibility 往返丢失**：`HudProjectBridge.ReverseUnits` 非 root 分支恢复 `old.Visibility = module.Visibility`，并把与模块条件相同的元素级条件清空，避免 12 个元素重复条件、模块层显示为空；重开编辑器后 `(ias > 100) && (aim_blend <= 0.5)` 与 `(inflight) && (aim_blend <= 0.5)` 均正确显示并保持未修改。
+  - 「HUD 单元 → 编辑选中…」的 Data 表格下新增「ƒx 编辑表达式…」：选中 Data 行打开同一蓝色表达式页（visible* 用显示模板；animation*/trigger*/condition* 用动画模板；其余通用），保存写回行值（仅编译通过，未做 UI 点测）。
+  - 实测（`_installer-test/display-model-batch-test`，2 个待迁移模块）：预检列出两条合并结果 → 全部迁移 → 摘要 → Inspector 显示合并条件 → 保存 → 落盘检查 visibility/aim → 重开编辑器仍显示合并条件；selftest 0 FAIL。证据 `wt-hud-test/display-model-test/batch-migration-precheck.png` / `batch-migration-after.png` / 测试记录。
+  - 仍未接：变量定义页、MFD 页面、全部文本 的旧表达式文本框。
 - **表达式页主题统一 + 显示模型首步（2026-12-31 凌晨）**：
   - **表达式二级页美术统一**：`ExpressionEditorWindow` 从旧 `EditorUi` 深灰/黑改为与主编辑器一致的蓝色主题（`Themes/Colors.xaml` → `Pal`：WindowBackground/Header/Panel/Input/Raised/Selection/BorderStrong/TextMuted/Accent/Success/Danger；Header 蓝条、TitleBar 底栏、左侧圆角 Panel 卡片、蓝色列表/下拉选中；主/次按钮复用主窗口 `PrimaryButton`/`SecondaryButton` 圆角样式）。截图更新：`wt-hud-test/tutorials/anim-hudunit-demo/expression-editor-page.png`。
   - **aim_active 运行变量**：`HudRuntimeVariables.ReservedNames` + 渲染 eval 注入 `aim_active = (aim_blend > 0.5)`；表达式变量列表/模板新增 `aim_active`、`!aim_active`（保留 `aim_blend <= 0.5` 兼容写法）；试算样例同步。selftest formation/aim 增加 aim_active=true 断言，0 FAIL。
