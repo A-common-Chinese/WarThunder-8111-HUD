@@ -48,13 +48,16 @@ public sealed partial class EditorWindow
             Width = 580,
             Height = 800,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Background = EditorUi.Background,
+            Background = Pal.Background,
+            Foreground = Pal.Text,
+            FontFamily = new FontFamily("Microsoft YaHei UI"),
+            FontSize = 12.5,
         };
         var panel = new StackPanel { Margin = new Thickness(18) };
         panel.Children.Add(new TextBlock
         {
             Text = unit.Id,
-            Foreground = EditorUi.Accent,
+            Foreground = Pal.Accent,
             Margin = new Thickness(0, 0, 0, 10),
         });
         if (isBaseUnit)
@@ -63,7 +66,7 @@ public sealed partial class EditorWindow
             {
                 Text = "布局内已有单元（" + baseModuleId + "）：这里只写回「偏移 / 缩放 / 主色 / 启用」。应用后会立即标记为已修改并刷新预览，"
                      + "再点「保存至本机设置」生效。\n其它属性（图元、分部件颜色、文字、动画，以及区块/区域）请在左侧结构树选到对应的具体「模块」或「元素」编辑。",
-                Foreground = EditorUi.Muted,
+                Foreground = Pal.Muted,
                 FontSize = 12,
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 0, 0, 10),
@@ -74,24 +77,24 @@ public sealed partial class EditorWindow
         {
             ItemsSource = Enum.GetValues<HudUnitRole>(),
             SelectedItem = unit.Role,
-            Background = EditorUi.Input,
-            Foreground = EditorUi.Text,
+            Background = Pal.Input,
+            Foreground = Pal.Text,
             Margin = new Thickness(0, 0, 0, 8),
         };
         var primitive = new ComboBox
         {
             ItemsSource = Enum.GetValues<HudUnitPrimitive>(),
             SelectedItem = unit.Primitive,
-            Background = EditorUi.Input,
-            Foreground = EditorUi.Text,
+            Background = Pal.Input,
+            Foreground = Pal.Text,
             Margin = new Thickness(0, 0, 0, 8),
         };
         var anchor = new ComboBox
         {
             ItemsSource = Enum.GetValues<HudAnchor>(),
             SelectedItem = unit.Placement.Anchor,
-            Background = EditorUi.Input,
-            Foreground = EditorUi.Text,
+            Background = Pal.Input,
+            Foreground = Pal.Text,
             Margin = new Thickness(0, 0, 0, 8),
         };
         var offsetX = Field(unit.Placement.OffsetXDeg);
@@ -113,15 +116,15 @@ public sealed partial class EditorWindow
         var text = new TextBox
         {
             Text = unit.Text,
-            Background = EditorUi.Input,
-            Foreground = EditorUi.Text,
+            Background = Pal.Input,
+            Foreground = Pal.Text,
             Margin = new Thickness(0, 0, 0, 8),
         };
         var visible = new CheckBox
         {
             Content = "显示",
             IsChecked = unit.Visible,
-            Foreground = EditorUi.Text,
+            Foreground = Pal.Text,
             Margin = new Thickness(0, 0, 0, 12),
         };
 
@@ -147,7 +150,7 @@ public sealed partial class EditorWindow
                 Width = 24,
                 Height = 24,
                 Margin = new Thickness(6, 0, 6, 0),
-                BorderBrush = EditorUi.Border,
+                BorderBrush = Pal.Border,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(3),
                 VerticalAlignment = VerticalAlignment.Center,
@@ -223,7 +226,7 @@ public sealed partial class EditorWindow
                 {
                     Text = part.Label + "  " + part.Key,
                     Width = 220,
-                    Foreground = EditorUi.Text,
+                    Foreground = Pal.Text,
                     VerticalAlignment = VerticalAlignment.Center,
                     TextTrimming = TextTrimming.CharacterEllipsis,
                     ToolTip = "data 键：" + part.Key,
@@ -290,7 +293,7 @@ public sealed partial class EditorWindow
                     var pLabel = new TextBlock
                     {
                         Text = $"{param.Label} ({param.Key})  默认：{param.Default}",
-                        Foreground = EditorUi.Muted, FontSize = 12, Margin = new Thickness(0, 0, 0, 2),
+                        Foreground = Pal.Muted, FontSize = 12, Margin = new Thickness(0, 0, 0, 2),
                         TextTrimming = TextTrimming.CharacterEllipsis,
                         ToolTip = string.IsNullOrWhiteSpace(param.Description) ? "data 引用：{{" + param.Key + "}}" : param.Description,
                     };
@@ -315,11 +318,11 @@ public sealed partial class EditorWindow
                 AutoGenerateColumns = false,
                 CanUserAddRows = false,
                 Height = 120,
-                Background = EditorUi.Input,
-                Foreground = EditorUi.Text,
-                RowBackground = EditorUi.Input,
-                AlternatingRowBackground = EditorUi.Panel,
-                BorderBrush = EditorUi.Border,
+                Background = Pal.Input,
+                Foreground = Pal.Text,
+                RowBackground = Pal.Input,
+                AlternatingRowBackground = Pal.Panel,
+                BorderBrush = Pal.Border,
                 GridLinesVisibility = DataGridGridLinesVisibility.Horizontal,
                 Margin = new Thickness(0, 0, 0, 6),
             };
@@ -337,11 +340,11 @@ public sealed partial class EditorWindow
             });
             panel.Children.Add(dataGrid);
             var dataButtons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
-            var addData = new Button { Content = "添加字段", Padding = new Thickness(8, 3, 8, 3), Background = EditorUi.Panel, Foreground = EditorUi.Text, BorderBrush = EditorUi.Border };
+            var addData = new Button { Content = "添加字段", Padding = new Thickness(9, 3, 9, 3), Style = (Style)FindResource("SecondaryButton") };
             addData.Click += (_, _) => dataRows.Add(new UnitDataRow());
-            var removeData = new Button { Content = "删除字段", Padding = new Thickness(8, 3, 8, 3), Background = EditorUi.Panel, Foreground = EditorUi.Text, BorderBrush = EditorUi.Border, Margin = new Thickness(6, 0, 0, 0) };
+            var removeData = new Button { Content = "删除字段", Padding = new Thickness(9, 3, 9, 3), Style = (Style)FindResource("SecondaryButton"), Margin = new Thickness(6, 0, 0, 0) };
             removeData.Click += (_, _) => { if (dataGrid.SelectedItem is UnitDataRow row) dataRows.Remove(row); };
-            var editDataExpr = new Button { Content = "ƒx 编辑表达式…", Padding = new Thickness(8, 3, 8, 3), Background = EditorUi.Panel, Foreground = EditorUi.Text, BorderBrush = EditorUi.Border, Margin = new Thickness(6, 0, 0, 0), ToolTip = "对选中的 Data 行（如 visibleExpression / colorExpression / animationGate / textExpression）打开表达式二级编辑页" };
+            var editDataExpr = new Button { Content = "ƒx 编辑表达式…", Padding = new Thickness(9, 3, 9, 3), Style = (Style)FindResource("SecondaryButton"), Margin = new Thickness(6, 0, 0, 0), ToolTip = "对选中的 Data 行（如 visibleExpression / colorExpression / animationGate / textExpression）打开表达式二级编辑页" };
             editDataExpr.Click += (_, _) =>
             {
                 if (dataGrid.SelectedItem is not UnitDataRow row || string.IsNullOrWhiteSpace(row.Key))
@@ -373,9 +376,7 @@ public sealed partial class EditorWindow
             Content = "应用",
             Padding = new Thickness(14, 6, 14, 6),
             HorizontalAlignment = HorizontalAlignment.Right,
-            Background = EditorUi.Accent,
-            Foreground = EditorUi.Background,
-            BorderBrush = EditorUi.Border,
+            Style = (Style)FindResource("PrimaryButton"),
         };
         save.Click += (_, _) =>
         {
@@ -516,15 +517,18 @@ public sealed partial class EditorWindow
         }
     }
 
-    private static Button MakeClearColorButton(string content) => new()
+    private static Button MakeClearColorButton(string content)
     {
-        Content = content,
-        Padding = new Thickness(6, 2, 6, 2),
-        Background = EditorUi.Panel,
-        Foreground = EditorUi.Text,
-        BorderBrush = EditorUi.Border,
-        VerticalAlignment = VerticalAlignment.Center,
-    };
+        var b = new Button
+        {
+            Content = content,
+            Padding = new Thickness(7, 2, 7, 2),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        if (Application.Current?.MainWindow is FrameworkElement main
+            && main.TryFindResource("SecondaryButton") is Style style) b.Style = style;
+        return b;
+    }
 
     private sealed class UnitDataRow
     {
@@ -535,7 +539,7 @@ public sealed partial class EditorWindow
     private static TextBlock Label(string text) => new()
     {
         Text = text,
-        Foreground = EditorUi.Muted,
+        Foreground = Pal.Muted,
         FontSize = 12,
         Margin = new Thickness(0, 0, 0, 2),
     };
@@ -543,8 +547,8 @@ public sealed partial class EditorWindow
     private static TextBox Field(double value) => new()
     {
         Text = value.ToString("0.###", CultureInfo.InvariantCulture),
-        Background = EditorUi.Input,
-        Foreground = EditorUi.Text,
+        Background = Pal.Input,
+        Foreground = Pal.Text,
         Margin = new Thickness(0, 0, 0, 8),
     };
 

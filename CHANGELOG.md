@@ -18,6 +18,7 @@
   - 新增 selftest `animation migration v1`：`terrain_impact_blink_speed=7.6` 下 legacy 与迁移后 inline clip 在 10 个时间点 hidden/opacity 全等；steady=true 两者都静态全亮（1）；steady=false、0.2s 两者都在暗相位（0）。`selftest` **0 FAIL**。
   - 顺手修：HUD 单元长 id 时时间轴顶栏标题省略（tooltip 全文）+ 预设/循环宽度微调，`0.00 / 0.63 s · 预览#2` 不再被裁切。
   - 未覆盖：真实游戏内 overlay 触发（用 preview/enginepreview + selftest）；alert 门控本身（测试副本强制 visibleExpression=true，真实 Cross 门控未动）。
+- **HUD 单元编辑弹窗主题统一（2026-12-31 凌晨 追加）**：`EditorWindow.EngineUnitEditor.cs` 的完整 `编辑 HudUnit` 弹窗从旧 `EditorUi` 深灰黑改为 `Pal` 蓝主题（与主编辑器一致）；「应用」复用 PrimaryButton，字段按钮/清空按钮复用 SecondaryButton 圆角样式；DataGrid、输入框、颜色框换蓝配色。截图 `wt-hud-test/display-model-test/hudunit-editor-blue.png`。仅视觉改动；DataGrid 表头/滚动条仍为系统浅色默认模板（未自定义）。selftest 0 FAIL。
 - **HUD 单元 Data / MFD 动作表达式入口补测与接入（2026-12-31 凌晨 追加）**：
   - HUD 单元 Data：「ƒx 编辑表达式…」按钮在新建/非 base 单元完整编辑对话框中已确认存在、可点；未选行时弹出「先在 Data 表格里选中一行（Key 非空）…」提示。说明：HUD 单元页树为旧布局适配草稿（base 单元弹窗只有偏移/缩放/主色/启用）；`hud-units.json` 自定义单元走「HUD 单元动画时间轴…」。完整「选中 Data 行→表达式页→写回」未点测（DataGrid 单元格输入需键盘），仅编译通过。
   - MFD 页面：绑定/动作对话框 Actions 工具栏新增「ƒx 动作 ValueExpression」「ƒx 动作 Condition」，选中 Action 行打开同一蓝色表达式页，保存写回行属性并刷新网格（仍需「应用」校验）；**仅编译通过，未 UI 点测**。
