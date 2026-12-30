@@ -22,6 +22,8 @@ public sealed class HudUnit
     public string Text { get; set; } = "";
     public string StyleId { get; set; } = "";
     public string AnimationId { get; set; } = "";
+    /// <summary>v1.0.3 unified inline animation clip (own clip or inherited module clip). Wins over AnimationId/legacy data.</summary>
+    public HudAnimationSpec? Animation { get; set; }
     public bool Visible { get; set; } = true;
     public HudColor? Color { get; set; }
     public Dictionary<string, HudValue> Data { get; init; } = new(StringComparer.OrdinalIgnoreCase);

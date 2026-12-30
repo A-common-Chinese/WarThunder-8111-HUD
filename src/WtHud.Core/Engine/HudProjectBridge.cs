@@ -552,6 +552,7 @@ public static class HudProjectBridge
 
     private static HudAnimationSpec? UnitAnimation(HudUnitRecord unit)
     {
+        if (unit.Animation is not null) return unit.Animation;
         var mode = Str(unit, "animationMode", "");
         if (string.IsNullOrWhiteSpace(mode)) return null;
         return new HudAnimationSpec

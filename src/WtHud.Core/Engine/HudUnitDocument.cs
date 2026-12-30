@@ -86,6 +86,42 @@ public sealed class HudUnitDocument
                 errors.Add(unit.Id + "." + key + ": " + ex.Message);
             }
         }
+        if (unit.Animation is { } anim)
+        {
+            foreach (var (key, expression) in new[]
+                     {
+                         ("animation.gate", anim.Gate), ("animation.freeze", anim.Freeze),
+                         ("animation.speedExpression", anim.SpeedExpression),
+                         ("animation.condition", anim.Condition),
+                     })
+            {
+                if (string.IsNullOrWhiteSpace(expression)) continue;
+                try { HudExpression.CompileCached(expression, extraFields); }
+                catch (HudExpressionException ex) { errors.Add(unit.Id + "." + key + ": " + ex.Message); }
+            }
+            if (anim.Tracks is { Count: > 0 })
+            {
+                foreach (var track in anim.Tracks)
+                {
+                    if (!new[] { "opacity", "offsetX", "offsetY", "scale" }.Contains(track.Channel ?? "", StringComparer.OrdinalIgnoreCase))
+                        errors.Add(unit.Id + ": unknown animation channel " + track.Channel);
+                    double last = double.NegativeInfinity;
+                    for (var i = 0; i < track.Keys.Count; i++)
+                    {
+                        var key = track.Keys[i];
+                        if (!double.IsFinite(key.Time) || key.Time < 0 || key.Time < last)
+                            errors.Add(unit.Id + ": animation key " + i + " has invalid time");
+                        last = key.Time;
+                        if (!double.IsFinite(key.Value))
+                            errors.Add(unit.Id + ": animation key " + i + " has invalid value");
+                    }
+                }
+            }
+            if (!string.IsNullOrWhiteSpace(anim.Loop)
+                && !anim.Loop.Equals("loop", StringComparison.OrdinalIgnoreCase)
+                && !anim.Loop.Equals("once", StringComparison.OrdinalIgnoreCase))
+                errors.Add(unit.Id + ": unknown animation loop " + anim.Loop);
+        }
         foreach (var child in unit.Children) ValidateUnit(child, depth + 1, ids, errors, extraFields);
     }
 
@@ -110,6 +146,9 @@ public sealed class HudUnitRecord
     public string Text { get; set; } = "";
     public string StyleId { get; set; } = "";
     public string AnimationId { get; set; } = "";
+    /// <summary>v1.0.3 inline animation clip (optional; takes precedence over AnimationId). Omitted when null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public HudAnimationSpec? Animation { get; set; }
     public bool Visible { get; set; } = true;
     public string? Color { get; set; }
     public Dictionary<string, string> Data { get; set; } = new();
@@ -125,6 +164,7 @@ public sealed class HudUnitRecord
         Text = unit.Text,
         StyleId = unit.StyleId,
         AnimationId = unit.AnimationId,
+        Animation = unit.Animation,
         Visible = unit.Visible,
         Color = unit.Color is { } color
             ? color.A == 255
@@ -161,6 +201,7 @@ public sealed class HudUnitRecord
             Text = Text,
             StyleId = StyleId,
             AnimationId = AnimationId,
+            Animation = Animation,
             Visible = Visible,
             Color = TryParseColor(Color, out var parsedColor) ? parsedColor : null,
         };

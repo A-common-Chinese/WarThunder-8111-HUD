@@ -184,16 +184,10 @@ public static class HudLegacyProjectConverter
         if (style?.Opacity is { } opacity) record.Data["opacity"] = Num(opacity);
         if (!string.IsNullOrWhiteSpace(style?.FontWeight)) record.Data["fontWeight"] = style!.FontWeight!;
         if (!string.IsNullOrWhiteSpace(style?.FontFamily)) record.Data["fontFamily"] = style!.FontFamily!;
-        if (animation is not null && !string.IsNullOrWhiteSpace(animation.Mode)
-            && !animation.Mode.Equals("none", StringComparison.OrdinalIgnoreCase))
-        {
-            record.Data["animationMode"] = animation.Mode;
-            record.Data["animationSpeed"] = Num(animation.Speed);
-            record.Data["animationMin"] = Num(animation.Min);
-            record.Data["animationMax"] = Num(animation.Max);
-            if (!string.IsNullOrWhiteSpace(animation.Condition))
-                record.Data["animationCondition"] = animation.Condition!;
-        }
+        // v1.0.3: one inline animation clip on the unit (legacy Mode/Speed/keyframes are normalized
+        // by HudAnimationClip.FromSpec at evaluation time). No duplicate animation data keys.
+        if (animation is not null && !HudAnimationClip.FromSpec(animation).IsEmpty)
+            record.Animation = animation;
 
         double width = Param("widthDeg", 10);
         double height = Param("heightDeg", 2);

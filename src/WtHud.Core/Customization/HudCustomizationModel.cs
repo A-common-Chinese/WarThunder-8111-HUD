@@ -244,6 +244,17 @@ public sealed class HudAnimationSpec
     [Description("按时间循环插值；为空 = 只用 blink/pulse")]
     [JsonPropertyName("keyframes")] public List<HudKeyframe> Keyframes { get; set; } = new();
 
+    // ---- v1.0.3 unified animation clip (new primary model; old fields above are legacy input/migration) ----
+    [JsonPropertyName("tracks")] public List<HudAnimationTrack>? Tracks { get; set; }
+    /// <summary>"loop" (default) or "once".</summary>
+    [JsonPropertyName("loop")] public string? Loop { get; set; }
+    /// <summary>Expression: false pauses playback on the static base pose (target stays visible).</summary>
+    [JsonPropertyName("gate")] public string? Gate { get; set; }
+    /// <summary>Expression: true freezes on the static base pose (legacy animationSteadyExpression).</summary>
+    [JsonPropertyName("freeze")] public string? Freeze { get; set; }
+    /// <summary>Expression: playback speed. For new clips a multiplier (default 1); legacy data speed expressions use Hz via migration.</summary>
+    [JsonPropertyName("speedExpression")] public string? SpeedExpression { get; set; }
+
     public override string ToString() => $"{Mode} · {Speed:0.##}";
 }
 

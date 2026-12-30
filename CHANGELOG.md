@@ -1,3 +1,10 @@
+## 1.0.3（编辑器体验版）— 开发中
+
+- **动画模型 v1.0.3：一套 clip + 一套 evaluator + 旧数据自动迁移（已完成，时间轴 UI 下一步）**：
+  - 新模型 `HudAnimationClip`：分属性轨道（`opacity / offsetX / offsetY / scale`），每键 `easing`（`linear/hold/easeIn/easeOut/easeInOut/sineIn/sineOut/sineInOut`），`loop/once`；`gate`（false 暂停、保持静态可见）、`freeze`（true 静态全亮）、`speedExpression`（新 clip 为倍率；旧 Hz 表达式经迁移换算）。`HudAnimate` 改为唯一 evaluator；旧 `Mode=blink/pulse` 生成精确等价关键帧（blink=hold 阶跃；pulse=5 键 + sineIn/sineOut）；旧 `keyframes/Easing` 从 1.0.3 起真正生效。
+  - runtime：`HudProjectRenderer` 对 **feature 模块 + units 模块** 均落地“模块默认动画 → unit 继承”；`HudUnit.Animation` / `HudUnitRecord.animation` 支持 HUD 单元 inline clip（`AnimationId` preset 仍可用，inline > preset > module > legacy data）；旧 `animationGate/Condition/SpeedExpression/SteadyExpression` 兼容映射；旧 `HudAnimationSpec` / `animationMode` 数据读取时归一化，不再有第二 runtime 分支。`HudLegacyProjectConverter`/`HudProjectBridge` 改为保存/读回 inline clip。
+  - 新增 selftest 6 条（分轨合成、loop/once、hold 阶跃、sine 曲线、gate/freeze/speed、hud-units inline clip JSON 往返）；既有动画/Cross/预设测试全通过（0 FAIL）。CLI preview 验证：模块新 tracks 与旧 keyframes 在 `WT_PREVIEW_ANIM_TIME` 下均生效（feature 模块 134→126 prims @opacity0；units 模块 134→131；once @t=2 保持末帧）。旧按钮/旧字段本轮保留兼容；时间轴编辑器、`aim` 显示模型、表达式二级页后续做。
+
 ### 1.0.0 修复重打包（2026-12-27 晚，仍为 1.0.0）
 
 - **HUD 单元 →「编辑选中…」对已有布局模块生效**：此前对话框的「应用」只改编辑器内存草稿 `_engineUnitsDraft`，预览与保存读取布局/模块，已有模块的偏移/缩放/主色改了不生效；`安装为自定义功能` 又只装新增单元。现在已有模块改为写回 `hud-layout.hudlayout` / `hud-modules.hudmodules`（经 `HudLegacyModuleAdapter.ApplyBaseUnitEdits` 写回 offset/scale/enabled/style.color，自动 `MarkDirty` 并进入预览，保存后落盘）；简化对话框只显示可写回的字段并提示其余属性在左侧「模块/元素」编辑；已有模块的子元素点击编辑会提示去左侧树，不再白改。新增 2 条 selftest 断言验证写回链路（1083 → 1085 PASS）。

@@ -4796,6 +4796,117 @@ public static partial class Program
             Dart(RenderBlink(0.1, true)) is not null && Dart(RenderBlink(0.3, true)) is null
             && Dart(RenderBlink(0.3, false)) is not null);
 
+        // ---- v1.0.3 unified animation clip: per-property tracks / easing / loop+once / gate+freeze+speed ----
+        HudPresentationContext AnimCtx(double time, Dictionary<string, HudValue>? vars = null) => new()
+        {
+            WidthPx = 1000, HeightPx = 600, PxPerDeg = 10, AnimationTimeSeconds = time,
+            Eval = vars is null ? null : new HudEvalContext
+            {
+                Snapshot = new TelemetrySnapshot { Valid = true }, Variables = vars,
+            },
+        };
+        bool NearAnim(double x, double y, double eps = 1e-6) => Math.Abs(x - y) <= eps;
+        var clipUnit = new HudUnit
+        {
+            Id = "anim.clip", Source = "selftest.anim", Primitive = HudUnitPrimitive.Text, Text = "CLIP",
+            Animation = new HudAnimationSpec
+            {
+                Loop = "loop",
+                Tracks = new List<HudAnimationTrack>
+                {
+                    new() { Channel = "opacity", Keys = { new() { Time = 0, Value = 1, Easing = "linear" }, new() { Time = 1, Value = 0, Easing = "linear" } } },
+                    new() { Channel = "offsetX", Keys = { new() { Time = 0, Value = 0, Easing = "linear" }, new() { Time = 1, Value = 10, Easing = "linear" } } },
+                    new() { Channel = "offsetY", Keys = { new() { Time = 0, Value = 0, Easing = "linear" }, new() { Time = 1, Value = -10, Easing = "linear" } } },
+                    new() { Channel = "scale", Keys = { new() { Time = 0, Value = 1, Easing = "linear" }, new() { Time = 1, Value = 2, Easing = "linear" } } },
+                },
+            },
+        };
+        var clipMid = HudAnimate.EvaluateUnit(clipUnit, AnimCtx(0.5), out var clipHidden);
+        Check("animation clip v1: per-property tracks combine opacity/offsetX/offsetY/scale",
+            !clipHidden && NearAnim(clipMid.Opacity, 0.5) && NearAnim(clipMid.OffsetXDeg, 5)
+            && NearAnim(clipMid.OffsetYDeg, -5) && NearAnim(clipMid.Scale, 1.5));
+        var clipLoop = HudAnimate.EvaluateUnit(clipUnit, AnimCtx(1.5), out _);
+        clipUnit.Animation!.Loop = "once";
+        var clipOnceEnd = HudAnimate.EvaluateUnit(clipUnit, AnimCtx(1.5), out _);
+        var clipOnceMid = HudAnimate.EvaluateUnit(clipUnit, AnimCtx(0.5), out _);
+        Check("animation clip v1: loop wraps; once clamps to last keyframe",
+            NearAnim(clipLoop.Opacity, 0.5) && NearAnim(clipOnceEnd.Opacity, 0) && NearAnim(clipOnceMid.Opacity, 0.5));
+        var holdUnit = new HudUnit
+        {
+            Id = "anim.hold", Source = "selftest.anim", Primitive = HudUnitPrimitive.Text, Text = "HOLD",
+            Animation = new HudAnimationSpec
+            {
+                Tracks = new List<HudAnimationTrack>
+                {
+                    new() { Channel = "opacity", Keys =
+                    {
+                        new() { Time = 0, Value = 1, Easing = "hold" },
+                        new() { Time = 0.25, Value = 0, Easing = "hold" },
+                        new() { Time = 0.5, Value = 1, Easing = "hold" },
+                    } },
+                },
+            },
+        };
+        Check("animation clip v1: hold easing is a true step (no mid-fade)",
+            NearAnim(HudAnimate.EvaluateUnit(holdUnit, AnimCtx(0.24), out _).Opacity, 1)
+            && NearAnim(HudAnimate.EvaluateUnit(holdUnit, AnimCtx(0.25), out _).Opacity, 0)
+            && NearAnim(HudAnimate.EvaluateUnit(holdUnit, AnimCtx(0.49), out _).Opacity, 0)
+            && NearAnim(HudAnimate.EvaluateUnit(holdUnit, AnimCtx(0.5), out _).Opacity, 1));
+        HudUnit SineUnit(string easing) => new()
+        {
+            Id = "anim." + easing, Source = "selftest.anim", Primitive = HudUnitPrimitive.Text, Text = "SINE",
+            Animation = new HudAnimationSpec
+            {
+                Tracks = new List<HudAnimationTrack>
+                {
+                    new() { Channel = "opacity", Keys = { new() { Time = 0, Value = 0, Easing = easing }, new() { Time = 1, Value = 1, Easing = "linear" } } },
+                },
+            },
+        };
+        Check("animation clip v1: sineIn/sineOut/sineInOut easing curves",
+            NearAnim(HudAnimate.EvaluateUnit(SineUnit("sineIn"), AnimCtx(0.5), out _).Opacity, 1 - Math.Cos(Math.PI * 0.25), 1e-6)
+            && NearAnim(HudAnimate.EvaluateUnit(SineUnit("sineOut"), AnimCtx(0.5), out _).Opacity, Math.Sin(Math.PI * 0.25), 1e-6)
+            && NearAnim(HudAnimate.EvaluateUnit(SineUnit("sineInOut"), AnimCtx(0.5), out _).Opacity, 0.5, 1e-6));
+        var gateVars = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["gate"] = HudValue.FromBool(true), ["freeze"] = HudValue.FromBool(false), ["speed"] = HudValue.FromNumber(2),
+        };
+        var gateFreezeUnit = new HudUnit
+        {
+            Id = "anim.gate", Source = "selftest.anim", Primitive = HudUnitPrimitive.Text, Text = "GF",
+            Animation = new HudAnimationSpec
+            {
+                Gate = "gate", Freeze = "freeze", SpeedExpression = "speed",
+                Tracks = new List<HudAnimationTrack>
+                {
+                    new() { Channel = "opacity", Keys = { new() { Time = 0, Value = 0, Easing = "linear" }, new() { Time = 1, Value = 1, Easing = "linear" } } },
+                },
+            },
+        };
+        var gfOn = HudAnimate.EvaluateUnit(gateFreezeUnit, AnimCtx(0.25, gateVars), out _);
+        gateVars["gate"] = HudValue.FromBool(false);
+        var gfGateOff = HudAnimate.EvaluateUnit(gateFreezeUnit, AnimCtx(0.25, gateVars), out _);
+        gateVars["gate"] = HudValue.FromBool(true); gateVars["freeze"] = HudValue.FromBool(true);
+        var gfFreeze = HudAnimate.EvaluateUnit(gateFreezeUnit, AnimCtx(0.25, gateVars), out _);
+        gateVars["freeze"] = HudValue.FromBool(false); gateVars["speed"] = HudValue.FromNumber(0.5);
+        var gfSlow = HudAnimate.EvaluateUnit(gateFreezeUnit, AnimCtx(0.5, gateVars), out _);
+        Check("animation clip v1: speed is a playback multiplier; gate/freeze keep static base pose",
+            NearAnim(gfOn.Opacity, 0.5) && NearAnim(gfGateOff.Opacity, 1) && NearAnim(gfFreeze.Opacity, 1) && NearAnim(gfSlow.Opacity, 0.25));
+        const string inlineClipJson = """
+            {"schemaVersion":1,"units":[{"id":"u.inline","source":"test","primitive":"Text","text":"INLINE",
+              "animation":{"loop":"once","tracks":[{"channel":"opacity","keys":[
+                {"time":0,"value":0,"easing":"hold"},{"time":1,"value":1,"easing":"linear"}]}]}}]}
+            """;
+        var inlineDoc = HudUnitDocument.FromJson(inlineClipJson);
+        var inlineUnit = inlineDoc?.ToUnits().FirstOrDefault();
+        var inlineRound = inlineDoc is null ? null : HudUnitDocument.FromUnits(inlineDoc.ToUnits());
+        Check("animation clip v1: HUD unit inline clip survives hud-units JSON round-trip and evaluates",
+            inlineUnit is not null && inlineRound is not null
+            && inlineRound.Units[0].Animation?.Loop == "once"
+            && inlineRound.Units[0].Animation?.Tracks.Count == 1
+            && NearAnim(HudAnimate.EvaluateUnit(inlineUnit!, AnimCtx(0.5), out _).Opacity, 0)
+            && NearAnim(HudAnimate.EvaluateUnit(inlineUnit!, AnimCtx(1.0), out _).Opacity, 1));
+
         var lowRadarUnits = new List<HudUnit>();
         new EngineTapeFeature
         {

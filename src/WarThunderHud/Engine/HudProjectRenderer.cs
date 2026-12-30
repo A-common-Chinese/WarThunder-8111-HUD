@@ -136,8 +136,15 @@ internal static class HudProjectRenderer
             }
             if (module.Kind == HudModuleKinds.Feature)
             {
+                int firstFeatureUnit = units.Count;
                 BuildFeature(module, placement, origin, opt, snap, att, cal, cfg, eval, px, fontSize,
                     hudColor, warnColor, units, renderedEngineGroups, (placement.Aim?.Offset?.Y ?? 0) * aimBlend);
+                // v1.0.3: module-level animation is the default clip for feature units too (feature
+                // builders bypass ApplyPlacement). Units with their own animation source keep it.
+                if (module.Animation is { } featureAnimation)
+                    for (var i = firstFeatureUnit; i < units.Count; i++)
+                        if (!HudAnimate.HasAnimationSource(units[i]))
+                            units[i].Animation = featureAnimation;
             }
             else
             {
@@ -561,17 +568,10 @@ internal static class HudProjectRenderer
             if (!data.ContainsKey("fontWeight") && !string.IsNullOrWhiteSpace(style.FontWeight))
                 data["fontWeight"] = HudValue.FromText(style.FontWeight!);
         }
-        if (!data.ContainsKey("animationMode") && module.Animation is { } anim
-            && !string.IsNullOrWhiteSpace(anim.Mode)
-            && !anim.Mode.Equals("none", StringComparison.OrdinalIgnoreCase))
-        {
-            data["animationMode"] = HudValue.FromText(anim.Mode);
-            data["animationSpeed"] = HudValue.FromNumber(anim.Speed);
-            data["animationMin"] = HudValue.FromNumber(anim.Min);
-            data["animationMax"] = HudValue.FromNumber(anim.Max);
-            if (!string.IsNullOrWhiteSpace(anim.Condition))
-                data["animationCondition"] = HudValue.FromText(anim.Condition!);
-        }
+        // v1.0.3: module animation is an inherited default clip for units without their own animation
+        // source. The unified evaluator consumes the clip directly; there is no legacy data copy path.
+        if (module.Animation is { } inheritedAnimation && !HudAnimate.HasAnimationSource(unit))
+            unit.Animation = inheritedAnimation;
         // Pixel-valued unit data must follow the screen resolution; degree-valued data is
         // already multiplied by PxPerDeg in the presentation layer.
         MultiplyData(data, "lineWidth", lineScale);

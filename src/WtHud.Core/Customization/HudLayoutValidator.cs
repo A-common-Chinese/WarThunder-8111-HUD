@@ -12,7 +12,11 @@ public static class HudLayoutValidator
     private static readonly HashSet<string> AnimationModes =
         new(StringComparer.OrdinalIgnoreCase) { "none", "blink", "pulse" };
     private static readonly HashSet<string> Easings =
-        new(StringComparer.OrdinalIgnoreCase) { "linear", "easeIn", "easeOut", "easeInOut" };
+        new(StringComparer.OrdinalIgnoreCase) { "linear", "hold", "easeIn", "easeOut", "easeInOut", "sineIn", "sineOut", "sineInOut" };
+    private static readonly HashSet<string> Channels =
+        new(StringComparer.OrdinalIgnoreCase) { "opacity", "offsetX", "offsetY", "scale" };
+    private static readonly HashSet<string> Loops =
+        new(StringComparer.OrdinalIgnoreCase) { "loop", "once" };
 
     public static List<string> Validate(HudLayoutFile layout)
     {
@@ -76,6 +80,30 @@ public static class HudLayoutValidator
             errors.Add($"{owner}: 动画最暗必须在 0..1");
         if (!double.IsFinite(animation.Max) || animation.Max is < 0 or > 1)
             errors.Add($"{owner}: 动画最亮必须在 0..1");
+        if (!string.IsNullOrWhiteSpace(animation.Loop) && !Loops.Contains(animation.Loop))
+            errors.Add($"{owner}: 未知循环方式 {animation.Loop}（应为 loop / once）");
+        if (animation.Tracks is { Count: > 0 })
+        {
+            foreach (var track in animation.Tracks)
+            {
+                if (!Channels.Contains(track.Channel ?? ""))
+                    errors.Add($"{owner}: 未知动画通道 {track.Channel}");
+                double previous = double.NegativeInfinity;
+                for (var i = 0; i < track.Keys.Count; i++)
+                {
+                    var key = track.Keys[i];
+                    if (!double.IsFinite(key.Time) || key.Time < 0)
+                        errors.Add($"{owner}: {track.Channel} 关键帧 {i} 时间必须非负");
+                    else if (key.Time < previous)
+                        errors.Add($"{owner}: {track.Channel} 关键帧 {i} 时间必须递增");
+                    previous = key.Time;
+                    if (!double.IsFinite(key.Value))
+                        errors.Add($"{owner}: {track.Channel} 关键帧 {i} 数值不是有限数");
+                    if (!Easings.Contains(key.Easing ?? ""))
+                        errors.Add($"{owner}: {track.Channel} 关键帧 {i} 未知缓动 {key.Easing}");
+                }
+            }
+        }
         double last = double.NegativeInfinity;
         for (var i = 0; i < animation.Keyframes.Count; i++)
         {
