@@ -5741,7 +5741,7 @@ public static partial class Program
             && FB("formation_target_bank_ok") && Math.Abs(FV2("formation_target_bank_deg") - 54) < 1e-9
             && FB("formation_target_speed_ok") && Math.Abs(FV2("formation_speed_target") - 550) < 1e-9
             && FS("formation_lead_status") == "LEAD 275" && FS("formation_wing_status").Contains("W1 820m")
-            && Math.Abs(FV2("aim_blend") - 1.0) < 1e-9
+            && Math.Abs(FV2("aim_blend") - 1.0) < 1e-9 && FB("aim_active")
             && Math.Abs(FV2("layout_offset_ydg") - fvarsCal.LayoutOffsetYDeg) < 1e-9);
         var afOpt = new HudOptions
         {

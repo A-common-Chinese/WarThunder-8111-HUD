@@ -1318,6 +1318,9 @@ public sealed partial class EditorWindow : System.Windows.Window
                 AddModuleParams(module);
                 CustomAnimationFields(module);
                 AimFields(module.Aim, v => { module.Aim = v; MarkDirty(); });
+                AimMigrationHint(() => module.Visibility, v => { module.Visibility = v; MarkDirty(); },
+                    () => module.Aim, v => { module.Aim = v; MarkDirty(); },
+                    () => { BuildTree(); SelectModule(module.Id); });
                 var movePanel = new StackPanel { Orientation = Orientation.Horizontal };
                 var moveUp = new Button { Content = "上移", Margin = new Thickness(0, 0, 6, 0) };
                 moveUp.Click += (_, _) => MoveModule(module, -1);
@@ -1362,6 +1365,14 @@ public sealed partial class EditorWindow : System.Windows.Window
                 });
                 VisibilityField(element.Visibility, v => { element.Visibility = v; MarkDirty(); });
                 AimFields(element.Aim, v => { element.Aim = v; MarkDirty(); });
+                AimMigrationHint(() => element.Visibility, v => { element.Visibility = v; MarkDirty(); },
+                    () => element.Aim, v => { element.Aim = v; MarkDirty(); },
+                    () =>
+                    {
+                        var parent = ModuleOfElement(element);
+                        BuildTree();
+                        if (parent is not null) SelectModule(parent.Id);
+                    });
                 var customParent = FindCustomParent(element);
                 if (customParent is not null) CustomPartFields(customParent, element);
                 break;
@@ -2444,6 +2455,50 @@ public sealed partial class EditorWindow : System.Windows.Window
         var clear = new Button { Content = "清除瞄准覆盖", HorizontalAlignment = HorizontalAlignment.Left };
         clear.Click += (_, _) => set(null);
         AddRow("瞄准覆盖", clear);
+    }
+
+    /// <summary>
+    /// Display-model hand-off for the legacy Aim.Visible=false field: explain how it combines with the
+    /// display condition and offer a one-click merge into Visibility.Expression (aim_blend <= 0.5).
+    /// The old flag keeps working at runtime; this only unifies the editor authoring model.
+    /// </summary>
+    private void AimMigrationHint(Func<HudVisibilitySpec?> getVisibility, Action<HudVisibilitySpec?> setVisibility,
+        Func<HudAimOverride?> getAim, Action<HudAimOverride?> setAim, Action refresh)
+    {
+        if (getAim()?.Visible != false) return;
+        var hasCondition = !string.IsNullOrWhiteSpace(getVisibility()?.Expression);
+        var stack = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
+        stack.Children.Add(new TextBlock
+        {
+            Text = hasCondition
+                ? "显示模型：同时设置了显示条件与旧「瞄准时隐藏」。两者都生效（显示条件 AND aim_blend <= 0.5）；建议并入显示条件，统一在一处管理。"
+                : "显示模型：旧「瞄准时隐藏」仍在生效（等价 aim_blend <= 0.5）。可一键并入显示条件，统一由显示条件管理；运行结果不变。",
+            Foreground = (Brush)FindResource("WarningBrush"), TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 6),
+        });
+        var merge = new Button
+        {
+            Content = "把「瞄准时隐藏」并入显示条件",
+            HorizontalAlignment = HorizontalAlignment.Left,
+            ToolTip = "Visibility.Expression := (旧显示条件) && (aim_blend <= 0.5)；保留 Aim 的偏移/缩放，仅取消旧的隐藏开关。",
+        };
+        merge.Click += (_, _) =>
+        {
+            var visibility = getVisibility();
+            var old = visibility?.Expression?.Trim() ?? "";
+            var expression = string.IsNullOrWhiteSpace(old) ? "aim_blend <= 0.5" : $"({old}) && (aim_blend <= 0.5)";
+            setVisibility(new HudVisibilitySpec { Expression = expression, Default = visibility?.Default ?? true });
+            var aim = getAim();
+            if (aim is not null)
+            {
+                aim.Visible = true;
+                setAim(aim);
+            }
+            MarkDirty();
+            refresh();
+        };
+        stack.Children.Add(merge);
+        AddRow("显示模型", stack);
     }
 
     private void BoolField(string label, bool value, Action<bool> apply)

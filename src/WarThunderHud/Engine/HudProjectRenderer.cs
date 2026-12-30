@@ -316,6 +316,9 @@ internal static class HudProjectRenderer
         // Aim/zoom blend (0 = normal HUD, 1 = full aim layout): used by layout units that shift in aim mode.
         var aimRaw = Math.Clamp(opt.ZoomBlend, 0.0, 1.0);
         vars["aim_blend"] = HudValue.FromNumber(aimRaw * aimRaw * (3.0 - 2.0 * aimRaw));
+        // v1.0.3 display model: boolean companion of aim_blend for readable display conditions
+        // (aim_active / !aim_active); same threshold as the aim_blend > 0.5 template.
+        vars["aim_active"] = HudValue.FromBool(aimRaw * aimRaw * (3.0 - 2.0 * aimRaw) > 0.5);
         return new HudEvalContext { Snapshot = eval?.Snapshot ?? snap, Variables = vars };
     }
 
