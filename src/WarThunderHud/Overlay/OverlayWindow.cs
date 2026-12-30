@@ -37,6 +37,7 @@ public sealed class OverlayWindow : IDisposable
     private IDCompositionDevice? _dcomp;
     private IDCompositionTarget? _target;
     private IDCompositionVisual? _visual;
+    private bool _rootSet;
     private ID2D1Factory1? _d2dFactory;
     private IDWriteFactory? _dwrite;
     private ID2D1RenderTarget? _renderTarget;
@@ -382,6 +383,7 @@ public sealed class OverlayWindow : IDisposable
         ApplyDpiScale();
         _target.SetRoot(_visual);
         _dcomp.Commit();
+        _rootSet = true;
 
         CreateRenderTarget();
     }
@@ -397,11 +399,16 @@ public sealed class OverlayWindow : IDisposable
         {
             var dpi = NativeMethods.GetDpiForWindow(_hwnd);
             if (dpi == 0) dpi = 96;
-            var scale = 96f / dpi;
-            // The swap-chain is rendered at RenderScale; scale the composition visual back up
-            // to the full physical window. For 1.0 this is the identity transform.
+            // CreateTargetForHwnd in this per-monitor-aware process maps the swap-chain 1:1 to
+            // physical pixels (identity is correct at RenderScale=1 even at 150% DPI; applying
+            // 96/dpi here shrinks the HUD to the top-left, as tested earlier).
+            // For RenderScale<1 the swap-chain is smaller than the window, so upscale the
+            // composition visual back to the full physical window. This transform is only
+            // queued until IDCompositionDevice.Commit(); without the commit a live gear change
+            // leaves the smaller swap-chain anchored at the top-left (the 0.75/0.5 bug).
             _visual!.SetTransform(Matrix3x2.CreateScale(1f / Math.Max(0.01f, RenderScale)));
-            DpiScale = 1f;
+            DpiScale = 1f; // physical-pixel mapping (no inverse-DPI transform applied)
+            if (_rootSet) _dcomp?.Commit();
         }
         catch (Exception ex)
         {
