@@ -7,6 +7,7 @@
 - **重新打包 1.0.0**（不升版本；同 tag/同 Release，替换资产）：setup/portable/terrain-kit/tools 重新构建，安装器内 `WtHud.Editor.exe`/`WtHud.exe`/手册已核对；`update-manifest.json` 重新签名；`SHA256.txt` 重算；`WtHud.exe selftest` 1085 PASS / 0 FAIL。
 
 ## 1.0.2（地形底图：全部地图）— 开发中
+- **编辑器状态栏不再遮挡版本号**：底栏改为 `Dirty / Profile / Status(*) / Version` 四列，`StatusText` 占弹性列并右对齐 `CharacterEllipsis`（悬停显示全文），`VersionText` 固定在最后一列，长状态（如「预览已刷新（已保存配置 · 默认（巡航）· 1280×720）」）不会再压住右下角 `v1.0.2`。
 - **安装器固定默认安装路径**：`DisableDirPage=yes` + `UsePreviousAppDir=no`，始终安装到 `%LocalAppData%\Programs\WtHud`，不提供改路径、不沿用旧安装目录；用于在默认位置验证/覆盖旧版编辑器与快捷方式。
 - **手册源码定稿同步**：仓库 Word 源去掉前置「本次审阅稿」说明、前置「官方风格预览」→「官方布局预览」（正文/PDF 不变，仍 60 页 `22429380…`）；`docs/manual/out` 的 `使用手册-1.0.2-审阅稿.docx` 更名 `使用手册-1.0.2.docx` 并同步最终 DOCX；`wt-hud-test\使用手册-可编辑稿.docx` 从旧 1.0.0 稿更新为最终稿。
 - **README 重写为纯功能/用法文档**：移除更新摘要、版本历史、旧版对比与内部实现流水账，仅保留最新 Release 入口；按「这是什么 / 下载安装 / 快速上手 / 官方布局 / HUD 功能 / MFD / 编辑器 / FlightLog / 地形 / MCP / 默认键位 / 数据位置 / 常见问题 / 要求与限制 / 数据来源与合规 / 构建 / 许可」组织，并附中英文摘要与当前界面截图（HUD/MFD/编辑器/FlightLog）。
