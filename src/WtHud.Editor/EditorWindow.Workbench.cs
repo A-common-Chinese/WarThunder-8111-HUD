@@ -534,6 +534,7 @@ public sealed partial class EditorWindow
             PreviewPlaceholder.Visibility = Visibility.Collapsed;
             SetProblems(Array.Empty<string>());
             StatusText.Text = "预览已刷新（" + (job.UseUnsaved ? "未保存编辑" : "已保存配置") + " · " + job.ScenarioLabel + " · " + job.SizeText + "）";
+            _activeTimeline?.NotifyPreviewFrameApplied();
         }
         catch (Exception ex)
         {
@@ -590,7 +591,10 @@ public sealed partial class EditorWindow
                 var generation = _previewGeneration;
                 var job = BuildPreviewJob(request.UseUnsaved, request.AnimTime, showPlaceholder: false);
                 if (job is null) break;
+                var sw = Stopwatch.StartNew();
                 var outcome = await Task.Run(() => RunPreviewJob(job));
+                sw.Stop();
+                var elapsedMs = Math.Max(1, sw.ElapsedMilliseconds);
                 try
                 {
                     if (generation == _previewGeneration && _activeTimeline is not null)
@@ -599,6 +603,20 @@ public sealed partial class EditorWindow
                 finally
                 {
                     CleanupPreviewJob(job);
+                }
+
+                // Aggressive frame skipping during playback: main preview is intentionally allowed
+                // only a fraction of wall time (coins ~60% of the last preview cost). While skipping,
+                // incoming playhead requests coalesce to the newest one; resolution stays whatever
+                // the user selected. Pausing/scrubbing leaves this branch immediately, so the exact
+                // playhead frame is fetched right away. Lower preview resolutions shorten `elapsedMs`
+                // and therefore yield more preview frames (user's manual lever).
+                if (_activeTimeline?.IsPlaying == true)
+                {
+                    var cooldownMs = (int)Math.Clamp(elapsedMs * 0.6, 150, 1500);
+                    var until = Environment.TickCount64 + cooldownMs;
+                    while (_activeTimeline?.IsPlaying == true && Environment.TickCount64 < until)
+                        await Task.Delay(30);
                 }
             }
         }

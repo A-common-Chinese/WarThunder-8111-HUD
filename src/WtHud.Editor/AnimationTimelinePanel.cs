@@ -85,11 +85,13 @@ internal sealed class AnimationTimelinePanel : UserControl
     private int _selectedKey = -1;
     private bool _playing;
     private long _lastPlayTickMs;
+    private int _previewFrames;
     private bool _previewPending;
     private bool _suppress;
     private bool _changed;
 
     internal double Playhead => _playhead;
+    internal bool IsPlaying => _playing;
     internal double ViewDuration => _viewDuration;
     internal int SelectedTrack => _selectedTrack;
     internal int SelectedKey => _selectedKey;
@@ -150,9 +152,9 @@ internal sealed class AnimationTimelinePanel : UserControl
         top.Children.Add(new TextBlock
         {
             Text = targetLabel, FontWeight = FontWeights.SemiBold, FontSize = 14, Foreground = Text,
-            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 16, 0),
+            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0),
         });
-        _presetBox = MakeCombo(190);
+        _presetBox = MakeCombo(160);
         _presetBox.DisplayMemberPath = nameof(PresetChoice.Label);
         _presetBox.ItemsSource = new[] { new PresetChoice("从预设生成…", null) }
             .Concat(HudAnimationPresets.All.Select(p => new PresetChoice("预设：" + p.Name, p))).ToList();
@@ -161,7 +163,7 @@ internal sealed class AnimationTimelinePanel : UserControl
         top.Children.Add(Caption("预设"));
         top.Children.Add(_presetBox);
 
-        _loopBox = MakeCombo(150);
+        _loopBox = MakeCombo(130);
         _loopBox.ItemsSource = new[] { "loop · 循环播放", "once · 只播一次" };
         _loopBox.SelectedIndex = _loop == "once" ? 1 : 0;
         _loopBox.SelectionChanged += (_, _) =>
@@ -180,8 +182,8 @@ internal sealed class AnimationTimelinePanel : UserControl
         top.Children.Add(stop);
         _timeLabel = new TextBlock
         {
-            Foreground = Gold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0),
-            FontFamily = new FontFamily("Consolas"), FontSize = 13,
+            Foreground = Gold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0),
+            FontFamily = new FontFamily("Consolas"), FontSize = 12.5,
         };
         top.Children.Add(_timeLabel);
 
@@ -266,7 +268,7 @@ internal sealed class AnimationTimelinePanel : UserControl
         {
             Foreground = Muted, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 2, 12, 0),
-            Text = "拖菱形改时间/数值；双击轨道空白加关键帧；拖标尺移动播放头。修改即时进入上方真实预览；点「保存至本机设置」才落盘。",
+            Text = "拖菱形改时间/数值；双击轨道空白加关键帧；拖标尺移动播放头。播放时主预览按当前分辨率自动跳帧（预览#N 为已显示帧数；想更顺可手动调低预览分辨率），暂停/拖动时立即取精确帧；保存至本机设置才落盘。",
         });
 
         var root = new DockPanel { Margin = new Thickness(14, 10, 14, 10) };
@@ -296,6 +298,13 @@ internal sealed class AnimationTimelinePanel : UserControl
             else if (e.Key == Key.Space) { TogglePlayback(); e.Handled = true; }
             else if (e.Key == Key.Escape) { _onClose(); e.Handled = true; }
         };
+    }
+
+    /// <summary>Called when a main-preview frame for this timeline was actually applied (shown as 预览#N).</summary>
+    internal void NotifyPreviewFrameApplied()
+    {
+        _previewFrames++;
+        UpdateTimeLabel();
     }
 
     /// <summary>Called by the editor when the dock is being removed; stops playback/preview timers.</summary>
@@ -388,7 +397,7 @@ internal sealed class AnimationTimelinePanel : UserControl
 
     private void UpdateTimeLabel()
     {
-        _timeLabel.Text = $"{_playhead:0.00} / {_duration:0.00} s";
+        _timeLabel.Text = $"{_playhead:0.00} / {_duration:0.00} s · 预览#{_previewFrames}";
         _canvas.InvalidateVisual();
     }
 
@@ -409,9 +418,15 @@ internal sealed class AnimationTimelinePanel : UserControl
 
     private void TogglePlayback()
     {
-        if (_playing) { StopPlayback(); return; }
+        if (_playing)
+        {
+            StopPlayback();
+            RequestPreview(); // playing drops preview frames aggressively; on pause fetch the exact playhead frame
+            return;
+        }
         if (_duration <= 0.0001) return;
         if (_playhead >= _duration - 0.0001) _playhead = 0;
+        _previewFrames = 0;
         _playing = true;
         _playButton.Content = "⏸ 暂停";
         _lastPlayTickMs = Environment.TickCount64;
