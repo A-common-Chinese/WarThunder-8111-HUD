@@ -179,8 +179,9 @@ internal sealed class AnimationTimelinePanel : UserControl
         {
             Text = targetLabel, FontWeight = FontWeights.SemiBold, FontSize = 14, Foreground = Text,
             VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0),
+            MaxWidth = 180, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = targetLabel,
         });
-        _presetBox = MakeCombo(160);
+        _presetBox = MakeCombo(150);
         _presetBox.DisplayMemberPath = nameof(PresetChoice.Label);
         _presetBox.ItemsSource = new[] { new PresetChoice("从预设生成…", null) }
             .Concat(HudAnimationPresets.All.Select(p => new PresetChoice("预设：" + p.Name, p))).ToList();
@@ -189,7 +190,7 @@ internal sealed class AnimationTimelinePanel : UserControl
         top.Children.Add(Caption("预设"));
         top.Children.Add(_presetBox);
 
-        _loopBox = MakeCombo(130);
+        _loopBox = MakeCombo(122);
         _loopBox.ItemsSource = new[] { "loop · 循环播放", "once · 只播一次" };
         _loopBox.SelectedIndex = _loop == "once" ? 1 : 0;
         _loopBox.SelectionChanged += (_, _) =>

@@ -5033,6 +5033,59 @@ public static partial class Program
             NearAnim(previewAlarm.Opacity, 0.4) && NearAnim(previewDefault.Opacity, 1) && NearAnim(previewTrigger.Opacity, 0.2));
         HudAnimate.ResetAnimationPlayback("selftest.states");
 
+        // Cross migration equivalence: legacy AnimationId+data (warning-flash + speed/steady expressions)
+        // vs the inline clip produced by the HUD-unit timeline (hold keyframes, speed = expr/3.2, freeze).
+        var crossVars = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["terrain_impact_blink_speed"] = HudValue.FromNumber(7.6),
+            ["terrain_impact_steady"] = HudValue.FromBool(false),
+        };
+        var legacyCross = new HudUnit
+        {
+            Id = "cross.legacy", Source = "selftest.anim", Primitive = HudUnitPrimitive.Text, Text = "X",
+            AnimationId = "warning-flash",
+            Data =
+            {
+                ["animationSpeedExpression"] = HudValue.FromText("terrain_impact_blink_speed"),
+                ["animationSteadyExpression"] = HudValue.FromText("terrain_impact_steady"),
+            },
+        };
+        var migratedCross = new HudUnit
+        {
+            Id = "cross.migrated", Source = "selftest.anim", Primitive = HudUnitPrimitive.Text, Text = "X",
+            Animation = new HudAnimationSpec
+            {
+                Loop = "loop",
+                Freeze = "terrain_impact_steady",
+                SpeedExpression = "(terrain_impact_blink_speed) / 3.2",
+                Tracks = new List<HudAnimationTrack>
+                {
+                    new() { Channel = "opacity", Keys =
+                    {
+                        new() { Time = 0, Value = 1, Easing = "hold" },
+                        new() { Time = 0.3125, Value = 0, Easing = "hold" },
+                        new() { Time = 0.625, Value = 1, Easing = "hold" },
+                    } },
+                },
+            },
+        };
+        bool crossEquivalent = true;
+        foreach (var tt in new[] { 0.0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.55, 0.62 })
+        {
+            var l = HudAnimate.EvaluateUnit(legacyCross, AnimCtx(tt, crossVars), out var lh);
+            var m = HudAnimate.EvaluateUnit(migratedCross, AnimCtx(tt, crossVars), out var mh);
+            if (lh != mh || Math.Abs(l.Opacity - m.Opacity) > 1e-6) crossEquivalent = false;
+        }
+        crossVars["terrain_impact_steady"] = HudValue.FromBool(true);
+        var steadyLegacy = HudAnimate.EvaluateUnit(legacyCross, AnimCtx(0.35, crossVars), out _);
+        var steadyMigrated = HudAnimate.EvaluateUnit(migratedCross, AnimCtx(0.35, crossVars), out _);
+        crossVars["terrain_impact_steady"] = HudValue.FromBool(false);
+        // At 0.2s with 7.6 Hz blink, phase 1.52 → dark phase (0.35s lands in a bright phase at this speed).
+        var blinkLegacy = HudAnimate.EvaluateUnit(legacyCross, AnimCtx(0.20, crossVars), out _);
+        Check("animation migration v1: Cross legacy warning-flash+speed/steady == converted inline clip (blink + steady)",
+            crossEquivalent && NearAnim(steadyLegacy.Opacity, 1) && NearAnim(steadyMigrated.Opacity, 1)
+            && NearAnim(blinkLegacy.Opacity, 0));
+
         var lowRadarUnits = new List<HudUnit>();
         new EngineTapeFeature
         {
