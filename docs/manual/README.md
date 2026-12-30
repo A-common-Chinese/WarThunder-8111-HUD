@@ -88,3 +88,7 @@ python -X utf8 assemble.py             # 加封面/书签/页面标签 -> 使用
 
 - 仓库内最终 Word 源 `使用手册-可编辑稿.docx` 去掉前置页的「本次审阅稿」说明（该说明只存在于 Word 前置页，不进入胶片 PDF），并把前置页「三套官方风格预览」改为「三套官方布局预览」；正文/PDF 内容与版面不变（PDF 仍为 `22429380…C24E3A`，60 页）。
 - `docs/manual/out/` 同步为最终源码：`使用手册-可编辑稿.docx`、`使用手册-1.0.2.docx`（原 `使用手册-1.0.2-审阅稿.docx` 更名）、`使用手册.pdf`；`wt-hud-test\使用手册-可编辑稿.docx` 同步更新（此前仍是 1.0.0 旧稿）。
+
+## 2026-12-30 快捷方式改名同步
+
+- 开始菜单/桌面 FlightLog 快捷方式统一改为 `WtHud FlightLog`；同步最终 Word 源与 `docs/manual/out` 两个 DOCX、重新排版胶片 PDF（60 页，SHA-256 `7A0C6BF797C71D085B8AFE6E5D4C3341349FCC850EA0A21076FCB7F272E5F3B5`），并覆盖根目录、`docs/manual/out`、`docs/manual/themed/使用手册-胶片风格.pdf`、桌面与 `wt-hud-test`。

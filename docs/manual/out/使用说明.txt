@@ -38,7 +38,7 @@ F1 设置面板；F10 显示 / 隐藏；按住 U 临时隐藏；按住 M 地图�
 六、附加功能
 - 告警 / 构型 / 地形撞击：见 GitHub Release 的 user_manual.pdf 第 05、06 章；地形撞击需安装离线地图包（统一安装器勾选，或另装 terrain kit）并运行首次转换；目前仅布局1显示 Cross。
 - 编队与数据链：设置面板 → 编队 / 数据链；两端都开数据链并放行 UDP 48017；跨网段填对端 IP:48017。
-- FlightLog：统一安装器勾选「飞行工具」后，用开始菜单「WtHud 飞行工具 FlightLog」或 `FlightLog\FlightLog.exe`；也可用独立 tools 包（WtHud-<版本>-tools-win-x64.zip）。HUD 中 设置面板 → 记录 → 记录设置 开启「记录飞行数据」；再用 FlightLog 选 wtlog-*.jsonl 或 .wrpl。
+- FlightLog：统一安装器勾选「飞行工具」后，用开始菜单「WtHud FlightLog」或 `FlightLog\FlightLog.exe`；也可用独立 tools 包（WtHud-<版本>-tools-win-x64.zip）。HUD 中 设置面板 → 记录 → 记录设置 开启「记录飞行数据」；再用 FlightLog 选 wtlog-*.jsonl 或 .wrpl。
 - 变量页：状态机只读、数据变量可写；备注只在本机 hud-bus-remarks.json，不随包。
 - AI / MCP：WtHud.Mcp.exe 给支持 stdio MCP 的 Agent 使用；草稿在沙箱里，只有 apply_draft(confirm:true) 才写当前 data。
 

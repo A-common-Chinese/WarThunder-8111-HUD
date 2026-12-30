@@ -7,8 +7,9 @@
 - **重新打包 1.0.0**（不升版本；同 tag/同 Release，替换资产）：setup/portable/terrain-kit/tools 重新构建，安装器内 `WtHud.Editor.exe`/`WtHud.exe`/手册已核对；`update-manifest.json` 重新签名；`SHA256.txt` 重算；`WtHud.exe selftest` 1085 PASS / 0 FAIL。
 
 ## 1.0.2（地形底图：全部地图）— 开发中
+- **使用手册同步快捷方式改名**：`使用手册-可编辑稿.docx` 两处开始菜单名改为 `WtHud FlightLog`；重排胶片 PDF（60 页，`7A0C6BF7…E5F3B5`）并同步根目录/out/themed/桌面/wt-hud-test；`使用说明.txt` 同步。
 - **修复：修改「HUD 渲染挡位」（显示质量缩放）后 HUD 缩到左上角**：根因不是 DPI 公式——`CreateTargetForHwnd` 在该 per-monitor-aware 进程里把交换链 1:1 映射到物理像素（150% DPI 下 1.0 挡位 identity 正确，旧 96/dpi 逆变换反而会缩到左上角）；真正原因是 `OverlayWindow.ApplyDpiScale()` 调 `_visual.SetTransform(1/RenderScale)` 后**没有调用 `_dcomp.Commit()`**，变换只入队未提交，0.75/0.5 交换链直接以左上角原点显示。现在 `ApplyDpiScale` 在 `_rootSet` 后提交 `_dcomp.Commit()`，`SetRenderScale`（含 AUTO 自适应）、`SetFrame`、`SetVisible` 都会生效。144 DPI（150%）实测 demo overlay：1.0 / 0.75 / 0.5 三挡 HUD 绿色图元 bbox 一致（不再按 r 缩到左上角），0.75/0.5 只降低内部采样清晰度。
-- **桌面 FlightLog 快捷方式改名**：桌面图标由 `WtHud 飞行工具 FlightLog` 改为 **`WtHud FlightLog`**；开始菜单仍为 `WtHud 飞行工具 FlightLog`；升级安装时 `[InstallDelete]` 清掉旧桌面快捷方式 `.lnk`；`desktopicon` 任务说明同步。
+- **FlightLog 快捷方式统一改名 `WtHud FlightLog`**：桌面与开始菜单图标均由 `WtHud 飞行工具 FlightLog` 改为 **`WtHud FlightLog`**；升级安装时 `[InstallDelete]` 清掉旧桌面旧 `.lnk` 与旧开始菜单 `.lnk`；`desktopicon` 任务说明、README、`使用说明.txt`、使用手册同步。
 - **编辑器状态栏不再遮挡版本号**：底栏改为 `Dirty / Profile / Status(*) / Version` 四列，`StatusText` 占弹性列并右对齐 `CharacterEllipsis`（悬停显示全文），`VersionText` 固定在最后一列，长状态（如「预览已刷新（已保存配置 · 默认（巡航）· 1280×720）」）不会再压住右下角 `v1.0.2`。
 - **安装器固定默认安装路径**：`DisableDirPage=yes` + `UsePreviousAppDir=no`，始终安装到 `%LocalAppData%\Programs\WtHud`，不提供改路径、不沿用旧安装目录；用于在默认位置验证/覆盖旧版编辑器与快捷方式。
 - **手册源码定稿同步**：仓库 Word 源去掉前置「本次审阅稿」说明、前置「官方风格预览」→「官方布局预览」（正文/PDF 不变，仍 60 页 `22429380…`）；`docs/manual/out` 的 `使用手册-1.0.2-审阅稿.docx` 更名 `使用手册-1.0.2.docx` 并同步最终 DOCX；`wt-hud-test\使用手册-可编辑稿.docx` 从旧 1.0.0 稿更新为最终稿。
