@@ -1209,6 +1209,7 @@ public sealed partial class EditorWindow : System.Windows.Window
 
     private void OnTreeSelected(object sender, RoutedPropertyChangedEventArgs<object> e)
     {
+        DismissTimelineForNavigation();
         InspectorBody.Children.Clear();
         if (e.NewValue is not TreeViewItem item || item.Tag is not object model)
         {

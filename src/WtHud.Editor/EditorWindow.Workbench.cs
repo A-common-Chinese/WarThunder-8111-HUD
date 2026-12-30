@@ -141,6 +141,7 @@ public sealed partial class EditorWindow
     {
         if (!ReferenceEquals(e.Source, WorkspaceTabs) || InspectorPanel is null) return;
         var index = WorkspaceTabs.SelectedIndex;
+        if (index != 0) DismissTimelineForNavigation();
         var inspect = index is 0 or 1;
         // Preview and canvas keep the Inspector; tool tabs bring their own content.
         InspectorPanel.Visibility = inspect ? Visibility.Visible : Visibility.Collapsed;
@@ -363,7 +364,10 @@ public sealed partial class EditorWindow
         string? tempDataDir = null;
         try
         {
-            var previewDataDir = WtHud.AppPaths.DataDirectory;
+            // Use the directory of the currently opened set (honors --dir / opened project copies),
+            // not the global active data directory. Otherwise a clean preview of a --dir project
+            // (e.g. tutorial/demo copies) renders the active HUD instead of the project being edited.
+            var previewDataDir = _set.BaseDirectory;
             if (useUnsaved)
             {
                 tempDataDir = Path.Combine(Path.GetTempPath(), "wthud-editor-data-" + Guid.NewGuid().ToString("N"));

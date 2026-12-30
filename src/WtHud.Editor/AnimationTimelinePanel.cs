@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
+﻿// SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 A-common-Chinese
 // This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
 
@@ -18,7 +18,7 @@ namespace WtHud.UI.EditorWpf;
 /// for a module or custom-module element; the real 1.0 preview is driven at the playhead through
 /// WT_PREVIEW_ANIM_TIME. Old Inspector controls stay available and write the same model.
 /// </summary>
-internal sealed class AnimationTimelineWindow : Window
+internal sealed class AnimationTimelinePanel : UserControl
 {
     private static readonly (string Channel, string Label, double Min, double Max, string Hint)[] Channels =
     {
@@ -58,6 +58,7 @@ internal sealed class AnimationTimelineWindow : Window
     private readonly EditorWindow _owner;
     private readonly Func<HudAnimationSpec?> _getSpec;
     private readonly Action<HudAnimationSpec> _setSpec;
+    private readonly Action _onClose;
     private readonly List<HudAnimationTrack> _tracks;
     private readonly HudAnimationSpec _spec;
     private readonly DispatcherTimer _previewTimer;
@@ -94,24 +95,18 @@ internal sealed class AnimationTimelineWindow : Window
     internal int SelectedKey => _selectedKey;
     internal List<HudAnimationTrack> Tracks => _tracks;
 
-    public AnimationTimelineWindow(EditorWindow owner, string targetLabel,
-        Func<HudAnimationSpec?> getSpec, Action<HudAnimationSpec> setSpec)
+    public AnimationTimelinePanel(EditorWindow owner, string targetLabel,
+        Func<HudAnimationSpec?> getSpec, Action<HudAnimationSpec> setSpec, Action onClose)
     {
         _owner = owner;
         _getSpec = getSpec;
         _setSpec = setSpec;
-        Title = "动画时间轴 · " + targetLabel;
-        Width = 1080;
-        Height = 500;
-        MinWidth = 860;
-        MinHeight = 480;
+        _onClose = onClose;
         Background = Bg;
         Foreground = Text;
         FontFamily = new FontFamily("Microsoft YaHei UI");
         FontSize = 12.5;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        ResizeMode = ResizeMode.CanResizeWithGrip;
-        ShowInTaskbar = false;
+        Focusable = true;
 
         _tracks = Channels.Select(c => new HudAnimationTrack { Channel = c.Channel }).ToList();
         var existing = _getSpec();
@@ -191,7 +186,7 @@ internal sealed class AnimationTimelineWindow : Window
         top.Children.Add(_timeLabel);
 
         // ---- canvas ----
-        _canvas = new TimelineCanvas(this) { Height = 216, Margin = new Thickness(0, 0, 0, 8) };
+        _canvas = new TimelineCanvas(this) { Height = 170, Margin = new Thickness(0, 0, 0, 3) };
         var canvasBorder = new Border
         {
             Background = PanelAlt, BorderBrush = Border, BorderThickness = new Thickness(1),
@@ -200,9 +195,9 @@ internal sealed class AnimationTimelineWindow : Window
         };
 
         // ---- key inspector row ----
-        var keyRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 6) };
+        var keyRow = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 6) };
         keyRow.Children.Add(Caption("轨道"));
-        _trackBox = MakeCombo(104);
+        _trackBox = MakeCombo(96);
         _trackBox.ItemsSource = Channels.Select(c => c.Label).ToArray();
         _trackBox.SelectedIndex = -1;
         _trackBox.SelectionChanged += (_, _) =>
@@ -213,12 +208,12 @@ internal sealed class AnimationTimelineWindow : Window
         keyRow.Children.Add(_trackBox);
         _selectionLabel = new TextBlock
         {
-            Foreground = Muted, VerticalAlignment = VerticalAlignment.Center, Width = 150,
+            Foreground = Muted, VerticalAlignment = VerticalAlignment.Center, Width = 126,
             Margin = new Thickness(6, 0, 0, 0),
             Text = "未选中关键帧",
         };
         keyRow.Children.Add(_selectionLabel);
-        keyRow.Children.Add(Caption("时间 s"));
+        keyRow.Children.Add(Caption("时间"));
         _keyTimeBox = MakeBox(62);
         _keyTimeBox.LostFocus += (_, _) => ApplyKeyEditor();
         _keyTimeBox.KeyDown += (_, e) => { if (e.Key == Key.Enter) { ApplyKeyEditor(); e.Handled = true; } };
@@ -228,17 +223,17 @@ internal sealed class AnimationTimelineWindow : Window
         _keyValueBox.LostFocus += (_, _) => ApplyKeyEditor();
         _keyValueBox.KeyDown += (_, e) => { if (e.Key == Key.Enter) { ApplyKeyEditor(); e.Handled = true; } };
         keyRow.Children.Add(_keyValueBox);
-        keyRow.Children.Add(Caption("缓动 → 下一键"));
-        _easeBox = MakeCombo(126);
+        keyRow.Children.Add(Caption("缓动"));
+        _easeBox = MakeCombo(110);
         _easeBox.ItemsSource = EasingOptions;
         _easeBox.SelectionChanged += (_, _) => ApplyKeyEditor();
         keyRow.Children.Add(_easeBox);
-        keyRow.Children.Add(MakeButton("应用修改", (_, _) => ApplyKeyEditor(), true));
-        keyRow.Children.Add(MakeButton("＋ 添加关键帧", (_, _) => AddKeyAtPlayhead()));
-        keyRow.Children.Add(MakeButton("－ 删除选中", (_, _) => DeleteSelectedKey()));
+        keyRow.Children.Add(MakeButton("应用", (_, _) => ApplyKeyEditor(), true));
+        keyRow.Children.Add(MakeButton("＋ 关键帧", (_, _) => AddKeyAtPlayhead()));
+        keyRow.Children.Add(MakeButton("－ 删除", (_, _) => DeleteSelectedKey()));
 
         // ---- expression controls ----
-        var exprRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
+        var exprRow = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
         exprRow.Children.Add(Caption("播放门控 gate"));
         _gateBox = MakeBox(170);
         _gateBox.ToolTip = "表达式；false 时不播放并保持静态（不隐藏）。例如 inflight";
@@ -263,7 +258,7 @@ internal sealed class AnimationTimelineWindow : Window
 
         // ---- footer ----
         var footer = new DockPanel { Margin = new Thickness(0, 4, 0, 0) };
-        var close = MakeButton("关闭", (_, _) => Close());
+        var close = MakeButton("收起时间轴", (_, _) => _onClose());
         close.Width = 86;
         DockPanel.SetDock(close, Dock.Right);
         footer.Children.Add(close);
@@ -271,8 +266,7 @@ internal sealed class AnimationTimelineWindow : Window
         {
             Foreground = Muted, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 2, 12, 0),
-            Text = "拖动菱形 = 改时间/数值；双击轨道空白 = 在点击处加关键帧；拖标尺或点空白 = 移动播放头；" +
-                   "所有修改即时进入真实预览（自动刷新，编辑器里仍有手动「刷新预览」）。关闭后点「保存至本机设置」才落盘。",
+            Text = "拖菱形改时间/数值；双击轨道空白加关键帧；拖标尺移动播放头。修改即时进入上方真实预览；点「保存至本机设置」才落盘。",
         });
 
         var root = new DockPanel { Margin = new Thickness(14, 10, 14, 10) };
@@ -294,18 +288,22 @@ internal sealed class AnimationTimelineWindow : Window
             UpdateSelectionFields();
             _owner.SetTimelinePreviewTime(_playhead);
         };
-        Closed += (_, _) =>
-        {
-            _previewTimer.Stop();
-            _playTimer.Stop();
-        };
+        Unloaded += (_, _) => Shutdown();
         PreviewKeyDown += (_, e) =>
         {
             if (Keyboard.FocusedElement is TextBox) return;
             if (e.Key == Key.Delete) { DeleteSelectedKey(); e.Handled = true; }
             else if (e.Key == Key.Space) { TogglePlayback(); e.Handled = true; }
-            else if (e.Key == Key.Escape) { Close(); e.Handled = true; }
+            else if (e.Key == Key.Escape) { _onClose(); e.Handled = true; }
         };
+    }
+
+    /// <summary>Called by the editor when the dock is being removed; stops playback/preview timers.</summary>
+    public void Shutdown()
+    {
+        _playing = false;
+        _previewTimer.Stop();
+        _playTimer.Stop();
     }
 
     // ---- UI helpers ----
@@ -318,15 +316,15 @@ internal sealed class AnimationTimelineWindow : Window
 
     private static ComboBox MakeCombo(double width) => new()
     {
-        Width = width, Height = 28, Background = Input, Foreground = Text, BorderBrush = Border,
-        Padding = new Thickness(6, 3, 4, 3), VerticalContentAlignment = VerticalAlignment.Center,
+        Width = width, Height = 26, Background = Input, Foreground = Text, BorderBrush = Border,
+        Padding = new Thickness(6, 2, 4, 2), VerticalContentAlignment = VerticalAlignment.Center,
         Margin = new Thickness(0, 0, 4, 0),
     };
 
     private static TextBox MakeBox(double width) => new()
     {
-        Width = width, Height = 28, Background = Input, Foreground = Text, BorderBrush = Border,
-        CaretBrush = Text, Padding = new Thickness(6, 3, 6, 3), VerticalContentAlignment = VerticalAlignment.Center,
+        Width = width, Height = 26, Background = Input, Foreground = Text, BorderBrush = Border,
+        CaretBrush = Text, Padding = new Thickness(6, 2, 6, 2), VerticalContentAlignment = VerticalAlignment.Center,
         Margin = new Thickness(0, 0, 4, 0), FontFamily = new FontFamily("Consolas"), FontSize = 12.5,
     };
 
@@ -334,7 +332,7 @@ internal sealed class AnimationTimelineWindow : Window
     {
         var button = new Button
         {
-            Content = text, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(4, 0, 4, 0),
+            Content = text, Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(3, 0, 3, 0),
             Background = primary ? Accent : Panel, Foreground = primary ? Bg : Text,
             BorderBrush = Border, BorderThickness = new Thickness(1), FontSize = 12.5,
             VerticalContentAlignment = VerticalAlignment.Center,
@@ -671,8 +669,8 @@ internal sealed class AnimationTimelineWindow : Window
     {
         private const double Left = 118;
         private const double Right = 14;
-        private const double Top = 30;
-        private const double RowH = 45;
+        private const double Top = 26;
+        private const double RowH = 36;
         private static readonly Brush RulerBg = Brush(0x0D, 0x1E, 0x34);
         private static readonly Brush RowEven = Brush(0x0D, 0x1F, 0x36);
         private static readonly Brush RowOdd = Brush(0x0B, 0x1A, 0x2E);
@@ -683,12 +681,12 @@ internal sealed class AnimationTimelineWindow : Window
         private static readonly Brush KeySelected = Brush(0xFF, 0xD1, 0x66);
         private static readonly Typeface Face = new(new FontFamily("Microsoft YaHei UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
 
-        private readonly AnimationTimelineWindow _win;
+        private readonly AnimationTimelinePanel _win;
         private int _dragTrack = -1;
         private int _dragKey = -1;
         private bool _draggingPlayhead;
 
-        public TimelineCanvas(AnimationTimelineWindow win)
+        public TimelineCanvas(AnimationTimelinePanel win)
         {
             _win = win;
             ClipToBounds = true;
@@ -715,8 +713,8 @@ internal sealed class AnimationTimelineWindow : Window
         {
             var (min, max) = RangeFor(track);
             if (max - min < 1e-9) max = min + 1;
-            var rowTop = Top + track * RowH + 9;
-            var rowBottom = Top + track * RowH + RowH - 9;
+            var rowTop = Top + track * RowH + 6;
+            var rowBottom = Top + track * RowH + RowH - 6;
             return rowBottom - Math.Clamp((value - min) / (max - min), -0.25, 1.25) * (rowBottom - rowTop);
         }
 
@@ -724,8 +722,8 @@ internal sealed class AnimationTimelineWindow : Window
         {
             var (min, max) = RangeFor(track);
             if (max - min < 1e-9) max = min + 1;
-            var rowTop = Top + track * RowH + 9;
-            var rowBottom = Top + track * RowH + RowH - 9;
+            var rowTop = Top + track * RowH + 6;
+            var rowBottom = Top + track * RowH + RowH - 6;
             var f = Math.Clamp((rowBottom - y) / (rowBottom - rowTop), 0, 1);
             return min + f * (max - min);
         }
@@ -788,8 +786,8 @@ internal sealed class AnimationTimelineWindow : Window
                 dc.DrawRectangle(ti % 2 == 0 ? RowEven : RowOdd, null, new Rect(0, y0, w, RowH));
                 // labels
                 var active = ti == _win._selectedTrack;
-                dc.DrawText(Text(Channels[ti].Label + (active ? "  ●" : ""), 12.5, active ? Accent : (Brush)AnimationTimelineWindow.Text, active), new Point(12, y0 + 8));
-                dc.DrawText(Text(Channels[ti].Hint, 10.5, Muted), new Point(12, y0 + 26));
+                dc.DrawText(Text(Channels[ti].Label + (active ? "  ●" : ""), 12.5, active ? Accent : (Brush)AnimationTimelinePanel.Text, active), new Point(12, y0 + 3));
+                dc.DrawText(Text(Channels[ti].Hint, 10.5, Muted), new Point(12, y0 + 18));
                 dc.DrawLine(new Pen(Border, 1), new Point(0, y0 + RowH - 0.5), new Point(w, y0 + RowH - 0.5));
                 dc.DrawLine(new Pen(Border, 1), new Point(Left - 0.5, y0), new Point(Left - 0.5, y0 + RowH));
 
@@ -797,7 +795,7 @@ internal sealed class AnimationTimelineWindow : Window
                 var (min, max) = RangeFor(ti);
                 foreach (var f in new[] { 0.25, 0.5, 0.75 })
                 {
-                    var gy = Top + ti * RowH + 9 + f * (RowH - 18);
+                    var gy = Top + ti * RowH + 6 + f * (RowH - 12);
                     dc.DrawLine(new Pen(Grid, 0.6), new Point(Left, gy), new Point(Left + areaW, gy));
                 }
 

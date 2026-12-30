@@ -79,7 +79,7 @@ public sealed partial class EditorWindow
         var boxesPath = Path.Combine(Path.GetTempPath(), "wthud-canvas-" + Guid.NewGuid().ToString("N") + ".json");
         try
         {
-            var dataDir = WtHud.AppPaths.DataDirectory;
+            var dataDir = _set.BaseDirectory;
             if (useUnsaved)
             {
                 tempDataDir = Path.Combine(Path.GetTempPath(), "wthud-canvas-data-" + Guid.NewGuid().ToString("N"));
