@@ -496,6 +496,25 @@ public sealed partial class EditorWindow
             var delBinding = Btn("删除绑定");
             var addAction = Btn("添加动作");
             var delAction = Btn("删除动作");
+            var editActionValue = Btn("ƒx 动作 ValueExpression");
+            var editActionCondition = Btn("ƒx 动作 Condition");
+            void EditActionExpression(bool condition)
+            {
+                if (actionGrid.SelectedItem is not ActionRow row)
+                {
+                    MessageBox.Show(dialog, "先在 Actions 表格里选中一行，再点「ƒx 动作 …」。", "MFD 绑定/动作",
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+                var label = "MFD 动作 · " + (condition ? "Condition" : "ValueExpression");
+                var editor = new ExpressionEditorWindow(label, condition ? row.Condition ?? "" : row.ValueExpression ?? "",
+                    _set.BaseDirectory, ExpressionContext.General) { Owner = dialog };
+                if (editor.ShowDialog() != true) return;
+                if (condition) row.Condition = editor.Expression; else row.ValueExpression = editor.Expression;
+                actionGrid.Items.Refresh();
+            }
+            editActionValue.Click += (_, _) => EditActionExpression(false);
+            editActionCondition.Click += (_, _) => EditActionExpression(true);
             var apply = Btn("应用", accent: true);
             addBinding.Click += (_, _) => bindings.Add(new BindingRow { Key = "user.binding" + (bindings.Count + 1), Variable = "myVar", Kind = "Toggle", Min = "0", Max = "100", Step = "1", Invert = "false" });
             delBinding.Click += (_, _) => { if (bindingGrid.SelectedItem is BindingRow row) bindings.Remove(row); };
@@ -545,7 +564,7 @@ public sealed partial class EditorWindow
                 dialog.Close();
                 status.Text = "绑定/动作已应用，尚未保存";
             };
-            foreach (var b in new[] { addBinding, delBinding, addAction, delAction, apply }) toolbar2.Children.Add(b);
+            foreach (var b in new[] { addBinding, delBinding, addAction, delAction, editActionValue, editActionCondition, apply }) toolbar2.Children.Add(b);
             DockPanel.SetDock(toolbar2, Dock.Top);
             var body = new StackPanel();
             body.Children.Add(Label("Bindings（行 BindingKey 引用）"));

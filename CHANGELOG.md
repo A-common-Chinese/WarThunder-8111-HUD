@@ -18,6 +18,11 @@
   - 新增 selftest `animation migration v1`：`terrain_impact_blink_speed=7.6` 下 legacy 与迁移后 inline clip 在 10 个时间点 hidden/opacity 全等；steady=true 两者都静态全亮（1）；steady=false、0.2s 两者都在暗相位（0）。`selftest` **0 FAIL**。
   - 顺手修：HUD 单元长 id 时时间轴顶栏标题省略（tooltip 全文）+ 预设/循环宽度微调，`0.00 / 0.63 s · 预览#2` 不再被裁切。
   - 未覆盖：真实游戏内 overlay 触发（用 preview/enginepreview + selftest）；alert 门控本身（测试副本强制 visibleExpression=true，真实 Cross 门控未动）。
+- **HUD 单元 Data / MFD 动作表达式入口补测与接入（2026-12-31 凌晨 追加）**：
+  - HUD 单元 Data：「ƒx 编辑表达式…」按钮在新建/非 base 单元完整编辑对话框中已确认存在、可点；未选行时弹出「先在 Data 表格里选中一行（Key 非空）…」提示。说明：HUD 单元页树为旧布局适配草稿（base 单元弹窗只有偏移/缩放/主色/启用）；`hud-units.json` 自定义单元走「HUD 单元动画时间轴…」。完整「选中 Data 行→表达式页→写回」未点测（DataGrid 单元格输入需键盘），仅编译通过。
+  - MFD 页面：绑定/动作对话框 Actions 工具栏新增「ƒx 动作 ValueExpression」「ƒx 动作 Condition」，选中 Action 行打开同一蓝色表达式页，保存写回行属性并刷新网格（仍需「应用」校验）；**仅编译通过，未 UI 点测**。
+  - 变量定义页是静态值 + 备注，不是表达式字段，不需要接入二级页。
+  - 已 push origin/main；selftest 0 FAIL。测试记录追加到 `wt-hud-test/display-model-test/显示模型与主题统一测试记录.md`。
 - **显示模型批量迁移预检 + HUD 单元 Data 接入表达式页（2026-12-31 凌晨 追加）**：
   - 顶部工具栏新增「迁移预检」按钮（同时 编辑 → 显示模型迁移预检…）：弹出蓝色主题预检对话框，列出全部仍 `Aim.Visible=false` 的模块/元素、旧显示条件与将写入的合并表达式（无旧条件→`aim_blend <= 0.5`；有旧条件→`(旧条件) && (aim_blend <= 0.5)`）；「全部迁移（N 项）」一次应用（保留 Aim 偏移/缩放，Aim.Visible→true，MarkDirty，重建树并保持当前选择，可在汇总后 Ctrl+Z 整体撤销）；保存仍手动「保存至本机设置」。区域/分组/槽位无 Visibility 字段不在范围。
   - **修复多单元 custom 模块 module.Visibility 往返丢失**：`HudProjectBridge.ReverseUnits` 非 root 分支恢复 `old.Visibility = module.Visibility`，并把与模块条件相同的元素级条件清空，避免 12 个元素重复条件、模块层显示为空；重开编辑器后 `(ias > 100) && (aim_blend <= 0.5)` 与 `(inflight) && (aim_blend <= 0.5)` 均正确显示并保持未修改。
