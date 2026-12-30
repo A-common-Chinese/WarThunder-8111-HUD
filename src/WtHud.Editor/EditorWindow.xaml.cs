@@ -1782,16 +1782,16 @@ public sealed partial class EditorWindow : System.Windows.Window
             else
             {
                 module.Animation ??= new HudAnimationSpec();
-                module.Animation.Mode = value;
+                module.Animation.ClearUnifiedClip(); module.Animation.Mode = value;
             }
             MarkDirty();
         };
         AddRow("动画", mode);
 
         var anim = module.Animation ?? new HudAnimationSpec();
-        NumberField("动画速度", anim.Speed, v => { module.Animation ??= new HudAnimationSpec(); module.Animation.Speed = v; MarkDirty(); });
-        NumberField("动画最暗", anim.Min, v => { module.Animation ??= new HudAnimationSpec(); module.Animation.Min = Math.Clamp(v, 0, 1); MarkDirty(); });
-        NumberField("动画最亮", anim.Max, v => { module.Animation ??= new HudAnimationSpec(); module.Animation.Max = Math.Clamp(v, 0, 1); MarkDirty(); });
+        NumberField("动画速度", anim.Speed, v => { module.Animation ??= new HudAnimationSpec(); module.Animation.ClearUnifiedClip(); module.Animation.Speed = v; MarkDirty(); });
+        NumberField("动画最暗", anim.Min, v => { module.Animation ??= new HudAnimationSpec(); module.Animation.ClearUnifiedClip(); module.Animation.Min = Math.Clamp(v, 0, 1); MarkDirty(); });
+        NumberField("动画最亮", anim.Max, v => { module.Animation ??= new HudAnimationSpec(); module.Animation.ClearUnifiedClip(); module.Animation.Max = Math.Clamp(v, 0, 1); MarkDirty(); });
         TextField("动画条件", anim.Condition ?? "", v =>
         {
             module.Animation ??= new HudAnimationSpec();
@@ -1800,6 +1800,15 @@ public sealed partial class EditorWindow : System.Windows.Window
         }, mono: true);
         KeyframeEditor(module);
         AddAnimationPreview(() => module.Animation);
+        var timeline = new Button
+        {
+            Content = "打开动画时间轴（分轨关键帧）…",
+            Style = (Style)FindResource("SecondaryButton"),
+            Padding = new Thickness(10, 5, 10, 5),
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        timeline.Click += (_, _) => OpenModuleAnimationTimeline(module);
+        AddRow("关键帧时间轴", timeline);
     }
 
     private void KeyframeEditor(HudModuleDef module)
@@ -1844,6 +1853,7 @@ public sealed partial class EditorWindow : System.Windows.Window
         add.Click += (_, _) =>
         {
             double next = frames.Count == 0 ? 0 : frames.Max(f => f.Time) + 1;
+            animation.ClearUnifiedClip();
             frames.Add(new HudKeyframe { Time = next, X = 0, Y = 0, Scale = 1, Opacity = 1, Easing = "linear" });
             attach?.Invoke();
             grid.ItemsSource = null;
@@ -1855,6 +1865,7 @@ public sealed partial class EditorWindow : System.Windows.Window
         {
             if (grid.SelectedItem is HudKeyframe frame)
             {
+                animation.ClearUnifiedClip();
                 frames.Remove(frame);
                 attach?.Invoke();
                 grid.ItemsSource = null;
@@ -2202,14 +2213,14 @@ public sealed partial class EditorWindow : System.Windows.Window
         {
             if (mode.SelectedItem is not string value) return;
             if (value == "none") slot.Animation = null;
-            else { slot.Animation ??= new HudAnimationSpec(); slot.Animation.Mode = value; }
+            else { slot.Animation ??= new HudAnimationSpec(); slot.Animation.ClearUnifiedClip(); slot.Animation.Mode = value; }
             MarkDirty();
         };
         AddRow("槽位动画", mode);
         var anim = slot.Animation ?? new HudAnimationSpec();
-        NumberField("槽位动画速度", anim.Speed, v => { slot.Animation ??= new HudAnimationSpec(); slot.Animation.Speed = v; MarkDirty(); });
-        NumberField("槽位最暗", anim.Min, v => { slot.Animation ??= new HudAnimationSpec(); slot.Animation.Min = Math.Clamp(v, 0, 1); MarkDirty(); });
-        NumberField("槽位最亮", anim.Max, v => { slot.Animation ??= new HudAnimationSpec(); slot.Animation.Max = Math.Clamp(v, 0, 1); MarkDirty(); });
+        NumberField("槽位动画速度", anim.Speed, v => { slot.Animation ??= new HudAnimationSpec(); slot.Animation.ClearUnifiedClip(); slot.Animation.Speed = v; MarkDirty(); });
+        NumberField("槽位最暗", anim.Min, v => { slot.Animation ??= new HudAnimationSpec(); slot.Animation.ClearUnifiedClip(); slot.Animation.Min = Math.Clamp(v, 0, 1); MarkDirty(); });
+        NumberField("槽位最亮", anim.Max, v => { slot.Animation ??= new HudAnimationSpec(); slot.Animation.ClearUnifiedClip(); slot.Animation.Max = Math.Clamp(v, 0, 1); MarkDirty(); });
         TextField("槽位动画条件", anim.Condition ?? "", v =>
         {
             slot.Animation ??= new HudAnimationSpec();
@@ -2268,7 +2279,18 @@ public sealed partial class EditorWindow : System.Windows.Window
             double dx = 0, dy = 0, sc = 1, opacity = 1;
             if (animation is not null)
             {
-                if (animation.Keyframes.Count > 0)
+                if (animation.Tracks is { Count: > 0 })
+                {
+                    // v1.0.3 unified clip (per-property tracks): reuse the real evaluator so the
+                    // retained "预览动画" button agrees with runtime (gate/freeze/speed need expressions).
+                    var transform = HudAnimate.EvaluateSpec(animation, new HudPresentationContext
+                    {
+                        AnimationTimeSeconds = (Environment.TickCount64 - started) / 1000.0,
+                    });
+                    dx = transform.OffsetXDeg; dy = transform.OffsetYDeg;
+                    sc = transform.Scale; opacity = transform.Opacity;
+                }
+                else if (animation.Keyframes.Count > 0)
                 {
                     var frames = animation.Keyframes;
                     var duration = frames.Max(f => f.Time);
@@ -2353,14 +2375,14 @@ public sealed partial class EditorWindow : System.Windows.Window
         {
             if (mode.SelectedItem is not string value) return;
             if (value == "none") element.Animation = null;
-            else { element.Animation ??= new HudAnimationSpec(); element.Animation.Mode = value; }
+            else { element.Animation ??= new HudAnimationSpec(); element.Animation.ClearUnifiedClip(); element.Animation.Mode = value; }
             MarkDirty();
         };
         AddRow("部件动画", mode);
         var anim = element.Animation ?? new HudAnimationSpec();
-        NumberField("部件动画速度", anim.Speed, v => { element.Animation ??= new HudAnimationSpec(); element.Animation.Speed = v; MarkDirty(); });
-        NumberField("部件最暗", anim.Min, v => { element.Animation ??= new HudAnimationSpec(); element.Animation.Min = Math.Clamp(v, 0, 1); MarkDirty(); });
-        NumberField("部件最亮", anim.Max, v => { element.Animation ??= new HudAnimationSpec(); element.Animation.Max = Math.Clamp(v, 0, 1); MarkDirty(); });
+        NumberField("部件动画速度", anim.Speed, v => { element.Animation ??= new HudAnimationSpec(); element.Animation.ClearUnifiedClip(); element.Animation.Speed = v; MarkDirty(); });
+        NumberField("部件最暗", anim.Min, v => { element.Animation ??= new HudAnimationSpec(); element.Animation.ClearUnifiedClip(); element.Animation.Min = Math.Clamp(v, 0, 1); MarkDirty(); });
+        NumberField("部件最亮", anim.Max, v => { element.Animation ??= new HudAnimationSpec(); element.Animation.ClearUnifiedClip(); element.Animation.Max = Math.Clamp(v, 0, 1); MarkDirty(); });
         TextField("部件动画条件", anim.Condition ?? "", v =>
         {
             element.Animation ??= new HudAnimationSpec();
@@ -2370,6 +2392,15 @@ public sealed partial class EditorWindow : System.Windows.Window
         element.Animation ??= new HudAnimationSpec();
         KeyframeEditor(element.Animation);
         AddAnimationPreview(() => element.Animation);
+        var timeline = new Button
+        {
+            Content = "打开动画时间轴（分轨关键帧）…",
+            Style = (Style)FindResource("SecondaryButton"),
+            Padding = new Thickness(10, 5, 10, 5),
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        timeline.Click += (_, _) => OpenElementAnimationTimeline(element);
+        AddRow("关键帧时间轴", timeline);
     }
 
     private void ParamField(HudModuleDef module, string key, string label, double fallback)

@@ -172,7 +172,10 @@ public static class HudLegacyProjectConverter
 
         var visibility = element?.Visibility ?? module.Visibility;
         var style = MergeStyle(module.Style, element?.Style);
-        var animation = element?.Animation ?? module.Animation;
+        // Module animation is the default clip inherited by units at render time; only an
+        // element-level override is written on the record (so editing module.Animation later
+        // still propagates to units without their own clip).
+        var animation = element?.Animation;
         if (visibility is not null)
         {
             if (!string.IsNullOrWhiteSpace(visibility.Expression))

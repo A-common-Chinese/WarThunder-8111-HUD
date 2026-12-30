@@ -104,6 +104,7 @@ public static class HudProjectBridge
                 Order = placement.Order,
                 Enabled = placement.Enabled,
                 Aim = placement.Aim,
+                Animation = module.Animation,
             };
             if (module.Kind == HudModuleKinds.Feature)
             {
@@ -310,7 +311,7 @@ public static class HudProjectBridge
         old.Parameters["lineWidth"] = NumValue(unit, "lineWidth", 2);
         old.Visibility = UnitVisibility(unit);
         old.Style = UnitStyle(unit);
-        old.Animation = UnitAnimation(unit);
+                old.Animation = UnitAnimation(unit) ?? module.Animation;
         switch (unit.Primitive)
         {
             case HudUnitPrimitive.Text:

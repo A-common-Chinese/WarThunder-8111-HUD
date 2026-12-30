@@ -35,6 +35,8 @@ public sealed partial class EditorWindow
     private readonly List<string> _undoStack = new();
     private readonly List<string> _redoStack = new();
     private DispatcherTimer? _previewTimer;
+    /// <summary>Timeline playhead time passed to the preview child process as WT_PREVIEW_ANIM_TIME; null = default.</summary>
+    private double? _previewAnimationTime;
     private string _lastSnapshot = "";
     private bool _previewNeedsRefresh;
     private bool _restoring;
@@ -435,6 +437,10 @@ public sealed partial class EditorWindow
             psi.ArgumentList.Add(scenario);
             psi.Environment["WTHUD_DATA_DIR"] = previewDataDir;
             psi.Environment["WT_PREVIEW_FIXTURE"] = fixtureKey;
+            psi.Environment.Remove("WT_PREVIEW_ANIM_TIME");
+            if (_previewAnimationTime is { } previewAnimTime)
+                psi.Environment["WT_PREVIEW_ANIM_TIME"] =
+                    previewAnimTime.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
             using var process = Process.Start(psi);
             if (process is null)
             {

@@ -255,6 +255,20 @@ public sealed class HudAnimationSpec
     /// <summary>Expression: playback speed. For new clips a multiplier (default 1); legacy data speed expressions use Hz via migration.</summary>
     [JsonPropertyName("speedExpression")] public string? SpeedExpression { get; set; }
 
+    /// <summary>
+    /// Called by the retained legacy animation controls (mode / speed / min / max / keyframe grid)
+    /// when they take over from a v1.0.3 track clip: legacy fields become the active input again.
+    /// Does not touch Condition (hide condition) so editing the legacy condition keeps the new clip.
+    /// </summary>
+    public void ClearUnifiedClip()
+    {
+        Tracks = null;
+        Loop = null;
+        Gate = null;
+        Freeze = null;
+        SpeedExpression = null;
+    }
+
     public override string ToString() => $"{Mode} · {Speed:0.##}";
 }
 

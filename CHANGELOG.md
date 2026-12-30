@@ -1,9 +1,16 @@
 ## 1.0.3（编辑器体验版）— 开发中
 
-- **动画模型 v1.0.3：一套 clip + 一套 evaluator + 旧数据自动迁移（已完成，时间轴 UI 下一步）**：
+- **动画模型 v1.0.3：一套 clip + 一套 evaluator + 旧数据自动迁移**：
   - 新模型 `HudAnimationClip`：分属性轨道（`opacity / offsetX / offsetY / scale`），每键 `easing`（`linear/hold/easeIn/easeOut/easeInOut/sineIn/sineOut/sineInOut`），`loop/once`；`gate`（false 暂停、保持静态可见）、`freeze`（true 静态全亮）、`speedExpression`（新 clip 为倍率；旧 Hz 表达式经迁移换算）。`HudAnimate` 改为唯一 evaluator；旧 `Mode=blink/pulse` 生成精确等价关键帧（blink=hold 阶跃；pulse=5 键 + sineIn/sineOut）；旧 `keyframes/Easing` 从 1.0.3 起真正生效。
   - runtime：`HudProjectRenderer` 对 **feature 模块 + units 模块** 均落地“模块默认动画 → unit 继承”；`HudUnit.Animation` / `HudUnitRecord.animation` 支持 HUD 单元 inline clip（`AnimationId` preset 仍可用，inline > preset > module > legacy data）；旧 `animationGate/Condition/SpeedExpression/SteadyExpression` 兼容映射；旧 `HudAnimationSpec` / `animationMode` 数据读取时归一化，不再有第二 runtime 分支。`HudLegacyProjectConverter`/`HudProjectBridge` 改为保存/读回 inline clip。
-  - 新增 selftest 6 条（分轨合成、loop/once、hold 阶跃、sine 曲线、gate/freeze/speed、hud-units inline clip JSON 往返）；既有动画/Cross/预设测试全通过（0 FAIL）。CLI preview 验证：模块新 tracks 与旧 keyframes 在 `WT_PREVIEW_ANIM_TIME` 下均生效（feature 模块 134→126 prims @opacity0；units 模块 134→131；once @t=2 保持末帧）。旧按钮/旧字段本轮保留兼容；时间轴编辑器、`aim` 显示模型、表达式二级页后续做。
+  - 新增 selftest 6 条（分轨合成、loop/once、hold 阶跃、sine 曲线、gate/freeze/speed、hud-units inline clip JSON 往返）；既有动画/Cross/预设测试全通过（0 FAIL）。CLI preview 验证：模块新 tracks 与旧 keyframes 在 `WT_PREVIEW_ANIM_TIME` 下均生效（feature 模块 134→126 prims @opacity0；units 模块 134→131；once @t=2 保持末帧）。
+- **动画时间轴 UI（PR/AE 式，模块 / 元素；已可实操，2026-12-30）**：
+  - Inspector（模块与自定义部件「元素」）新增「打开动画时间轴（分轨关键帧）…」；`AnimationTimelineWindow`：四条分属性轨道（不透明度 / X 偏移 / Y 偏移 / 缩放）带数值曲线、菱形关键帧；拖动菱形同时改时间与数值；双击轨道空白处按点击位置加键；「轨道」下拉 + 关键帧时间/数值/缓动（linear/hold/easeIn/easeOut/easeInOut/sineIn/sineOut/sineInOut）编辑；预设生成（9 个内置模板，选中后可在时间轴上继续改）；loop/once；`gate`（播放门控）、`freeze`（静态全亮）、`speed`（倍率）表达式；播放/暂停/停止，播放头按真实耗时推进（同步真实预览耗时会跳帧但时长按墙钟）。
+  - **自动真实预览**：改关键帧/数值/缓动/gate 等后，编辑器把当前播放头通过 `WT_PREVIEW_ANIM_TIME` 传给真实 `WtHud.exe preview`（未保存编辑也参与，`useUnsaved:_dirty`）；保留手动「刷新预览」；时间轴打开期间自动切到 HUD 预览页；关闭后恢复默认预览时间。`HudAnimate.EvaluateSpec` 公开给旧「预览动画」弹窗，新 tracks 也能在旧预览按钮里播放。
+  - 旧动画按钮本轮保留并与新模型互通：旧「动画面板」修改模式/速度/最暗最亮/旧关键帧表时清掉新的 `tracks/gate/freeze/speedExpression`（旧字段重新接管）；只改「动画条件」保留新 tracks；旧「预览动画」识别新 tracks。旧 `关键帧` 表与旧字段的已有数据在首次打开时间轴时转换为分轨（不丢值）。
+  - 工程桥接修复（实操动画时发现）：`HudProjectBridge.ToLegacySet` 之前对 units 模块丢失 `module.Animation`（只从 unit 数据读，导致编辑器里已有模块动画打不开）；现在模块默认动画保留；`HudLegacyProjectConverter` 只把**元素级覆盖**写到 unit 记录（模块默认由运行时继承，改模块动画能传播到无自有动画的 unit）。
+  - **实机小动画验证**：`wt-hud-test/tutorials/anim-demo`（布局2 `target.gauges` 三环的模块默认动画：不透明度 0.25↔1、缩放 1↔1.08、Y 偏移 0↔1，1.8s loop + easeInOut）。真实 `preview` 8 帧 + `WT_PREVIEW_ANIM_TIME`：绿色像素 148@t0→2183@t0.9→148@t1.575，接触表/动图见 `anim-demo/anim-demo-contact-sheet.png`、`anim-demo.gif`；真实编辑器时间轴中改关键帧数值（Y 0→2.5）曲线/数据即时更新，点播放后时间标签推进（0.24→1.20s），编辑器预览同步显示三环变亮/变大/位移，状态栏显示「已修改 / 预览已刷新（未保存编辑）」。截图：`timeline-ui.png`、`timeline-ui-edited.png`、`timeline-real-preview.png`（均在该目录）。
+  - 暂未做：时间轴播放的异步预览（当前同步子进程，帧率受预览耗时限制）、HUD 单元时间轴（Cross 仍用 `AnimationId` + 旧 data，经同一 evaluator）、元素时间轴的 UI 实测、撤销/重做与复制粘贴关键帧、表达式二级页、`aim` 显示模型。旧按钮/旧字段保留；版本号/手册/发布物待冻结后统一重打。
 
 ### 1.0.0 修复重打包（2026-12-27 晚，仍为 1.0.0）
 
@@ -3051,7 +3058,6 @@ WTDL2|id|alt|vy|hdg|turn|x|y|bank|role|slot,state,err|leadId
 
 首个公开版本：基于官方 `localhost:8111` 接口的只读 HUD 叠加层
 （俯仰梯 / 地平线 / 坡度尺 / 飞行矢量 / 速度带 / 高度带 / 航向带 / 数值块 / 瞄准布局）。
-
 
 
 

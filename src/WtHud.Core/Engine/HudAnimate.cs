@@ -24,6 +24,12 @@ public static class HudAnimate
     public static HudAnimationTransform Evaluate(string? animationId, HudPresentationContext context)
     {
         var spec = HudAnimationPresets.Create(animationId);
+        return EvaluateSpec(spec, context);
+    }
+
+    /// <summary>Evaluate any HudAnimationSpec (new tracks or legacy fields) without applying to prims.</summary>
+    public static HudAnimationTransform EvaluateSpec(HudAnimationSpec? spec, HudPresentationContext context)
+    {
         var clip = HudAnimationClip.FromSpec(spec);
         if (clip.IsEmpty) return HudAnimationTransform.Identity;
         var transform = EvaluateClip(clip, context, out var hidden);
@@ -257,6 +263,9 @@ public static class HudAnimate
         }
         return keys[^1].Value;
     }
+
+    /// <summary>Sample one track at a time (used by the timeline curve preview). Keys must be ordered by Time.</summary>
+    public static double SampleTrack(HudAnimationTrack track, double t) => EvaluateTrack(track, t);
 
     private static double ApplyEasing(double k, string? easing)
     {
