@@ -63,16 +63,17 @@ Name: "{group}\WtHud 离线地图包（首次转换）"; Filename: "{app}\first-
 Name: "{group}\WtHud 飞行工具 FlightLog"; Filename: "{app}\FlightLog\FlightLog.exe"; WorkingDir: "{app}\FlightLog"; Tasks: flightlog; Comment: "独立飞行日志 / 回放分析器"
 Name: "{autodesktop}\WtHud"; Filename: "{app}\WtHud.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 Name: "{autodesktop}\WtHud 自定义编辑器"; Filename: "{app}\WtHud.Editor.exe"; WorkingDir: "{app}"; Tasks: desktopicon; Comment: "WtHud 自定义 HUD 编辑器"
-Name: "{autodesktop}\WtHud 飞行工具 FlightLog"; Filename: "{app}\FlightLog\FlightLog.exe"; WorkingDir: "{app}\FlightLog"; Tasks: desktopicon and flightlog; Comment: "独立飞行日志 / 回放分析器"
+Name: "{autodesktop}\WtHud FlightLog"; Filename: "{app}\FlightLog\FlightLog.exe"; WorkingDir: "{app}\FlightLog"; Tasks: desktopicon and flightlog; Comment: "独立飞行日志 / 回放分析器"
 
 [InstallDelete]
 ; 1.0.2: 旧版开始菜单的在线手册入口不再需要；升级安装时清掉遗留快捷方式（新装不会再创建）
 Type: files; Name: "{group}\WtHud 使用手册（GitHub Release）.lnk"
+Type: files; Name: "{autodesktop}\WtHud 飞行工具 FlightLog.lnk"
 
 [Tasks]
 Name: "terrainkit"; Description: "离线地图包 TerrainKit（约 250 MB；安装时自动加入 MFD 地形地图页，底图需运行首次转换）"; GroupDescription: "可选附件（统一安装器已内置；不需要可取消勾选）:"
 Name: "flightlog"; Description: "飞行工具 FlightLog（约 80 MB；独立飞行日志 / 回放分析器，不是 HUD 运行必需）"; GroupDescription: "可选附件（统一安装器已内置；不需要可取消勾选）:"
-Name: "desktopicon"; Description: "创建桌面快捷方式（WtHud、WtHud 自定义编辑器；已选 FlightLog 时含 WtHud 飞行工具 FlightLog）"; GroupDescription: "附加任务:"
+Name: "desktopicon"; Description: "创建桌面快捷方式（WtHud、WtHud 自定义编辑器；已选 FlightLog 时含 WtHud FlightLog）"; GroupDescription: "附加任务:"
 
 [Run]
 Filename: "{app}\WtHud.exe"; Description: "启动 WtHud"; Flags: nowait postinstall skipifsilent

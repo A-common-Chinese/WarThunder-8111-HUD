@@ -41,7 +41,7 @@ WtHud 把 War Thunder 的 8111 遥测画成一套可自定义的军用风格 HUD
 
 1. 运行 `WtHud-<版本>-setup.exe`。安装路径固定为 `%LocalAppData%\Programs\WtHud`，不提供改路径选项。
 2. 「可选附件」页可勾选/取消 **离线地图包 TerrainKit**（约 250 MB）与 **飞行工具 FlightLog**（约 80 MB）；两者默认勾选，不需要可取消，之后重跑安装器也能补装。分别装在程序目录的 `terrain-kit\` 与 `FlightLog\`。
-3. 「附加任务」页默认勾选 **创建桌面快捷方式**：自动创建桌面 `WtHud`、`WtHud 自定义编辑器`，以及勾选 FlightLog 时的 `WtHud 飞行工具 FlightLog`。
+3. 「附加任务」页默认勾选 **创建桌面快捷方式**：自动创建桌面 `WtHud`、`WtHud 自定义编辑器`，以及勾选 FlightLog 时的 `WtHud FlightLog`。
 4. 开始菜单会创建 `WtHud`、`WtHud 自定义编辑器`、`WtHud 飞行工具 FlightLog`、`WtHud 离线地图包（首次转换）` 等入口。
 5. 程序装到 `%LocalAppData%\Programs\WtHud`，用户数据在 `%LocalAppData%\WtHud`；升级不会覆盖用户配置。
 6. 安装器本身不需要管理员权限；只有系统缺少 .NET 8 Desktop Runtime 时，自动安装它才会弹一次 UAC。
@@ -160,7 +160,7 @@ Get-FileHash .\WtHud-<版本>-setup.exe -Algorithm SHA256
 
 - 从 HUD 录制 `recordings/*.jsonl` 或导入 War Thunder `.wrpl` 回放；
 - 生成可翻页的 HTML / PDF 复盘报告：概览、速度、比能量 Es、姿态、舵面/配平/指令轴、事件条、选区与像素包络、横版/竖版与高清导出；
-- 启动：开始菜单 / 桌面 `WtHud 飞行工具 FlightLog`，或直接运行 `FlightLog.exe`（安装版 `{app}\FlightLog\`，便携附件包解压到任意目录）；
+- 启动：开始菜单 `WtHud 飞行工具 FlightLog` / 桌面 `WtHud FlightLog`，或直接运行 `FlightLog.exe`（安装版 `{app}\FlightLog\`，便携附件包解压到任意目录）；
 - 安装版勾选 FlightLog 时，自动读取 `%LocalAppData%\WtHud\terrain` 补充缺失的无线电高度（原生 ralt 优先）。
 
 ![FlightLog 概览](docs/screenshots/flightlog-overview.jpg)
