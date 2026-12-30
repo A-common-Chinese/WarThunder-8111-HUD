@@ -228,6 +228,11 @@ public static class HudControlBus
         RevStaleNumber("sink_rate_ms", "sinkRateMs", 40, 250);
         RevNumber("cursor_hole_half_px", "cursorHoleHalfPx", 16, 8);
         RevBool("hide_in_cockpit", "hideInCockpit", false, true);
+        // 1.0.2 release: default HUD render gear switched from native 1.0 to AUTO (0.0).
+        // Buses written by earlier 1.0.2 test builds carry control default/value = 1.0 (old
+        // default); migrate those to AUTO. Explicit balanced (0.75) / performance (0.5) stay.
+        RevNumber("overlay_render_scale", "overlayRenderScale", 1.0, 0.0);
+        RevStaleNumber("overlay_render_scale", "overlayRenderScale", 1.0, 0.0);
         return changed;
     }
 

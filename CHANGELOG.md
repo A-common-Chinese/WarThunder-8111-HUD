@@ -7,6 +7,7 @@
 - **重新打包 1.0.0**（不升版本；同 tag/同 Release，替换资产）：setup/portable/terrain-kit/tools 重新构建，安装器内 `WtHud.Editor.exe`/`WtHud.exe`/手册已核对；`update-manifest.json` 重新签名；`SHA256.txt` 重算；`WtHud.exe selftest` 1085 PASS / 0 FAIL。
 
 ## 1.0.2（地形底图：全部地图）— 开发中
+- **旧默认值迁移（渲染挡位）**：`HudControlBus.ApplyRevisedDefaults` 将旧 1.0.2 测试总线的 `overlay_render_scale` 旧默认 `default/value=1.0` 迁移为 `0.0`（AUTO），并同步 `hud-bus.json` settings；手动固定的 0.75/0.5 保留。确保升级后默认生效「自动」，不只是一份新配置的默认值。
 - **默认 HUD 渲染挡位改为「自动」**：`HudConfig.OverlayRenderScale` 默认 `1.0 → 0.0`（AUTO）；新配置以及旧配置中缺失该字段时默认按 Present 负载在 1.0×/0.75×/0.5× 间自适应；仍可在 MFD 显示 → 显示参数 → HUD 渲染挡位手动固定原生/自动/平衡/性能。`help-desc` 升至 v73 并同步文案；README、手册（P288/显示子页表/实时生效表）改为「默认自动」，重排 PDF 60 页 `67D7715F…22AB246`；selftest 默认断言更新为 0.0。
 - **使用手册同步快捷方式改名**：`使用手册-可编辑稿.docx` 两处开始菜单名改为 `WtHud FlightLog`；重排胶片 PDF（60 页，`7A0C6BF7…E5F3B5`）并同步根目录/out/themed/桌面/wt-hud-test；`使用说明.txt` 同步。
 - **修复：修改「HUD 渲染挡位」（显示质量缩放）后 HUD 缩到左上角**：根因不是 DPI 公式——`CreateTargetForHwnd` 在该 per-monitor-aware 进程里把交换链 1:1 映射到物理像素（150% DPI 下 1.0 挡位 identity 正确，旧 96/dpi 逆变换反而会缩到左上角）；真正原因是 `OverlayWindow.ApplyDpiScale()` 调 `_visual.SetTransform(1/RenderScale)` 后**没有调用 `_dcomp.Commit()`**，变换只入队未提交，0.75/0.5 交换链直接以左上角原点显示。现在 `ApplyDpiScale` 在 `_rootSet` 后提交 `_dcomp.Commit()`，`SetRenderScale`（含 AUTO 自适应）、`SetFrame`、`SetVisible` 都会生效。144 DPI（150%）实测 demo overlay：1.0 / 0.75 / 0.5 三挡 HUD 绿色图元 bbox 一致（不再按 r 缩到左上角），0.75/0.5 只降低内部采样清晰度。
