@@ -13,6 +13,9 @@ AppName=WtHud
 AppVersion={#MyVersion}
 AppPublisher=WtHud
 DefaultDirName={localappdata}\Programs\WtHud
+; 固定安装到默认目录，不提供“选择安装位置”，也不沿用旧安装路径
+DisableDirPage=yes
+UsePreviousAppDir=no
 DefaultGroupName=WtHud
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest

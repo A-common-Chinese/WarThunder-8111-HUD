@@ -39,7 +39,7 @@ WtHud 把 War Thunder 的 8111 遥测画成一套可自定义的军用风格 HUD
 
 ### 安装版（统一安装器）
 
-1. 运行 `WtHud-<版本>-setup.exe`。
+1. 运行 `WtHud-<版本>-setup.exe`。安装路径固定为 `%LocalAppData%\Programs\WtHud`，不提供改路径选项。
 2. 「可选附件」页可勾选/取消 **离线地图包 TerrainKit**（约 250 MB）与 **飞行工具 FlightLog**（约 80 MB）；两者默认勾选，不需要可取消，之后重跑安装器也能补装。分别装在程序目录的 `terrain-kit\` 与 `FlightLog\`。
 3. 「附加任务」页默认勾选 **创建桌面快捷方式**：自动创建桌面 `WtHud`、`WtHud 自定义编辑器`，以及勾选 FlightLog 时的 `WtHud 飞行工具 FlightLog`。
 4. 开始菜单会创建 `WtHud`、`WtHud 自定义编辑器`、`WtHud 飞行工具 FlightLog`、`WtHud 离线地图包（首次转换）` 等入口。
