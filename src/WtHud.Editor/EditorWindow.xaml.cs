@@ -2456,6 +2456,12 @@ public sealed partial class EditorWindow : System.Windows.Window
 
     private void TextField(string label, string value, Action<string> apply, bool mono = false)
     {
+        if (IsExpressionFieldLabel(label))
+        {
+            AddExpressionButton(label, value, label.Contains("动画条件", StringComparison.Ordinal)
+                ? ExpressionContext.Animation : ExpressionContext.General, apply, mono);
+            return;
+        }
         var box = new TextBox
         {
             Text = value,
@@ -2469,11 +2475,91 @@ public sealed partial class EditorWindow : System.Windows.Window
 
     private void VisibilityField(HudVisibilitySpec? value, Action<HudVisibilitySpec?> apply)
     {
-        var box = new TextBox { Text = value?.Expression ?? "", Width = 360, HorizontalAlignment = HorizontalAlignment.Left };
-        box.LostFocus += (_, _) => apply(string.IsNullOrWhiteSpace(box.Text)
-            ? null
-            : new HudVisibilitySpec { Expression = box.Text, Default = value?.Default ?? true });
-        AddRow("显示条件", box);
+        var button = MakeExpressionButton(value?.Expression ?? "", "显示条件", ExpressionContext.Visibility, mono: true);
+        button.Click += (_, _) =>
+        {
+            var dialog = new ExpressionEditorWindow("显示条件", value?.Expression ?? "", _set.BaseDirectory,
+                ExpressionContext.Visibility) { Owner = Window.GetWindow(this) ?? this };
+            if (dialog.ShowDialog() != true) return;
+            var expression = dialog.Expression;
+            apply(string.IsNullOrWhiteSpace(expression)
+                ? null
+                : new HudVisibilitySpec { Expression = expression, Default = value?.Default ?? true });
+            button.Content = ExpressionButtonText(expression);
+            button.ToolTip = "点击打开表达式编辑器（支持粘贴、变量/函数、模板、试算）\n" + (string.IsNullOrWhiteSpace(expression) ? "（空）" : expression);
+        };
+        AddExpressionRow("显示条件", button);
+    }
+
+    private static bool IsExpressionFieldLabel(string label) =>
+        label.Contains("表达式", StringComparison.Ordinal)
+        || label.Contains("显示公式", StringComparison.Ordinal)
+        || label.Contains("动画条件", StringComparison.Ordinal);
+
+    private static string DescribeExpression(string? expression)
+    {
+        if (string.IsNullOrWhiteSpace(expression)) return "ƒx  （空）点击编辑…";
+        var one = string.Join(" ", expression.Split(new[] { '\r', '\n', '\t' }, StringSplitOptions.RemoveEmptyEntries)).Trim();
+        if (one.Length > 44) one = one[..43] + "…";
+        return "ƒx  " + one;
+    }
+
+    private static TextBlock ExpressionButtonText(string? expression) => new()
+    {
+        Text = DescribeExpression(expression),
+        TextTrimming = TextTrimming.CharacterEllipsis,
+        TextWrapping = TextWrapping.NoWrap,
+        VerticalAlignment = VerticalAlignment.Center,
+        HorizontalAlignment = HorizontalAlignment.Left,
+    };
+
+    private Button MakeExpressionButton(string expression, string label, ExpressionContext context, bool mono)
+    {
+        var button = new Button
+        {
+            Content = ExpressionButtonText(expression),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Left,
+            MinWidth = 0,
+            MaxWidth = 360,
+            Height = 30,
+            Padding = new Thickness(10, 4, 10, 4),
+            Style = (Style)FindResource("SecondaryButton"),
+            FontFamily = (FontFamily)FindResource(mono ? "MonoFontFamily" : "UiFontFamily"),
+            FontSize = 12,
+            ToolTip = "点击打开表达式编辑器（支持粘贴、变量/函数、模板、试算）\n" + (string.IsNullOrWhiteSpace(expression) ? "（空）" : expression),
+        };
+        return button;
+    }
+
+    private void AddExpressionButton(string label, string value, ExpressionContext context, Action<string> apply, bool mono)
+    {
+        var button = MakeExpressionButton(value, label, context, mono);
+        button.Click += (_, _) =>
+        {
+            var dialog = new ExpressionEditorWindow(label, value, _set.BaseDirectory, context) { Owner = Window.GetWindow(this) ?? this };
+            if (dialog.ShowDialog() != true) return;
+            value = dialog.Expression;
+            apply(value);
+            button.Content = ExpressionButtonText(value);
+            button.ToolTip = "点击打开表达式编辑器（支持粘贴、变量/函数、模板、试算）\n" + (string.IsNullOrWhiteSpace(value) ? "（空）" : value);
+        };
+        AddExpressionRow(label, button);
+    }
+
+    private void AddExpressionRow(string label, Button button)
+    {
+        var stack = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
+        stack.Children.Add(new TextBlock
+        {
+            Text = label, Foreground = (Brush)FindResource("TextSecondaryBrush"), FontSize = 11.5,
+            Margin = new Thickness(0, 0, 0, 4),
+        });
+        button.HorizontalAlignment = HorizontalAlignment.Stretch;
+        button.MinWidth = 0;
+        button.MaxWidth = 460;
+        stack.Children.Add(button);
+        InspectorBody.Children.Add(stack);
     }
 
     private void ReadOnlyLine(string label, string value) => AddRow(label, new TextBlock { Text = value, VerticalAlignment = VerticalAlignment.Center });

@@ -18,6 +18,12 @@
   - 新增 selftest `animation migration v1`：`terrain_impact_blink_speed=7.6` 下 legacy 与迁移后 inline clip 在 10 个时间点 hidden/opacity 全等；steady=true 两者都静态全亮（1）；steady=false、0.2s 两者都在暗相位（0）。`selftest` **0 FAIL**。
   - 顺手修：HUD 单元长 id 时时间轴顶栏标题省略（tooltip 全文）+ 预设/循环宽度微调，`0.00 / 0.63 s · 预览#2` 不再被裁切。
   - 未覆盖：真实游戏内 overlay 触发（用 preview/enginepreview + selftest）；alert 门控本身（测试副本强制 visibleExpression=true，真实 Cross 门控未动）。
+- **表达式二级编辑页（IDE 式，2026-12-31 凌晨）**：
+  - Inspector 中的表达式/条件输入框改为按钮（`ƒx  …`，整行宽、hover 显示全文）：显示条件、显示公式、动画条件（模块/槽位/部件）、旋转表达式、俯仰表达式、值表达式等（`TextField` 以 label 含“表达式/显示公式/动画条件”自动走按钮；`VisibilityField` 也改按钮）。非表达式文本框（标签格式、点列、固定文字等）保持原样。点击按钮 → 模态 `ExpressionEditorWindow`（约 1080×700，编辑器暗色风格）。
+  - 页面能力：多行等宽编辑区（可直接 Ctrl+V 粘贴整段公式；`Ctrl+Enter` 保存、`Esc` 取消）；左侧“常用模板”（显示·瞄准/姿态/告警/数值/组合、动画·触发/条件、通用格式化；选模板替换编辑区，可继续改；`aim_blend <= 0.5` 等现成模板）；“变量/函数”搜索列表（`aim_blend`/`inflight`/`gear_down`、状态机只读输出、运行时变量、时钟、自定义变量、遥测字段、`fmt/abs/min/max/clamp/...` 函数；双击或“插入”插到光标处，函数自动带 `()`）；右侧“试算样例”下拉（巡航 inflight=true / 瞄准 aim_blend=1 / 地面 / 地形告警）+「试算」，显示编译结果与样例值；保存前编译校验，失败不关闭并在底部报错。
+  - 保存后写回原字段并沿用原回调（MarkDirty → 自动预览）；按钮摘要立即更新。旧按钮/旧对话框保留。
+  - 实测（`anim-hudunit-demo`，未保存测试已丢弃）：打开 target.gauges 的「显示条件」按钮 → 表达式页；套用“瞄准时隐藏”→ 编辑区 `aim_blend <= 0.5`；试算 巡航 → `✓ 编译通过 · 样例结果：true`，切到 瞄准 → `false`；保存 → Inspector 按钮显示 `ƒx  aim_blend <= 0.5`、状态“已修改”、预览刷新。截图：`expression-editor-page.png`、`expression-buttons-inspector.png`（`wt-hud-test/tutorials/anim-hudunit-demo/`）。
+  - 仍待做：HUD 单元 raw Data 表达式行 / MFD 页面表达式 / 变量定义 / 全部文本 仍为旧文本框；显示模型收口（`Aim.Visible`→显示条件迁移、`aim_active`、Aim 字段与显示条件冲突提示）未做——目前模板用现成的 `aim_blend`；试算为内置样例数据（非实机遥测）。
 - **动画时间轴 UI（PR/AE 式，模块 / 元素；已可实操，2026-12-30）**：
   - **嵌入编辑器主页面（2026-12-30 晚修正）**：时间轴不是模态弹窗，而是 HUD 预览页底部、**真实预览下方的可收起面板**（`AnimationTimelinePanel`；「收起时间轴」恢复）。打开时 `PreviewImage` 自动适配剩余高度（不再固定 760×427 被裁切；底部三环完整可见），问题/校验区临时收起；预览上方与时间轴同屏可见，播放/改值时**直接看主页面预览的动画**。切换左侧树节点或离开 HUD 预览页自动收起；点击「收起时间轴」后重新选中原模块并恢复预览尺寸/问题区。
   - **修复 `--dir` 工程/演示副本干净状态预览读错目录**：`RefreshPreview` 与 `RefreshCanvas` 改用当前打开的 `_set.BaseDirectory`，不再用全局 `AppPaths.DataDirectory`；此前未修改（`_dirty=false`）时预览显示 active HUD 而不是所打开的 `--dir` 工程（教学/演示副本因此看不到自己保存的动画）；修复后未修改也能看到当前工程动画（已实测：未编辑时预览即出现三环，播放时随时间变亮/变大/变暗）。
