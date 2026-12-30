@@ -71,6 +71,8 @@ internal sealed class AnimationTimelinePanel : UserControl
     private TextBox _stateNameBox = null!;
     private TextBox _conditionBox = null!;
     private TextBlock _conditionCaption = null!;
+    private Button _undoButton = null!;
+    private Button _redoButton = null!;
     private readonly DispatcherTimer _previewTimer;
     private readonly DispatcherTimer _playTimer;
     private readonly TimelineCanvas _canvas;
@@ -99,6 +101,14 @@ internal sealed class AnimationTimelinePanel : UserControl
     private bool _previewPending;
     private bool _suppress;
     private bool _changed;
+    private bool _restoringSnapshot;
+    private bool _dragUndoCaptured;
+    private readonly List<TimelineSnapshot> _undoStack = new();
+    private readonly List<TimelineSnapshot> _redoStack = new();
+    private HudAnimationKey? _copiedKey;
+    private int _copiedTrack = -1;
+
+    private sealed record TimelineSnapshot(HudAnimationSpec Root, int CurrentState, double Playhead, int SelectedTrack, int SelectedKey);
 
     internal double Playhead => _playhead;
     internal bool IsPlaying => _playing;
@@ -183,7 +193,10 @@ internal sealed class AnimationTimelinePanel : UserControl
         _loopBox.SelectionChanged += (_, _) =>
         {
             if (_suppress) return;
-            _loop = _loopBox.SelectedIndex == 1 ? "once" : "loop";
+            var newLoop = _loopBox.SelectedIndex == 1 ? "once" : "loop";
+            if (newLoop == _loop) return;
+            BeginChange();
+            _loop = newLoop;
             CommitTracks();
         };
         top.Children.Add(Caption("循环"));
@@ -213,6 +226,8 @@ internal sealed class AnimationTimelinePanel : UserControl
         stateRow.Children.Add(_stateBox);
         stateRow.Children.Add(MakeButton("＋状态", (_, _) => AddState()));
         stateRow.Children.Add(MakeButton("－状态", (_, _) => DeleteState()));
+        stateRow.Children.Add(MakeButton("↑", (_, _) => MoveState(-1)));
+        stateRow.Children.Add(MakeButton("↓", (_, _) => MoveState(1)));
         stateRow.Children.Add(Caption("名称"));
         _stateNameBox = MakeBox(82);
         _stateNameBox.LostFocus += (_, _) => OnStateMetaChanged();
@@ -311,11 +326,19 @@ internal sealed class AnimationTimelinePanel : UserControl
         close.Width = 86;
         DockPanel.SetDock(close, Dock.Right);
         footer.Children.Add(close);
+        _redoButton = MakeButton("↷ 重做", (_, _) => Redo());
+        _redoButton.Width = 64;
+        DockPanel.SetDock(_redoButton, Dock.Right);
+        footer.Children.Add(_redoButton);
+        _undoButton = MakeButton("↶ 撤销", (_, _) => Undo());
+        _undoButton.Width = 64;
+        DockPanel.SetDock(_undoButton, Dock.Right);
+        footer.Children.Add(_undoButton);
         footer.Children.Add(new TextBlock
         {
             Foreground = Muted, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 2, 12, 0),
-            Text = "拖菱形改时间/数值；双击轨道空白加关键帧；拖标尺移动播放头。播放时主预览按当前分辨率自动跳帧（预览#N 为已显示帧数；想更顺可手动调低预览分辨率），暂停/拖动时立即取精确帧；保存至本机设置才落盘。",
+            Text = "拖菱形改时间/数值；双击空白加键；拖标尺移播放头；Ctrl+C/V 复制粘贴键，Ctrl+Z/Y 撤销重做。播放时主预览自动跳帧（预览#N）；想更顺可调低预览分辨率；暂停/拖动取精确帧；保存才落盘。",
         });
 
         var root = new DockPanel { Margin = new Thickness(14, 10, 14, 10) };
@@ -331,6 +354,7 @@ internal sealed class AnimationTimelinePanel : UserControl
         root.Children.Add(footer);
         root.Children.Add(canvasBorder);
         Content = root;
+        UpdateUndoButtons();
 
         Loaded += (_, _) =>
         {
@@ -344,6 +368,18 @@ internal sealed class AnimationTimelinePanel : UserControl
         PreviewKeyDown += (_, e) =>
         {
             if (Keyboard.FocusedElement is TextBox) return;
+            if ((Keyboard.Modifiers & ModifierKeys.Control) != 0)
+            {
+                if (e.Key == Key.Z)
+                {
+                    if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0) Redo(); else Undo();
+                    e.Handled = true;
+                }
+                else if (e.Key == Key.Y) { Redo(); e.Handled = true; }
+                else if (e.Key == Key.C) { CopySelectedKey(); e.Handled = true; }
+                else if (e.Key == Key.V) { PasteKey(); e.Handled = true; }
+                return;
+            }
             if (e.Key == Key.Delete) { DeleteSelectedKey(); e.Handled = true; }
             else if (e.Key == Key.Space) { TogglePlayback(); e.Handled = true; }
             else if (e.Key == Key.Escape) { _onClose(); e.Handled = true; }
@@ -516,6 +552,7 @@ internal sealed class AnimationTimelinePanel : UserControl
 
     internal void SelectKeyOnly(int track, int key)
     {
+        _dragUndoCaptured = false;
         _selectedTrack = track;
         _selectedKey = key;
         UpdateSelectionFields();
@@ -524,6 +561,7 @@ internal sealed class AnimationTimelinePanel : UserControl
 
     internal void SelectTrackOnly(int track)
     {
+        _dragUndoCaptured = false;
         _selectedTrack = track;
         _selectedKey = -1;
         UpdateSelectionFields();
@@ -554,6 +592,7 @@ internal sealed class AnimationTimelinePanel : UserControl
             RequestPreview();
             return;
         }
+        BeginChange();
         var key = new HudAnimationKey
         {
             Time = Math.Round(Math.Clamp(time, 0, Math.Max(_viewDuration, 0.01)), 2),
@@ -574,6 +613,7 @@ internal sealed class AnimationTimelinePanel : UserControl
         if (track < 0 || track >= Channels.Length) return;
         var keys = _tracks[track].Keys;
         if (keyIndex < 0 || keyIndex >= keys.Count) return;
+        if (!_dragUndoCaptured) { BeginChange(); _dragUndoCaptured = true; }
         var key = keys[keyIndex];
         key.Time = Math.Round(Math.Clamp(time, 0, Math.Max(_viewDuration, 0.01)), 2);
         key.Value = Math.Round(ClampValue(track, value), 3);
@@ -586,6 +626,7 @@ internal sealed class AnimationTimelinePanel : UserControl
 
     internal void CommitKeyDrag()
     {
+        _dragUndoCaptured = false;
         CommitTracks();
         UpdateSelectionFields();
     }
@@ -603,6 +644,7 @@ internal sealed class AnimationTimelinePanel : UserControl
         if (_selectedTrack < 0 || _selectedTrack >= _tracks.Count) return;
         var keys = _tracks[_selectedTrack].Keys;
         if (_selectedKey < 0 || _selectedKey >= keys.Count) return;
+        BeginChange();
         keys.RemoveAt(_selectedKey);
         _selectedKey = keys.Count == 0 ? -1 : Math.Min(_selectedKey, keys.Count - 1);
         CommitTracks();
@@ -618,9 +660,15 @@ internal sealed class AnimationTimelinePanel : UserControl
             || !double.TryParse(_keyValueBox.Text, NumberStyles.Any, CultureInfo.InvariantCulture, out var value))
             return;
         var key = keys[_selectedKey];
-        key.Time = Math.Round(Math.Clamp(time, 0, Math.Max(_viewDuration, 0.01)), 2);
-        key.Value = Math.Round(ClampValue(_selectedTrack, value), 3);
-        if (_easeBox.SelectedItem is string easing) key.Easing = easing;
+        var newTime = Math.Round(Math.Clamp(time, 0, Math.Max(_viewDuration, 0.01)), 2);
+        var newValue = Math.Round(ClampValue(_selectedTrack, value), 3);
+        var newEasing = _easeBox.SelectedItem is string easing ? easing : key.Easing;
+        if (Math.Abs(key.Time - newTime) < 1e-9 && Math.Abs(key.Value - newValue) < 1e-9
+            && string.Equals(key.Easing, newEasing, StringComparison.OrdinalIgnoreCase)) return;
+        BeginChange();
+        key.Time = newTime;
+        key.Value = newValue;
+        key.Easing = newEasing;
         keys.Sort((a, b) => a.Time.CompareTo(b.Time));
         _selectedKey = keys.IndexOf(key);
         _playhead = key.Time;
@@ -631,6 +679,13 @@ internal sealed class AnimationTimelinePanel : UserControl
     private void OnExpressionsChanged()
     {
         if (_suppress) return;
+        var gate = NullIfBlank(_gateBox.Text);
+        var freeze = NullIfBlank(_freezeBox.Text);
+        var speed = NullIfBlank(_speedBox.Text);
+        if (string.Equals(_spec.Gate, gate, StringComparison.Ordinal)
+            && string.Equals(_spec.Freeze, freeze, StringComparison.Ordinal)
+            && string.Equals(_spec.SpeedExpression, speed, StringComparison.Ordinal)) return;
+        BeginChange();
         ApplyToOwner();
         RequestPreview();
     }
@@ -762,7 +817,8 @@ internal sealed class AnimationTimelinePanel : UserControl
         _spec = _clipByState[index];
         RebuildStateChoices();
         LoadControlsFromCurrentClip();
-        ApplyToOwner();
+        // Switching states is navigation, not a data change: do NOT call _setSpec/MarkDirty here.
+        // Edited clip fields are stored locally per state and flushed by the next real edit/Apply.
         _owner.SetTimelinePreviewState(PreviewStateKey);
         _owner.SetTimelinePreviewTime(_playhead);
     }
@@ -770,6 +826,7 @@ internal sealed class AnimationTimelinePanel : UserControl
     private void AddState()
     {
         StopPlayback();
+        BeginChange();
         StoreCurrentClipFromEditor();
         int n = _stateIds.Count + 1;
         string id;
@@ -791,6 +848,7 @@ internal sealed class AnimationTimelinePanel : UserControl
     {
         if (_currentState == 0) return;
         StopPlayback();
+        BeginChange();
         StoreCurrentClipFromEditor();
         int idx = _currentState - 1;
         _stateIds.RemoveAt(idx);
@@ -811,13 +869,21 @@ internal sealed class AnimationTimelinePanel : UserControl
         if (_suppress) return;
         if (_currentState == 0)
         {
-            _spec.Trigger = NullIfBlank(_conditionBox.Text);
+            var trigger = NullIfBlank(_conditionBox.Text);
+            if (string.Equals(_spec.Trigger, trigger, StringComparison.Ordinal)) return;
+            BeginChange();
+            _spec.Trigger = trigger;
         }
         else
         {
-            _stateConditions[_currentState - 1] = (_conditionBox.Text ?? "").Trim();
-            _stateNames[_currentState - 1] = string.IsNullOrWhiteSpace(_stateNameBox.Text)
+            var condition = (_conditionBox.Text ?? "").Trim();
+            var name = string.IsNullOrWhiteSpace(_stateNameBox.Text)
                 ? "状态 " + _currentState : _stateNameBox.Text.Trim();
+            if (string.Equals(_stateConditions[_currentState - 1], condition, StringComparison.Ordinal)
+                && string.Equals(_stateNames[_currentState - 1], name, StringComparison.Ordinal)) return;
+            BeginChange();
+            _stateConditions[_currentState - 1] = condition;
+            _stateNames[_currentState - 1] = name;
             RebuildStateChoices();
         }
         ApplyToOwner();
@@ -868,6 +934,13 @@ internal sealed class AnimationTimelinePanel : UserControl
 
     private void ApplyToOwner()
     {
+        var root = BuildRootSpec();
+        _changed = true;
+        _setSpec(root);
+    }
+
+    private HudAnimationSpec BuildRootSpec()
+    {
         StoreCurrentClipFromEditor();
         var defaultClip = _clipByState[0];
         var root = new HudAnimationSpec
@@ -896,14 +969,167 @@ internal sealed class AnimationTimelinePanel : UserControl
                 });
             }
         }
-        _changed = true;
-        _setSpec(root);
+        return root;
+    }
+
+    // ---- undo/redo, key copy/paste, state reorder ------------------------------------------
+
+    private TimelineSnapshot CaptureSnapshot()
+    {
+        StoreCurrentClipFromEditor();
+        return new TimelineSnapshot(BuildRootSpec(), _currentState, _playhead, _selectedTrack, _selectedKey);
+    }
+
+    private void BeginChange()
+    {
+        if (_restoringSnapshot) return;
+        _undoStack.Add(CaptureSnapshot());
+        if (_undoStack.Count > 40) _undoStack.RemoveAt(0);
+        _redoStack.Clear();
+        UpdateUndoButtons();
+    }
+
+    private void UpdateUndoButtons()
+    {
+        if (_undoButton is not null) _undoButton.IsEnabled = _undoStack.Count > 0;
+        if (_redoButton is not null) _redoButton.IsEnabled = _redoStack.Count > 0;
+    }
+
+    private void Undo()
+    {
+        if (_undoStack.Count == 0) return;
+        StopPlayback();
+        var current = CaptureSnapshot();
+        _redoStack.Add(current);
+        var snapshot = _undoStack[^1];
+        _undoStack.RemoveAt(_undoStack.Count - 1);
+        RestoreSnapshot(snapshot);
+    }
+
+    private void Redo()
+    {
+        if (_redoStack.Count == 0) return;
+        StopPlayback();
+        var current = CaptureSnapshot();
+        _undoStack.Add(current);
+        var snapshot = _redoStack[^1];
+        _redoStack.RemoveAt(_redoStack.Count - 1);
+        RestoreSnapshot(snapshot);
+    }
+
+    private void RestoreSnapshot(TimelineSnapshot snapshot)
+    {
+        _restoringSnapshot = true;
+        try
+        {
+            _clipByState.Clear();
+            _stateIds.Clear();
+            _stateNames.Clear();
+            _stateConditions.Clear();
+            _clipByState.Add(ClipForEditor(snapshot.Root, includeTrigger: true));
+            if (snapshot.Root.States is { Count: > 0 } states)
+            {
+                foreach (var state in states)
+                {
+                    _clipByState.Add(ClipForEditor(state.Animation, includeTrigger: false));
+                    _stateIds.Add(string.IsNullOrWhiteSpace(state.Id) ? "state" + _clipByState.Count : state.Id);
+                    _stateNames.Add(string.IsNullOrWhiteSpace(state.Name) ? "状态 " + (_clipByState.Count - 1) : state.Name!);
+                    _stateConditions.Add(state.Condition ?? "");
+                }
+            }
+            _currentState = Math.Clamp(snapshot.CurrentState, 0, _clipByState.Count - 1);
+            _spec = _clipByState[_currentState];
+            _suppress = true;
+            try { RebuildStateChoices(); }
+            finally { _suppress = false; }
+            LoadControlsFromCurrentClip();
+            _playhead = Math.Clamp(snapshot.Playhead, 0, _viewDuration);
+            _selectedTrack = snapshot.SelectedTrack >= 0 && snapshot.SelectedTrack < Channels.Length ? snapshot.SelectedTrack : -1;
+            _selectedKey = _selectedTrack >= 0 && snapshot.SelectedKey >= 0 && snapshot.SelectedKey < _tracks[_selectedTrack].Keys.Count
+                ? snapshot.SelectedKey : -1;
+            UpdateTimeLabel();
+            UpdateSelectionFields();
+            _canvas.InvalidateVisual();
+            var root = BuildRootSpec();
+            _changed = true;
+            _setSpec(root);
+            _owner.SetTimelinePreviewState(PreviewStateKey);
+            _owner.SetTimelinePreviewTime(_playhead);
+        }
+        finally
+        {
+            _restoringSnapshot = false;
+            UpdateUndoButtons();
+        }
+    }
+
+    private void CopySelectedKey()
+    {
+        if (_selectedTrack < 0 || _selectedTrack >= _tracks.Count || _selectedKey < 0
+            || _selectedKey >= _tracks[_selectedTrack].Keys.Count) return;
+        var key = _tracks[_selectedTrack].Keys[_selectedKey];
+        _copiedKey = new HudAnimationKey { Time = key.Time, Value = key.Value, Easing = key.Easing };
+        _copiedTrack = _selectedTrack;
+    }
+
+    private void PasteKey()
+    {
+        if (_copiedKey is null) return;
+        int track = _selectedTrack >= 0 ? _selectedTrack : _copiedTrack;
+        if (track < 0 || track >= _tracks.Count) return;
+        StopPlayback();
+        BeginChange();
+        var keys = _tracks[track].Keys;
+        double time = Math.Round(Math.Clamp(_playhead, 0, Math.Max(_viewDuration, 0.01)), 2);
+        double value = Math.Round(ClampValue(track, _copiedKey.Value), 3);
+        var existing = keys.FirstOrDefault(k => Math.Abs(k.Time - time) < 0.02);
+        if (existing is not null)
+        {
+            existing.Value = value;
+            existing.Easing = _copiedKey.Easing;
+            _selectedTrack = track;
+            _selectedKey = keys.IndexOf(existing);
+        }
+        else
+        {
+            var pasted = new HudAnimationKey { Time = time, Value = value, Easing = _copiedKey.Easing };
+            keys.Add(pasted);
+            keys.Sort((a, b) => a.Time.CompareTo(b.Time));
+            _selectedTrack = track;
+            _selectedKey = keys.IndexOf(pasted);
+        }
+        _playhead = time;
+        CommitTracks();
+        UpdateSelectionFields();
+    }
+
+    private void MoveState(int direction)
+    {
+        if (_currentState <= 0) return;
+        int idx = _currentState - 1;
+        int target = idx + direction;
+        if (target < 0 || target >= _stateIds.Count) return;
+        StopPlayback();
+        BeginChange();
+        StoreCurrentClipFromEditor();
+        (_stateIds[idx], _stateIds[target]) = (_stateIds[target], _stateIds[idx]);
+        (_stateNames[idx], _stateNames[target]) = (_stateNames[target], _stateNames[idx]);
+        (_stateConditions[idx], _stateConditions[target]) = (_stateConditions[target], _stateConditions[idx]);
+        (_clipByState[idx + 1], _clipByState[target + 1]) = (_clipByState[target + 1], _clipByState[idx + 1]);
+        _currentState = target + 1;
+        _spec = _clipByState[_currentState];
+        RebuildStateChoices();
+        LoadControlsFromCurrentClip();
+        ApplyToOwner();
+        _owner.SetTimelinePreviewState(PreviewStateKey);
+        _owner.SetTimelinePreviewTime(_playhead);
     }
 
     private void OnPresetPicked()
     {
         if (_suppress) return;
         if (_presetBox.SelectedItem is not PresetChoice choice || choice.Preset is null) return;
+        BeginChange();
         _suppress = true;
         try
         {

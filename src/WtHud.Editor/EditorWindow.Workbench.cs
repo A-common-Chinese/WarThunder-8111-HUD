@@ -272,6 +272,7 @@ public sealed partial class EditorWindow
 
     private void Undo()
     {
+        DismissTimelineForNavigation();
         if (_undoStack.Count == 0) return;
         var snapshot = _undoStack[^1];
         _undoStack.RemoveAt(_undoStack.Count - 1);
@@ -281,6 +282,7 @@ public sealed partial class EditorWindow
 
     private void Redo()
     {
+        DismissTimelineForNavigation();
         if (_redoStack.Count == 0) return;
         var snapshot = _redoStack[^1];
         _redoStack.RemoveAt(_redoStack.Count - 1);
