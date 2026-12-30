@@ -3169,10 +3169,12 @@ public static partial class Program
                     };
                     prims = HudProjectRenderer.Render(liveProject, opt, snap, shown, cal, cfg,
                         projectContext, w, h);
-                    // Official extras-only overlay (e.g. terrain-impact Cross): a 1.0 project render
-                    // replaces the engine prims above, so add the custom units AFTER the project
-                    // render.  First version: layout1 only (classic viewId / 布局1 legacy name).
-                    if (classicLayout && customDocuments.Count > 0)
+                    // Extras-only custom HUD units (hud-units.json / enabled packages): a 1.0 project
+                    // render replaces the engine prims above, so append custom units AFTER the project
+                    // render. v1.0.3: all 1.0 layouts (not only classic) so custom-unit animation and
+                    // the editor preview agree; classic-only terrain-impact alert state still only
+                    // fires on classicLayout (Cross stays gated by its visibleExpression there).
+                    if (customDocuments.Count > 0)
                     {
                         var overlayPrims = BuildEngineCustomPrims(customDocuments, opt, cfg, engineEval,
                             w, h, cal.EffectivePxPerDeg(h));
@@ -7440,6 +7442,26 @@ public static partial class Program
             };
             var projectPrims = HudProjectRenderer.Render(
                 project, opt, snap, att, previewCal, pcfg, projectContext, w, h);
+            // v1.0.3: preview now loads custom HUD units (hud-units.json / enabled packages) just like
+            // the live overlay, so editor preview and the HUD-unit timeline can show them.
+            var previewCustomDocs = new List<HudUnitDocument>();
+            try
+            {
+                var previewFeatures = HudFeatureFile.Load(WtHud.AppPaths.DataDirectory);
+                previewCustomDocs = HudCustomFeatureLoader.Load(previewFeatures, WtHud.AppPaths.DataDirectory,
+                    out var previewCustomErrors);
+                foreach (var customError in previewCustomErrors)
+                    Console.Error.WriteLine("preview custom feature: " + customError);
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine("preview custom feature load failed: " + ex.Message);
+            }
+            if (previewCustomDocs.Count > 0)
+            {
+                projectPrims.AddRange(BuildEngineCustomPrims(previewCustomDocs, opt, pcfg, projectContext,
+                    w, h, previewCal.EffectivePxPerDeg(h)));
+            }
             // Optional rebuild benchmark (diagnostic only): WT_PREVIEW_BENCH=<iterations> replays
             // the same per-build inputs + project render loop without opening the overlay.
             // Example: $env:WTHUD_DATA_DIR="...\data"; $env:WT_PREVIEW_BENCH="200";
@@ -8039,6 +8061,11 @@ public static partial class Program
             // (terrain-impact Cross: +5 deg) so they follow the bars into the aim composition.
             AimMode = opt.ZoomBlend > 0.5,
             Eval = eval,
+            AnimationTimeSeconds = double.TryParse(Environment.GetEnvironmentVariable("WT_PREVIEW_ANIM_TIME"),
+                System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var customAnimTime)
+                ? customAnimTime : null,
+            PreviewAnimationState = Environment.GetEnvironmentVariable("WT_PREVIEW_ANIM_STATE"),
+            AnimationScopeKey = WtHud.AppPaths.DataDirectory,
         }, prims);
         return prims;
     }

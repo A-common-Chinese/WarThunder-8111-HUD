@@ -141,6 +141,18 @@ public sealed partial class EditorWindow
             Margin = new Thickness(8, 12, 0, 0),
         };
         mfdNav.Click += (_, _) => OnMfdPages(this, new RoutedEventArgs());
+        var hudUnitTimeline = new Button
+        {
+            Content = "HUD 单元动画时间轴…",
+            Padding = new Thickness(10, 4, 10, 4),
+            Background = EditorUi.Panel,
+            Foreground = EditorUi.Text,
+            BorderBrush = EditorUi.Border,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(8, 12, 0, 0),
+            ToolTip = "编辑 hud-units.json 自定义 HUD 单元（含官方增量 Cross 等）的动画；主预览会加载它们",
+        };
+        hudUnitTimeline.Click += (_, _) => OpenHudUnitAnimationTimelinePicker();
         var create = new Button
         {
             Content = "新建单元",
@@ -384,7 +396,7 @@ public sealed partial class EditorWindow
         hint.Margin = new Thickness(0, 0, 0, 8);
         toolbar.Children.Add(hint);
         var btnRow = new WrapPanel { Orientation = Orientation.Horizontal };
-        foreach (var b in new[] { addChild, composite, edit, install, create, remove, import, export, metadata, mfdNav })
+        foreach (var b in new[] { addChild, composite, edit, install, create, remove, import, export, metadata, mfdNav, hudUnitTimeline })
         {
             b.Margin = new Thickness(0, 0, 8, 6);
             b.HorizontalAlignment = HorizontalAlignment.Left;

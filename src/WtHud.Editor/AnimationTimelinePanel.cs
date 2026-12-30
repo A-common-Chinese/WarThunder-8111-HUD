@@ -59,6 +59,7 @@ internal sealed class AnimationTimelinePanel : UserControl
     private readonly Func<HudAnimationSpec?> _getSpec;
     private readonly Action<HudAnimationSpec> _setSpec;
     private readonly Action _onClose;
+    private readonly string? _footerNote;
     private readonly List<HudAnimationTrack> _tracks;
     private HudAnimationSpec _spec;
     private readonly string? _defaultCondition;
@@ -118,12 +119,13 @@ internal sealed class AnimationTimelinePanel : UserControl
     internal List<HudAnimationTrack> Tracks => _tracks;
 
     public AnimationTimelinePanel(EditorWindow owner, string targetLabel,
-        Func<HudAnimationSpec?> getSpec, Action<HudAnimationSpec> setSpec, Action onClose)
+        Func<HudAnimationSpec?> getSpec, Action<HudAnimationSpec> setSpec, Action onClose, string? footerNote = null)
     {
         _owner = owner;
         _getSpec = getSpec;
         _setSpec = setSpec;
         _onClose = onClose;
+        _footerNote = footerNote;
         Background = Bg;
         Foreground = Text;
         FontFamily = new FontFamily("Microsoft YaHei UI");
@@ -338,7 +340,7 @@ internal sealed class AnimationTimelinePanel : UserControl
         {
             Foreground = Muted, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 2, 12, 0),
-            Text = "拖菱形改时间/数值；双击空白加键；拖标尺移播放头；Ctrl+C/V 复制粘贴键，Ctrl+Z/Y 撤销重做。播放时主预览自动跳帧（预览#N）；想更顺可调低预览分辨率；暂停/拖动取精确帧；保存才落盘。",
+            Text = _footerNote ?? "拖菱形改时间/数值；双击空白加键；拖标尺移播放头；Ctrl+C/V 复制粘贴键，Ctrl+Z/Y 撤销重做。播放时主预览自动跳帧（预览#N）；想更顺可调低预览分辨率；暂停/拖动取精确帧；保存才落盘。",
         });
 
         var root = new DockPanel { Margin = new Thickness(14, 10, 14, 10) };
