@@ -682,9 +682,9 @@ public sealed class HudConfig
     /// <summary>
     /// Overlay render gear: 1.0 = native, 0.75 = balanced, 0.5 = performance, 0.0 = AUTO
     /// (presenter adapts 1.0/0.75/0.5 from real Present latency). The MFD
-    /// "显示 → 显示参数 → HUD 渲染挡位" row is a 4-choice gear switch; default native.
+    /// "显示 → 显示参数 → HUD 渲染挡位" row is a 4-choice gear switch; default AUTO (0.0).
     /// </summary>
-    [JsonPropertyName("overlayRenderScale")] public double OverlayRenderScale { get; set; } = 1.0;
+    [JsonPropertyName("overlayRenderScale")] public double OverlayRenderScale { get; set; } = 0.0;
 
     [JsonPropertyName("configDebug")] public bool ConfigDebug { get; set; }
 

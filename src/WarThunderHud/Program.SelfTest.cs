@@ -8935,9 +8935,9 @@ public static partial class Program
         Check("iasAccel: HudFields maps TelemetrySnapshot.IasAccelMs2",
             HudFields.TryGet("iasAccel", new TelemetrySnapshot { IasAccelMs2 = 2.5 }, out var iv)
             && iv.Kind == HudValueKind.Number && Near(iv.Number, 2.5));
-        // ---- 4K overlay render gear (MFD Enum row; native 1.0 / balanced 0.75 / performance 0.5) ----
+        // ---- 4K overlay render gear (MFD Enum row; auto 0.0 default / native 1.0 / balanced 0.75 / performance 0.5) ----
         var gearCfg = new WtHud.Hud.HudConfig();
-        Check("overlay gear: default is native 1.0", Near(gearCfg.OverlayRenderScale, 1.0));
+        Check("overlay gear: default is AUTO (0.0)", Near(gearCfg.OverlayRenderScale, 0.0));
         var gearRow = WtHud.UI.Mfd.MfdPages.Build().SelectMany(p => p.Items)
             .FirstOrDefault(i => i.LabelKey == "row.overlayScale");
         Check("overlay gear: MFD row is a 4-choice Enum (native/auto/balanced/performance)",

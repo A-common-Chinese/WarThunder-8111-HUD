@@ -5464,7 +5464,7 @@ public static partial class Program
     // notice widget, and when Windows suppresses tray balloons over fullscreen games).
     private static string updateReminderText = "";
     private static long updateReminderUntilTicks;
-    /// <summary>MFD 挡位 → overlay internal scale: 原生 1.0 / 平衡 0.75 / 性能 0.5 (default native).</summary>
+    /// <summary>MFD 挡位 → overlay internal scale: 自动 0.0 (default) / 原生 1.0 / 平衡 0.75 / 性能 0.5.</summary>
     private static float DesiredOverlayScale(HudConfig cfg)
     {
         var env = Environment.GetEnvironmentVariable("WTHUD_OVERLAY_SCALE");

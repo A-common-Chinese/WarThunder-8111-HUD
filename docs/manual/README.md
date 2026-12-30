@@ -91,4 +91,8 @@ python -X utf8 assemble.py             # 加封面/书签/页面标签 -> 使用
 
 ## 2026-12-30 快捷方式改名同步
 
-- 开始菜单/桌面 FlightLog 快捷方式统一改为 `WtHud FlightLog`；同步最终 Word 源与 `docs/manual/out` 两个 DOCX、重新排版胶片 PDF（60 页，SHA-256 `7A0C6BF797C71D085B8AFE6E5D4C3341349FCC850EA0A21076FCB7F272E5F3B5`），并覆盖根目录、`docs/manual/out`、`docs/manual/themed/使用手册-胶片风格.pdf`、桌面与 `wt-hud-test`。
+- 开始菜单/桌面 FlightLog 快捷方式统一改为 `WtHud FlightLog`；同步最终 Word 源与 `docs/manual/out` 两个 DOCX、重新排版胶片 PDF（60 页，SHA-256 `67D7715F6B7EB59EB146C0FB5033C67105B2B8DACE5AB915D85E56B7922AB246`），并覆盖根目录、`docs/manual/out`、`docs/manual/themed/使用手册-胶片风格.pdf`、桌面与 `wt-hud-test`。
+
+## 2026-12-30 默认渲染挡位改为自动
+
+- 默认 `overlayRenderScale` 由 1.0 改为 0.0（AUTO）；手册 P288、显示子页表、实时生效表与帮助 v73 同步「默认自动」；重排 PDF（60 页，SHA-256 `67D7715F6B7EB59EB146C0FB5033C67105B2B8DACE5AB915D85E56B7922AB246`）并同步各处副本。

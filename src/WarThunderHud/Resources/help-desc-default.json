@@ -1,5 +1,5 @@
 {
-  "_version": 72,
+  "_version": 73,
   "L0": {
     "zh": "主菜单：用左右侧键选择模块/页面，CONFIRM 进入；PAGE 翻页；再按 HELP 关闭本手册。",
     "en": "Main menu: choose a module/page with the side keys; CONFIRM enters; PAGE flips pages; press HELP again to close this manual."
@@ -833,8 +833,8 @@
     "en": "Panel scale: a step relative to the automatic size, shrink only (100% is auto = 92% of the work area; anything larger runs off screen). Steps 100/90/80/70/60. The automatic size is recomputed per screen, and this step follows it. To get bigger, use the 4K bezel instead: on a high-DPI screen it fills 1.8x the design width and stays sharp. Takes effect the next time the panel is opened."
   },
   "row.overlayScale": {
-    "zh": "HUD 渲染挡位：原生 1.0× / 自动（按负载）/ 平衡 0.75× / 性能 0.5×；运行中即时生效，默认原生（4K 内部渲染分辨率 3840×2160）。",
-    "en": "HUD render gear: Native 1.0× / Auto (adaptive) / Balanced 0.75× / Performance 0.5×; applies live, default Native (internal 4K resolution 3840×2160)."
+    "zh": "HUD 渲染挡位：自动（按负载，默认）/ 原生 1.0× / 平衡 0.75× / 性能 0.5×；运行中即时生效。自动挡按 Present 延迟在 1.0× / 0.75× / 0.5× 间自适应；4K 原生挡内部渲染分辨率 3840×2160。",
+    "en": "HUD render gear: Auto (adaptive, default) / Native 1.0× / Balanced 0.75× / Performance 0.5×; applies live. Auto adapts between 1.0× / 0.75× / 0.5× from Present latency; Native uses internal 3840×2160 on 4K."
   },
   "row.overspeedIas": {
     "zh": "固定兜底 IAS 阈值（绝对 km/h）。独立安全网：IAS 达到该值即告警；不随该机 VNE 钳制，与预测告警取先触发者。",
