@@ -25,6 +25,14 @@ public sealed partial class EditorWindow
         RequestTimelinePreviewAsync();
     }
 
+    /// <summary>Select which animation state the timeline preview should show ("@default" or state id).</summary>
+    internal void SetTimelinePreviewState(string? stateKey)
+    {
+        _previewAnimationState = stateKey;
+        if (_activeTimeline is null) return;
+        RequestTimelinePreviewAsync();
+    }
+
     private void OpenModuleAnimationTimeline(HudModuleDef module)
     {
         if (_activeTimeline is not null) CloseActiveTimeline(restoreSelection: true);
@@ -79,6 +87,7 @@ public sealed partial class EditorWindow
             PreviewImage.Width = PreviewDefaultWidth;
             PreviewImage.Height = PreviewDefaultHeight;
             _previewAnimationTime = null;
+            _previewAnimationState = null;
             RefreshPreview(useUnsaved: _dirty);
             var moduleId = _timelineReturnModuleId;
             _timelineReturnModuleId = null;

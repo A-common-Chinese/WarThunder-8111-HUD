@@ -353,7 +353,7 @@ public sealed partial class EditorWindow
     private sealed record PreviewJob(
         string Exe, string Png, string? TempDataDir, string DataDir,
         int Width, int Height, string Scenario, string FixtureKey,
-        double? AnimTime, bool UseUnsaved, string SizeText, string ScenarioLabel);
+        double? AnimTime, string? AnimState, bool UseUnsaved, string SizeText, string ScenarioLabel);
 
     private readonly record struct PreviewOutcome(bool Ok, bool TimedOut, string Error);
     private readonly record struct PreviewRequest(double? AnimTime, bool UseUnsaved);
@@ -361,6 +361,8 @@ public sealed partial class EditorWindow
     private int _previewGeneration;
     private bool _timelinePreviewBusy;
     private PreviewRequest? _timelinePreviewPending;
+    /// <summary>Timeline state preview override ("@default" or a state id); null outside the timeline.</summary>
+    private string? _previewAnimationState;
 
     /// <summary>UI-thread preparation of a preview job (snapshotting unsaved data to a temp dir).</summary>
     private PreviewJob? BuildPreviewJob(bool useUnsaved, double? animTime, bool showPlaceholder)
@@ -445,7 +447,7 @@ public sealed partial class EditorWindow
             var fixtureKey = (PreviewFixtureBox?.SelectedValue as string) ?? "full";
             var scenarioLabel = (PreviewScenarioBox?.SelectedItem as PreviewOption)?.Label ?? "默认";
             return new PreviewJob(exe, png, tempDataDir, previewDataDir, width, height,
-                scenario, fixtureKey, animTime, useUnsaved, sizeText, scenarioLabel);
+                scenario, fixtureKey, animTime, _previewAnimationState, useUnsaved, sizeText, scenarioLabel);
         }
         catch (Exception ex)
         {
@@ -482,6 +484,9 @@ public sealed partial class EditorWindow
             if (job.AnimTime is { } previewAnimTime)
                 psi.Environment["WT_PREVIEW_ANIM_TIME"] =
                     previewAnimTime.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+            psi.Environment.Remove("WT_PREVIEW_ANIM_STATE");
+            if (!string.IsNullOrWhiteSpace(job.AnimState))
+                psi.Environment["WT_PREVIEW_ANIM_STATE"] = job.AnimState;
             using var process = Process.Start(psi);
             if (process is null) return new PreviewOutcome(false, false, "无法启动 WtHud.exe");
             var stdout = process.StandardOutput.ReadToEnd();

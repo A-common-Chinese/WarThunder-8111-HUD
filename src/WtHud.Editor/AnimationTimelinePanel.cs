@@ -1,4 +1,4 @@
-﻿// SPDX-License-Identifier: AGPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 A-common-Chinese
 // This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
 
@@ -60,7 +60,17 @@ internal sealed class AnimationTimelinePanel : UserControl
     private readonly Action<HudAnimationSpec> _setSpec;
     private readonly Action _onClose;
     private readonly List<HudAnimationTrack> _tracks;
-    private readonly HudAnimationSpec _spec;
+    private HudAnimationSpec _spec;
+    private readonly string? _defaultCondition;
+    private readonly List<HudAnimationSpec> _clipByState; // [0] = default clip, [i+1] = custom state i
+    private readonly List<string> _stateIds;
+    private readonly List<string> _stateNames;
+    private readonly List<string> _stateConditions;
+    private int _currentState;
+    private ComboBox _stateBox = null!;
+    private TextBox _stateNameBox = null!;
+    private TextBox _conditionBox = null!;
+    private TextBlock _conditionCaption = null!;
     private readonly DispatcherTimer _previewTimer;
     private readonly DispatcherTimer _playTimer;
     private readonly TimelineCanvas _canvas;
@@ -112,27 +122,31 @@ internal sealed class AnimationTimelinePanel : UserControl
 
         _tracks = Channels.Select(c => new HudAnimationTrack { Channel = c.Channel }).ToList();
         var existing = _getSpec();
-        var clip = HudAnimationClip.FromSpec(existing);
-        foreach (var track in clip.Tracks)
+        _defaultCondition = existing?.Condition;
+        _clipByState = new List<HudAnimationSpec> { ClipForEditor(existing, includeTrigger: true) };
+        _stateIds = new List<string>();
+        _stateNames = new List<string>();
+        _stateConditions = new List<string>();
+        if (existing?.States is { Count: > 0 } states)
+        {
+            foreach (var state in states)
+            {
+                _clipByState.Add(ClipForEditor(state.Animation, includeTrigger: false));
+                int n = _clipByState.Count - 1;
+                _stateIds.Add(string.IsNullOrWhiteSpace(state.Id) ? "state" + n : state.Id.Trim());
+                _stateNames.Add(string.IsNullOrWhiteSpace(state.Name) ? "状态 " + n : state.Name!.Trim());
+                _stateConditions.Add(state.Condition ?? "");
+            }
+        }
+        _currentState = 0;
+        _spec = _clipByState[0];
+        foreach (var track in _spec.Tracks ?? new List<HudAnimationTrack>())
         {
             var idx = ChannelIndex(track.Channel);
             if (idx < 0) continue;
-            _tracks[idx].Keys = track.Keys.Select(k => new HudAnimationKey
-            {
-                Time = k.Time, Value = k.Value, Easing = k.Easing,
-            }).ToList();
+            _tracks[idx].Keys = CloneKeys(track.Keys);
         }
-        _loop = clip.Loop;
-        _spec = new HudAnimationSpec
-        {
-            Condition = existing?.Condition,
-            Loop = _loop,
-            Gate = existing?.Gate,
-            Freeze = existing?.Freeze,
-            SpeedExpression = existing?.SpeedExpression,
-            Mode = "none",
-            Keyframes = new List<HudKeyframe>(),
-        };
+        _loop = _spec.Loop == "once" ? "once" : "loop";
         _duration = MaxKeyTime();
         _viewDuration = CalcViewDuration();
 
@@ -186,6 +200,39 @@ internal sealed class AnimationTimelinePanel : UserControl
             FontFamily = new FontFamily("Consolas"), FontSize = 12.5,
         };
         top.Children.Add(_timeLabel);
+
+        // ---- state row: default trigger + conditional states ----
+        var stateRow = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 5) };
+        stateRow.Children.Add(Caption("状态"));
+        _stateBox = MakeCombo(142);
+        _stateBox.SelectionChanged += (_, _) =>
+        {
+            if (_suppress || _stateBox.SelectedIndex < 0) return;
+            SwitchState(_stateBox.SelectedIndex);
+        };
+        stateRow.Children.Add(_stateBox);
+        stateRow.Children.Add(MakeButton("＋状态", (_, _) => AddState()));
+        stateRow.Children.Add(MakeButton("－状态", (_, _) => DeleteState()));
+        stateRow.Children.Add(Caption("名称"));
+        _stateNameBox = MakeBox(82);
+        _stateNameBox.LostFocus += (_, _) => OnStateMetaChanged();
+        _stateNameBox.KeyDown += (_, e) => { if (e.Key == Key.Enter) { OnStateMetaChanged(); e.Handled = true; } };
+        stateRow.Children.Add(_stateNameBox);
+        _conditionCaption = Caption("触发");
+        stateRow.Children.Add(_conditionCaption);
+        _conditionBox = MakeBox(232);
+        _conditionBox.ToolTip = "默认状态＝触发表达式：false 时静止，上升沿从头播一次或循环；自定义状态＝状态条件：为 true 时激活（按列表顺序优先），进入状态时从头开始。例：alert_terrain_impact / alarm";
+        _conditionBox.LostFocus += (_, _) => OnStateMetaChanged();
+        _conditionBox.KeyDown += (_, e) => { if (e.Key == Key.Enter) { OnStateMetaChanged(); e.Handled = true; } };
+        stateRow.Children.Add(_conditionBox);
+        stateRow.Children.Add(MakeButton("应用", (_, _) => OnStateMetaChanged()));
+        _stateNameBox.Text = "默认";
+        _stateNameBox.IsEnabled = false;
+        _conditionBox.Text = _spec.Trigger ?? "";
+        RebuildStateChoices();
+        _suppress = true;
+        _stateBox.SelectedIndex = 0;
+        _suppress = false;
 
         // ---- canvas ----
         _canvas = new TimelineCanvas(this) { Height = 170, Margin = new Thickness(0, 0, 0, 3) };
@@ -273,10 +320,12 @@ internal sealed class AnimationTimelinePanel : UserControl
 
         var root = new DockPanel { Margin = new Thickness(14, 10, 14, 10) };
         DockPanel.SetDock(top, Dock.Top);
+        DockPanel.SetDock(stateRow, Dock.Top);
         DockPanel.SetDock(keyRow, Dock.Top);
         DockPanel.SetDock(exprRow, Dock.Top);
         DockPanel.SetDock(footer, Dock.Bottom);
         root.Children.Add(top);
+        root.Children.Add(stateRow);
         root.Children.Add(keyRow);
         root.Children.Add(exprRow);
         root.Children.Add(footer);
@@ -288,6 +337,7 @@ internal sealed class AnimationTimelinePanel : UserControl
             _canvas.Focus();
             UpdateTimeLabel();
             UpdateSelectionFields();
+            _owner.SetTimelinePreviewState(PreviewStateKey);
             _owner.SetTimelinePreviewTime(_playhead);
         };
         Unloaded += (_, _) => Shutdown();
@@ -581,15 +631,198 @@ internal sealed class AnimationTimelinePanel : UserControl
     private void OnExpressionsChanged()
     {
         if (_suppress) return;
-        _spec.Gate = NullIfBlank(_gateBox.Text);
-        _spec.Freeze = NullIfBlank(_freezeBox.Text);
-        _spec.SpeedExpression = NullIfBlank(_speedBox.Text);
-        _changed = true;
         ApplyToOwner();
         RequestPreview();
     }
 
     private static string? NullIfBlank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+    private string PreviewStateKey => _currentState == 0 ? "@default" : _stateIds[_currentState - 1];
+
+    private static List<HudAnimationKey> CloneKeys(IEnumerable<HudAnimationKey> keys) =>
+        keys.Select(k => new HudAnimationKey { Time = k.Time, Value = k.Value, Easing = k.Easing }).ToList();
+
+    private static List<HudAnimationTrack> CloneTracks(IEnumerable<HudAnimationTrack>? tracks) =>
+        (tracks ?? Enumerable.Empty<HudAnimationTrack>()).Select(t => new HudAnimationTrack
+        {
+            Channel = t.Channel,
+            Keys = CloneKeys(t.Keys),
+        }).ToList();
+
+    /// <summary>Normalize any stored/legacy clip into the editor's tracks + control fields.</summary>
+    private static HudAnimationSpec ClipForEditor(HudAnimationSpec? src, bool includeTrigger)
+    {
+        var clip = HudAnimationClip.FromSpec(src);
+        return new HudAnimationSpec
+        {
+            Mode = "none",
+            Keyframes = new List<HudKeyframe>(),
+            Condition = src?.Condition,
+            Tracks = CloneTracks(clip.Tracks),
+            Loop = clip.Loop,
+            Gate = clip.Gate,
+            Freeze = clip.Freeze,
+            SpeedExpression = clip.SpeedExpression,
+            Trigger = includeTrigger ? src?.Trigger : null,
+        };
+    }
+
+    private static HudAnimationSpec CloneClipForModel(HudAnimationSpec src) => new()
+    {
+        Mode = "none",
+        Keyframes = new List<HudKeyframe>(),
+        Condition = src.Condition,
+        Tracks = CloneTracks(src.Tracks),
+        Loop = src.Loop,
+        Gate = src.Gate,
+        Freeze = src.Freeze,
+        SpeedExpression = src.SpeedExpression,
+    };
+
+    /// <summary>Persist the controls of the state currently shown in the timeline into its clip slot.</summary>
+    private void StoreCurrentClipFromEditor()
+    {
+        if (_clipByState.Count == 0) return;
+        _spec.Tracks = _tracks
+            .Where(t => t.Keys.Count > 0)
+            .Select(t => new HudAnimationTrack { Channel = t.Channel, Keys = CloneKeys(t.Keys) })
+            .ToList();
+        _spec.Loop = _loop;
+        _spec.Gate = NullIfBlank(_gateBox.Text);
+        _spec.Freeze = NullIfBlank(_freezeBox.Text);
+        _spec.SpeedExpression = NullIfBlank(_speedBox.Text);
+        _spec.Mode = "none";
+        _spec.Keyframes.Clear();
+        if (_currentState == 0)
+        {
+            // Default clip: _conditionBox is the edge trigger expression.
+            _spec.Trigger = NullIfBlank(_conditionBox.Text);
+        }
+        else
+        {
+            _stateConditions[_currentState - 1] = (_conditionBox.Text ?? "").Trim();
+            _stateNames[_currentState - 1] = string.IsNullOrWhiteSpace(_stateNameBox.Text)
+                ? "状态 " + _currentState : _stateNameBox.Text.Trim();
+        }
+    }
+
+    private void LoadControlsFromCurrentClip()
+    {
+        _suppress = true;
+        try
+        {
+            foreach (var t in _tracks) t.Keys.Clear();
+            foreach (var track in _spec.Tracks ?? new List<HudAnimationTrack>())
+            {
+                var idx = ChannelIndex(track.Channel);
+                if (idx >= 0) _tracks[idx].Keys = CloneKeys(track.Keys);
+            }
+            _loop = _spec.Loop == "once" ? "once" : "loop";
+            _loopBox.SelectedIndex = _loop == "once" ? 1 : 0;
+            _gateBox.Text = _spec.Gate ?? "";
+            _freezeBox.Text = _spec.Freeze ?? "";
+            _speedBox.Text = _spec.SpeedExpression ?? "";
+            _duration = MaxKeyTime();
+            _viewDuration = CalcViewDuration();
+            _playhead = 0;
+            _selectedTrack = -1;
+            _selectedKey = -1;
+            _previewFrames = 0;
+            _stateBox.SelectedIndex = _currentState;
+            _stateNameBox.IsEnabled = _currentState != 0;
+            _stateNameBox.Text = _currentState == 0 ? "默认" : _stateNames[_currentState - 1];
+            _conditionCaption.Text = _currentState == 0 ? "触发" : "条件";
+            _conditionBox.Text = _currentState == 0 ? (_spec.Trigger ?? "") : _stateConditions[_currentState - 1];
+        }
+        finally { _suppress = false; }
+        UpdateTimeLabel();
+        UpdateSelectionFields();
+        _canvas.InvalidateVisual();
+    }
+
+    private void RebuildStateChoices()
+    {
+        var labels = new List<string> { "默认（未命中状态时）" };
+        for (var i = 0; i < _stateNames.Count; i++) labels.Add(_stateNames[i] + "（条件优先）");
+        _suppress = true;
+        try
+        {
+            _stateBox.ItemsSource = labels;
+            _stateBox.SelectedIndex = _currentState;
+        }
+        finally { _suppress = false; }
+    }
+
+    private void SwitchState(int index)
+    {
+        if (index == _currentState || index < 0 || index >= _clipByState.Count) return;
+        StopPlayback();
+        StoreCurrentClipFromEditor();
+        _currentState = index;
+        _spec = _clipByState[index];
+        RebuildStateChoices();
+        LoadControlsFromCurrentClip();
+        ApplyToOwner();
+        _owner.SetTimelinePreviewState(PreviewStateKey);
+        _owner.SetTimelinePreviewTime(_playhead);
+    }
+
+    private void AddState()
+    {
+        StopPlayback();
+        StoreCurrentClipFromEditor();
+        int n = _stateIds.Count + 1;
+        string id;
+        do { id = "state" + n; n++; } while (_stateIds.Contains(id, StringComparer.OrdinalIgnoreCase));
+        _stateIds.Add(id);
+        _stateNames.Add("状态 " + _stateIds.Count);
+        _stateConditions.Add("");
+        _clipByState.Add(new HudAnimationSpec { Mode = "none", Keyframes = new List<HudKeyframe>(), Loop = "loop", Tracks = new List<HudAnimationTrack>() });
+        _currentState = _clipByState.Count - 1;
+        _spec = _clipByState[_currentState];
+        RebuildStateChoices();
+        LoadControlsFromCurrentClip();
+        ApplyToOwner();
+        _owner.SetTimelinePreviewState(PreviewStateKey);
+        _owner.SetTimelinePreviewTime(_playhead);
+    }
+
+    private void DeleteState()
+    {
+        if (_currentState == 0) return;
+        StopPlayback();
+        StoreCurrentClipFromEditor();
+        int idx = _currentState - 1;
+        _stateIds.RemoveAt(idx);
+        _stateNames.RemoveAt(idx);
+        _stateConditions.RemoveAt(idx);
+        _clipByState.RemoveAt(_currentState);
+        _currentState = 0;
+        _spec = _clipByState[0];
+        RebuildStateChoices();
+        LoadControlsFromCurrentClip();
+        ApplyToOwner();
+        _owner.SetTimelinePreviewState(PreviewStateKey);
+        _owner.SetTimelinePreviewTime(_playhead);
+    }
+
+    private void OnStateMetaChanged()
+    {
+        if (_suppress) return;
+        if (_currentState == 0)
+        {
+            _spec.Trigger = NullIfBlank(_conditionBox.Text);
+        }
+        else
+        {
+            _stateConditions[_currentState - 1] = (_conditionBox.Text ?? "").Trim();
+            _stateNames[_currentState - 1] = string.IsNullOrWhiteSpace(_stateNameBox.Text)
+                ? "状态 " + _currentState : _stateNameBox.Text.Trim();
+            RebuildStateChoices();
+        }
+        ApplyToOwner();
+        RequestPreview();
+    }
 
     private void UpdateSelectionFields()
     {
@@ -635,20 +868,36 @@ internal sealed class AnimationTimelinePanel : UserControl
 
     private void ApplyToOwner()
     {
-        _spec.Tracks = _tracks
-            .Where(t => t.Keys.Count > 0)
-            .Select(t => new HudAnimationTrack
+        StoreCurrentClipFromEditor();
+        var defaultClip = _clipByState[0];
+        var root = new HudAnimationSpec
+        {
+            Mode = "none",
+            Keyframes = new List<HudKeyframe>(),
+            Condition = _defaultCondition,
+            Tracks = CloneTracks(defaultClip.Tracks),
+            Loop = defaultClip.Loop,
+            Gate = defaultClip.Gate,
+            Freeze = defaultClip.Freeze,
+            SpeedExpression = defaultClip.SpeedExpression,
+            Trigger = defaultClip.Trigger,
+        };
+        if (_clipByState.Count > 1)
+        {
+            root.States = new List<HudAnimationState>();
+            for (var i = 1; i < _clipByState.Count; i++)
             {
-                Channel = t.Channel,
-                Keys = t.Keys.Select(k => new HudAnimationKey { Time = k.Time, Value = k.Value, Easing = k.Easing }).ToList(),
-            }).ToList();
-        _spec.Loop = _loop;
-        _spec.Gate = NullIfBlank(_spec.Gate);
-        _spec.Freeze = NullIfBlank(_spec.Freeze);
-        _spec.SpeedExpression = NullIfBlank(_spec.SpeedExpression);
-        _spec.Mode = "none";
-        _spec.Keyframes.Clear();
-        _setSpec(_spec);
+                root.States.Add(new HudAnimationState
+                {
+                    Id = _stateIds[i - 1],
+                    Name = _stateNames[i - 1],
+                    Condition = _stateConditions[i - 1],
+                    Animation = CloneClipForModel(_clipByState[i]),
+                });
+            }
+        }
+        _changed = true;
+        _setSpec(root);
     }
 
     private void OnPresetPicked()

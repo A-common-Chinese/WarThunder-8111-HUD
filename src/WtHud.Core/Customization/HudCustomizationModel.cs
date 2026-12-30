@@ -254,6 +254,17 @@ public sealed class HudAnimationSpec
     [JsonPropertyName("freeze")] public string? Freeze { get; set; }
     /// <summary>Expression: playback speed. For new clips a multiplier (default 1); legacy data speed expressions use Hz via migration.</summary>
     [JsonPropertyName("speedExpression")] public string? SpeedExpression { get; set; }
+    /// <summary>
+    /// Edge trigger for the default clip: on false→true the clip restarts from local time 0;
+    /// while false the static base is shown. Empty = always playing (old behavior).
+    /// </summary>
+    [JsonPropertyName("trigger")] public string? Trigger { get; set; }
+    /// <summary>
+    /// Ordered conditional animation states (first matching state wins; default clip applies when none match).
+    /// State activation is edge-like: entering a state resets its local animation clock to 0.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonPropertyName("states")] public List<HudAnimationState>? States { get; set; }
 
     /// <summary>
     /// Called by the retained legacy animation controls (mode / speed / min / max / keyframe grid)
@@ -267,9 +278,21 @@ public sealed class HudAnimationSpec
         Gate = null;
         Freeze = null;
         SpeedExpression = null;
+        Trigger = null;
+        States = null;
     }
 
     public override string ToString() => $"{Mode} · {Speed:0.##}";
+}
+
+/// <summary>One named conditional animation state (multi-state switching).</summary>
+public sealed class HudAnimationState
+{
+    [JsonPropertyName("id")] public string Id { get; set; } = "";
+    [JsonPropertyName("name")] public string? Name { get; set; }
+    /// <summary>Expression: this state is active while it evaluates true (states checked in list order).</summary>
+    [JsonPropertyName("condition")] public string Condition { get; set; } = "";
+    [JsonPropertyName("animation")] public HudAnimationSpec Animation { get; set; } = new();
 }
 
 

@@ -4907,6 +4907,132 @@ public static partial class Program
             && NearAnim(HudAnimate.EvaluateUnit(inlineUnit!, AnimCtx(0.5), out _).Opacity, 0)
             && NearAnim(HudAnimate.EvaluateUnit(inlineUnit!, AnimCtx(1.0), out _).Opacity, 1));
 
+        // ---- v1.0.3 trigger (edge one-shot) + multi-state switching ----
+        HudPresentationContext StateCtx(double wall, Dictionary<string, HudValue> vars,
+            string? forcedState = null, double? previewTime = null) => new()
+        {
+            WidthPx = 1000, HeightPx = 600, PxPerDeg = 10,
+            AnimationWallTimeSeconds = previewTime is null ? wall : null,
+            AnimationTimeSeconds = previewTime,
+            PreviewAnimationState = forcedState,
+            AnimationScopeKey = "selftest.states",
+            Eval = new HudEvalContext { Snapshot = new TelemetrySnapshot { Valid = true }, Variables = vars },
+        };
+        HudUnit MakeStateUnit(string id, string key, HudAnimationSpec spec) => new()
+        {
+            Id = id, AnimationKey = key, Source = "selftest.anim", Primitive = HudUnitPrimitive.Text, Text = "ST", Animation = spec,
+        };
+        HudAnimate.ResetAnimationPlayback("selftest.states");
+        var trigVars = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase) { ["go"] = HudValue.FromBool(false) };
+        var triggerUnit = MakeStateUnit("trig.unit", "module:trig", new HudAnimationSpec
+        {
+            Trigger = "go", Loop = "once",
+            Tracks = new List<HudAnimationTrack>
+            {
+                new() { Channel = "opacity", Keys =
+                {
+                    new() { Time = 0, Value = 0, Easing = "linear" },
+                    new() { Time = 1, Value = 0.8, Easing = "linear" },
+                } },
+            },
+        });
+        var trigIdle = HudAnimate.EvaluateUnit(triggerUnit, StateCtx(10.0, trigVars), out _);
+        trigVars["go"] = HudValue.FromBool(true);
+        var trigStart = HudAnimate.EvaluateUnit(triggerUnit, StateCtx(10.0, trigVars), out _);
+        var trigQuarter = HudAnimate.EvaluateUnit(triggerUnit, StateCtx(10.25, trigVars), out _);
+        var trigHeld = HudAnimate.EvaluateUnit(triggerUnit, StateCtx(11.5, trigVars), out _);
+        trigVars["go"] = HudValue.FromBool(false);
+        var trigReleased = HudAnimate.EvaluateUnit(triggerUnit, StateCtx(12.0, trigVars), out _);
+        trigVars["go"] = HudValue.FromBool(true);
+        var trigAgain = HudAnimate.EvaluateUnit(triggerUnit, StateCtx(13.0, trigVars), out _);
+        Check("animation trigger v1: rising edge restarts once-clip from 0, holds last, release->base, next edge restarts",
+            NearAnim(trigIdle.Opacity, 1) && NearAnim(trigStart.Opacity, 0) && NearAnim(trigQuarter.Opacity, 0.2)
+            && NearAnim(trigHeld.Opacity, 0.8) && NearAnim(trigReleased.Opacity, 1) && NearAnim(trigAgain.Opacity, 0));
+        // Units inheriting the same module default share the trigger clock.
+        var sharedOther = MakeStateUnit("trig.other", "module:trig", triggerUnit.Animation!);
+        trigVars["go"] = HudValue.FromBool(true);
+        var sharedAfter = HudAnimate.EvaluateUnit(sharedOther, StateCtx(13.1, trigVars), out _);
+        Check("animation trigger v1: shared module AnimationKey keeps multiple units in sync",
+            NearAnim(sharedAfter.Opacity, 0.08));
+
+        HudAnimate.ResetAnimationPlayback("selftest.states");
+        var stateVars = new Dictionary<string, HudValue>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["alarm"] = HudValue.FromBool(false), ["calm"] = HudValue.FromBool(false),
+        };
+        var stateUnit = MakeStateUnit("state.unit", "module:states", new HudAnimationSpec
+        {
+            Loop = "loop",
+            Tracks = new List<HudAnimationTrack>
+            {
+                new() { Channel = "opacity", Keys = { new() { Time = 0, Value = 1 }, new() { Time = 1, Value = 1 } } },
+            },
+            States = new List<HudAnimationState>
+            {
+                new()
+                {
+                    Id = "alarm", Name = "告警", Condition = "alarm",
+                    Animation = new HudAnimationSpec
+                    {
+                        Loop = "once",
+                        Tracks = new List<HudAnimationTrack>
+                        {
+                            new() { Channel = "opacity", Keys =
+                            {
+                                new() { Time = 0, Value = 0.2, Easing = "linear" },
+                                new() { Time = 1, Value = 0.6, Easing = "linear" },
+                            } },
+                        },
+                    },
+                },
+                new()
+                {
+                    Id = "calm", Name = "巡航", Condition = "calm",
+                    Animation = new HudAnimationSpec
+                    {
+                        Loop = "loop",
+                        Tracks = new List<HudAnimationTrack>
+                        {
+                            new() { Channel = "opacity", Keys =
+                            {
+                                new() { Time = 0, Value = 0.3, Easing = "linear" },
+                                new() { Time = 0.5, Value = 0.7, Easing = "linear" },
+                                new() { Time = 1, Value = 0.3, Easing = "linear" },
+                            } },
+                        },
+                    },
+                },
+            },
+        });
+        var stDefault = HudAnimate.EvaluateUnit(stateUnit, StateCtx(20.0, stateVars), out _);
+        stateVars["alarm"] = HudValue.FromBool(true);
+        var stEnter = HudAnimate.EvaluateUnit(stateUnit, StateCtx(20.0, stateVars), out _);
+        var stMid = HudAnimate.EvaluateUnit(stateUnit, StateCtx(20.5, stateVars), out _);
+        var stEnd = HudAnimate.EvaluateUnit(stateUnit, StateCtx(22.0, stateVars), out _);
+        stateVars["calm"] = HudValue.FromBool(true);
+        var stPriority = HudAnimate.EvaluateUnit(stateUnit, StateCtx(22.5, stateVars), out _);
+        stateVars["alarm"] = HudValue.FromBool(false);
+        var stCalmEnter = HudAnimate.EvaluateUnit(stateUnit, StateCtx(23.0, stateVars), out _);
+        var stCalmHalf = HudAnimate.EvaluateUnit(stateUnit, StateCtx(23.5, stateVars), out _);
+        stateVars["alarm"] = HudValue.FromBool(true);
+        var stRetrigger = HudAnimate.EvaluateUnit(stateUnit, StateCtx(24.0, stateVars), out _);
+        stateVars["alarm"] = HudValue.FromBool(false);
+        stateVars["calm"] = HudValue.FromBool(false);
+        var stBackDefault = HudAnimate.EvaluateUnit(stateUnit, StateCtx(24.5, stateVars), out _);
+        Check("animation states v1: first matching state wins; enter resets local clock; once holds; switching resets; none -> default",
+            NearAnim(stDefault.Opacity, 1) && NearAnim(stEnter.Opacity, 0.2) && NearAnim(stMid.Opacity, 0.4)
+            && NearAnim(stEnd.Opacity, 0.6) && NearAnim(stPriority.Opacity, 0.6)
+            && NearAnim(stCalmEnter.Opacity, 0.3) && NearAnim(stCalmHalf.Opacity, 0.7)
+            && NearAnim(stRetrigger.Opacity, 0.2) && NearAnim(stBackDefault.Opacity, 1));
+
+        // Timeline preview: forced state at playhead; trigger is ignored while scrubbing (playhead = local time).
+        var previewAlarm = HudAnimate.EvaluateUnit(stateUnit, StateCtx(0, stateVars, forcedState: "alarm", previewTime: 0.5), out _);
+        var previewDefault = HudAnimate.EvaluateUnit(stateUnit, StateCtx(0, stateVars, forcedState: "@default", previewTime: 0.5), out _);
+        var previewTrigger = HudAnimate.EvaluateUnit(triggerUnit, StateCtx(0, trigVars, forcedState: "@default", previewTime: 0.25), out _);
+        Check("animation states v1: timeline preview forces selected state / default at playhead local time",
+            NearAnim(previewAlarm.Opacity, 0.4) && NearAnim(previewDefault.Opacity, 1) && NearAnim(previewTrigger.Opacity, 0.2));
+        HudAnimate.ResetAnimationPlayback("selftest.states");
+
         var lowRadarUnits = new List<HudUnit>();
         new EngineTapeFeature
         {

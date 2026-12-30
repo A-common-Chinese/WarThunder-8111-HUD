@@ -102,6 +102,8 @@ internal static class HudProjectRenderer
               AnimationTimeSeconds = double.TryParse(Environment.GetEnvironmentVariable("WT_PREVIEW_ANIM_TIME"),
                   System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var previewAnimTime)
                   ? previewAnimTime : null,
+              PreviewAnimationState = Environment.GetEnvironmentVariable("WT_PREVIEW_ANIM_STATE"),
+              AnimationScopeKey = WtHud.AppPaths.DataDirectory,
           };
 
         Mark("context");
@@ -144,7 +146,10 @@ internal static class HudProjectRenderer
                 if (module.Animation is { } featureAnimation)
                     for (var i = firstFeatureUnit; i < units.Count; i++)
                         if (!HudAnimate.HasAnimationSource(units[i]))
+                        {
                             units[i].Animation = featureAnimation;
+                            units[i].AnimationKey = "module:" + PlacementKey(placement);
+                        }
             }
             else
             {
@@ -517,6 +522,9 @@ internal static class HudProjectRenderer
         return w;
     }
 
+    private static string PlacementKey(HudPlacementDef placement) =>
+        string.IsNullOrWhiteSpace(placement.Id) ? placement.Module : placement.Id;
+
     private static bool ModuleVisible(HudModuleDefinition module, HudEvalContext? eval)
     {
         if (module.Visibility is null) return true;
@@ -571,7 +579,16 @@ internal static class HudProjectRenderer
         // v1.0.3: module animation is an inherited default clip for units without their own animation
         // source. The unified evaluator consumes the clip directly; there is no legacy data copy path.
         if (module.Animation is { } inheritedAnimation && !HudAnimate.HasAnimationSource(unit))
+        {
             unit.Animation = inheritedAnimation;
+            unit.AnimationKey = "module:" + PlacementKey(placement);
+        }
+        else if (HudAnimate.HasAnimationSource(unit))
+        {
+            // Element overrides / HUD units get their own playback state; units inheriting a module
+            // default share one key so multi-unit trigger/state animations stay in sync.
+            unit.AnimationKey = "unit:" + PlacementKey(placement) + "/" + unit.Id;
+        }
         // Pixel-valued unit data must follow the screen resolution; degree-valued data is
         // already multiplied by PxPerDeg in the presentation layer.
         MultiplyData(data, "lineWidth", lineScale);

@@ -69,9 +69,14 @@ public static class HudLayoutValidator
         return errors;
     }
 
-    private static void ValidateAnimation(HudAnimationSpec? animation, string owner, List<string> errors)
+    private static void ValidateAnimation(HudAnimationSpec? animation, string owner, List<string> errors, int depth = 0)
     {
         if (animation is null) return;
+        if (depth > 2)
+        {
+            errors.Add($"{owner}: 动画状态嵌套过深");
+            return;
+        }
         if (!AnimationModes.Contains(animation.Mode))
             errors.Add($"{owner}: 未知动画模式 {animation.Mode}");
         if (!double.IsFinite(animation.Speed) || animation.Speed <= 0)
@@ -82,6 +87,21 @@ public static class HudLayoutValidator
             errors.Add($"{owner}: 动画最亮必须在 0..1");
         if (!string.IsNullOrWhiteSpace(animation.Loop) && !Loops.Contains(animation.Loop))
             errors.Add($"{owner}: 未知循环方式 {animation.Loop}（应为 loop / once）");
+        if (animation.States is { Count: > 0 } states)
+        {
+            var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (var si = 0; si < states.Count; si++)
+            {
+                var st = states[si];
+                if (string.IsNullOrWhiteSpace(st.Id)) errors.Add($"{owner}: 状态 {si} Id 为空");
+                else if (!ids.Add(st.Id)) errors.Add($"{owner}: 状态 Id 重复 {st.Id}");
+                if (string.IsNullOrWhiteSpace(st.Condition))
+                    errors.Add($"{owner}: 状态 {st.Id} 条件为空（不会激活；请填条件表达式）");
+                if (st.Animation.States is { Count: > 0 })
+                    errors.Add($"{owner}: 状态 {st.Id} 不能再嵌套状态");
+                ValidateAnimation(st.Animation, $"{owner}.状态[{st.Id}]", errors, depth + 1);
+            }
+        }
         if (animation.Tracks is { Count: > 0 })
         {
             foreach (var track in animation.Tracks)

@@ -24,6 +24,8 @@ public sealed class HudUnit
     public string AnimationId { get; set; } = "";
     /// <summary>v1.0.3 unified inline animation clip (own clip or inherited module clip). Wins over AnimationId/legacy data.</summary>
     public HudAnimationSpec? Animation { get; set; }
+    /// <summary>Stable playback-state key: module default units share one key; own element/unit clips get their own.</summary>
+    public string AnimationKey { get; set; } = "";
     public bool Visible { get; set; } = true;
     public HudColor? Color { get; set; }
     public Dictionary<string, HudValue> Data { get; init; } = new(StringComparer.OrdinalIgnoreCase);

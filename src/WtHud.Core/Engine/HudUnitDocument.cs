@@ -93,6 +93,7 @@ public sealed class HudUnitDocument
                          ("animation.gate", anim.Gate), ("animation.freeze", anim.Freeze),
                          ("animation.speedExpression", anim.SpeedExpression),
                          ("animation.condition", anim.Condition),
+                         ("animation.trigger", anim.Trigger),
                      })
             {
                 if (string.IsNullOrWhiteSpace(expression)) continue;
@@ -121,6 +122,25 @@ public sealed class HudUnitDocument
                 && !anim.Loop.Equals("loop", StringComparison.OrdinalIgnoreCase)
                 && !anim.Loop.Equals("once", StringComparison.OrdinalIgnoreCase))
                 errors.Add(unit.Id + ": unknown animation loop " + anim.Loop);
+            if (anim.States is { Count: > 0 } states)
+            {
+                var stateIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var state in states)
+                {
+                    if (string.IsNullOrWhiteSpace(state.Id) || !stateIds.Add(state.Id))
+                        errors.Add(unit.Id + ": duplicate/empty animation state id " + state.Id);
+                    if (string.IsNullOrWhiteSpace(state.Condition))
+                        errors.Add(unit.Id + ": animation state " + state.Id + " has empty condition");
+                    else
+                    {
+                        try { HudExpression.CompileCached(state.Condition, extraFields); }
+                        catch (HudExpressionException ex) { errors.Add(unit.Id + ".state[" + state.Id + "]: " + ex.Message); }
+                    }
+                    if (state.Animation.Gate is { Length: > 0 } g)
+                        try { HudExpression.CompileCached(g, extraFields); }
+                        catch (HudExpressionException ex) { errors.Add(unit.Id + ".state[" + state.Id + "].gate: " + ex.Message); }
+                }
+            }
         }
         foreach (var child in unit.Children) ValidateUnit(child, depth + 1, ids, errors, extraFields);
     }

@@ -3,6 +3,7 @@
 // This file is part of War Thunder HUD (8111), licensed under the GNU AGPL v3 or later.
 
 using System.Globalization;
+using System.Collections.Concurrent;
 using WtHud.Customization;
 using WtHud.Hud;
 
@@ -39,19 +40,13 @@ public static class HudAnimate
     /// <summary>Evaluate a unit's effective clip (inline/preset/legacy data) without applying it to prims.</summary>
     public static HudAnimationTransform EvaluateUnit(HudUnit unit, HudPresentationContext context, out bool hidden)
     {
-        hidden = false;
-        var clip = ResolveClip(unit);
-        if (clip is null || clip.IsEmpty) return HudAnimationTransform.Identity;
-        return EvaluateClip(clip, context, out hidden);
+        return EvaluateUnitCore(unit, context, out hidden);
     }
 
     public static void Apply(List<HudPrim> prims, HudUnit unit, HudPresentationContext context)
     {
         if (prims.Count == 0) return;
-        var clip = ResolveClip(unit);
-        if (clip is null || clip.IsEmpty) return;
-
-        var transform = EvaluateClip(clip, context, out var hidden);
+        var transform = EvaluateUnitCore(unit, context, out var hidden);
         if (hidden || transform.Opacity <= 0)
         {
             prims.Clear();
@@ -90,6 +85,143 @@ public static class HudAnimate
         }
     }
 
+    private static HudAnimationTransform EvaluateUnitCore(HudUnit unit, HudPresentationContext context, out bool hidden)
+    {
+        hidden = false;
+        if (unit.Animation is { } inline)
+            return EvaluateStateful(inline, unit, context, out hidden);
+        var clip = ResolveLegacyClip(unit);
+        if (clip is null || clip.IsEmpty) return HudAnimationTransform.Identity;
+        return EvaluateClip(clip, context, out hidden);
+    }
+
+    // ---- v1.0.3 trigger + multi-state playback ------------------------------------------------
+
+    private sealed class PlaybackState
+    {
+        public string Run { get; set; } = "";
+        public double Start { get; set; }
+        public long LastSeenMs { get; set; }
+    }
+
+    private static readonly ConcurrentDictionary<string, PlaybackState> PlaybackStates = new();
+
+    /// <summary>Clear trigger/state playback memory (tests or when reloading animation data).</summary>
+    public static void ResetAnimationPlayback(string? scope = null)
+    {
+        if (scope is null) { PlaybackStates.Clear(); return; }
+        var prefix = scope + "\u0001";
+        foreach (var key in PlaybackStates.Keys)
+            if (key.StartsWith(prefix, StringComparison.Ordinal)) PlaybackStates.TryRemove(key, out _);
+    }
+
+    /// <summary>
+    /// Stateful evaluation for inline/inherited specs that have a default Trigger or conditional States.
+    /// Preview/timeline mode (AnimationTimeSeconds set): playhead time is the local clip time; the state is
+    /// forced by WT_PREVIEW_ANIM_STATE (or chosen by conditions), so scrub/play works deterministically.
+    /// Live mode: wall-clock state machine keyed by the target's AnimationKey (module default units share one
+    /// key). Entering a state / trigger rising edge resets that target's local clock to 0.
+    /// </summary>
+    private static HudAnimationTransform EvaluateStateful(HudAnimationSpec root, HudUnit unit,
+        HudPresentationContext context, out bool hidden)
+    {
+        hidden = false;
+        if (context.AnimationTimeSeconds is { } previewTime)
+        {
+            var chosenPreview = ChoosePreviewClip(root, context);
+            if (chosenPreview is null) return HudAnimationTransform.Identity;
+            var previewClip = HudAnimationClip.FromSpec(chosenPreview);
+            if (previewClip.IsEmpty) return HudAnimationTransform.Identity;
+            return EvaluateClipAt(previewClip, previewTime, context, out hidden);
+        }
+
+        bool hasStates = root.States is { Count: > 0 };
+        bool hasTrigger = !string.IsNullOrWhiteSpace(root.Trigger);
+        double now = context.AnimationWallTimeSeconds ?? Environment.TickCount64 / 1000.0;
+        if (!hasStates && !hasTrigger)
+        {
+            // Existing v1.0.3 inline clips without trigger/states keep the old global-clock behavior.
+            var plain = HudAnimationClip.FromSpec(root);
+            return plain.IsEmpty ? HudAnimationTransform.Identity : EvaluateClipAt(plain, now, context, out hidden);
+        }
+
+        var key = (context.AnimationScopeKey ?? "") + "\u0001"
+                  + (string.IsNullOrWhiteSpace(unit.AnimationKey) ? "unit:" + unit.Id : unit.AnimationKey);
+        var playback = PlaybackStates.GetOrAdd(key, _ => new PlaybackState());
+        playback.LastSeenMs = Environment.TickCount64;
+
+        int stateIndex = SelectState(root, context);
+        HudAnimationSpec? active;
+        string run;
+        if (stateIndex >= 0)
+        {
+            var state = root.States![stateIndex];
+            active = state.Animation;
+            run = "state:" + stateIndex + ":" + (state.Id ?? "");
+        }
+        else
+        {
+            active = root;
+            if (hasTrigger)
+            {
+                if (!EvalBool(root.Trigger!, context, false))
+                {
+                    if (playback.Run == "trigger") playback.Run = "base";
+                    return HudAnimationTransform.Identity;
+                }
+                run = "trigger";
+            }
+            else
+            {
+                run = "default";
+            }
+        }
+
+        if (!string.Equals(playback.Run, run, StringComparison.Ordinal))
+        {
+            playback.Run = run;
+            playback.Start = now;
+        }
+        double local = Math.Max(0, now - playback.Start);
+        var clip = HudAnimationClip.FromSpec(active);
+        if (clip.IsEmpty) return HudAnimationTransform.Identity;
+        return EvaluateClipAt(clip, local, context, out hidden);
+    }
+
+    private static HudAnimationSpec? ChoosePreviewClip(HudAnimationSpec root, HudPresentationContext context)
+    {
+        var forced = context.PreviewAnimationState;
+        if (string.Equals(forced, "@default", StringComparison.OrdinalIgnoreCase)) return root;
+        if (!string.IsNullOrWhiteSpace(forced))
+        {
+            var state = root.States?.FirstOrDefault(s =>
+                string.Equals(s.Id, forced, StringComparison.OrdinalIgnoreCase));
+            if (state is not null) return state.Animation;
+        }
+        int index = SelectState(root, context);
+        return index >= 0 ? root.States![index].Animation : root;
+    }
+
+    private static int SelectState(HudAnimationSpec root, HudPresentationContext context)
+    {
+        if (root.States is not { Count: > 0 } states) return -1;
+        for (var i = 0; i < states.Count; i++)
+            if (!string.IsNullOrWhiteSpace(states[i].Condition) && EvalBool(states[i].Condition, context, false))
+                return i;
+        return -1;
+    }
+
+    private static bool EvalBool(string expression, HudPresentationContext context, bool fallback)
+    {
+        if (context.Eval is null) return fallback;
+        try
+        {
+            return HudExpression.CompileCached(expression, context.Eval.Variables?.Keys)
+                .Evaluate(context.Eval).AsBool();
+        }
+        catch (HudExpressionException) { return fallback; }
+    }
+
     /// <summary>True when a unit already carries its own animation source; module default must not override it.</summary>
     public static bool HasAnimationSource(HudUnit unit)
     {
@@ -99,14 +231,8 @@ public static class HudAnimate
     }
 
     /// <summary>Resolve the effective clip for a unit: inline/inherited clip > AnimationId preset > legacy HUD-unit data.</summary>
-    private static HudAnimationClip? ResolveClip(HudUnit unit)
+    private static HudAnimationClip? ResolveLegacyClip(HudUnit unit)
     {
-        if (unit.Animation is { } inline)
-        {
-            var own = HudAnimationClip.FromSpec(inline);
-            return own.IsEmpty ? null : own;
-        }
-
         HudAnimationSpec? spec = null;
         bool fromData = false;
         if (!string.IsNullOrWhiteSpace(unit.AnimationId))
@@ -141,6 +267,10 @@ public static class HudAnimate
     }
 
     private static HudAnimationTransform EvaluateClip(HudAnimationClip clip, HudPresentationContext context, out bool hidden)
+        => EvaluateClipAt(clip, context.AnimationTimeSeconds ?? Environment.TickCount64 / 1000.0, context, out hidden);
+
+    /// <summary>Evaluate a clip at an explicit base clock (global time, or a trigger/state-local time).</summary>
+    private static HudAnimationTransform EvaluateClipAt(HudAnimationClip clip, double clock, HudPresentationContext context, out bool hidden)
     {
         hidden = false;
 
@@ -207,7 +337,6 @@ public static class HudAnimate
             catch (HudExpressionException) { }
         }
 
-        double clock = context.AnimationTimeSeconds ?? Environment.TickCount64 / 1000.0;
         double tt = clock * speed;
         double duration = clip.Duration;
         if (duration <= 0.0001) return HudAnimationTransform.Identity;

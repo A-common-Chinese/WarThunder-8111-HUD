@@ -23,6 +23,12 @@ public sealed class HudPresentationContext
     public bool AimMode { get; init; }
     public HudEvalContext? Eval { get; init; }
     public double? AnimationTimeSeconds { get; init; }
+    /// <summary>Timeline preview: force a specific animation state ("@default" or state id) at the playhead.</summary>
+    public string? PreviewAnimationState { get; init; }
+    /// <summary>Optional deterministic wall-clock override for live trigger/state evaluation (tests / replay).</summary>
+    public double? AnimationWallTimeSeconds { get; init; }
+    /// <summary>Isolation scope for trigger/state playback state (data directory in live overlay).</summary>
+    public string AnimationScopeKey { get; init; } = "";
     public HudThemeTokens? Theme { get; init; }
     public string FontFamily { get; init; } = "";
     /// <summary>Literal text overrides keyed by unit id (hud-modules.hudmodules texts; used by the editor's 全部文本).</summary>
