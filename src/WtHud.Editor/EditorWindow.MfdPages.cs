@@ -144,7 +144,24 @@ public sealed partial class EditorWindow
         itemPanel.Children.Add(Label("Choices（逗号分隔，Enum 用）"));
         itemPanel.Children.Add(itemChoices);
         itemPanel.Children.Add(Label("EnabledWhen（表达式，可空）"));
-        itemPanel.Children.Add(itemEnabledWhen);
+        var itemEnabledRow = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+        var itemEnabledFx = new Button
+        {
+            Content = "ƒx 编辑表达式…", Padding = new Thickness(8, 3, 8, 3),
+            Background = EditorUi.Panel, Foreground = EditorUi.Text, BorderBrush = EditorUi.Border,
+            Margin = new Thickness(6, 0, 0, 0),
+            ToolTip = "打开表达式二级编辑页（模板/变量/试算）；保存后写回 EnabledWhen 文本框，点「应用」生效",
+        };
+        itemEnabledFx.Click += (_, _) =>
+        {
+            var editor = new ExpressionEditorWindow("MFD 行 · EnabledWhen", itemEnabledWhen.Text ?? "",
+                _set.BaseDirectory, ExpressionContext.General) { Owner = Window.GetWindow(itemPanel) ?? this };
+            if (editor.ShowDialog() == true) itemEnabledWhen.Text = editor.Expression;
+        };
+        DockPanel.SetDock(itemEnabledFx, Dock.Right);
+        itemEnabledRow.Children.Add(itemEnabledFx);
+        itemEnabledRow.Children.Add(itemEnabledWhen);
+        itemPanel.Children.Add(itemEnabledRow);
 
         var inspector = new StackPanel();
         inspector.Children.Add(new TextBlock
@@ -479,7 +496,9 @@ public sealed partial class EditorWindow
                 ("Key", nameof(BindingRow.Key), 0), ("Variable", nameof(BindingRow.Variable), 130),
                 ("Kind", nameof(BindingRow.Kind), 80), ("Min", nameof(BindingRow.Min), 60),
                 ("Max", nameof(BindingRow.Max), 60), ("Step", nameof(BindingRow.Step), 60),
-                ("Choices(逗号)", nameof(BindingRow.Choices), 130));
+                ("Choices(逗号)", nameof(BindingRow.Choices), 130),
+                ("Expression", nameof(BindingRow.Expression), 140),
+                ("Condition", nameof(BindingRow.Condition), 120));
             var actionGrid = MakeGrid(actions,
                 ("Key", nameof(ActionRow.Key), 0), ("Variable", nameof(ActionRow.Variable), 0),
                 ("Kind", nameof(ActionRow.Kind), 100), ("Value", nameof(ActionRow.Value), 110),
@@ -496,6 +515,25 @@ public sealed partial class EditorWindow
             var delBinding = Btn("删除绑定");
             var addAction = Btn("添加动作");
             var delAction = Btn("删除动作");
+            var editBindingValue = Btn("ƒx 绑定 Expression");
+            var editBindingCondition = Btn("ƒx 绑定 Condition");
+            void EditBindingExpression(bool condition)
+            {
+                if (bindingGrid.SelectedItem is not BindingRow row)
+                {
+                    MessageBox.Show(dialog, "先在 Bindings 表格里选中一行，再点「ƒx 绑定 …」。", "MFD 绑定/动作",
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+                var editor = new ExpressionEditorWindow("MFD 绑定 · " + (condition ? "Condition" : "Expression"),
+                    condition ? row.Condition ?? "" : row.Expression ?? "", _set.BaseDirectory, ExpressionContext.General)
+                { Owner = dialog };
+                if (editor.ShowDialog() != true) return;
+                if (condition) row.Condition = editor.Expression; else row.Expression = editor.Expression;
+                bindingGrid.Items.Refresh();
+            }
+            editBindingValue.Click += (_, _) => EditBindingExpression(false);
+            editBindingCondition.Click += (_, _) => EditBindingExpression(true);
             var editActionValue = Btn("ƒx 动作 ValueExpression");
             var editActionCondition = Btn("ƒx 动作 Condition");
             void EditActionExpression(bool condition)
@@ -564,7 +602,7 @@ public sealed partial class EditorWindow
                 dialog.Close();
                 status.Text = "绑定/动作已应用，尚未保存";
             };
-            foreach (var b in new[] { addBinding, delBinding, addAction, delAction, editActionValue, editActionCondition, apply }) toolbar2.Children.Add(b);
+            foreach (var b in new[] { addBinding, delBinding, editBindingValue, editBindingCondition, addAction, delAction, editActionValue, editActionCondition, apply }) toolbar2.Children.Add(b);
             DockPanel.SetDock(toolbar2, Dock.Top);
             var body = new StackPanel();
             body.Children.Add(Label("Bindings（行 BindingKey 引用）"));
