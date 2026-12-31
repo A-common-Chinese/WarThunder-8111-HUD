@@ -43,7 +43,7 @@ configs/styles/FFR-31MR-D/preview.png
 
 - 红色 `#FFFF3B3B`；W、FPM、顶部航向、燃油表不随告警变色。
 - 告警变量由引擎 `HudRuntimeState` 填入，触发阈值/延时与老版本共用同一评估器（超速 IAS/Mach、AOA、失速 L1/L2、下降率 `SinkRateAlert = !PullUpAlert && sinkNow`）。
-- 与老 HUD 的显示差异：本布局为**常亮变色，不闪烁**；失速 L1 也变红（老 HUD 文字 L1 为琥珀、L2 红）；SINK RATE 按用户要求也用红色（老文字为琥珀）。详见 `docs/1.0-acceptance.md` §47。
+- 与老 HUD 的显示差异：本布局为**常亮变色，不闪烁**；失速 L1 也变红（老 HUD 文字 L1 为琥珀、L2 红）；SINK RATE 按用户要求也用红色（老文字为琥珀）。详见 `docs/1.0-acceptance.md` §47（历史文件，v1.0.3 已清理，git 历史可查）。
 
 ## 共享控制（官方 HUD 元素页 / 角色绑定）
 

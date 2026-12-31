@@ -620,4 +620,4 @@ The 1.0 goal is now:
 - `scripts/check-engine-parity.ps1` compares old vs full-engine previews across 16 variants:
   default/edge/gear/cfg/speed/pullup/pullupall/sink/bingo/aoa/ra10/all = 0;
   formation = 8, turnassist = 47, stall = 71, splash = 212 (anti-alias).
-- Acceptance checklist: `docs/1.0-acceptance.md`.
+- Acceptance checklist: `docs/1.0-acceptance.md` (historical, removed from current tree in v1.0.3; see git history).
