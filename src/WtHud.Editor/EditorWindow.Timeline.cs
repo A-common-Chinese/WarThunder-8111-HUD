@@ -17,6 +17,9 @@ public sealed partial class EditorWindow
     private string? _timelineReturnModuleId;
     private bool _closingTimeline;
 
+    /// <summary>Data directory of the opened project (for expression editor variable/user-var lookup).</summary>
+    internal string ProjectDataDirectory => _set.BaseDirectory;
+
     /// <summary>Refresh the real editor preview at a timeline playhead time (passed to WtHud.exe as WT_PREVIEW_ANIM_TIME).</summary>
     internal void SetTimelinePreviewTime(double? seconds)
     {

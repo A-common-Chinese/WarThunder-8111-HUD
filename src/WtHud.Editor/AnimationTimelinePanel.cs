@@ -70,6 +70,7 @@ internal sealed class AnimationTimelinePanel : UserControl
     private int _currentState;
     private ComboBox _stateBox = null!;
     private TextBox _stateNameBox = null!;
+    private CheckBox _autoStateBox = null!;
     private TextBox _conditionBox = null!;
     private TextBlock _conditionCaption = null!;
     private Button _undoButton = null!;
@@ -238,12 +239,36 @@ internal sealed class AnimationTimelinePanel : UserControl
         stateRow.Children.Add(_stateNameBox);
         _conditionCaption = Caption("触发");
         stateRow.Children.Add(_conditionCaption);
-        _conditionBox = MakeBox(232);
+        _conditionBox = MakeBox(176);
         _conditionBox.ToolTip = "默认状态＝触发表达式：false 时静止，上升沿从头播一次或循环；自定义状态＝状态条件：为 true 时激活（按列表顺序优先），进入状态时从头开始。例：alert_terrain_impact / alarm";
         _conditionBox.LostFocus += (_, _) => OnStateMetaChanged();
         _conditionBox.KeyDown += (_, e) => { if (e.Key == Key.Enter) { OnStateMetaChanged(); e.Handled = true; } };
         stateRow.Children.Add(_conditionBox);
+        var conditionFx = MakeButton("ƒx 编辑…", (_, _) => OpenConditionEditor());
+        conditionFx.ToolTip = "打开表达式二级编辑页（变量/状态机输出、模板、试算）；保存后自动写回条件/触发并刷新预览";
+        stateRow.Children.Add(conditionFx);
         stateRow.Children.Add(MakeButton("应用", (_, _) => OnStateMetaChanged()));
+        _autoStateBox = new CheckBox
+        {
+            Content = "按条件自动选状态", VerticalAlignment = VerticalAlignment.Center,
+            Foreground = Muted, Margin = new Thickness(8, 0, 0, 0),
+            ToolTip = "关闭（默认）：主预览强制显示当前选中的状态/默认 clip，便于逐状态编辑。\n"
+                      + "开启：不强制状态，运行时按 states 条件顺序（alert_* / inflight / aim_active / terrain_impact_* 等）自动选中；"
+                      + "预览结果由当前场景与样例数据里的变量决定（告警类变量在预览中可能为 false）。\n"
+                      + "注意：是否命中的判定与运行时一致（在 WtHud.exe preview 内求值）；编辑状态时想精确看某个 clip 请关闭此项。",
+        };
+        // Use Checked/Unchecked (not only Click): UIA TogglePattern.Toggle raises these without Click.
+        _autoStateBox.Checked += (_, _) =>
+        {
+            _owner.SetTimelinePreviewState(PreviewStateKey);
+            RequestPreview();
+        };
+        _autoStateBox.Unchecked += (_, _) =>
+        {
+            _owner.SetTimelinePreviewState(PreviewStateKey);
+            RequestPreview();
+        };
+        stateRow.Children.Add(_autoStateBox);
         _stateNameBox.Text = "默认";
         _stateNameBox.IsEnabled = false;
         _conditionBox.Text = _spec.Trigger ?? "";
@@ -695,7 +720,25 @@ internal sealed class AnimationTimelinePanel : UserControl
 
     private static string? NullIfBlank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
-    private string PreviewStateKey => _currentState == 0 ? "@default" : _stateIds[_currentState - 1];
+    /// <summary>Null when "auto condition" preview is on: the preview evaluates states conditions like runtime.</summary>
+    private string? PreviewStateKey => _autoStateBox?.IsChecked == true
+        ? null
+        : _currentState == 0 ? "@default" : _stateIds[_currentState - 1];
+
+    /// <summary>State condition / default trigger -> blue expression secondary page (variables, templates, 试算).</summary>
+    private void OpenConditionEditor()
+    {
+        var isTrigger = _currentState == 0;
+        var label = isTrigger ? "动画触发（默认 clip）" : "状态条件 · " + _stateNames[_currentState - 1];
+        var dialog = new ExpressionEditorWindow(label, _conditionBox.Text ?? "", _owner.ProjectDataDirectory,
+            ExpressionContext.Animation) { Owner = Window.GetWindow(this) };
+        if (dialog.ShowDialog() != true) return;
+        _conditionBox.Text = dialog.Expression;
+        OnStateMetaChanged();
+        // Trigger/condition edits under auto preview can change which state matches; re-run the preview.
+        if (_autoStateBox.IsChecked == true) _owner.SetTimelinePreviewState(null);
+        RequestPreview();
+    }
 
     private static List<HudAnimationKey> CloneKeys(IEnumerable<HudAnimationKey> keys) =>
         keys.Select(k => new HudAnimationKey { Time = k.Time, Value = k.Value, Easing = k.Easing }).ToList();
