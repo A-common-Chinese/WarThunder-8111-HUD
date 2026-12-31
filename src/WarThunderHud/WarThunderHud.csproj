@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <Version>1.0.2</Version>
+    <Version>1.0.3-rc.1</Version>
     <LangVersion>latest</LangVersion>
     <AssemblyName>WtHud</AssemblyName>
     <RootNamespace>WtHud</RootNamespace>
@@ -40,7 +40,6 @@
   </ItemGroup>
 
 </Project>
-
 
 
 

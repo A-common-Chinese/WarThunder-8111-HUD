@@ -1,4 +1,6 @@
-## 1.0.3（编辑器体验版）— 开发中
+## 1.0.3-rc.1（预发布 · 编辑器体验版）— 2026-12-31
+
+> 预发布 v1.0.3-rc.1：版本号/安装器/便携包已按 rc 重打（`dist/release-v1.0.3-rc.1/`）；完整说明见 `RELEASE_NOTES_v1.0.3-rc.1.md`。1.0.2 发布物未动；手册仍为 1.0.2。
 
 - **动画模型 v1.0.3：一套 clip + 一套 evaluator + 旧数据自动迁移**：
   - 新模型 `HudAnimationClip`：分属性轨道（`opacity / offsetX / offsetY / scale`），每键 `easing`（`linear/hold/easeIn/easeOut/easeInOut/sineIn/sineOut/sineInOut`），`loop/once`；`gate`（false 暂停、保持静态可见）、`freeze`（true 静态全亮）、`speedExpression`（新 clip 为倍率；旧 Hz 表达式经迁移换算）。`HudAnimate` 改为唯一 evaluator；旧 `Mode=blink/pulse` 生成精确等价关键帧（blink=hold 阶跃；pulse=5 键 + sineIn/sineOut）；旧 `keyframes/Easing` 从 1.0.3 起真正生效。

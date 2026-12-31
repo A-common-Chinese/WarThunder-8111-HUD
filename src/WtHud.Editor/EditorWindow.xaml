@@ -559,7 +559,7 @@
                 <!-- Status text takes the flexible middle column, ellipsizes before the version label and never overlaps it. -->
                 <TextBlock x:Name="StatusText" Grid.Column="2" Text="WPF 编辑器预览" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" HorizontalAlignment="Stretch" TextAlignment="Right" TextTrimming="CharacterEllipsis" Margin="12,0,16,0" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
                 <!-- Version label in the bottom-right corner: makes old (0.7.x) / new editor builds obvious. Text/tooltip set in code-behind from AssemblyInformationalVersion. -->
-                <TextBlock x:Name="VersionText" Grid.Column="3" Text="v1.0.2" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" FontSize="{DynamicResource CaptionFontSize}" Opacity="0.85" Margin="0" />
+                <TextBlock x:Name="VersionText" Grid.Column="3" Text="v1.0.3-rc.1" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" FontSize="{DynamicResource CaptionFontSize}" Opacity="0.85" Margin="0" />
             </Grid>
         </Border>
     </Grid>
