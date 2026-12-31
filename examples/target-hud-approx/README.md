@@ -8,7 +8,6 @@ hud-modules.hudmodules  engine-native modules: feature (heading/pitchLadder/bank
                         and text overrides (texts / textOverrides live here, not in color)
 hud-color.hudcolor      theme + style overrides only (colors)
 hud-config.json         runtime config (verticalFovDeg=45, rollCouplingMode=auto, alert thresholds)
-legacy-v1/              the old single-file layout package (auto-converter source/backup)
 ```
 
 Each JSON file has a small recognisable shell:
@@ -101,8 +100,8 @@ WtHud.exe replaypreview recordings\wtlog-20261215-213839-j_11b.jsonl replay-j11b
 
 ## Old package / converter
 
-`legacy-v1/` keeps the old `hud-layout.json` + `hud-theme.json` + `hud-text.json` package that was
-auto-converted in place. A fresh conversion:
+The old `legacy-v1/` backup of the single-file package was removed in the v1.0.3 repository cleanup
+(git history keeps it). The auto-converter still backs up old packages into `legacy-v1/` when saving a legacy project. A fresh conversion:
 
 ```powershell
 WtHud.exe projectconvert examples\target-hud-approx <outDir>
@@ -110,7 +109,7 @@ WtHud.exe projectvalidate examples\target-hud-approx
 ```
 
 `HudProjectStore.Load` detects old packages and converts automatically (backup in
-`legacy-v1/`). Missing module definitions in a layout only warn and skip that placement; they
+`legacy-v1/` when saving). Missing module definitions in a layout only warn and skip that placement; they
 never fail validation.
 
 ## Editor

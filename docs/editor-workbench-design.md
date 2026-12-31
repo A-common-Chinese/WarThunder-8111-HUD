@@ -539,7 +539,7 @@ EditorDocument
 - 目标参考图 vs 新引擎渲染：0 像素差异（pitch 8 / bank 0）；bank +15/-20：4 像素抗锯齿差异；
 - 编辑器通过 `HudProjectBridge` 新格式 ↔ 旧 UI 模型桥接：打开新工程、保存只写三文件、旧包打开时自动转换；
 - 每个 JSON 文件带 `wthud: { format, version, data }` 壳子；`AppPaths` 不再向新工程目录补种旧的 `hud-theme.json` / `hud-text.json`；
-- 目标示例 `examples/target-hud-approx` 已转为新格式，旧包备份在 `legacy-v1/`；`examples/target-hud-v2` 已合并删除。
+- 目标示例 `examples/target-hud-approx` 已转为新格式，旧包备份曾在 `legacy-v1/`（已随 v1.0.3 仓库瘦身清理）；`examples/target-hud-v2` 已合并删除。
 
 
 ### 专属后缀、文本归模块与单文件包

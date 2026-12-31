@@ -101,7 +101,7 @@
 
 ### 8.4 布局1 重写说明
 
-- 新 `configs/styles/布局1/` 为 1.0 工程三件套 + `hud-features.json`（空）；15 个 feature 模块（与旧 0.7.4 布局模块同 ID / 位置 / 颜色默认绿）。旧 `hud-layout.json` + 三色旧版 + 旧预览归档 `archive/legacy/布局1-0.7.4/`。
+- 新 `configs/styles/布局1/` 为 1.0 工程三件套 + `hud-features.json`（空）；15 个 feature 模块（与旧 0.7.4 布局模块同 ID / 位置 / 颜色默认绿）。旧 `hud-layout.json` + 三色旧版 + 旧预览曾归档 `archive/legacy/布局1-0.7.4/`（已随 v1.0.3 仓库瘦身清理，git 历史可查）。
 - 旧版与新版的已知视觉差异：预览无运行时导航友军单位第二行 `AFI ↑`（`opt.NavUnit*` 由实时威胁扫描填充，实机才会出现）；旧版 bankScale 的指针/数值在 1.0 中按 `showPointer/showReadout=false` 关闭以对齐旧外观；其余 FPM/梯/地平线/鼻基准/速度带/高度带/数据块/导航/告警位置一致。
 - 编辑器官方风格：`布局1` 单项（1.0 重写）；`布局1:绿色/紫色/黄色` 旧 spec 兼容映射到新布局（默认绿）。
 

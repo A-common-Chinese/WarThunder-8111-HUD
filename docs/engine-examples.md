@@ -22,6 +22,8 @@ examples/
   README.md
 ```
 
+> `legacy-default/` (0.7.4 legacy mapping reference) is no longer checked into the repository after the v1.0.3 cleanup; running the generator above still creates it locally if needed.
+
 ## What each example is
 
 - `legacy-default`: the active 0.7.4 HUD layout mapped into `HudUnit` documents, including

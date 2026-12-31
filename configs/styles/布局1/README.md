@@ -1,6 +1,6 @@
 # 官方风格 · 布局1
 
-布局1 已基于原 0.7.4 布局重写为 **1.0 工程格式**（`hud-layout.hudlayout` / `hud-modules.hudmodules` / `hud-color.hudcolor`），默认绿色主题（旧版绿色配色）。旧版文件与三色旧版预览归档在仓库根 [archive/legacy/布局1-0.7.4/](../../../archive/legacy/布局1-0.7.4/)。
+布局1 已基于原 0.7.4 布局重写为 **1.0 工程格式**（`hud-layout.hudlayout` / `hud-modules.hudmodules` / `hud-color.hudcolor`），默认绿色主题（旧版绿色配色）。旧版文件与三色旧版预览曾归档在 `archive/legacy/布局1-0.7.4/`（已随 v1.0.3 仓库瘦身清理，git 历史可查）。
 
 - 19 个模块均为 1.0 feature 模块：`altTape`、`bankScale`、`bottomAlerts`、`dataBlock`、`edgeReturn`、`fpm`、`heading`、`horizon`、`navEnemy`、`navFriendly`、`navUnits`、`noseRef`、`pitchLadder`、`poiIndicator`、`speedAlerts`、`speedTape`、`formation`、`classic.formation`、**`splash`**。
 - **`splash`（击落播报/SPLASH，2026-12-26 补回 1.0 迁移遗漏）**：经典 `HudGeometry.AddSplash` 的 1.0 对应实现——`feature:"splash"` + `placement offset(0,-6)`（屏幕中心上方 6°，a=1 时与旧 `y=cy−6·pxDeg` 一致）、`fontScale=1`、`order=900`；实心绿底 + `SPLASH`/`击落`（两字固定字距）+ 被击落目标名；由 `cfg.SplashEnabled`/`hudMsgWatcher` 驱动（只认自己击落；`show_splash` 生效）。`bus.bindings` 增加 `role:"splash" → module:splash`。预览：`preview ... splash`（1280×720 实测 124 prims，含 18 条底色线 + SPLASH/目标名）。
