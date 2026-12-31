@@ -106,6 +106,32 @@ public static class HudAnimate
 
     private static readonly ConcurrentDictionary<string, PlaybackState> PlaybackStates = new();
 
+    // Editor timeline preview state report: when WT_PREVIEW_ANIM_REPORT=1, each stateful preview
+    // evaluation records "run\tname"; Program prints them as "ANIMSTATE\t..." for the editor.
+    private static readonly List<string> PreviewStateReport = new();
+    public const string PreviewReportEnv = "WT_PREVIEW_ANIM_REPORT";
+
+    public static void BeginPreviewStateReport()
+    {
+        lock (PreviewStateReport) PreviewStateReport.Clear();
+    }
+
+    public static IReadOnlyList<string> TakePreviewStateReport()
+    {
+        lock (PreviewStateReport)
+        {
+            var copy = PreviewStateReport.ToArray();
+            PreviewStateReport.Clear();
+            return copy;
+        }
+    }
+
+    private static void ReportPreviewState(string run, string displayName)
+    {
+        if (Environment.GetEnvironmentVariable(PreviewReportEnv) != "1") return;
+        lock (PreviewStateReport) PreviewStateReport.Add(run + "\t" + displayName);
+    }
+
     /// <summary>Clear trigger/state playback memory (tests or when reloading animation data).</summary>
     public static void ResetAnimationPlayback(string? scope = null)
     {
@@ -132,6 +158,38 @@ public static class HudAnimate
             if (chosenPreview is null) return HudAnimationTransform.Identity;
             var previewClip = HudAnimationClip.FromSpec(chosenPreview);
             if (previewClip.IsEmpty) return HudAnimationTransform.Identity;
+            if (root.States is { Count: > 0 } || !string.IsNullOrWhiteSpace(root.Trigger))
+            {
+                var forced = context.PreviewAnimationState;
+                if (string.Equals(forced, "@default", StringComparison.OrdinalIgnoreCase))
+                {
+                    ReportPreviewState("default", "默认 clip（强制）");
+                }
+                else if (!string.IsNullOrWhiteSpace(forced))
+                {
+                    var previewStateIndex = root.States?.FindIndex(s =>
+                        string.Equals(s.Id, forced, StringComparison.OrdinalIgnoreCase)) ?? -1;
+                    if (previewStateIndex >= 0)
+                    {
+                        var state = root.States![previewStateIndex];
+                        ReportPreviewState($"state:{previewStateIndex}:{state.Id}", state.Name ?? state.Id ?? "状态");
+                    }
+                    else ReportPreviewState("default", "默认 clip（强制）");
+                }
+                else
+                {
+                    var matchedStateIndex = SelectState(root, context);
+                    if (matchedStateIndex >= 0)
+                    {
+                        var state = root.States![matchedStateIndex];
+                        ReportPreviewState($"state:{matchedStateIndex}:{state.Id}", state.Name ?? state.Id ?? "状态");
+                    }
+                    else if (root.States is { Count: > 0 })
+                        ReportPreviewState("default", "未命中状态 → 默认 clip");
+                    else
+                        ReportPreviewState("trigger", "触发/默认 clip");
+                }
+            }
             return EvaluateClipAt(previewClip, previewTime, context, out hidden);
         }
 

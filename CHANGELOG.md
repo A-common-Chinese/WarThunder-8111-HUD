@@ -18,6 +18,10 @@
   - 新增 selftest `animation migration v1`：`terrain_impact_blink_speed=7.6` 下 legacy 与迁移后 inline clip 在 10 个时间点 hidden/opacity 全等；steady=true 两者都静态全亮（1）；steady=false、0.2s 两者都在暗相位（0）。`selftest` **0 FAIL**。
   - 顺手修：HUD 单元长 id 时时间轴顶栏标题省略（tooltip 全文）+ 预设/循环宽度微调，`0.00 / 0.63 s · 预览#2` 不再被裁切。
   - 未覆盖：真实游戏内 overlay 触发（用 preview/enginepreview + selftest）；alert 门控本身（测试副本强制 visibleExpression=true，真实 Cross 门控未动）。
+- **时间轴预览变量覆盖 + 自动命中状态显示（2026-12-31 追加）**：
+  - 仅预览的变量覆盖 `WT_PREVIEW_VAR_OVERRIDES`（`HudPreviewVariables`；WithFlightVariables 末尾 + preview projectContext 应用；aim_blend 自动派生 aim_active；不写数据/不影响实机）。时间轴状态行新增「预览变量…」蓝色对话框：inflight / alert_terrain_impact / terrain_impact_steady / alert_stall 三态（继承/true/false）；terrain_impact_tti / terrain_impact_blink_speed / aim_blend 数值（空=继承）；清空覆盖/应用并刷新。
+  - 自动条件预览显示命中状态：`WT_PREVIEW_ANIM_REPORT=1` 时 `HudAnimate.EvaluateStateful` 预览路径输出 `ANIMSTATE<TAB>run<TAB>状态名`，Editor 解析去重后更新时间轴标签「自动命中：巡航呼吸」/「强制：默认 clip」等。
+  - 实测：CLI anim-states-demo：默认→cruise；`inflight=false`→未命中→default（2833px diff）；`alert_terrain_impact=true`→alarm（4746px）。Cross：t=0.1 默认亮 vs `terrain_impact_blink_speed=12` 暗（5832px）；`+terrain_impact_steady=true` 常亮（与默认一致）。UI：自动→「自动命中：巡航呼吸」预览#4；预览变量把 alert_terrain_impact 设 true→「自动命中：告警闪烁」预览#6，数据仍「未修改」。截图/记录 `wt-hud-test/timeline-condition-test/`（preview-variables-dialog.png、preview-auto-matched-cruise.png、preview-override-alarm-matched.png）。修复 PreviewVariablesDialog 打开即崩（FindResource→MainWindow.TryFindResource）。selftest 0 FAIL。
 - **时间轴状态条件/触发接入表达式页 + 按条件自动选状态预览（2026-12-31 追加）**：
   - `AnimationTimelinePanel` 状态行：条件/触发输入框旁新增「ƒx 编辑…」→ 蓝色表达式二级页（动画模板优先；标题「动画触发（默认 clip）」/「状态条件 · <状态名>」；预填当前表达式）；保存写回条件框并 ApplyToOwner + 刷新预览。
   - 新增「按条件自动选状态」复选框：关闭保持强制当前状态/默认 clip 预览；开启时 `PreviewStateKey=null`（不传 `WT_PREVIEW_ANIM_STATE`），由 `WtHud.exe preview` 内的 `SelectState` 按 states 条件顺序求值（与运行时同一逻辑，用预览场景/样例变量）。挂 `Checked/Unchecked` 而非仅 `Click`，UIA Toggle/程序化切换也能刷新预览。

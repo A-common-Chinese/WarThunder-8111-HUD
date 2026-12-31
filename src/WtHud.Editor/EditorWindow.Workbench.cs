@@ -355,9 +355,9 @@ public sealed partial class EditorWindow
     private sealed record PreviewJob(
         string Exe, string Png, string? TempDataDir, string DataDir,
         int Width, int Height, string Scenario, string FixtureKey,
-        double? AnimTime, string? AnimState, bool UseUnsaved, string SizeText, string ScenarioLabel);
+        double? AnimTime, string? AnimState, string? VarOverrides, bool UseUnsaved, string SizeText, string ScenarioLabel);
 
-    private readonly record struct PreviewOutcome(bool Ok, bool TimedOut, string Error);
+    private readonly record struct PreviewOutcome(bool Ok, bool TimedOut, string Error, string? StateReport = null);
     private readonly record struct PreviewRequest(double? AnimTime, bool UseUnsaved);
 
     private int _previewGeneration;
@@ -365,6 +365,8 @@ public sealed partial class EditorWindow
     private PreviewRequest? _timelinePreviewPending;
     /// <summary>Timeline state preview override ("@default" or a state id); null outside the timeline.</summary>
     private string? _previewAnimationState;
+    /// <summary>Timeline preview variable overrides ("name=value;..."); null outside the timeline / default.</summary>
+    private string? _previewVariableOverrides;
 
     /// <summary>UI-thread preparation of a preview job (snapshotting unsaved data to a temp dir).</summary>
     private PreviewJob? BuildPreviewJob(bool useUnsaved, double? animTime, bool showPlaceholder)
@@ -449,7 +451,7 @@ public sealed partial class EditorWindow
             var fixtureKey = (PreviewFixtureBox?.SelectedValue as string) ?? "full";
             var scenarioLabel = (PreviewScenarioBox?.SelectedItem as PreviewOption)?.Label ?? "默认";
             return new PreviewJob(exe, png, tempDataDir, previewDataDir, width, height,
-                scenario, fixtureKey, animTime, _previewAnimationState, useUnsaved, sizeText, scenarioLabel);
+                scenario, fixtureKey, animTime, _previewAnimationState, _previewVariableOverrides, useUnsaved, sizeText, scenarioLabel);
         }
         catch (Exception ex)
         {
@@ -489,6 +491,12 @@ public sealed partial class EditorWindow
             psi.Environment.Remove("WT_PREVIEW_ANIM_STATE");
             if (!string.IsNullOrWhiteSpace(job.AnimState))
                 psi.Environment["WT_PREVIEW_ANIM_STATE"] = job.AnimState;
+            psi.Environment.Remove("WT_PREVIEW_VAR_OVERRIDES");
+            if (!string.IsNullOrWhiteSpace(job.VarOverrides))
+                psi.Environment["WT_PREVIEW_VAR_OVERRIDES"] = job.VarOverrides;
+            psi.Environment.Remove("WT_PREVIEW_ANIM_REPORT");
+            if (job.AnimTime is not null)
+                psi.Environment["WT_PREVIEW_ANIM_REPORT"] = "1";
             using var process = Process.Start(psi);
             if (process is null) return new PreviewOutcome(false, false, "无法启动 WtHud.exe");
             var stdout = process.StandardOutput.ReadToEnd();
@@ -503,7 +511,15 @@ public sealed partial class EditorWindow
                 var detail = string.IsNullOrWhiteSpace(stderr) ? stdout : stderr;
                 return new PreviewOutcome(false, false, detail.Trim());
             }
-            return new PreviewOutcome(true, false, "");
+            var stateNames = new List<string>();
+            foreach (var line in stderr.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (!line.StartsWith("ANIMSTATE\t", StringComparison.Ordinal)) continue;
+                var parts = line.Split('\t');
+                if (parts.Length >= 3 && !string.IsNullOrWhiteSpace(parts[2]) && !stateNames.Contains(parts[2]))
+                    stateNames.Add(parts[2]);
+            }
+            return new PreviewOutcome(true, false, "", stateNames.Count == 0 ? "" : string.Join(" / ", stateNames));
         }
         catch (Exception ex)
         {
@@ -541,7 +557,7 @@ public sealed partial class EditorWindow
             PreviewPlaceholder.Visibility = Visibility.Collapsed;
             SetProblems(Array.Empty<string>());
             StatusText.Text = "预览已刷新（" + (job.UseUnsaved ? "未保存编辑" : "已保存配置") + " · " + job.ScenarioLabel + " · " + job.SizeText + "）";
-            _activeTimeline?.NotifyPreviewFrameApplied();
+            _activeTimeline?.NotifyPreviewFrameApplied(outcome.StateReport);
         }
         catch (Exception ex)
         {

@@ -71,6 +71,9 @@ internal sealed class AnimationTimelinePanel : UserControl
     private ComboBox _stateBox = null!;
     private TextBox _stateNameBox = null!;
     private CheckBox _autoStateBox = null!;
+    private TextBlock _stateMatchLabel = null!;
+    private string? _previewVarOverrides;
+    private string? _lastStateReport;
     private TextBox _conditionBox = null!;
     private TextBlock _conditionCaption = null!;
     private Button _undoButton = null!;
@@ -260,15 +263,28 @@ internal sealed class AnimationTimelinePanel : UserControl
         // Use Checked/Unchecked (not only Click): UIA TogglePattern.Toggle raises these without Click.
         _autoStateBox.Checked += (_, _) =>
         {
+            _lastStateReport = null;
+            UpdateStateMatchLabel();
             _owner.SetTimelinePreviewState(PreviewStateKey);
             RequestPreview();
         };
         _autoStateBox.Unchecked += (_, _) =>
         {
+            _lastStateReport = null;
+            UpdateStateMatchLabel();
             _owner.SetTimelinePreviewState(PreviewStateKey);
             RequestPreview();
         };
         stateRow.Children.Add(_autoStateBox);
+        var previewVarsButton = MakeButton("预览变量…", (_, _) => OpenPreviewVariables());
+        previewVarsButton.ToolTip = "覆盖仅用于时间轴预览的变量：inflight / alert_terrain_impact / terrain_impact_tti / terrain_impact_steady / terrain_impact_blink_speed / aim_blend / alert_stall；配合「按条件自动选状态」即可在编辑器预览 Cross 慢闪/快闪/常亮等状态机条件（不改数据、不影响实机）";
+        stateRow.Children.Add(previewVarsButton);
+        _stateMatchLabel = new TextBlock
+        {
+            Foreground = Muted, VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(10, 0, 0, 0), FontSize = 11.5,
+        };
+        stateRow.Children.Add(_stateMatchLabel);
         _stateNameBox.Text = "默认";
         _stateNameBox.IsEnabled = false;
         _conditionBox.Text = _spec.Trigger ?? "";
@@ -383,6 +399,7 @@ internal sealed class AnimationTimelinePanel : UserControl
         root.Children.Add(canvasBorder);
         Content = root;
         UpdateUndoButtons();
+        UpdateStateMatchLabel();
 
         Loaded += (_, _) =>
         {
@@ -415,10 +432,38 @@ internal sealed class AnimationTimelinePanel : UserControl
     }
 
     /// <summary>Called when a main-preview frame for this timeline was actually applied (shown as 预览#N).</summary>
-    internal void NotifyPreviewFrameApplied()
+    internal void NotifyPreviewFrameApplied(string? stateReport = null)
     {
         _previewFrames++;
+        _lastStateReport = stateReport;
+        UpdateStateMatchLabel();
         UpdateTimeLabel();
+    }
+
+    private void UpdateStateMatchLabel()
+    {
+        if (_stateMatchLabel is null) return;
+        if (_autoStateBox?.IsChecked != true)
+        {
+            _stateMatchLabel.Foreground = Muted;
+            _stateMatchLabel.Text = "强制：" + (_currentState == 0 ? "默认 clip" : _stateNames[_currentState - 1]);
+            return;
+        }
+        _stateMatchLabel.Foreground = Gold;
+        _stateMatchLabel.Text = _lastStateReport is null
+            ? "自动命中：等待预览…"
+            : (_lastStateReport.Length == 0 ? "自动命中：未检测到状态动画" : "自动命中：" + _lastStateReport);
+    }
+
+    private void OpenPreviewVariables()
+    {
+        var dialog = new PreviewVariablesDialog(_previewVarOverrides) { Owner = Window.GetWindow(this) };
+        if (dialog.ShowDialog() != true) return;
+        _previewVarOverrides = dialog.Overrides;
+        _owner.SetTimelinePreviewVariables(_previewVarOverrides);
+        _lastStateReport = null;
+        UpdateStateMatchLabel();
+        RequestPreview();
     }
 
     /// <summary>Called by the editor when the dock is being removed; stops playback/preview timers.</summary>
@@ -737,6 +782,8 @@ internal sealed class AnimationTimelinePanel : UserControl
         OnStateMetaChanged();
         // Trigger/condition edits under auto preview can change which state matches; re-run the preview.
         if (_autoStateBox.IsChecked == true) _owner.SetTimelinePreviewState(null);
+        _lastStateReport = null;
+        UpdateStateMatchLabel();
         RequestPreview();
     }
 
@@ -839,6 +886,7 @@ internal sealed class AnimationTimelinePanel : UserControl
         UpdateTimeLabel();
         UpdateSelectionFields();
         _canvas.InvalidateVisual();
+        UpdateStateMatchLabel();
     }
 
     private void RebuildStateChoices()
@@ -867,6 +915,8 @@ internal sealed class AnimationTimelinePanel : UserControl
         // Edited clip fields are stored locally per state and flushed by the next real edit/Apply.
         _owner.SetTimelinePreviewState(PreviewStateKey);
         _owner.SetTimelinePreviewTime(_playhead);
+        _lastStateReport = null;
+        UpdateStateMatchLabel();
     }
 
     private void AddState()
@@ -933,6 +983,8 @@ internal sealed class AnimationTimelinePanel : UserControl
             RebuildStateChoices();
         }
         ApplyToOwner();
+        _lastStateReport = null;
+        UpdateStateMatchLabel();
         RequestPreview();
     }
 

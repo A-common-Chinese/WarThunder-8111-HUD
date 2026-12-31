@@ -319,6 +319,8 @@ internal static class HudProjectRenderer
         // v1.0.3 display model: boolean companion of aim_blend for readable display conditions
         // (aim_active / !aim_active); same threshold as the aim_blend > 0.5 template.
         vars["aim_active"] = HudValue.FromBool(aimRaw * aimRaw * (3.0 - 2.0 * aimRaw) > 0.5);
+        // Editor preview overrides (timeline 预览变量): applied last so they win over derived values.
+        HudPreviewVariables.Apply(vars);
         return new HudEvalContext { Snapshot = eval?.Snapshot ?? snap, Variables = vars };
     }
 

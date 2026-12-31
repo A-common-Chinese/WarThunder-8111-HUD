@@ -7440,6 +7440,18 @@ public static partial class Program
                     .Merge(WtHud.Customization.HudRuntimeVariables.Create(
                         WtHud.Customization.HudClockVariables.Create(opt.AccelMs2), BuildRuntimeState(opt))),
             };
+            // Editor timeline 预览变量 overrides (WT_PREVIEW_VAR_OVERRIDES): preview-only, applied to
+            // the pre-render context (custom HUD units) and again inside WithFlightVariables (project).
+            var previewOverrides = WtHud.Customization.HudPreviewVariables.FromEnvironment();
+            if (previewOverrides.Count > 0)
+            {
+                var overriddenVars = new Dictionary<string, WtHud.Customization.HudValue>(StringComparer.OrdinalIgnoreCase);
+                if (projectContext.Variables is not null)
+                    foreach (var pair in projectContext.Variables) overriddenVars[pair.Key] = pair.Value;
+                WtHud.Customization.HudPreviewVariables.Apply(overriddenVars, previewOverrides);
+                projectContext = new WtHud.Customization.HudEvalContext { Snapshot = projectContext.Snapshot, Variables = overriddenVars };
+            }
+            WtHud.Engine.HudAnimate.BeginPreviewStateReport();
             var projectPrims = HudProjectRenderer.Render(
                 project, opt, snap, att, previewCal, pcfg, projectContext, w, h);
             // v1.0.3: preview now loads custom HUD units (hud-units.json / enabled packages) just like
@@ -7461,6 +7473,11 @@ public static partial class Program
             {
                 projectPrims.AddRange(BuildEngineCustomPrims(previewCustomDocs, opt, pcfg, projectContext,
                     w, h, previewCal.EffectivePxPerDeg(h)));
+            }
+            if (Environment.GetEnvironmentVariable(WtHud.Engine.HudAnimate.PreviewReportEnv) == "1")
+            {
+                foreach (var reportLine in WtHud.Engine.HudAnimate.TakePreviewStateReport())
+                    Console.Error.WriteLine("ANIMSTATE\t" + reportLine);
             }
             // Optional rebuild benchmark (diagnostic only): WT_PREVIEW_BENCH=<iterations> replays
             // the same per-build inputs + project render loop without opening the overlay.

@@ -36,6 +36,14 @@ public sealed partial class EditorWindow
         RequestTimelinePreviewAsync();
     }
 
+    /// <summary>Preview-only variable overrides for timeline (name=value;...); null clears.</summary>
+    internal void SetTimelinePreviewVariables(string? overrides)
+    {
+        _previewVariableOverrides = string.IsNullOrWhiteSpace(overrides) ? null : overrides;
+        if (_activeTimeline is null) return;
+        RequestTimelinePreviewAsync();
+    }
+
     private void OpenModuleAnimationTimeline(HudModuleDef module)
     {
         if (_activeTimeline is not null) CloseActiveTimeline(restoreSelection: true);
@@ -63,6 +71,7 @@ public sealed partial class EditorWindow
 
     private void ShowTimeline(AnimationTimelinePanel panel)
     {
+        _previewVariableOverrides = null;
         _activeTimeline = panel;
         TimelineHost.Content = panel;
         TimelineDock.Visibility = Visibility.Visible;
@@ -91,6 +100,7 @@ public sealed partial class EditorWindow
             PreviewImage.Height = PreviewDefaultHeight;
             _previewAnimationTime = null;
             _previewAnimationState = null;
+            _previewVariableOverrides = null;
             RefreshPreview(useUnsaved: _dirty);
             var moduleId = _timelineReturnModuleId;
             _timelineReturnModuleId = null;
