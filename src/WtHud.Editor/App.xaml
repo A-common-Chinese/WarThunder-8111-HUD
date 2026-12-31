@@ -17,9 +17,9 @@
                   - stock disabled Button turns white -> unreadable on dark dialogs.
             -->
             <Style TargetType="{x:Type Button}">
-                <Setter Property="Background" Value="#1B2028" />
-                <Setter Property="Foreground" Value="#E6EDF3" />
-                <Setter Property="BorderBrush" Value="#3A4352" />
+                <Setter Property="Background" Value="{DynamicResource RaisedBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
                 <Setter Property="Padding" Value="12,6" />
                 <Setter Property="Cursor" Value="Hand" />
@@ -46,7 +46,7 @@
                                 </Trigger>
                                 <Trigger Property="IsEnabled" Value="False">
                                     <Setter TargetName="bd" Property="Opacity" Value="0.45" />
-                                    <Setter TargetName="cp" Property="TextElement.Foreground" Value="#8B98A9" />
+                                    <Setter TargetName="cp" Property="TextElement.Foreground" Value="{DynamicResource TextDisabledBrush}" />
                                 </Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
@@ -55,19 +55,19 @@
             </Style>
 
             <Style TargetType="{x:Type TextBox}">
-                <Setter Property="Background" Value="#11151B" />
-                <Setter Property="Foreground" Value="#E6EDF3" />
-                <Setter Property="BorderBrush" Value="#3A4352" />
+                <Setter Property="Background" Value="{DynamicResource InputBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
-                <Setter Property="CaretBrush" Value="#E6EDF3" />
-                <Setter Property="SelectionBrush" Value="#55D6A2" />
+                <Setter Property="CaretBrush" Value="{DynamicResource TextBrush}" />
+                <Setter Property="SelectionBrush" Value="{DynamicResource AccentBrush}" />
                 <Setter Property="Padding" Value="8,5" />
                 <Setter Property="MinHeight" Value="30" />
                 <Setter Property="VerticalContentAlignment" Value="Center" />
             </Style>
 
             <Style TargetType="{x:Type CheckBox}">
-                <Setter Property="Foreground" Value="#E6EDF3" />
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
                 <Setter Property="VerticalContentAlignment" Value="Center" />
             </Style>
 
@@ -80,9 +80,9 @@
             </Style>
 
             <Style TargetType="{x:Type ComboBox}">
-                <Setter Property="Foreground" Value="#E6EDF3" />
-                <Setter Property="Background" Value="#11151B" />
-                <Setter Property="BorderBrush" Value="#3A4352" />
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                <Setter Property="Background" Value="{DynamicResource InputBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}" />
                 <Setter Property="MinHeight" Value="30" />
                 <Setter Property="Template">
                     <Setter.Value>
@@ -120,6 +120,17 @@
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>
+            </Style>
+
+            <!-- Theme sweep: DataGrid headers in dialogs/tabs follow the blue workbench palette
+                 (previously the WPF default light header clashed with blue/dark rows). -->
+            <Style TargetType="{x:Type DataGridColumnHeader}">
+                <Setter Property="Background" Value="{DynamicResource RaisedBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+                <Setter Property="BorderThickness" Value="0,0,1,1" />
+                <Setter Property="Padding" Value="8,4" />
+                <Setter Property="FontWeight" Value="SemiBold" />
             </Style>
         </ResourceDictionary>
     </Application.Resources>

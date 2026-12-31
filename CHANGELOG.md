@@ -18,6 +18,11 @@
   - 新增 selftest `animation migration v1`：`terrain_impact_blink_speed=7.6` 下 legacy 与迁移后 inline clip 在 10 个时间点 hidden/opacity 全等；steady=true 两者都静态全亮（1）；steady=false、0.2s 两者都在暗相位（0）。`selftest` **0 FAIL**。
   - 顺手修：HUD 单元长 id 时时间轴顶栏标题省略（tooltip 全文）+ 预设/循环宽度微调，`0.00 / 0.63 s · 预览#2` 不再被裁切。
   - 未覆盖：真实游戏内 overlay 触发（用 preview/enginepreview + selftest）；alert 门控本身（测试副本强制 visibleExpression=true，真实 Cross 门控未动）。
+- **全量蓝主题统一（2026-12-31 追加）**：旧工作台页面/弹窗不再用深灰黑 `EditorUi`，整体并入主编辑器蓝主题：
+  - `EditorUi` 调色板（Background #0A2E63 / Panel #0B346B / Input #082958 / Border #2A6299 / Text #F5FBFF / Muted #8FB9E0 / Accent #8DEBFF / Warning #FFD166）一处换色覆盖 382 处引用（HUD 单元页、变量页、MFD 页面/绑定动作对话框/总线、运行时设置、遥测字段、引擎功能、项目/组合等）；`EditorUi.Button` 优先用主窗口 SecondaryButton。
+  - App.xaml 对话框 fallback Button/TextBox/CheckBox/ComboBox 改蓝；新增 DataGridColumnHeader 蓝底深蓝字样式（表头不再白底）。
+  - 时间轴 dock + Canvas 换主蓝（RulerBg #0D3A79 / RowEven #0B346B / RowOdd #0A2F5E / Grid #1C4F85 / Curve #7CE38B / KeyFill #8DEBFF / KeySelected #FFD166）。
+  - 实拍：`wt-hud-test/theme-sweep/`（theme-hudunits.png、theme-variables.png、theme-mfd-pages.png、theme-mfd-bindings.png、theme-timeline.png、测试记录）。残留：系统滚动条仍浅色；一部分旧弹窗内联按钮用 6px 圆角 fallback（主页面 8px）；未逐个点测全部旧对话框。selftest 0 FAIL。
 - **时间轴预览变量覆盖 + 自动命中状态显示（2026-12-31 追加）**：
   - 仅预览的变量覆盖 `WT_PREVIEW_VAR_OVERRIDES`（`HudPreviewVariables`；WithFlightVariables 末尾 + preview projectContext 应用；aim_blend 自动派生 aim_active；不写数据/不影响实机）。时间轴状态行新增「预览变量…」蓝色对话框：inflight / alert_terrain_impact / terrain_impact_steady / alert_stall 三态（继承/true/false）；terrain_impact_tti / terrain_impact_blink_speed / aim_blend 数值（空=继承）；清空覆盖/应用并刷新。
   - 自动条件预览显示命中状态：`WT_PREVIEW_ANIM_REPORT=1` 时 `HudAnimate.EvaluateStateful` 预览路径输出 `ANIMSTATE<TAB>run<TAB>状态名`，Editor 解析去重后更新时间轴标签「自动命中：巡航呼吸」/「强制：默认 clip」等。

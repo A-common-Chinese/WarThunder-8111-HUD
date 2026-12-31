@@ -36,17 +36,18 @@ internal sealed class AnimationTimelinePanel : UserControl
         public override string ToString() => Label;
     }
 
-    private static readonly Brush Bg = Brush(0x0A, 0x17, 0x2B);
-    private static readonly Brush Panel = Brush(0x0F, 0x22, 0x3A);
-    private static readonly Brush PanelAlt = Brush(0x0C, 0x1D, 0x33);
-    private static readonly Brush Input = Brush(0x09, 0x14, 0x26);
-    private static readonly Brush Border = Brush(0x22, 0x44, 0x66);
-    private static readonly Brush Text = Brush(0xDE, 0xEB, 0xFA);
-    private static readonly Brush Muted = Brush(0x88, 0xA5, 0xC4);
-    private static readonly Brush Accent = Brush(0x5B, 0xC8, 0xFF);
+    // v1.0.3 theme sweep: timeline dock/canvas use the main workbench blue palette.
+    private static readonly Brush Bg = Brush(0x0A, 0x2E, 0x63);
+    private static readonly Brush Panel = Brush(0x0B, 0x34, 0x6B);
+    private static readonly Brush PanelAlt = Brush(0x08, 0x29, 0x58);
+    private static readonly Brush Input = Brush(0x08, 0x29, 0x58);
+    private static readonly Brush Border = Brush(0x2A, 0x62, 0x99);
+    private static readonly Brush Text = Brush(0xF5, 0xFB, 0xFF);
+    private static readonly Brush Muted = Brush(0x8F, 0xB9, 0xE0);
+    private static readonly Brush Accent = Brush(0x8D, 0xEB, 0xFF);
     private static readonly Brush Gold = Brush(0xFF, 0xD1, 0x66);
-    private static readonly Brush Green = Brush(0x7F, 0xE3, 0xA0);
-    private static readonly Brush Red = Brush(0xFF, 0x7B, 0x7B);
+    private static readonly Brush Green = Brush(0x7C, 0xE3, 0x8B);
+    private static readonly Brush Red = Brush(0xFF, 0x6B, 0x6B);
 
     private static Brush Brush(byte r, byte g, byte b)
     {
@@ -1259,13 +1260,13 @@ internal sealed class AnimationTimelinePanel : UserControl
         private const double Right = 14;
         private const double Top = 26;
         private const double RowH = 36;
-        private static readonly Brush RulerBg = Brush(0x0D, 0x1E, 0x34);
-        private static readonly Brush RowEven = Brush(0x0D, 0x1F, 0x36);
-        private static readonly Brush RowOdd = Brush(0x0B, 0x1A, 0x2E);
-        private static readonly Brush Grid = Brush(0x1A, 0x33, 0x4D);
-        private static readonly Brush GridStrong = Brush(0x23, 0x42, 0x60);
-        private static readonly Brush Curve = Brush(0x7F, 0xE3, 0xA0);
-        private static readonly Brush KeyFill = Brush(0x5B, 0xC8, 0xFF);
+        private static readonly Brush RulerBg = Brush(0x0D, 0x3A, 0x79);
+        private static readonly Brush RowEven = Brush(0x0B, 0x34, 0x6B);
+        private static readonly Brush RowOdd = Brush(0x0A, 0x2F, 0x5E);
+        private static readonly Brush Grid = Brush(0x1C, 0x4F, 0x85);
+        private static readonly Brush GridStrong = Brush(0x2A, 0x62, 0x99);
+        private static readonly Brush Curve = Brush(0x7C, 0xE3, 0x8B);
+        private static readonly Brush KeyFill = Brush(0x8D, 0xEB, 0xFF);
         private static readonly Brush KeySelected = Brush(0xFF, 0xD1, 0x66);
         private static readonly Typeface Face = new(new FontFamily("Microsoft YaHei UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
 

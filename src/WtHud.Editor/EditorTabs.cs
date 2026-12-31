@@ -45,24 +45,34 @@ public sealed class ColorRow
 
 internal static class EditorUi
 {
-    public static readonly Brush Background = new SolidColorBrush(Color.FromRgb(0x15, 0x18, 0x1E));
-    public static readonly Brush Panel = new SolidColorBrush(Color.FromRgb(0x1B, 0x20, 0x28));
-    public static readonly Brush Input = new SolidColorBrush(Color.FromRgb(0x11, 0x15, 0x1B));
-    public static readonly Brush Border = new SolidColorBrush(Color.FromRgb(0x30, 0x37, 0x46));
-    public static readonly Brush Text = new SolidColorBrush(Color.FromRgb(0xE6, 0xED, 0xF3));
-    public static readonly Brush Muted = new SolidColorBrush(Color.FromRgb(0x8B, 0x98, 0xA9));
-    public static readonly Brush Accent = new SolidColorBrush(Color.FromRgb(0x55, 0xD6, 0xA2));
-        public static readonly Brush Warning = new SolidColorBrush(Color.FromRgb(0xF0, 0x9A, 0x4A));
+    // v1.0.3 theme sweep: legacy workbench pages/dialogs share the main editor's blue palette
+    // (see Themes/Colors.xaml) so switching tabs no longer jumps from blue to dark grey.
+    public static readonly Brush Background = new SolidColorBrush(Color.FromRgb(0x0A, 0x2E, 0x63));
+    public static readonly Brush Panel = new SolidColorBrush(Color.FromRgb(0x0B, 0x34, 0x6B));
+    public static readonly Brush Input = new SolidColorBrush(Color.FromRgb(0x08, 0x29, 0x58));
+    public static readonly Brush Border = new SolidColorBrush(Color.FromRgb(0x2A, 0x62, 0x99));
+    public static readonly Brush Text = new SolidColorBrush(Color.FromRgb(0xF5, 0xFB, 0xFF));
+    public static readonly Brush Muted = new SolidColorBrush(Color.FromRgb(0x8F, 0xB9, 0xE0));
+    public static readonly Brush Accent = new SolidColorBrush(Color.FromRgb(0x8D, 0xEB, 0xFF));
+    public static readonly Brush Warning = new SolidColorBrush(Color.FromRgb(0xFF, 0xD1, 0x66));
 
-    public static Button Button(string text) => new()
+    public static Button Button(string text)
     {
-        Content = text,
-        Padding = new Thickness(12, 6, 12, 6),
-        Margin = new Thickness(0, 0, 8, 0),
-        Background = Panel,
-        Foreground = Text,
-        BorderBrush = Border,
-    };
+        var b = new Button
+        {
+            Content = text,
+            Padding = new Thickness(12, 6, 12, 6),
+            Margin = new Thickness(0, 0, 8, 0),
+            Background = Panel,
+            Foreground = Text,
+            BorderBrush = Border,
+        };
+        // Prefer the main window's rounded SecondaryButton look when available.
+        if (Application.Current?.MainWindow is System.Windows.FrameworkElement main
+            && main.TryFindResource("SecondaryButton") is System.Windows.Style style)
+            b.Style = style;
+        return b;
+    }
 }
 
 public sealed class TargetTextRow
