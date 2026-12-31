@@ -1,5 +1,7 @@
 ## 1.0.3-rc.1（预发布 · 编辑器体验版）— 2026-12-31
 
+> 说明：Release notes 与发布校验和属于 GitHub Releases 资产，**不随仓库保存**（本文件是开发变更日志；发布说明见 GitHub Releases / 本地 `dist/release-*/`）。
+
 > 预发布 v1.0.3-rc.1：版本号/安装器/便携包已按 rc 重打（`dist/release-v1.0.3-rc.1/`）；完整说明见 `RELEASE_NOTES_v1.0.3-rc.1.md`。1.0.2 发布物未动；手册仍为 1.0.2。
 
 - **仓库瘦身（tag `v1.0.3-rc.1` 之后）**：清理 33 个远端 tracked 旧文件（约 38.8MB）：旧交接/调研草稿（01~05、AI-HANDOFF/HANDOFF*、1.0-acceptance）、旧 rc 发布说明（rc.2/3/4）、旧手册 v1.0.0 备份与旧封面/旧命名重复 docx、与根目录字节相同的重复手册 PDF 及旧封面 png、12 张无引用旧截图、旧 MCP rc.2 tgz；同步更新 `docs/README.md`、`docs/manual/README.md` 与 2 处历史验收引用。保留仓库根 `使用手册.pdf` / `使用手册-可编辑稿.docx`；GitHub Release 附件与 git 历史不受影响。
